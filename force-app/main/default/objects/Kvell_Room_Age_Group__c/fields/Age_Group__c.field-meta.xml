@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Age_Group__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <description>One of the room's age groups.</description>
+    <inlineHelpText>Pick an age group.</inlineHelpText>
+    <label>Age Group</label>
+    <referenceTo>Kvell_Age_Group__c</referenceTo>
+    <relationshipLabel>Rooms</relationshipLabel>
+    <relationshipName>Room_Links</relationshipName>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

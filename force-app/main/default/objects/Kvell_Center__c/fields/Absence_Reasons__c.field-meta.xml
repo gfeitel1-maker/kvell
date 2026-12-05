@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Absence_Reasons__c</fullName>
+    <description>The center's list of absence reasons, one per line (D25).</description>
+    <inlineHelpText>One reason per line. Reasons show only in the absences table.</inlineHelpText>
+    <label>Absence Reasons</label>
+    <length>32768</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

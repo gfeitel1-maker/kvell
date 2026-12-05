@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Room_Only_For_Room</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(ISPICKVAL(Kind__c, "Room")) &amp;&amp; NOT(ISBLANK(Room__c))</errorConditionFormula>
+    <errorDisplayField>Room__c</errorDisplayField>
+    <errorMessage>Only a Room block has a room.</errorMessage>
+</ValidationRule>

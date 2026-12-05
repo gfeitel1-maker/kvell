@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Display_Order__c</fullName>
+    <description>Left-to-right order of rooms on the daily view.</description>
+    <inlineHelpText>Lower numbers show further left.</inlineHelpText>
+    <label>Display Order</label>
+    <precision>4</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <unique>false</unique>
+    <type>Number</type>
+</CustomField>

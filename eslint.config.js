@@ -10,7 +10,7 @@ module.exports = [
     },
     {
         files: ['**/__tests__/**/*.js', 'scripts/**/*.js'],
-        languageOptions: { globals: { ...globals.jest, ...globals.node } }
+        languageOptions: { globals: { ...globals.jest, ...globals.node, DOMParser: 'readonly' } }
     },
     {
         files: ['*.config.js', 'scripts/**/*.js'],
