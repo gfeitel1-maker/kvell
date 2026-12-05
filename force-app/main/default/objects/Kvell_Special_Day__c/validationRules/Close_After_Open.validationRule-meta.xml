@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Close_After_Open</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(ISBLANK(Open_Time__c)) &amp;&amp; NOT(ISBLANK(Close_Time__c)) &amp;&amp; Close_Time__c &lt;= Open_Time__c</errorConditionFormula>
+    <errorDisplayField>Close_Time__c</errorDisplayField>
+    <errorMessage>Closes must be after Opens.</errorMessage>
+</ValidationRule>

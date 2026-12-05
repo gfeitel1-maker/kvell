@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Something_To_Change</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(Closed__c) &amp;&amp; ISBLANK(Open_Time__c) &amp;&amp; ISBLANK(Close_Time__c)</errorConditionFormula>
+    <errorDisplayField>Closed__c</errorDisplayField>
+    <errorMessage>Close the day, or enter a new opening or closing time.</errorMessage>
+</ValidationRule>

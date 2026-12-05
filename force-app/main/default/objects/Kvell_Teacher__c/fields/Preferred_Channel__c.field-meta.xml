@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Preferred_Channel__c</fullName>
+    <description>How this teacher prefers to get messages (D29).</description>
+    <inlineHelpText>If blank or not set up, the center's default is used.</inlineHelpText>
+    <label>Preferred Channel</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Salesforce Email</fullName>
+                <default>false</default>
+                <label>Salesforce Email</label>
+            </value>
+            <value>
+                <fullName>Outlook</fullName>
+                <default>false</default>
+                <label>Outlook</label>
+            </value>
+            <value>
+                <fullName>Vonage</fullName>
+                <default>false</default>
+                <label>Vonage</label>
+            </value>
+            <value>
+                <fullName>Teams</fullName>
+                <default>false</default>
+                <label>Teams</label>
+            </value>
+            <value>
+                <fullName>Copy</fullName>
+                <default>false</default>
+                <label>Copy</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

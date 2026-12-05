@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Times_Both_Or_Neither</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(AND(ISBLANK(Start_Time__c), NOT(ISBLANK(End_Time__c))), AND(NOT(ISBLANK(Start_Time__c)), ISBLANK(End_Time__c)))</errorConditionFormula>
+    <errorDisplayField>Start_Time__c</errorDisplayField>
+    <errorMessage>Enter both times for part of a day, or neither for the whole day.</errorMessage>
+</ValidationRule>

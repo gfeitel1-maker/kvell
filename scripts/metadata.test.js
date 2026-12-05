@@ -1,0 +1,130 @@
+/**
+ * Local checks on the Salesforce files, since there is no org to deploy to yet (D19).
+ * They catch what a deploy would reject, as far as can be told without Salesforce.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..', 'force-app/main/default');
+const objectsDir = path.join(root, 'objects');
+
+function walk(dir) {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]
+    );
+}
+
+function parse(file) {
+    const doc = new DOMParser().parseFromString(fs.readFileSync(file, 'utf8'), 'application/xml');
+    return doc;
+}
+
+const text = (doc, tag) => doc.getElementsByTagName(tag)[0]?.textContent;
+
+const objects = fs.readdirSync(objectsDir).map((api) => {
+    const dir = path.join(objectsDir, api);
+    const fieldFiles = fs.existsSync(path.join(dir, 'fields')) ? fs.readdirSync(path.join(dir, 'fields')) : [];
+    const fields = fieldFiles.map((f) => ({ file: f, doc: parse(path.join(dir, 'fields', f)) }));
+    const ruleDir = path.join(dir, 'validationRules');
+    const rules = fs.existsSync(ruleDir) ? fs.readdirSync(ruleDir).map((f) => ({ file: f, doc: parse(path.join(ruleDir, f)) })) : [];
+    return { api, doc: parse(path.join(dir, `${api}.object-meta.xml`)), fields, rules };
+});
+const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'));
+
+describe('Salesforce files', () => {
+    test('every file is well-formed XML', () => {
+        for (const file of walk(root).filter((f) => f.endsWith('.xml'))) {
+            expect([file, parse(file).getElementsByTagName('parsererror').length]).toEqual([file, 0]);
+        }
+    });
+
+    test('every object and field uses the Kvell_ prefix and its file name matches', () => {
+        for (const o of objects) {
+            expect(o.api).toMatch(/^Kvell_[A-Za-z_]+__c$/);
+            for (const f of o.fields) expect(`${text(f.doc, 'fullName')}.field-meta.xml`).toBe(f.file);
+            for (const r of o.rules) expect(`${text(r.doc, 'fullName')}.validationRule-meta.xml`).toBe(r.file);
+        }
+    });
+
+    test('every field explains itself to admins and builders', () => {
+        for (const o of objects) {
+            for (const f of o.fields) {
+                expect([f.file, Boolean(text(f.doc, 'description')), Boolean(text(f.doc, 'inlineHelpText'))]).toEqual([f.file, true, true]);
+            }
+        }
+    });
+
+    test('detail objects are controlled by their parent; others are not', () => {
+        for (const o of objects) {
+            const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
+            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'ReadWrite']);
+        }
+    });
+
+    test('every relationship points at a Kvell object that exists', () => {
+        const names = new Set(objects.map((o) => o.api));
+        for (const o of objects) {
+            for (const f of o.fields.filter((x) => ['Lookup', 'MasterDetail'].includes(text(x.doc, 'type')))) {
+                expect([f.file, names.has(text(f.doc, 'referenceTo'))]).toEqual([f.file, true]);
+            }
+        }
+    });
+
+    test('validation rules only name fields their object has', () => {
+        for (const o of objects) {
+            const fields = new Set(o.fields.map((f) => text(f.doc, 'fullName')));
+            for (const r of o.rules) {
+                const used = text(r.doc, 'errorConditionFormula').match(/[A-Za-z_]+__c/g) ?? [];
+                for (const name of [...used, text(r.doc, 'errorDisplayField')]) {
+                    expect([r.file, name, fields.has(name)]).toEqual([r.file, name, true]);
+                }
+            }
+        }
+    });
+
+    test('the admin permission set covers every object, and every field that can carry access', () => {
+        const objectPerms = [...permissionSet.getElementsByTagName('objectPermissions')].map((p) => text(p, 'object'));
+        const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
+        expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
+        for (const o of objects) {
+            for (const f of o.fields) {
+                const name = `${o.api}.${text(f.doc, 'fullName')}`;
+                // Master-detail and required fields can't have field access entries; they are always visible.
+                const canCarry = text(f.doc, 'type') !== 'MasterDetail' && text(f.doc, 'required') !== 'true';
+                expect([name, fieldPerms.has(name)]).toEqual([name, canCarry]);
+            }
+        }
+    });
+
+    test('times are Time fields, so they stay in the center\'s own wall-clock time', () => {
+        for (const o of objects) {
+            for (const f of o.fields.filter((x) => /(Time|Nap_Start|Nap_End)__c\.field/.test(x.file))) {
+                if (f.file.startsWith('Time_Zone')) continue;
+                expect([f.file, text(f.doc, 'type')]).toEqual([f.file, 'Time']);
+            }
+        }
+    });
+
+    test('auto-numbered names have a starting number; unique comes after type', () => {
+        for (const o of objects) {
+            if (text(o.doc, 'displayFormat')) expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, '1']);
+            for (const f of o.fields) {
+                const raw = fs.readFileSync(path.join(objectsDir, o.api, 'fields', f.file), 'utf8');
+                if (raw.includes('<unique>')) expect([f.file, raw.indexOf('<unique>') > raw.indexOf('<type>')]).toEqual([f.file, true]);
+            }
+        }
+    });
+
+    test('teachers, rooms, age groups and the center are deactivated, never deleted, so history survives', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c']) {
+            const p = perms.find((x) => text(x, 'object') === api);
+            expect([api, text(p, 'allowDelete')]).toEqual([api, 'false']);
+        }
+    });
+
+    test('no field could hold HR or pay records (D5)', () => {
+        const banned = /salary|wage|pay|hours_worked|ssn|birth|address|emergency/i;
+        for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
+    });
+});

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Room__c</fullName>
+    <description>The room that has this age group.</description>
+    <inlineHelpText>The room this age group belongs to.</inlineHelpText>
+    <label>Room</label>
+    <referenceTo>Kvell_Room__c</referenceTo>
+    <relationshipLabel>Age Groups</relationshipLabel>
+    <relationshipName>Room_Age_Groups</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <trackHistory>false</trackHistory>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

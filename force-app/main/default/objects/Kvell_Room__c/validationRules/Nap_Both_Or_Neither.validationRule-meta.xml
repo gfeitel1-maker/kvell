@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nap_Both_Or_Neither</fullName>
+    <active>true</active>
+    <errorConditionFormula>OR(AND(ISBLANK(Nap_Start__c), NOT(ISBLANK(Nap_End__c))), AND(NOT(ISBLANK(Nap_Start__c)), ISBLANK(Nap_End__c)))</errorConditionFormula>
+    <errorDisplayField>Nap_Start__c</errorDisplayField>
+    <errorMessage>Enter both nap times, or neither.</errorMessage>
+</ValidationRule>

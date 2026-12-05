@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nap_Start__c</fullName>
+    <description>When this room's nap begins (D33).</description>
+    <inlineHelpText>Wall-clock time in the center's own time zone, on a 5-minute mark.</inlineHelpText>
+    <label>Nap Start</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Time</type>
+</CustomField>

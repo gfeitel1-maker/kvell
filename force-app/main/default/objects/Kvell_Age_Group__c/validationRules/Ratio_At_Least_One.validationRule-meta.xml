@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ratio_At_Least_One</fullName>
+    <active>true</active>
+    <errorConditionFormula>Children_Per_Teacher__c &lt; 1 || (NOT(ISBLANK(Nap_Children_Per_Teacher__c)) &amp;&amp; Nap_Children_Per_Teacher__c &lt; 1)</errorConditionFormula>
+    <errorDisplayField>Children_Per_Teacher__c</errorDisplayField>
+    <errorMessage>A ratio must be at least 1 child per teacher.</errorMessage>
+</ValidationRule>

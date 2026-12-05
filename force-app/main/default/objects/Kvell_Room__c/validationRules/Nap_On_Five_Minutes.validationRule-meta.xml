@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nap_On_Five_Minutes</fullName>
+    <active>true</active>
+    <errorConditionFormula>MOD(MINUTE(Nap_Start__c), 5) &lt;&gt; 0 || MOD(MINUTE(Nap_End__c), 5) &lt;&gt; 0</errorConditionFormula>
+    <errorDisplayField>Nap_Start__c</errorDisplayField>
+    <errorMessage>Times must be on 5-minute marks.</errorMessage>
+</ValidationRule>

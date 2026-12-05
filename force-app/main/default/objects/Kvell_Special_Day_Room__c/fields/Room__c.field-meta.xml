@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Room__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <description>A room the special day applies to.</description>
+    <inlineHelpText>Pick a room.</inlineHelpText>
+    <label>Room</label>
+    <referenceTo>Kvell_Room__c</referenceTo>
+    <relationshipLabel>Special Days</relationshipLabel>
+    <relationshipName>Special_Days</relationshipName>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>
