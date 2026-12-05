@@ -93,6 +93,29 @@ describe('daily view', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
     });
 
+    test('back-to-back under stretches become one target, so short ones never stack', () => {
+        const el = render(
+            data({
+                absences: [
+                    { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '08:00', end: '08:10' },
+                    { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '08:05', end: '08:10' }
+                ]
+            })
+        );
+        const targets = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] button[data-kind="under"]')];
+        expect(targets).toHaveLength(1);
+        expect(targets[0].textContent.trim()).toBe('⚠ up to 2 under');
+        expect(targets[0].getAttribute('aria-label')).toBe('Toddlers: up to 2 under, 08:00 to 08:10. Assign cover.');
+        expect(targets[0].dataset.start).toBe('08:00');
+        expect(targets[0].dataset.end).toBe('08:10');
+    });
+
+    test('very short counts keep their screen-reader text but no crowded label', () => {
+        const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '08:00', end: '08:10' }] }));
+        const cells = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] [data-kind="staffing"]')];
+        expect(cells.every((c) => c.getAttribute('role') === 'note')).toBe(true);
+    });
+
     test('a room with no lead is marked, with the full wording for screen readers (D35)', () => {
         const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] }));
         const mark = el.shadowRoot.querySelector('[data-kind="noLead"]');

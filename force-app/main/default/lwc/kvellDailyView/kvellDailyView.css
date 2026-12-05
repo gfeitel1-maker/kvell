@@ -35,7 +35,8 @@
 
 /* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
 .scroller {
-    overflow-x: auto;
+    overflow: auto;
+    max-height: calc(100vh - 160px);
 }
 
 .head,
@@ -48,7 +49,7 @@
 .head {
     position: sticky;
     top: 0;
-    z-index: 2;
+    z-index: 4;
     background: var(--kv-grey);
     padding-bottom: 8px;
     border-bottom: 1px solid var(--kv-line);
@@ -57,8 +58,10 @@
 .gutter {
     position: sticky;
     left: 0;
-    z-index: 1;
+    z-index: 3;
     background: var(--kv-grey);
+    /* Covers the gap beside it too, so nothing shows through when scrolled sideways. */
+    box-shadow: 8px 0 0 var(--kv-grey);
 }
 
 .room-head {
@@ -89,6 +92,7 @@
 
 .column {
     position: relative;
+    isolation: isolate;
     display: grid;
     grid-template-columns: 1fr 64px 20px;
     gap: 4px;
@@ -128,6 +132,7 @@
     left: 0;
     right: 0;
     box-sizing: border-box;
+    overflow: hidden;
     padding: 2px 4px;
     font: inherit;
     font-size: 0.75rem;

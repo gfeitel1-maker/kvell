@@ -10,6 +10,13 @@ const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
 const ALLOWED = new Set(['#f6f5f2', '#ffffff', '#2f5d8a', '#2b2a27', '#6b6862', '#dcd9d2']);
 const ALLOWED_RGBA = [/^rgba\(47, 93, 138, [0-9.]+\)$/, /^rgba\(43, 42, 39, [0-9.]+\)$/];
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
+// CSS colour names a stray rule might use ("transparent" and "currentColor" are allowed).
+const NAMED = ['red', 'green', 'orange', 'yellow', 'purple', 'pink', 'black', 'gray', 'grey', 'blue', 'white', 'crimson', 'navy',
+    'teal', 'maroon', 'olive', 'lime', 'aqua', 'cyan', 'magenta', 'fuchsia', 'silver', 'gold', 'brown', 'tomato', 'coral',
+    'salmon', 'indigo', 'violet', 'beige', 'ivory', 'khaki', 'lavender', 'tan', 'wheat', 'darkblue', 'darkred', 'lightblue',
+    'lightgray', 'lightgrey', 'darkgray', 'darkgrey', 'whitesmoke', 'gainsboro', 'steelblue', 'royalblue', 'skyblue', 'slategray'];
+// A colour name used as a value: after a colon, before the end of the declaration.
+const NAMED_VALUE = new RegExp(`(color|background|fill|stroke|border|outline|shadow)[a-z-]*\\s*:[^;{}"'\`]*(?<![\\w-])(${NAMED.join('|')})(?![\\w-])`, 'i');
 
 const cssFiles = fs
     .readdirSync(lwc)
@@ -34,7 +41,7 @@ describe('one visual system', () => {
         const files = fs
             .readdirSync(lwc)
             .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(lwc, dir, f)));
-        const named = /\b(color|background|fill|stroke|border)[^;"'`]*:\s*(red|green|orange|yellow|purple|pink|black|gray|grey|blue|white)\b/i;
+        const named = NAMED_VALUE;
         for (const file of files) {
             const source = fs.readFileSync(file, 'utf8');
             expect([path.basename(file), source.match(COLOUR), named.test(source)]).toEqual([path.basename(file), null, false]);
@@ -42,11 +49,19 @@ describe('one visual system', () => {
     });
 
     test('component styles never use a named colour', () => {
-        const named = /:\s*(red|green|orange|yellow|purple|pink|black|gray|grey|blue|white)\b/i;
+        const named = NAMED_VALUE;
         for (const file of cssFiles) {
             const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
             expect([path.basename(file), named.test(css)]).toEqual([path.basename(file), false]);
         }
+    });
+
+    test('the colour-name check catches colours anywhere in a value', () => {
+        expect(NAMED_VALUE.test('border: 1px solid red;')).toBe(true);
+        expect(NAMED_VALUE.test('box-shadow: 0 0 2px crimson;')).toBe(true);
+        expect(NAMED_VALUE.test('outline: 2px solid orange;')).toBe(true);
+        expect(NAMED_VALUE.test('background: var(--kv-white);')).toBe(false);
+        expect(NAMED_VALUE.test('border: 2px solid transparent;')).toBe(false);
     });
 
     test('every screen imports the shared style file', () => {

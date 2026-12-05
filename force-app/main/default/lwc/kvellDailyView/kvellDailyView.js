@@ -147,21 +147,41 @@ export default class KvellDailyView extends LightningElement {
     }
 
     staffingFor(planned, roomName) {
-        return (planned.staffing ?? []).map((s) => {
+        const w = (k) => word(k, this.words);
+        // Back-to-back under stretches become one target, so short stretches never stack.
+        const merged = [];
+        for (const s of planned.staffing ?? []) {
             const under = s.need !== null && s.have < s.need;
+            const last = merged[merged.length - 1];
+            if (under && last?.under && last.end === s.start) {
+                last.end = s.end;
+                last.parts.push(s);
+            } else {
+                merged.push({ ...s, under, parts: [s] });
+            }
+        }
+        return merged.map((s) => {
             const need = s.need === null ? '?' : s.need;
             const text = `${s.have} of ${need}`;
-            const w = (k) => word(k, this.words);
+            const mixed = s.parts.length > 1;
+            const short = Math.max(...s.parts.map((p) => p.need - p.have));
+            const minutes = toMinutes(s.end) - toMinutes(s.start);
+            let label = minutes >= 15 ? text : '';
+            let ariaLabel = `${roomName}: ${text} ${w('teachers')}, ${s.start} to ${s.end}.`;
+            if (s.under) {
+                label = `⚠ ${mixed ? `up to ${short} ${w('under')}` : text}`;
+                ariaLabel = mixed
+                    ? `${roomName}: up to ${short} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`
+                    : `${roomName}: ${text} ${w('teachers')}, ${short} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`;
+            }
             return {
                 key: `staff-${s.start}`,
                 start: s.start,
                 end: s.end,
-                under,
-                label: under ? `⚠ ${text}` : text,
-                ariaLabel: under
-                    ? `${roomName}: ${text} ${w('teachers')}, ${s.need - s.have} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`
-                    : `${roomName}: ${text} ${w('teachers')}, ${s.start} to ${s.end}.`,
-                className: under ? 'staff staff_under kv-alert kv-focus' : 'staff kv-muted',
+                under: s.under,
+                label,
+                ariaLabel,
+                className: s.under ? 'staff staff_under kv-alert kv-focus' : 'staff kv-muted',
                 style: this.position(s.start, s.end)
             };
         });
