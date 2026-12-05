@@ -1,0 +1,118 @@
+@import 'c/kvellStyles';
+
+.view {
+    background: var(--kv-grey);
+    padding: 16px;
+}
+
+.closed {
+    padding: 24px;
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.head,
+.body {
+    display: grid;
+    grid-template-columns: 64px repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+}
+
+.head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--kv-grey);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--kv-line);
+}
+
+.room-head {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px;
+}
+
+.room-name {
+    font-weight: 600;
+}
+
+.room-needs {
+    font-size: 0.8rem;
+}
+
+.body {
+    position: relative;
+    margin-top: 8px;
+}
+
+.gutter {
+    position: relative;
+}
+
+.hour {
+    position: absolute;
+    right: 8px;
+    font-size: 0.75rem;
+    transform: translateY(-50%);
+}
+
+.column {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 96px;
+    gap: 4px;
+    border-left: 1px solid var(--kv-line);
+    padding-left: 4px;
+}
+
+.lanes,
+.alerts {
+    position: relative;
+}
+
+.block {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    color: var(--kv-ink);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.block_cover {
+    border: 2px solid var(--kv-blue);
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+
+.alert {
+    position: absolute;
+    left: 0;
+    right: 22px;
+    box-sizing: border-box;
+    padding: 4px;
+    font: inherit;
+    font-size: 0.75rem;
+    border-radius: var(--kv-radius-small);
+    overflow: hidden;
+    text-align: left;
+}
+
+button.alert {
+    cursor: pointer;
+}
+
+.alert_lead {
+    left: auto;
+    right: 0;
+    width: 18px;
+    padding: 2px 0;
+    text-align: center;
+    border-style: dotted;
+}

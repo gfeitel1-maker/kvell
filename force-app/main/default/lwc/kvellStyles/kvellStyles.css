@@ -1,0 +1,83 @@
+/*
+ * Kvell's one visual system (D15, D18, D20, D45-D47). Every screen imports this file and uses only
+ * these properties and classes. scripts/styles.test.js fails if another file sets its own colour.
+ *
+ * Colours: warm grey, white and blue. Text and lines are shades of the grey (D47). No dark mode.
+ */
+:host {
+    --kv-grey: #f6f5f2;
+    --kv-white: #ffffff;
+    --kv-blue: #2f5d8a;
+    --kv-blue-tint: rgba(47, 93, 138, 0.1);
+    --kv-ink: #2b2a27;
+    --kv-muted: #6b6862;
+    --kv-line: #dcd9d2;
+    --kv-radius: 12px;
+    --kv-radius-small: 8px;
+    --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
+    --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
+
+    font-family: var(--kv-font);
+    color: var(--kv-ink);
+}
+
+/* D46: white card on the grey, thin light border, 12px corners, no shadow until hovered. */
+.kv-card {
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius);
+    transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.kv-card:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--kv-lift-shadow);
+}
+
+/* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
+.kv-button {
+    font: inherit;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: var(--kv-radius-small);
+    border: 1px solid var(--kv-blue);
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    cursor: pointer;
+    transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.kv-button_secondary {
+    background: var(--kv-white);
+    color: var(--kv-blue);
+}
+.kv-button:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--kv-lift-shadow);
+}
+.kv-button:focus-visible,
+.kv-focus:focus-visible {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: 2px;
+}
+
+/* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. */
+.kv-alert {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-tint), var(--kv-blue-tint) 6px, transparent 6px, transparent 12px);
+    border: 2px dashed var(--kv-blue);
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+
+.kv-muted {
+    color: var(--kv-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kv-card,
+    .kv-button {
+        transition: none;
+    }
+    .kv-card:hover,
+    .kv-button:hover {
+        transform: none;
+    }
+}

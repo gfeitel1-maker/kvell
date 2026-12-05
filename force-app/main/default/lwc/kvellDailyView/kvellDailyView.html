@@ -1,0 +1,68 @@
+<template>
+    <div class="view">
+        <template lwc:if={isClosed}>
+            <p class="closed kv-card">{closedText}</p>
+        </template>
+        <template lwc:else>
+            <div class="head">
+                <div class="gutter"></div>
+                <template for:each={columns} for:item="column">
+                    <div key={column.id} class="room-head" data-room-id={column.id}>
+                        <span class="room-name">{column.name}</span>
+                        <span class="room-needs kv-muted">{column.needs}</span>
+                    </div>
+                </template>
+            </div>
+            <div class="body" style={bodyStyle}>
+                <div class="gutter">
+                    <template for:each={hourLabels} for:item="hour">
+                        <span key={hour.key} class="hour kv-muted" style={hour.style}>{hour.label}</span>
+                    </template>
+                </div>
+                <template for:each={columns} for:item="column">
+                    <div key={column.id} class="column" data-room-id={column.id}>
+                        <div class="lanes">
+                            <template for:each={column.blocks} for:item="block">
+                                <button
+                                    key={block.key}
+                                    class={block.className}
+                                    style={block.style}
+                                    title={block.title}
+                                    aria-label={block.title}
+                                    data-teacher-id={block.teacherId}
+                                    onclick={handleTeacher}
+                                >
+                                    {block.label}
+                                </button>
+                            </template>
+                        </div>
+                        <div class="alerts">
+                            <template for:each={column.alerts} for:item="alert">
+                                <template lwc:if={alert.actionable}>
+                                    <button
+                                        key={alert.key}
+                                        class={alert.className}
+                                        style={alert.style}
+                                        aria-label={alert.ariaLabel}
+                                        data-kind={alert.kind}
+                                        data-room-id={column.id}
+                                        data-start={alert.start}
+                                        data-end={alert.end}
+                                        onclick={handleAlert}
+                                    >
+                                        {alert.label}
+                                    </button>
+                                </template>
+                                <template lwc:else>
+                                    <div key={alert.key} class={alert.className} style={alert.style} role="note" title={alert.ariaLabel} aria-label={alert.ariaLabel} data-kind={alert.kind}>
+                                        {alert.label}
+                                    </div>
+                                </template>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+</template>

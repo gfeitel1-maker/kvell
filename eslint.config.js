@@ -1,12 +1,20 @@
 const js = require('@eslint/js');
 const globals = require('globals');
+const babelParser = require('@babel/eslint-parser');
 
 module.exports = [
     { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**'] },
     js.configs.recommended,
     {
         files: ['force-app/**/*.js'],
-        languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.browser } }
+        languageOptions: {
+            ecmaVersion: 2022,
+            sourceType: 'module',
+            globals: { ...globals.browser },
+            // Lightning components use decorators such as @api.
+            parser: babelParser,
+            parserOptions: { requireConfigFile: false, babelOptions: { parserOpts: { plugins: [['decorators', { decoratorsBeforeExport: false }]] } } }
+        }
     },
     {
         files: ['**/__tests__/**/*.js', 'scripts/**/*.js'],
