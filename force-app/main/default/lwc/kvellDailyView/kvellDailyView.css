@@ -1,0 +1,159 @@
+@import 'c/kvellStyles';
+
+.view {
+    background: var(--kv-grey);
+    padding: 16px;
+}
+
+.closed {
+    padding: 24px;
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
+.legend {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 12px 16px;
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+}
+
+.legend-symbol {
+    display: inline-block;
+    min-width: 48px;
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+/* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
+.scroller {
+    overflow: auto;
+    max-height: calc(100vh - 160px);
+}
+
+.head,
+.body {
+    display: grid;
+    gap: 8px;
+    min-width: max-content;
+}
+
+.head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--kv-grey);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--kv-line);
+}
+
+.gutter {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--kv-grey);
+    /* Covers the gap beside it too, so nothing shows through when scrolled sideways. */
+    box-shadow: 8px 0 0 var(--kv-grey);
+}
+
+.room-head {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px;
+}
+
+.room-name {
+    font-weight: 600;
+}
+
+.room-needs {
+    font-size: 0.8rem;
+}
+
+.body {
+    position: relative;
+    margin-top: 8px;
+}
+
+.hour {
+    position: absolute;
+    right: 8px;
+    font-size: 0.75rem;
+    transform: translateY(-50%);
+}
+
+.column {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: 1fr 64px 20px;
+    gap: 4px;
+    border-left: 1px solid var(--kv-line);
+    padding-left: 4px;
+}
+
+.lanes,
+.staffing,
+.leads {
+    position: relative;
+}
+
+.block {
+    position: absolute;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    font: inherit;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: left;
+    vertical-align: top;
+    color: var(--kv-ink);
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.block_cover {
+    border: 2px solid var(--kv-blue);
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+
+.staff {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    padding: 2px 4px;
+    font: inherit;
+    font-size: 0.75rem;
+    text-align: left;
+    border-radius: var(--kv-radius-small);
+}
+
+.staff_under {
+    min-height: 24px;
+    z-index: 1;
+    cursor: pointer;
+}
+
+.lead-mark {
+    position: absolute;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    padding-top: 2px;
+    text-align: center;
+    font-size: 0.75rem;
+    border-style: dotted;
+    border-radius: var(--kv-radius-small);
+}

@@ -1,0 +1,52 @@
+/**
+ * Kvell's default words (D48). Each center can rename any of them (D3); screens always ask here
+ * instead of writing a term themselves.
+ */
+export const DEFAULT_WORDS = Object.freeze({
+    room: 'room',
+    rooms: 'rooms',
+    ageGroup: 'age group',
+    ratio: 'ratio',
+    nap: 'nap',
+    teacher: 'teacher',
+    teachers: 'teachers',
+    lead: 'lead',
+    assistant: 'assistant',
+    float: 'float',
+    usualSchedule: 'usual schedule',
+    break: 'break',
+    planning: 'planning time',
+    absence: 'absence',
+    absent: 'absent',
+    reason: 'reason',
+    cover: 'cover',
+    covering: 'covering',
+    under: 'under',
+    problem: 'problem',
+    closedDay: 'closed day',
+    message: 'message'
+});
+
+/** The center's word for a term, falling back to the default. */
+export function word(key, centerWords) {
+    const custom = centerWords?.[key];
+    if (typeof custom === 'string' && custom.trim()) return custom.trim();
+    return DEFAULT_WORDS[key] ?? key;
+}
+
+/** Same, with the first letter capitalised, for headings and labels. */
+export function Word(key, centerWords) {
+    const w = word(key, centerWords);
+    return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** Read the center's Words__c JSON safely; a broken value falls back to the defaults. */
+export function parseWords(json) {
+    if (!json) return {};
+    try {
+        const parsed = JSON.parse(json);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+        return {};
+    }
+}

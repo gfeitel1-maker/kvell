@@ -388,7 +388,7 @@ function roomPlace(ctx, teacher, records, slot, recordKind) {
     const ids = records.map((r) => r.id).sort(byKey);
     if (roomIds.length > 1) {
         ctx.slotProblems.push({ rule: 'R10', kind: 'doubleBooked', teacherId: teacher.id, recordKind, recordIds: ids, slot });
-        return { type: 'conflict' };
+        return { type: 'conflict', roomIds: roomIds.sort(byKey) };
     }
     if (records.length > 1) {
         ctx.slotProblems.push({ rule: 'R10', kind: 'duplicate', teacherId: teacher.id, recordKind, recordIds: ids, slot });
@@ -553,6 +553,12 @@ function publicRoom({ room, children, required, present, leads }, ctx) {
             start: s.start,
             end: s.end
         })),
+        // R7, R8: teachers present against required, through the open part of the day.
+        staffing: stretches(
+            slots,
+            (s) => `${s.need}|${s.have}`,
+            (s) => s.need !== 0 || s.have > 0
+        ).map((s) => ({ need: s.need, have: s.have, start: s.start, end: s.end })),
         // R8: under when fewer present than required; consecutive equal shortfalls are one stretch.
         under: stretches(
             slots,
@@ -570,12 +576,13 @@ function publicRoom({ room, children, required, present, leads }, ctx) {
 function segmentsOf(slots) {
     return stretches(
         slots,
-        (p) => `${p.type}|${p.roomId ?? ''}|${p.coverId ?? ''}`,
+        (p) => `${p.type}|${p.roomId ?? ''}|${p.coverId ?? ''}|${(p.roomIds ?? []).join(',')}`,
         (p) => p.type !== 'none'
     ).map((s) => {
         const seg = { place: s.type, start: s.start, end: s.end };
         if (s.roomId) seg.roomId = s.roomId;
         if (s.coverId) seg.coverId = s.coverId;
+        if (s.type === 'conflict') seg.roomIds = s.roomIds;
         return seg;
     });
 }
