@@ -39,7 +39,10 @@ export function weekdayOf(date) {
     return day === 0 ? 7 : day;
 }
 
-/** R11: an end time must be after its start time. Returns null when fine, or the reason it's refused. */
+/**
+ * R11: times are on 5-minute marks and an end is after its start. Returns null when fine, or the
+ * reason it's refused.
+ */
 export function checkTimes(start, end) {
     let s;
     let e;
@@ -49,6 +52,7 @@ export function checkTimes(start, end) {
     } catch {
         return 'notATime';
     }
+    if (s % SLOT_MINUTES || e % SLOT_MINUTES) return 'notOnFiveMinutes';
     return e > s ? null : 'endNotAfterStart';
 }
 
@@ -97,7 +101,8 @@ export function planDay(data, date) {
     return {
         date,
         closed: ctx.closed,
-        rooms: rooms.map(publicRoom),
+        hours: ctx.closed ? null : { open: toTime(ctx.open), close: toTime(ctx.close) },
+        rooms: rooms.map((r) => publicRoom(r, ctx)),
         teachers: ctx.teachers.map((t) => ({ teacherId: t.id, segments: segmentsOf(locations.get(t.id)) })),
         problems: sortProblems(ctx.problems)
     };
@@ -106,15 +111,19 @@ export function planDay(data, date) {
 function prepare(data, date) {
     const center = data.center ?? {};
     const weekday = weekdayOf(date);
-    const closedDays = new Set(center.closedDays ?? []);
     const openWeekdays = new Set(center.openWeekdays ?? [1, 2, 3, 4, 5]);
+    const usualOpen = toMinutes(center.openTime ?? '00:00');
+    const usualClose = toMinutes(center.closeTime ?? '24:00');
     const ctx = {
         date,
         weekday,
-        // R2: a closed day, or a weekday the center isn't open.
-        closed: closedDays.has(date) || !openWeekdays.has(weekday),
-        open: toMinutes(center.openTime ?? '00:00'),
-        close: toMinutes(center.closeTime ?? '24:00'),
+        // R2: a weekday the center isn't open (special days may close more, below).
+        closed: !openWeekdays.has(weekday),
+        usualOpen,
+        usualClose,
+        open: usualOpen,
+        close: usualClose,
+        roomHours: new Map(),
         ageGroups: new Map((data.ageGroups ?? []).map((g) => [g.id, g])),
         rooms: [...(data.rooms ?? [])].sort((a, b) => byKey(a.id, b.id)),
         roomsById: new Map((data.rooms ?? []).map((r) => [r.id, r])),
@@ -123,14 +132,70 @@ function prepare(data, date) {
         dailyCounts: new Map(
             (data.dailyCounts ?? []).filter((c) => c.date === date).map((c) => [c.roomId, c.count])
         ),
-        usualBlocks: data.usualBlocks ?? [],
-        absences: (data.absences ?? []).filter((a) => a.date === date),
-        covers: (data.covers ?? []).filter((c) => c.date === date),
+        // Sorted by id so the result never depends on the order records arrive in.
+        usualBlocks: [...(data.usualBlocks ?? [])].sort((a, b) => byKey(a.id, b.id)),
+        absences: (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byKey(a.id, b.id)),
+        covers: (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byKey(a.id, b.id)),
         problems: [],
         slotProblems: [],
         seen: new Set()
     };
+    applySpecialDays(ctx, center.specialDays ?? []);
     return ctx;
+}
+
+/**
+ * R2a: special days close the whole day, or open late or close early, for the whole center or for
+ * chosen rooms (like Shoresh's half-day groups, D51).
+ */
+function applySpecialDays(ctx, specialDays) {
+    const today = specialDays.filter((d) => d.date === ctx.date).sort((a, b) => byKey(a.id, b.id));
+    const usable = today.filter((d) => {
+        const refused = d.closed ? null : specialTimesRefused(d);
+        if (refused) problem(ctx, { rule: 'R11', kind: refused, recordKind: 'specialDay', recordId: d.id });
+        return !refused;
+    });
+    const narrow = (hours, d) => {
+        if (d.closed) return { ...hours, closed: true };
+        return {
+            closed: hours.closed,
+            open: d.openTime ? Math.max(hours.open, toMinutes(d.openTime)) : hours.open,
+            close: d.closeTime ? Math.min(hours.close, toMinutes(d.closeTime)) : hours.close
+        };
+    };
+    let day = { closed: ctx.closed, open: ctx.open, close: ctx.close };
+    for (const d of usable.filter((x) => !(x.roomIds ?? []).length)) day = narrow(day, d);
+    if (day.close <= day.open) day.closed = true;
+    ctx.closed = day.closed;
+    ctx.open = day.open;
+    ctx.close = day.close;
+    for (const room of ctx.rooms) {
+        let hours = { ...day };
+        for (const d of usable.filter((x) => (x.roomIds ?? []).includes(room.id))) hours = narrow(hours, d);
+        if (hours.close <= hours.open) hours.closed = true;
+        ctx.roomHours.set(room.id, hours);
+    }
+}
+
+function specialTimesRefused(d) {
+    if (d.openTime && d.closeTime) return checkTimes(d.openTime, d.closeTime);
+    const one = d.openTime ?? d.closeTime;
+    if (!one) return 'nothingToChange';
+    return checkTimes(one === d.openTime ? one : '00:00', one === d.closeTime ? one : '24:00');
+}
+
+function hoursFor(ctx, roomId) {
+    return ctx.roomHours.get(roomId) ?? { closed: ctx.closed, open: ctx.open, close: ctx.close };
+}
+
+/** The part of a usual block left after a special day narrows the hours. Null when nothing is left. */
+function clipToSpecialHours(ctx, block, hours) {
+    if (hours.closed) return null;
+    let from = toMinutes(block.start);
+    let to = toMinutes(block.end);
+    if (hours.open > ctx.usualOpen) from = Math.max(from, hours.open);
+    if (hours.close < ctx.usualClose) to = Math.min(to, hours.close);
+    return to > from ? [from / SLOT_MINUTES, to / SLOT_MINUTES] : null;
 }
 
 function problem(ctx, entry) {
@@ -140,14 +205,15 @@ function problem(ctx, entry) {
     ctx.problems.push(entry);
 }
 
-function validRecord(ctx, record, recordKind) {
+function validRecord(ctx, record, recordKind, hours) {
     const reason = checkTimes(record.start, record.end);
     if (reason) {
         problem(ctx, { rule: 'R11', kind: reason, recordKind, recordId: record.id });
         return false;
     }
-    // R11: allowed outside opening hours, but shown.
-    if (toMinutes(record.start) < ctx.open || toMinutes(record.end) > ctx.close) {
+    // R11: allowed outside opening hours, but shown. Usual blocks are judged against the usual hours,
+    // so a special day doesn't flag every teacher's weekly schedule (as with D50).
+    if (toMinutes(record.start) < hours.open || toMinutes(record.end) > hours.close) {
         problem(ctx, { rule: 'R11', kind: 'outsideOpeningHours', recordKind, recordId: record.id });
     }
     return true;
@@ -183,7 +249,7 @@ function locateTeacher(ctx, teacher) {
     const usual = Array.from({ length: SLOTS }, () => []);
     if (teacher.active) {
         for (const block of blocks) {
-            if (!validRecord(ctx, block, 'usualBlock')) continue;
+            if (!validRecord(ctx, block, 'usualBlock', { open: ctx.usualOpen, close: ctx.usualClose })) continue;
             if (block.kind === 'room') {
                 const room = ctx.roomsById.get(block.roomId);
                 if (!room || !room.active) {
@@ -191,8 +257,10 @@ function locateTeacher(ctx, teacher) {
                     continue;
                 }
             }
-            const [from, to] = slotRange(block.start, block.end);
-            for (let i = from; i < to; i++) usual[i].push(block);
+            // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
+            const range = clipToSpecialHours(ctx, block, block.kind === 'room' ? hoursFor(ctx, block.roomId) : hoursFor(ctx));
+            if (!range) continue;
+            for (let i = range[0]; i < range[1]; i++) usual[i].push(block);
         }
     }
     for (let i = 0; i < SLOTS; i++) slots[i] = usualPlace(ctx, teacher, usual[i], i);
@@ -200,14 +268,19 @@ function locateTeacher(ctx, teacher) {
     // R4: a cover moves its teacher. R5: an inactive teacher's covers count for nothing.
     const coverSlots = Array.from({ length: SLOTS }, () => []);
     for (const cover of covers) {
-        if (!validRecord(ctx, cover, 'cover')) continue;
         const room = ctx.roomsById.get(cover.roomId);
+        if (!validRecord(ctx, cover, 'cover', hoursFor(ctx, cover.roomId))) continue;
         if (!teacher.active) {
             problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', teacherId: teacher.id, coverId: cover.id });
             continue;
         }
         if (!room || !room.active) {
             problem(ctx, { rule: 'R12', kind: 'inactiveRoom', recordKind: 'cover', recordId: cover.id });
+            continue;
+        }
+        if (hoursFor(ctx, cover.roomId).closed) {
+            // R2a, R12: a cover in a room closed for the day can't apply.
+            problem(ctx, { rule: 'R12', kind: 'coverInClosedRoom', coverId: cover.id });
             continue;
         }
         const [from, to] = slotRange(cover.start, cover.end);
@@ -220,7 +293,7 @@ function locateTeacher(ctx, teacher) {
             // R4, R10: covering over a break or planning time loses it.
             problem(ctx, { rule: 'R10', kind: 'coverOverBreak', teacherId: teacher.id, coverId: here[0].id, slot: i });
         }
-        slots[i] = placeFromCovers(ctx, teacher, here, i);
+        slots[i] = placeFromCovers(ctx, teacher, here, i, slots[i]);
     }
 
     // R3: an absence removes the teacher from everything for its time.
@@ -228,15 +301,16 @@ function locateTeacher(ctx, teacher) {
         let from = 0;
         let to = SLOTS;
         if (absence.start || absence.end) {
-            if (checkTimes(absence.start, absence.end)) {
-                problem(ctx, { rule: 'R11', kind: 'endNotAfterStart', recordKind: 'absence', recordId: absence.id });
+            const refused = checkTimes(absence.start, absence.end);
+            if (refused) {
+                problem(ctx, { rule: 'R11', kind: refused, recordKind: 'absence', recordId: absence.id });
                 continue;
             }
             [from, to] = slotRange(absence.start, absence.end);
         }
         for (let i = from; i < to; i++) {
-            if (slots[i].coverId) {
-                problem(ctx, { rule: 'R3', kind: 'coverDuringAbsence', teacherId: teacher.id, coverId: slots[i].coverId });
+            for (const coverId of slots[i].coverIds ?? []) {
+                problem(ctx, { rule: 'R3', kind: 'coverDuringAbsence', teacherId: teacher.id, coverId });
             }
             slots[i] = { type: 'absent' };
         }
@@ -254,9 +328,11 @@ function usualPlace(ctx, teacher, blocks, slot) {
     return roomPlace(ctx, teacher, roomBlocks, slot, 'usualBlock');
 }
 
-function placeFromCovers(ctx, teacher, covers, slot) {
+function placeFromCovers(ctx, teacher, covers, slot, usual) {
     const place = roomPlace(ctx, teacher, covers, slot, 'cover');
-    if (place.type === 'room') place.coverId = covers[0].id;
+    place.coverIds = covers.map((c) => c.id);
+    if (place.type === 'room') place.coverId = place.coverIds[0];
+    place.usual = usual; // where the teacher would be without the cover (R13)
     return place;
 }
 
@@ -328,7 +404,11 @@ export function requiredTeachers(room, ageGroups, children, minute) {
     if (usable.length === 0) return null;
     if (!children) return 0;
     const napping =
-        room.napStart && room.napEnd && minute >= toMinutes(room.napStart) && minute < toMinutes(room.napEnd);
+        room.napStart &&
+        room.napEnd &&
+        checkTimes(room.napStart, room.napEnd) === null &&
+        minute >= toMinutes(room.napStart) &&
+        minute < toMinutes(room.napEnd);
     return Math.max(
         ...usable.map((g) => {
             const nap = Number.isFinite(g.napChildrenPerTeacher) && g.napChildrenPerTeacher >= 1;
@@ -344,14 +424,20 @@ function assessRoom(ctx, room, locations) {
     if (groups.some((g) => g && !(Number.isFinite(g.childrenPerTeacher) && g.childrenPerTeacher >= 1))) {
         problem(ctx, { rule: 'R12', kind: 'invalidRatio', roomId: room.id });
     }
-    const children = ctx.closed ? 0 : childrenIn(ctx, room);
+    if (groups.some((g) => !g)) problem(ctx, { rule: 'R12', kind: 'missingAgeGroup', roomId: room.id });
+    if ((room.napStart || room.napEnd) && checkTimes(room.napStart, room.napEnd)) {
+        // R11: a nap window that can't be used is ignored, and shown.
+        problem(ctx, { rule: 'R11', kind: checkTimes(room.napStart, room.napEnd), recordKind: 'room', recordId: room.id });
+    }
+    const hours = hoursFor(ctx, room.id);
+    const children = hours.closed ? 0 : childrenIn(ctx, room);
     const required = [];
     const present = [];
     const leads = [];
     let noAgeGroup = false;
     for (let i = 0; i < SLOTS; i++) {
         const minute = i * SLOT_MINUTES;
-        const isOpen = !ctx.closed && minute >= ctx.open && minute < ctx.close;
+        const isOpen = !hours.closed && minute >= hours.open && minute < hours.close;
         const need = isOpen ? requiredTeachers(room, ctx.ageGroups, children, minute) : 0;
         if (need === null) noAgeGroup = true;
         required.push(need);
@@ -372,7 +458,10 @@ function assessRoom(ctx, room, locations) {
     return { room, children, required, present, leads };
 }
 
-/** R13: the parts of a cover its room doesn't need: not under, and still with a lead, without it. */
+/**
+ * R13: the parts of a cover its room doesn't need: without it the room isn't under and still has a
+ * lead, or the teacher would be in that room anyway. Only during opening hours (D49).
+ */
 function notNeededCovers(ctx, rooms, locations) {
     const byRoom = new Map(rooms.map((r) => [r.room.id, r]));
     for (const teacher of ctx.teachers) {
@@ -383,7 +472,10 @@ function notNeededCovers(ctx, rooms, locations) {
             if (!place.coverId) continue;
             const r = byRoom.get(place.roomId);
             const need = r.required[i];
-            if (need === null) continue;
+            const minute = i * SLOT_MINUTES;
+            const hours = hoursFor(ctx, place.roomId);
+            if (need === null || minute < hours.open || minute >= hours.close) continue;
+            const anyway = place.usual?.type === 'room' && place.usual.roomId === place.roomId;
             const othersLead = ctx.teachers.some(
                 (t) =>
                     t.id !== teacher.id &&
@@ -392,7 +484,7 @@ function notNeededCovers(ctx, rooms, locations) {
                     locations.get(t.id)[i].roomId === place.roomId
             );
             const leadOk = need === 0 || teacher.role !== 'lead' || othersLead;
-            if (r.present[i] - 1 >= need && leadOk) {
+            if (anyway || (r.present[i] - 1 >= need && leadOk)) {
                 if (!marks.has(place.coverId)) marks.set(place.coverId, Array(SLOTS).fill(false));
                 marks.get(place.coverId)[i] = true;
             }
@@ -405,10 +497,12 @@ function notNeededCovers(ctx, rooms, locations) {
     }
 }
 
-function publicRoom({ room, children, required, present, leads }) {
+function publicRoom({ room, children, required, present, leads }, ctx) {
     const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] }));
+    const hours = hoursFor(ctx, room.id);
     return {
         roomId: room.id,
+        hours: hours.closed ? null : { open: toTime(hours.open), close: toTime(hours.close) },
         children,
         // R6: what the room needs through the day ("?" shows as need: null).
         required: stretches(slots, (s) => String(s.need), () => true).map((s) => ({
@@ -502,7 +596,7 @@ function statusOf(segment, roomId) {
             if (segment.roomId === roomId) return 'inThisRoom';
             return segment.coverId ? 'covering' : 'inRoom';
         case 'onShift':
-            return 'free';
+            return 'onShift';
         case 'conflict':
             return 'doubleBooked';
         default:
