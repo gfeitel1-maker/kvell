@@ -1,0 +1,19 @@
+const js = require('@eslint/js');
+const globals = require('globals');
+
+module.exports = [
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**'] },
+    js.configs.recommended,
+    {
+        files: ['force-app/**/*.js'],
+        languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { ...globals.browser } }
+    },
+    {
+        files: ['**/__tests__/**/*.js', 'scripts/**/*.js'],
+        languageOptions: { globals: { ...globals.jest, ...globals.node } }
+    },
+    {
+        files: ['*.config.js', 'scripts/**/*.js'],
+        languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
+    }
+];
