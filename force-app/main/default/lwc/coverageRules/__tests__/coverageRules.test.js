@@ -131,6 +131,48 @@ describe('who is where', () => {
         expect(shut.closed).toBe(false);
     });
 
+    test('R2a a teacher whose room closes has no break or planning after it', () => {
+        const blocks = [...center().usualBlocks, { id: 'b5', teacherId: 't-dov', kind: 'break', weekday: 1, start: '13:00', end: '13:30' }];
+        const shut = planDay(center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Trip', closed: true, roomIds: ['r-pre'] }) }), MONDAY);
+        expect(segments(shut, 't-dov')).toEqual([]);
+        const early = planDay(center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Half', closeTime: '12:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(segments(early, 't-dov')).toEqual([{ place: 'room', roomId: 'r-pre', start: '07:00', end: '12:00' }]);
+        // A float keeps the center's hours.
+        expect(segments(early, 't-cara')).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R2a center and room special days combine', () => {
+        const plan = planDay(center({ center: special(
+            { id: 's1', date: MONDAY, label: 'Center', closeTime: '14:00' },
+            { id: 's2', date: MONDAY, label: 'Pre-K', closeTime: '12:00', roomIds: ['r-pre'] }
+        ) }), MONDAY);
+        expect(room(plan, 'r-pre').hours).toEqual({ open: '07:00', close: '12:00' });
+        expect(room(plan, 'r-tod').hours).toEqual({ open: '07:00', close: '14:00' });
+    });
+
+    test('R2a a special day that names a missing room, or widens the hours, is flagged', () => {
+        const plan = planDay(center({ center: special(
+            { id: 's1', date: MONDAY, label: 'Typo', closed: true, roomIds: ['r-nope'] },
+            { id: 's2', date: MONDAY, label: 'Long day', openTime: '06:00', closeTime: '20:00' }
+        ) }), MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'specialDay', recordId: 's1', roomId: 'r-nope' });
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'widensHours', recordKind: 'specialDay', recordId: 's2' });
+        expect(plan.hours).toEqual({ open: '07:00', close: '18:00' });
+    });
+
+    test('R2a a cover in a room closed by its times is flagged once', () => {
+        const plan = planDay(center({
+            center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '10:00', closeTime: '10:00', roomIds: ['r-pre'] }, { id: 's2', date: MONDAY, label: 'y', closeTime: '07:00', roomIds: ['r-pre'] }),
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        }), MONDAY);
+        expect(plan.problems.filter((p) => p.recordId === 'c1' || p.coverId === 'c1')).toEqual([{ rule: 'R12', kind: 'coverInClosedRoom', coverId: 'c1' }]);
+    });
+
+    test('R11 the center\'s own hours must be on 5-minute marks', () => {
+        const plan = planDay(center({ center: { openTime: '07:03', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] } }), MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'center' });
+    });
+
     test('R2a a cover in a room closed for the day is flagged and ignored', () => {
         const data = center({
             center: special({ id: 's1', date: MONDAY, label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] }),
@@ -150,6 +192,7 @@ describe('who is where', () => {
         expect(odd.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'specialDay', recordId: 's1' });
         expect(odd.problems).toContainEqual({ rule: 'R11', kind: 'nothingToChange', recordKind: 'specialDay', recordId: 's2' });
         expect(odd.hours).toEqual({ open: '07:00', close: '18:00' });
+        expect(planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '12:00', closeTime: '12:00' }) }), MONDAY).closed).toBe(false);
     });
 
     test('R3 a part-day absence removes the teacher for those hours only', () => {
@@ -605,7 +648,8 @@ describe('determinism', () => {
             ],
             covers: [
                 { id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' },
-                { id: 'c2', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' }
+                { id: 'c2', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' },
+                { teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' }
             ]
         });
         const before = JSON.stringify(data);

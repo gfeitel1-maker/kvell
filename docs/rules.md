@@ -47,8 +47,11 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Times are on 5-minute marks.** Anything else is refused (R11), so no time is quietly widened.
 - **Records are sorted by id first**, so the result never depends on the order they arrive in.
 - **On a special day, usual schedules shrink to the day's or the room's hours.** A teacher whose
-  room closes early shows as not scheduled after that. Their usual blocks are judged against the
-  usual hours, so a special day doesn't flag every weekly schedule.
+  room closes early shows as not scheduled after that, breaks and planning included; a float keeps
+  the center's hours. Usual blocks are judged against the usual hours, so a special day doesn't
+  flag every weekly schedule.
+- **A special day only narrows the hours.** One that would widen them, or names a missing room, is
+  flagged.
 - **A cover that provides the room's only lead is still needed** (R13 with D35). A cover into the
   teacher's own usual room is never needed.
 - **"Not needed" is judged one cover at a time.** Two spare covers in one room are each flagged;
