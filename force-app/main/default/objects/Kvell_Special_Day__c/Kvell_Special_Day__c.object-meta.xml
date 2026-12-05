@@ -13,7 +13,7 @@
     <externalSharingModel>Private</externalSharingModel>
     <label>Kvell Special Day</label>
     <nameField>
-        <label>Label</label>
+        <label>Special Day Name</label>
         <type>Text</type>
     </nameField>
     <pluralLabel>Kvell Special Days</pluralLabel>

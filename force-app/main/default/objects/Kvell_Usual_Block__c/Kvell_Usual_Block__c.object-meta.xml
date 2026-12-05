@@ -17,6 +17,7 @@
         <label>Block Number</label>
         <type>AutoNumber</type>
     </nameField>
+    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Usual Blocks</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

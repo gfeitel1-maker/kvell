@@ -4,7 +4,7 @@
     <description>Weekdays the center is usually open (R2).</description>
     <inlineHelpText>Pick every weekday the center opens.</inlineHelpText>
     <label>Open Weekdays</label>
-    <required>false</required>
+    <required>true</required>
     <trackHistory>false</trackHistory>
     <type>MultiselectPicklist</type>
     <valueSet>

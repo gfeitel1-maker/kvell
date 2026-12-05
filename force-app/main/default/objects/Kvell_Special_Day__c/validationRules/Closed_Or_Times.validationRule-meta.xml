@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Closed_Or_Times</fullName>
+    <active>true</active>
+    <errorConditionFormula>Closed__c &amp;&amp; (NOT(ISBLANK(Open_Time__c)) || NOT(ISBLANK(Close_Time__c)))</errorConditionFormula>
+    <errorDisplayField>Closed__c</errorDisplayField>
+    <errorMessage>A day closed all day has no opening or closing time.</errorMessage>
+</ValidationRule>

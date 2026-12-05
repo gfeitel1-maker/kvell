@@ -105,6 +105,24 @@ describe('Salesforce files', () => {
         }
     });
 
+    test('auto-numbered names have a starting number; unique comes after type', () => {
+        for (const o of objects) {
+            if (text(o.doc, 'displayFormat')) expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, '1']);
+            for (const f of o.fields) {
+                const raw = fs.readFileSync(path.join(objectsDir, o.api, 'fields', f.file), 'utf8');
+                if (raw.includes('<unique>')) expect([f.file, raw.indexOf('<unique>') > raw.indexOf('<type>')]).toEqual([f.file, true]);
+            }
+        }
+    });
+
+    test('teachers, rooms, age groups and the center are deactivated, never deleted, so history survives', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c']) {
+            const p = perms.find((x) => text(x, 'object') === api);
+            expect([api, text(p, 'allowDelete')]).toEqual([api, 'false']);
+        }
+    });
+
     test('no field could hold HR or pay records (D5)', () => {
         const banned = /salary|wage|pay|hours_worked|ssn|birth|address|emergency/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);

@@ -8,6 +8,6 @@
     <required>true</required>
     <scale>0</scale>
     <trackHistory>false</trackHistory>
-    <unique>false</unique>
     <type>Number</type>
+    <unique>false</unique>
 </CustomField>

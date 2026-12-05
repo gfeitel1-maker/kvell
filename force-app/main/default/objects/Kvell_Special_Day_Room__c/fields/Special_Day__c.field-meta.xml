@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Special_Day__c</fullName>
-    <description>The special day.</description>
-    <inlineHelpText>The special day.</inlineHelpText>
+    <description>The special day this room is part of.</description>
+    <inlineHelpText>The special day that applies to this room.</inlineHelpText>
     <label>Special Day</label>
     <referenceTo>Kvell_Special_Day__c</referenceTo>
     <relationshipLabel>Rooms</relationshipLabel>

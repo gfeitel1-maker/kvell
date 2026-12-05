@@ -17,6 +17,7 @@
         <label>Cover Number</label>
         <type>AutoNumber</type>
     </nameField>
+    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Covers</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

@@ -32,6 +32,15 @@ Message and change-history objects come with the messages and history work (R16,
 - **Validation rules refuse what R11 refuses:** an end not after its start, and times off a
   5-minute mark. They also refuse a room block with no room, an effective-until before
   effective-from, and a special day that changes nothing.
+- **Teachers, rooms, age groups and the center can't be deleted by the admin permission set.**
+  They are deactivated instead, so a teacher's past usual weeks, absences and covers survive.
+- **A cover can be moved to another teacher** without deleting it.
+- **Required:** the center's time zone, open weekdays and hours; each room's child count.
+- **Not prevented at the data level yet:** two daily counts for one room and date, the same age
+  group linked to a room twice, or more than one center record. The screens will prevent these,
+  and the loader uses the most recently changed record if they happen.
+- **Absence reason is text**, chosen in Kvell from the center's list, so a center can change its
+  list without a Salesforce change.
 - **Nothing to deploy to yet (D19).** `scripts/metadata.test.js` checks what can be checked
   locally: well-formed files, names, relationships, validation rules naming real fields, and the
   admin permission set. Deploy errors only an org can find are **not yet checked**.

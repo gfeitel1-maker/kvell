@@ -17,6 +17,7 @@
         <label>Link Number</label>
         <type>AutoNumber</type>
     </nameField>
+    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Special Day Rooms</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

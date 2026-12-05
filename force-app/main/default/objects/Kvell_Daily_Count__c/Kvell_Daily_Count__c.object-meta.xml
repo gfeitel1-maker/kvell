@@ -17,6 +17,7 @@
         <label>Count Number</label>
         <type>AutoNumber</type>
     </nameField>
+    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Daily Counts</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>
