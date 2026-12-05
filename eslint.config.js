@@ -3,7 +3,7 @@ const globals = require('globals');
 const babelParser = require('@babel/eslint-parser');
 
 module.exports = [
-    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**'] },
+    { ignores: ['node_modules/**', 'coverage/**', '.sf/**', '.sfdx/**', 'preview/dist/**', 'preview/modules/**'] },
     js.configs.recommended,
     {
         files: ['force-app/**/*.js'],
@@ -23,5 +23,9 @@ module.exports = [
     {
         files: ['*.config.js', 'scripts/**/*.js'],
         languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } }
+    },
+    {
+        files: ['preview/**/*.js', 'scripts/synthetic.test.js'],
+        languageOptions: { sourceType: 'module', globals: { ...globals.browser, ...globals.jest } }
     }
 ];

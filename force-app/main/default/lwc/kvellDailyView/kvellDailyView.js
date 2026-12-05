@@ -72,7 +72,7 @@ export default class KvellDailyView extends LightningElement {
 
     get gridStyle() {
         const count = Math.max(1, this.plan?.rooms.length ?? 1);
-        return `grid-template-columns:64px repeat(${count}, minmax(200px, 1fr))`;
+        return `grid-template-columns:64px repeat(${count}, minmax(240px, 1fr))`;
     }
 
     get bodyStyle() {
@@ -138,7 +138,8 @@ export default class KvellDailyView extends LightningElement {
             return {
                 key: `${s.teacherId}-${s.start}-${s.coverId ?? s.place}`,
                 teacherId: s.teacherId,
-                label: `${mark}${name}`,
+                label: `${mark}${shortName(name)}`,
+                title: name,
                 ariaLabel: `${name}${lead}, ${s.start} to ${s.end}${note}`,
                 className: `block kv-card kv-focus${isCover ? ' block_cover' : ''}${isConflict ? ' block_conflict kv-alert' : ''}`,
                 style: `${this.position(s.start, s.end)};left:${(s.lane * 100) / s.lanes}%;width:${100 / s.lanes}%`
@@ -234,6 +235,13 @@ function assignLanes(segments) {
         groupEnd = Math.max(groupEnd, s.to);
     }
     if (group.length) close();
+}
+
+/** "Avery Brookfield" becomes "Avery B." so three teachers fit side by side; the full name is still read out. */
+function shortName(name) {
+    if (name === NO_NAME) return name;
+    const parts = name.trim().split(/\s+/);
+    return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1].charAt(0)}.` : name;
 }
 
 function hourLabel(minutes) {

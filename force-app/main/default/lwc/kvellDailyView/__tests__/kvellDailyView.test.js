@@ -67,10 +67,11 @@ describe('daily view', () => {
         );
         const pre = el.shadowRoot.querySelector('.column[data-room-id="r-pre"]');
         const labels = [...pre.querySelectorAll('.block')].map((b) => b.textContent.trim());
-        expect(labels).toEqual(['Dov Test', '✓ Cara Float']);
+        expect(labels).toEqual(['Dov T.', '✓ Cara F.']);
         const cover = [...pre.querySelectorAll('.block')].find((b) => b.textContent.includes('Cara'));
         expect(cover.className).toContain('block_cover');
         expect(cover.getAttribute('aria-label')).toBe('Cara Float, 09:00 to 10:00, covering');
+        expect(cover.getAttribute('title')).toBe('Cara Float');
     });
 
     test('overlapping teachers sit side by side, never on top of each other', () => {
@@ -212,7 +213,7 @@ describe('daily view', () => {
         );
         for (const roomId of ['r-tod', 'r-pre']) {
             const block = el.shadowRoot.querySelector(`.column[data-room-id="${roomId}"] .block[data-teacher-id="t-cara"]`);
-            expect(block.textContent.trim()).toBe('✕ Cara Float');
+            expect(block.textContent.trim()).toBe('✕ Cara F.');
             expect(block.getAttribute('aria-label')).toBe('Cara Float, 09:00 to 10:00, double-booked');
         }
     });
@@ -229,7 +230,7 @@ describe('daily view', () => {
         const input = data();
         input.rooms = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `Room ${i}`, displayOrder: i, active: true, childCount: 4, ageGroupIds: ['tod'] }));
         const el = render(input);
-        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px repeat(12, minmax(200px, 1fr))');
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px repeat(12, minmax(240px, 1fr))');
         expect(el.shadowRoot.querySelector('.scroller')).not.toBeNull();
     });
 

@@ -1,0 +1,132 @@
+/**
+ * A synthetic center for trying Kvell without Salesforce (Greg, 2026-12-05): 30 rooms, three
+ * teachers per room (one lead, two assistants) and 5 floats. Every name is invented, and the
+ * ratios are sample figures, not any state's rules.
+ *
+ * The same input always gives the same center: nothing here is random.
+ */
+
+export const DEMO_DATE = '2026-12-07'; // a Monday
+
+const AGE_GROUPS = [
+    { id: 'ag-inf', name: 'Infants', childrenPerTeacher: 4, napChildrenPerTeacher: 4, rooms: 4, children: 8, nap: ['12:00', '14:00'] },
+    { id: 'ag-tod', name: 'Toddlers', childrenPerTeacher: 6, napChildrenPerTeacher: 12, rooms: 6, children: 12, nap: ['12:30', '14:30'] },
+    { id: 'ag-two', name: 'Twos', childrenPerTeacher: 8, napChildrenPerTeacher: 16, rooms: 6, children: 16, nap: ['12:30', '14:30'] },
+    { id: 'ag-thr', name: 'Threes', childrenPerTeacher: 10, napChildrenPerTeacher: 20, rooms: 7, children: 20, nap: ['13:00', '14:30'] },
+    { id: 'ag-pre', name: 'Pre-K', childrenPerTeacher: 12, napChildrenPerTeacher: 24, rooms: 7, children: 24, nap: ['13:00', '14:30'] }
+];
+
+const FIRST = ['Avery', 'Blair', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan',
+    'Noa', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sage', 'Tatum', 'Uri', 'Vale', 'Wren', 'Xan', 'Yael', 'Zion'];
+const LAST = ['Brookfield', 'Cedarline', 'Dovetail', 'Elmstead', 'Fernwood', 'Glenmoor', 'Hollowell', 'Ivybank', 'Juniper',
+    'Kestrel', 'Larkspur', 'Meadowell', 'Northbrook', 'Oakhurst', 'Pinecrest', 'Quillfeather', 'Riverstone', 'Stillwater'];
+
+const WEEKDAYS = [1, 2, 3, 4, 5];
+
+function nameFor(i) {
+    return `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
+}
+
+/** Add minutes to an "HH:MM" time. */
+function plus(time, minutes) {
+    const [h, m] = time.split(':').map(Number);
+    const total = h * 60 + m + minutes;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The center with its usual weeks and nothing else: no absences, covers or special days. */
+export function usualCenter() {
+    const ageGroups = AGE_GROUPS.map(({ id, name, childrenPerTeacher, napChildrenPerTeacher }) => ({
+        id,
+        name,
+        childrenPerTeacher,
+        napChildrenPerTeacher
+    }));
+    const rooms = [];
+    const teachers = [];
+    const usualBlocks = [];
+    let roomNumber = 0;
+    let person = 0;
+    let block = 0;
+    const addBlock = (teacherId, kind, start, end, roomId) => {
+        for (const weekday of WEEKDAYS) {
+            block++;
+            usualBlocks.push({ id: `ub-${String(block).padStart(4, '0')}`, teacherId, kind, roomId: kind === 'room' ? roomId : undefined, weekday, start, end });
+        }
+    };
+
+    for (const group of AGE_GROUPS) {
+        for (let n = 1; n <= group.rooms; n++) {
+            roomNumber++;
+            const roomId = `room-${String(roomNumber).padStart(2, '0')}`;
+            rooms.push({
+                id: roomId,
+                name: `${group.name} ${n}`,
+                displayOrder: roomNumber,
+                active: true,
+                childCount: group.children,
+                napStart: group.nap[0],
+                napEnd: group.nap[1],
+                ageGroupIds: [group.id]
+            });
+            // One lead and two assistants, all 7:30 to 5:30. Breaks are staggered through the late
+            // morning so only one teacher is away at a time; the lead also has an hour of planning
+            // during nap.
+            const staff = ['lead', 'assistant', 'assistant'];
+            staff.forEach((role, k) => {
+                person++;
+                const teacherId = `t-${String(person).padStart(3, '0')}`;
+                teachers.push({ id: teacherId, name: nameFor(person - 1), role, active: true });
+                addBlock(teacherId, 'room', '07:30', '17:30', roomId);
+                const breakStart = plus('10:00', ((roomNumber + k * 2) % 6) * 15); // 10:00 to 11:15 starts, clear of nap
+                addBlock(teacherId, 'break', breakStart, plus(breakStart, 30));
+                if (role === 'lead') addBlock(teacherId, 'planning', group.nap[0], plus(group.nap[0], 60));
+            });
+        }
+    }
+
+    for (let f = 1; f <= 5; f++) {
+        person++;
+        const teacherId = `t-${String(person).padStart(3, '0')}`;
+        teachers.push({ id: teacherId, name: nameFor(person - 1), role: 'float', active: true });
+        addBlock(teacherId, 'onShift', '07:30', '17:30');
+        addBlock(teacherId, 'break', plus('11:30', f * 15), plus('12:00', f * 15));
+    }
+
+    return {
+        center: { openTime: '07:30', closeTime: '17:30', openWeekdays: WEEKDAYS, specialDays: [] },
+        ageGroups,
+        rooms,
+        dailyCounts: [],
+        teachers,
+        usualBlocks,
+        absences: [],
+        covers: []
+    };
+}
+
+/**
+ * The demo Monday: some teachers out, some floats placed, one room closing early, and a daily count
+ * from registration. Reasons are included to prove they never reach any screen but the absences table.
+ */
+export function demoCenter() {
+    const data = usualCenter();
+    const t = (n) => `t-${String(n).padStart(3, '0')}`;
+    data.absences = [
+        { id: 'ab-01', teacherId: t(2), date: DEMO_DATE, start: null, end: null, reason: 'Sick' },
+        { id: 'ab-02', teacherId: t(8), date: DEMO_DATE, start: null, end: null, reason: 'Planned leave' },
+        { id: 'ab-03', teacherId: t(9), date: DEMO_DATE, start: '07:30', end: '12:00', reason: 'Appointment' },
+        { id: 'ab-04', teacherId: t(31), date: DEMO_DATE, start: null, end: null, reason: 'Sick' },
+        { id: 'ab-05', teacherId: t(46), date: DEMO_DATE, start: '13:00', end: '17:30', reason: 'Family' },
+        { id: 'ab-06', teacherId: t(64), date: DEMO_DATE, start: null, end: null, reason: 'Training' },
+        { id: 'ab-07', teacherId: t(65), date: DEMO_DATE, start: null, end: null, reason: 'Sick' }
+    ];
+    data.covers = [
+        { id: 'cv-01', teacherId: t(91), roomId: 'room-01', date: DEMO_DATE, start: '07:30', end: '17:30' },
+        { id: 'cv-02', teacherId: t(92), roomId: 'room-03', date: DEMO_DATE, start: '07:30', end: '12:00' },
+        { id: 'cv-03', teacherId: t(93), roomId: 'room-22', date: DEMO_DATE, start: '07:30', end: '12:30' }
+    ];
+    data.center.specialDays = [{ id: 'sd-01', date: DEMO_DATE, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
+    data.dailyCounts = [{ roomId: 'room-11', date: DEMO_DATE, count: 13, source: 'Registration (synthetic)' }];
+    return data;
+}
