@@ -1,0 +1,62 @@
+# Coverage rules: where each one lives and what tests it
+
+The rules are written out in full in the project wiki (`../wiki/product/spec.md`, section 4). This
+page maps each rule number to its code and its tests. A test checks that every rule marked
+**built** here has at least one test whose name starts with its number
+(`scripts/rules.test.js`).
+
+Code: `force-app/main/default/lwc/coverageRules/coverageRules.js`
+Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js`
+
+| Rule | In plain words | Status |
+|---|---|---|
+| R1 | A usual block applies on its weekday, within its effective dates (both ends included) | built |
+| R2 | A closed day or closed weekday: nobody planned, no room under, a cover is a problem | built |
+| R2a | A special day closes the whole day, opens late or closes early, for the center or chosen rooms; usual schedules shrink to fit | built |
+| R3 | An absence removes the teacher from everything for its time | built |
+| R4 | A cover moves its teacher out of their usual place, breaks included | built |
+| R5 | An inactive teacher's blocks and covers count for nothing | built |
+| R6 | A room needs children ÷ children per teacher, rounded up; nap figure in the room's nap window | built |
+| R7 | Present = teachers placed in the room by usual blocks or covers, minus absent and moved | built |
+| R8 | Under = fewer present than required, as stretches with the shortfall | built |
+| R9 | Mixed-age rooms: the age group needing the most teachers wins | built |
+| R10 | Double-booked or duplicate placements, and a cover over a break, are problems | built |
+| R11 | End not after start is refused; outside opening hours is allowed and flagged | built |
+| R12 | Closed-day covers, inactive teachers or rooms, no age group, count over limit, bad ratio | built |
+| R13 | The parts of a cover its room doesn't need are flagged | built |
+| R13a | A room that needs a teacher but has no lead present is flagged | built |
+| R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
+| R15 | Undo, one step at a time | later (screens) |
+| R16 | Every change recorded in history | later (server) |
+| R17 | Removing an absence never removes a cover | later (server) |
+| R18 | Messages are drafted, never sent automatically | later (server) |
+| R19 | Messages go by each teacher's channel; failures shown | later (server) |
+
+## Decided by Greg while building
+
+- **Ratios are checked during opening hours only** (D49). Blocks outside them are flagged as
+  outside hours, and a cover there is never called "not needed".
+- **Usual schedules on a closed day are not problems** (D50); only covers placed on it are.
+- **Special days** (D51): close the whole day, or open late or close early, for the whole center
+  or for chosen rooms, like Shoresh's half-day groups.
+
+## Technical calls made while building (for review)
+
+- **Double-booked counts nowhere.** A teacher placed in two rooms at once counts toward neither,
+  so the shortfall shows instead of one room looking covered by someone who can't be there.
+- **Times are on 5-minute marks.** Anything else is refused (R11), so no time is quietly widened.
+- **Records are sorted by id first**, so the result never depends on the order they arrive in.
+- **On a special day, usual schedules shrink to the day's or the room's hours.** A teacher whose
+  room closes early shows as not scheduled after that, breaks and planning included; a float keeps
+  the center's hours. Usual blocks are judged against the usual hours, so a special day doesn't
+  flag every weekly schedule.
+- **A special day only narrows the hours.** One that would widen them, or names a missing room, is
+  flagged.
+- **A cover that provides the room's only lead is still needed** (R13 with D35). A cover into the
+  teacher's own usual room is never needed.
+- **"Not needed" is judged one cover at a time.** Two spare covers in one room are each flagged;
+  removing both could leave the room under. The screen must say so.
+- **A cover during its teacher's absence** is shown as a problem (filed under R3), since it fills
+  nothing.
+- **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
+  covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.

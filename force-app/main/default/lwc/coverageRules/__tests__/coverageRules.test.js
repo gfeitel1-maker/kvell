@@ -1,0 +1,669 @@
+import {
+    planDay,
+    coverOptions,
+    requiredTeachers,
+    checkTimes,
+    toMinutes,
+    toTime,
+    weekdayOf
+} from 'c/coverageRules';
+
+// A made-up center. Every name here is invented.
+const MONDAY = '2026-12-07';
+const TUESDAY = '2026-12-08';
+
+function center(overrides = {}) {
+    const data = {
+        center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] },
+        ageGroups: [
+            { id: 'tod', name: 'Toddlers', childrenPerTeacher: 4, napChildrenPerTeacher: 8 },
+            { id: 'pre', name: 'Pre-K', childrenPerTeacher: 10, napChildrenPerTeacher: null },
+            { id: 'inf', name: 'Infants', childrenPerTeacher: 3, napChildrenPerTeacher: 3 }
+        ],
+        rooms: [
+            { id: 'r-tod', name: 'Toddlers', active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['tod'] },
+            { id: 'r-pre', name: 'Pre-K', active: true, childCount: 10, ageGroupIds: ['pre'] }
+        ],
+        dailyCounts: [],
+        teachers: [
+            { id: 't-ana', name: 'Ana Example', role: 'lead', active: true },
+            { id: 't-ben', name: 'Ben Sample', role: 'assistant', active: true },
+            { id: 't-cara', name: 'Cara Float', role: 'float', active: true },
+            { id: 't-dov', name: 'Dov Test', role: 'lead', active: true }
+        ],
+        usualBlocks: [
+            { id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
+            { id: 'b2', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
+            { id: 'b3', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '07:00', end: '18:00' },
+            { id: 'b4', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' }
+        ],
+        absences: [],
+        covers: []
+    };
+    return { ...data, ...overrides };
+}
+
+const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
+const kinds = (plan) => plan.problems.map((p) => p.kind);
+const segments = (plan, id) => plan.teachers.find((t) => t.teacherId === id).segments;
+
+describe('helpers', () => {
+    test('times and dates convert without any time zone', () => {
+        expect(toMinutes('07:30')).toBe(450);
+        expect(toTime(450)).toBe('07:30');
+        expect(toMinutes('24:00')).toBe(1440);
+        expect(weekdayOf(MONDAY)).toBe(1);
+        expect(weekdayOf('2026-12-13')).toBe(7);
+        expect(() => toMinutes('7:30')).toThrow();
+        expect(() => toMinutes('10:75')).toThrow();
+        expect(() => toMinutes('24:05')).toThrow();
+        expect(() => weekdayOf('12/07/2026')).toThrow();
+    });
+});
+
+describe('who is where', () => {
+    test('R1 a usual block applies only on its weekday', () => {
+        const plan = planDay(center(), TUESDAY);
+        expect(segments(plan, 't-ana')).toEqual([]);
+        expect(segments(planDay(center(), MONDAY), 't-ana')).toEqual([
+            { place: 'room', roomId: 'r-tod', start: '07:00', end: '18:00' }
+        ]);
+    });
+
+    test('R1 effective dates include both ends', () => {
+        const data = center();
+        data.usualBlocks[0] = { ...data.usualBlocks[0], effectiveFrom: MONDAY, effectiveUntil: MONDAY };
+        expect(segments(planDay(data, MONDAY), 't-ana')).toHaveLength(1);
+        expect(segments(planDay(data, '2026-12-14'), 't-ana')).toEqual([]);
+        data.usualBlocks[0] = { ...data.usualBlocks[0], effectiveFrom: '2026-12-14', effectiveUntil: null };
+        expect(segments(planDay(data, MONDAY), 't-ana')).toEqual([]);
+    });
+
+    test('R2 a closed day plans nobody, has no rooms under, and flags covers but not usual schedules (D50)', () => {
+        const data = center({
+            center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, label: 'Holiday', closed: true }] },
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.closed).toBe(true);
+        expect(plan.rooms.every((r) => r.under.length === 0 && r.noLead.length === 0)).toBe(true);
+        expect(plan.teachers.every((t) => t.segments.length === 0)).toBe(true);
+        expect(plan.problems).toEqual([{ rule: 'R12', kind: 'coverOnClosedDay', coverId: 'c1' }]);
+    });
+
+    test('R2 a weekday the center is not open counts as closed', () => {
+        expect(planDay(center(), '2026-12-12').closed).toBe(true);
+    });
+
+    const special = (...days) => ({ openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: days });
+
+    test('R2a the center can close early: rooms need nobody after, schedules shrink, no false flags (D51)', () => {
+        const data = center({
+            center: special({ id: 's1', date: MONDAY, label: 'Half day', closeTime: '12:00' }),
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '11:00', end: '13:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.hours).toEqual({ open: '07:00', close: '12:00' });
+        expect(room(plan, 'r-tod').required[room(plan, 'r-tod').required.length - 1]).toEqual({ need: 0, start: '12:00', end: '24:00' });
+        expect(segments(plan, 't-ana')).toEqual([{ place: 'room', roomId: 'r-tod', start: '07:00', end: '12:00' }]);
+        expect(plan.problems.filter((p) => p.recordKind === 'usualBlock')).toEqual([]);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'outsideOpeningHours', recordKind: 'cover', recordId: 'c1' });
+        expect(planDay(data, '2026-12-14').hours).toEqual({ open: '07:00', close: '18:00' });
+    });
+
+    test('R2a the center can open late', () => {
+        const plan = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'Late start', openTime: '09:00' }) }), MONDAY);
+        expect(segments(plan, 't-ana')).toEqual([{ place: 'room', roomId: 'r-tod', start: '09:00', end: '18:00' }]);
+        expect(room(plan, 'r-tod').required[0]).toEqual({ need: 0, start: '00:00', end: '09:00' });
+    });
+
+    test('R2a one room can end early or close for the day, like a half-day group', () => {
+        const early = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'Pre-K half day', closeTime: '12:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(room(early, 'r-pre').hours).toEqual({ open: '07:00', close: '12:00' });
+        expect(room(early, 'r-tod').hours).toEqual({ open: '07:00', close: '18:00' });
+        expect(segments(early, 't-dov')).toEqual([{ place: 'room', roomId: 'r-pre', start: '07:00', end: '12:00' }]);
+        expect(early.hours).toEqual({ open: '07:00', close: '18:00' });
+
+        const shut = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] }) }), MONDAY);
+        expect(room(shut, 'r-pre').hours).toBeNull();
+        expect(room(shut, 'r-pre').children).toBe(0);
+        expect(segments(shut, 't-dov')).toEqual([]);
+        expect(shut.closed).toBe(false);
+    });
+
+    test('R2a a teacher whose room closes has no break or planning after it', () => {
+        const blocks = [...center().usualBlocks, { id: 'b5', teacherId: 't-dov', kind: 'break', weekday: 1, start: '13:00', end: '13:30' }];
+        const shut = planDay(center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Trip', closed: true, roomIds: ['r-pre'] }) }), MONDAY);
+        expect(segments(shut, 't-dov')).toEqual([]);
+        const early = planDay(center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Half', closeTime: '12:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(segments(early, 't-dov')).toEqual([{ place: 'room', roomId: 'r-pre', start: '07:00', end: '12:00' }]);
+        // A float keeps the center's hours.
+        expect(segments(early, 't-cara')).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R2a center and room special days combine', () => {
+        const plan = planDay(center({ center: special(
+            { id: 's1', date: MONDAY, label: 'Center', closeTime: '14:00' },
+            { id: 's2', date: MONDAY, label: 'Pre-K', closeTime: '12:00', roomIds: ['r-pre'] }
+        ) }), MONDAY);
+        expect(room(plan, 'r-pre').hours).toEqual({ open: '07:00', close: '12:00' });
+        expect(room(plan, 'r-tod').hours).toEqual({ open: '07:00', close: '14:00' });
+    });
+
+    test('R2a a special day that names a missing room, or widens the hours, is flagged', () => {
+        const plan = planDay(center({ center: special(
+            { id: 's1', date: MONDAY, label: 'Typo', closed: true, roomIds: ['r-nope'] },
+            { id: 's2', date: MONDAY, label: 'Long day', openTime: '06:00', closeTime: '20:00' }
+        ) }), MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'specialDay', recordId: 's1', roomId: 'r-nope' });
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'widensHours', recordKind: 'specialDay', recordId: 's2' });
+        expect(plan.hours).toEqual({ open: '07:00', close: '18:00' });
+    });
+
+    test('R2a a cover in a room closed by its times is flagged once', () => {
+        const plan = planDay(center({
+            center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '10:00', closeTime: '10:00', roomIds: ['r-pre'] }, { id: 's2', date: MONDAY, label: 'y', closeTime: '07:00', roomIds: ['r-pre'] }),
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        }), MONDAY);
+        expect(plan.problems.filter((p) => p.recordId === 'c1' || p.coverId === 'c1')).toEqual([{ rule: 'R12', kind: 'coverInClosedRoom', coverId: 'c1' }]);
+    });
+
+    test('R11 the center\'s own hours must be on 5-minute marks', () => {
+        const plan = planDay(center({ center: { openTime: '07:03', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] } }), MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'center' });
+    });
+
+    test('R2a a cover in a room closed for the day is flagged and ignored', () => {
+        const data = center({
+            center: special({ id: 's1', date: MONDAY, label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] }),
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'coverInClosedRoom', coverId: 'c1' });
+        expect(segments(plan, 't-cara')).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R2a special hours that leave no time close the day; unusable ones are flagged and ignored', () => {
+        expect(planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '12:00', closeTime: '12:00' }) }), MONDAY).problems)
+            .toContainEqual({ rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: 's1' });
+        const both = center({ center: special({ id: 's1', date: MONDAY, label: 'a', openTime: '12:00' }, { id: 's2', date: MONDAY, label: 'b', closeTime: '11:00' }) });
+        expect(planDay(both, MONDAY).closed).toBe(true);
+        const odd = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'x', closeTime: '12:03' }, { id: 's2', date: MONDAY, label: 'y' }) }), MONDAY);
+        expect(odd.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'specialDay', recordId: 's1' });
+        expect(odd.problems).toContainEqual({ rule: 'R11', kind: 'nothingToChange', recordKind: 'specialDay', recordId: 's2' });
+        expect(odd.hours).toEqual({ open: '07:00', close: '18:00' });
+        expect(planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '12:00', closeTime: '12:00' }) }), MONDAY).closed).toBe(false);
+    });
+
+    test('R3 a part-day absence removes the teacher for those hours only', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+        const plan = planDay(data, MONDAY);
+        expect(segments(plan, 't-ben')).toEqual([
+            { place: 'room', roomId: 'r-tod', start: '07:00', end: '09:00' },
+            { place: 'absent', start: '09:00', end: '11:00' },
+            { place: 'room', roomId: 'r-tod', start: '11:00', end: '18:00' }
+        ]);
+        expect(room(plan, 'r-tod').under).toEqual([{ short: 1, start: '09:00', end: '11:00' }]);
+    });
+
+    test('R3 a whole-day absence covers the whole day, overlapping absences merge', () => {
+        const data = center({
+            absences: [
+                { id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null },
+                { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' }
+            ]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(segments(plan, 't-ben')).toEqual([{ place: 'absent', start: '00:00', end: '24:00' }]);
+        expect(room(plan, 'r-tod').under).toEqual([
+            { short: 1, start: '07:00', end: '12:30' },
+            { short: 1, start: '14:30', end: '18:00' }
+        ]);
+    });
+
+    test('R3 a cover during its teacher\'s absence fills nothing and is a problem', () => {
+        const data = center({
+            absences: [
+                { id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null },
+                { id: 'a2', teacherId: 't-cara', date: MONDAY, start: null, end: null }
+            ],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R3', kind: 'coverDuringAbsence', teacherId: 't-cara', coverId: 'c1' });
+        expect(room(plan, 'r-tod').under[0]).toEqual({ short: 1, start: '07:00', end: '12:30' });
+    });
+
+    test('R3 an absence with impossible times is refused and ignored', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '11:00', end: '09:00' }] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'endNotAfterStart', recordKind: 'absence', recordId: 'a1' });
+        expect(room(plan, 'r-tod').under).toEqual([]);
+    });
+
+    test('R3 an absence with only one of its times is refused', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: null }] });
+        expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'absence', recordId: 'a1' });
+    });
+
+    test('R3 a double-booked cover during an absence is still flagged', () => {
+        const data = center({
+            absences: [{ id: 'a1', teacherId: 't-cara', date: MONDAY, start: '09:00', end: '10:00' }],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' },
+                { id: 'c2', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R3', kind: 'coverDuringAbsence', teacherId: 't-cara', coverId: 'c1' });
+        expect(plan.problems).toContainEqual({ rule: 'R3', kind: 'coverDuringAbsence', teacherId: 't-cara', coverId: 'c2' });
+    });
+
+    test('R3 absence reasons never appear in any result (D25)', () => {
+        const data = center({
+            absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: 'PRIVATE-REASON' }]
+        });
+        const out = JSON.stringify([planDay(data, MONDAY), coverOptions(data, MONDAY, 'r-tod', '09:00', '10:00')]);
+        expect(out).not.toContain('PRIVATE-REASON');
+    });
+
+    test('R4 a cover moves its teacher, which can leave their own room under', () => {
+        const data = center({
+            covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(segments(plan, 't-dov')).toContainEqual({ place: 'room', roomId: 'r-tod', coverId: 'c1', start: '09:00', end: '10:00' });
+        expect(room(plan, 'r-pre').under).toEqual([{ short: 1, start: '09:00', end: '10:00' }]);
+    });
+
+    test('R4 moving a teacher leaves their room fine when its ratio is still met', () => {
+        const data = center({
+            covers: [{ id: 'c1', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }]
+        });
+        // Toddlers at nap: 8 children at 1 to 8 need one teacher, and Ana stays.
+        expect(room(planDay(data, MONDAY), 'r-tod').under).toEqual([]);
+    });
+
+    test('R4 a cover over the teacher\'s own break counts and is flagged', () => {
+        const data = center({
+            usualBlocks: [
+                ...center().usualBlocks,
+                { id: 'b5', teacherId: 't-cara', kind: 'break', weekday: 1, start: '12:00', end: '12:30' }
+            ],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '12:00', end: '13:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({
+            rule: 'R10', kind: 'coverOverBreak', teacherId: 't-cara', coverId: 'c1', start: '12:00', end: '12:30'
+        });
+        expect(segments(plan, 't-cara')).toContainEqual({ place: 'room', roomId: 'r-pre', coverId: 'c1', start: '12:00', end: '13:00' });
+    });
+
+    test('R5 an inactive teacher\'s blocks and covers count for nothing and are flagged', () => {
+        const data = center({
+            teachers: center().teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)),
+            covers: [{ id: 'c1', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(segments(plan, 't-ben')).toEqual([]);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', teacherId: 't-ben' });
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', teacherId: 't-ben', coverId: 'c1' });
+        expect(room(plan, 'r-tod').under[0]).toEqual({ short: 1, start: '07:00', end: '12:30' });
+    });
+});
+
+describe('required teachers and under', () => {
+    const groups = new Map(center().ageGroups.map((g) => [g.id, g]));
+    const tod = center().rooms[0];
+
+    test('R6 rounds up (D32)', () => {
+        expect(requiredTeachers(tod, groups, 5, toMinutes('09:00'))).toBe(2);
+        expect(requiredTeachers(tod, groups, 4, toMinutes('09:00'))).toBe(1);
+        expect(requiredTeachers(tod, groups, 9, toMinutes('09:00'))).toBe(3);
+    });
+
+    test('R6 uses the nap figure in the room\'s own nap window (D33)', () => {
+        expect(requiredTeachers(tod, groups, 8, toMinutes('12:30'))).toBe(1);
+        expect(requiredTeachers(tod, groups, 8, toMinutes('14:25'))).toBe(1);
+        expect(requiredTeachers(tod, groups, 8, toMinutes('14:30'))).toBe(2);
+    });
+
+    test('R6 a blank nap figure means the normal one', () => {
+        const pre = { ...center().rooms[1], napStart: '12:00', napEnd: '14:00' };
+        expect(requiredTeachers(pre, groups, 11, toMinutes('13:00'))).toBe(2);
+    });
+
+    test('R6 no children need no teachers; no usable age group means no requirement', () => {
+        expect(requiredTeachers(tod, groups, 0, 600)).toBe(0);
+        expect(requiredTeachers({ ...tod, ageGroupIds: [] }, groups, 8, 600)).toBeNull();
+        expect(requiredTeachers({ ...tod, ageGroupIds: ['missing'] }, groups, 8, 600)).toBeNull();
+    });
+
+    test('R6 a daily count replaces the upper limit for its date only', () => {
+        const data = center({ dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] });
+        expect(room(planDay(data, MONDAY), 'r-tod').children).toBe(12);
+        expect(room(planDay(data, MONDAY), 'r-tod').under[0]).toEqual({ short: 1, start: '07:00', end: '12:30' });
+        expect(room(planDay(data, '2026-12-14'), 'r-tod').children).toBe(8);
+    });
+
+    test('R6 a daily count above the limit is used and flagged (D34)', () => {
+        const plan = planDay(center({ dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] }), MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'countOverLimit', roomId: 'r-tod' });
+    });
+
+    test('R6 rooms need nobody outside opening hours', () => {
+        const required = room(planDay(center(), MONDAY), 'r-tod').required;
+        expect(required[0]).toEqual({ need: 0, start: '00:00', end: '07:00' });
+        expect(required).toContainEqual({ need: 1, start: '12:30', end: '14:30' });
+        expect(required[required.length - 1]).toEqual({ need: 0, start: '18:00', end: '24:00' });
+    });
+
+    test('R6 a room with no age group shows "?" and is a problem', () => {
+        const data = center({ rooms: [{ ...center().rooms[0], ageGroupIds: [] }, center().rooms[1]] });
+        const plan = planDay(data, MONDAY);
+        expect(room(plan, 'r-tod').required).toContainEqual({ need: null, start: '07:00', end: '18:00' });
+        expect(room(plan, 'r-tod').under).toEqual([]);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'noAgeGroup', roomId: 'r-tod' });
+    });
+
+    test('R6 an age group that does not exist is flagged', () => {
+        const data = center({ rooms: [{ ...center().rooms[0], ageGroupIds: ['tod', 'gone'] }, center().rooms[1]] });
+        expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R12', kind: 'missingAgeGroup', roomId: 'r-tod' });
+    });
+
+    test('R6 a ratio below one child per teacher is unusable and flagged', () => {
+        const data = center({
+            ageGroups: [...center().ageGroups, { id: 'bad', name: 'Bad', childrenPerTeacher: 0 }],
+            rooms: [{ ...center().rooms[0], ageGroupIds: ['tod', 'bad'] }, center().rooms[1]]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'invalidRatio', roomId: 'r-tod' });
+        expect(room(plan, 'r-tod').under).toEqual([]);
+    });
+
+    test('R7 breaks are sliced out of room time; covers add a teacher', () => {
+        const data = center({
+            usualBlocks: [
+                ...center().usualBlocks,
+                { id: 'b5', teacherId: 't-ben', kind: 'break', weekday: 1, start: '10:00', end: '10:30' },
+                { id: 'b6', teacherId: 't-ana', kind: 'planning', weekday: 1, start: '15:00', end: '15:30' }
+            ],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '15:00', end: '15:30' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(room(plan, 'r-tod').under).toEqual([{ short: 1, start: '10:00', end: '10:30' }]);
+        expect(segments(plan, 't-ben')).toContainEqual({ place: 'break', start: '10:00', end: '10:30' });
+    });
+
+    test('R8 consecutive minutes with the same shortfall are one stretch', () => {
+        const data = center({
+            absences: [
+                { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '08:00', end: '10:00' },
+                { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '10:00' }
+            ]
+        });
+        expect(room(planDay(data, MONDAY), 'r-tod').under).toEqual([
+            { short: 1, start: '08:00', end: '09:00' },
+            { short: 2, start: '09:00', end: '10:00' }
+        ]);
+    });
+
+    test('R9 in a mixed-age room the strictest ratio wins, nap included (D40)', () => {
+        const mixed = { ...tod, ageGroupIds: ['tod', 'inf'] };
+        expect(requiredTeachers(mixed, groups, 9, toMinutes('09:00'))).toBe(3);
+        // At nap toddlers need 2 for 9 children (1 to 8), infants still 3 (1 to 3).
+        expect(requiredTeachers(mixed, groups, 9, toMinutes('13:00'))).toBe(3);
+        const mixedPre = { ...tod, ageGroupIds: ['tod', 'pre'] };
+        expect(requiredTeachers(mixedPre, groups, 9, toMinutes('13:00'))).toBe(2);
+    });
+});
+
+describe('problems', () => {
+    test('R10 in two rooms at once counts in neither and is flagged with its times', () => {
+        const data = center({
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' },
+                { id: 'c2', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:30', end: '10:30' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({
+            rule: 'R10', kind: 'doubleBooked', teacherId: 't-cara', recordKind: 'cover', recordIds: ['c1', 'c2'], start: '09:30', end: '10:00'
+        });
+        expect(segments(plan, 't-cara')).toContainEqual({ place: 'conflict', start: '09:30', end: '10:00' });
+    });
+
+    test('R10 two room blocks in different rooms are double-booked', () => {
+        const data = center({
+            usualBlocks: [...center().usualBlocks, { id: 'b9', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '09:00', end: '09:30' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(kinds(plan)).toContain('doubleBooked');
+        expect(room(plan, 'r-tod').under).toEqual([{ short: 1, start: '09:00', end: '09:30' }]);
+    });
+
+    test('R10 the same room twice counts once and is flagged as a duplicate', () => {
+        const data = center({
+            usualBlocks: [...center().usualBlocks, { id: 'b0', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({
+            rule: 'R10', kind: 'duplicate', teacherId: 't-ana', recordKind: 'usualBlock', recordIds: ['b0', 'b1'], start: '07:00', end: '18:00'
+        });
+        expect(room(plan, 'r-tod').under).toEqual([]);
+    });
+
+    test('R11 an end not after its start is refused', () => {
+        expect(checkTimes('09:00', '09:00')).toBe('endNotAfterStart');
+        expect(checkTimes('10:00', '09:00')).toBe('endNotAfterStart');
+        expect(checkTimes('9:00', '10:00')).toBe('notATime');
+        expect(checkTimes('09:00', '10:00')).toBeNull();
+        expect(() => coverOptions(center(), MONDAY, 'r-tod', '10:00', '09:00')).toThrow('endNotAfterStart');
+    });
+
+    test('R11 times off a 5-minute mark are refused', () => {
+        expect(checkTimes('09:02', '10:00')).toBe('notOnFiveMinutes');
+        expect(checkTimes('09:00', '09:57')).toBe('notOnFiveMinutes');
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:02', end: '10:00' }] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'cover', recordId: 'c1' });
+        expect(segments(plan, 't-cara')).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R11 a nap window that cannot be used is ignored and flagged', () => {
+        const data = center({ rooms: [{ ...center().rooms[0], napStart: '12:32', napEnd: '14:30' }, center().rooms[1]] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'notOnFiveMinutes', recordKind: 'room', recordId: 'r-tod' });
+        expect(room(plan, 'r-tod').required).toContainEqual({ need: 2, start: '07:00', end: '18:00' });
+    });
+
+    test('R11 an impossible block is flagged and ignored', () => {
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '10:00', end: '09:00' }] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'endNotAfterStart', recordKind: 'cover', recordId: 'c1' });
+        expect(segments(plan, 't-cara')).toEqual([{ place: 'onShift', start: '07:00', end: '18:00' }]);
+    });
+
+    test('R11 outside opening hours is allowed and flagged (D39)', () => {
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '06:30', end: '07:30' }] });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R11', kind: 'outsideOpeningHours', recordKind: 'cover', recordId: 'c1' });
+        expect(segments(plan, 't-cara')[0]).toEqual({ place: 'room', roomId: 'r-tod', coverId: 'c1', start: '06:30', end: '07:30' });
+    });
+
+    test('R12 a block or cover in an inactive room is flagged and ignored', () => {
+        const data = center({
+            rooms: [center().rooms[0], { ...center().rooms[1], active: false }],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'usualBlock', recordId: 'b4' });
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'cover', recordId: 'c1' });
+        expect(plan.rooms.map((r) => r.roomId)).toEqual(['r-tod']);
+    });
+
+    test('R13 the parts of a cover the room does not need are flagged (D38)', () => {
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '12:00', end: '15:00' }] });
+        const plan = planDay(data, MONDAY);
+        // Two regular teachers already meet the toddler ratio all day; the cover adds a third.
+        expect(plan.problems).toContainEqual({ rule: 'R13', kind: 'coverNotNeeded', coverId: 'c1', start: '12:00', end: '15:00' });
+    });
+
+    test('R13 a cover into the teacher\'s own usual room is never needed', () => {
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-ana', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' }] });
+        expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R13', kind: 'coverNotNeeded', coverId: 'c1', start: '13:00', end: '14:00' });
+    });
+
+    test('R13 covers outside opening hours are never called not needed (D49)', () => {
+        const data = center({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '06:30', end: '07:00' }] });
+        expect(kinds(planDay(data, MONDAY))).not.toContain('coverNotNeeded');
+    });
+
+    test('R13 a cover is needed while it keeps the room from going under', () => {
+        const data = center({
+            absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '12:00', end: '15:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems.filter((p) => p.kind === 'coverNotNeeded')).toEqual([
+            { rule: 'R13', kind: 'coverNotNeeded', coverId: 'c1', start: '12:30', end: '14:30' }
+        ]);
+    });
+
+    test('R13 a cover that brings the room\'s only lead is still needed', () => {
+        const data = center({
+            absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: null, end: null }],
+            covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' }]
+        });
+        expect(kinds(planDay(data, MONDAY))).not.toContain('coverNotNeeded');
+    });
+
+    test('R13a a room needing a teacher with no lead present is flagged, ratio met or not (D35)', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] });
+        const plan = planDay(data, MONDAY);
+        // At nap Ben alone meets the ratio, but there is no lead.
+        expect(room(plan, 'r-tod').under).toEqual([]);
+        expect(room(plan, 'r-tod').noLead).toEqual([{ start: '13:00', end: '14:00' }]);
+        expect(room(plan, 'r-pre').noLead).toEqual([]);
+    });
+});
+
+describe('finding cover', () => {
+    test('R14 lists every active teacher alphabetically, never ranked (D23)', () => {
+        const data = center({
+            teachers: [...center().teachers, { id: 't-zed', name: 'aaron Lower', role: 'assistant', active: true },
+                { id: 't-old', name: 'Abe Gone', role: 'lead', active: false }]
+        });
+        const names = coverOptions(data, MONDAY, 'r-pre', '09:00', '10:00').map((o) => o.name);
+        expect(names).toEqual(['aaron Lower', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+    });
+
+    test('R14 shows plain facts for the window', () => {
+        const data = center({
+            usualBlocks: [...center().usualBlocks, { id: 'b5', teacherId: 't-ben', kind: 'break', weekday: 1, start: '09:30', end: '10:00' }],
+            absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '09:30' }]
+        });
+        const options = Object.fromEntries(coverOptions(data, MONDAY, 'r-pre', '09:00', '10:00').map((o) => [o.teacherId, o.facts]));
+        expect(options['t-cara']).toEqual([{ status: 'onShift', start: '09:00', end: '10:00' }]);
+        expect(options['t-ben']).toEqual([
+            { status: 'inRoom', roomId: 'r-tod', start: '09:00', end: '09:30' },
+            { status: 'break', start: '09:30', end: '10:00' }
+        ]);
+        expect(options['t-ana']).toEqual([
+            { status: 'absent', start: '09:00', end: '09:30' },
+            { status: 'inRoom', roomId: 'r-tod', start: '09:30', end: '10:00' }
+        ]);
+        expect(options['t-dov']).toEqual([{ status: 'inThisRoom', start: '09:00', end: '10:00' }]);
+    });
+
+    test('R14 shows a teacher who is not scheduled, and one already covering', () => {
+        const data = center({
+            usualBlocks: center().usualBlocks.filter((b) => b.teacherId !== 't-cara'),
+            covers: [{ id: 'c1', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '09:30' }]
+        });
+        const options = Object.fromEntries(coverOptions(data, MONDAY, 'r-tod', '09:00', '10:00').map((o) => [o.teacherId, o.facts]));
+        expect(options['t-cara']).toEqual([{ status: 'notScheduled', start: '09:00', end: '10:00' }]);
+        expect(options['t-ben'][0]).toEqual({ status: 'covering', roomId: 'r-pre', start: '09:00', end: '09:30' });
+    });
+
+    test('R14 shows what choosing each teacher would do to other rooms (D36)', () => {
+        const options = Object.fromEntries(coverOptions(center(), MONDAY, 'r-tod', '09:00', '10:00').map((o) => [o.teacherId, o.effects]));
+        expect(options['t-cara']).toEqual([]);
+        expect(options['t-dov']).toEqual([
+            { roomId: 'r-pre', kind: 'under', short: 1, start: '09:00', end: '10:00' },
+            { roomId: 'r-pre', kind: 'noLead', start: '09:00', end: '10:00' }
+        ]);
+    });
+
+    test('R14 shows a teacher who is double-booked in the window', () => {
+        const data = center({
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' },
+                { id: 'c2', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const cara = coverOptions(data, MONDAY, 'r-tod', '09:00', '10:00').find((o) => o.teacherId === 't-cara');
+        expect(cara.facts).toEqual([{ status: 'doubleBooked', start: '09:00', end: '10:00' }]);
+    });
+});
+
+describe('missing or partial data', () => {
+    test('R2 with no settings at all, weekdays are open and the day runs midnight to midnight', () => {
+        const plan = planDay({}, MONDAY);
+        expect(plan).toEqual({ date: MONDAY, closed: false, hours: { open: '00:00', close: '24:00' }, rooms: [], teachers: [], problems: [] });
+        expect(planDay({}, '2026-12-12').closed).toBe(true);
+    });
+
+    test('R6 a room with no child count needs nobody; a blank daily count is ignored', () => {
+        const data = center({
+            rooms: [{ id: 'r-x', name: 'X', active: true, ageGroupIds: ['tod'] }],
+            dailyCounts: [{ roomId: 'r-x', date: MONDAY, count: null }]
+        });
+        const r = room(planDay(data, MONDAY), 'r-x');
+        expect(r.children).toBe(0);
+        expect(r.under).toEqual([]);
+        expect(r.noLead).toEqual([]);
+        const noGroups = center({ rooms: [{ id: 'r-y', name: 'Y', active: true }] });
+        expect(room(planDay(noGroups, MONDAY), 'r-y').required).toContainEqual({ need: null, start: '07:00', end: '18:00' });
+    });
+
+    test('R12 a block or cover naming a room that does not exist is flagged and ignored', () => {
+        const data = center({
+            usualBlocks: [{ id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'nowhere', weekday: 1, start: '09:00', end: '10:00' }],
+            covers: [{ id: 'c1', teacherId: 't-ben', roomId: 'nowhere', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'usualBlock', recordId: 'b1' });
+        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveRoom', recordKind: 'cover', recordId: 'c1' });
+    });
+
+    test('R14 works when there are no covers or teachers yet', () => {
+        const { covers, ...noCovers } = center();
+        expect(covers).toEqual([]);
+        expect(coverOptions(noCovers, MONDAY, 'r-tod', '09:00', '10:00')).toHaveLength(4);
+        expect(coverOptions({ rooms: center().rooms }, MONDAY, 'r-tod', '09:00', '10:00')).toEqual([]);
+    });
+});
+
+describe('determinism', () => {
+    test('the same input gives the same output, and the input is never changed', () => {
+        const data = center({
+            absences: [
+                { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' },
+                { id: 'a2', teacherId: 't-dov', date: MONDAY, start: '15:00', end: '16:00' }
+            ],
+            covers: [
+                { id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' },
+                { id: 'c2', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' },
+                { teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '12:00' }
+            ]
+        });
+        const before = JSON.stringify(data);
+        const first = JSON.stringify([planDay(data, MONDAY), coverOptions(data, MONDAY, 'r-pre', '13:00', '14:00')]);
+        const reversed = {
+            ...data,
+            teachers: [...data.teachers].reverse(),
+            rooms: [...data.rooms].reverse(),
+            usualBlocks: [...data.usualBlocks].reverse(),
+            absences: [...data.absences].reverse(),
+            covers: [...data.covers].reverse()
+        };
+        const second = JSON.stringify([planDay(reversed, MONDAY), coverOptions(reversed, MONDAY, 'r-pre', '13:00', '14:00')]);
+        expect(second).toBe(first);
+        expect(JSON.stringify(data)).toBe(before);
+    });
+});
