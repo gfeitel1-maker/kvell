@@ -101,12 +101,17 @@ const BREAKISH = new Set(['break', 'planning']);
  * Absence reasons are never read here, so they can't reach any result (D25).
  */
 export function planDay(data, date) {
+    return analyse(data, date).plan;
+}
+
+/** The day plan plus the slot-by-slot working behind it (for coverOptions). */
+function analyse(data, date) {
     const ctx = prepare(data, date);
     const locations = new Map();
     for (const teacher of ctx.teachers) locations.set(teacher.id, locateTeacher(ctx, teacher));
     const rooms = ctx.rooms.filter((r) => r.active).map((room) => assessRoom(ctx, room, locations));
     notNeededCovers(ctx, rooms, locations);
-    return {
+    const plan = {
         date,
         closed: ctx.closed,
         hours: ctx.closed ? null : { open: toTime(ctx.open), close: toTime(ctx.close) },
@@ -114,6 +119,7 @@ export function planDay(data, date) {
         teachers: ctx.teachers.map((t) => ({ teacherId: t.id, segments: segmentsOf(locations.get(t.id)) })),
         problems: sortProblems(ctx.problems)
     };
+    return { ctx, locations, rooms, plan };
 }
 
 function prepare(data, date) {
@@ -485,16 +491,16 @@ function assessRoom(ctx, room, locations) {
         if (need === null) noAgeGroup = true;
         required.push(need);
         let count = 0;
-        let lead = false;
+        let lead = 0;
         for (const teacher of ctx.teachers) {
             const place = locations.get(teacher.id)[i];
             if (place.type === 'room' && place.roomId === room.id) {
                 count++;
-                if (teacher.role === 'lead') lead = true;
+                if (teacher.role === 'lead') lead++;
             }
         }
         present.push(count);
-        leads.push(lead);
+        leads.push(lead); // how many leads are present
     }
     // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
     if (noAgeGroup) problem(ctx, { rule: 'R12', kind: 'noAgeGroup', roomId: room.id });
@@ -541,7 +547,7 @@ function notNeededCovers(ctx, rooms, locations) {
 }
 
 function publicRoom({ room, children, required, present, leads }, ctx) {
-    const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] }));
+    const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] > 0 }));
     const hours = hoursFor(ctx, room.id);
     return {
         roomId: room.id,
@@ -606,18 +612,16 @@ const COLLATOR = new Intl.Collator('en', { sensitivity: 'base' });
 export function coverOptions(data, date, roomId, start, end) {
     const refused = checkTimes(start, end);
     if (refused) throw new Error(`Refused: ${refused}`);
-    const base = planDay(data, date);
+    const work = analyse(data, date);
     const teachers = [...(data.teachers ?? [])]
         .filter((t) => t.active)
         .sort((a, b) => COLLATOR.compare(a.name, b.name) || byKey(a.id, b.id));
-    return teachers.map((teacher) => {
-        const facts = factsInWindow(base, teacher.id, roomId, start, end);
-        const trial = {
-            ...data,
-            covers: [...(data.covers ?? []), { id: '__trial', teacherId: teacher.id, roomId, date, start, end }]
-        };
-        return { teacherId: teacher.id, name: teacher.name, facts, effects: effectsOf(base, planDay(trial, date), roomId) };
-    });
+    return teachers.map((teacher) => ({
+        teacherId: teacher.id,
+        name: teacher.name,
+        facts: factsInWindow(work.plan, teacher.id, roomId, start, end),
+        effects: effectsOf(work, teacher, roomId, start, end)
+    }));
 }
 
 function factsInWindow(plan, teacherId, roomId, start, end) {
@@ -654,34 +658,49 @@ function statusOf(segment, roomId) {
     }
 }
 
-/** What changes for other rooms: new or deeper shortfalls, and rooms newly without a lead. */
-function effectsOf(before, after, chosenRoomId) {
+/**
+ * What changes for other rooms if this teacher covers the chosen room for the window: new or deeper
+ * shortfalls, and rooms newly without a lead. Worked out from the day's working rather than by
+ * planning the whole day again for each teacher; a test checks it gives the same answer.
+ */
+function effectsOf(work, teacher, chosenRoomId, start, end) {
+    const { ctx, locations, rooms } = work;
+    const chosen = ctx.roomsById.get(chosenRoomId);
+    // A cover that couldn't apply changes nothing (closed day, missing, inactive or closed room).
+    if (ctx.closed || !chosen?.active || hoursFor(ctx, chosenRoomId).closed || !teacher.active) return [];
+    const byRoom = new Map(rooms.map((r) => [r.room.id, r]));
+    const slots = locations.get(teacher.id);
+    const worse = new Map();
+    const lost = new Map();
+    const [from, to] = slotRange(start, end);
+    for (let i = from; i < to; i++) {
+        const place = slots[i];
+        // Only a teacher counted in another room leaves it short; absent, on break or
+        // double-booked teachers aren't counted anywhere now.
+        if (place.type !== 'room' || place.roomId === chosenRoomId) continue;
+        const r = byRoom.get(place.roomId);
+        const need = r.required[i];
+        if (need === null) continue;
+        const before = Math.max(0, need - r.present[i]);
+        const after = Math.max(0, need - (r.present[i] - 1));
+        if (after > before) {
+            if (!worse.has(r.room.id)) worse.set(r.room.id, Array(SLOTS).fill(0));
+            worse.get(r.room.id)[i] = after;
+        }
+        if (teacher.role === 'lead' && need >= 1 && r.leads[i] === 1) {
+            if (!lost.has(r.room.id)) lost.set(r.room.id, Array(SLOTS).fill(false));
+            lost.get(r.room.id)[i] = true;
+        }
+    }
     const effects = [];
-    for (const room of after.rooms) {
-        if (room.roomId === chosenRoomId) continue;
-        const was = before.rooms.find((r) => r.roomId === room.roomId);
-        const shortBefore = perSlot(was.under, (u) => u.short);
-        const shortAfter = perSlot(room.under, (u) => u.short);
-        const leadBefore = perSlot(was.noLead, () => 1);
-        const leadAfter = perSlot(room.noLead, () => 1);
-        const worse = shortAfter.map((v, i) => (v > shortBefore[i] ? v : 0));
-        for (const s of stretches(worse, (v) => String(v), (v) => v > 0)) {
-            effects.push({ roomId: room.roomId, kind: 'under', short: worse[toMinutes(s.start) / SLOT_MINUTES], start: s.start, end: s.end });
+    for (const [id, values] of worse) {
+        for (const s of stretches(values, (v) => String(v), (v) => v > 0)) {
+            effects.push({ roomId: id, kind: 'under', short: values[toMinutes(s.start) / SLOT_MINUTES], start: s.start, end: s.end });
         }
-        const lost = leadAfter.map((v, i) => v > leadBefore[i]);
-        for (const s of stretches(lost, () => 1, (v) => v)) {
-            effects.push({ roomId: room.roomId, kind: 'noLead', start: s.start, end: s.end });
-        }
+    }
+    for (const [id, marks] of lost) {
+        for (const s of stretches(marks, () => 1, (v) => v)) effects.push({ roomId: id, kind: 'noLead', start: s.start, end: s.end });
     }
     const order = { under: 0, noLead: 1 };
     return effects.sort((a, b) => byKey(`${a.roomId}|${a.start}|${order[a.kind]}`, `${b.roomId}|${b.start}|${order[b.kind]}`));
-}
-
-function perSlot(list, valueOf) {
-    const values = Array(SLOTS).fill(0);
-    for (const item of list) {
-        const [from, to] = slotRange(item.start, item.end);
-        for (let i = from; i < to; i++) values[i] = valueOf(item);
-    }
-    return values;
 }

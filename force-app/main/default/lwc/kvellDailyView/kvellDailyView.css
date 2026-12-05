@@ -94,7 +94,7 @@
     position: relative;
     isolation: isolate;
     display: grid;
-    grid-template-columns: 1fr 64px 20px;
+    grid-template-columns: 1fr 60px 18px;
     gap: 4px;
     border-left: 1px solid var(--kv-line);
     padding-left: 4px;
@@ -117,7 +117,7 @@
     vertical-align: top;
     color: var(--kv-ink);
     overflow: hidden;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     cursor: pointer;
 }
 
