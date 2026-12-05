@@ -393,6 +393,17 @@ describe('required teachers and under', () => {
         expect(segments(plan, 't-ben')).toContainEqual({ place: 'break', start: '10:00', end: '10:30' });
     });
 
+    test('R8 each room reports teachers present against required through the day', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' }] });
+        expect(room(planDay(data, MONDAY), 'r-tod').staffing).toEqual([
+            { need: 2, have: 2, start: '07:00', end: '09:00' },
+            { need: 2, have: 1, start: '09:00', end: '10:00' },
+            { need: 2, have: 2, start: '10:00', end: '12:30' },
+            { need: 1, have: 2, start: '12:30', end: '14:30' },
+            { need: 2, have: 2, start: '14:30', end: '18:00' }
+        ]);
+    });
+
     test('R8 consecutive minutes with the same shortfall are one stretch', () => {
         const data = center({
             absences: [
@@ -426,7 +437,7 @@ describe('problems', () => {
         expect(plan.problems).toContainEqual({
             rule: 'R10', kind: 'doubleBooked', teacherId: 't-cara', recordKind: 'cover', recordIds: ['c1', 'c2'], start: '09:30', end: '10:00'
         });
-        expect(segments(plan, 't-cara')).toContainEqual({ place: 'conflict', start: '09:30', end: '10:00' });
+        expect(segments(plan, 't-cara')).toContainEqual({ place: 'conflict', roomIds: ['r-pre', 'r-tod'], start: '09:30', end: '10:00' });
     });
 
     test('R10 two room blocks in different rooms are double-booked', () => {

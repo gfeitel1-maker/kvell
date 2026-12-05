@@ -4,11 +4,13 @@ import { word, Word } from 'c/kvellWords';
 
 const PX_PER_MINUTE = 1.2;
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
+const NO_NAME = '(no name)';
 
 /**
- * The daily view (D42): one day, every room. Time runs down the left, rooms across the top (D31).
- * It only shows what the coverage rules worked out (`plan` from coverageRules.planDay); it decides
- * nothing itself and never suggests anyone (D23).
+ * The daily view (D42): one day, every room. Time runs down the left, rooms across the top (D31);
+ * with many rooms the grid scrolls sideways instead of wrapping. It only shows what the coverage
+ * rules worked out (`plan` from coverageRules.planDay); it decides nothing itself and never
+ * suggests anyone (D23).
  *
  * Events: `assigncover` { roomId, start, end } when an "under" stretch is chosen;
  *         `openteacher` { teacherId } when a teacher is chosen.
@@ -19,6 +21,12 @@ export default class KvellDailyView extends LightningElement {
     @api teachers = [];
     @api words;
 
+    showLegend = false;
+
+    get hasPlan() {
+        return Boolean(this.plan);
+    }
+
     get isClosed() {
         return Boolean(this.plan?.closed);
     }
@@ -27,16 +35,49 @@ export default class KvellDailyView extends LightningElement {
         return `${Word('closedDay', this.words)}.`;
     }
 
+    get legendLabel() {
+        return this.showLegend ? 'Hide legend' : 'Legend';
+    }
+
+    get legendExpanded() {
+        return String(this.showLegend);
+    }
+
+    get legendItems() {
+        const w = (k) => word(k, this.words);
+        return [
+            { key: 'staffing', symbol: '2 of 2', text: `${Word('teachers', this.words)} present of those the ${w('ratio')} needs` },
+            { key: 'under', symbol: '⚠', text: `${Word('under', this.words)}: fewer ${w('teachers')} than the ${w('ratio')} needs. Choose it to assign ${w('cover')}.` },
+            { key: 'cover', symbol: '✓', text: `${Word('cover', this.words)}: placed in this ${w('room')} for the day` },
+            { key: 'lead', symbol: '◇', text: `No ${w('lead')} present` },
+            { key: 'double', symbol: '✕', text: `Double-booked: in two ${w('rooms')} at once, so counted in neither` }
+        ];
+    }
+
     get range() {
         const hours = this.plan?.hours ?? DEFAULT_HOURS;
-        const start = Math.floor(toMinutes(hours.open) / 60) * 60;
-        const end = Math.ceil(toMinutes(hours.close) / 60) * 60;
-        return { start, end };
+        let start = toMinutes(hours.open);
+        let end = toMinutes(hours.close);
+        // Time outside opening hours is allowed (D39), so the grid stretches to show it.
+        for (const t of this.plan?.teachers ?? []) {
+            for (const s of t.segments) {
+                if (s.place === 'room' || s.place === 'conflict') {
+                    start = Math.min(start, toMinutes(s.start));
+                    end = Math.max(end, toMinutes(s.end));
+                }
+            }
+        }
+        return { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
+    }
+
+    get gridStyle() {
+        const count = Math.max(1, this.plan?.rooms.length ?? 1);
+        return `grid-template-columns:64px repeat(${count}, minmax(200px, 1fr))`;
     }
 
     get bodyStyle() {
         const { start, end } = this.range;
-        return `height:${(end - start) * PX_PER_MINUTE}px`;
+        return `${this.gridStyle};height:${(end - start) * PX_PER_MINUTE}px`;
     }
 
     get hourLabels() {
@@ -53,18 +94,21 @@ export default class KvellDailyView extends LightningElement {
         const byId = new Map((this.rooms ?? []).map((r) => [r.id, r]));
         const teachers = new Map((this.teachers ?? []).map((t) => [t.id, t]));
         return this.plan.rooms
-            .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId, name: planned.roomId } }))
-            .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || a.room.name.localeCompare(b.room.name))
-            .map(({ planned, room }) => ({
+            .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
+            .map(({ planned, room }) => ({ planned, room, name: room.name || NO_NAME }))
+            .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || a.name.localeCompare(b.name))
+            .map(({ planned, room, name }) => ({
                 id: room.id,
-                name: room.name,
+                name,
                 needs: this.needsLabel(planned),
                 blocks: this.blocksFor(room.id, teachers),
-                alerts: this.alertsFor(planned, room.name)
+                staffing: this.staffingFor(planned, name),
+                leadMarks: this.leadMarksFor(planned, name)
             }));
     }
 
     needsLabel(planned) {
+        if (!planned.hours) return Word('closedDay', this.words);
         const needs = [...new Set(planned.required.map((r) => r.need).filter((n) => n !== 0))];
         if (needs.includes(null)) return `${word('ageGroup', this.words)}?`;
         if (needs.length === 0) return 'needs 0';
@@ -77,65 +121,67 @@ export default class KvellDailyView extends LightningElement {
         const segments = [];
         for (const t of this.plan.teachers) {
             for (const s of t.segments) {
-                if (s.place === 'room' && s.roomId === roomId) segments.push({ ...s, teacherId: t.teacherId });
+                const here = (s.place === 'room' && s.roomId === roomId) || (s.place === 'conflict' && s.roomIds?.includes(roomId));
+                if (here) segments.push({ ...s, teacherId: t.teacherId, from: toMinutes(s.start), to: toMinutes(s.end) });
             }
         }
-        segments.sort((a, b) => toMinutes(a.start) - toMinutes(b.start) || a.teacherId.localeCompare(b.teacherId));
-        // Side-by-side lanes so overlapping teachers never hide each other.
-        const laneEnds = [];
-        for (const s of segments) {
-            let lane = laneEnds.findIndex((end) => end <= toMinutes(s.start));
-            if (lane === -1) lane = laneEnds.length;
-            laneEnds[lane] = toMinutes(s.end);
-            s.lane = lane;
-        }
-        const lanes = Math.max(1, laneEnds.length);
+        segments.sort((a, b) => a.from - b.from || a.teacherId.localeCompare(b.teacherId));
+        assignLanes(segments);
         return segments.map((s) => {
-            const teacher = teachers.get(s.teacherId) ?? { name: s.teacherId };
+            const teacher = teachers.get(s.teacherId);
+            const name = teacher?.name || NO_NAME;
             const isCover = Boolean(s.coverId);
-            const lead = teacher.role === 'lead' ? ` (${word('lead', this.words)})` : '';
+            const isConflict = s.place === 'conflict';
+            const lead = teacher?.role === 'lead' ? ` (${word('lead', this.words)})` : '';
+            const mark = isConflict ? '✕ ' : isCover ? '✓ ' : '';
+            const note = isConflict ? ', double-booked' : isCover ? `, ${word('covering', this.words)}` : '';
             return {
-                key: `${s.teacherId}-${s.start}-${s.coverId ?? 'usual'}`,
+                key: `${s.teacherId}-${s.start}-${s.coverId ?? s.place}`,
                 teacherId: s.teacherId,
-                label: `${isCover ? '✓ ' : ''}${teacher.name}`,
-                title: `${teacher.name}${lead}, ${s.start} to ${s.end}${isCover ? `, ${word('covering', this.words)}` : ''}`,
-                className: `block kv-card kv-focus${isCover ? ' block_cover' : ''}`,
-                style: `${this.position(s.start, s.end)};left:${(s.lane * 100) / lanes}%;width:${100 / lanes}%`
+                label: `${mark}${name}`,
+                ariaLabel: `${name}${lead}, ${s.start} to ${s.end}${note}`,
+                className: `block kv-card kv-focus${isCover ? ' block_cover' : ''}${isConflict ? ' block_conflict kv-alert' : ''}`,
+                style: `${this.position(s.start, s.end)};left:${(s.lane * 100) / s.lanes}%;width:${100 / s.lanes}%`
             };
         });
     }
 
-    alertsFor(planned, roomName) {
-        const under = planned.under.map((u) => ({
-            key: `under-${u.start}`,
-            kind: 'under',
-            start: u.start,
-            end: u.end,
-            label: `⚠ ${u.short} ${word('under', this.words)}`,
-            ariaLabel: `${roomName}: ${u.short} ${word('under', this.words)} from ${u.start} to ${u.end}. Assign ${word('cover', this.words)}.`,
-            className: 'alert kv-alert kv-focus',
-            style: this.position(u.start, u.end),
-            actionable: true
+    staffingFor(planned, roomName) {
+        return (planned.staffing ?? []).map((s) => {
+            const under = s.need !== null && s.have < s.need;
+            const need = s.need === null ? '?' : s.need;
+            const text = `${s.have} of ${need}`;
+            const w = (k) => word(k, this.words);
+            return {
+                key: `staff-${s.start}`,
+                start: s.start,
+                end: s.end,
+                under,
+                label: under ? `⚠ ${text}` : text,
+                ariaLabel: under
+                    ? `${roomName}: ${text} ${w('teachers')}, ${s.need - s.have} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`
+                    : `${roomName}: ${text} ${w('teachers')}, ${s.start} to ${s.end}.`,
+                className: under ? 'staff staff_under kv-alert kv-focus' : 'staff kv-muted',
+                style: this.position(s.start, s.end)
+            };
+        });
+    }
+
+    leadMarksFor(planned, roomName) {
+        return planned.noLead.map((n) => ({
+            key: `lead-${n.start}`,
+            label: `${roomName}: no ${word('lead', this.words)} from ${n.start} to ${n.end}.`,
+            style: this.position(n.start, n.end)
         }));
-        const noLead = planned.noLead.map((n) => ({
-            key: `nolead-${n.start}`,
-            kind: 'noLead',
-            start: n.start,
-            end: n.end,
-            label: '◇',
-            ariaLabel: `${roomName}: no ${word('lead', this.words)} from ${n.start} to ${n.end}.`,
-            className: 'alert alert_lead kv-alert',
-            style: this.position(n.start, n.end),
-            actionable: false
-        }));
-        return [...under, ...noLead];
     }
 
     position(start, end) {
-        const { start: rangeStart, end: rangeEnd } = this.range;
-        const from = Math.max(rangeStart, toMinutes(start));
-        const to = Math.min(rangeEnd, toMinutes(end));
-        return `top:${(from - rangeStart) * PX_PER_MINUTE}px;height:${Math.max(0, to - from) * PX_PER_MINUTE}px`;
+        const { start: rangeStart } = this.range;
+        return `top:${(toMinutes(start) - rangeStart) * PX_PER_MINUTE}px;height:${(toMinutes(end) - toMinutes(start)) * PX_PER_MINUTE}px`;
+    }
+
+    toggleLegend() {
+        this.showLegend = !this.showLegend;
     }
 
     handleAlert(event) {
@@ -146,6 +192,28 @@ export default class KvellDailyView extends LightningElement {
     handleTeacher(event) {
         this.dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: event.currentTarget.dataset.teacherId } }));
     }
+}
+
+/** Side-by-side lanes, worked out per group of overlapping blocks, so one overlap doesn't narrow the whole day. */
+function assignLanes(segments) {
+    let group = [];
+    let groupEnd = -1;
+    const close = () => {
+        const lanes = Math.max(1, ...group.map((s) => s.lane + 1));
+        for (const s of group) s.lanes = lanes;
+        group = [];
+    };
+    for (const s of segments) {
+        if (s.from >= groupEnd && group.length) close();
+        const laneEnds = [];
+        for (const g of group) laneEnds[g.lane] = Math.max(laneEnds[g.lane] ?? 0, g.to);
+        let lane = laneEnds.findIndex((end) => end === undefined || end <= s.from);
+        if (lane === -1) lane = laneEnds.length;
+        s.lane = lane;
+        group.push(s);
+        groupEnd = Math.max(groupEnd, s.to);
+    }
+    if (group.length) close();
 }
 
 function hourLabel(minutes) {

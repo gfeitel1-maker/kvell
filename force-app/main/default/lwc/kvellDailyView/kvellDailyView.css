@@ -11,11 +11,38 @@
     font-size: 1.1rem;
 }
 
+.toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
+.legend {
+    list-style: none;
+    margin: 0 0 12px;
+    padding: 12px 16px;
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+}
+
+.legend-symbol {
+    display: inline-block;
+    min-width: 48px;
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+/* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
+.scroller {
+    overflow-x: auto;
+}
+
 .head,
 .body {
     display: grid;
-    grid-template-columns: 64px repeat(auto-fit, minmax(140px, 1fr));
     gap: 8px;
+    min-width: max-content;
 }
 
 .head {
@@ -25,6 +52,13 @@
     background: var(--kv-grey);
     padding-bottom: 8px;
     border-bottom: 1px solid var(--kv-line);
+}
+
+.gutter {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--kv-grey);
 }
 
 .room-head {
@@ -46,10 +80,6 @@
     margin-top: 8px;
 }
 
-.gutter {
-    position: relative;
-}
-
 .hour {
     position: absolute;
     right: 8px;
@@ -60,14 +90,15 @@
 .column {
     position: relative;
     display: grid;
-    grid-template-columns: 1fr 96px;
+    grid-template-columns: 1fr 64px 20px;
     gap: 4px;
     border-left: 1px solid var(--kv-line);
     padding-left: 4px;
 }
 
 .lanes,
-.alerts {
+.staffing,
+.leads {
     position: relative;
 }
 
@@ -77,11 +108,12 @@
     padding: 4px 6px;
     font: inherit;
     font-size: 0.8rem;
+    line-height: 1.2;
     text-align: left;
+    vertical-align: top;
     color: var(--kv-ink);
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
     cursor: pointer;
 }
 
@@ -91,28 +123,32 @@
     font-weight: 600;
 }
 
-.alert {
+.staff {
     position: absolute;
     left: 0;
-    right: 22px;
+    right: 0;
     box-sizing: border-box;
-    padding: 4px;
+    padding: 2px 4px;
     font: inherit;
     font-size: 0.75rem;
-    border-radius: var(--kv-radius-small);
-    overflow: hidden;
     text-align: left;
+    border-radius: var(--kv-radius-small);
 }
 
-button.alert {
+.staff_under {
+    min-height: 24px;
+    z-index: 1;
     cursor: pointer;
 }
 
-.alert_lead {
-    left: auto;
+.lead-mark {
+    position: absolute;
+    left: 0;
     right: 0;
-    width: 18px;
-    padding: 2px 0;
+    box-sizing: border-box;
+    padding-top: 2px;
     text-align: center;
+    font-size: 0.75rem;
     border-style: dotted;
+    border-radius: var(--kv-radius-small);
 }
