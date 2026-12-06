@@ -99,6 +99,11 @@
     margin: var(--kv-space-3) calc(-1 * var(--kv-space-4)) 0;
 }
 
+/* The head's line already sets the group's first row apart: no second line straight under it. */
+.group > .options > .option:first-child {
+    border-top: none;
+}
+
 .options,
 .facts,
 .lost,
