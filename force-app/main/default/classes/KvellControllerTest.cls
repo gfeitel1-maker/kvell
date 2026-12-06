@@ -139,14 +139,67 @@ private class KvellControllerTest {
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
-                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring too', Start_Date__c = MONDAY.addDays(120))
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced', Text__c = 'Out in spring, first try', Start_Date__c = MONDAY.addDays(120))
             };
             result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
         }
         Set<String> texts = new Set<String>();
         for (SObject r : result.get('requests')) texts.add((String) r.get('Text__c'));
         Assert.areEqual(new Set<String>{ 'Can I have a day off?', 'Out in spring', 'Out next year', 'Out this week' }, texts,
-            'set aside and new requests load whatever their dates; accepted ones only in the range');
+            'set aside and new requests load whatever their dates; accepted ones before the range and replaced ones outside it do not');
+    }
+
+    // LEAVE-25
+    @IsTest
+    static void loadsAcceptedRequestsStillToComeOrRunningSoALaterOneCanBeCompared() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            insert new List<Kvell_Request__c>{
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out since last week',
+                    Start_Date__c = MONDAY.addDays(-5), End_Date__c = MONDAY.addDays(1)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out the week before',
+                    Start_Date__c = MONDAY.addDays(-9), End_Date__c = MONDAY.addDays(-1))
+            };
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Set<String> texts = new Set<String>();
+        for (SObject r : result.get('requests')) {
+            texts.add((String) r.get('Text__c'));
+            Assert.isNotNull(r.get('CreatedDate'), 'when each was added is loaded, for "the request added Fri, Dec 4"');
+            Assert.areEqual(false, r.get('Separate__c'));
+        }
+        Assert.areEqual(new Set<String>{ 'Out in spring', 'Out since last week' }, texts,
+            'accepted requests still to come or still running load; one that ended before the range does not');
+    }
+
+    // LEAVE-27
+    @IsTest
+    static void loadsTheEarlierRequestALoadedOneChangesAndEachAbsencesRequest() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        Kvell_Request__c earlier = new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced',
+            Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30));
+        System.runAs(kvellAdmin) {
+            insert earlier;
+            insert new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Make that a week later',
+                Replaces__c = earlier.Id);
+            insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(2), Request__c = earlier.Id);
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Map<String, SObject> byText = new Map<String, SObject>();
+        for (SObject r : result.get('requests')) byText.put((String) r.get('Text__c'), r);
+        Assert.areEqual(new Set<String>{ 'Out last month', 'Make that a week later' }, byText.keySet(),
+            'the replaced request loads because a loaded one changes it, though its dates are before the range');
+        Assert.areEqual(earlier.Id, byText.get('Make that a week later').get('Replaces__c'));
+        Assert.areEqual(2, result.get('requests').size(), 'each request once');
+        Boolean linkedAbsence = false;
+        for (SObject a : result.get('absences')) linkedAbsence = linkedAbsence || a.get('Request__c') == earlier.Id;
+        Assert.isTrue(linkedAbsence, 'an absence says which request recorded it');
     }
 
     // SETUP-13

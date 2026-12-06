@@ -19,7 +19,7 @@ app.addEventListener('needdata', (e) => {
 app.addEventListener('save', (e) => {
     const { token } = e.detail.change;
     try {
-        data = applyChange(data, e.detail.change, `new-${next++}`);
+        data = applyChange(data, e.detail.change, `new-${next++}`, new Date().toISOString());
         app.data = data;
         status.textContent = `Saved (until reload): ${describe(e.detail.change)}.`;
         if (token) app.saved = { token, ok: true, error: null };

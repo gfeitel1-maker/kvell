@@ -11,3 +11,4 @@ and field names; the rules never see Salesforce ([../data.md](../data.md)).
 | DATA-4 | With no records, the rules MUST still get a usable center; with more than one center record, the first by id MUST be used. | in force |
 | DATA-5 | The Apex loader MUST only read, and MUST read only fields its objects have. | in force |
 | DATA-6 | A change MUST be written back in one place: a record in the rules' shape becomes Salesforce fields (only the keys given; blank clears), and links change by exactly what was added and removed, worked out from the links Salesforce holds at that moment; a link held twice MUST be removed down to one. | in force |
+| DATA-7 | A request's link to the earlier request it changes (Replaces), an absence's link to the request that recorded it (Request), the admin's "separate" answer and the Replaced status MUST be read and written like any other field; when a request was added MUST be read and never written. | in force |

@@ -46,6 +46,16 @@ describe('preview saves', () => {
         expect(data.covers).toHaveLength(2);
     });
 
+    test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', () => {
+        const data = { ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z' }] };
+        const now = '2026-12-07T09:00:00.000Z';
+        const added = applyChange(data, { type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday' } }, 'q1', now);
+        expect(added.requests.at(-1)).toEqual({ id: 'q1', text: 'Out Tuesday', added: now });
+        const edited = applyChange(added, { type: 'saveRecords', changes: [{ type: 'saveRecord', kind: 'request', record: { id: 'q0', status: 'replaced' } }] }, 'n', now);
+        expect(edited.requests[0]).toEqual({ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'replaced' });
+        expect(applyChange(data, { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: MONDAY } }, 'a1', now).absences.at(-1)).toEqual({ id: 'a1', teacherId: 't-ana', date: MONDAY });
+    });
+
     test('a kind or change it doesn\'t know is refused, not guessed', () => {
         const data = smallCenter();
         expect(() => applyChange(data, { type: 'saveRecord', kind: 'payroll', record: {} }, 'x')).toThrow('Not a kind the preview saves: payroll');

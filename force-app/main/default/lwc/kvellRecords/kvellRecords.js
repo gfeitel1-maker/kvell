@@ -15,7 +15,7 @@ const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 
 const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
 const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
-const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside' };
+const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -93,7 +93,9 @@ export function toCenterData(raw = {}) {
             date: a.Date__c,
             start: wallClock(a.Start_Time__c),
             end: wallClock(a.End_Time__c),
-            reason: a.Reason__c
+            reason: a.Reason__c,
+            // The request whose Accept recorded it, so a change to that request can update it (LEAVE-27).
+            requestId: a.Request__c
         })),
         covers: list('covers').map((c) => ({
             id: c.Id,
@@ -117,7 +119,12 @@ export function toCenterData(raw = {}) {
             start: wallClock(r.Start_Time__c),
             end: wallClock(r.End_Time__c),
             // The admin has checked what was read from its message (D66).
-            checked: r.Checked__c === true
+            checked: r.Checked__c === true,
+            // The earlier request this one changes, and whether the admin said it stands on its own (LEAVE-26, LEAVE-27).
+            replacesId: r.Replaces__c,
+            separate: r.Separate__c === true,
+            // When it was added (a date and time), to say which came first.
+            added: r.CreatedDate
         })),
         // The link records' own ids, so a change to a room's age groups or a special day's rooms can
         // add and remove exactly the links that changed.
@@ -199,7 +206,10 @@ const FIELDS = {
         weekday: ['Weekday__c', (d) => WEEKDAY_NAMES[d] ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c']
     },
-    absence: { teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'] },
+    absence: {
+        teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'],
+        requestId: ['Request__c']
+    },
     cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
     specialDay: {
         label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
@@ -208,7 +218,7 @@ const FIELDS = {
         teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
         status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
-        checked: ['Checked__c']
+        checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
     }
 };
 

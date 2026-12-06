@@ -122,7 +122,7 @@ describe('LEAVE-7 the requests list', () => {
         expect(chips('kind')).toEqual([
             ['All', 'true', `${TOGGLE} chip kv-selected`], ['Sick', 'false', `${TOGGLE} chip`], ['Vacation', 'false', `${TOGGLE} chip`], ['Other', 'false', `${TOGGLE} chip`]
         ]);
-        expect(chips('status').map((c) => c[0])).toEqual(['New', 'Set aside', 'Accepted']);
+        expect(chips('status').map((c) => c[0])).toEqual(['New', 'Set aside', 'Accepted', 'Replaced']);
         await click(el, '[data-filter="kind"][data-key="vacation"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-2']);
         await click(el, '[data-filter="status"][data-key="accepted"]');
@@ -335,7 +335,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await click(el, '[data-action="accept"]');
         // One change: the absences, then the request, so the request is saved only after them.
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [
-            { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick' } },
+            { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick', requestId: 'rq-1' } },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-1', teacherId: 't-ana', kind: 'sick', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00', status: 'accepted', checked: true } }
         ], token: expect.stringMatching(/^accept-\d+$/) }]);
         // Nothing is claimed until whatever holds the records answers this Accept's own token.
@@ -524,8 +524,8 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(p.querySelector('input[data-field="start"]')).toBeNull();
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.slice(0, 2).map((c) => c.record)).toEqual([
-            { teacherId: 't-ana', date: '2026-12-09', start: null, end: null, reason: 'Other' },
-            { teacherId: 't-ana', date: '2026-12-10', start: null, end: null, reason: 'Other' }
+            { teacherId: 't-ana', date: '2026-12-09', start: null, end: null, reason: 'Other', requestId: 'rq-1' },
+            { teacherId: 't-ana', date: '2026-12-10', start: null, end: null, reason: 'Other', requestId: 'rq-1' }
         ]);
         expect(sent()[0].changes[2].record).toMatchObject({ kind: 'other', endDate: '2026-12-10', start: null, end: null, status: 'accepted' });
     });
@@ -1889,5 +1889,379 @@ describe('LEAVE-16 a reason taken out of the list is not saved', () => {
         expect(form().querySelector('select[data-field="reason"]').value).toBe('');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toMatchObject({ teacherId: 't-ben', date: '2026-12-09', reason: null });
+    });
+});
+
+// ---------- duplicates, redos and updates (LEAVE-25 to LEAVE-28) ----------
+
+const ADDED_FRI = '2026-12-04T15:00:00.000Z'; // Fri, Dec 4
+const ADDED_SUN = '2026-12-06T15:00:00.000Z';
+const EARLIER_TEXT = 'Subject: Time off\nI need Dec 14 to 16 off.';
+
+/**
+ * Ana's request from Fri, Dec 4 for Mon Dec 14 to Wed Dec 16 was accepted: its three absences
+ * name it. `later` is a newer request from her; `extra` adds fields to the center data.
+ */
+function changeCenter(later = {}, extra = {}) {
+    const data = center();
+    data.requests = [
+        ...data.requests,
+        { id: 'rq-e', teacherId: 't-ana', source: 'paste', kind: 'vacation', status: 'accepted', text: EARLIER_TEXT, from: 'ana@center.test',
+            startDate: '2026-12-14', endDate: '2026-12-16', start: null, end: null, added: ADDED_FRI, checked: true },
+        { id: 'rq-c', teacherId: 't-ana', source: 'paste', kind: 'vacation', status: 'new', text: 'Subject: Re: Time off\nCan I make it Dec 15 to 18 instead?',
+            from: 'ana@center.test', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, added: ADDED_SUN, ...later }
+    ];
+    data.absences = [
+        ...data.absences,
+        { id: 'a-e1', teacherId: 't-ana', date: '2026-12-14', start: null, end: null, reason: 'Planned leave', requestId: 'rq-e' },
+        { id: 'a-e2', teacherId: 't-ana', date: '2026-12-15', start: null, end: null, reason: 'Planned leave', requestId: 'rq-e' },
+        { id: 'a-e3', teacherId: 't-ana', date: '2026-12-16', start: '09:00', end: '12:00', reason: 'Planned leave', requestId: 'rq-e' }
+    ];
+    return { ...data, ...extra };
+}
+const related = (el) => $(el, '[data-note="related"]');
+const relatedText = (el) => text(related(el).querySelector('p'));
+const relatedButtons = (el) => [...related(el).querySelectorAll('button')].map((b) => [b.dataset.action, text(b), b.className]);
+const plan = (el) => $(el, '[data-plan]');
+const planText = (el) => [text(plan(el).querySelector('p')), ...[...plan(el).querySelectorAll('li')].map(text)];
+const SMALL = 'kv-focus kv-button_small';
+
+describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one says so, and the admin decides', () => {
+    test('a likely change names the earlier request; Treat as a change links it, and the link can be undone', async () => {
+        const el = render(changeCenter());
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        expect(relatedText(el)).toBe("This may change Ana Example's request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted).");
+        expect(relatedButtons(el)).toEqual([
+            ['link', 'Treat as a change', `kv-button ${SMALL}`],
+            ['separate', "It's a separate request", `kv-button kv-button_secondary ${SMALL}`]
+        ]);
+        expect(related(el).getAttribute('role')).toBe('group');
+        await click(el, '[data-action="link"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', replacesId: 'rq-e' } }]);
+        expect(text($(el, '.note span'))).toBe('Linked as a change to the earlier request. Accept shows what will change before anything is saved.');
+        el.data = changeCenter({ replacesId: 'rq-e' });
+        await flush();
+        expect(relatedText(el)).toBe("This changes Ana Example's request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted). Accept shows what will change before anything is saved.");
+        expect(relatedButtons(el).map((b) => b[1])).toEqual(["It's a separate request"]);
+        await click(el, '[data-action="unlink"]');
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', replacesId: null, separate: true } });
+        expect(text($(el, '.note span'))).toBe("Kept as a separate request. Accept records only this request's days.");
+        el.data = changeCenter({ separate: true });
+        await flush();
+        expect(related(el)).toBeNull();
+    });
+
+    test('the same message again is a likely duplicate: set aside, never deleted, or kept as its own', async () => {
+        const copy = { id: 'rq-c', text: `From: ana@center.test\n${EARLIER_TEXT}\n\n`, startDate: '2026-12-14', endDate: '2026-12-16' };
+        const el = render(changeCenter(copy));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        expect(relatedText(el)).toBe('This looks like the same message as the request added Fri, Dec 4.');
+        expect(relatedButtons(el).map((b) => b[1])).toEqual(['Set aside as a duplicate', 'Keep both']);
+        await click(el, '[data-action="separate"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', separate: true } }]);
+        expect(text($(el, '.note span'))).toBe('Kept as a request of its own.');
+        await click(el, '[data-action="duplicate"]');
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', status: 'setAside' } });
+        expect(sent().some((c) => c.type === 'removeRecord')).toBe(false);
+        expect(text($(el, '.note span'))).toBe('Set aside as a duplicate. Find it under Set aside.');
+    });
+
+    test('with changes not saved, Set aside as a duplicate says so first and goes ahead when pressed again', async () => {
+        const el = render(changeCenter({ text: EARLIER_TEXT }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
+        await click(el, '[data-action="duplicate"]');
+        expect(sent()).toEqual([]);
+        expect(text($(el, '.note span'))).toBe("Some changes to this request aren't saved. Save changes first, or press Set aside as a duplicate again to go ahead without them.");
+        await click(el, '[data-action="duplicate"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-c', status: 'setAside' } }]);
+    });
+
+    test('a request with no teacher matched is compared once the admin chooses the teacher', async () => {
+        const el = render(changeCenter({ teacherId: null, from: 'someone@else.test' }));
+        await choose(el, 'rq-c');
+        expect(related(el)).toBeNull();
+        await setField(panel(el, 'request'), 'select[data-field="teacherId"]', 't-ana');
+        expect(relatedText(el)).toBe("This may change Ana Example's request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted).");
+    });
+
+    test('no note on a set aside, accepted or replaced request, or one with nothing related', async () => {
+        const el = render(changeCenter({ status: 'setAside' }));
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await choose(el, 'rq-c');
+        expect(related(el)).toBeNull();
+        await click(el, '[data-filter="status"][data-key="accepted"]');
+        await choose(el, 'rq-e');
+        expect(related(el)).toBeNull();
+        el.data = changeCenter({ startDate: '2027-01-20', endDate: null, text: 'Out Jan 20' });
+        await click(el, '[data-filter="status"][data-key="new"]');
+        await choose(el, 'rq-c');
+        expect(related(el)).toBeNull();
+    });
+
+    test('the day added is in the center\'s time zone; without one, or a day Kvell can\'t read, it says "earlier request"', async () => {
+        // 03:00 on Dec 5 by the clock is still Fri, Dec 4 in New York.
+        const late = changeCenter();
+        late.center = { ...late.center, timeZone: 'America/New_York' };
+        late.requests = late.requests.map((r) => (r.id === 'rq-e' ? { ...r, added: '2026-12-05T03:00:00.000Z' } : r));
+        const el = render(late);
+        await choose(el, 'rq-c');
+        expect(relatedText(el)).toContain('request from Fri, Dec 4 (');
+        const withEarlier = (fields, timeZone) => {
+            const data = changeCenter();
+            data.center = { ...data.center, timeZone };
+            data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, ...fields } : r));
+            return data;
+        };
+        el.data = withEarlier({ added: '2026-12-04' }, 'Not/AZone');
+        await flush();
+        expect(relatedText(el)).toContain('request from Fri, Dec 4 (');
+        el.data = withEarlier({ added: ADDED_FRI }, 'Not/AZone');
+        await flush();
+        expect(relatedText(el)).toContain('request from Fri, Dec 4 (');
+        el.data = withEarlier({ added: '2026-00-00T00:00', status: 'Pending' });
+        await flush();
+        expect(relatedText(el)).toBe("This may change Ana Example's earlier request (Mon, Dec 14 to Wed, Dec 16, new).");
+        el.data = withEarlier({ added: '' });
+        await flush();
+        expect(relatedText(el)).toBe("This may change Ana Example's earlier request (Mon, Dec 14 to Wed, Dec 16, accepted).");
+        // A duplicate of a request with no day added (one made before Kvell kept it, say).
+        const data = withEarlier({ added: undefined });
+        data.requests = data.requests.map((r) => (r.id === 'rq-c' ? { ...r, text: EARLIER_TEXT } : r));
+        el.data = data;
+        await flush();
+        expect(relatedText(el)).toBe('This looks like the same message as an earlier request.');
+    });
+});
+
+describe('LEAVE-27 accepting a change shows what will happen and waits for a yes', () => {
+    test('days to record, the earlier absences no longer covered, and the earlier request marked replaced; nothing until the yes', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-e' }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        expect(sent()).toEqual([]);
+        expect(planText(el)).toEqual([
+            "Accepting this changes Ana Example's earlier request. It will:",
+            'Record 3 days: Wed, Dec 16 to Fri, Dec 18 (1 day already recorded).',
+            'Remove the absence records from the earlier request that the new dates no longer cover: Mon, Dec 14; Wed, Dec 16 (9:00 AM to 12:00 PM).',
+            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
+        ]);
+        expect([plan(el).getAttribute('role'), plan(el).getAttribute('aria-label')]).toEqual(['group', 'What will happen']);
+        expect(el.shadowRoot.activeElement).toBe(plan(el));
+        // While it asks, the usual buttons and the note about an earlier request make way for it.
+        expect([$(el, '[data-action="accept"]'), related(el)]).toEqual([null, null]);
+        await click(el, '[data-action="keep-plan"]');
+        expect(sent()).toEqual([]);
+        expect(plan(el)).toBeNull();
+        expect(text($(el, '.note span'))).toBe('Nothing was changed.');
+        await click(el, '[data-action="accept"]');
+        expect(text($(el, '[data-action="confirm-plan"]'))).toBe('Accept and update');
+        await click(el, '[data-action="confirm-plan"]');
+        const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date, start: null, end: null, reason: 'Vacation', requestId: 'rq-c' } });
+        expect(sent()).toEqual([{ type: 'saveRecords', token: expect.stringMatching(/^accept-\d+$/), changes: [
+            { type: 'removeRecord', kind: 'absence', id: 'a-e1' },
+            { type: 'removeRecord', kind: 'absence', id: 'a-e3' },
+            absence('2026-12-16'), absence('2026-12-17'), absence('2026-12-18'),
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', kind: 'vacation', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, status: 'accepted', checked: true } }
+        ] }]);
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toBe(
+            'Accepted. Recorded for Ana Example on 3 days (Wed, Dec 16 to Fri, Dec 18); 1 day already recorded; removed 2 days from the earlier request. The earlier request is marked replaced.'
+        );
+    });
+
+    test('nothing new and nothing to remove is said so, and still asked', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-e', startDate: '2026-12-14', endDate: '2026-12-15' }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        expect(planText(el).slice(1)).toEqual([
+            'Nothing new to record.',
+            'Remove the absence records from the earlier request that the new dates no longer cover: Wed, Dec 16 (9:00 AM to 12:00 PM).',
+            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
+        ]);
+        await click(el, '[data-action="confirm-plan"]');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toBe('Accepted. Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request. The earlier request is marked replaced.');
+        // With nothing of the earlier one's to remove (its absences were removed by hand).
+        const bare = changeCenter({ replacesId: 'rq-e', startDate: '2026-12-14', endDate: '2026-12-15' });
+        bare.absences = bare.absences.filter((a) => a.id !== 'a-e3');
+        const el2 = render(bare);
+        await choose(el2, 'rq-c');
+        await click(el2, '[data-action="accept"]');
+        expect(planText(el2).slice(1, 3)).toEqual(['Nothing new to record.', 'Nothing recorded from the earlier request needs removing.']);
+    });
+
+    test('if the records change before the yes, the new outcome is shown instead of saving; a change here closes it', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-e' }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        const moved = changeCenter({ replacesId: 'rq-e' });
+        moved.absences.push({ id: 'a-x', teacherId: 't-ana', date: '2026-12-17', start: null, end: null, reason: 'Sick' });
+        el.data = moved;
+        await flush();
+        await click(el, '[data-action="confirm-plan"]');
+        expect(sent()).toEqual([]);
+        expect(text($(el, '.note span'))).toBe('The records changed since this was shown. Check what will happen now.');
+        expect(planText(el)[1]).toBe('Record 2 days: Wed, Dec 16 to Fri, Dec 18 (2 days already recorded).');
+        await click(el, '[data-action="confirm-plan"]');
+        expect(sent()).toHaveLength(1);
+        // A change to a field closes what was shown: it depended on the old dates.
+        const el2 = render(changeCenter({ replacesId: 'rq-e' }));
+        await choose(el2, 'rq-c');
+        await click(el2, '[data-action="accept"]');
+        await setField(panel(el2, 'request'), 'input[data-field="endDate"]', '2026-12-17');
+        expect(plan(el2)).toBeNull();
+        expect($(el2, '[data-action="accept"]')).not.toBeNull();
+    });
+
+    test('a refusal arriving with new records closes what was shown and says why', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-e' }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        const clash = changeCenter({ replacesId: 'rq-e' });
+        clash.absences.push({ id: 'a-y', teacherId: 't-ana', date: '2026-12-18', start: '09:00', end: '10:00', reason: 'Sick' });
+        el.data = clash;
+        await flush();
+        await click(el, '[data-action="confirm-plan"]');
+        expect(sent()).toEqual([]);
+        expect(plan(el)).toBeNull();
+        expect(problems(el, '[data-panel="request"]')).toEqual([
+            'Fri, Dec 18: part of this is already recorded (9:00 AM to 10:00 AM). Change or remove that one in the absence records first, or change the times here.'
+        ]);
+    });
+
+    test('LEAVE-22 the earlier request\'s days are asked for when they are not held, and it is refused in words until then', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-e' }, { range: { from: '2026-12-15', to: '2027-01-15' } }));
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        expect(sent()).toEqual([]);
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14', to: '2026-12-18' }]);
+        expect(problems(el, '[data-panel="request"]')).toEqual([
+            'Kvell is loading the absence records for Mon, Dec 14 to check them against what is already recorded. Press Accept again in a moment.'
+        ]);
+        // An earlier request with only a last day is held by that day.
+        const lastOnly = changeCenter({ replacesId: 'rq-e' }, { range: { from: '2026-12-15', to: '2027-01-15' } });
+        lastOnly.requests = lastOnly.requests.map((r) => (r.id === 'rq-e' ? { ...r, startDate: null, endDate: '2026-12-16' } : r));
+        el.data = lastOnly;
+        await flush();
+        await click(el, '[data-action="accept"]');
+        expect(planText(el)[3]).toBe('Mark the earlier request (First day not given, until Wed, Dec 16) as replaced.');
+    });
+
+    test('an earlier request not in the records held is said so, and Accept is refused in words', async () => {
+        const el = render(changeCenter({ replacesId: 'rq-gone' }));
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        expect(relatedText(el)).toBe('This changes an earlier request that is not in the records held. Accept shows what will change before anything is saved.');
+        await click(el, '[data-action="accept"]');
+        expect(sent()).toEqual([]);
+        expect(problems(el, '[data-panel="request"]')).toEqual([
+            "Kvell can't find the earlier request this changes in the records held. Choose It's a separate request to accept this one on its own."
+        ]);
+    });
+
+    test('an earlier request whose dates can\'t be read is still replaced, by what it recorded', async () => {
+        const data = changeCenter({ replacesId: 'rq-e' });
+        data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, startDate: 'soon', endDate: null } : r));
+        const el = render(data);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="accept"]');
+        expect(planText(el)[3]).toBe('Mark the earlier request (soon) as replaced.');
+    });
+});
+
+describe('LEAVE-28 a change with no days cancels the earlier request, after asking', () => {
+    const cancelling = (fields = {}) => changeCenter({ replacesId: 'rq-e', text: "Subject: Re: Time off\nNever mind, I won't need those days.", startDate: null, endDate: null, ...fields });
+
+    test('Cancel the earlier request in place of Accept: it lists what will be removed and does it on the yes', async () => {
+        const el = render(cancelling());
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        expect($(el, '[data-action="accept"]')).toBeNull();
+        await click(el, '[data-action="cancel-earlier"]');
+        expect(sent()).toEqual([]);
+        expect(planText(el)).toEqual([
+            "Cancelling Ana Example's earlier request will:",
+            'Remove the absence records from the earlier request that it no longer needs: Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM).',
+            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
+        ]);
+        expect(text($(el, '[data-action="confirm-plan"]'))).toBe('Yes, cancel it');
+        await click(el, '[data-action="confirm-plan"]');
+        expect(sent()[0].changes).toEqual([
+            { type: 'removeRecord', kind: 'absence', id: 'a-e1' },
+            { type: 'removeRecord', kind: 'absence', id: 'a-e2' },
+            { type: 'removeRecord', kind: 'absence', id: 'a-e3' },
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', kind: 'vacation', startDate: null, endDate: null, start: null, end: null, status: 'accepted', checked: true } }
+        ]);
+        expect(text($(el, '.note span'))).toBe('Saving…');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toBe("Cancelled Ana Example's earlier request. Removed 3 days (Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM)).");
+    });
+
+    test('with nothing recorded for the earlier request, it says nothing needs removing', async () => {
+        const data = cancelling();
+        data.absences = data.absences.filter((a) => a.requestId !== 'rq-e');
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="cancel-earlier"]');
+        expect(planText(el)[1]).toBe('Nothing recorded from the earlier request needs removing.');
+        await click(el, '[data-action="confirm-plan"]');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toBe("Cancelled Ana Example's earlier request. Nothing recorded for it needed removing.");
+    });
+
+    test('afterwards the cancellation says what it did, and the earlier request shows as replaced and is not new', async () => {
+        const data = cancelling({ status: 'accepted' });
+        data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r));
+        const el = render(data);
+        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests3, 3 new');
+        await click(el, '[data-filter="status"][data-key="accepted"]');
+        await choose(el, 'rq-c');
+        expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: it cancelled the earlier request.');
+        await click(el, '[data-filter="status"][data-key="replaced"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-e']);
+        await choose(el, 'rq-e');
+        expect(text($(el, '.panel-head'))).toContain('Replaced');
+        expect(text($(el, '[data-note="replaced"]'))).toBe('Replaced by a later request (a cancellation). Nothing more to do here.');
+        expect([$(el, '[data-action="accept"]'), $(el, 'fieldset'), related(el)]).toEqual([null, null, null]);
+        // Replaced by a change with dates; or by one not held.
+        el.data = changeCenter({ replacesId: 'rq-e', status: 'accepted' });
+        el.data = { ...el.data, requests: el.data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r)) };
+        await flush();
+        expect(text($(el, '[data-note="replaced"]'))).toBe('Replaced by a later request (Tue, Dec 15 to Fri, Dec 18). Nothing more to do here.');
+        el.data = { ...el.data, requests: el.data.requests.filter((r) => r.id !== 'rq-c') };
+        await flush();
+        expect(text($(el, '[data-note="replaced"]'))).toBe('Replaced by a later request. Nothing more to do here.');
+    });
+
+    test('a cancellation not yet linked is suggested as a change to the earlier request', async () => {
+        const el = render(cancelling({ replacesId: undefined }));
+        await choose(el, 'rq-c');
+        expect(relatedText(el)).toBe("This may change Ana Example's request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted).");
+        expect($(el, '[data-action="cancel-earlier"]')).toBeNull();
+    });
+
+    test('LEAVE-11 while another Accept is saving, Cancel the earlier request says so and sends nothing', async () => {
+        const el = render(cancelling());
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        await choose(el, 'rq-c');
+        await click(el, '[data-action="cancel-earlier"]');
+        expect(sent()).toHaveLength(1);
+        expect(text($(el, '.note span'))).toBe('Still saving the last Accept. Press Accept again once it says it is done.');
     });
 });

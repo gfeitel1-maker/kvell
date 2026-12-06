@@ -47,11 +47,11 @@ describe('Salesforce records to rules input', () => {
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
         expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100' });
         expect(data.teachers[1].qualifiedLead).toBe(false);
-        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false }]);
+        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
-        expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick' });
+        expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick', requestId: undefined });
         expect(data.dailyCounts[0]).toEqual({ id: 'd1', roomId: 'r1', date: MONDAY, count: 6, source: 'Registration' });
     });
 
@@ -114,6 +114,25 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(empty, MONDAY).rooms).toEqual([]);
         const two = toCenterData({ centers: [{ Id: 'c2', Open_Time__c: '08:00:00.000Z' }, { Id: 'c1', Open_Time__c: '07:00:00.000Z' }, { Id: 'c3' }] });
         expect(two.center.openTime).toBe('07:00');
+    });
+});
+
+describe('DATA-7 LEAVE-27 a change to a request is stored as links: the request it replaces, and the request each absence came from', () => {
+    test('Replaces__c, Separate__c, CreatedDate, Request__c and the Replaced status are read, and written back', () => {
+        const data = records();
+        data.requests.push({ ...data.requests[0], Id: 'q2', Status__c: 'Replaced', Replaces__c: 'q1', Separate__c: true, CreatedDate: '2026-12-04T15:00:00.000Z' });
+        data.absences.push({ Id: 'a2', Teacher__c: 't2', Date__c: MONDAY, Request__c: 'q1' });
+        const read = toCenterData(data);
+        expect(read.requests.map((r) => [r.id, r.status, r.replacesId, r.separate, r.added])).toEqual([
+            ['q1', 'new', undefined, false, undefined],
+            ['q2', 'replaced', 'q1', true, '2026-12-04T15:00:00.000Z']
+        ]);
+        expect(read.absences.map((a) => a.requestId)).toEqual([undefined, 'q1']);
+        expect(toRecordFields('request', { id: 'q2', status: 'replaced', replacesId: 'q1', separate: true, added: 'never written' })).toEqual({
+            apiName: 'Kvell_Request__c', fields: { Id: 'q2', Status__c: 'Replaced', Replaces__c: 'q1', Separate__c: true }
+        });
+        expect(toRecordFields('request', { id: 'q2', replacesId: null }).fields).toEqual({ Id: 'q2', Replaces__c: null });
+        expect(toRecordFields('absence', { teacherId: 't2', date: MONDAY, requestId: 'q1' }).fields).toEqual({ Teacher__c: 't2', Date__c: MONDAY, Request__c: 'q1' });
     });
 });
 

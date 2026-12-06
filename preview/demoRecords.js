@@ -91,7 +91,8 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = 'Demo Cente
         ['Kvell_Daily_Count__c', data.dailyCounts.map((d, i) => rec('Kvell_Daily_Count__c', `dc-${i + 1}`, {
             Room__c: at(d.roomId), Date__c: on(d.date), Count__c: d.count, Source__c: d.source
         }))],
-        ['Kvell_Absence__c', data.absences.map((a) => rec('Kvell_Absence__c', a.id, {
+        // Requests aren't loaded into an org, so the absences their Accept recorded stay out with them.
+        ['Kvell_Absence__c', data.absences.filter((a) => !a.requestId).map((a) => rec('Kvell_Absence__c', a.id, {
             Teacher__c: at(a.teacherId), Date__c: on(a.date), Start_Time__c: time(a.start), End_Time__c: time(a.end), Reason__c: a.reason
         }))],
         ['Kvell_Cover__c', data.covers.map((v) => rec('Kvell_Cover__c', v.id, {
