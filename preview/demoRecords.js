@@ -19,6 +19,27 @@ export function refOf(id) {
     return String(id).replace(/[^A-Za-z0-9]/g, '');
 }
 
+/** Every Kvell object, so a loader can tell whether an org already has any Kvell records. */
+export const KVELL_OBJECTS = [
+    'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Teacher__c',
+    'Kvell_Usual_Block__c', 'Kvell_Daily_Count__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
+    'Kvell_Special_Day_Room__c'
+];
+
+/**
+ * Why `date` can't be the demo day, or null if it can: it must be a real calendar date
+ * (YYYY-MM-DD) on a weekday the center is open, or the day's absences and covers would be refused
+ * by Salesforce halfway through a load, or land on a closed day.
+ */
+export function demoDayProblem(date, data) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date));
+    const d = match && new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    if (!d || d.toISOString().slice(0, 10) !== date) return `Not a date: ${date} (use YYYY-MM-DD)`;
+    const weekday = d.getUTCDay() || 7;
+    if (!data.center.openWeekdays.includes(weekday)) return `${date} is a ${WEEKDAYS[weekday]}, when the demo center is closed. Choose a weekday.`;
+    return null;
+}
+
 /** "07:30" as a Salesforce Time value. */
 function time(value) {
     return value ? `${value}:00.000Z` : null;

@@ -3,7 +3,7 @@
  * them), they plan exactly the same day as the demo center itself.
  */
 import { demoCenter, DEMO_DATE } from '../preview/syntheticCenter';
-import { demoTreeFiles, refOf, RECORDS_PER_FILE } from '../preview/demoRecords';
+import { demoTreeFiles, demoDayProblem, refOf, RECORDS_PER_FILE, KVELL_OBJECTS } from '../preview/demoRecords';
 import { toCenterData } from '../force-app/main/default/lwc/kvellRecords/kvellRecords';
 import { planDay } from '../force-app/main/default/lwc/coverageRules/coverageRules';
 
@@ -86,10 +86,25 @@ describe('demo records', () => {
         expect([...seen].every((ref) => /^[A-Za-z0-9]+$/.test(ref))).toBe(true);
     });
 
-    test('the demo day can be moved to another date', () => {
+    test('the demo day can be moved to another date, and plans the same there', () => {
         const moved = demoTreeFiles(demoCenter(), { date: '2027-01-04' });
         const dates = moved.flatMap((f) => f.records.map((r) => r.Date__c)).filter(Boolean);
         expect(dates.length).toBeGreaterThan(0);
         expect(new Set(dates)).toEqual(new Set(['2027-01-04']));
+        const there = planDay(toCenterData(asLoaded(moved)), '2027-01-04').rooms;
+        expect(there).toEqual(planDay(withRefIds(demoCenter()), DEMO_DATE).rooms);
+    });
+
+    test('only a real date on a day the center is open can be the demo day', () => {
+        const data = demoCenter();
+        expect(demoDayProblem('2027-01-04', data)).toBeNull();
+        expect(demoDayProblem('2026-02-30', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('2026-13-01', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('next monday', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('2026-12-06', data)).toBe('2026-12-06 is a Sunday, when the demo center is closed. Choose a weekday.');
+    });
+
+    test('the loader checks every Kvell object before it adds anything', () => {
+        expect([...new Set(files.map((f) => f.sobject))].sort()).toEqual([...KVELL_OBJECTS].sort());
     });
 });
