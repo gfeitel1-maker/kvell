@@ -4,6 +4,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { demoCenter, DEMO_DATE } from './syntheticCenter';
+import { applyChange } from './applyChange';
 
 let data = demoCenter();
 let next = 1;
@@ -16,13 +17,25 @@ app.addEventListener('needdata', (e) => {
     status.textContent = `Showing ${e.detail.date}.`;
 });
 app.addEventListener('save', (e) => {
-    const { change } = e.detail;
-    if (change.type === 'addCover') {
-        data = { ...data, covers: [...data.covers, { id: `cv-new-${next++}`, ...change.cover }] };
+    const { token } = e.detail.change;
+    try {
+        data = applyChange(data, e.detail.change, `new-${next++}`);
         app.data = data;
-        const teacher = data.teachers.find((t) => t.id === change.cover.teacherId);
-        const room = data.rooms.find((r) => r.id === change.cover.roomId);
-        status.textContent = `Saved: ${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end} (until reload).`;
+        status.textContent = `Saved (until reload): ${describe(e.detail.change)}.`;
+        if (token) app.saved = { token, ok: true, error: null };
+    } catch (error) {
+        status.textContent = `Not saved: ${error.message}`;
+        if (token) app.saved = { token, ok: false, error: error.message };
     }
 });
 document.getElementById('app').appendChild(app);
+
+function describe(change) {
+    if (change.type === 'addCover') {
+        const teacher = data.teachers.find((t) => t.id === change.cover.teacherId);
+        const room = data.rooms.find((r) => r.id === change.cover.roomId);
+        return `${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end}`;
+    }
+    if (change.type === 'saveRecords') return change.changes.map(describe).join('; ');
+    return change.type === 'removeRecord' ? `removed a ${change.kind}` : `${change.kind} ${change.record.name ?? change.record.label ?? ''}`.trim();
+}

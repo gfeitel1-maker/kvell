@@ -1,0 +1,898 @@
+import { LightningElement, api } from 'lwc';
+import { checkTimes, toMinutes, weekdayOf } from 'c/coverageRules';
+import { DEFAULT_WORDS, word, Word } from 'c/kvellWords';
+import { NO_NAME, clock } from 'c/kvellGrid';
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WORD_MAX = 40; // a word longer than this breaks headings and buttons
+const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
+const LABEL_MAX = 80; // a special day's Name holds 80 characters
+const byName = new Intl.Collator('en', { numeric: true }).compare;
+const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+// Words no screen uses yet (messages wait for the messaging work), so Setup doesn't offer them.
+const UNUSED_WORDS = ['message'];
+const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
+let tokens = 0; // each save's own token, so only the answer to it settles it
+
+// What some of Kvell's words mean, so the admin knows what they are renaming.
+const WORD_HINTS = {
+    rooms: 'more than one',
+    teachers: 'more than one',
+    float: 'a teacher who moves between rooms',
+    usualSchedule: "a teacher's regular week",
+    absent: 'as in "2 teachers absent"',
+    covering: 'as in "Ana covering Pre-K"',
+    under: 'as in "1 under"',
+    closedDay: 'a day the center is closed',
+    problem: 'something to look at'
+};
+
+/**
+ * The time zone's full name as the browser (and so Kvell's "today") knows it, such as
+ * "America/New_York" for "america/new_york"; null when it isn't one.
+ */
+function canonicalTimeZone(timeZone) {
+    try {
+        return new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
+    } catch {
+        return null;
+    }
+}
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
+
+/** The center's open weekdays, Monday (1) to Sunday (7); no days set reads as Monday to Friday (R2). */
+function openWeekdaysOf(center) {
+    return [...(center?.openWeekdays ?? WEEKDAYS_DEFAULT)].filter((n) => ALL_WEEKDAYS.includes(n));
+}
+
+/** The object without one key. */
+function without(object, key) {
+    const left = { ...object };
+    delete left[key];
+    return left;
+}
+
+const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sorted = (list) => [...list].sort();
+
+/** What a special day's editor holds, to tell whether anything was changed since it opened. */
+const snapshot = (d) => JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, sorted(d.roomIds)]);
+
+function isDate(value) {
+    try {
+        weekdayOf(value);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/** Minutes after midnight, or null for a blank or broken time. */
+function minutesOf(time) {
+    try {
+        return toMinutes(time);
+    } catch {
+        return null;
+    }
+}
+
+function longDate(date) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** One time field: blank (a browser blanks a half-typed time) or off the 5-minute marks, in words; null when fine. */
+function timeProblem(time) {
+    const refused = checkTimes(time, '24:00');
+    if (refused === 'notOnFiveMinutes') return 'Use a time on a 5-minute mark, such as 7:30 or 7:35.';
+    return refused ? 'Enter a time.' : null;
+}
+
+/**
+ * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
+ * reasons and special days (D51). Sections are listed on the left and the chosen one's form sits
+ * beside it, like the home's inbox (D68, D72); the chosen section is shaded with a full outline
+ * (D73). Nothing is saved until the admin presses Save or Remove; a section's unsaved changes are
+ * kept while another section is open.
+ *
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
+ * answer to a change sent with a token.
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
+ * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
+ */
+export default class KvellSetup extends LightningElement {
+    @api today;
+    section = 'center';
+    centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '' };
+    wordsDraft = {};
+    reasonsDraft = [];
+    newReason = '';
+    dirty = { center: false, words: false, reasons: false };
+    errors = {};
+    status = '';
+    special = null; // the special day being added or edited: a draft, with id when it exists
+    removing = null; // the special day asking "Remove?"
+    specialStart = null; // what the editor held when it opened (Escape closes it only unchanged)
+    nextKey = 1;
+    focusAfter = null; // a selector to focus once the screen has re-rendered
+    unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
+    // Saves sent and not yet answered, by section: { token, matches(data), done(data), failed(data) }.
+    // A section stays "not saved yet" until its own answer says so, so a refused save loses nothing.
+    pending = {};
+    refused = {}; // sections whose last save was refused, by the same keys as `pending`
+    source;
+    _saved;
+
+    @api
+    get data() {
+        return this.source;
+    }
+    set data(value) {
+        this.source = value;
+        this.takeRecords();
+    }
+
+    /** Each section with no unsaved changes shows what the records hold. */
+    takeRecords() {
+        const value = this.source;
+        const center = value?.center ?? {};
+        if (!this.dirty.center) {
+            const openWeekdays = openWeekdaysOf(center);
+            this.unknownWeekdays = openWeekdays.length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
+            this.centerDraft = {
+                name: center.name ?? '',
+                openTime: center.openTime ?? '',
+                closeTime: center.closeTime ?? '',
+                openWeekdays,
+                timeZone: center.timeZone ?? ''
+            };
+        }
+        if (!this.dirty.words) this.wordsDraft = { ...(value?.words ?? {}) };
+        if (!this.dirty.reasons) this.reasonsDraft = (center.absenceReasons ?? []).map((text) => this.row(text));
+    }
+
+    /**
+     * The answer to a change sent with a token: { token, ok, error }, given once that change and its
+     * reload are done. Only the answer to a save's own token settles it, never records that arrive
+     * for another change: saved when the answer is yes and the reloaded records hold it; otherwise
+     * not (Salesforce may have refused it), and its draft stays to try again. Answered either way,
+     * it stops waiting, so its Save works again.
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const key = Object.keys(this.pending).find((k) => this.pending[k].token === value?.token);
+        if (!key) return;
+        const p = this.pending[key];
+        this.pending = without(this.pending, key);
+        const records = this.source ?? {};
+        if (value.ok && p.matches(records)) {
+            p.done(records);
+            this.takeRecords(); // a section saved now shows the records as saved
+            this.refused = without(this.refused, key);
+        } else {
+            p.failed?.(records);
+            this.refused = { ...this.refused, [key]: true };
+        }
+        // "Saved." only once nothing is refused and still unsaved, and nothing else is waiting.
+        if (Object.keys(this.refused).some((k) => this.stillRefused(k))) this.status = NOT_SAVED;
+        else this.status = Object.keys(this.pending).length ? 'Saving…' : 'Saved.';
+    }
+
+    /** A refused save still counts until its section is saved or its special day's editor closes. */
+    stillRefused(key) {
+        if (key.startsWith('special:')) return `special:${this.special?.token}` === key;
+        return Boolean(this.dirty[key]); // a refused removal keeps nothing to try again
+    }
+
+    row(text) {
+        return { key: `reason-${this.nextKey++}`, text };
+    }
+
+    get words() {
+        return this.source?.words;
+    }
+
+    get hasData() {
+        return Boolean(this.source);
+    }
+
+    get centerId() {
+        return this.source?.center?.id;
+    }
+
+    // ---------- the list of sections ----------
+
+    // No plural is built from the center's word: "category" + "s" would read wrongly.
+    get reasonsTitle() {
+        return `${Word('absence', this.words)} ${word('reason', this.words)} list`;
+    }
+
+    get sections() {
+        const changed = this.changedWords;
+        const reasons = this.source?.center?.absenceReasons?.length ?? 0;
+        const days = this.source?.center?.specialDays?.length ?? 0;
+        return [
+            { key: 'center', label: 'The center', hint: this.source?.center?.name?.trim() || 'Name, hours, time zone' },
+            { key: 'words', label: 'Words', hint: changed ? `${changed} of the center's own` : "Kvell's words" },
+            { key: 'reasons', label: this.reasonsTitle, hint: reasons ? `${reasons} on the list` : 'None yet' },
+            { key: 'special', label: 'Special days', hint: days ? `${days} on the calendar` : 'None yet' }
+        ].map((s) => {
+            const current = s.key === this.section;
+            return {
+                ...s,
+                className: `section kv-focus${current ? ' kv-selected' : ''}`,
+                current: current ? 'true' : null,
+                unsaved: this.dirty[s.key] ? 'Not saved yet' : s.key === 'special' && this.special ? 'Editing, not saved yet' : ''
+            };
+        });
+    }
+
+    get changedWords() {
+        return SHOWN_WORDS.filter((k) => typeof this.source?.words?.[k] === 'string' && this.source.words[k].trim()).length;
+    }
+
+    get isCenter() {
+        return this.section === 'center';
+    }
+
+    get isWords() {
+        return this.section === 'words';
+    }
+
+    get isReasons() {
+        return this.section === 'reasons';
+    }
+
+    get isSpecial() {
+        return this.section === 'special';
+    }
+
+    chooseSection(event) {
+        this.section = event.currentTarget.dataset.section;
+        this.status = '';
+        this.errors = {};
+    }
+
+    // ---------- the center ----------
+
+    get weekdays() {
+        const open = new Set(this.centerDraft.openWeekdays);
+        // The group's error marks its first box, so focus lands there and the error is read with it.
+        const problem = this.errors.openWeekdays;
+        return WEEKDAYS.map((name, i) => ({
+            key: String(i + 1),
+            name,
+            checked: open.has(i + 1),
+            invalid: problem && i === 0 ? 'true' : null,
+            describedBy: problem && i === 0 ? 'openWeekdays-error' : null
+        }));
+    }
+
+    editCenter(event) {
+        const { field } = event.target.dataset;
+        this.centerDraft = { ...this.centerDraft, [field]: event.target.value };
+        this.markDirty('center');
+    }
+
+    toggleWeekday(event) {
+        const day = Number(event.target.dataset.day);
+        const days = new Set(this.centerDraft.openWeekdays);
+        if (event.target.checked) days.add(day);
+        else days.delete(day);
+        this.centerDraft = { ...this.centerDraft, openWeekdays: [...days].sort((a, b) => a - b) };
+        this.markDirty('center');
+    }
+
+    saveCenter() {
+        const d = this.centerDraft;
+        const errors = {};
+        const name = d.name.trim();
+        const typed = d.timeZone.trim();
+        const timeZone = canonicalTimeZone(typed);
+        if (!name) errors.name = 'Give the center a name.';
+        const openProblem = timeProblem(d.openTime);
+        const closeProblem = timeProblem(d.closeTime);
+        if (openProblem) errors.openTime = openProblem;
+        if (closeProblem) errors.closeTime = closeProblem;
+        if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
+        if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
+        if (!typed) errors.timeZone = "Enter the center's time zone, such as America/New_York.";
+        else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.`;
+        // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
+        // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
+        else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.`;
+        if (this.refuse(errors)) return;
+        // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
+        const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
+        if (this.centerId) record.id = this.centerId;
+        this.send('center', { type: 'saveRecord', kind: 'center', record }, (data) => {
+            const c = data.center ?? {};
+            return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone
+                && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
+        });
+    }
+
+    // ---------- words ----------
+
+    get wordRows() {
+        return SHOWN_WORDS.map((key) => ({
+            key,
+            label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
+            hint: WORD_HINTS[key] ?? '',
+            hintId: `${key}-hint`,
+            errorId: `${key}-error`,
+            describedBy: [WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
+            value: this.wordsDraft[key] ?? '',
+            placeholder: DEFAULT_WORDS[key],
+            error: this.errors[key] ?? '',
+            invalid: this.errors[key] ? 'true' : null
+        }));
+    }
+
+    editWord(event) {
+        this.wordsDraft = { ...this.wordsDraft, [event.target.dataset.key]: event.target.value };
+        this.markDirty('words');
+    }
+
+    defaultWords() {
+        this.wordsDraft = {};
+        this.errors = {};
+        this.markDirty('words');
+        this.status = "Kvell's words are filled in. Save to use them.";
+    }
+
+    saveWords() {
+        if (this.needsCenter()) return;
+        const errors = {};
+        const words = {};
+        for (const key of Object.keys(DEFAULT_WORDS)) {
+            const value = (this.wordsDraft[key] ?? '').trim();
+            if (value.length > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
+            else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
+        }
+        if (this.refuse(errors)) return;
+        this.send('words', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, words } }, (data) =>
+            Object.keys(DEFAULT_WORDS).every((key) => {
+                const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
+                return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
+            }));
+    }
+
+    // ---------- absence reasons ----------
+
+    get reasonRows() {
+        const last = this.reasonsDraft.length - 1;
+        return this.reasonsDraft.map((r, i) => ({
+            ...r,
+            label: `${Word('reason', this.words)} ${i + 1}`,
+            upLabel: `Move ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`} up`,
+            downLabel: `Move ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`} down`,
+            removeLabel: `Remove ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`}`,
+            first: i === 0,
+            last: i === last,
+            error: this.errors[r.key] ?? '',
+            errorId: `${r.key}-error`,
+            describedBy: this.errors[r.key] ? `${r.key}-error` : null,
+            invalid: this.errors[r.key] ? 'true' : null
+        }));
+    }
+
+    get hasReasons() {
+        return this.reasonsDraft.length > 0;
+    }
+
+    get newReasonLabel() {
+        return `New ${word('reason', this.words)}`;
+    }
+
+    get addReasonLabel() {
+        return `Add the ${word('reason', this.words)}`;
+    }
+
+    get reasonsNote() {
+        const w = (k) => word(k, this.words);
+        return `The choices offered for each ${w('absence')}. Renaming one doesn't change ${w('absence')} records already made.`;
+    }
+
+    editReason(event) {
+        const { key } = event.target.dataset;
+        this.reasonsDraft = this.reasonsDraft.map((r) => (r.key === key ? { ...r, text: event.target.value } : r));
+        this.markDirty('reasons');
+    }
+
+    editNewReason(event) {
+        this.newReason = event.target.value;
+        // Typed and cleared again changes nothing, so the list isn't marked unsaved for it.
+        const loaded = this.source?.center?.absenceReasons ?? [];
+        const changed = Boolean(this.newReason.trim()) || !sameList(this.reasonsDraft.map((r) => r.text), loaded);
+        this.dirty = { ...this.dirty, reasons: changed };
+    }
+
+    newReasonKey(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            this.addReason();
+        }
+    }
+
+    addReason() {
+        const text = this.newReason.trim();
+        const problem = !text
+            ? `Type a ${word('reason', this.words)} to add.`
+            : text.length > REASON_MAX
+                ? `Use ${REASON_MAX} characters or fewer.`
+                : this.reasonsDraft.some((r) => r.text.trim().toLowerCase() === text.toLowerCase())
+                    ? `"${text}" is already on the list.`
+                    : null;
+        if (this.refuse(problem ? { newReason: problem } : {})) return;
+        this.reasonsDraft = [...this.reasonsDraft, this.row(text)];
+        this.newReason = '';
+        this.status = `Added ${text}. Save to keep it.`;
+        this.markDirty('reasons');
+    }
+
+    moveReason(event) {
+        const { key, by } = event.currentTarget.dataset;
+        const list = [...this.reasonsDraft];
+        const from = list.findIndex((r) => r.key === key);
+        const to = from + Number(by);
+        [list[from], list[to]] = [list[to], list[from]];
+        this.reasonsDraft = list;
+        this.markDirty('reasons');
+        // The button may have reached the end of the list and gone disabled: keep focus on the reason's row.
+        const edge = to === 0 || to === list.length - 1;
+        this.focusAfter = `[data-key="${key}"]${edge ? '.reason-input' : `[data-by="${by}"]`}`;
+        this.status = `${list[to].text.trim() || Word('reason', this.words)} is now number ${to + 1} of ${list.length}.`;
+    }
+
+    removeReason(event) {
+        const { key } = event.currentTarget.dataset;
+        const at = this.reasonsDraft.findIndex((r) => r.key === key);
+        const gone = this.reasonsDraft[at];
+        this.reasonsDraft = this.reasonsDraft.filter((r) => r.key !== key);
+        const next = this.reasonsDraft[at] ?? this.reasonsDraft[at - 1];
+        this.focusAfter = next ? `.reason-input[data-key="${next.key}"]` : '.new-reason';
+        this.status = `Removed ${gone.text.trim() || word('reason', this.words)}. Save to keep the change.`;
+        this.markDirty('reasons');
+    }
+
+    saveReasons() {
+        if (this.needsCenter()) return;
+        const errors = {};
+        // A reason typed but not added would otherwise be dropped without a word.
+        if (this.newReason.trim()) errors.newReason = `Add this ${word('reason', this.words)} or clear it before saving.`;
+        const seen = new Set();
+        for (const r of this.reasonsDraft) {
+            const text = r.text.trim();
+            if (!text) errors[r.key] = `Name this ${word('reason', this.words)} or remove it.`;
+            else if (text.length > REASON_MAX) errors[r.key] = `Use ${REASON_MAX} characters or fewer.`;
+            else if (seen.has(text.toLowerCase())) errors[r.key] = `"${text}" is on the list twice.`;
+            seen.add(text.toLowerCase());
+        }
+        if (this.refuse(errors)) return;
+        const absenceReasons = this.reasonsDraft.map((r) => r.text.trim());
+        this.send('reasons', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, absenceReasons } }, (data) =>
+            sameList(data.center?.absenceReasons ?? [], absenceReasons));
+    }
+
+    // ---------- special days ----------
+
+    get roomsById() {
+        return new Map((this.source.rooms ?? []).map((r) => [r.id, r]));
+    }
+
+    roomName(id) {
+        return this.roomsById.get(id)?.name?.trim() || NO_NAME;
+    }
+
+    get specialRows() {
+        const dateOf = (d) => d.date ?? '';
+        const days = [...this.specialDays].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
+        return days.map((d) => {
+            const editing = this.special?.id === d.id;
+            const label = d.label?.trim() || 'Special day';
+            return {
+                id: d.id,
+                date: isDate(d.date) ? longDate(d.date) : d.date || 'No date',
+                label,
+                change: this.changeWords(d),
+                rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',
+                past: Boolean(this.today && isDate(d.date) && d.date < this.today),
+                className: editing ? 'kv-selected' : '',
+                editLabel: `Edit ${label}`,
+                removeLabel: `Remove ${label}`,
+                asking: this.removing === d.id,
+                confirmLabel: `Yes, remove ${label}`
+            };
+        });
+    }
+
+    /** What a special day changes, in words: closed all day, opens late, closes early. */
+    changeWords(d) {
+        if (d.closed) return `${Word('closedDay', this.words)} (closed all day)`;
+        const open = minutesOf(d.openTime);
+        const close = minutesOf(d.closeTime);
+        const parts = [];
+        if (open !== null) parts.push(`opens ${clock(d.openTime)}`);
+        if (close !== null) parts.push(`closes ${clock(d.closeTime)}`);
+        const said = parts.join(', ');
+        return said ? said.charAt(0).toUpperCase() + said.slice(1) : 'Changes nothing';
+    }
+
+    get hasSpecialDays() {
+        return this.specialRows.length > 0;
+    }
+
+    get editing() {
+        return Boolean(this.special);
+    }
+
+    get specialHeading() {
+        return this.special?.id ? `Edit ${this.special.original}` : 'Add a special day';
+    }
+
+    get closedLabel() {
+        return `${Word('closedDay', this.words)}: closed all day`;
+    }
+
+    // Read only while a special day is being added or edited.
+    get specialOpen() {
+        return !this.special.closed;
+    }
+
+    get specialRooms() {
+        const chosen = new Set(this.special.roomIds);
+        const active = (this.source.rooms ?? [])
+            .filter((r) => r.active !== false)
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(this.roomName(a.id), this.roomName(b.id)))
+            .map((r) => r.id);
+        // A room no longer in use (or no longer there) stays listed while chosen, so it can be unticked.
+        const others = [...chosen].filter((id) => !active.includes(id));
+        // The group's error marks its first box, so focus lands there and the error is read with it.
+        const problem = this.errors.rooms;
+        return [...active, ...others].map((id, i) => ({
+            id,
+            name: active.includes(id) ? this.roomName(id) : `${this.roomName(id)} (not in use)`,
+            checked: chosen.has(id),
+            invalid: problem && i === 0 ? 'true' : null,
+            describedBy: problem && i === 0 ? 'special-rooms-error' : null
+        }));
+    }
+
+    /** The chosen rooms that are no longer in use, or no longer there. */
+    unusableRooms(d) {
+        const rooms = this.roomsById;
+        return d.roomIds.filter((id) => !rooms.has(id) || rooms.get(id).active === false);
+    }
+
+    /** A special day's Save is waiting for its answer. */
+    get savingSpecial() {
+        return this.isSaving(`special:${this.special?.token}`);
+    }
+
+    get savingCenter() {
+        return this.isSaving('center');
+    }
+
+    get savingWords() {
+        return this.isSaving('words');
+    }
+
+    get savingReasons() {
+        return this.isSaving('reasons');
+    }
+
+    isSaving(key) {
+        return this.pending[key] ? 'true' : null;
+    }
+
+    get roomsLegend() {
+        return Word('rooms', this.words);
+    }
+
+    get roomsWord() {
+        return word('rooms', this.words);
+    }
+
+    get roomsHint() {
+        return `Tick the ${word('rooms', this.words)} it applies to. None ticked means the whole center.`;
+    }
+
+    addSpecial() {
+        this.openEditor({ date: '', label: '', closed: true, openTime: '', closeTime: '', roomIds: [] });
+    }
+
+    /** Open the editor on a draft; its token stays with it through every change. */
+    openEditor(draft) {
+        this.special = { ...draft, token: this.nextKey++ };
+        this.specialStart = snapshot(this.special);
+        this.removing = null;
+        this.errors = {};
+        this.status = '';
+        this.focusAfter = '[data-special="date"]';
+    }
+
+    editSpecial(event) {
+        const d = this.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
+        this.openEditor({
+            id: d.id,
+            original: d.label?.trim() || 'Special day',
+            date: d.date ?? '',
+            label: d.label ?? '',
+            closed: Boolean(d.closed),
+            openTime: d.openTime ?? '',
+            closeTime: d.closeTime ?? '',
+            roomIds: [...(d.roomIds ?? [])]
+        });
+    }
+
+    editSpecialField(event) {
+        const { special } = event.target.dataset;
+        this.special = { ...this.special, [special]: event.target.value };
+    }
+
+    chooseClosed(event) {
+        this.special = { ...this.special, closed: event.target.value === 'closed' };
+    }
+
+    toggleSpecialRoom(event) {
+        const { id } = event.target.dataset;
+        const rooms = this.special.roomIds.filter((r) => r !== id);
+        this.special = { ...this.special, roomIds: event.target.checked ? [...rooms, id] : rooms };
+    }
+
+    /**
+     * Escape closes an editor with nothing changed. Once something is typed it does nothing (Escape
+     * also closes a browser's suggestions or date picker), and Cancel is there to throw it away.
+     */
+    editorKey(event) {
+        if (event.key === 'Escape' && snapshot(this.special) === this.specialStart) this.cancelSpecial();
+    }
+
+    cancelSpecial() {
+        this.special = null;
+        this.errors = {};
+        this.focusAfter = '.add-special';
+    }
+
+    saveSpecial() {
+        const d = this.special;
+        const errors = {};
+        const label = d.label.trim();
+        const dateProblem = isDate(d.date) ? this.beforeHeld(d.date) ?? this.alreadyClosed(d) : 'Choose a date.';
+        if (dateProblem) errors.date = dateProblem;
+        if (!label) errors.label = 'Give it a name, such as Staff training.';
+        else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
+        if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
+        // The rules treat a special day for a room no longer in use as a problem (R12), so it isn't saved.
+        const unusable = this.unusableRooms(d).map((id) => this.roomName(id));
+        if (unusable.length === 1) errors.rooms = `${unusable[0]} is no longer in use: untick it to save.`;
+        else if (unusable.length) errors.rooms = `${unusable.join(', ')} are no longer in use: untick them to save.`;
+        if (this.refuse(errors)) return;
+        const record = {
+            date: d.date,
+            label,
+            closed: d.closed,
+            openTime: d.closed ? null : d.openTime || null,
+            closeTime: d.closed ? null : d.closeTime || null,
+            roomIds: d.roomIds
+        };
+        if (d.id) record.id = d.id;
+        // The editor stays open until the special day is in the records, so a refused save loses nothing.
+        const before = new Set(this.specialDays.map((x) => x.id));
+        const isNew = (x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.date === record.date && (x.label ?? '').trim() === label;
+        const found = (data) => (data.center?.specialDays ?? []).find((x) => isNew(x)
+            && Boolean(x.closed) === record.closed
+            && (x.openTime ?? null) === record.openTime
+            && (x.closeTime ?? null) === record.closeTime
+            && sameList(sorted(x.roomIds ?? []), sorted(record.roomIds)));
+        // A new day, once made, is edited from then on: another Save changes it rather than making a second.
+        const takeId = (x) => {
+            this.special = { ...this.special, id: x.id, original: label };
+        };
+        const sameEditor = () => this.special?.token === d.token;
+        this.send(`special:${d.token}`, { type: 'saveRecord', kind: 'specialDay', record }, (data) => Boolean(found(data)), (data) => {
+            if (!sameEditor()) return;
+            if (this.special === d) {
+                this.special = null;
+                this.focusAfter = '.add-special';
+            } else if (!this.special.id) takeId(found(data));
+        }, (data) => {
+            if (!sameEditor() || this.special.id) return;
+            // Saved in part (the day made, one of its rooms refused): the day made is the one to fix.
+            const made = (data.center?.specialDays ?? []).find(isNew);
+            if (made) takeId(made);
+        });
+    }
+
+    get specialDays() {
+        return this.source.center?.specialDays ?? [];
+    }
+
+    /**
+     * SETUP-13: the records hold every special day from the first date held onward, however far
+     * ahead, but none before it. One dated earlier couldn't be checked against the others, nor seen
+     * once saved, so it isn't saved.
+     */
+    beforeHeld(date) {
+        const from = this.source.range?.from;
+        if (!isDate(from) || date >= from) return null;
+        return `Kvell holds special days from ${longDate(from)} on: choose that date or a later one.`;
+    }
+
+    /**
+     * D51: a special day must change something, so not one on a day the center is already closed:
+     * a weekday it never opens, or a date the other special days, between them, already close for
+     * these rooms (for the whole center: one that closes the whole center).
+     */
+    alreadyClosed(d) {
+        const day = weekdayOf(d.date);
+        if (!openWeekdaysOf(this.source.center).includes(day)) {
+            return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
+        }
+        const others = this.specialDays.filter((x) => x.id !== d.id && x.closed && x.date === d.date);
+        const named = (x) => x.label?.trim() || 'another special day';
+        const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
+        const whole = others.find((x) => !(x.roomIds ?? []).length);
+        if (whole) return sentence(`${named(whole)} already closes the center that day`);
+        if (!d.roomIds.length) return null;
+        const closing = others.filter((x) => x.roomIds.some((r) => d.roomIds.includes(r)));
+        if (!d.roomIds.every((r) => closing.some((x) => x.roomIds.includes(r)))) return null;
+        const names = closing.map(named);
+        const who = names.length === 1 ? `${names[0]} already closes` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} already close`;
+        return sentence(`${who} those ${word('rooms', this.words)} that day`);
+    }
+
+    /**
+     * R11, D51: a special day changes something, on 5-minute marks, close after open, within the
+     * center's usual hours (it narrows a day, never widens it), and leaves some open hours.
+     */
+    specialTimeProblems(d) {
+        const errors = {};
+        if (!d.openTime && !d.closeTime) {
+            errors.change = 'Choose closed all day, or an opening or closing time: a special day must change something.';
+            return errors;
+        }
+        for (const field of ['openTime', 'closeTime']) {
+            const problem = d[field] ? timeProblem(d[field]) : null;
+            if (problem) errors[field] = problem;
+        }
+        if (errors.openTime || errors.closeTime) return errors;
+        const center = this.source.center ?? {};
+        const usualOpen = minutesOf(center.openTime) ?? 0;
+        const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
+        const open = d.openTime ? toMinutes(d.openTime) : null;
+        const close = d.closeTime ? toMinutes(d.closeTime) : null;
+        if (open !== null && open < usualOpen) errors.openTime = `The center usually opens at ${clock(center.openTime)}. A special day can open later, not earlier.`;
+        if (close !== null && close > usualClose) errors.closeTime = `The center usually closes at ${clock(center.closeTime)}. A special day can close earlier, not later.`;
+        if (errors.openTime || errors.closeTime) return errors;
+        if ((open ?? usualOpen) === usualOpen && (close ?? usualClose) === usualClose) {
+            errors.change = 'Those are the usual hours: a special day must change something.';
+            return errors;
+        }
+        if ((close ?? usualClose) <= (open ?? usualOpen)) {
+            errors.closeTime = open !== null && close !== null
+                ? 'Closing must be after opening.'
+                : `That leaves no open hours. To close for the day, choose "${this.closedLabel}".`;
+        }
+        return errors;
+    }
+
+    askRemove(event) {
+        this.removing = event.currentTarget.dataset.id;
+        this.focusAfter = `[data-confirm="${this.removing}"]`;
+    }
+
+    /** Escape on "Remove it?" keeps the special day, as Keep it does. */
+    removeKey(event) {
+        if (event.key === 'Escape' && this.removing === event.currentTarget.dataset.id) this.keepSpecial();
+    }
+
+    keepSpecial() {
+        const id = this.removing;
+        this.removing = null;
+        this.focusAfter = `[data-remove="${id}"]`;
+    }
+
+    removeSpecial(event) {
+        const { id } = event.currentTarget.dataset;
+        this.removing = null;
+        if (this.special?.id === id) this.special = null;
+        this.focusAfter = '.add-special';
+        this.send(`remove-${id}`, { type: 'removeRecord', kind: 'specialDay', id }, (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id), () => {});
+    }
+
+    // ---------- shared ----------
+
+    /** aria-invalid for each field with something to fix. */
+    get invalid() {
+        return Object.fromEntries(Object.keys(this.errors).map((k) => [k, 'true']));
+    }
+
+    /**
+     * aria-describedby for each field: its hint, if it has one, then its error, if any (ids
+     * `<field>-hint` and `<field>-error`, with `special-` before them in the special day's editor).
+     * Hints and errors sit outside the label, so they describe the field rather than become part of
+     * its name.
+     */
+    get described() {
+        const at = this.isSpecial ? 'special-' : '';
+        const hinted = this.isSpecial ? ['openTime', 'closeTime'] : ['timeZone'];
+        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'newReason', 'date', 'label', 'change'];
+        return Object.fromEntries(fields.map((k) => {
+            const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
+            return [k, ids.join(' ') || null];
+        }));
+    }
+
+    get sectionTitle() {
+        return this.sections.find((s) => s.key === this.section).label;
+    }
+
+    get hasErrors() {
+        return Object.keys(this.errors).length > 0;
+    }
+
+    get errorSummary() {
+        const n = Object.keys(this.errors).length;
+        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+    }
+
+    markDirty(section) {
+        this.dirty = { ...this.dirty, [section]: true };
+    }
+
+    /** Words and reasons are saved on the center, so it must exist first. */
+    needsCenter() {
+        if (this.centerId) return false;
+        this.refuse({ center: "Save the center's details first (under The center)." });
+        return true;
+    }
+
+    /** Show what's wrong, in words; true when anything is. */
+    refuse(errors) {
+        this.errors = errors;
+        if (!Object.keys(errors).length) return false;
+        this.status = '';
+        // The first field to fix takes focus, so a keyboard or screen reader user lands on it (or
+        // on the message itself, when it is about no one field).
+        this.focusAfter = '[aria-invalid="true"], .focus-error';
+        return true;
+    }
+
+    /**
+     * Ask the app to save, with a token of its own. The section stays marked unsaved, its draft
+     * kept, until the answer to that token comes (see `saved`): when it says yes and the records
+     * `matches`, `done` runs (by default: the mark clears, unless the draft changed since); otherwise
+     * `failed`, if given. While a save waits for its answer, the same Save sends nothing more, so a
+     * second press can't make a second record.
+     */
+    send(key, change, matches, done, failed) {
+        if (this.isSaving(key)) {
+            this.status = 'Still saving…';
+            return;
+        }
+        const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft' };
+        const draft = this[drafts[key]];
+        const finish = done ?? (() => {
+            if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
+        });
+        const token = `setup-${++tokens}`;
+        this.pending = { ...this.pending, [key]: { token, matches, done: finish, failed } };
+        this.errors = {};
+        this.status = 'Saving…';
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...change, token } } }));
+    }
+
+    renderedCallback() {
+        if (!this.focusAfter) return;
+        const target = this.template.querySelector(this.focusAfter);
+        this.focusAfter = null;
+        if (target) target.focus();
+    }
+}

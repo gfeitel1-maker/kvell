@@ -12,5 +12,5 @@ accounts (D8).
 | ACCESS-4 | The Kvell tab MUST be shown only to people with Kvell Admin. | in force |
 | ACCESS-5 | Kvell's Apex MUST read and save as the signed-in person (user mode, with sharing), so someone without Kvell Admin can neither load nor save Kvell records. | in force |
 | ACCESS-6 | Kvell MUST NOT have a field for weekly hours, pay or HR records (D5). | in force |
-| ACCESS-7 | An absence's reason MUST NOT be shown on the grid, in Assign cover or in a plan; it is kept only for an absences list (D25), not built yet. | in force |
+| ACCESS-7 | An absence's reason MUST NOT be shown anywhere but the leave screen's absences list (D25, LEAVE-15): not on the grid, in Assign cover, on the home or in a plan. | in force |
 | ACCESS-8 | Teachers MUST NOT be able to sign in to Kvell or receive anything from it except the messages an admin reviews and sends (D4, D27, D30). | planned |

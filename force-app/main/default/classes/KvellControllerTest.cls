@@ -72,6 +72,46 @@ private class KvellControllerTest {
         }
     }
 
+    // LEAVE-12
+    @IsTest
+    static void loadsEveryRequestNotYetAcceptedWhateverItsDates() {
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        insert new List<Kvell_Request__c>{
+            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Can I have a day off?'),
+            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
+            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
+            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
+            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring too', Start_Date__c = MONDAY.addDays(120))
+        };
+        Map<String, List<SObject>> result;
+        System.runAs(admin()) {
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Set<String> texts = new Set<String>();
+        for (SObject r : result.get('requests')) texts.add((String) r.get('Text__c'));
+        Assert.areEqual(new Set<String>{ 'Can I have a day off?', 'Out in spring', 'Out next year', 'Out this week' }, texts,
+            'set aside and new requests load whatever their dates; accepted ones only in the range');
+    }
+
+    // SETUP-13
+    @IsTest
+    static void loadsEverySpecialDayFromTheFirstDateOnwardWithItsRooms() {
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
+        Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
+        insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
+        insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
+        Map<String, List<SObject>> result;
+        System.runAs(admin()) {
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Set<String> names = new Set<String>();
+        for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
+        Assert.areEqual(new Set<String>{ 'Trip', 'Winter break' }, names,
+            'special days load from the first date onward, however far ahead; not before it');
+        Assert.areEqual(2, result.get('specialDayRooms').size(), 'and their rooms with them');
+    }
+
     // ACT-3
     @IsTest
     static void refusesAMissingBackwardsOrTooLongRange() {

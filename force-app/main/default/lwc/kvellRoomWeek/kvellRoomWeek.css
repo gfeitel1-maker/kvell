@@ -1,0 +1,90 @@
+@import 'c/kvellStyles';
+
+.week {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.week-label {
+    flex: 1;
+    font-weight: 600;
+}
+
+.week-nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+.message {
+    margin: 0;
+    padding: var(--kv-space-5);
+    font-size: var(--kv-text-md);
+}
+
+/* The room's facts, one line: age groups and ratios, child count, nap window. */
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-5);
+    margin: 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.fact dd {
+    margin: 2px 0 0;
+}
+
+.group {
+    display: block;
+}
+
+/*
+ * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
+ * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.
+ * Today is named with the shared Today pill, never shaded like the chosen item (D68, D73).
+ * A day's name opens it on the grid with the shared hover (kv-target), as on a teacher's week.
+ */
+.day-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--kv-space-2);
+    border-left: 1px solid var(--kv-line-faint);
+    font-size: var(--kv-text-sm);
+}
+
+.day-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+}
+
+.day-special {
+    overflow-wrap: anywhere;
+}
+
+.unloaded {
+    position: absolute;
+    top: var(--kv-space-2);
+    left: var(--kv-space-2);
+    right: var(--kv-space-2);
+}

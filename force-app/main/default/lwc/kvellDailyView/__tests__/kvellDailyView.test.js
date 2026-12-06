@@ -145,6 +145,33 @@ describe('daily view', () => {
         expect(lines.filter((l) => l.className.includes('line_half'))).toHaveLength(11);
         expect(lines[0].style.top).toBe(`${30 * 1.5}px`);
         expect(el.shadowRoot.querySelector('.lines').getAttribute('aria-hidden')).toBe('true');
+        // The lines are the shared time-grid frame's, the same on every time grid.
+        expect(el.shadowRoot.querySelector('.scroller').className).toBe('scroller kv-card kv-surface kv-grid');
+        expect(shared).toMatch(/\.kv-grid \.line \{\s*position: absolute;\s*left: 0;\s*right: 0;\s*border-top: 1px solid var\(--kv-line\);/);
+        expect(shared).toMatch(/\.kv-grid \.line_half \{\s*border-top-color: var\(--kv-line-faint\);/);
+    });
+
+    test('SHOW-25 a stretch that opens Assign cover is a target at least 24px tall, however short; its count sits on a white backing', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '09:05')] }));
+        const short = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
+        expect(short.style.height).toBe(`${5 * 1.5}px`);
+        expect(shared).toMatch(/\.kv-grid button\.seg \{\s*z-index: 1;\s*min-height: 6px;\s*overflow: visible;/);
+        expect(shared).toMatch(/\.kv-grid button\.seg::before \{\s*content: '';\s*position: absolute;\s*left: 0;\s*right: 0;\s*top: 50%;\s*height: max\(100%, 24px\);\s*transform: translateY\(-50%\);/);
+        const long = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        expect(segs(long, 'r-tod').find((s) => s.tagName === 'BUTTON').querySelector('.seg-label').className).toBe('seg-label kv-on-mark');
+        const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        expect(own).not.toMatch(/\.scroller|\.line|:hover|button\.seg/);
+    });
+
+    test('SHOW-24 focus goes back to a stretch, or to its room\'s heading when the stretch is gone', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        el.focusStretch({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        expect(el.shadowRoot.activeElement).toBe(segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON'));
+        el.focusStretch({ roomId: 'r-tod', start: '09:00', end: '10:00' });
+        const heading = el.shadowRoot.querySelector('.room-head[data-room-id="r-tod"]');
+        expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex')]).toEqual([heading, '-1']);
+        el.focusStretch({ roomId: 'gone' });
+        expect(el.shadowRoot.activeElement).toBe(heading);
     });
 
     test('SHOW-2 uses the center\'s own words (D48)', () => {

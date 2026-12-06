@@ -6,6 +6,7 @@ export const DEFAULT_WORDS = Object.freeze({
     room: 'room',
     rooms: 'rooms',
     ageGroup: 'age group',
+    ageGroups: 'age groups',
     ratio: 'ratio',
     nap: 'nap',
     teacher: 'teacher',
@@ -38,6 +39,20 @@ export function word(key, centerWords) {
 export function Word(key, centerWords) {
     const w = word(key, centerWords);
     return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+// Starts said like "you" or "won", which take "a" though spelled with a vowel; any other vowel takes
+// "an" ("an unassigned room", "an under-two room"). A list, not a pattern, so "un-" words read right.
+const A_BEFORE = /^(unani|uni|usu|use|usa|ute|uti|uran|ure|euro|eu|ewe|uk|once|one)/i;
+
+/**
+ * The center's word with "a" or "an" before it, so a renamed term still reads ("an area"). A vowel
+ * said like "you" or "won" takes "a" ("a usual schedule", "a unit", "a one-room program").
+ */
+export function aWord(key, centerWords) {
+    const w = word(key, centerWords);
+    const an = /^[aeiou]/i.test(w) && !A_BEFORE.test(w);
+    return `${an ? 'an' : 'a'} ${w}`;
 }
 
 /** Read the center's Words__c JSON safely; a broken value falls back to the defaults. */

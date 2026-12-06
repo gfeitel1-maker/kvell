@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Qualified_As_Lead__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Qualified to be the lead in a room, whatever their role there. Used only when a center turns on the lead check (R13a, D74, D76).</description>
+    <inlineHelpText>Tick if this teacher is qualified as a lead, even if they work as an assistant.</inlineHelpText>
+    <label>Qualified as Lead</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

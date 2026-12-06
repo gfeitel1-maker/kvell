@@ -28,7 +28,7 @@ describe('assign cover panel', () => {
 
     test('R14 everyone active, alphabetically, nobody ranked or picked', () => {
         const el = render(data, request);
-        expect(el.shadowRoot.querySelector('.panel-title').textContent).toBe('Assign cover: Pre-K, 9:00 AM to 10:00 AM');
+        expect(el.shadowRoot.querySelector('h2.kv-title').textContent).toBe('Assign cover: Pre-K, 9:00 AM to 10:00 AM');
         expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
         expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Choose', 'Choose', 'Choose', 'Choose']);
     });
@@ -61,6 +61,9 @@ describe('assign cover panel', () => {
         expect(factsOf(el, 't-ana')[0]).toBe('Prep, 9:00 AM to 9:30 AM');
         expect(factsOf(el, 't-cara')).toEqual(['Filling in Toddlers, 9:00 AM to 9:30 AM', 'On shift, not in a classroom, 9:30 AM to 10:00 AM']);
         expect(factsOf(el, 't-dov')).toEqual(['Double-booked, 9:00 AM to 10:00 AM']);
+        // A word starting with a vowel takes "an".
+        const area = render(busy, request, { room: 'area' });
+        expect(factsOf(area, 't-cara')[1]).toBe('On shift, not in an area, 9:30 AM to 10:00 AM');
         const here = render(smallCenter(), { roomId: 'r-tod', start: '06:00', end: '07:30' });
         expect(factsOf(here, 't-ana')).toEqual(['Not scheduled, 6:00 AM to 7:00 AM', 'Already in this room, 7:00 AM to 7:30 AM']);
     });
@@ -85,11 +88,25 @@ describe('assign cover panel', () => {
         document.body.appendChild(el);
         expect(el.shadowRoot.querySelector('.option-name').textContent).toBe('(no name)');
         expect(factsOf(el, 'x')).toEqual(['In (no name), 9:00 AM to 10:00 AM']);
-        expect(el.shadowRoot.querySelector('.panel-title').textContent).toBe('Assign cover: (no name), ');
+        expect(el.shadowRoot.querySelector('h2.kv-title').textContent).toBe('Assign cover: (no name), ');
         const none = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
         none.options = null;
         document.body.appendChild(none);
         expect(none.shadowRoot.querySelector('p').textContent).toBe('No active teachers.');
+    });
+});
+
+describe('SHOW-1 assign cover in the one visual system', () => {
+    test('a working surface that settles in, the shared title, focus rings, and one small secondary Choose per teacher (D45)', () => {
+        const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        expect(el.shadowRoot.querySelector('section').className).toBe('panel kv-card kv-surface kv-enter');
+        expect(el.shadowRoot.querySelector('[data-close]').className).toBe('kv-button kv-button_secondary kv-focus');
+        const choose = [...el.shadowRoot.querySelectorAll('.option button')];
+        expect([...new Set(choose.map((b) => b.className))]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');
+        // Its spacing and type are the shared rhythm's steps, never raw sizes (D68).
+        expect(css).not.toMatch(/(padding|gap|margin|margin-bottom|font-size): [0-9.]+(px|rem)/);
+        expect(css).not.toMatch(/panel-title/);
     });
 });
 

@@ -6,7 +6,9 @@
 public with sharing class KvellController {
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
-     * records whole, and the dated records (daily counts, absences, covers, special days) in range.
+     * records whole, and the dated records (daily counts, absences, covers) in range. Special days
+     * come from fromDate onward with no last date, so Setup can list, check and change one planned
+     * beyond the dates held (SETUP-13).
      */
     @AuraEnabled(cacheable=false)
     public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
@@ -31,7 +33,7 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
+            SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
@@ -55,9 +57,19 @@ public with sharing class KvellController {
         ]);
         List<Kvell_Special_Day__c> specialDays = [
             SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c FROM Kvell_Special_Day__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Date__c >= :fromDate WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
+        // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
+        // aside can always be found and moved back; accepted ones only in the range (D65). Newest
+        // first, so if there are ever more than 2000 the oldest are the ones left out.
+        result.put('requests', [
+            SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
+                Start_Time__c, End_Time__c, Checked__c
+            FROM Kvell_Request__c
+            WHERE Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
+            WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 2000
+        ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
             WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id

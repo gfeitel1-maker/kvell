@@ -1,15 +1,15 @@
 <template>
     <div class="view kv-enter" lwc:if={hasPlan}>
         <template lwc:if={isClosed}>
-            <p class="closed kv-card">{closedText}</p>
+            <p class="closed kv-card kv-surface">{closedText}</p>
         </template>
         <template lwc:else>
-            <p lwc:if={hasNoRooms} class="closed kv-card">{noRoomsText}</p>
-            <div lwc:else class="scroller kv-card">
+            <p lwc:if={hasNoRooms} class="closed kv-card kv-surface">{noRoomsText}</p>
+            <div lwc:else class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={layout.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={layout.columns} for:item="column">
-                        <div key={column.id} class="room-head" data-room-id={column.id}>
+                        <div key={column.id} class="room-head" data-room-id={column.id} tabindex="-1">
                             <span class="room-name">{column.name}</span>
                             <span class="room-needs kv-label">{column.needs}</span>
                         </div>
@@ -41,12 +41,12 @@
                                         data-end={seg.end}
                                         onclick={handleStretch}
                                     >
-                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
                                     </button>
                                 </template>
                                 <template lwc:else>
                                     <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
-                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
                                     </span>
                                 </template>
                             </template>

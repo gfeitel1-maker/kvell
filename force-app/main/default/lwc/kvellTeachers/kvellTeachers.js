@@ -1,0 +1,767 @@
+import { LightningElement, api } from 'lwc';
+import { addDays, checkTimes } from 'c/coverageRules';
+import { spoken, NO_NAME } from 'c/kvellGrid';
+import { word, Word } from 'c/kvellWords';
+
+const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const ROLES = ['lead', 'assistant', 'float'];
+const KINDS = ['room', 'break', 'planning', 'onShift'];
+// Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
+// with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
+// top-level domain of two or more letters.
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
+const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
+// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
+export const LIMITS = { name: 80, email: 80, mobile: 40 };
+let tokens = 0; // each new teacher's own token, so only the answer to it settles the add
+
+/**
+ * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
+ * qualified as lead (a separate thing, D74), their usual rooms and contact details; those with no
+ * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
+ * Melding's staff board. Choosing one shows them beside the list to change (the house pattern, D72),
+ * with their usual schedule below: blocks by weekday, added, changed and removed.
+ *
+ * A usual schedule that already applied before today is never edited: the old block ends the day
+ * before today and the change starts today as a new block (spec, "Usual block"), so past days keep
+ * what they were. Teachers are never deleted, only made inactive (ACCESS-3). Nothing is suggested
+ * (D23): the list is in name order.
+ *
+ * The usual schedule is an editing list by weekday, not a time-down-the-left week (D69): it is where
+ * blocks are added and changed. The week with time down the left is "Open their week".
+ *
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error } (the answer
+ * to a change sent with a token, once it and its reload are done), `teacherId` (optional: that
+ * teacher is chosen when the screen opens, as when a teacher's week sends the admin here).
+ * A new teacher is sent with a token and Save waits (aria-disabled) until `saved` answers that
+ * token, so a second press never adds them twice; only then is the teacher who arrived chosen.
+ *
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record, token? },
+ * { type: 'removeRecord', kind: 'usualBlock', id }, or { type: 'saveRecords', changes } when one
+ * action changes several blocks (one save, one reload; the new blocks first, so a refusal part way
+ * leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
+ */
+export default class KvellTeachers extends LightningElement {
+    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, removing: null, status: '' };
+    view = buildView(this.state);
+    pendingNew = null; // { known, name, token }: a new teacher sent and not yet answered: the ids known then and the name sent, so that one is chosen
+    focusNext = null; // where focus goes after the next render
+    wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
+    _saved;
+
+    @api
+    get data() {
+        return this.state.data;
+    }
+    set data(value) {
+        const changes = { data: value };
+        const teachers = value?.teachers ?? [];
+        // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
+        const chosen = this.state.chosenId;
+        const record = chosen && teachers.find((t) => t.id === chosen);
+        if (chosen && !record) {
+            Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockBase: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
+        } else {
+            if (record) Object.assign(changes, this.refreshed(record, value?.words));
+            if (this.state.block?.id && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
+                Object.assign(changes, { block: null, blockBase: null, blockErrors: {}, status: 'That block was changed elsewhere, so nothing was saved. Look again and change it if needed.' });
+            }
+        }
+        this.update(changes);
+        this.chooseWanted();
+    }
+
+    /**
+     * The answer to a change sent with a token: { token, ok, error }. A new teacher is settled only
+     * by the answer to its own token, never by records that arrive for another change; by then the
+     * records hold what was saved, so the teacher who arrived is chosen.
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const pending = this.pendingNew;
+        if (!pending || !value || value.token !== pending.token) return;
+        this.pendingNew = null;
+        if (!value.ok) {
+            // Salesforce's own words for what went wrong, without their closing full stop; the draft stays to save again.
+            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+            this.update({ status: `${pending.name} wasn't added: ${why}.` });
+            return;
+        }
+        const { draft, baseline } = this.state;
+        const typed = !sameDraft(draft, baseline);
+        // The teacher who arrived: new since the add was sent, with the name sent.
+        const arrived = this.teachers().find((t) => !pending.known.has(t.id) && nameOf(t) === pending.name);
+        if (!arrived) {
+            // Saved, but not found by the name sent: the form closes rather than invite a second add.
+            const note = typed ? ' Changes typed since then weren\'t saved.' : '';
+            this.focusNext = '[data-action="add"]';
+            this.update({ draft: null, baseline: null, errors: {}, status: `Added ${pending.name}: choose them from the list.${note}` });
+            return;
+        }
+        // Typed changes made since the add was sent stay, now aimed at the teacher who arrived.
+        const next = typed ? { ...draft, id: arrived.id } : draftOf(arrived);
+        this.update({ chosenId: arrived.id, draft: next, baseline: draftOf(arrived), errors: {}, block: null, blockBase: null, blockErrors: {}, status: `Added ${pending.name}.` });
+    }
+
+    /** Save waits for the answer to a new teacher's token: it can't be used meanwhile, but keeps focus. */
+    get saveWaiting() {
+        return String(Boolean(this.pendingNew));
+    }
+
+    /**
+     * The chosen teacher as the records now have them. With no typed changes the form follows the
+     * records; with typed changes the form is kept, and a change made elsewhere is said in words so
+     * saving doesn't quietly undo it.
+     */
+    refreshed(record, words) {
+        const { draft, baseline } = this.state;
+        const stored = draftOf(record);
+        if (sameDraft(stored, baseline)) return {};
+        if (sameDraft(draft, baseline)) return { draft: stored, baseline: stored };
+        const who = nameOf(record) === NO_NAME ? `This ${word('teacher', words)}` : nameOf(record);
+        return { baseline: stored, status: `${who} was changed elsewhere; check before saving.` };
+    }
+
+    @api
+    get teacherId() {
+        return this.wantedId ?? this.state.chosenId;
+    }
+    set teacherId(value) {
+        this.wantedId = value || null;
+        this.chooseWanted();
+    }
+
+    /** Choose the teacher asked for by `teacherId` as soon as they are in the records. */
+    chooseWanted() {
+        const teacher = this.wantedId && this.teachers().find((t) => t.id === this.wantedId);
+        if (!teacher) return;
+        this.wantedId = null;
+        this.pendingNew = null;
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status: '' });
+    }
+
+    @api
+    get today() {
+        return this.state.today;
+    }
+    set today(value) {
+        this.update({ today: value });
+    }
+
+    update(changes) {
+        // "Open their week" with unsaved changes asks again, and a block's "Remove it?" is asked
+        // again; anything done meanwhile resets both.
+        this.state = { ...this.state, leaving: false, removing: null, ...changes };
+        this.view = buildView(this.state);
+    }
+
+    /**
+     * Each list shows the value being edited. Marking options "selected" isn't enough once the
+     * options change or the admin has picked one before, so the value is set after every render.
+     */
+    renderedCallback() {
+        for (const select of this.template.querySelectorAll('select[data-field]')) {
+            if (select.value !== select.dataset.value) select.value = select.dataset.value;
+        }
+        // Keyboard and screen reader users land where the work moved to: a form that opened, the
+        // first field refused, or back on the button that opened a form that closed.
+        if (this.focusNext) {
+            const target = this.template.querySelector(this.focusNext);
+            this.focusNext = null;
+            if (target) target.focus();
+        }
+    }
+
+    get words() {
+        return this.state.data?.words;
+    }
+
+    // ---------- the list ----------
+
+    search(event) {
+        this.update({ query: event.target.value });
+    }
+
+    choose(event) {
+        const teacher = this.teachers().find((t) => t.id === event.currentTarget.dataset.id);
+        const status = this.unsavedNote();
+        this.pendingNew = null;
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
+    }
+
+    addTeacher() {
+        const status = this.unsavedNote();
+        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
+        this.pendingNew = null;
+        this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
+        this.focusNext = '[data-field="name"]';
+    }
+
+    /** Moving away drops typed changes that weren't saved; say so rather than lose them silently. */
+    unsavedNote() {
+        return [this.detailsNote(), this.blockNote()].filter(Boolean).join(' ');
+    }
+
+    detailsNote() {
+        const { draft, baseline } = this.state;
+        if (!draft || sameDraft(draft, baseline)) return '';
+        if (!draft.id) return `The new ${word('teacher', this.words)} wasn't added.`;
+        return `Your changes to ${baseline.name.trim() || NO_NAME} weren't saved.`;
+    }
+
+    /** The open block form's typed changes, said in words when the form is closed without saving. */
+    blockNote() {
+        const { block, blockBase } = this.state;
+        if (!block || sameBlockForm(block, blockBase)) return '';
+        if (!block.id) return "The new block wasn't added.";
+        const day = DAY_NAMES[weekdayNumber(blockBase.weekday)];
+        return `Your change to the block ${day ? `on ${day}` : "that isn't on a weekday"} wasn't saved.`;
+    }
+
+    teachers() {
+        return this.state.data?.teachers ?? [];
+    }
+
+    // ---------- the teacher's details ----------
+
+    editField(event) {
+        const { field } = event.target.dataset;
+        const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+        this.update({ draft: { ...this.state.draft, [field]: value } });
+    }
+
+    saveTeacher() {
+        if (this.pendingNew) return; // the add is still being saved: a second press adds nobody
+        const draft = this.state.draft;
+        const name = draft.name.trim();
+        const email = draft.email.trim();
+        const mobile = draft.mobile.trim();
+        const errors = {};
+        if (!name) errors.name = `Give the ${word('teacher', this.words)} a name.`;
+        else if (name.length > LIMITS.name) errors.name = `Keep the name to ${LIMITS.name} characters.`;
+        // Salesforce needs a role; a blank one would be refused.
+        if (!draft.role) errors.role = 'Choose a role.';
+        if (email.length > LIMITS.email) errors.email = `Keep the email address to ${LIMITS.email} characters.`;
+        else if (email && !EMAIL.test(email)) errors.email = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+        if (mobile.length > LIMITS.mobile) errors.mobile = `Keep the mobile number to ${LIMITS.mobile} characters.`;
+        if (Object.keys(errors).length) {
+            this.focusNext = '[data-panel="details"] [aria-invalid="true"]';
+            this.update({ errors, status: '' });
+            return;
+        }
+        const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
+        // takes its own roles, so the stored one is left as it is.
+        if (ROLES.includes(draft.role)) record.role = draft.role;
+        const change = { type: 'saveRecord', kind: 'teacher', record };
+        if (draft.id) record.id = draft.id;
+        else {
+            change.token = `teacher-${++tokens}`;
+            this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name, token: change.token };
+        }
+        this.send(change);
+        const sent = { ...draft, name, email, mobile };
+        this.update({ errors: {}, draft: sent, baseline: sent, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
+    }
+
+    /** Drop the typed changes: back to the teacher as saved, or no new teacher at all. */
+    cancelTeacher() {
+        const { draft, baseline } = this.state;
+        if (!draft.id) {
+            this.pendingNew = null;
+            this.focusNext = '[data-action="add"]';
+            this.update({ draft: null, baseline: null, errors: {}, status: '' });
+            return;
+        }
+        this.focusNext = '[data-field="name"]';
+        this.update({ draft: baseline, errors: {}, status: '' });
+    }
+
+    /** Leaving with typed changes says so first and stays; choosing it again leaves without them. */
+    openWeek() {
+        if (!this.state.leaving && this.unsavedNote()) {
+            this.update({ leaving: true, status: "Some changes here aren't saved. Save them first, or choose Open their week again to leave without them." });
+            return;
+        }
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId: this.state.chosenId } }));
+    }
+
+    // ---------- the usual schedule ----------
+
+    startBlock(event) {
+        const day = Number(event.currentTarget.dataset.day);
+        const status = this.blockNote();
+        const block = { id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' };
+        this.focusNext = '[data-form] [data-field="kind"]';
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
+    }
+
+    changeBlock(event) {
+        const b = this.blockById(event.currentTarget.dataset.id);
+        const status = this.blockNote();
+        const block = { id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' };
+        this.focusNext = '[data-form] [data-field="kind"]';
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
+    }
+
+    editBlock(event) {
+        const { field } = event.target.dataset;
+        this.update({ block: { ...this.state.block, [field]: event.target.value } });
+    }
+
+    /** Cancel drops the form, back on the button that opened it. */
+    cancelBlock() {
+        this.closeBlock('', this.blockOpener());
+    }
+
+    /** Escape closes the form like Cancel, and says in words when typed changes went with it. */
+    blockFormKey(event) {
+        if (event.key === 'Escape') this.closeBlock(this.blockNote(), this.blockOpener());
+    }
+
+    /** The button that opened the block form: the block's Change, or its day's add button. */
+    blockOpener() {
+        const { block } = this.state;
+        return block.id ? `[data-block="${block.id}"] [data-action="change"]` : `.day[data-day="${block.day}"] [data-action="add-block"]`;
+    }
+
+    /** Close the block form, by default back on its day's add button (a block on no real day has none). */
+    closeBlock(status, focus = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`) {
+        this.focusNext = focus;
+        this.update({ block: null, blockBase: null, blockErrors: {}, status });
+    }
+
+    saveBlock() {
+        const b = this.state.block;
+        const errors = blockErrors(b, this.words);
+        if (Object.keys(errors).length) {
+            this.focusNext = '[data-form] [aria-invalid="true"]';
+            this.update({ blockErrors: errors });
+            return;
+        }
+        const fields = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: Number(b.weekday), start: b.start, end: b.end };
+        const original = b.id ? this.blockById(b.id) : null;
+        const teacherId = this.state.chosenId;
+        const today = this.state.today;
+        if (!original) {
+            this.send({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId, ...fields, effectiveFrom: today } });
+        } else if (sameBlock(original, fields)) {
+            this.closeBlock('Nothing changed.');
+            return;
+        } else if (!startedBefore(original, today)) {
+            this.send({ type: 'saveRecord', kind: 'usualBlock', record: { id: original.id, ...fields } });
+        } else {
+            // One save: the new block first, so if it is refused the old one still stands.
+            const created = { type: 'saveRecord', kind: 'usualBlock', record: withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil) };
+            this.send({ type: 'saveRecords', changes: [created, this.retireChange(original)] });
+        }
+        // A block already in use changes from today on; one not started yet is changed outright.
+        let said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
+        if (original) said = startedBefore(original, today) ? 'Changing it from today on.' : 'Changing it.';
+        this.closeBlock(said);
+    }
+
+    /** Remove asks first ("Remove it?"), in the block's row, like every Remove in Kvell. */
+    askRemove(event) {
+        this.focusNext = '[data-action="remove-yes"]';
+        this.update({ removing: event.currentTarget.dataset.id });
+    }
+
+    keepBlock(event) {
+        this.keep(event.currentTarget.dataset.id);
+    }
+
+    /** Escape on "Remove it?" keeps the block, as Keep does. */
+    removeKey(event) {
+        const { id } = event.currentTarget.dataset;
+        if (event.key === 'Escape' && this.state.removing === id) this.keep(id);
+    }
+
+    keep(id) {
+        this.focusNext = `[data-block="${id}"] [data-action="remove"]`;
+        this.update({ removing: null });
+    }
+
+    removeBlock(event) {
+        const b = this.blockById(event.currentTarget.dataset.id);
+        const note = b.id === this.state.block?.id ? '' : this.blockNote();
+        this.send(this.retireChange(b));
+        // The Remove button goes with the block: land on its day's add button instead.
+        this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
+        const said = startedBefore(b, this.state.today) ? 'Removing it from today on.' : 'Removing it.';
+        this.update({ block: null, blockBase: null, blockErrors: {}, status: [said, note].filter(Boolean).join(' ') });
+    }
+
+    /** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+    retireChange(b) {
+        if (startedBefore(b, this.state.today)) {
+            return { type: 'saveRecord', kind: 'usualBlock', record: { id: b.id, effectiveUntil: addDays(this.state.today, -1) } };
+        }
+        return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
+    }
+
+    askCopy() {
+        const refused = this.view.schedule.copy.refused;
+        const note = this.blockNote();
+        if (refused) {
+            this.update({ copying: false, block: null, blockBase: null, blockErrors: {}, status: [note, refused].filter(Boolean).join(' ') });
+            return;
+        }
+        this.focusNext = '[data-action="copy-yes"]';
+        this.update({ copying: true, block: null, blockBase: null, blockErrors: {}, status: note });
+    }
+
+    cancelCopy() {
+        this.focusNext = '[data-action="copy"]';
+        this.update({ copying: false });
+    }
+
+    /** Escape on the copy question cancels it, as Cancel does. */
+    copyKey(event) {
+        if (event.key === 'Escape') this.cancelCopy();
+    }
+
+    /** The first open weekday's blocks replace every other open weekday's, from today on. */
+    copyFirstDay() {
+        const { source, targets, refused } = this.view.schedule.copy;
+        // The records may have changed since the question was asked: check again, and send nothing
+        // rather than empty the other days and then have Salesforce refuse the copies.
+        if (refused) {
+            this.focusNext = '[data-action="copy"]';
+            this.update({ copying: false, status: refused });
+            return;
+        }
+        const today = this.state.today;
+        const mine = currentBlocks(this.state.data, this.state.chosenId, today);
+        const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
+        // One save: every copy first, then the old blocks taken off, so a refusal part way never
+        // leaves a day emptied.
+        const created = [];
+        const retired = [];
+        for (const target of targets) {
+            for (const b of mine.filter((x) => weekdayNumber(x.weekday) === target)) retired.push(this.retireChange(b));
+            for (const b of from) {
+                const record = { teacherId: this.state.chosenId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: target, start: b.start, end: b.end };
+                record.effectiveFrom = b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today;
+                created.push({ type: 'saveRecord', kind: 'usualBlock', record: withUntil(record, b.effectiveUntil) });
+            }
+        }
+        this.send({ type: 'saveRecords', changes: [...created, ...retired] });
+        this.focusNext = '[data-action="copy"]';
+        this.update({ copying: false, status: `Copying ${DAY_NAMES[source]} to the other weekdays from today on.` });
+    }
+
+    blockById(id) {
+        return this.state.data.usualBlocks.find((b) => b.id === id);
+    }
+
+    send(change) {
+        this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+    }
+}
+
+// ---------- what the template shows ----------
+
+function draftOf(t) {
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', active: t.active !== false };
+}
+
+function sameBlockForm(a, b) {
+    return ['weekday', 'kind', 'roomId', 'start', 'end'].every((k) => a[k] === b[k]);
+}
+
+function sameDraft(a, b) {
+    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim())
+        && Boolean(a.qualifiedLead) === Boolean(b.qualifiedLead) && Boolean(a.active) === Boolean(b.active);
+}
+
+function weekdayNumber(value) {
+    return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+}
+
+function isWeekday(n) {
+    return Number.isInteger(n) && n >= 1 && n <= 7;
+}
+
+/** The center's open weekdays; with none listed, every day, as on a teacher's week, so a schedule can still be entered. */
+function openDays(data) {
+    const listed = [...new Set((data?.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
+    return listed.length ? listed : [1, 2, 3, 4, 5, 6, 7];
+}
+
+/** Blocks still on the schedule today or later (the rest are history and stay as they were). */
+function currentBlocks(data, teacherId, today) {
+    return (data?.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && (!b.effectiveUntil || b.effectiveUntil >= today));
+}
+
+/** True when a block already applied before today, so changing it must not rewrite those days. */
+function startedBefore(block, today) {
+    return !block.effectiveFrom || block.effectiveFrom < today;
+}
+
+function sameBlock(original, fields) {
+    return original.kind === fields.kind && (original.roomId ?? null) === fields.roomId && weekdayNumber(original.weekday) === fields.weekday
+        && original.start === fields.start && original.end === fields.end;
+}
+
+function withUntil(record, until) {
+    return until ? { ...record, effectiveUntil: until } : record;
+}
+
+export function roleLabel(role, words) {
+    if (ROLES.includes(role)) return Word(role, words);
+    return role ? String(role) : 'No role';
+}
+
+export function kindLabel(kind, words) {
+    if (kind === 'onShift') return 'On shift';
+    if (KINDS.includes(kind)) return Word(kind, words);
+    return kind ? String(kind) : 'No kind';
+}
+
+/** Rooms in the center's order, then by name; a room that isn't on the list sorts with no order. */
+function byRoomOrder(a, b) {
+    return (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0) || byName(nameOf(a), nameOf(b));
+}
+
+function nameOf(record) {
+    return record?.name?.trim() || NO_NAME;
+}
+
+function shortDate(date) {
+    try {
+        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+    } catch {
+        return String(date);
+    }
+}
+
+function timesOf(start, end) {
+    return checkTimes(start, end) === 'notATime' ? `${start || '?'} to ${end || '?'}` : spoken(start, end);
+}
+
+/** A block's form refused in words (R11, and a room only and always for kind "room"). */
+export function blockErrors(b, words) {
+    const errors = {};
+    if (!isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
+    if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
+    if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose the ${word('room', words)}.`;
+    if (!b.start || !b.end) {
+        errors.times = 'Give a start and an end time.';
+    } else {
+        const refused = checkTimes(b.start, b.end);
+        if (refused === 'notATime') errors.times = 'Times must look like 9:00 AM.';
+        else if (refused === 'notOnFiveMinutes') errors.times = 'Times must be on 5-minute marks, like 9:05.';
+        else if (refused === 'endNotAfterStart') errors.times = 'The end must be after the start.';
+    }
+    return errors;
+}
+
+export function buildView(state) {
+    const { data, today, query, chosenId, draft } = state;
+    const words = data?.words;
+    const teachers = data?.teachers ?? [];
+    const rooms = data?.rooms ?? [];
+    const roomsById = new Map(rooms.map((r) => [r.id, r]));
+    const roomOrder = (a, b) => byRoomOrder(roomsById.get(a), roomsById.get(b));
+    // Only a block in an active room on the list, on a day the center is open, places a teacher: the
+    // coverage rules never apply any other, so they are in no room at all. An inactive room is still
+    // named, marked inactive.
+    const open = openDays(data);
+    const counts = (b) => b.kind === 'room' && roomsById.has(b.roomId) && open.includes(weekdayNumber(b.weekday));
+    const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter(counts).map((b) => b.roomId))].sort(roomOrder);
+    const isActiveRoom = (id) => roomsById.get(id).active !== false;
+
+    const wanted = query.trim().toLowerCase();
+    const rows = teachers
+        .filter((t) => !wanted || nameOf(t).toLowerCase().includes(wanted))
+        .sort((a, b) => byName(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
+        .map((t) => {
+            const roomIds = roomsOf(t.id);
+            const placed = roomIds.some(isActiveRoom);
+            // The role is the row's tag; the facts line is qualified as lead (separate, D74), then their rooms.
+            const facts = [];
+            if (t.qualifiedLead) facts.push(`Qualified as ${word('lead', words)}`);
+            const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
+                .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
+            facts.push(roomNames.length ? roomNames.join(', ') : `${facts.length ? 'no' : 'No'} ${word('room', words)}`);
+            const contact = [t.email, t.mobile].filter((x) => x && String(x).trim()).join(' · ') || 'No email or mobile';
+            const chosen = t.id === chosenId;
+            return {
+                id: t.id,
+                name: nameOf(t),
+                role: roleLabel(t.role, words),
+                facts: facts.join(' · '),
+                contact,
+                active: t.active !== false,
+                placed,
+                pressed: String(chosen),
+                className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
+            };
+        });
+    const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
+    const groups = [
+        // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
+    ].filter((g) => g.rows.length);
+
+    return {
+        hasData: Boolean(data && today),
+        query,
+        usualSchedule: word('usualSchedule', words),
+        searchLabel: 'Find by name',
+        addLabel: `Add ${word('teacher', words)}`,
+        listLabel: Word('teachers', words),
+        groups,
+        hasGroups: groups.length > 0,
+        emptyText: teachers.length ? `No ${word('teacher', words)} has a name with "${query.trim()}".` : `No ${word('teachers', words)} yet. Add the first one.`,
+        editor: editorView(state, words),
+        schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
+        status: state.status
+    };
+}
+
+function editorView(state, words) {
+    const { draft, errors } = state;
+    if (!draft) return null;
+    const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
+    // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
+    if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
+    return {
+        title: draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`,
+        draft,
+        roles,
+        qualifiedLabel: `Qualified as ${word('lead', words)}`,
+        qualifiedHint: `Separate from their role: whatever their role, they may be qualified as ${word('lead', words)}.`,
+        activeHint: `An inactive ${word('teacher', words)} is kept with their past days; nobody is deleted.`,
+        limits: LIMITS,
+        nameError: errors.name ?? '',
+        roleError: errors.role ?? '',
+        emailError: errors.email ?? '',
+        mobileError: errors.mobile ?? '',
+        nameInvalid: errors.name ? 'true' : 'false',
+        roleInvalid: errors.role ? 'true' : 'false',
+        emailInvalid: errors.email ? 'true' : 'false',
+        mobileInvalid: errors.mobile ? 'true' : 'false',
+        weekLabel: 'Open their week'
+    };
+}
+
+function scheduleView(state, words, rooms, roomsById) {
+    const { data, today, chosenId, block, blockErrors: errors, copying } = state;
+    const open = openDays(data);
+    const mine = currentBlocks(data, chosenId, today);
+    const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
+    const rowOf = (b) => {
+        const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
+        const notes = [];
+        if (b.kind === 'room' && b.roomId && roomsById.get(b.roomId)?.active === false) notes.push(`${Word('room', words)} inactive`);
+        if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${shortDate(b.effectiveFrom)}`);
+        if (b.effectiveUntil) notes.push(`Until ${shortDate(b.effectiveUntil)}`);
+        const when = timesOf(b.start, b.end);
+        return {
+            id: b.id,
+            when,
+            what,
+            note: notes.join(' · '),
+            editing: block?.id === b.id,
+            asking: state.removing === b.id,
+            className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
+            changeLabel: `Change ${what}, ${when}`,
+            removeLabel: `Remove ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
+        };
+    };
+    const order = (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)) || String(a.id).localeCompare(String(b.id));
+    const sections = days.map((day) => {
+        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map(rowOf);
+        return {
+            key: `day-${day}`,
+            day: String(day),
+            name: DAY_NAMES[day],
+            note: open.includes(day) ? '' : 'The center is closed on this day.',
+            blocks,
+            hasBlocks: blocks.length > 0,
+            empty: `Nothing on ${DAY_NAMES[day]}.`,
+            addLabel: `Add to ${DAY_NAMES[day]}`,
+            formHere: Boolean(block && (block.id ? blocks.some((r) => r.editing) : block.day === day)),
+            canAdd: !(block && !block.id && block.day === day)
+        };
+    });
+    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map(rowOf);
+    if (odd.length) {
+        sections.push({ key: 'day-odd', day: '', name: 'Not on a weekday', note: 'These blocks name a day that isn\'t Monday to Sunday, so they never apply. Change or remove them.', blocks: odd, hasBlocks: true, empty: '', formHere: odd.some((r) => r.editing), canAdd: false });
+    }
+    const source = open[0];
+    const targets = open.slice(1);
+    const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
+    // Copying a block Salesforce would refuse would leave the other days emptied and half copied.
+    const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
+    // A block in a room the coverage rules skip would spread that problem to every other day.
+    const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(b.roomId) || roomsById.get(b.roomId).active === false));
+    let refused = '';
+    if (!from.length) refused = `Add a block to ${DAY_NAMES[source]} first.`;
+    else if (broken) refused = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
+    else if (skipped) refused = roomsById.has(skipped.roomId)
+        ? `${DAY_NAMES[source]} has a block in ${nameOf(roomsById.get(skipped.roomId))}, which is inactive: change it first.`
+        : `${DAY_NAMES[source]} has a block whose ${word('room', words)} isn't on the list: change it first.`;
+    return {
+        title: Word('usualSchedule', words),
+        sections,
+        form: block ? blockForm(block, errors, words, rooms, roomsById) : null,
+        copy: {
+            source,
+            targets,
+            shown: targets.length > 0,
+            label: `Copy ${DAY_NAMES[source]} to the other weekdays`,
+            refused,
+            asking: copying,
+            question: `This replaces ${targets.map((d) => DAY_NAMES[d]).join(', ')} with ${DAY_NAMES[source]}'s blocks, from today on. Past days stay as they were.`
+        }
+    };
+}
+
+function blockForm(block, errors, words, rooms, roomsById) {
+    const choices = rooms
+        .filter((r) => r.active !== false || r.id === block.roomId)
+        .sort(byRoomOrder)
+        .map((r) => ({ key: `room-${r.id}`, value: r.id, label: r.active === false ? `${nameOf(r)} (inactive)` : nameOf(r), selected: r.id === block.roomId }));
+    if (block.roomId && !roomsById.has(block.roomId)) choices.unshift({ key: 'other', value: block.roomId, label: `${Word('room', words)} not on the list`, selected: true });
+    const knownDay = isWeekday(weekdayNumber(block.weekday));
+    const weekdays = DAY_NAMES.slice(1).map((name, i) => ({ key: String(i + 1), value: String(i + 1), label: name, selected: String(i + 1) === String(block.weekday) }));
+    if (!knownDay) weekdays.unshift({ key: 'other', value: String(block.weekday), label: 'Choose a day', selected: true });
+    const kinds = KINDS.map((k) => ({ key: k, value: k, label: kindLabel(k, words), selected: block.kind === k }));
+    // A kind Kvell doesn't know stays shown as it is until the admin chooses another.
+    if (!KINDS.includes(block.kind)) kinds.unshift({ key: 'other', value: String(block.kind), label: kindLabel(block.kind, words), selected: true });
+    return {
+        title: block.id ? 'Change block' : `Add to ${DAY_NAMES[block.day]}`,
+        block,
+        // A new block's day is the one whose "Add to" opened it; only a block being changed can move.
+        showDay: Boolean(block.id),
+        kinds,
+        isRoom: block.kind === 'room',
+        roomLabel: Word('room', words),
+        roomPrompt: `Choose the ${word('room', words)}`,
+        rooms: choices,
+        weekdays,
+        weekdayErrorId: 'block-weekday-error',
+        weekdayError: errors.weekday ?? '',
+        weekdayInvalid: errors.weekday ? 'true' : 'false',
+        kindErrorId: 'block-kind-error',
+        roomErrorId: 'block-room-error',
+        timesErrorId: 'block-times-error',
+        kindError: errors.kind ?? '',
+        kindInvalid: errors.kind ? 'true' : 'false',
+        roomError: errors.roomId ?? '',
+        timesError: errors.times ?? '',
+        roomInvalid: errors.roomId ? 'true' : 'false',
+        timesInvalid: errors.times ? 'true' : 'false'
+    };
+}

@@ -1,0 +1,212 @@
+@import 'c/kvellStyles';
+
+/* Beside the app's list of screens: a switch between the two sections, then a list on the left
+   and its details or form on the right (D68, D72). The switch and filter toggles are the shared
+   small button, chosen with kv-selected (D73). */
+.screen {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.switches,
+.chips,
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.count {
+    margin-left: var(--kv-space-2);
+    padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+}
+
+.note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+}
+
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+
+@media (max-width: 1180px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.side {
+    position: sticky;
+    top: var(--kv-space-4);
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+/* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
+.list {
+    display: grid;
+    overflow: hidden;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: end;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+}
+
+.list > .chips {
+    padding: 0 var(--kv-space-4) var(--kv-space-2);
+}
+
+/* A narrow screen scrolls the table sideways rather than cutting it off. */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.filter {
+    min-width: 200px;
+}
+
+.range-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.range-moves {
+    display: flex;
+    gap: var(--kv-space-2);
+}
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    min-width: 0;
+}
+
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-2);
+    overflow-wrap: anywhere;
+}
+
+.panel-head .kv-title {
+    flex: 1 1 100%;
+}
+
+.panel p,
+.panel h3 {
+    margin: 0;
+}
+
+/* The message as it came: only here (D25). */
+.message {
+    margin: 0;
+    max-height: 240px;
+    overflow: auto;
+    padding: var(--kv-space-3);
+    background: var(--kv-grey);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.message-input {
+    min-height: 160px;
+}
+
+.fields {
+    display: grid;
+    gap: var(--kv-space-3);
+    margin: 0;
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+/* Read from the message, not checked yet (D66): a dashed outline all round and a "?" with words. */
+.fields_guessed {
+    border: 2px dashed var(--kv-blue);
+}
+
+.guess {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.guess-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--kv-blue);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+}
+
+.errors {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A field's error sits beside it and takes no room when there is none. */
+.kv-error:empty {
+    display: none;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+.name {
+    overflow-wrap: anywhere;
+}
+
+.end {
+    text-align: right;
+}
+
+.end > * + * {
+    margin-left: var(--kv-space-2);
+}

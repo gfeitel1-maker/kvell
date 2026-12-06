@@ -1,0 +1,160 @@
+@import 'c/kvellStyles';
+
+.week {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.missing {
+    display: grid;
+    gap: var(--kv-space-3);
+    justify-items: start;
+    padding: var(--kv-space-5);
+}
+
+.missing p {
+    margin: 0;
+}
+
+/* What they are, the week shown, moving between weeks, and the one main action. */
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.who {
+    display: grid;
+    gap: calc(var(--kv-space-1) / 2);
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.facts {
+    font-size: var(--kv-text-sm);
+}
+
+.inactive {
+    font-weight: 600;
+}
+
+.week-label {
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+    color: var(--kv-ink);
+}
+
+.week-nav {
+    display: inline-flex;
+    gap: var(--kv-space-1);
+}
+
+.actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+/* Asked before a teacher is made inactive, like the copy question on the Teachers screen. */
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+}
+
+.confirm p {
+    flex: 1 1 260px;
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+/* A day's problems for this teacher, under its heading, so a blank day says why. */
+.problems-gutter {
+    padding: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.day-problems {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: var(--kv-space-2);
+    list-style: none;
+    border-top: 1px solid var(--kv-line-faint);
+    border-left: 1px solid var(--kv-line-faint);
+}
+
+.problem {
+    max-width: 22ch;
+    color: var(--kv-ink);
+}
+
+/*
+ * The week's frame (scroller, head, gutter, hour lines, columns and stretches) is the shared kv-grid,
+ * time down the left and days across the top (D69); only what is the week's own is here.
+ */
+
+/*
+ * A day's heading opens that day on the grid, with the shared hover (kv-target), as on a room's week.
+ * Today is named in words and marked aria-current, not shaded as chosen (D73).
+ */
+.day-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--kv-space-1) / 2);
+    min-width: 0;
+    padding: var(--kv-space-2);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--kv-line-faint);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    text-align: left;
+    color: var(--kv-ink);
+}
+
+.day-name {
+    font-weight: 600;
+}
+
+/* A day's stretches are a list; the list itself takes no room. */
+.column {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.note {
+    padding: var(--kv-space-2);
+}
+
+/* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
+.seg.seg_onShift {
+    border: 1px solid var(--kv-line);
+}
+
+/* Double-booked: counted in no room, so the plain mark with a full outline all round (never one edge, D73). */
+.seg.seg_conflict {
+    border: 2px solid var(--kv-ink);
+}
+
+/* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */
+.seg.seg_absent {
+    border: 1px dashed var(--kv-muted);
+}
+
+.seg.seg_whole {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+/* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */
+.seg-label {
+    overflow-wrap: anywhere;
+}

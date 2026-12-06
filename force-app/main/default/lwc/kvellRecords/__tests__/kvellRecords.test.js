@@ -1,17 +1,17 @@
-import { toCenterData, wallClock } from 'c/kvellRecords';
+import { toCenterData, wallClock, toRecordFields, linkChanges, apiNameOf } from 'c/kvellRecords';
 import { planDay } from 'c/coverageRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.
 const MONDAY = '2026-12-07';
 function records() {
     return {
-        centers: [{ Id: 'c1', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', Open_Weekdays__c: 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c: 'America/New_York', Words__c: '{"room":"classroom"}' }],
+        centers: [{ Id: 'c1', Name: 'Demo', Absence_Reasons__c: 'Sick\n  \nPlanned leave ', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', Open_Weekdays__c: 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c: 'America/New_York', Words__c: '{"room":"classroom"}' }],
         ageGroups: [{ Id: 'g1', Name: 'Toddlers', Children_Per_Teacher__c: 4, Nap_Children_Per_Teacher__c: 8 }],
         rooms: [{ Id: 'r1', Name: 'Toddlers 1', Display_Order__c: 1, Active__c: true, Child_Count__c: 8, Nap_Start__c: '12:30:00.000Z', Nap_End__c: '14:30:00.000Z' }],
         roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }],
         dailyCounts: [{ Id: 'd1', Room__c: 'r1', Date__c: MONDAY, Count__c: 6, Source__c: 'Registration' }],
         teachers: [
-            { Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true },
+            { Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true, Qualified_As_Lead__c: true, Email__c: 'ana@example.invalid', Mobile__c: '555-0100' },
             { Id: 't2', Name: 'Ben Sample', Role__c: 'Assistant', Active__c: true },
             { Id: 't3', Name: 'Cara Float', Role__c: 'Float', Active__c: true }
         ],
@@ -24,7 +24,8 @@ function records() {
         absences: [{ Id: 'a1', Teacher__c: 't1', Date__c: MONDAY, Reason__c: 'Sick' }],
         covers: [{ Id: 'v1', Teacher__c: 't3', Room__c: 'r1', Date__c: MONDAY, Start_Time__c: '07:00:00.000Z', End_Time__c: '12:30:00.000Z' }],
         specialDays: [{ Id: 's1', Name: 'Trip', Date__c: MONDAY, Closed__c: false, Close_Time__c: '17:00:00.000Z' }],
-        specialDayRooms: [{ Id: 'y1', Special_Day__c: 's1', Room__c: 'r1' }]
+        specialDayRooms: [{ Id: 'y1', Special_Day__c: 's1', Room__c: 'r1' }],
+        requests: [{ Id: 'q1', Teacher__c: 't2', Source__c: 'Email', Kind__c: 'Sick', Status__c: 'New', Text__c: 'Out tomorrow', From__c: 'ben@example.invalid', Start_Date__c: '2026-12-08' }]
     };
 }
 
@@ -32,6 +33,9 @@ describe('Salesforce records to rules input', () => {
     test('DATA-1 names, picklists, times and links become what the rules take', () => {
         const data = toCenterData(records());
         expect(data.center).toEqual({
+            id: 'c1',
+            name: 'Demo',
+            absenceReasons: ['Sick', 'Planned leave'],
             openTime: '07:00',
             closeTime: '18:00',
             openWeekdays: [1, 2, 3, 4, 5],
@@ -41,6 +45,10 @@ describe('Salesforce records to rules input', () => {
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
+        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100' });
+        expect(data.teachers[1].qualifiedLead).toBe(false);
+        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false }]);
+        expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
         expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick' });
@@ -68,6 +76,23 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'usualBlock', recordId: 'b4' });
     });
 
+    test('DATA-2 odd request picklists and two centers with one id pass through as they came', () => {
+        const raw = records();
+        raw.requests[0] = { ...raw.requests[0], Source__c: 'Fax', Kind__c: 'Jury duty', Status__c: 'Pending' };
+        raw.requests.push({ Id: 'q2', Teacher__c: 't1', Source__c: '', Kind__c: null });
+        const data = toCenterData(raw);
+        expect(data.requests[0]).toMatchObject({ source: 'Fax', kind: 'Jury duty', status: 'Pending' });
+        expect([data.requests[1].source, data.requests[1].kind, data.requests[1].status]).toEqual(['', null, undefined]);
+        expect(toCenterData({ centers: [{ Id: 'c1', Name: 'A' }, { Id: 'c1', Name: 'B' }] }).center.name).toBe('A');
+    });
+
+    test('DATA-2 odd values are written back as they are, never dropped or fixed', () => {
+        expect(toRecordFields('usualBlock', { kind: 'Nap duty', weekday: 'Funday', start: '' }).fields).toEqual({ Kind__c: 'Nap duty', Weekday__c: 'Funday', Start_Time__c: null });
+        expect(toRecordFields('request', { source: 'fax', kind: 'jury', status: 'pending' }).fields).toEqual({ Source__c: 'fax', Kind__c: 'jury', Status__c: 'pending' });
+        expect(toRecordFields('center', { openWeekdays: [1, 'Funday', 3] }).fields.Open_Weekdays__c).toBe('Monday;Funday;Wednesday');
+        expect(toRecordFields('teacher', { role: 'principal' }).fields.Role__c).toBe('principal');
+    });
+
     test('DATA-3 a Salesforce time in any of the forms it arrives in', () => {
         expect(wallClock('07:30:00.000Z')).toBe('07:30');
         expect(wallClock('07:30:00')).toBe('07:30');
@@ -89,5 +114,58 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(empty, MONDAY).rooms).toEqual([]);
         const two = toCenterData({ centers: [{ Id: 'c2', Open_Time__c: '08:00:00.000Z' }, { Id: 'c1', Open_Time__c: '07:00:00.000Z' }, { Id: 'c3' }] });
         expect(two.center.openTime).toBe('07:00');
+    });
+});
+
+describe('LEAVE-9 the admin\'s check of a request is kept on the record', () => {
+    test('Checked__c is read as checked, and written back from it', () => {
+        const data = records();
+        data.requests.push({ ...data.requests[0], Id: 'q2', Checked__c: true });
+        expect(toCenterData(data).requests.map((r) => [r.id, r.checked])).toEqual([['q1', false], ['q2', true]]);
+        expect(toRecordFields('request', { id: 'q1', checked: true })).toEqual({ apiName: 'Kvell_Request__c', fields: { Id: 'q1', Checked__c: true } });
+    });
+});
+
+describe('rules input back to Salesforce records', () => {
+    test('DATA-6 a record in the rules\' shape becomes Salesforce fields, only the keys given, null clearing', () => {
+        expect(toRecordFields('room', { name: 'Toddlers 2', napStart: '12:30', napEnd: null, displayOrder: 3, active: true, childCount: 8, ageGroupIds: ['g1'] })).toEqual({
+            apiName: 'Kvell_Room__c',
+            fields: { Name: 'Toddlers 2', Nap_Start__c: '12:30:00.000Z', Nap_End__c: null, Display_Order__c: 3, Active__c: true, Child_Count__c: 8 }
+        });
+        expect(toRecordFields('teacher', { id: 't1', role: 'lead', qualifiedLead: true, email: 'a@example.invalid', mobile: undefined })).toEqual({
+            apiName: 'Kvell_Teacher__c', fields: { Id: 't1', Role__c: 'Lead', Qualified_As_Lead__c: true, Email__c: 'a@example.invalid' }
+        });
+        expect(toRecordFields('usualBlock', { teacherId: 't1', kind: 'onShift', weekday: 3, start: '07:00', end: '12:00', effectiveFrom: '2026-12-01' }).fields).toEqual({
+            Teacher__c: 't1', Kind__c: 'On Shift', Weekday__c: 'Wednesday', Start_Time__c: '07:00:00.000Z', End_Time__c: '12:00:00.000Z', Effective_From__c: '2026-12-01'
+        });
+        expect(toRecordFields('center', { id: 'c1', openWeekdays: [1, 2, 3], words: { room: 'class' }, absenceReasons: ['Sick', 'Training'], timeZone: 'America/Chicago', leadRequired: true }).fields).toEqual({
+            Id: 'c1', Open_Weekdays__c: 'Monday;Tuesday;Wednesday', Words__c: '{"room":"class"}', Absence_Reasons__c: 'Sick\nTraining', Time_Zone__c: 'America/Chicago'
+        });
+        expect(toRecordFields('center', { words: null }).fields).toEqual({ Words__c: null });
+        expect(toRecordFields('center', { name: 'Demo', openTime: '', closeTime: '18:00', words: {} }).fields).toEqual({
+            Name: 'Demo', Open_Time__c: null, Close_Time__c: '18:00:00.000Z', Words__c: '{}'
+        });
+        expect(toRecordFields('absence', { teacherId: 't1', date: MONDAY, start: '', end: null, reason: 'Sick' }).fields).toEqual({
+            Teacher__c: 't1', Date__c: MONDAY, Start_Time__c: null, End_Time__c: null, Reason__c: 'Sick'
+        });
+        expect(toRecordFields('request', { status: 'setAside', source: 'paste', kind: 'vacation', startDate: '2026-12-21' }).fields).toEqual({
+            Status__c: 'Set aside', Source__c: 'Paste', Kind__c: 'Vacation', Start_Date__c: '2026-12-21'
+        });
+        expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
+        for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
+        expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
+    });
+
+    test('DATA-6 links change by exactly what was added and removed', () => {
+        const links = toCenterData(records()).links;
+        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({
+            add: [{ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } }],
+            remove: ['x1']
+        });
+        expect(linkChanges('specialDayRooms', 's1', ['r1'], links)).toEqual({ add: [], remove: [] });
+        expect(linkChanges('specialDayRooms', 's9', ['r1', 'r2'], undefined).add.map((a) => a.fields)).toEqual([
+            { Special_Day__c: 's9', Room__c: 'r1' }, { Special_Day__c: 's9', Room__c: 'r2' }
+        ]);
+        expect(linkChanges('roomAgeGroups', 'r9', [], {}).remove).toEqual([]);
     });
 });

@@ -24,3 +24,5 @@ Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignor
 
 Things an org refused that local checks missed, now guarded by `scripts/metadata.test.js`:
 - `startingNumber` belongs inside `<nameField>`, not at the object level.
+- A new object that an Apex test queries in user mode must already be in the org: deploy
+  `objects` and `permissionsets` first (`--source-dir` each), then the full deploy with tests.

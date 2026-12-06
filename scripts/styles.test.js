@@ -18,6 +18,23 @@ const NAMED = ['red', 'green', 'orange', 'yellow', 'purple', 'pink', 'black', 'g
 // A colour name used as a value: after a colon, before the end of the declaration.
 const NAMED_VALUE = new RegExp(`(color|background|fill|stroke|border|outline|shadow)[a-z-]*\\s*:[^;{}"'\`]*(?<![\\w-])(${NAMED.join('|')})(?![\\w-])`, 'i');
 
+// A thick border on one side only (D73): faint 1px lines and transparent borders (a corner triangle) are allowed.
+const SIDE_BORDER = /border-(?:left|right|inline-start|inline-end)\s*:\s*(?:[2-9]|\d{2,})px\s+\w+\s+(?!transparent)[^;}]*/g;
+
+/** The sides an inset box-shadow value draws on: a spread draws all four, an offset one side each. */
+function insetSides(value) {
+    const sides = new Set();
+    for (const shadow of value.split(/,(?![^(]*\))/).map((v) => v.trim()).filter((v) => /^inset\b/.test(v))) {
+        const [x = 0, y = 0, , spread = 0] = (shadow.match(/-?\d+(?:\.\d+)?(?:px)?(?=\s|$)/g) ?? []).map(parseFloat);
+        if (spread > 0) ['left', 'right', 'top', 'bottom'].forEach((side) => sides.add(side));
+        if (x > 0) sides.add('left');
+        if (x < 0) sides.add('right');
+        if (y > 0) sides.add('top');
+        if (y < 0) sides.add('bottom');
+    }
+    return sides;
+}
+
 const cssFiles = fs
     .readdirSync(lwc)
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.css')).map((f) => path.join(lwc, dir, f)));
@@ -62,6 +79,66 @@ describe('SHOW-1 one visual system', () => {
         expect(NAMED_VALUE.test('outline: 2px solid orange;')).toBe(true);
         expect(NAMED_VALUE.test('background: var(--kv-white);')).toBe(false);
         expect(NAMED_VALUE.test('border: 2px solid transparent;')).toBe(false);
+    });
+
+    test('D73 no style marks a chosen item with a single edge: a highlight is a shade and a full outline', () => {
+        for (const file of cssFiles) {
+            const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            const bars = [...css.matchAll(SIDE_BORDER)].map((m) => m[0]);
+            const shadows = [...css.matchAll(/box-shadow\s*:([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => insetSides(v).size === 1);
+            expect([path.basename(file), bars, shadows]).toEqual([path.basename(file), [], []]);
+        }
+    });
+
+    test('the single-edge check catches an edge bar however it is written, and allows outlines and faint lines', () => {
+        expect('border-left: 3px solid var(--kv-blue);'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-inline-start:4px solid var(--kv-blue)'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-right: 12px solid var(--kv-blue);'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-left: 1px solid var(--kv-line-faint);'.match(SIDE_BORDER)).toBeNull();
+        expect('border-left: 10px solid transparent;'.match(SIDE_BORDER)).toBeNull();
+        expect([...insetSides('inset 3px 0 var(--kv-blue)')]).toEqual(['left']);
+        expect([...insetSides('inset -2px 0 0 var(--kv-blue)')]).toEqual(['right']);
+        expect(insetSides('inset 0 0 0 2px var(--kv-blue)').size).toBe(4);
+        expect(insetSides('inset 0 2px var(--kv-blue), inset 0 -2px var(--kv-blue)').size).toBe(2);
+        expect(insetSides('0 1px 2px rgba(43, 42, 39, 0.2)').size).toBe(0);
+    });
+
+    test('shared rules live only in the shared file, so no screen loses one by missing its copy (D68)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid']) {
+            expect([rule, new RegExp(`\\n\\${rule} \\{`).test(shared)]).toEqual([rule, true]);
+        }
+        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-button\[disabled\])[\s,{:]/;
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            expect([path.basename(file), copies.test(css)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('every template that hides words for screen readers has the shared rule that hides them', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            const html = fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html'));
+            for (const file of html) {
+                if (!/class="([^"]* )?sr( [^"]*)?"/.test(fs.readFileSync(path.join(lwc, dir, file), 'utf8'))) continue;
+                const css = path.join(lwc, dir, file.replace(/\.html$/, '.css'));
+                expect([file, fs.existsSync(css) && fs.readFileSync(css, 'utf8').includes("@import 'c/kvellStyles';")]).toEqual([file, true]);
+            }
+        }
+    });
+
+    test('the frame\'s screens use only classes their own styles or the shared file define (or the shared marks)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        // Classes kept only as hooks for tests and code, with nothing to style.
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'room-needs', 'seg-label', 'nav', 'cover', 'day', 'nav-label', 'print-plan', 'option-text', 'option', 'facts', 'effects']);
+        for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellCoverPanel']) {
+            const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
+            const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
+            const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
+            for (const name of new Set(used)) {
+                const defined = hooks.has(name) || name.startsWith('kv-mark-') || [own, shared].some((css) => new RegExp(`\\.${name}(?![\\w-])`).test(css));
+                expect([dir, name, defined]).toEqual([dir, name, true]);
+            }
+        }
     });
 
     test('every screen imports the shared style file', () => {

@@ -9,8 +9,11 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md'];
-const ID = /\b(?:ACCESS|ACT|SHOW|DATA)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
+const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md', 'docs/protocol/rooms.md', 'docs/protocol/teachers.md', 'docs/protocol/leave.md', 'docs/protocol/setup.md'];
+const ID = /\b(?:ACCESS|ACT|SHOW|DATA|ROOMS|TEACH|LEAVE|SETUP)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
+
+/** A row written twice on one line ("| in force || LEAVE-18 |"): broken, not one long statement. */
+const doubledRow = (line, idCell) => /\|\|/.test(line) || /\| [A-Z]+-\d+ \|/.test(line.slice(idCell.length));
 
 /**
  * Every statement: { id, text, status, doc }. COVER's are the rules page's R rows (built = in force).
@@ -23,7 +26,7 @@ function statements() {
         for (const line of read(doc).split('\n')) {
             const start = new RegExp(`^\\| (${idPattern}) \\|`).exec(line);
             if (!start) continue;
-            const m = rowPattern.exec(line);
+            const m = doubledRow(line, start[0]) ? null : rowPattern.exec(line);
             out.push(m ? { id: m[1], text: m[2], status: status(m[3]), doc } : { id: start[1], broken: true, doc });
         }
     };
@@ -132,5 +135,7 @@ describe('the protocol', () => {
         const apex = ['@IsTest', 'private class X {', '    // ACCESS-5 ACT-7', '    @IsTest', '    static void a() {}', '    @IsTest', '    static void b() {}', '}'].join('\n');
         expect(apexCitations(apex)).toEqual(['ACCESS-5', 'ACT-7']);
         expect('R13a R2 xR3 R4-y ACT-10'.match(ID)).toEqual(['R13a', 'R2', 'ACT-10']);
+        const doubled = '| LEAVE-18 | Kvell MUST NOT do it. | in force || LEAVE-18 | Kvell MUST NOT do it. | in force |';
+        expect([doubledRow(doubled, '| LEAVE-18 |'), doubledRow(doubled.replace('||', '| |'), '| LEAVE-18 |'), doubledRow(doubled.slice(0, 42), '| LEAVE-18 |')]).toEqual([true, true, false]);
     });
 });

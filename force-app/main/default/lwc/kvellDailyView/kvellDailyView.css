@@ -1,5 +1,10 @@
 @import 'c/kvellStyles';
 
+/*
+ * The time grid's frame (scroller, head, gutter, lines, columns, stretches and their 24px targets)
+ * is the shared kv-grid; only what is the day's own is here. With many rooms the grid scrolls
+ * sideways; columns never wrap under the time gutter (D31).
+ */
 .view {
     padding: var(--kv-space-4);
 }
@@ -10,45 +15,11 @@
     font-size: var(--kv-text-md);
 }
 
-/* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
-.scroller {
-    overflow: auto;
-    max-height: calc(100vh - 160px);
-}
-
-/* The grid is a working surface, not a card to lift. */
-.scroller:hover {
-    transform: none;
-    box-shadow: none;
-}
-
-.head,
-.body {
-    display: grid;
-    min-width: max-content;
-}
-
-.head {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    background: var(--kv-white);
-    border-bottom: 1px solid var(--kv-line);
-}
-
-.gutter {
-    position: sticky;
-    left: 0;
-    z-index: 3;
-    background: var(--kv-white);
-    border-right: 1px solid var(--kv-line);
-}
-
 .room-head {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: var(--kv-space-2) var(--kv-space-2) var(--kv-space-2);
+    padding: var(--kv-space-2);
     border-left: 1px solid var(--kv-line-faint);
     font-size: var(--kv-text-sm);
 }
@@ -58,76 +29,7 @@
     overflow-wrap: break-word;
 }
 
-.body {
-    position: relative;
-}
-
-/* Faint lines at each hour, fainter at each half hour (D56). */
-.lines {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-}
-
-.line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-top: 1px solid var(--kv-line);
-}
-
-.line_half {
-    border-top-color: var(--kv-line-faint);
-}
-
-.hour {
-    position: absolute;
-    right: var(--kv-space-2);
-    transform: translateY(2px);
-}
-
-.column {
-    position: relative;
-    border-left: 1px solid var(--kv-line-faint);
-}
-
-/* A stretch of a room's coverage, in the shared marks (kvellStyles). */
+/* A stretch scrolled into view clears the sticky head. */
 .seg {
-    position: absolute;
-    left: var(--kv-space-1);
-    right: var(--kv-space-1);
-    box-sizing: border-box;
-    margin: 0;
-    border: 0;
-    padding: 2px var(--kv-space-2);
-    overflow: hidden;
-    font: inherit;
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    line-height: 1.2;
-    text-align: left;
-    vertical-align: top;
-    color: var(--kv-ink);
     scroll-margin-top: 80px;
-}
-
-/* A count sits on a white backing so it reads on stripes and shading alike. */
-.seg-label {
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--kv-white);
-}
-
-.column {
-    z-index: 1;
-}
-
-button.seg {
-    min-height: 6px;
-}
-
-/* Keep the shared no-lead edge where stretches reset their borders. */
-.seg.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
 }

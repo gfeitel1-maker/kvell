@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
@@ -53,7 +53,7 @@ export default class KvellCoverPanel extends LightningElement {
         const w = (k) => word(k, this.words);
         switch (fact.status) {
             case 'onShift':
-                return `On shift, not in a ${w('room')}`;
+                return `On shift, not in ${aWord('room', this.words)}`;
             case 'notScheduled':
                 return 'Not scheduled';
             case 'inThisRoom':

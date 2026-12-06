@@ -1,0 +1,144 @@
+@import 'c/kvellStyles';
+
+.calendar {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.group {
+    display: grid;
+}
+
+.group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+}
+
+/* Calendar: the week and the month in the shared marks (D58). */
+.week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.day {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-2);
+    background: transparent;
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    text-align: left;
+}
+
+/* Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. */
+.day-name .kv-today,
+.cell-number + .kv-today {
+    margin-left: var(--kv-space-1);
+}
+
+.day_dashed {
+    border-style: dashed;
+}
+
+.day-name {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+/* Who is out and a special day's name, each on its own line, its backing hugging the words. */
+.day-out,
+.day-special {
+    align-self: flex-start;
+    overflow-wrap: anywhere;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 12px);
+    gap: 3px;
+}
+
+.tile {
+    box-sizing: border-box;
+    width: 12px;
+    height: 12px;
+    border: 1px solid var(--kv-line);
+    border-radius: 3px;
+}
+
+.tile.kv-mark-nolead {
+    border: 1px dashed var(--kv-blue);
+}
+
+.month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--kv-space-1);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.weekday {
+    text-align: center;
+}
+
+.cell {
+    position: relative;
+    min-height: 52px;
+    padding: 3px var(--kv-space-1);
+    background: transparent;
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    text-align: left;
+    color: var(--kv-ink);
+}
+
+.cell.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
+}
+
+.cell-count {
+    position: absolute;
+    right: var(--kv-space-1);
+    bottom: 2px;
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.cell_heavy {
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.cell_dashed {
+    border-style: dashed;
+}
+
+/* A special day: a small blue corner, in the week and the month. */
+.day_special::after,
+.cell_special::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    border-top: 10px solid var(--kv-blue);
+    border-left: 10px solid transparent;
+}
+
+.cell_outside {
+    visibility: hidden;
+}
+
+.cell-out {
+    position: absolute;
+    left: var(--kv-space-1);
+    bottom: 2px;
+}

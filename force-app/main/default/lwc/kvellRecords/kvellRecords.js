@@ -13,6 +13,9 @@ import { parseWords } from 'c/kvellWords';
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift' };
 const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float' };
+const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
+const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
+const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -28,6 +31,9 @@ export function toCenterData(raw = {}) {
         links.filter((l) => l[parentField] === parentId).map((l) => l[childField]);
     return {
         center: {
+            id: center.Id,
+            name: center.Name,
+            absenceReasons: (center.Absence_Reasons__c ?? '').split('\n').map((r) => r.trim()).filter(Boolean),
             openTime: wallClock(center.Open_Time__c),
             closeTime: wallClock(center.Close_Time__c),
             openWeekdays: center.Open_Weekdays__c ? center.Open_Weekdays__c.split(';').map(weekdayNumber) : undefined,
@@ -60,7 +66,15 @@ export function toCenterData(raw = {}) {
             ageGroupIds: linked(list('roomAgeGroups'), 'Room__c', 'Age_Group__c', r.Id)
         })),
         dailyCounts: list('dailyCounts').map((c) => ({ id: c.Id, roomId: c.Room__c, date: c.Date__c, count: c.Count__c, source: c.Source__c })),
-        teachers: list('teachers').map((t) => ({ id: t.Id, name: t.Name, role: ROLES[t.Role__c] ?? t.Role__c, active: t.Active__c })),
+        teachers: list('teachers').map((t) => ({
+            id: t.Id,
+            name: t.Name,
+            role: ROLES[t.Role__c] ?? t.Role__c,
+            active: t.Active__c,
+            qualifiedLead: Boolean(t.Qualified_As_Lead__c),
+            email: t.Email__c,
+            mobile: t.Mobile__c
+        })),
         usualBlocks: list('usualBlocks').map((b) => ({
             id: b.Id,
             teacherId: b.Teacher__c,
@@ -88,7 +102,29 @@ export function toCenterData(raw = {}) {
             date: c.Date__c,
             start: wallClock(c.Start_Time__c),
             end: wallClock(c.End_Time__c)
-        }))
+        })),
+        // Time-off requests to process (D65). Their text, like an absence reason, is for the requests screen only.
+        requests: list('requests').map((r) => ({
+            id: r.Id,
+            teacherId: r.Teacher__c,
+            source: SOURCES[r.Source__c] ?? r.Source__c,
+            kind: REQUEST_KINDS[r.Kind__c] ?? r.Kind__c,
+            status: STATUSES[r.Status__c] ?? r.Status__c,
+            text: r.Text__c,
+            from: r.From__c,
+            startDate: r.Start_Date__c,
+            endDate: r.End_Date__c,
+            start: wallClock(r.Start_Time__c),
+            end: wallClock(r.End_Time__c),
+            // The admin has checked what was read from its message (D66).
+            checked: r.Checked__c === true
+        })),
+        // The link records' own ids, so a change to a room's age groups or a special day's rooms can
+        // add and remove exactly the links that changed.
+        links: {
+            roomAgeGroups: list('roomAgeGroups').map((l) => ({ id: l.Id, roomId: l.Room__c, ageGroupId: l.Age_Group__c })),
+            specialDayRooms: list('specialDayRooms').map((l) => ({ id: l.Id, specialDayId: l.Special_Day__c, roomId: l.Room__c }))
+        }
     };
 }
 
@@ -110,4 +146,108 @@ export function wallClock(value) {
     }
     const match = /^(\d{2}):(\d{2})(?::00(?:\.0{1,3})?)?Z?$/.exec(value);
     return match ? `${match[1]}:${match[2]}` : value;
+}
+
+// ---------- back to Salesforce ----------
+
+const API_NAMES = {
+    center: 'Kvell_Center__c',
+    ageGroup: 'Kvell_Age_Group__c',
+    room: 'Kvell_Room__c',
+    teacher: 'Kvell_Teacher__c',
+    usualBlock: 'Kvell_Usual_Block__c',
+    absence: 'Kvell_Absence__c',
+    cover: 'Kvell_Cover__c',
+    specialDay: 'Kvell_Special_Day__c',
+    request: 'Kvell_Request__c',
+    roomAgeGroup: 'Kvell_Room_Age_Group__c',
+    specialDayRoom: 'Kvell_Special_Day_Room__c'
+};
+
+const invert = (table) => Object.fromEntries(Object.entries(table).map(([k, v]) => [v, k]));
+const WEEKDAY_NAMES = invert(WEEKDAYS);
+const KIND_NAMES = invert(KINDS);
+const ROLE_NAMES = invert(ROLES);
+const SOURCE_NAMES = invert(SOURCES);
+const REQUEST_KIND_NAMES = invert(REQUEST_KINDS);
+const STATUS_NAMES = invert(STATUSES);
+
+/** "HH:MM" as a Salesforce Time value; blank clears it. */
+function toTime(value) {
+    return value ? `${value}:00.000Z` : null;
+}
+
+// Each kind: its fields, from the rules' names to Salesforce's, with how a value is written.
+const FIELDS = {
+    center: {
+        name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
+        openWeekdays: ['Open_Weekdays__c', (days) => days.map((d) => WEEKDAY_NAMES[d] ?? d).join(';')],
+        timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
+        absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null
+    },
+    ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
+    room: {
+        name: ['Name'], displayOrder: ['Display_Order__c'], active: ['Active__c'], childCount: ['Child_Count__c'],
+        napStart: ['Nap_Start__c', toTime], napEnd: ['Nap_End__c', toTime]
+    },
+    teacher: {
+        name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'],
+        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c']
+    },
+    usualBlock: {
+        teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => KIND_NAMES[k] ?? k], roomId: ['Room__c'],
+        weekday: ['Weekday__c', (d) => WEEKDAY_NAMES[d] ?? d], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        effectiveFrom: ['Effective_From__c'], effectiveUntil: ['Effective_Until__c']
+    },
+    absence: { teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'] },
+    cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
+    specialDay: {
+        label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
+    },
+    request: {
+        teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
+        status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
+        startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        checked: ['Checked__c']
+    }
+};
+
+/**
+ * A record in the rules' shape as Salesforce fields, for the record service: { apiName, fields },
+ * with Id in fields when it already exists. Only the keys present are written; null clears a field.
+ * Links (a room's ageGroupIds, a special day's roomIds) aren't fields: see linkChanges.
+ */
+export function toRecordFields(kind, record) {
+    const map = FIELDS[kind];
+    if (!map) throw new Error(`Not a kind Kvell saves: ${kind}`);
+    const fields = record.id ? { Id: record.id } : {};
+    for (const [key, value] of Object.entries(record)) {
+        const target = map[key];
+        if (!target || value === undefined) continue;
+        const [name, write] = target;
+        fields[name] = value === null || !write ? value : write(value);
+    }
+    return { apiName: API_NAMES[kind], fields };
+}
+
+/**
+ * What to add and remove so a room's age groups (or a special day's rooms) become `wanted`:
+ * { add: [{ apiName, fields }], remove: [link ids] }. `links` is data.links.
+ */
+export function linkChanges(kind, parentId, wanted, links) {
+    const [list, parentKey, childKey, apiName, parentField, childField] =
+        kind === 'roomAgeGroups'
+            ? [links?.roomAgeGroups ?? [], 'roomId', 'ageGroupId', API_NAMES.roomAgeGroup, 'Room__c', 'Age_Group__c']
+            : [links?.specialDayRooms ?? [], 'specialDayId', 'roomId', API_NAMES.specialDayRoom, 'Special_Day__c', 'Room__c'];
+    const current = list.filter((l) => l[parentKey] === parentId);
+    const want = new Set(wanted);
+    return {
+        add: [...want].filter((id) => !current.some((l) => l[childKey] === id)).map((id) => ({ apiName, fields: { [parentField]: parentId, [childField]: id } })),
+        remove: current.filter((l) => !want.has(l[childKey])).map((l) => l.id)
+    };
+}
+
+/** The Salesforce object a kind is saved in. */
+export function apiNameOf(kind) {
+    return API_NAMES[kind];
 }

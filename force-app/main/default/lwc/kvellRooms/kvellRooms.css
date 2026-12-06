@@ -1,0 +1,100 @@
+@import 'c/kvellStyles';
+
+/* The house pattern (D72): the lists on the left, the chosen one's editor on the right. */
+.rooms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--kv-space-5);
+    align-items: start;
+    padding: var(--kv-space-4);
+}
+
+/* Narrow: the editor drops below the lists; opening it moves focus to its heading, bringing it into view. */
+@media (max-width: 1180px) {
+    .rooms {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side {
+        position: static;
+    }
+}
+
+.lists,
+.side {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+.side {
+    position: sticky;
+    top: var(--kv-space-4);
+}
+
+/* A long name without spaces wraps inside its row rather than running out of the card. */
+.list {
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.list-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.panel-head .kv-title {
+    overflow-wrap: anywhere;
+}
+
+.kv-field > label {
+    font-weight: 600;
+}
+
+.editor {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+
+.groups {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+.legend {
+    padding: 0 var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.note {
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    gap: var(--kv-space-2);
+}

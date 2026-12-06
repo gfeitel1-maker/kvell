@@ -27,6 +27,11 @@ function nameFor(i) {
     return `${FIRST[i % FIRST.length]} ${LAST[Math.floor(i / FIRST.length) % LAST.length]}`;
 }
 
+/** An address that can never reach anyone (the .invalid domain is reserved). */
+function emailFor(i) {
+    return `${nameFor(i).toLowerCase().replace(' ', '.')}@example.invalid`;
+}
+
 /** Add minutes to an "HH:MM" time. */
 function plus(time, minutes) {
     const [h, m] = time.split(':').map(Number);
@@ -76,7 +81,7 @@ export function usualCenter() {
             staff.forEach((role, k) => {
                 person++;
                 const teacherId = `t-${String(person).padStart(3, '0')}`;
-                teachers.push({ id: teacherId, name: nameFor(person - 1), role, active: true });
+                teachers.push({ id: teacherId, name: nameFor(person - 1), role, active: true, qualifiedLead: role === 'lead', email: emailFor(person - 1) });
                 addBlock(teacherId, 'room', '07:30', '17:30', roomId);
                 const breakStart = plus('10:00', ((roomNumber + k * 2) % 6) * 15); // 10:00 to 11:15 starts, clear of nap
                 addBlock(teacherId, 'break', breakStart, plus(breakStart, 30));
@@ -88,20 +93,30 @@ export function usualCenter() {
     for (let f = 1; f <= 5; f++) {
         person++;
         const teacherId = `t-${String(person).padStart(3, '0')}`;
-        teachers.push({ id: teacherId, name: nameFor(person - 1), role: 'float', active: true });
+        teachers.push({ id: teacherId, name: nameFor(person - 1), role: 'float', active: true, qualifiedLead: f <= 2, email: emailFor(person - 1) });
         addBlock(teacherId, 'onShift', '07:30', '17:30');
         addBlock(teacherId, 'break', plus('11:30', f * 15), plus('12:00', f * 15));
     }
 
     return {
-        center: { openTime: '07:30', closeTime: '17:30', openWeekdays: WEEKDAYS, specialDays: [] },
+        center: {
+            name: 'Demo Center (synthetic)',
+            openTime: '07:30',
+            closeTime: '17:30',
+            openWeekdays: WEEKDAYS,
+            timeZone: 'America/New_York',
+            absenceReasons: ['Sick', 'Planned leave', 'Appointment', 'Family', 'Training'],
+            specialDays: []
+        },
         ageGroups,
         rooms,
         dailyCounts: [],
         teachers,
         usualBlocks,
         absences: [],
-        covers: []
+        covers: [],
+        requests: [],
+        links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }
 
@@ -128,5 +143,13 @@ export function demoCenter() {
     ];
     data.center.specialDays = [{ id: 'sd-01', date: DEMO_DATE, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
     data.dailyCounts = [{ roomId: 'room-11', date: DEMO_DATE, count: 13, source: 'Registration (synthetic)' }];
+    // Two time-off requests waiting (D65): one forwarded by email with its date read as a guess
+    // (D66), one from the teacher form. The words are invented.
+    data.requests = [
+        { id: 'rq-01', teacherId: t(12), source: 'email', kind: 'sick', status: 'new', from: emailFor(11),
+            text: "Hi, I'm not feeling well and won't be in tomorrow. Sorry!", startDate: '2026-12-08', endDate: null, start: null, end: null },
+        { id: 'rq-02', teacherId: t(40), source: 'form', kind: 'vacation', status: 'new', from: emailFor(39),
+            text: 'Family trip, back on the 28th.', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null }
+    ];
     return data;
 }

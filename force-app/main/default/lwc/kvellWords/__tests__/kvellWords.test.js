@@ -1,4 +1,4 @@
-import { word, Word, parseWords, DEFAULT_WORDS } from 'c/kvellWords';
+import { word, Word, aWord, parseWords, DEFAULT_WORDS } from 'c/kvellWords';
 
 describe('SHOW-2 words (D3, D48)', () => {
     test('defaults are the agreed words', () => {
@@ -13,6 +13,25 @@ describe('SHOW-2 words (D3, D48)', () => {
         expect(word('room', { room: 7 })).toBe('room');
         expect(word('unknownTerm')).toBe('unknownTerm');
         expect(Word('room', { room: 'classroom' })).toBe('Classroom');
+    });
+
+    test('a term with "a" or "an" before it reads right after the center renames it', () => {
+        expect(aWord('room')).toBe('a room');
+        expect(aWord('room', { room: 'area' })).toBe('an area');
+        expect(aWord('teacher', { teacher: 'Educator' })).toBe('an Educator');
+        expect(aWord('usualSchedule')).toBe('a usual schedule');
+        expect(['unit', 'Usual week', 'user', 'eurythmy room', 'one-room class', 'umbrella', 'under-two room', 'usher', 'ending'].map((w) => aWord('room', { room: w }))).toEqual([
+            'a unit', 'a Usual week', 'a user', 'a eurythmy room', 'a one-room class', 'an umbrella', 'an under-two room', 'an usher', 'an ending'
+        ]);
+    });
+
+    test('an "un-" word takes "an"; only starts said like "you" or "won" take "a"', () => {
+        expect(['unassigned room', 'unequal split', 'Unused room', 'unstaffed room', 'untimed block', 'only room', 'oak room'].map((w) => aWord('room', { room: w }))).toEqual([
+            'an unassigned room', 'an unequal split', 'an Unused room', 'an unstaffed room', 'an untimed block', 'an only room', 'an oak room'
+        ]);
+        expect(['unanimous pick', 'uniform day', 'usage note', 'utensil room', 'utility room', 'Uranus room', 'urethane mat', 'euro room', 'ewe pen', 'UK room', 'once-a-week room', 'universal pre-K room'].map((w) => aWord('room', { room: w }))).toEqual([
+            'a unanimous pick', 'a uniform day', 'a usage note', 'a utensil room', 'a utility room', 'a Uranus room', 'a urethane mat', 'a euro room', 'a ewe pen', 'a UK room', 'a once-a-week room', 'a universal pre-K room'
+        ]);
     });
 
     test('the center\'s saved words are read safely', () => {

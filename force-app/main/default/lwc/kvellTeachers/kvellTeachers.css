@@ -1,0 +1,183 @@
+@import 'c/kvellStyles';
+
+/* Beside the app's list of screens: the teachers on the left, the chosen one on the right (D72). */
+.teachers {
+    display: grid;
+    grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+    gap: var(--kv-space-5);
+    align-items: start;
+    padding: var(--kv-space-4);
+}
+
+@media (max-width: 900px) {
+    .teachers {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.list {
+    display: grid;
+    overflow: hidden;
+}
+
+.list-head {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.group-head,
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.group-head {
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+    border-top: 1px solid var(--kv-line);
+}
+
+.hint {
+    margin: 0;
+    padding: 0 var(--kv-space-4) var(--kv-space-2);
+}
+
+/* A row is the shared list row (kv-row); a long name or email address wraps rather than spills. */
+.teacher {
+    overflow-wrap: anywhere;
+}
+
+.side {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.panel-head .kv-title {
+    overflow-wrap: anywhere;
+}
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: var(--kv-space-3) var(--kv-space-4);
+}
+
+.wide {
+    grid-column: 1 / -1;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-grey);
+}
+
+.confirm p {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+.day {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding-top: var(--kv-space-3);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.day-name {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.day > p {
+    margin: 0;
+}
+
+.blocks {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A block: its times, what it is, a quiet note, and its actions. Being changed: shaded with a full outline. */
+.block {
+    display: grid;
+    grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-sm);
+    transition: background-color var(--kv-motion);
+}
+
+.block:hover {
+    background-color: var(--kv-grey);
+}
+
+.block.kv-selected {
+    background-color: var(--kv-blue-tint);
+}
+
+.block-what {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.block-actions {
+    display: flex;
+    gap: var(--kv-space-1);
+}
+
+.add {
+    justify-self: start;
+}
+
+.block-form {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+.form-title {
+    font-size: var(--kv-text-sm);
+}
+
+.form-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--kv-space-3);
+}
+
+@media (max-width: 640px) {
+    .block {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
