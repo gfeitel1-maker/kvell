@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
-import { PX_PER_MINUTE, NO_NAME, COLUMN_PX, timeRange, hourMarks, coverageColumn } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, COLUMN_PX, GUTTER_PX, timeRange, hourMarks, coverageColumn, shownColumns } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
@@ -10,6 +10,9 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
  * and half hour like a spreadsheet (D56). Each room is one column of its coverage, no teachers
  * (D67), in the shared marks (D62); counts and names are on hover and for screen readers. It only
  * shows what the coverage rules worked out (`plan` from planDay) and never suggests anyone (D23).
+ * For a screen reader each room is a list named by the room and what it needs, without the stretches
+ * before opening and after closing, and a first button goes to the rooms under. With more rooms than
+ * fit, a note says which are in view ("Rooms 1–10 of 30") as the grid scrolls sideways.
  *
  * Inputs: `plan`, `rooms`, `words`, `focusRoom`, and `covers` (the day's cover records, so a stretch
  * with a cover in it can be chosen to see who is covering and remove one, ACT-18).
@@ -20,6 +23,8 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
 export default class KvellDailyView extends LightningElement {
     layout = emptyLayout();
     input = { plan: undefined, rooms: [], words: undefined, covers: [] };
+    shown = null; // the rooms wholly in view, from shownColumns, or null when all fit
+    onResize = () => this.measure();
 
     @api
     get plan() {
@@ -67,13 +72,44 @@ export default class KvellDailyView extends LightningElement {
         this.layout = layOut(this.input);
     }
 
+    connectedCallback() {
+        window.addEventListener('resize', this.onResize);
+    }
+
+    disconnectedCallback() {
+        window.removeEventListener('resize', this.onResize);
+    }
+
     renderedCallback() {
+        this.scrollToRoom();
+        this.measure();
+    }
+
+    scrollToRoom() {
         if (!this.focusRoom || this.focusRoom === this.scrolledTo) return;
         const column = this.template.querySelector(`.column[data-room-id="${this.focusRoom}"]`);
         const scroller = this.template.querySelector('.scroller');
         if (!column || !scroller) return;
         this.scrolledTo = this.focusRoom;
-        scroller.scrollLeft = Math.max(0, column.offsetLeft - 64);
+        scroller.scrollLeft = Math.max(0, column.offsetLeft - GUTTER_PX);
+    }
+
+    /** Which rooms are wholly in view, worked out again as the grid scrolls or the window resizes. */
+    measure() {
+        const scroller = this.template.querySelector('.scroller');
+        const next = scroller ? shownColumns({ scrollLeft: scroller.scrollLeft, width: scroller.clientWidth, count: this.layout.columns.length }) : null;
+        if (JSON.stringify(next) !== JSON.stringify(this.shown)) this.shown = next;
+    }
+
+    /** "Rooms 1–10 of 30", while some rooms are out of view. */
+    get shownText() {
+        const s = this.shown;
+        return s ? `${Word('rooms', this.words)} ${s.first}–${s.last} of ${s.count}` : '';
+    }
+
+    /** The first button goes to the first stretch that opens Assign cover, in the rooms' order. */
+    goToUnder() {
+        this.template.querySelector('button.seg[data-assign="true"]').focus();
     }
 
     get hasPlan() {
@@ -118,7 +154,7 @@ export default class KvellDailyView extends LightningElement {
 }
 
 function emptyLayout() {
-    return { columns: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '' };
+    return { columns: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '' };
 }
 
 /** Everything the template draws, from the inputs. */
@@ -130,12 +166,16 @@ function layOut({ plan, rooms, words, covers }) {
         .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
         .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
         .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name))
-        .map(({ planned, room, name }) => ({ id: room.id, name, ...coverageColumn({ planned, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) }) }));
+        .map(({ planned, room, name }) => ({ id: room.id, name, ...coverageColumn({ planned, room, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) }) }))
+        .map((column) => ({ ...column, listLabel: `${column.name}, ${column.needs}` }));
     // Fixed widths keep the header's columns exactly over the body's.
-    const gridStyle = `grid-template-columns:64px repeat(${columns.length}, ${COLUMN_PX}px)`;
+    const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${columns.length}, ${COLUMN_PX}px)`;
     const marks = hourMarks(range);
+    const under = columns.filter((c) => c.segments.some((s) => s.actionable)).length;
+    const roomsWord = word(under === 1 ? 'room' : 'rooms', words);
     return {
         columns,
+        under: under ? `Go to the ${under} ${roomsWord} ${word('under', words)}` : '',
         hourLabels: marks.labels,
         hourLines: marks.lines,
         gridStyle,

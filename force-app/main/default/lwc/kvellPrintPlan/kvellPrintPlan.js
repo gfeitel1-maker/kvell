@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken } from 'c/kvellGrid';
+import { NO_NAME, spoken, needsText } from 'c/kvellGrid';
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -10,19 +10,10 @@ function toClock(minutes) {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/** What a room needs through its day, as a decision needs it: "Needs 2", "Needs 1 to 2", "Needs ?". */
-function needsOf(planned, words) {
-    if (planned.required.some((r) => r.need === null)) return 'Needs ?';
-    const values = [...new Set(planned.required.map((r) => r.need).filter((n) => n > 0))];
-    if (!values.length) return `Needs no ${word('teachers', words)}`;
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    return min === max ? `Needs ${max}` : `Needs ${min} to ${max}`;
-}
-
 /**
  * Today's plan on paper (D43): the date, then each room in display order on its own page, with what
- * it needs, its coverage as stretches of the same staffing with their counts ("2 of 2", "1 under")
+ * it needs ("Needs 2, 1 at nap", as the grid heads it), its coverage as stretches of the same
+ * staffing with their counts, said as on the home ("2 of 2", "1 of 2 (1 under)")
  * and who is in it, and the covers placed in it. Time runs down the left of each room's table and
  * the room is named at the top (D69). Never an absence reason or a request's text (D25, ACCESS-7):
  * it reads only the rules' plan and names, which hold neither.
@@ -61,7 +52,7 @@ export default class KvellPrintPlan extends LightningElement {
                 const rows = stretches(planned, inRoom, w, teacherName);
                 return {
                     ...room,
-                    needs: needsOf(planned, words),
+                    needs: needsText(planned, words, roomsById.get(planned.roomId)),
                     hours: `open ${spoken(planned.hours.open, planned.hours.close)}`,
                     rows,
                     hasRows: rows.length > 0,
@@ -113,9 +104,9 @@ function stretches(planned, inRoom, w, teacherName) {
         const parts = [];
         if (n === null) parts.push(`${h} of ?`, "need can't be worked out");
         else if (n === 0 && h === 0) parts.push('Nobody needed');
+        else if (h < n) parts.push(`${h} of ${n} (${n - h} ${w('under')})`);
         else parts.push(`${h} of ${n}`);
         const under = n !== null && h < n;
-        if (under) parts.push(`${n - h} ${w('under')}`);
         if (noLead[i]) parts.push(`no ${w('lead')}`);
         const names = [...people[i]].map(([id, covering]) => `${teacherName(id)}${covering ? ` (${w('cover')})` : ''}`).sort(byName);
         rows.push({

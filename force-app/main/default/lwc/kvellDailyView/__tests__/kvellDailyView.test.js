@@ -17,6 +17,7 @@ const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const column = (el, roomId) => el.shadowRoot.querySelector(`.column[data-room-id="${roomId}"]`);
 const texts = (nodes) => nodes.map((n) => n.textContent.trim());
 const segs = (el, roomId) => [...column(el, roomId).querySelectorAll('.seg')];
+const label = (seg) => seg.querySelector('.seg-label')?.textContent ?? '';
 const marks = (seg) => seg.className.split(' ').filter((c) => c.startsWith('kv-mark-'));
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
@@ -31,18 +32,20 @@ describe('daily view', () => {
         expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Pre-K']);
         const hours = texts(all(el, '.hour'));
         expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '5 PM']);
-        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 1 to 2', 'Needs 1']);
+        // The need drops at nap: said as "Needs 2, 1 at nap", since "1 to 2" reads like a ratio (U11).
+        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 1']);
+        expect(texts(all(render(data(), { nap: 'rest' }), '.room-needs'))[0]).toBe('Needs 2, 1 at rest');
     });
 
     test('SHOW-3 SHOW-11 each room is one column of its coverage with its counts, no teachers (D67, D70)', () => {
         const el = render(data());
         const tod = segs(el, 'r-tod');
-        expect(tod.map((s) => [marks(s), s.textContent, s.getAttribute('title')])).toEqual([
+        expect(tod.map((s) => [marks(s), label(s), s.getAttribute('title')])).toEqual([
             [['kv-mark-ok'], '2 of 2', 'Toddlers, 7:00 AM to 12:30 PM: 2 of 2 teachers.'],
             [['kv-mark-ok'], '2 of 1', 'Toddlers, 12:30 PM to 2:30 PM: 2 of 1 teacher.'],
             [['kv-mark-ok'], '2 of 2', 'Toddlers, 2:30 PM to 6:00 PM: 2 of 2 teachers.']
         ]);
-        expect(tod.every((s) => s.getAttribute('role') === 'note')).toBe(true);
+        expect(tod.every((s) => s.tagName === 'LI' && s.querySelector('.sr').textContent === s.getAttribute('title'))).toBe(true);
         expect(el.shadowRoot.querySelector('.view').textContent).not.toMatch(/Ana|Ben|Dov/);
         expect(el.shadowRoot.querySelector('.legend, .item, .lane-names, .summary')).toBeNull();
     });
@@ -107,7 +110,7 @@ describe('daily view', () => {
         const el = render(badCount);
         expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('Needs ?');
         const [note] = segs(el, 'r-pre');
-        expect([note.tagName, marks(note), note.textContent]).toEqual(['SPAN', ['kv-mark-unknown'], '1 of ?']);
+        expect([note.tagName, marks(note), label(note)]).toEqual(['LI', ['kv-mark-unknown'], '1 of ?']);
         expect(note.getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: the child count can't be worked out.");
         expect(shared).toMatch(/\.kv-mark-unknown \{\s*background: radial-gradient/);
         const noGroup = data();
@@ -241,7 +244,7 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
             const covered = tod.find((s) => s.dataset.start === '13:00');
             expect([covered.tagName, covered.dataset.assign, covered.className.includes('kv-target')]).toEqual(['BUTTON', 'false', true]);
             expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 of 1 teacher. See who is subbing.');
-            expect(segs(el, 'r-pre').every((s) => s.tagName === 'SPAN')).toBe(true);
+            expect(segs(el, 'r-pre').every((s) => s.tagName === 'LI')).toBe(true);
             const shown = jest.fn();
             const assign = jest.fn();
             el.addEventListener('showcovers', shown);
@@ -268,5 +271,60 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
         }).then(() => {
             expect(segs(el, 'r-tod').find((s) => s.dataset.start === '09:00').getAttribute('aria-label')).toMatch(/Assign cover\.$/);
         });
+    });
+});
+
+describe('SHOW-28 the grid for a screen reader, and with more rooms than fit', () => {
+    const hours = { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] };
+
+    test('each room is a list named by the room and what it needs; the hour labels are not read', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        expect(all(el, 'ul.column').map((l) => [l.getAttribute('role'), l.getAttribute('aria-label')])).toEqual([
+            ['list', 'Toddlers, Needs 2, 1 at nap'],
+            ['list', 'Pre-K, Needs 1']
+        ]);
+        expect(el.shadowRoot.querySelector('.body > .gutter').getAttribute('aria-hidden')).toBe('true');
+    });
+
+    test('stretches before opening and after closing are drawn but left out of what a screen reader goes through', () => {
+        const el = render(data({ center: { ...hours, specialDays: [{ id: 's2', date: MONDAY, openTime: '09:00', closeTime: '15:00', roomIds: ['r-tod'] }] } }));
+        const hidden = segs(el, 'r-tod').filter((s) => s.getAttribute('aria-hidden') === 'true');
+        expect(hidden.map((s) => [marks(s), s.getAttribute('title'), s.querySelector('.sr')])).toEqual([
+            [['kv-mark-closed'], 'Toddlers, 7:00 AM to 9:00 AM: not open yet.', null],
+            [['kv-mark-closed'], 'Toddlers, 3:00 PM to 6:00 PM: closed.', null]
+        ]);
+        expect(segs(el, 'r-tod').filter((s) => !s.hasAttribute('aria-hidden')).some((s) => marks(s).includes('kv-mark-closed'))).toBe(false);
+    });
+
+    test('a first button goes to the first stretch under, in the center\'s words; none when no room is under', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }), { room: 'class', under: 'short' });
+        const skip = el.shadowRoot.querySelector('.skip');
+        expect(skip.textContent).toBe('Go to the 1 class short');
+        skip.click();
+        expect(el.shadowRoot.activeElement).toBe(segs(el, 'r-tod').find((s) => s.dataset.assign === 'true'));
+        expect(render(data()).shadowRoot.querySelector('.skip')).toBeNull();
+        const two = data({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '09:00', '10:00')] });
+        expect(render(two).shadowRoot.querySelector('.skip').textContent).toBe('Go to the 2 rooms under');
+    });
+
+    test('with more rooms than fit, it says which are in view, again as it scrolls or the window resizes', async () => {
+        const el = render(data(), { rooms: 'classes' });
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        expect(el.shadowRoot.querySelector('.shown')).toBeNull();
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 104 + 50 });
+        window.dispatchEvent(new Event('resize'));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Classes 1–1 of 2');
+        scroller.scrollLeft = 104;
+        scroller.dispatchEvent(new CustomEvent('scroll'));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Classes 2–2 of 2');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 2000 });
+        scroller.scrollLeft = 0;
+        scroller.dispatchEvent(new CustomEvent('scroll'));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.shown')).toBeNull();
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('resize'));
     });
 });

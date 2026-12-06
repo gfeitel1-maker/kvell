@@ -349,8 +349,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         const column = {
             key: day.date,
             date: day.date,
-            name: format(day.date, { weekday: 'short' }),
-            number: format(day.date, { month: 'short', day: 'numeric' }),
+            // "Mon, Dec 7", as one room's week heads its days (one week frame for both, U13).
+            name: format(day.date, { weekday: 'short', month: 'short', day: 'numeric' }),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
             headClass: 'day-head kv-focus kv-target',

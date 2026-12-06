@@ -38,7 +38,7 @@ describe("one room's week", () => {
     test('ROOMS-8 the week containing today, Monday to Sunday across the top, time down the left with hour lines', () => {
         const el = render();
         expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
-        expect(dayNames(el)).toEqual(['Mon 7', 'Tue 8 Today', 'Wed 9', 'Thu 10', 'Fri 11', 'Sat 12', 'Sun 13']);
+        expect(dayNames(el)).toEqual(['Mon, Dec 7', 'Tue, Dec 8 Today', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11', 'Sat, Dec 12', 'Sun, Dec 13']);
         const hours = texts(all(el, '.hour'));
         expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '5 PM']);
         expect(all(el, '.line_hour').length).toBeGreaterThan(5);
@@ -62,7 +62,7 @@ describe("one room's week", () => {
             .toEqual(grid.segments.map((s) => [s.className, s.style, s.label]));
         expect(segs(el, MONDAY).map((s) => s.querySelector('.seg-label').textContent)).toEqual(['2 of 2', '1 of 2', '2 of 2', '2 of 1', '2 of 2']);
         expect(segs(el, MONDAY).map((s, i) => s.getAttribute('title').startsWith(grid.segments[i].title))).toEqual([true, true, true, true, true]);
-        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 1 to 2', 'Needs 1 to 2', 'Needs 1 to 2', 'Needs 1 to 2', 'Needs 1 to 2', 'Closed day', 'Closed day']);
+        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Closed day', 'Closed day']);
         // No usual week on Tuesday: under all day, striped.
         expect(segs(el, TUESDAY).map(marks)).toEqual([['kv-mark-under'], ['kv-mark-under'], ['kv-mark-under']]);
     });
@@ -111,7 +111,7 @@ describe("one room's week", () => {
         expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
         const late = render(smallCenter(), { today: '2026-12-31' });
         expect($(late, '[data-week]').textContent).toBe('December 28, 2026 to January 3, 2027');
-        expect(dayNames(late)[3]).toBe('Thu 31 Today');
+        expect(dayNames(late)[3]).toBe('Thu, Dec 31 Today');
     });
 
     test('ROOMS-8 a new room id starts again at this week', async () => {
@@ -303,7 +303,7 @@ describe("one room's week", () => {
         const el = render();
         const handler = listen(el, 'openday');
         const head = all(el, '.day-name')[2];
-        expect(head.getAttribute('aria-label')).toBe('Wed 9: open Wednesday, December 9 on the grid');
+        expect(head.getAttribute('aria-label')).toBe('Wed, Dec 9: open Wednesday, December 9 on the grid');
         head.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09', roomId: 'r-tod' });
     });
@@ -336,7 +336,7 @@ describe("one room's week", () => {
         Object.assign(el, { data, today: TUESDAY, roomId: 'r-tod' });
         host.appendChild(el);
         await flush();
-        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 1 to 2', 'Needs 1 to 2', 'Needs 1 to 2', 'Not loaded yet', 'Not loaded yet', 'Not loaded yet', 'Not loaded yet']);
+        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Not loaded yet', 'Not loaded yet', 'Not loaded yet', 'Not loaded yet']);
         // Said once per day: the heading speaks; the column's copy is for the eye only.
         expect(column(el, '2026-12-10').querySelector('.unloaded').textContent).toBe('Not loaded yet');
         expect(column(el, '2026-12-10').querySelector('.unloaded').getAttribute('aria-hidden')).toBe('true');
@@ -382,8 +382,8 @@ describe("one room's week", () => {
         for (const button of all(el, 'button')) expect((button.getAttribute('aria-label') ?? button.textContent).trim()).not.toBe('');
         expect(all(el, '.day-name').map((b) => b.getAttribute('aria-current'))).toEqual([null, 'date', null, null, null, null, null]);
         // The spoken name starts with the words shown (WCAG 2.5.3), and the shown words are spaced.
-        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue 8 Today: open Tuesday, December 8 on the grid');
-        expect(dayNames(el).slice(0, 2)).toEqual(['Mon 7', 'Tue 8 Today']);
+        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue, Dec 8 Today: open Tuesday, December 8 on the grid');
+        expect(dayNames(el).slice(0, 2)).toEqual(['Mon, Dec 7', 'Tue, Dec 8 Today']);
         for (const b of all(el, '.day-name')) expect(b.getAttribute('aria-label').startsWith(`${b.textContent}:`)).toBe(true);
         // Today is named with the shared Today pill, as on the day grid and the calendar; no filled
         // number circle and no local copy of the pill, and never the chosen look (kv-selected, D73).

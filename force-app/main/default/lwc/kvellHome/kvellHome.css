@@ -79,13 +79,24 @@
     padding: var(--kv-space-3) 0 0;
 }
 
-.note,
+/* The count sits beside the title, quieter than it. */
+.count {
+    font-weight: 400;
+}
+
+/* A group with nothing in it is one line: its title and what that means. */
+.group-head_empty {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    padding-bottom: var(--kv-space-3);
+}
+
 .empty {
-    margin: 0;
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+    overflow-wrap: anywhere;
 }
 
 .note {
+    margin: 0;
     padding: var(--kv-space-5);
     font-size: var(--kv-text-md);
 }

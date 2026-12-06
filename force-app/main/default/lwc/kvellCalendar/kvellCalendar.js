@@ -2,14 +2,17 @@ import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
 
 /**
- * Calendar (D58): this week and this month, each day in the shared marks by its problems, how many
- * teachers are out, and special days marked. Choosing a day opens it on the grid.
+ * Calendar (D58): a week and a month, each day in the shared marks by its problems and in words (how
+ * many are out, how many rooms are under or "All covered", special days named), so no legend is
+ * needed (D55). Previous / This / Next move the week and the month. Choosing a day opens it on the grid.
  *
- * Inputs: `data`, `today`. Event: `openday` { date }.
+ * Inputs: `data`, `today`. Events: `openday` { date }; `needdata` { date, to } with the first and
+ * last date shown when the records held don't cover them all (the frame passes it on), once each.
  */
 export default class KvellCalendar extends LightningElement {
     view = emptyView();
-    input = { data: undefined, today: undefined, calendar: true };
+    input = { data: undefined, today: undefined, calendar: true, weeks: 0, months: 0 };
+    asked = '';
 
     @api
     get data() {
@@ -34,6 +37,57 @@ export default class KvellCalendar extends LightningElement {
 
     get hasData() {
         return Boolean(this.input.data && this.input.today);
+    }
+
+    renderedCallback() {
+        const shown = this.view.shown;
+        const range = this.input.data?.range;
+        if (!shown || !range || (shown.from >= range.from && shown.to <= range.to)) return;
+        const key = `${shown.from}|${shown.to}`;
+        if (key === this.asked) return;
+        this.asked = key;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: shown.from, to: shown.to } }));
+    }
+
+    get weekTitle() {
+        return this.input.weeks === 0 ? 'This week' : 'Week';
+    }
+
+    get monthTitle() {
+        return this.input.months === 0 ? 'This month' : 'Month';
+    }
+
+    /** Already showing today's week or month: "This week" / "This month" can't be used, but keep focus. */
+    get thisWeekDisabled() {
+        return String(this.input.weeks === 0);
+    }
+
+    get thisMonthDisabled() {
+        return String(this.input.months === 0);
+    }
+
+    previousWeek() {
+        this.change({ weeks: this.input.weeks - 1 });
+    }
+
+    thisWeek() {
+        this.change({ weeks: 0 });
+    }
+
+    nextWeek() {
+        this.change({ weeks: this.input.weeks + 1 });
+    }
+
+    previousMonth() {
+        this.change({ months: this.input.months - 1 });
+    }
+
+    thisMonth() {
+        this.change({ months: 0 });
+    }
+
+    nextMonth() {
+        this.change({ months: this.input.months + 1 });
     }
 
     openDay(event) {

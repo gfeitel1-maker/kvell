@@ -12,9 +12,18 @@
 
 .group-head {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+}
+
+/* Previous / This / Next, at the right of each card's head. */
+.nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+    margin-left: auto;
 }
 
 /* Calendar: the week and the month in the shared marks (D58). */
@@ -53,29 +62,19 @@
     font-weight: 600;
 }
 
-/* Who is out and a special day's name, each on its own line, its backing hugging the words. */
-.day-out,
+/* A day's facts in words and a special day's name, each on its own line, its backing hugging the words. */
+.day-fact,
 .day-special {
     align-self: flex-start;
     overflow-wrap: anywhere;
 }
 
-.tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 12px);
-    gap: 3px;
+.day.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
 }
 
-.tile {
-    box-sizing: border-box;
-    width: 12px;
-    height: 12px;
-    border: 1px solid var(--kv-line);
-    border-radius: 3px;
-}
-
-.tile.kv-mark-nolead {
-    border: 1px dashed var(--kv-blue);
+.day_heavy {
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 
 .month {
@@ -91,6 +90,11 @@
 
 .cell {
     position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
     min-height: 52px;
     padding: 3px var(--kv-space-1);
     background: transparent;
@@ -106,12 +110,17 @@
     border: 2px dashed var(--kv-blue);
 }
 
-.cell-count {
-    position: absolute;
-    right: var(--kv-space-1);
-    bottom: 2px;
-    font-weight: 600;
-    color: var(--kv-blue);
+.cell-head {
+    display: flex;
+    align-items: baseline;
+}
+
+/* How many are out, how many rooms under, a special day's name: one line each, cut short with the rest on hover. */
+.cell-fact {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cell_heavy {
@@ -122,23 +131,7 @@
     border-style: dashed;
 }
 
-/* A special day: a small blue corner, in the week and the month. */
-.day_special::after,
-.cell_special::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-top: 10px solid var(--kv-blue);
-    border-left: 10px solid transparent;
-}
-
 .cell_outside {
     visibility: hidden;
 }
 
-.cell-out {
-    position: absolute;
-    left: var(--kv-space-1);
-    bottom: 2px;
-}
