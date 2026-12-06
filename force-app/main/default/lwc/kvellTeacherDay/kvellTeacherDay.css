@@ -35,19 +35,28 @@
     overflow-wrap: anywhere;
 }
 
-/* A teacher's name, a link to their week; long names wrap. */
+/* A teacher's name, a link to their week; long names wrap. Every head is at least two lines tall,
+   so heads line up whether a name wraps or not (U24). */
 .teacher-head {
     grid-row: 2;
     min-width: 0;
+    min-height: calc(2 * var(--kv-leading-tight) * 1em);
     padding: var(--kv-space-1) var(--kv-space-2) var(--kv-space-2);
     border-left: 1px solid var(--kv-line-faint);
     font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading-tight);
 }
 
+/* The › follows the last word, as on a room's head, never alone at the far right when the name wraps (U24). */
 .teacher-name {
+    display: inline-block;
     max-width: 100%;
     text-align: left;
     overflow-wrap: anywhere;
+}
+
+.teacher-name::after {
+    margin-left: var(--kv-space-1);
 }
 
 /* The first teacher of each usual room: a full line between groups (1px, all the way down). */

@@ -111,6 +111,11 @@ export default class KvellCoverPanel extends LightningElement {
         return (this.options ?? []).length > 0;
     }
 
+    /** Find, set apart from who is already covering when they are listed above it (U4). */
+    get findClass() {
+        return `find kv-field${this.hasCovers ? ' find_after' : ''}`;
+    }
+
     get findLabel() {
         return `Find ${aWord('teacher', this.words)}`;
     }
@@ -243,6 +248,11 @@ export default class KvellCoverPanel extends LightningElement {
         this.search = event.target.value;
     }
 
+    disconnectedCallback() {
+        this.watching?.disconnect();
+        this.watching = null;
+    }
+
     /** Whether more of the list lies below, for the fade at the bottom. */
     measure() {
         const body = this.template.querySelector('.body');
@@ -256,10 +266,6 @@ export default class KvellCoverPanel extends LightningElement {
 
     get coversHeading() {
         return `Already ${word('covering', this.words)} here`;
-    }
-
-    get chooseHeading() {
-        return `Assign ${aWord('teacher', this.words)}`;
     }
 
     get removeQuestion() {
@@ -326,6 +332,8 @@ export default class KvellCoverPanel extends LightningElement {
             hasContact: Boolean(email || mobile),
             emailHref: EMAIL.test(email) ? `mailto:${email}` : null,
             emailLabel: `Email ${name}, ${email}`,
+            // Said whole on the tick itself, with no space before the colon (U4).
+            askedLabel: `Asked, waiting: ${name}`,
             mobileHref: /\d/.test(dial) ? `tel:${dial}` : null,
             mobileLabel: `Call ${name}, ${mobile}`
         };
@@ -387,6 +395,14 @@ export default class KvellCoverPanel extends LightningElement {
     // there are teachers to choose from, else on Collapse. Opening never scrolls the grid by itself.
     renderedCallback() {
         this.measure();
+        // Opened in place, the panel gets its height only once the grid has laid out the details
+        // beside the stretch, after this first render: measured again whenever the list's box
+        // changes size, so the fade shows from the start (U4).
+        const body = this.template.querySelector('.body');
+        if (!this.watching && body && typeof ResizeObserver === 'function') {
+            this.watching = new ResizeObserver(() => this.measure());
+            this.watching.observe(body);
+        }
         if (this.focusNext) {
             const target = this.template.querySelector(this.focusNext);
             this.focusNext = null;

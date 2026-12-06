@@ -82,9 +82,9 @@
             <p lwc:if={isEmpty} class="kv-empty">{emptyText}</p>
             <template lwc:if={isAssign}>
                 <template lwc:if={hasOptions}>
-                    <h3 lwc:if={hasCovers} class="section-head kv-label">{chooseHeading}</h3>
-                    <!-- Type part of a name to narrow the list, which stays alphabetical (U2, D23). -->
-                    <label class="find kv-field">
+                    <!-- Type part of a name to narrow the list, which stays alphabetical (U2, D23). Its label is the
+                         section's only one, set apart from who is covering above it (U4). -->
+                    <label class={findClass}>
                         <span>{findLabel}</span>
                         <input class="kv-input" type="search" autocomplete="off" data-find value={search} oninput={handleFind} />
                     </label>
@@ -120,14 +120,15 @@
                                  line a note for the admin alone, in this window only, never saved (ACT-66). -->
                             <div class="reach">
                                 <span lwc:if={row.hasContact} class="contact">
-                                    <a lwc:if={row.emailHref} class="kv-link kv-focus" href={row.emailHref} aria-label={row.emailLabel}>{row.email}</a>
+                                    <!-- Out of the Tab order, so each teacher is two stops (Assign, the tick), not four (U4). -->
+                                    <a lwc:if={row.emailHref} class="kv-link kv-focus" href={row.emailHref} aria-label={row.emailLabel} tabindex="-1">{row.email}</a>
                                     <span lwc:elseif={row.email} class="kv-muted">{row.email}</span>
-                                    <a lwc:if={row.mobileHref} class="kv-link kv-focus" href={row.mobileHref} aria-label={row.mobileLabel}>{row.mobile}</a>
+                                    <a lwc:if={row.mobileHref} class="kv-link kv-focus" href={row.mobileHref} aria-label={row.mobileLabel} tabindex="-1">{row.mobile}</a>
                                     <span lwc:elseif={row.mobile} class="kv-muted">{row.mobile}</span>
                                 </span>
                                 <label class="asked kv-check">
-                                    <input type="checkbox" class="kv-focus" data-asked={row.teacherId} checked={row.asked} onchange={handleAsked} />
-                                    <span>Asked, waiting<span class="sr">: {row.name}</span></span>
+                                    <input type="checkbox" class="kv-focus" data-asked={row.teacherId} aria-label={row.askedLabel} checked={row.asked} onchange={handleAsked} />
+                                    <span>Asked, waiting</span>
                                 </label>
                             </div>
                         </li>

@@ -37,7 +37,7 @@ afterEach(() => {
 describe("one room's week", () => {
     test('ROOMS-8 the week containing today, the center\'s open days across the top (as a teacher\'s week), time down the left with hour lines', () => {
         const el = render();
-        expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '[data-week]').textContent).toBe('December 7 to 11, 2026');
         expect(dayNames(el)).toEqual(['Mon, Dec 7', 'Tue, Dec 8 Today', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11']);
         const weekend = smallCenter();
         weekend.center = { ...weekend.center, openWeekdays: [1, 2, 3, 4, 5, 6] };
@@ -104,21 +104,21 @@ describe("one room's week", () => {
         thisWeek.click();
         await flush();
         expect(el.shadowRoot.activeElement).toBe(thisWeek);
-        expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '[data-week]').textContent).toBe('December 7 to 11, 2026');
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('December 14 to 20, 2026');
+        expect($(el, '[data-week]').textContent).toBe('December 14 to 18, 2026');
         expect($(el, '.kv-today')).toBeNull();
         expect([$(el, '[data-nav="this"]').getAttribute('aria-pressed'), $(el, '[data-nav="this"]').className.includes('kv-selected')]).toEqual(['false', false]);
         $(el, '[data-nav="previous"]').click();
         $(el, '[data-nav="previous"]').click();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('November 30 to December 6, 2026');
+        expect($(el, '[data-week]').textContent).toBe('November 30 to December 4, 2026');
         $(el, '[data-nav="this"]').click();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '[data-week]').textContent).toBe('December 7 to 11, 2026');
         const late = render(smallCenter(), { today: '2026-12-31' });
-        expect($(late, '[data-week]').textContent).toBe('December 28, 2026 to January 3, 2027');
+        expect($(late, '[data-week]').textContent).toBe('December 28, 2026 to January 1, 2027');
         expect(dayNames(late)[3]).toBe('Thu, Dec 31 Today');
     });
 
@@ -128,7 +128,7 @@ describe("one room's week", () => {
         await flush();
         el.roomId = 'r-pre';
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '[data-week]').textContent).toBe('December 7 to 11, 2026');
     });
 
     test('ROOMS-8 each stretch says who is in the room, covers marked and part-stretches timed, and who from the room is absent, never why', () => {
@@ -235,26 +235,40 @@ describe("one room's week", () => {
         for (let i = 0; i < 4; i++) $(el, '[data-nav="next"]').click();
         await flush();
         await flush();
-        expect($(el, '[data-week]').textContent).toBe('January 4 to 10, 2027');
+        expect($(el, '[data-week]').textContent).toBe('January 4 to 8, 2027');
         expect(asked).toEqual(['2027-01-07']);
         expect(all(el, '.unloaded')).toHaveLength(0);
         expect(texts(all(el, '.day-needs')).filter((t) => t === 'Not loaded yet')).toHaveLength(0);
     });
 
-    test('ROOMS-9 one muted line under the week bar gives the room\'s age groups and ratios, child count and nap window, each once (U13)', () => {
+    test('ROOMS-9 one muted line under the week bar gives the room\'s age groups, child count and nap window, nap said once (U13, U17)', () => {
         const el = render();
         const facts = $(el, '[data-facts]');
-        expect([facts.tagName, facts.className, facts.textContent]).toEqual(['P', 'facts kv-label', 'Toddlers, 1 to 4, nap 1 to 8 · 8 children · Nap 12:30 PM to 2:30 PM']);
+        expect([facts.tagName, facts.className, facts.textContent]).toEqual(['P', 'facts kv-label', 'Toddlers · 8 children · Nap 12:30 PM to 2:30 PM']);
         // Straight after the week bar, as a teacher's week gives its facts; no card of its own.
-        expect(facts.previousElementSibling.className).toBe('bar');
+        expect(facts.parentElement.previousElementSibling.className).toBe('bar');
         expect($(el, 'dl, .fact')).toBeNull();
-        expect($(render(smallCenter(), { roomId: 'r-pre' }), '[data-facts]').textContent).toBe('Pre-K, 1 to 10 · 10 children · No nap');
+        expect($(render(smallCenter(), { roomId: 'r-pre' }), '[data-facts]').textContent).toBe('Pre-K · 10 children · No nap');
+    });
+
+    test('ROOMS-43 Change the room, beside the facts, opens the room\'s editor on the Rooms screen (U17)', () => {
+        const el = render(smallCenter(), { roomId: 'r-pre' });
+        const navigate = jest.fn();
+        el.addEventListener('navigate', navigate);
+        const change = $(el, '[data-action="change"]');
+        expect([change.textContent, change.className, change.previousElementSibling.dataset.facts]).toEqual(['Change the room', 'kv-button kv-button_secondary kv-button_small kv-focus', '']);
+        change.click();
+        expect(navigate.mock.calls[0][0].detail).toEqual({ screen: 'rooms', roomId: 'r-pre' });
+        expect($(render({ ...smallCenter(), words: { room: 'class' } }), '[data-action="change"]').textContent).toBe('Change the class');
     });
 
     test('ROOMS-12 a room with more than one age group gives each in the fact line, in the Rooms screen\'s order (ROOMS-6)', () => {
         const data = smallCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['pre', 'tod'] } : r));
-        expect($(render(data), '[data-facts]').textContent).toBe('Pre-K, 1 to 10; Toddlers, 1 to 4, nap 1 to 8 · 8 children · Nap 12:30 PM to 2:30 PM');
+        expect($(render(data), '[data-facts]').textContent).toBe('Pre-K; Toddlers · 8 children · Nap 12:30 PM to 2:30 PM');
+        // An age group that is gone says so, after those that are known.
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['gone', 'tod'] } : r));
+        expect($(render(data), '[data-facts]').textContent).toBe('Toddlers; (missing age group) · 8 children · Nap 12:30 PM to 2:30 PM');
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: [] } : r));
         expect($(render({ ...data, words: { ageGroup: 'class' } }), '[data-facts]').textContent).toBe('No class · 8 children · Nap 12:30 PM to 2:30 PM');
     });
@@ -384,7 +398,7 @@ describe("one room's week", () => {
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: ' ' } : r));
         const el = render(data);
         expect($(el, '[data-action="back"]').textContent).toBe('All classes');
-        expect($(el, '[data-facts]').textContent).toBe('Toddlers, 1 to 4, rest 1 to 8 · 8 children · Rest 12:30 PM to 2:30 PM');
+        expect($(el, '[data-facts]').textContent).toBe('Toddlers · 8 children · Rest 12:30 PM to 2:30 PM');
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
         expect(under.getAttribute('aria-label')).toBe('(no name), Monday, December 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');

@@ -15,7 +15,11 @@
         <p lwc:if={view.missing} class="kv-card kv-surface kv-notice message" role="status">{view.missing}</p>
         <template lwc:else>
             <!-- The week's one header (U13): back, the week, then the room's facts in one muted line, as a teacher's week has. -->
-            <p class="facts kv-label" data-facts>{view.header.line}</p>
+            <!-- and a way to the room's settings, as a teacher's week has Change usual schedule (U17). -->
+            <div class="who-bar">
+                <p class="facts kv-label" data-facts>{view.header.line}</p>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="change" onclick={changeRoom}>{view.changeLabel}</button>
+            </div>
 
             <p lwc:if={view.inactive} class="kv-card kv-surface kv-notice message" role="status">{view.inactive}</p>
             <div lwc:else class="scroller kv-card kv-surface kv-grid">

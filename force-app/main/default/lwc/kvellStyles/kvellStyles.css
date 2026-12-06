@@ -367,8 +367,8 @@ h3[tabindex='-1']:focus-visible {
 /*
  * Where a teacher is, on a teacher's time grid (D69, U13), with kv-mark-ok (in a room) and
  * kv-mark-cover (covering). On shift in no room, and break or planning time: white with a line all
- * round, a break's words muted. Absent: the grey of closed time with a muted line all round, so it
- * differs from closed by more than words. Double-booked is a problem: the deep blue outline all
+ * round, a break's words muted. Absent: white with a line all round and its word muted, never the
+ * grey of closed time, so a whole day absent never reads as closed (U24). Double-booked is a problem: the deep blue outline all
  * round, deep blue words and the drawn warning icon (D59, D62), never colour alone.
  */
 .kv-mark-shift,
@@ -381,10 +381,11 @@ h3[tabindex='-1']:focus-visible {
     color: var(--kv-muted);
 }
 .kv-mark-absent {
-    background: var(--kv-grey);
-    box-shadow: inset 0 0 0 1px var(--kv-muted);
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 .kv-mark-absent > .kv-on-mark {
+    font-weight: 400;
     color: var(--kv-muted);
 }
 .kv-mark-double {
@@ -847,14 +848,8 @@ input[type='radio'] {
     background: var(--kv-blue-50);
     box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
 }
-/* A short stretch keeps its count, set tight (D70); one too short to hold it shows it when pointed at or focused. */
-.kv-grid .seg_short {
-    padding-top: 0;
-    padding-bottom: 0;
-}
-.kv-grid .seg_short > .seg-label {
-    line-height: 1.1;
-}
+/* A stretch under 24px keeps its count (D70) but shows it only when pointed at or focused, never
+   pressed against its edges (U24). */
 .kv-grid .seg_tiny > .seg-label {
     opacity: 0;
 }

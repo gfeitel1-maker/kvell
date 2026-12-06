@@ -74,6 +74,11 @@
     margin-bottom: var(--kv-space-1);
 }
 
+/* After who is already covering: the space a new section gets above it (U4). */
+.find_after {
+    margin-top: var(--kv-space-4);
+}
+
 .shown {
     margin: 0;
 }
@@ -130,8 +135,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--kv-space-1);
-    padding: 0 var(--kv-space-2);
-    border-radius: 999px;
+    padding: var(--kv-space-1) var(--kv-space-2);
+    /* A tag that may wrap to two lines: the small radius, never a lumpy capsule (U4). */
+    border-radius: var(--kv-radius-small);
     background: var(--kv-blue-50);
     color: var(--kv-blue-deep);
     font-size: var(--kv-text-xs);

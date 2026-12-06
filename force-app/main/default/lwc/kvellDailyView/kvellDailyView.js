@@ -6,6 +6,7 @@ import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, coverageColumn
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
+const SNUG_PX = 300; // the least the details take when one column fewer keeps the rooms before them in view (U4)
 const DETAILS_MAX_PX = 560; // the tallest the details get (kvellCoverPanel's own limit), for placing them
 const GAP_PX = 8;
 
@@ -48,8 +49,9 @@ const GAP_PX = 8;
  * Methods: `focusStretch({ roomId, start, end })`; `openNextUnder(roomId)`.
  */
 export default class KvellDailyView extends LightningElement {
-    layout = emptyLayout();
-    input = { plan: undefined, rooms: [], words: undefined, covers: [], chosen: null, now: null, width: 0, view: 0 };
+    layout = focusable(emptyLayout(), null);
+    base = emptyLayout(); // the layout before the one Tab stop is placed (focusable)
+    input = { plan: undefined, rooms: [], words: undefined, covers: [], chosen: null, now: null, width: 0, view: 0, active: null };
     shown = null; // the rooms wholly in view, from shownColumns, or null when all fit
     moreRight = false; // more rooms lie to the right, out of view
     scrolledToChosen = null; // the chosen stretch last scrolled into view
@@ -119,7 +121,9 @@ export default class KvellDailyView extends LightningElement {
 
     change(key, value) {
         this.input = { ...this.input, [key]: value };
-        this.layout = layOut(this.input);
+        // Moving the one Tab stop (SHOW-96) only moves it; anything else lays the grid out again.
+        if (key !== 'active') this.base = layOut(this.input);
+        this.layout = focusable(this.base, this.input.active);
     }
 
     connectedCallback() {
@@ -214,11 +218,15 @@ export default class KvellDailyView extends LightningElement {
             }
             scroller.scrollLeft = Math.min(start, expand.left);
         } else if (expand.left < left) scroller.scrollLeft = expand.left;
-        // Down the grid: the stretch and its details wholly in view below the sticky head.
+        // Down the grid: the stretch and its details wholly in view below the sticky head. The grid
+        // keeps where it is when they already show (U4); a stretch out of view comes to the top, and
+        // details cut at the bottom move up only as far as needed, never taking the stretch out of view.
         const shown = this.template.querySelector('.expand').offsetHeight;
         const top = scroller.scrollTop;
         const bottom = top + this.input.view;
-        if (expand.stretchTop < top || Math.max(expand.top + shown, expand.stretchTop + 24) > bottom) scroller.scrollTop = Math.max(0, Math.min(expand.stretchTop, expand.top) - GAP_PX);
+        const highest = Math.max(0, Math.min(expand.stretchTop, expand.top) - GAP_PX);
+        if (expand.stretchTop < top || expand.stretchTop + 24 > bottom) scroller.scrollTop = highest;
+        else if (expand.top + shown > bottom) scroller.scrollTop = Math.min(highest, expand.top + shown + GAP_PX - this.input.view);
     }
 
     /**
@@ -249,6 +257,15 @@ export default class KvellDailyView extends LightningElement {
     get shownText() {
         const s = this.shown;
         return s ? `${Word('rooms', this.words)} ${s.first}–${s.last} of ${s.count}` : '';
+    }
+
+    /**
+     * The grid's scrolling card. While details are open in place it doesn't snap sideways (U4):
+     * snapping again on any change of size would jump to the widened column and push the rooms
+     * before it out of view.
+     */
+    get scrollerClass() {
+        return `scroller kv-card kv-surface kv-grid${this.layout.expand ? ' grid_open' : ''}`;
     }
 
     /** The grid's card, with the shade at its right edge while more rooms lie that way. */
@@ -321,9 +338,26 @@ export default class KvellDailyView extends LightningElement {
         this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
     }
 
-    /** Escape on the grid collapses the open details (the details handle their own Escape). */
+    /**
+     * Escape on the grid collapses the open details (the details handle their own Escape). The arrow
+     * keys, Home and End move the one Tab stop through the grid (SHOW-96); keys pressed in the
+     * details beside a stretch are theirs.
+     */
     handleKeydown(event) {
         if (event.key === 'Escape' && this.layout.expand) this.dispatchEvent(new CustomEvent('collapse'));
+        const from = event.target.dataset?.nav;
+        if (!from || !MOVES.includes(event.key)) return;
+        event.preventDefault();
+        const next = moveFrom(this.layout.columns, from, event.key);
+        if (next === from) return;
+        this.template.querySelector(`[data-nav="${next}"]`).focus();
+        this.change('active', next);
+    }
+
+    /** Wherever focus lands in the grid (a press, the link to the rooms under) becomes its Tab stop. */
+    handleFocus(event) {
+        const at = event.target.dataset?.nav;
+        if (at && at !== this.layout.active) this.change('active', at);
     }
 
     /**
@@ -339,7 +373,47 @@ export default class KvellDailyView extends LightningElement {
 }
 
 function emptyLayout() {
-    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null, firstUnder: null };
+    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null, firstUnder: null, start: null };
+}
+
+const MOVES = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+
+/**
+ * SHOW-96: the grid is one Tab stop. It is the stretch or room name last moved to or focused, else
+ * the chosen stretch, else the first stretch under, else the first room's first open stretch.
+ */
+function focusable(base, active) {
+    const ids = new Set(base.columns.flatMap((c) => [c.headNav, ...c.segments.filter((s) => !s.hidden).map((s) => s.nav)]));
+    const at = ids.has(active) ? active : base.start;
+    const seg = (s) => ({ ...s, tabIndex: s.nav === at ? '0' : '-1' });
+    const column = (c) => ({ ...c, headTabIndex: c.headNav === at ? '0' : '-1', segments: c.segments.map(seg) });
+    const columns = base.columns.map(column);
+    const byId = new Map(columns.map((c) => [c.id, c]));
+    const chosen = base.chosen && { ...column(base.chosen), before: base.chosen.before.map(seg), after: base.chosen.after.map(seg) };
+    return { ...base, active: at, columns, chosen, lead: base.lead.map((c) => byId.get(c.id)), rest: base.rest.map((c) => byId.get(c.id)) };
+}
+
+/**
+ * Where a key moves the Tab stop from `from` (SHOW-96): up and down a room (its name, then its open
+ * stretches), across to the next room at the same time (name to name), Home and End to a room's
+ * first and last stretch. At an edge it stays put.
+ */
+function moveFrom(columns, from, key) {
+    const at = columns.findIndex((c) => c.headNav === from || c.segments.some((s) => s.nav === from));
+    const open = (c) => c.segments.filter((s) => !s.hidden);
+    const items = (c) => [c.headNav, ...open(c).map((s) => s.nav)];
+    const list = items(columns[at]);
+    const i = list.indexOf(from);
+    if (key === 'ArrowDown') return list[Math.min(i + 1, list.length - 1)];
+    if (key === 'ArrowUp') return list[Math.max(i - 1, 0)];
+    if (key === 'Home') return list[Math.min(1, list.length - 1)];
+    if (key === 'End') return list[list.length - 1];
+    const next = columns[at + (key === 'ArrowRight' ? 1 : -1)];
+    if (!next) return from;
+    if (i === 0 || !open(next).length) return next.headNav;
+    const time = open(columns[at])[i - 1].from;
+    const nearest = (a, b) => (Math.abs(b.from - time) < Math.abs(a.from - time) ? b : a);
+    return (open(next).find((s) => s.from <= time && time < s.to) ?? open(next).reduce(nearest)).nav;
 }
 
 const px = (n) => `${n}px`;
@@ -359,7 +433,13 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     const columnPx = fillColumns(width, sorted.length);
     const room = width - GUTTER_PX;
     const wantPx = room > 0 && room < columnPx + EXPAND_PX + GAP_PX ? Math.max(EXPAND_NARROW_PX, room - columnPx - GAP_PX) : EXPAND_PX;
-    const extraPx = Math.ceil(wantPx / columnPx) * columnPx;
+    // One whole column fewer when that is still roomy enough and lets the widened column fit without
+    // scrolling the rooms before it out of view (U4).
+    const before = sorted.findIndex((r) => r.room.id === chosen?.roomId);
+    const fits = (n) => (before + 1 + n) * columnPx <= room;
+    let extraColumns = Math.ceil(wantPx / columnPx);
+    if (before >= 0 && !fits(extraColumns) && fits(extraColumns - 1) && (extraColumns - 1) * columnPx - 2 * GAP_PX >= SNUG_PX) extraColumns -= 1;
+    const extraPx = extraColumns * columnPx;
     const isChosen = (id, seg) => Boolean(chosen) && chosen.roomId === id && seg.button && seg.start >= chosen.start && seg.end <= chosen.end;
 
     let at = 0;
@@ -372,7 +452,9 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
             // The details follow the first chosen stretch's button (U20).
             const open = on && !opened;
             opened = opened || on;
-            return { ...seg, open, isFine: String(Boolean(seg.fine)), className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
+            // Every open stretch can take focus (SHOW-96): a stretch that isn't a button says its facts.
+            const className = `${seg.className}${seg.button || seg.hidden ? '' : ' kv-focus'}${on ? ' kv-selected' : ''}`;
+            return { ...seg, open, nav: `${record.id}|${seg.start}`, isFine: String(Boolean(seg.fine)), className, expanded: seg.button ? String(on) : undefined };
         });
         // The chosen room widens even when no stretch matches the time chosen exactly, so its details always show.
         const wide = Boolean(chosen) && chosen.roomId === record.id;
@@ -406,6 +488,9 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
             stripLabel: strip,
             listLabel: `${name}, ${column.needs}`,
             widthPx,
+            headNav: `${record.id}|head`,
+            // The widened part of the head names what is open beside the stretch (U4): "Infants 3 · Cover".
+            wideLabel: wide ? `${name} · ${Word('cover', words)}` : '',
             headClass: wide ? 'room-head room-head_wide' : 'room-head',
             columnClass: wide ? 'column column_wide' : 'column',
             columnStyle: `--kv-col:${px(columnPx)}`
@@ -437,6 +522,9 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
         const seg = columns[firstAt].segments.find((s) => s.actionable);
         firstUnder = { left, right: left + widths[firstAt], top: (toMinutes(seg.start) - range.start) * PX_PER_MINUTE };
     }
+    // The grid's Tab stop before any is moved to (SHOW-96): the chosen stretch, the first under, the first open stretch.
+    const firstOpen = columns[0]?.segments.find((s) => !s.hidden) ?? null;
+    const start = chosenColumn?.segments.find((s) => s.open)?.nav ?? (firstAt >= 0 ? columns[firstAt].segments.find((s) => s.actionable).nav : (firstOpen?.nav ?? columns[0]?.headNav ?? null));
     return {
         columns,
         lead: chosenAt >= 0 ? columns.slice(0, chosenAt) : columns,
@@ -451,6 +539,7 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
         bodyStyle: `${gridStyle};height:${height}px`,
         expand,
         nowLine,
-        firstUnder
+        firstUnder,
+        start
     };
 }

@@ -151,3 +151,22 @@ describe('Coverage\'s Teachers view', () => {
         document.body.removeChild(el);
     });
 });
+
+describe('SHOW-42 heads that line up and an absence that never reads as closed (U24)', () => {
+    const read = (...parts) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', ...parts), 'utf8');
+
+    test('the › follows the last word of a wrapped name, and every head is at least two lines tall', () => {
+        const own = read('kvellTeacherDay', 'kvellTeacherDay.css');
+        expect(own).toMatch(/\.teacher-head \{[^}]*min-height: calc\(2 \* var\(--kv-leading-tight\) \* 1em\);/);
+        expect(own).toMatch(/\.teacher-name \{\s*display: inline-block;/);
+        expect(own).toMatch(/\.teacher-name::after \{\s*margin-left: var\(--kv-space-1\);/);
+    });
+
+    test('absent is white with a line all round and its word muted, never the grey of closed time', () => {
+        const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '00:00', end: '24:00' }] }));
+        expect(stretches(el, 't-ben')).toEqual([['seg seg_absent kv-mark-absent', 'Absent', 'Ben Sample, all day: absent.']]);
+        const shared = read('kvellStyles', 'kvellStyles.css');
+        expect(shared).toMatch(/\.kv-mark-absent \{\s*background: var\(--kv-white\);\s*box-shadow: inset 0 0 0 1px var\(--kv-line\);/);
+        expect(shared).toMatch(/\.kv-mark-absent > \.kv-on-mark \{\s*font-weight: 400;\s*color: var\(--kv-muted\);/);
+    });
+});

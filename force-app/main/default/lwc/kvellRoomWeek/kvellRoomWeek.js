@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
-import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
+import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
@@ -91,6 +91,11 @@ export default class KvellRoomWeek extends LightningElement {
         if (this.input.weeks !== 0) this.change({ weeks: 0 });
     }
 
+    /** Change the room: the Rooms screen with this room's editor open (U17). */
+    changeRoom() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms', roomId: this.input.roomId } }));
+    }
+
     backToRooms() {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms' } }));
     }
@@ -117,12 +122,12 @@ function layOut({ data, today, roomId, weeks }) {
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     const dates = openWeekdays(data.center).map((weekday) => addDays(monday, weekday - 1));
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
-    const ageGroups = ageGroupsOf(room, data.ageGroups, words, data.rooms).map((text, i) => ({ key: `g${i}`, text }));
-    // One muted line, as a teacher's week gives its facts (U13): age groups with their ratios, then
-    // the child count and the nap window, each said once ("Infants, 1 to 4 · 8 children · Nap 12:00 PM to 2:00 PM").
-    const header = { line: [ageGroups.map((g) => g.text).join('; '), childText(room.childCount), napText(room, words)].join(' · ') };
-    // Named by the whole week, Monday to Sunday, as one teacher's week names it.
-    const base = { ready: true, backLabel, header, monday, weekLabel: weekLabel(monday, addDays(monday, 6)) };
+    // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
+    // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
+    // room needs each day is in the day's heading.
+    const header = { line: [groupNames(room, data), childText(room.childCount), napText(room, words)].join(' · ') };
+    // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one teacher's week (U17).
+    const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
         return { ...base, inactive: `This ${word('room', words)} is inactive, so it isn't planned. Make it active on the ${Word('rooms', words)} screen to see its week.` };
     }
@@ -145,6 +150,15 @@ function layOut({ data, today, roomId, weeks }) {
         gridStyle,
         bodyStyle: `${gridStyle};height:${(range.end - range.start) * PX_PER_MINUTE}px`
     };
+}
+
+/** The room's age groups by name, youngest first (ROOMS-6), "Infants; Toddlers"; none says so. */
+function groupNames(room, data) {
+    const ids = room.ageGroupIds ?? [];
+    if (!ids.length) return `No ${word('ageGroup', data.words)}`;
+    const known = youngestFirst(data.ageGroups ?? [], data.rooms ?? [room]).filter((g) => ids.includes(g.id));
+    const missing = ids.filter((id) => !known.some((g) => g.id === id)).map(() => `(missing ${word('ageGroup', data.words)})`);
+    return [...known.map(nameOf), ...missing].join('; ');
 }
 
 /** One day of the room: its heading, what it needs, and its coverage column (or why there's none). */
