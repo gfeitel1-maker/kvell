@@ -798,6 +798,22 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect(await add('From: shared@center.test\n\nSick tomorrow')).toMatchObject({ teacherId: 't-new' });
     });
 
+    test('LEAVE-3 "out Thursday afternoon from 1 to close" ends at the center\'s usual closing time', async () => {
+        const add = async (data) => {
+            const el = render(data);
+            const sent = saves(el);
+            await click(el, '[data-action="add"]');
+            await setField(panel(el, 'add'), 'textarea', 'From: Ben <ben@center.test>\n\nout Thursday afternoon from 1 to close', 'input');
+            await click(el, '[data-action="save-request"]');
+            document.body.removeChild(el);
+            return sent()[0].record;
+        };
+        const data = center();
+        expect(await add({ ...data, center: { ...data.center, closeTime: '17:30' } })).toMatchObject({ teacherId: 't-ben', startDate: '2026-12-10', endDate: null, start: '13:00', end: '17:30' });
+        // With no closing time known, no times are guessed.
+        expect(await add({ ...data, center: { ...data.center, closeTime: undefined } })).toMatchObject({ startDate: '2026-12-10', start: null, end: null });
+    });
+
     test('nothing pasted, or too much, is refused in words; Cancel closes it', async () => {
         const el = render();
         const sent = saves(el);

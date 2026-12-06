@@ -795,8 +795,8 @@ export default class KvellLeave extends LightningElement {
             this.addError('text', `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.`);
             return;
         }
-        // Only an active teacher is matched to the sender (LEAVE-1).
-        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false));
+        // Only an active teacher is matched to the sender (LEAVE-1); "to close" ends at the center's usual closing time (LEAVE-3).
+        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime);
         delete guess.scattered; // shown from the text, not saved
         const record = { source: this.add.source, status: 'new', text, ...guess };
         this.send({ type: 'saveRecord', kind: 'request', record });
