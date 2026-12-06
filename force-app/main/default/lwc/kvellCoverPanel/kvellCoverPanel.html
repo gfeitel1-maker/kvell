@@ -35,18 +35,18 @@
                     <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
                         <div class="option-text">
                             <span class="option-name">{row.name}</span>
-                            <ul class="facts kv-muted">
+                            <ul class="facts kv-muted" id={row.factsId}>
                                 <template for:each={row.facts} for:item="fact">
                                     <li key={fact.key}>{fact.text}</li>
                                 </template>
                             </ul>
-                            <ul lwc:if={row.hasEffects} class="effects kv-alert">
+                            <ul lwc:if={row.hasEffects} class="effects" id={row.effectsId}>
                                 <template for:each={row.effects} for:item="effect">
-                                    <li key={effect.key}>⚠ {effect.text}</li>
+                                    <li key={effect.key} class="kv-warning">{effect.text}</li>
                                 </template>
                             </ul>
                         </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Assign</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} aria-describedby={row.describedBy} data-teacher-id={row.teacherId} onclick={handleChoose}>Assign</button>
                     </li>
                 </template>
             </ul>

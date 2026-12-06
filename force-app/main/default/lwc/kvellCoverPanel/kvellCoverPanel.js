@@ -72,8 +72,15 @@ export default class KvellCoverPanel extends LightningElement {
             const effects = o.effects.map((e, i) => ({ key: `e${i}`, text: this.effectText(e) }));
             // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
             if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}` });
+            // The Assign button is described by the teacher's facts and effects, so a screen reader
+            // hears where they are and what choosing them would do with the button (ACT-19).
+            const factsId = `facts-${o.teacherId}`;
+            const effectsId = `effects-${o.teacherId}`;
             return {
                 teacherId: o.teacherId,
+                factsId,
+                effectsId,
+                describedBy: effects.length > 0 ? `${factsId} ${effectsId}` : factsId,
                 name,
                 // "Assign", as the panel is named: one word for the action on every screen (U15).
                 chooseLabel: `Assign ${name}`,

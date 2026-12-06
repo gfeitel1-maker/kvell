@@ -39,8 +39,8 @@ describe('assign cover panel', () => {
         expect(factsOf(el, 't-dov')).toEqual(['Absent, 9:00 AM to 10:00 AM']);
         expect(factsOf(el, 't-ana')).toEqual(['In Toddlers, 9:00 AM to 10:00 AM']);
         expect(all(el, '.option[data-teacher-id="t-ana"] .effects li').map((li) => li.textContent)).toEqual([
-            '⚠ Toddlers would be 1 under, 9:00 AM to 10:00 AM',
-            '⚠ Toddlers would have no lead, 9:00 AM to 10:00 AM'
+            'Toddlers would be 1 under, 9:00 AM to 10:00 AM',
+            'Toddlers would have no lead, 9:00 AM to 10:00 AM'
         ]);
         expect(el.shadowRoot.querySelector('.option[data-teacher-id="t-cara"] .effects')).toBeNull();
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
@@ -48,8 +48,8 @@ describe('assign cover panel', () => {
 
     test('SHOW-27 a teacher absent for the stretch is flagged: choosing them fills nothing, in the center\'s word', () => {
         const effectsOf = (el) => all(el, '.option[data-teacher-id="t-dov"] .effects li').map((li) => li.textContent);
-        expect(effectsOf(render(data, request))).toEqual(['⚠ Choosing them fills nothing while they are absent']);
-        expect(effectsOf(render(data, request, { absent: 'out' }))).toEqual(['⚠ Choosing them fills nothing while they are out']);
+        expect(effectsOf(render(data, request))).toEqual(['Choosing them fills nothing while they are absent']);
+        expect(effectsOf(render(data, request, { absent: 'out' }))).toEqual(['Choosing them fills nothing while they are out']);
         expect(all(render(data, request), '.option[data-teacher-id="t-cara"] .effects li')).toEqual([]);
     });
 
@@ -114,6 +114,41 @@ describe('SHOW-1 assign cover in the one visual system', () => {
         // Its spacing and type are the shared rhythm's steps, never raw sizes (D68).
         expect(css).not.toMatch(/(padding|gap|margin|margin-bottom|font-size): [0-9.]+(px|rem)/);
         expect(css).not.toMatch(/panel-title/);
+    });
+});
+
+describe('ACT-19 each Assign button carries its teacher\'s facts and effects for a screen reader', () => {
+    const data = smallCenter({
+        absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }]
+    });
+    const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
+    // What a screen reader reads after the button's name: the text of each element it points at.
+    const description = (el, teacherId) => {
+        const button = el.shadowRoot.querySelector(`button[data-teacher-id="${teacherId}"]`);
+        return button
+            .getAttribute('aria-describedby')
+            .split(' ')
+            .map((id) => {
+                const target = el.shadowRoot.querySelector(`[id="${id}"]`);
+                return target.closest('.option').dataset.teacherId === teacherId ? target.textContent : `WRONG ROW ${id}`;
+            });
+    };
+
+    test('the button is described by where the teacher is and what choosing them would do', () => {
+        const el = render(data, request);
+        expect(description(el, 't-ana')).toEqual(['In Toddlers, 9:00 AM to 10:00 AM', 'Toddlers would be 1 under, 9:00 AM to 10:00 AMToddlers would have no lead, 9:00 AM to 10:00 AM']);
+        expect(description(el, 't-dov')).toEqual(['Absent, 9:00 AM to 10:00 AM', 'Choosing them fills nothing while they are absent']);
+        // No effects: only the facts, never a reference to nothing.
+        expect(description(el, 't-cara')).toEqual(['On shift, not in a room, 9:00 AM to 10:00 AM']);
+        expect(el.shadowRoot.querySelector('button[data-teacher-id="t-ana"]').getAttribute('aria-label')).toBe('Assign Ana Example');
+    });
+
+    test('each consequence is one calm line after the warning symbol: no hatched box, no symbol typed in the words (U5)', () => {
+        const el = render(data, request);
+        expect(new Set(all(el, '.effects').map((ul) => ul.className))).toEqual(new Set(['effects']));
+        expect(new Set(all(el, '.effects li').map((li) => li.className))).toEqual(new Set(['kv-warning']));
+        expect(el.shadowRoot.querySelector('.kv-alert')).toBeNull();
+        expect(el.shadowRoot.textContent).not.toContain('⚠');
     });
 });
 
