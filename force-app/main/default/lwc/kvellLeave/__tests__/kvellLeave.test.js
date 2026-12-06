@@ -1030,7 +1030,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
 describe('LEAVE-53 forwarded emails arrive here, and the teacher form says plainly it is not built yet', () => {
     test('where requests are chosen and where one is added', async () => {
         const el = render();
-        const said = "Emails forwarded to Kvell's own address arrive here as new requests. The teacher form is not built yet.";
+        const said = "Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The teacher form is not built yet.";
         expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe(said);
         await click(el, '[data-action="add"]');
         expect(text($(el, '[data-panel="add"] [data-note="not-built"]'))).toBe(said);
@@ -1470,7 +1470,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Emails forwarded to Kvell's own address arrive here as new requests. The educator form is not built yet.");
+        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The educator form is not built yet.");
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');

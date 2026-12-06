@@ -474,7 +474,7 @@ export default class KvellLeave extends LightningElement {
 
     /** Forwarded emails arrive by themselves (LEAVE-50); the teacher form is still to come (LEAVE-53). */
     get notBuilt() {
-        return `Emails forwarded to Kvell's own address arrive here as new requests. The ${word('teacher', this.words)} form is not built yet.`;
+        return `Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The ${word('teacher', this.words)} form is not built yet.`;
     }
 
     /** The screen's name (Time off, D84) and its two tabs, in the center's word for absence. */
