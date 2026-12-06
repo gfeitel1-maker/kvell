@@ -182,7 +182,7 @@ describe('Kvell app shell', () => {
         expect(saved).not.toHaveBeenCalled();
     });
 
-    test('SHOW-26 records reloading with Assign cover\'s room made inactive, or gone, close it and keep the frame working', async () => {
+    test('ACT-5 SHOW-26 records reloading with Assign cover\'s room made inactive, or gone, close it and keep the frame working', async () => {
         for (const change of [(rooms) => rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r)), (rooms) => rooms.filter((r) => r.id !== 'r-pre')]) {
             const el = await renderDay();
             const saved = jest.fn();

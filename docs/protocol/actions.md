@@ -10,7 +10,7 @@ planned as COVER rules R15 to R19 ([../rules.md](../rules.md)).
 | ACT-2 | Each day MUST be planned only from its own records: a day outside the records held MUST show "Loading…", never a plan made without them, and MUST ask for its records. | in force |
 | ACT-3 | A load's first and last dates MUST be at most 62 days apart; a missing, backwards or longer range MUST be refused. | in force |
 | ACT-4 | When records from an older, slower load arrive after a newer one, they MUST NOT replace it. | in force |
-| ACT-5 | An admin MAY choose a room's under stretch to open Assign cover. Closing it, pressing Escape or moving to another day MUST put it away and MUST NOT save anything. | in force |
+| ACT-5 | An admin MAY choose a room's under stretch to open Assign cover. Closing it, pressing Escape or moving to another day MUST put it away and MUST NOT save anything; it MUST also close, saving nothing, when records reload with its room no longer active or no longer on the list (SHOW-26). | in force |
 | ACT-6 | A cover MUST be saved only when the admin chooses a teacher in Assign cover, for that teacher, room, date and stretch. | in force |
 | ACT-7 | A save MUST go through Salesforce's own checks. A refusal (a time that isn't a time, a validation rule) MUST be shown in its own words, not Salesforce's wrapper, in whichever shape Salesforce sends them (a list, the words alone), and nothing is saved. | in force |
 | ACT-8 | After a save, the day MUST be loaded again, so the grid shows what Salesforce now holds; if the newest load then fails, the records MUST be loaded once more before the save is answered. | in force |
