@@ -9,7 +9,7 @@ import { DEMO_DATE } from './syntheticCenter.js';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const KINDS = { room: 'Room', break: 'Break', planning: 'Planning', onShift: 'On Shift' };
-const ROLES = { lead: 'Lead', assistant: 'Assistant', float: 'Float' };
+const ROLES = { lead: 'Lead', assistant: 'Assistant', float: 'Float', substitute: 'Substitute' };
 
 /** The import refuses more than 200 records in one file. */
 export const RECORDS_PER_FILE = 200;

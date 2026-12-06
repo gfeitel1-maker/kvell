@@ -51,6 +51,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Center__c.Kvell_Email__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Center__c.Words__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -272,6 +277,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Message__c.Edited__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Message__c.Edited_By__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

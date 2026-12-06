@@ -431,6 +431,32 @@ private class KvellControllerTest {
             'drafts whatever their date, sent in the last 30 days; not older ones, not discarded ones');
     }
 
+    // ACCESS-36 MSG-31 TEACH-50
+    @IsTest
+    static void loadsKvellsEmailAddressWhoEditedAMessageAndASubstitute() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Center__c center = [SELECT Id FROM Kvell_Center__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            // Kvell Admin may type Kvell's address in Setup and change it (user mode).
+            update as user new Kvell_Center__c(Id = center.Id, Kvell_Email__c = 'kvell@requests.example.invalid');
+            insert as user new Kvell_Teacher__c(Name = 'Sam Example', Role__c = 'Substitute', Active__c = true);
+            Kvell_Message__c edited = draft(ana.Id, 'Copy');
+            edited.Edited__c = true;
+            edited.Edited_By__c = kvellAdmin.Id;
+            insert as user edited;
+            result = KvellController.loadCenter(MONDAY, MONDAY);
+        }
+        Assert.areEqual('kvell@requests.example.invalid', result.get('centers')[0].get('Kvell_Email__c'));
+        Kvell_Message__c loaded = (Kvell_Message__c) result.get('messages')[0];
+        Assert.areEqual(kvellAdmin.Id, loaded.Edited_By__c, 'who edited the text, so To send can name them');
+        Assert.isNotNull(loaded.Edited_By__r, 'with their name read through the lookup');
+        Set<String> roles = new Set<String>();
+        for (SObject t : result.get('teachers')) roles.add((String) t.get('Role__c'));
+        Assert.isTrue(roles.contains('Substitute'), 'a substitute is a role Salesforce keeps');
+    }
+
     // MSG-12 MSG-14 R19
     @IsTest
     static void sendsAnEmailMessageAndMarksACopiedOneSentRecordingWhoAndWhen() {

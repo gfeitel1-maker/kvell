@@ -12,7 +12,7 @@
 
         <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
             <span>{noteText}</span>
-            <button lwc:if={noteDate} class="kv-button kv-button_secondary kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
+            <button lwc:if={noteDate} class="kv-link kv-link_forward kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
         </div>
 
         <!--
@@ -89,6 +89,11 @@
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelAdding}>Cancel</button>
                     </div>
                     <p class="kv-label" data-note="not-built">{notBuilt}</p>
+                    <div lwc:if={kvellEmail} class="forward" data-note="address">
+                        <span class="address">{kvellEmail}</span>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
+                        <span class="kv-label" role="status">{addressCopied}</span>
+                    </div>
                 </div>
             </div>
 
@@ -236,6 +241,11 @@
                 <div class="panel">
                     <p class="kv-label">Choose a request to read it and accept it or set it aside, or add one.</p>
                     <p class="kv-label" data-note="not-built">{notBuilt}</p>
+                    <div lwc:if={kvellEmail} class="forward" data-note="address">
+                        <span class="address">{kvellEmail}</span>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
+                        <span class="kv-label" role="status">{addressCopied}</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -413,7 +423,7 @@
                         </template>
                     </ul>
                     <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>Save</button>
+                        <button class="kv-button kv-focus" data-action="save-absence" aria-disabled={savingAbsence} onclick={saveAbsence}>Save</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-absence" onclick={cancelForm}>Cancel</button>
                     </div>
                 </div>

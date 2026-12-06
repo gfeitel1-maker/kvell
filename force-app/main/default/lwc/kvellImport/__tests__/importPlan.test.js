@@ -14,7 +14,7 @@ const texts = (list) => list.map((x) => x.text);
 const empty = () => ({ center: {}, ageGroups: [], rooms: [], teachers: [], usualBlocks: [] });
 
 describe('IMPORT-4 the template', () => {
-    test('IMPORT-4 four sheets with their column names and one example row each, which an import leaves out', async () => {
+    test('IMPORT-4 IMPORT-31 four sheets with their column names and example rows (a substitute on Teachers), which an import leaves out', async () => {
         const sheets = templateSheets(undefined);
         expect(sheets.map((s) => s.name)).toEqual(['Age groups', 'Rooms', 'Teachers', 'Usual week']);
         expect(sheets.map((s) => s.columns.map((c) => c.header))).toEqual([AGE, ROOMS, TEACHERS, WEEK]);
@@ -22,7 +22,11 @@ describe('IMPORT-4 the template', () => {
         const read = await readSpreadsheet('template.xlsx', writeWorkbook(sheets));
         const p = planImport({ files: [read], data: empty(), today: MONDAY, answers: {} });
         expect(p.toSave).toBe(0);
-        expect(p.sections.map((s) => texts(s.same))).toEqual([["Row 2 is the template's example, so Kvell left it out."], ["Row 2 is the template's example, so Kvell left it out."], ["Row 2 is the template's example, so Kvell left it out."], ["Row 2 is the template's example, so Kvell left it out."]]);
+        const example = (row) => `Row ${row} is the template's example, so Kvell left it out.`;
+        expect(p.sections.map((s) => texts(s.same))).toEqual([[example(2)], [example(2)], [example(2), example(3)], [example(2)]]);
+        // The second Teachers example is a substitute, with no row on the Usual week sheet (TEACH-50).
+        expect(sheets[2].rows.map((r) => r[1])).toEqual(['lead', 'substitute']);
+        expect(sheets[3].rows.map((r) => r[0])).toEqual(['Ana Example (example)']);
     });
 
     test('IMPORT-13 the template and the review use the center\'s words', () => {
@@ -227,7 +231,7 @@ describe('IMPORT-9 questions instead of guesses, each asked once and remembered 
         const sheets = { Teachers: [TEACHERS, ['Eli Newman', 'Asst'], ['Fay Rowe', 'asst']], 'Usual week': [WEEK, ['Ana Example', 'Tuesday', 'Duty', null, '08:00', '09:00']] };
         const asked = plan(sheets);
         expect(asked.questions.map((q) => [q.id, q.choices.map((c) => c.value), q.rows])).toEqual([
-            ['role:asst', ['lead', 'assistant', 'float'], [2, 3]],
+            ['role:asst', ['lead', 'assistant', 'float', 'substitute'], [2, 3]],
             ['kind:duty', ['room', 'break', 'planning', 'onShift'], [2]]
         ]);
         const p = plan(sheets, { answers: { 'role:asst': 'assistant', 'kind:duty': 'onShift' } });
@@ -272,7 +276,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
     test('IMPORT-10 teacher values', () => {
         const p = plan({ Teachers: [TEACHERS, ['Eli Newman', null], ['Fay Rowe', 'Lead', 'sometimes'], ['Gil Park', 'Lead', null, 'gil at example', 'x'.repeat(41)], ['x'.repeat(81), 'Lead'], [null, 'Lead'], ['Hal Ross', 'Lead', null, null, null, 'maybe'], ['Eli Newman', 'Lead']] }, { data: empty() });
         expect(texts(section(p, 'teachers').problems)).toEqual([
-            'Row 2: "Eli Newman" has no role, so Kvell can\'t add them. Write lead, assistant or float.',
+            'Row 2: "Eli Newman" has no role, so Kvell can\'t add them. Write lead, assistant, float or substitute.',
             'Row 3: "sometimes" in Qualified as lead isn\'t yes or no.',
             'Row 4: "gil at example" isn\'t an email address Kvell can use, so it was left out.',
             'Row 4: the mobile number is longer than 40 characters, so it was left out.',
@@ -421,5 +425,16 @@ describe('IMPORT-11 saving in order, each phase found again by name', () => {
         expect(phaseOutcome('blocks', p, data, ends)).toEqual({ saved: [], notSaved: [2, 2] });
         const ended = { ...data, usualBlocks: data.usualBlocks.filter((b) => b.id !== 'b-later').map((b) => (b.id === 'b1' ? { ...b, effectiveUntil: '2026-12-06' } : b)) };
         expect(phaseOutcome('blocks', p, ended, ends)).toEqual({ saved: [2, 2], notSaved: [] });
+    });
+});
+
+describe('IMPORT-31 the import reads the substitute role', () => {
+    test('IMPORT-31 "Substitute", "Sub", "Supply teacher", "On call" and the center\'s own word read as substitute; a substitute needs no usual week', () => {
+        const sheets = { Teachers: [TEACHERS, ['Eli Newman', 'Substitute'], ['Fay Rowe', 'sub'], ['Gus Hale', 'Supply teacher'], ['Hal Ives', 'On call'], ['Ivy Jun', 'Relief']] };
+        const p = plan(sheets, { words: { substitute: 'relief' } });
+        expect(p.questions).toEqual([]);
+        expect(p.steps.teachers.map((x) => x.record.role)).toEqual(['substitute', 'substitute', 'substitute', 'substitute', 'substitute']);
+        expect(texts(section(p, 'teachers').adds)[0]).toBe('Row 2: add Eli Newman, relief.');
+        expect(texts(section(p, 'teachers').problems)).toEqual([]);
     });
 });

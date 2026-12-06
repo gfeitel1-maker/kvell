@@ -97,7 +97,7 @@ describe('each center has the unevenness it was made for (D95)', () => {
         expect(data.teachers).toHaveLength(140);
         const noWeek = data.teachers.filter((t) => blocksOf(data, t.id).length === 0);
         expect(noWeek).toHaveLength(10);
-        expect(noWeek.every((t) => t.role === 'float')).toBe(true);
+        expect(noWeek.every((t) => t.role === 'substitute')).toBe(true);
         expect(planDay(data, FRI).hours).toEqual({ open: '07:30', close: '15:30' });
         expect(planDay(data, addDays(FRI, 28)).hours).toEqual({ open: '07:30', close: '15:30' });
         const shut = roomByName(data, 'South Pre-K 7');

@@ -237,3 +237,17 @@
     gap: var(--kv-space-1);
     padding-left: var(--kv-space-4);
 }
+
+/* Kvell's own address under the forwarding note (LEAVE-61): the address, wrapping anywhere, then Copy. */
+.forward {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+}
+
+.address {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}

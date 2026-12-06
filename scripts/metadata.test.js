@@ -63,11 +63,11 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('every relationship points at a Kvell object that exists, or at the Salesforce user who sent a message', () => {
+    test('every relationship points at a Kvell object that exists, or at the Salesforce user who sent or edited a message', () => {
         const names = new Set(objects.map((o) => o.api));
         for (const o of objects) {
             for (const f of o.fields.filter((x) => ['Lookup', 'MasterDetail'].includes(text(x.doc, 'type')))) {
-                expect([f.file, names.has(text(f.doc, 'referenceTo')) || (o.api === 'Kvell_Message__c' && f.file === 'Sent_By__c.field-meta.xml' && text(f.doc, 'referenceTo') === 'User')]).toEqual([f.file, true]);
+                expect([f.file, names.has(text(f.doc, 'referenceTo')) || (o.api === 'Kvell_Message__c' && ['Sent_By__c.field-meta.xml', 'Edited_By__c.field-meta.xml'].includes(f.file) && text(f.doc, 'referenceTo') === 'User')]).toEqual([f.file, true]);
             }
         }
     });
@@ -179,8 +179,8 @@ describe('Salesforce files', () => {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
-            // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name).
-            const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').map((f) => f.file.replace('__c.field-meta.xml', '__r.Name'));
+            // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name; who edited it: Edited_By__r.FirstName).
+            const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').flatMap((f) => ['Name', 'FirstName'].map((n) => f.file.replace('__c.field-meta.xml', `__r.${n}`)));
             const known = new Set(['Id', 'Name', 'CreatedDate', 'CreatedById', 'CreatedBy.FirstName', 'CreatedBy.Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);

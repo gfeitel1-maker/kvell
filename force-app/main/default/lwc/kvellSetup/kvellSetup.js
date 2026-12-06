@@ -24,6 +24,8 @@ const WORD_HINTS = {
     teachers: 'more than one',
     reasons: 'more than one',
     float: 'a teacher who moves between rooms',
+    substitute: 'a teacher called in to cover, with no usual week',
+    substitutes: 'more than one',
     usualSchedule: "a teacher's regular week",
     absent: 'as in "2 teachers absent"',
     covering: 'as in "Ana covering Pre-K"',
@@ -102,7 +104,7 @@ function shortDate(date, today) {
 export default class KvellSetup extends LightningElement {
     @api today;
     section = 'center';
-    centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '' };
+    centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '', kvellEmail: '' };
     wordsDraft = {};
     reasonsDraft = [];
     channelsDraft = { channels: [], defaultChannel: '' };
@@ -145,7 +147,8 @@ export default class KvellSetup extends LightningElement {
                 openTime: center.openTime ?? '',
                 closeTime: center.closeTime ?? '',
                 openWeekdays,
-                timeZone: center.timeZone ?? ''
+                timeZone: center.timeZone ?? '',
+                kvellEmail: center.kvellEmail ?? ''
             };
         }
         if (!this.dirty.words) this.wordsDraft = { ...(value?.words ?? {}) };
@@ -354,13 +357,21 @@ export default class KvellSetup extends LightningElement {
         // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
         else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Choose the center's time zone from the list.`;
+        // Kvell's own email address (ACCESS-36): optional, since it exists only once someone makes it in
+        // Salesforce; when typed, it must look like an address, or forwarding to it would go nowhere.
+        const kvellEmail = (d.kvellEmail ?? '').trim();
+        if (kvellEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kvellEmail) || kvellEmail.length > 255)) {
+            errors.kvellEmail = kvellEmail.length > 255 ? 'An email address can be at most 255 characters.' : "That doesn't look like an email address. Copy it whole, with the @ and everything after it.";
+        }
         if (this.refuse(errors)) return;
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
+        // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
+        if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
         this.send('center', { type: 'saveRecord', kind: 'center', record }, (data) => {
             const c = data.center ?? {};
-            return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone
+            return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
                 && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
         });
     }
@@ -917,8 +928,8 @@ export default class KvellSetup extends LightningElement {
      */
     get described() {
         const at = this.isSpecial ? 'special-' : '';
-        const hinted = this.isSpecial ? ['openTime', 'closeTime'] : ['timeZone'];
-        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'newReason', 'date', 'label', 'change', 'channels', 'defaultChannel'];
+        const hinted = this.isSpecial ? ['openTime', 'closeTime'] : ['timeZone', 'kvellEmail'];
+        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'date', 'label', 'change', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {
             const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
             return [k, ids.join(' ') || null];

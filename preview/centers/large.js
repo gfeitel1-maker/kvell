@@ -2,7 +2,8 @@
  * A large center over two buildings (D95), and Kvell's scale test: 60 rooms (North and South, the
  * building as a prefix on each room's name), 140 teachers. Two teachers in every room; four floats
  * whose usual week covers the Infant rooms' lunches, six floats on shift, and ten substitutes on
- * the staff list with no usual week (listed as floats: Kvell has no "substitute" role yet).
+ * the staff list with no usual week (TEACH-50). Kvell's own email address is set, so Time off shows
+ * where to forward (LEAVE-61).
  *
  * Fridays close at 3:30 and South Pre-K 7 closes at 12:30 every Wednesday. Kvell has no repeating
  * special day, so each Friday and Wednesday from two weeks before the demo week to thirteen weeks
@@ -79,7 +80,7 @@ export function largeExampleCenter(day = DEMO_DATE) {
         block(t, 'break', plus('11:30', f * 15), plus('12:00', f * 15));
     }
     // Substitutes: on the list, no usual week; they come in when called and are placed as covers.
-    for (let s = 0; s < 10; s++) person('float', { qualifiedLead: false });
+    for (let s = 0; s < 10; s++) person('substitute', { qualifiedLead: false });
 
     const specialDays = [];
     const monday = mondayOf(day);
@@ -106,7 +107,8 @@ export function largeExampleCenter(day = DEMO_DATE) {
     ];
 
     return centerData({
-        center: { name: 'Large Center (synthetic)', openTime: '07:30', closeTime: '17:30', openWeekdays: [1, 2, 3, 4, 5], specialDays },
+        center: { name: 'Large Center (synthetic)', openTime: '07:30', closeTime: '17:30', openWeekdays: [1, 2, 3, 4, 5], specialDays,
+            kvellEmail: 'kvell-requests@large-center.invalid' },
         ageGroups,
         rooms,
         teachers,

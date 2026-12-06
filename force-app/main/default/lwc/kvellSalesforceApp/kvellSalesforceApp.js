@@ -4,6 +4,7 @@ import applyChange from '@salesforce/apex/KvellController.applyChange';
 import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
+import USER_ID from '@salesforce/user/Id';
 import { toCenterData, toDoorSteps, describeChange, undoneAsChange, noticeOf } from 'c/kvellRecords';
 import { draftsFor } from 'c/kvellMessages';
 import { word } from 'c/kvellWords';
@@ -113,7 +114,8 @@ export default class KvellSalesforceApp extends LightningElement {
             const data = toCenterData(records);
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
-            this.data = { ...data, range: { from, to } };
+            // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
+            this.data = { ...data, me: USER_ID, range: { from, to } };
             this.seen = stamp?.now ?? null;
             this.since = this.seen;
             this.failed = null;

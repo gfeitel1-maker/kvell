@@ -79,7 +79,26 @@ export default class KvellToSend extends LightningElement {
         if (sent) parts.push(`${sent} sent.`);
         if (failed) parts.push(`${failed} didn't send; see Sent and failed for why.`);
         this.status = parts.join(' ') || 'Nothing was sent.';
+        // Send and open next (MSG-30): the next draft opens, so a run of messages goes in one pass.
+        const next = p.next ? this.drafts.find((m) => m.id === p.next) : null;
+        if (next && this.chosen?.status === 'sent') {
+            const said = this.status;
+            this.openMessage(next.id);
+            this.status = `${said} Now ${this.nameOf(next)}'s ${word('message', this.words)}.`;
+            return;
+        }
         if (this.chosen?.status === 'sent') this.close();
+    }
+
+    /**
+     * Whose edit a newer change met (MSG-31): "you" for the signed-in admin's own, else the editor's
+     * first name, so two admins (D93) can tell; "it was edited" when who edited isn't known.
+     */
+    editedBy(m) {
+        const me = this.source?.me;
+        if (m.editedBy && me && m.editedBy === me) return 'you edited it';
+        if (m.editedBy) return `${m.editedByName?.trim() || 'another admin'} edited it`;
+        return 'it was edited';
     }
 
     get words() {
@@ -179,7 +198,7 @@ export default class KvellToSend extends LightningElement {
 
     row(m) {
         const chosen = m.id === this.chosenId;
-        const tag = m.changedSinceEdit ? 'Changed since you edited' : m.kind === 'update' ? 'Update' : '';
+        const tag = m.changedSinceEdit ? `Changed since ${this.editedBy(m)}` : m.kind === 'update' ? 'Update' : '';
         return {
             id: m.id,
             name: this.nameOf(m),
@@ -330,7 +349,10 @@ export default class KvellToSend extends LightningElement {
     }
 
     choose(event) {
-        const id = event.currentTarget.dataset.id;
+        this.openMessage(event.currentTarget.dataset.id);
+    }
+
+    openMessage(id) {
         this.chosenId = id;
         this.draftText = null;
         this.kvellTextOpen = false;
@@ -399,6 +421,10 @@ export default class KvellToSend extends LightningElement {
             subject: m.subject,
             changed: open && this.draftText !== null && this.draftText !== m.body,
             changedSinceEdit: open && m.changedSinceEdit,
+            changedNote: `The day changed since ${this.editedBy(m)}. Here is what Kvell would say now; the edited text is below.`,
+            // MSG-30: with another draft after this one, Send (or Mark as sent) can open it next.
+            hasNext: m.status === 'draft' && Boolean(this.nextAfter(m.id)),
+            nextLabel: m.channel === 'email' ? 'Send and open next' : 'Mark as sent and open next',
             kvellText: m.kvellText,
             kvellTextOpen: String(this.kvellTextOpen),
             kvellTextClass: `kv-box text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
@@ -441,7 +467,9 @@ export default class KvellToSend extends LightningElement {
             this.status = `A ${word('message', this.words)} can't be empty. Write something, or use Kvell's text.`;
             return;
         }
-        this.save({ id: m.id, body, edited: true, changedSinceEdit: false }, 'Saving…');
+        // Who edited it, so a later change can name them (MSG-31); unknown outside Salesforce.
+        const by = this.source?.me ? { editedBy: this.source.me } : {};
+        this.save({ id: m.id, body, edited: true, changedSinceEdit: false, ...by }, 'Saving…');
     }
 
     cancelText() {
@@ -453,7 +481,7 @@ export default class KvellToSend extends LightningElement {
     useKvellText() {
         const m = this.chosen;
         this.draftText = null;
-        this.save({ id: m.id, body: m.kvellText, edited: false, changedSinceEdit: false }, 'Saving…');
+        this.save({ id: m.id, body: m.kvellText, edited: false, changedSinceEdit: false, editedBy: null }, 'Saving…');
     }
 
     keepMine() {
@@ -466,14 +494,30 @@ export default class KvellToSend extends LightningElement {
         this.save({ id: this.chosen.id, channel }, 'Saving…');
     }
 
+    /** The draft listed after this one (by date, then name, as the list shows them), or null. */
+    nextAfter(id) {
+        const order = this.groups.flatMap((g) => g.rows.map((r) => r.id));
+        return order[order.indexOf(id) + 1] ?? null;
+    }
+
     /** Send or Retry one message by email: its text is saved first if it was changed. */
     sendOne() {
+        this.sendChosen(false);
+    }
+
+    /** MSG-30: send this one, then open the next draft once it has gone. */
+    sendAndNext() {
+        if (this.chosen.channel === 'email') this.sendChosen(true);
+        else this.markChosen(true);
+    }
+
+    sendChosen(andNext) {
         const m = this.chosen;
         if (this.draftText !== null && this.draftText.trim() !== m.body) {
             this.status = 'Save the text first, or cancel your changes, so the teacher gets what you see.';
             return;
         }
-        this.send([m.id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)}…`);
+        this.send([m.id], `Sending the ${word('message', this.words)} to ${this.nameOf(m)}…`, andNext ? this.nextAfter(m.id) : null);
     }
 
     retry(event) {
@@ -501,12 +545,16 @@ export default class KvellToSend extends LightningElement {
     }
 
     markSent() {
+        this.markChosen(false);
+    }
+
+    markChosen(andNext) {
         const m = this.chosen;
         if (this.draftText !== null && this.draftText.trim() !== m.body) {
             this.status = 'Save the text first, or cancel your changes, so the record matches what you sent.';
             return;
         }
-        this.send([m.id], 'Marking it as sent…');
+        this.send([m.id], 'Marking it as sent…', andNext ? this.nextAfter(m.id) : null);
     }
 
     askDiscard() {
@@ -536,10 +584,10 @@ export default class KvellToSend extends LightningElement {
 
     // ---------- sending changes ----------
 
-    send(ids, said) {
+    send(ids, said, next = null) {
         if (this.pending) return;
         const token = `message-${++tokens}`;
-        this.pending = { token, ids, what: 'send' };
+        this.pending = { token, ids, what: 'send', next };
         this.status = said;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'sendMessages', ids, token } } }));
     }

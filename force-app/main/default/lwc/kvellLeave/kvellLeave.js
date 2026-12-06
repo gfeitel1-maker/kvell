@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, checkTimes } from 'c/coverageRules';
-import { NO_NAME, spoken } from 'c/kvellGrid';
+import { addDays, weekdayOf, checkTimes, planDay } from 'c/coverageRules';
+import { NO_NAME, spoken, daySummary } from 'c/kvellGrid';
 import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
@@ -109,6 +109,8 @@ function covers(held, wanted) {
  * (data.range), or Earlier or Later asks for other dates (`to`: the last day that must be held
  * with `date`).
  */
+let absenceTokens = 0; // each absence save's own token, so only the answer to it settles it
+
 export default class KvellLeave extends LightningElement {
     _data;
     _today;
@@ -134,6 +136,7 @@ export default class KvellLeave extends LightningElement {
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
     pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
     pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
+    pendingRecord = null; // an absence saved from Record absence, not yet answered: { token, date, done, what }
     plan = null; // what a change's Accept (or Cancel the earlier request) will do, shown before it is done (LEAVE-27)
     acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
     reading = 0; // counts file reads and openings of Add request, so only the latest read fills the box
@@ -151,6 +154,7 @@ export default class KvellLeave extends LightningElement {
     activeOption = 0; // the match the arrow keys are on
     draftSearch = null; // what is typed in the request's teacher field, or null to show the teacher chosen
     filterSearch = null; // what is typed in the absences filter, or null to show the teacher chosen (or Everyone)
+    addressCopied = ''; // said after Copy the address
     recording = false; // the absences panel is open: Record absence pressed, or an absence being changed
 
     @api
@@ -234,6 +238,11 @@ export default class KvellLeave extends LightningElement {
             this.acceptedHere = { ...this.acceptedHere, [accept.id]: accept.record };
             this.settle(accept);
             this.say(accept.done, accept.date);
+            return;
+        }
+        const record = this.pendingRecord;
+        if (record && value.token === record.token) {
+            this.settleRecord(record, value, why);
             return;
         }
         const save = this.pendingSave;
@@ -472,9 +481,28 @@ export default class KvellLeave extends LightningElement {
         return `No ${[status, kind, 'requests'].filter(Boolean).join(' ')}.`;
     }
 
-    /** Forwarded emails arrive by themselves (LEAVE-50); the teacher form is still to come (LEAVE-53). */
+    /**
+     * Forwarded emails arrive by themselves (LEAVE-50); the teacher form is still to come (LEAVE-53).
+     * Once Setup holds Kvell's address it is shown under this note with a Copy button (LEAVE-61).
+     */
     get notBuilt() {
-        return `Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The ${word('teacher', this.words)} form is not built yet.`;
+        const form = `The ${word('teacher', this.words)} form is not built yet.`;
+        if (this.kvellEmail) return `Forward ${aWord('teacher', this.words)}'s email to Kvell's own address, below, and it arrives here as a new request. ${form}`;
+        return `Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. ${form}`;
+    }
+
+    get kvellEmail() {
+        return this._data?.center?.kvellEmail?.trim() ?? '';
+    }
+
+    /** Copies Kvell's address, to paste as the "To" of a forwarded email (LEAVE-61). */
+    async copyAddress() {
+        try {
+            await navigator.clipboard.writeText(this.kvellEmail);
+            this.addressCopied = 'Copied.';
+        } catch {
+            this.addressCopied = "Couldn't copy here. Select the address and copy it.";
+        }
     }
 
     /** The screen's name (Time off, D84) and its two tabs, in the center's word for absence. */
@@ -1565,11 +1593,50 @@ export default class KvellLeave extends LightningElement {
         }
         this.refuse('formErrors', errors, 'record');
         if (errors.length) return;
-        this.send({ type: 'saveRecord', kind: 'absence', record });
-        this.say(`${this.editingId ? 'Changed' : 'Saved'}: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.`, f.date);
-        this.editingId = null;
+        if (this.pendingRecord) {
+            this.say('Still saving the last one…');
+            return;
+        }
+        // Saved with a token (LEAVE-60): the form stays, Save unavailable, until the answer says what happened.
+        const token = `absence-${++absenceTokens}`;
+        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}`;
+        this.pendingRecord = { token, date: f.date, done: `${this.editingId ? 'Changed' : 'Saved'}: ${what}.`, what };
         this.comboOpen = null;
-        this.form = { ...this.emptyForm(), date: f.date };
+        this.send({ type: 'saveRecord', kind: 'absence', record, token });
+        this.say(`Saving: ${what}…`);
+    }
+
+    get savingAbsence() {
+        return this.pendingRecord ? 'true' : null;
+    }
+
+    /**
+     * LEAVE-60: an absence saved closes Record absence and says what it does to that day, counted in
+     * rooms (D83) from the records now held: "Saved: Avery, Mon, Dec 7, whole day. 4 rooms are under
+     * on Mon, Dec 7.", with Open Mon, Dec 7 in Coverage beside it. A refusal keeps the form as typed.
+     */
+    settleRecord(record, value, why) {
+        this.pendingRecord = null;
+        if (!value.ok) {
+            this.say(`Not saved: ${why(`the ${word('absence', this.words)} could not be saved`)}. It is still in the form; Save tries again.`);
+            return;
+        }
+        this.editingId = null;
+        this.recording = false;
+        this.formErrors = [];
+        this.form = { ...this.emptyForm(), date: record.date };
+        this.say(`${record.done} ${this.dayEffect(record.date)}`, record.date);
+    }
+
+    /** What a day now looks like, in rooms under (D83), from the records held. */
+    dayEffect(date) {
+        const w = (k) => word(k, this.words);
+        const on = shortDate(date);
+        const plan = planDay(this._data, date);
+        if (plan.closed) return `The center is closed on ${on}.`;
+        const n = daySummary(plan).roomsUnder;
+        if (!n) return `Every ${w('room')} is covered on ${on}.`;
+        return `${n} ${n === 1 ? w('room') : w('rooms')} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;
     }
 
     // ---------- shared ----------

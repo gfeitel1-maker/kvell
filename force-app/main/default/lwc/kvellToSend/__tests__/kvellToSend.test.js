@@ -69,7 +69,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
             ['m4', 'Dov Test', 'By email to t-dov@example.invalid'],
             ['m3', 'Cara Float', 'Copy it and send it yourself']
         ]);
-        expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since you edited');
+        expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since it was edited');
         expect($('[data-id="m4"] .kv-tag').className).toContain('kv-tag_problem');
         // U8: one name, read once as shown, never repeating the page title; the count beside the date.
         expect($$(el, '[role="tab"]').map((t) => [text(t), t.className, t.getAttribute('aria-label')])).toEqual([
@@ -182,7 +182,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         expect(text($('.status'))).toBe('Not saved: Salesforce said no');
         await click(el, '[data-action="keep-mine"]');
         expect(sent().map((c) => c.record)).toEqual([
-            { id: 'm4', body: 'Kvell words', edited: false, changedSinceEdit: false },
+            { id: 'm4', body: 'Kvell words', edited: false, changedSinceEdit: false, editedBy: null },
             { id: 'm4', changedSinceEdit: false }
         ]);
     });

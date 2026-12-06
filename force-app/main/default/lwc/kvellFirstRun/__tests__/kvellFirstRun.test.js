@@ -193,3 +193,24 @@ describe('SETUP-63 the last step', () => {
         expect(render(undefined).shadowRoot.querySelector('.step-title').textContent).toBe('The center');
     });
 });
+
+describe('TEACH-52 IMPORT-32 the first setup and substitutes, and its quiet import', () => {
+    test('TEACH-52 a substitute with no usual week is not missing anything; the held list names the role in the center\'s words', async () => {
+        const data = smallCenter();
+        data.center = CENTER;
+        data.words = { substitute: 'relief teacher' };
+        data.teachers.push({ id: 't-sam', name: 'Sam Spare', role: 'substitute', active: true }, { id: 't-eli', name: 'Eli Newman', role: 'lead' });
+        const el = render(data);
+        expect(rows(el)[3][1]).toBe('Eli Newman has no usual schedule.');
+        $$(el, '.kv-row')[3].click();
+        await flush();
+        expect($$(el, '.held li').map((li) => li.textContent)).toContain('Sam Spare, relief teacher');
+    });
+
+    test('IMPORT-32 the import shown in a step is told it is the first setup, so it drafts no messages', async () => {
+        const el = render(empty());
+        $(el, '[data-action="import"]').click();
+        await flush();
+        expect($(el, 'c-kvell-import').firstSetup).toBe(true);
+    });
+});

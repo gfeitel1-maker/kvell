@@ -109,9 +109,11 @@ export function channelFor(teacher, center) {
  *
  * before, after: the rules input around the change (each may carry `range`, the dates it holds).
  * today: the center's today; nothing before it is told.
+ * A change made while the center is being set up (the first import, `change.firstSetup`) tells
+ * nobody: teachers aren't told about a center being set up (IMPORT-32).
  */
 export function draftsFor({ before, after, change, today }) {
-    if (!before || !after || !today) return [];
+    if (!before || !after || !today || change?.firstSetup) return [];
     const holds = (data, date) => !data.range || (date >= data.range.from && date <= data.range.to);
     const pairs = new Map();
     for (const t of touchedBy(change, before, today)) {

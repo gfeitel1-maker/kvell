@@ -14,6 +14,8 @@ export const DEFAULT_WORDS = Object.freeze({
     lead: 'lead',
     assistant: 'assistant',
     float: 'float',
+    substitute: 'substitute',
+    substitutes: 'substitutes',
     usualSchedule: 'usual schedule',
     break: 'break',
     planning: 'planning time',
