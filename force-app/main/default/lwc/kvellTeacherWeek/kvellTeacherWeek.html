@@ -17,7 +17,7 @@
                     <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
                 </span>
             </div>
-            <!-- What they are and the everyday actions; Make inactive, heavy and rare, set apart at the far right. -->
+            <!-- What they are in one muted line, as a room's week has, then the everyday actions; Make inactive, rare, a quiet text action set apart at the far right (U13). -->
             <div class="who-bar">
                 <div class="who">
                     <span class="kv-label facts">{view.facts}</span>
@@ -26,7 +26,7 @@
                 <span class="actions" role="group" aria-label={view.actionsLabel}>
                     <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
-                    <button lwc:if={view.canDeactivate} class="kv-button kv-button_secondary kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
+                    <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
             </div>
             <div lwc:if={asking} class="confirm kv-card kv-surface" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
@@ -92,6 +92,9 @@
                                         </button>
                                     </li>
                                 </template>
+                                <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} aria-hidden="true">
+                                    <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                </li>
                                 <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
                                     <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                     <span class="sr">{seg.said}</span>

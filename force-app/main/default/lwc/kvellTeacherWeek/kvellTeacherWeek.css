@@ -108,8 +108,9 @@
  */
 
 /*
- * A day's heading opens that day on the grid, with the shared hover (kv-target), as on a room's week.
- * Today is named in words and marked aria-current, not shaded as chosen (D73).
+ * A day's heading is a link to that day on the grid, as on a room's week (U13): the shared kv-link
+ * look (blue words, underlined when pointed at), with › when pointed at. Today is named in words and
+ * marked aria-current, not shaded as chosen (D73).
  */
 .day-head {
     display: flex;
@@ -119,17 +120,18 @@
     gap: var(--kv-space-1);
     min-width: 0;
     padding: var(--kv-space-2);
-    background: none;
-    border: 0;
+    border-radius: 0;
     border-left: 1px solid var(--kv-line-faint);
-    font: inherit;
     font-size: var(--kv-text-sm);
-    text-align: left;
-    color: var(--kv-ink);
 }
 
 .day-name {
     font-weight: 600;
+}
+
+.day-head:hover::after {
+    content: '\203A';
+    content: '\203A' / '';
 }
 
 /* A day's stretches are a list; the list itself takes no room. */
@@ -146,6 +148,16 @@
 /* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
 .seg.seg_onShift {
     border: 1px solid var(--kv-line);
+}
+
+/* Break and planning time: white with a line and their label in muted words, no fill (U13). */
+.seg.seg_away {
+    border: 1px solid var(--kv-line);
+}
+
+.seg.seg_away .seg-label {
+    font-weight: 400;
+    color: var(--kv-muted);
 }
 
 /* Double-booked: counted in no room, so the plain mark with a full outline all round (never one edge, D73). */

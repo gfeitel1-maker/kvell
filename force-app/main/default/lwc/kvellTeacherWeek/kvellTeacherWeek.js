@@ -7,6 +7,7 @@ import { weekLabel } from 'c/kvellDates';
 const ROLES = ['lead', 'assistant', 'float'];
 let tokens = 0; // each Make inactive's or cover removal's own token, so only the answer to it settles it
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
+const CLOSED_LABEL_PX = 24; // closed time at least this tall says Closed, as on the grid
 const DEFAULT_HOURS = ['07:00', '18:00'];
 
 /**
@@ -251,9 +252,10 @@ function placeOf(seg, words, roomsById) {
                 ? { kind: 'cover', label: `${Word('covering', words)} ${room(seg.roomId)}`, said: `${word('covering', words)} ${room(seg.roomId)}`, mark: 'kv-mark-cover' }
                 : { kind: 'room', label: room(seg.roomId), said: `in ${room(seg.roomId)}`, mark: 'kv-mark-ok' };
         case 'break':
-            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-away' };
+            // White with a line and its label (U13): grey means closed time on every week and the grid.
+            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-empty seg_away' };
         case 'planning':
-            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-away' };
+            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-empty seg_away' };
         case 'onShift':
             return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-empty' };
         case 'absent':
@@ -345,7 +347,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
             name: format(day.date, { weekday: 'short', month: 'short', day: 'numeric' }),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
-            headClass: 'day-head kv-focus kv-target',
+            // A link to that day on the grid, as on a room's week (U13).
+            headClass: 'day-head kv-link kv-focus',
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
             headHint: `, ${fullDate}: open this day on the grid`,
             listLabel: fullDate,
@@ -361,6 +364,13 @@ export function buildWeek({ data, today, teacherId, offset }) {
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
         else if (day.state === 'unworkable') whole('unworkable', "Can't be worked out: check the center's opening hours in Setup.");
         else {
+            // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
+            const open = Math.max(toMinutes(day.hours.open), range.start);
+            const close = Math.min(toMinutes(day.hours.close), range.end);
+            // Labelled "Closed" where there is room for the word, as the grid labels it (U3).
+            const band = (key, from, to) => ({ key: `${day.date}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : '' });
+            if (open > range.start) column.segments.push(band('before', range.start, open));
+            if (close < range.end) column.segments.push(band('after', close, range.end));
             for (const s of day.segments) {
                 const from = Math.max(toMinutes(s.start), range.start);
                 const to = Math.min(toMinutes(s.end), range.end);
@@ -381,7 +391,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
                     removeHint: cover ? ` Remove this ${word('cover', words)}.` : undefined
                 });
             }
-            if (!column.segments.length && !column.problems.length) column.note = 'Not scheduled';
+            if (!column.segments.some((s) => !s.hidden) && !column.problems.length) column.note = 'Not scheduled';
         }
         return column;
     });

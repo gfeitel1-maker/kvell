@@ -95,6 +95,10 @@ describe('SHOW-3 what a room needs, and SHOW-29 which rooms are in view', () => 
         expect(needsText(planned([need(null, '07:00', '18:00')]))).toBe('Needs ?');
         expect(needsText(planned([need(0, '07:00', '18:00')]), { teachers: 'staff' })).toBe('Needs no staff');
         expect(needsText(planned([], null))).toBe('Closed today');
+        // Shown on one line of a room's head (U10); said in full to a screen reader.
+        expect(needsText(napping, undefined, nap, true)).toBe('Needs 2 · nap 1');
+        expect(needsText(napping, { nap: 'rest' }, nap, true)).toBe('Needs 2 · rest 1');
+        expect(needsText(planned([need(2, '07:00', '18:00')]), undefined, nap, true)).toBe('Needs 2');
     });
 
     test('the rooms wholly in view as the grid scrolls sideways; nothing said when all fit or the width is unknown', () => {

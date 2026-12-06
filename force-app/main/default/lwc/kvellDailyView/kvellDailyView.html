@@ -16,8 +16,10 @@
                             <div class="gutter"></div>
                             <template for:each={layout.columns} for:item="column">
                                 <div key={column.id} class={column.headClass} style={column.columnStyle} data-room-id={column.id} tabindex="-1">
-                                    <span class="room-name">{column.name}</span>
-                                    <span class="room-needs kv-label">{column.needs}</span>
+                                    <!-- The room's name goes to its week (U14): a link, as the week's days link back here. -->
+                                    <button class="room-name kv-link kv-link_forward kv-focus" data-room-id={column.id} aria-label={column.weekLabel} onclick={openRoom}>{column.name}</button>
+                                    <span class="room-needs kv-label" aria-hidden="true">{column.needsShown}</span>
+                                    <span class="sr">{column.needs}</span>
                                     <span class="kv-strip" role="img" aria-label={column.stripLabel} title={column.stripLabel}>
                                         <template for:each={column.strip} for:item="part">
                                             <span key={part.key} class={part.className} style={part.style}></span>
@@ -38,7 +40,8 @@
                                 </template>
                                 <span lwc:if={layout.nowLine} class="now-time" style={layout.nowLine.style}>{layout.nowLine.label}</span>
                             </div>
-                            <!-- The rooms up to the chosen one, its details, then the rest: the details come next by keyboard. -->
+                            <!-- The rooms up to the chosen one, the chosen room's list with its details right after the chosen
+                                 stretch (one list, so they come next by keyboard and screen reader, U20), then the rest. -->
                             <template for:each={layout.lead} for:item="column">
                                 <ul key={column.id} class={column.columnClass} style={column.columnStyle} role="list" data-room-id={column.id} aria-label={column.listLabel}>
                                     <template for:each={column.segments} for:item="seg">
@@ -56,10 +59,12 @@
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
-                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true"></li>
+                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                            <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        </li>
                                         <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>
@@ -67,9 +72,65 @@
                                     </template>
                                 </ul>
                             </template>
-                            <div lwc:if={layout.expand} class="expand" style={layout.expand.style}>
-                                <slot name="expand"></slot>
-                            </div>
+                            <template lwc:if={layout.chosen}>
+                                <ul class={layout.chosen.columnClass} style={layout.chosen.columnStyle} role="list" data-room-id={layout.chosen.id} aria-label={layout.chosen.listLabel}>
+                                    <template for:each={layout.chosen.before} for:item="seg">
+                                        <li lwc:if={seg.button} key={seg.key}>
+                                            <button
+                                                class={seg.className}
+                                                style={seg.style}
+                                                aria-label={seg.ariaLabel}
+                                                aria-expanded={seg.expanded}
+                                                title={seg.title}
+                                                data-room-id={layout.chosen.id}
+                                                data-start={seg.start}
+                                                data-end={seg.end}
+                                                data-assign={seg.assign}
+                                                data-expanded={seg.expanded}
+                                                onclick={handleStretch}
+                                            >
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                            </button>
+                                        </li>
+                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                            <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        </li>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.ariaLabel}</span>
+                                        </li>
+                                    </template>
+                                    <li class="expand" style={layout.expand.style}>
+                                        <slot name="expand"></slot>
+                                    </li>
+                                    <template for:each={layout.chosen.after} for:item="seg">
+                                        <li lwc:if={seg.button} key={seg.key}>
+                                            <button
+                                                class={seg.className}
+                                                style={seg.style}
+                                                aria-label={seg.ariaLabel}
+                                                aria-expanded={seg.expanded}
+                                                title={seg.title}
+                                                data-room-id={layout.chosen.id}
+                                                data-start={seg.start}
+                                                data-end={seg.end}
+                                                data-assign={seg.assign}
+                                                data-expanded={seg.expanded}
+                                                onclick={handleStretch}
+                                            >
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                            </button>
+                                        </li>
+                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                            <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        </li>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.ariaLabel}</span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </template>
                             <template for:each={layout.rest} for:item="column">
                                 <ul key={column.id} class={column.columnClass} style={column.columnStyle} role="list" data-room-id={column.id} aria-label={column.listLabel}>
                                     <template for:each={column.segments} for:item="seg">
@@ -87,10 +148,12 @@
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
-                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true"></li>
+                                        <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                            <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        </li>
                                         <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>

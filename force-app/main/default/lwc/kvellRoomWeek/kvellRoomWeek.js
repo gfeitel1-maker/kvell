@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
-import { nameOf, ageGroupsOf, childText, napText, AgeGroupsWord } from 'c/kvellRoomFacts';
+import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
@@ -17,8 +17,8 @@ const utc = (date) => new Date(`${date}T00:00:00Z`);
  * grid's look (D80, D81). Each day is the room's coverage column exactly as the
  * day grid draws it (D67, D70), worked out by the rules (planDay); closed days say so. Unlike the
  * day grid, each stretch also says who is in the room (covers marked) and who from the room is
- * absent, never why (spec 5.2, D25, D67). The header gives the room's age groups and ratios, child
- * count and nap window. Choosing an under (or no-lead) stretch opens that day with Assign cover;
+ * absent, never why (spec 5.2, D25, D67). Under the week bar, one muted line gives the room's age
+ * groups and ratios, child count and nap window (U13). Choosing an under (or no-lead) stretch opens that day with Assign cover;
  * Kvell never suggests who (D23): it names only who is in the room or absent from it. For a screen
  * reader each day is a list named by its date, without the stretches before opening and after
  * closing. Previous and next week are links; "This week" is shown chosen while it shows.
@@ -118,14 +118,9 @@ function layOut({ data, today, roomId, weeks }) {
     const dates = openWeekdays(data.center).map((weekday) => addDays(monday, weekday - 1));
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     const ageGroups = ageGroupsOf(room, data.ageGroups, words, data.rooms).map((text, i) => ({ key: `g${i}`, text }));
-    const header = {
-        ageGroups,
-        children: childText(room.childCount),
-        nap: napText(room, words),
-        // The center's own plural when the room has more than one (ROOMS-12).
-        ageGroupsLabel: ageGroups.length > 1 ? AgeGroupsWord(words) : Word('ageGroup', words),
-        napLabel: `${Word('nap', words)} window`
-    };
+    // One muted line, as a teacher's week gives its facts (U13): age groups with their ratios, then
+    // the child count and the nap window, each said once ("Infants, 1 to 4 · 8 children · Nap 12:00 PM to 2:00 PM").
+    const header = { line: [ageGroups.map((g) => g.text).join('; '), childText(room.childCount), napText(room, words)].join(' · ') };
     // Named by the whole week, Monday to Sunday, as one teacher's week names it.
     const base = { ready: true, backLabel, header, monday, weekLabel: weekLabel(monday, addDays(monday, 6)) };
     if (room.active === false) {

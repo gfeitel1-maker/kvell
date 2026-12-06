@@ -29,9 +29,17 @@
     font-size: var(--kv-text-sm);
 }
 
+/* The room's name is a link to its week (U14); what it needs stays on one line (U10). */
 .room-name {
-    font-weight: 600;
-    overflow-wrap: break-word;
+    align-self: flex-start;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.room-needs {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .room-head .kv-strip {
@@ -58,12 +66,17 @@
     background: var(--kv-grey);
 }
 
+.column.column_wide {
+    /* Above the now line, so it never runs across the open details. */
+    z-index: 3;
+}
+
 .column_wide .seg {
     right: auto;
     width: calc(var(--kv-col) - 2 * var(--kv-space-1));
 }
 
-/* The chosen stretch's details, beside it in the widened column, growing from it. */
+/* The chosen stretch's details, beside it in the widened column, growing from it; placed from the column's left. */
 .expand {
     position: absolute;
     z-index: 4;

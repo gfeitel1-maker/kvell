@@ -1,55 +1,76 @@
 <template>
-    <section class="panel kv-card kv-surface" role="region" aria-label={heading} onkeydown={handleKeydown}>
-        <header class="panel-head">
-            <h2 class="kv-title">{heading}</h2>
-            <button class="kv-button kv-button_secondary kv-focus" data-close onclick={handleClose}>{closeLabel}</button>
+    <section class={panelClass} role="region" aria-label={heading} onkeydown={handleKeydown}>
+        <!-- The approved Option B head (D80, U2): the room at panel-title size, what this is and when in a muted line, a small Collapse. -->
+        <header class="panel-head kv-panel-head">
+            <div class="kv-panel-heading">
+                <h2 class="kv-panel-title">{roomTitle}</h2>
+                <p class="kv-panel-kind">{kindLine}</p>
+            </div>
+            <button class="collapse kv-button kv-button_secondary kv-button_small kv-focus" data-close onclick={handleClose}>
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 4.5L6 8l-3.5 3.5M13.5 4.5L10 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>{closeLabel}
+            </button>
         </header>
-        <template lwc:if={hasCovers}>
-            <h3 lwc:if={isAssign} class="section-head kv-label">{coversHeading}</h3>
-            <ul class="options">
-                <template for:each={coverRows} for:item="row">
-                    <li key={row.id} class="option" data-cover-id={row.id}>
-                        <div class="option-text">
-                            <span class="option-name">{row.name}</span>
-                            <ul class="facts kv-muted">
-                                <li>{row.times}</li>
-                            </ul>
-                        </div>
-                        <div class="option-actions">
-                            <template lwc:if={row.confirming}>
-                                <span class="kv-label">{removeQuestion}</span>
-                                <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
-                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
-                            </template>
-                            <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
-                        </div>
-                    </li>
-                </template>
-            </ul>
-        </template>
-        <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
-        <template lwc:if={isAssign}>
-            <h3 lwc:if={hasCovers} class="section-head kv-label">{chooseHeading}</h3>
-            <ul class="options">
-                <template for:each={rows} for:item="row">
-                    <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
-                        <div class="option-text">
-                            <span class="option-name">{row.name}</span>
-                            <ul class="facts kv-muted" id={row.factsId}>
-                                <template for:each={row.facts} for:item="fact">
-                                    <li key={fact.key}>{fact.text}</li>
+        <div class="body" onscroll={measure}>
+            <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>
+            <template lwc:if={hasCovers}>
+                <h3 lwc:if={isAssign} class="section-head kv-label">{coversHeading}</h3>
+                <ul class="options">
+                    <template for:each={coverRows} for:item="row">
+                        <li key={row.id} class="option" data-cover-id={row.id}>
+                            <div class="option-text">
+                                <span class="option-name">{row.name}</span>
+                                <ul class="facts kv-muted">
+                                    <li>{row.times}</li>
+                                </ul>
+                            </div>
+                            <div class="option-actions">
+                                <template lwc:if={row.confirming}>
+                                    <span class="kv-label">{removeQuestion}</span>
+                                    <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
                                 </template>
-                            </ul>
-                            <ul lwc:if={row.hasEffects} class="effects" id={row.effectsId}>
-                                <template for:each={row.effects} for:item="effect">
-                                    <li key={effect.key} class="kv-warning">{effect.text}</li>
-                                </template>
-                            </ul>
-                        </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} aria-describedby={row.describedBy} data-teacher-id={row.teacherId} onclick={handleChoose}>Assign</button>
-                    </li>
+                                <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
+            <template lwc:if={isAssign}>
+                <template lwc:if={hasOptions}>
+                    <h3 lwc:if={hasCovers} class="section-head kv-label">{chooseHeading}</h3>
+                    <!-- Type part of a name to narrow the list, which stays alphabetical (U2, D23). -->
+                    <label class="find kv-field">
+                        <span>{findLabel}</span>
+                        <input class="kv-input" type="search" autocomplete="off" data-find value={search} oninput={handleFind} />
+                    </label>
+                    <p class="kv-label shown" role="status">{shownText}</p>
                 </template>
-            </ul>
-        </template>
+                <ul class="options">
+                    <template for:each={rows} for:item="row">
+                        <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
+                            <div class="option-text">
+                                <span class="option-name">{row.name}</span>
+                                <ul class="facts kv-muted" id={row.factsId}>
+                                    <template for:each={row.facts} for:item="fact">
+                                        <li key={fact.key}>{fact.text}</li>
+                                    </template>
+                                </ul>
+                                <ul lwc:if={row.hasEffects} class="effects" id={row.effectsId}>
+                                    <template for:each={row.effects} for:item="effect">
+                                        <li key={effect.key} class="effect">
+                                            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+                                            <span>{effect.text}<span lwc:if={effect.when} class="when">{effect.when}</span></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} aria-describedby={row.describedBy} data-teacher-id={row.teacherId} onclick={handleChoose}>Assign</button>
+                        </li>
+                    </template>
+                </ul>
+                <p lwc:if={noMatches} class="kv-muted no-match">{noMatchText}</p>
+            </template>
+        </div>
     </section>
 </template>

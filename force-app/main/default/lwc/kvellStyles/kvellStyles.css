@@ -641,6 +641,29 @@ h3[tabindex='-1']:focus-visible {
 .kv-grid .seg.kv-mark-closed {
     border-radius: 0;
 }
+/*
+ * The count on a stretch under is a white pill with the drawn person icon (U3, D59, D62): pattern,
+ * icon and words together, and the stripes never run through the digits.
+ */
+.kv-grid .seg.kv-mark-under > .seg-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--kv-white);
+    line-height: 16px;
+}
+.kv-grid .seg-icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+/* Closed time tall enough is labelled in words, muted on the grey (U3). */
+.kv-grid .seg.kv-mark-closed > .seg-label {
+    font-weight: 600;
+    color: var(--kv-muted);
+}
 .kv-grid .seg.kv-mark-nolead {
     border: 2px dashed var(--kv-blue);
 }

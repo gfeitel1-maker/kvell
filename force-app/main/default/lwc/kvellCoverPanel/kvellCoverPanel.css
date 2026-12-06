@@ -1,26 +1,79 @@
 @import 'c/kvellStyles';
 
 /* Assign cover opens in place, beside the chosen stretch in its widened column (D79, D80): a
-   working surface in the shared rhythm (D68), with its own scroll, at most 560px tall, with at most one
-   primary action (D45), so each teacher's Choose is a small secondary button. What choosing a
-   teacher would do is the shared calm warning line (.kv-warning), never the hatched box kept for
-   under, so the list reads as names and buttons rather than stripes. */
+   working surface in the shared rhythm (D68), at most 560px tall, with at most one primary action
+   (D45), so each teacher's Assign is a small secondary button. Its head stays put (the shared
+   kv-panel-head on the card header band) and the list scrolls under it, with a fade at the bottom
+   while more lies below (U2). What choosing a teacher would do is a problem tag with the drawn
+   icon, never the hatched box kept for under, so the list reads as names and buttons. */
 .panel {
-    padding: var(--kv-space-4);
+    position: relative;
+    display: flex;
+    flex-direction: column;
     max-height: min(560px, calc(100vh - 160px));
     box-sizing: border-box;
-    /* Inside the widened column it shrinks to the room given, scrolling within. */
+    /* Inside the widened column it shrinks to the room given; the body scrolls within. */
     flex: 0 1 auto;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden;
 }
 
 .panel-head {
-    display: flex;
-    justify-content: space-between;
+    flex: none;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line);
+    background: var(--kv-grey);
+}
+
+.collapse {
+    display: inline-flex;
     align-items: center;
-    gap: var(--kv-space-3);
-    margin-bottom: var(--kv-space-3);
+    gap: var(--kv-space-1);
+    flex: none;
+}
+
+.icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+
+.body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+}
+
+/* More teachers lie below: a soft fade over the bottom edge of the list. */
+.panel_more::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--kv-space-5);
+    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
+    background: linear-gradient(to bottom, transparent, var(--kv-white));
+    pointer-events: none;
+}
+
+.summary {
+    margin: 0 0 var(--kv-space-3);
+    font-size: var(--kv-text-sm);
+}
+
+.find {
+    margin-bottom: var(--kv-space-1);
+}
+
+.shown {
+    margin: 0;
+}
+
+.no-match {
+    margin: var(--kv-space-3) 0 0;
+    font-size: var(--kv-text-sm);
 }
 
 .options,
@@ -37,17 +90,42 @@
     align-items: flex-start;
     gap: var(--kv-space-3);
     padding: var(--kv-space-2) 0;
-    border-top: 1px solid var(--kv-line);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
 .option-name {
     font-weight: 600;
+    font-size: var(--kv-text-sm);
 }
 
-.facts,
-.effects {
-    font-size: var(--kv-text-sm);
+.facts {
+    font-size: var(--kv-text-xs);
     margin-top: 2px;
+}
+
+.effects {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-1);
+    margin-top: var(--kv-space-1);
+}
+
+/* A problem tag: light blue fill, deep blue words, the drawn under icon (D59, D62). */
+.effect {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    padding: 0 var(--kv-space-2);
+    border-radius: 999px;
+    background: var(--kv-blue-50);
+    color: var(--kv-blue-deep);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+}
+
+/* A time range never wraps in the middle. */
+.when {
+    white-space: nowrap;
 }
 
 /* Who is already covering, above the teachers to choose from (ACT-18). */
@@ -61,9 +139,4 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--kv-space-2);
-}
-
-/* The warning symbol stands apart from its words (the shared ::before's trailing space collapses). */
-.effects .kv-warning::before {
-    margin-right: var(--kv-space-1);
 }

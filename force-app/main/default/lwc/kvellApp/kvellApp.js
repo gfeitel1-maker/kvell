@@ -52,6 +52,8 @@ export default class KvellApp extends LightningElement {
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     pendingCovers = new Map(); // covers sent (added or removed) and not yet answered, by token: { removing?, teacher, room, date, start, end }
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
+    coverNext = null; // after a cover saved: { roomId, message } (the room covered; whether a message to the teacher waits in To send), for the ways on (U12)
+    staffing = null; // Assign cover's stretch: { have, need }, for its summary line
     minute = 0; // the minute now, moved on only while today's grid shows, so the now line follows the clock
     clockTimer = null;
 
@@ -94,11 +96,48 @@ export default class KvellApp extends LightningElement {
             said = coverRemovedText({ ...pending, on }, value, words);
         } else if (value.ok) {
             said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
+            // The records held now are those after the save: a draft to that teacher for that day waits in To send.
+            const waiting = (this.state.data?.messages ?? []).some((m) => m.teacherId === pending.teacherId && m.date === pending.date && (m.status === 'draft' || m.status === 'failed'));
+            if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} is waiting in To send.`;
+            this.coverNext = { roomId: pending.roomId, message: waiting };
         } else {
             const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
             said = `${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on} wasn't saved: ${why}.`;
         }
+        if (pending.removing || !value.ok) this.coverNext = null;
         this.coverStatus = this.coverStatus ? `${this.coverStatus} ${said}` : said;
+    }
+
+    /** After a cover saved: the link to To send while a message to its teacher waits there (U12). */
+    get showToSend() {
+        return Boolean(this.coverStatus && this.coverNext?.message);
+    }
+
+    get toSendLabel() {
+        return 'Review in To send';
+    }
+
+    /** After a cover saved: the link that opens the next room under, while one is (U12). */
+    get showNextUnder() {
+        return Boolean(this.coverStatus && this.coverNext && this.plan?.rooms?.some((r) => r.under.length > 0));
+    }
+
+    get nextUnderLabel() {
+        return `Next ${word('room', this.words)} ${word('under', this.words)}`;
+    }
+
+    openToSend() {
+        this.show({ screen: 'tosend' });
+    }
+
+    /** The next stretch under after the room just covered opens in place, as if chosen on the grid. */
+    openNextUnder() {
+        this.template.querySelector('c-kvell-daily-view').openNextUnder(this.coverNext.roomId);
+    }
+
+    /** A room's name chosen on the grid: its week (U14). */
+    openRoom(event) {
+        this.show({ screen: 'room', roomId: event.detail.roomId });
     }
 
     @api
@@ -385,7 +424,11 @@ export default class KvellApp extends LightningElement {
         else if (data !== before.data || date !== before.date || screen !== before.screen) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
         this.options = [];
         this.panelCovers = [];
+        this.staffing = null;
         if (!held || !request) return;
+        // Where Assign cover's stretch stands, for its summary line ("1 of 2 now.").
+        const at = this.plan.rooms.find((r) => r.roomId === request.roomId)?.staffing?.find((s) => s.start <= request.start && s.end > request.start);
+        if (at && Number.isInteger(at.need)) this.staffing = { have: at.have, need: at.need };
         this.panelCovers = this.dayCovers
             .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
             .map((c) => ({ id: c.id, name: this.teacherName(c.teacherId), start: c.start, end: c.end }))
@@ -473,6 +516,8 @@ export default class KvellApp extends LightningElement {
         const token = `cover-${++tokens}`;
         this.pendingCovers.set(token, {
             teacher: this.teacherName(cover.teacherId),
+            teacherId: cover.teacherId,
+            roomId,
             room: this.roomName(roomId),
             date: cover.date,
             start,

@@ -17,7 +17,12 @@
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
-                <p lwc:if={isDay} class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                <!-- What the grid says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
+                <div lwc:if={isDay} class="day-status-row">
+                    <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                    <button lwc:if={showToSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                    <button lwc:if={showNextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{nextUnderLabel}</button>
+                </div>
                 <div lwc:if={isDay} class="body">
                     <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
                     <c-kvell-daily-view
@@ -33,6 +38,7 @@
                         onassigncover={openCover}
                         onshowcovers={showCovers}
                         oncollapse={closeCover}
+                        onopenroom={openRoom}
                     >
                         <c-kvell-cover-panel
                             lwc:if={hasPanel}
@@ -41,6 +47,7 @@
                             request={request}
                             options={options}
                             covers={panelCovers}
+                            staffing={staffing}
                             rooms={rooms}
                             words={words}
                             onchoose={chooseCover}

@@ -23,6 +23,7 @@ const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
 const SHORT_PX = 22; // a stretch shorter than this sets its count tight
 const TINY_PX = 13; // a stretch shorter than this shows its count only when pointed at or focused
+const CLOSED_LABEL_PX = 24; // closed time at least this tall is labelled "Closed" (U3)
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -81,8 +82,9 @@ export function needsAttention(planned) {
  * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
  * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
  * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
- * Returns { needs, segments, strip }, ready for a template: strip is the room's whole day in a thin
- * line (D80), from dayStrip.
+ * Returns { needs, needsShown, segments, strip }, ready for a template: needs is said to a screen
+ * reader, needsShown fits one line of a room's head (needsText), and strip is the room's whole day
+ * in a thin line (D80), from dayStrip.
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     const w = (k) => word(k, words);
@@ -109,7 +111,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             // Not open yet, closed: drawn, but left out of what a screen reader goes through.
             hidden: kinds.includes('closed'),
             assign: String(actionable),
-            label: count,
+            // Closed time tall enough to hold it says so on the grid as well as on hover (U3).
+            label: kinds.includes('closed') && (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : count,
             under: kinds.includes('under'),
             closed: kinds.includes('closed'),
             from,
@@ -122,7 +125,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     };
     if (!planned.hours) {
         add(range.start, range.end, ['closed'], 'closed today', false);
-        return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
+        return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
@@ -174,7 +177,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
-    return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
+    return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
 }
 
 /** " seg_short" or " seg_tiny" for a stretch too short for its count at the usual spacing. */
@@ -213,8 +216,9 @@ export function dayStrip(segments, range, words) {
  * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
  * "X to Y" is kept for ratios only. A room's child count holds all day, so its need changes only in
  * its nap window; should it change any other way, the most it needs is said ("Needs up to 3").
+ * `short`: the nap case as it fits one line of a room's head, "Needs 2 · nap 1" (U10).
  */
-export function needsText(planned, words, room) {
+export function needsText(planned, words, room, short = false) {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
     const needed = planned.required.filter((r) => r.need > 0);
@@ -224,7 +228,7 @@ export function needsText(planned, words, room) {
     const napping = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= room.napStart && r.start < room.napEnd;
     const day = [...new Set(needed.filter((r) => !napping(r)).map((r) => r.need))];
     const nap = [...new Set(needed.filter(napping).map((r) => r.need))];
-    if (day.length === 1 && nap.length === 1) return `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
+    if (day.length === 1 && nap.length === 1) return short ? `Needs ${day[0]} · ${word('nap', words)} ${nap[0]}` : `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
     return `Needs up to ${Math.max(...values)}`;
 }
 

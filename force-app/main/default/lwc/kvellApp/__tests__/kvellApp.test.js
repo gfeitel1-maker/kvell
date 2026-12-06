@@ -940,3 +940,77 @@ describe('SHOW-31 the now line on today', () => {
         document.body.removeChild(el);
     });
 });
+
+describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
+    const under = () => smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }, { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '15:00', end: '16:00' }] });
+    const choose = async (el, teacherId) => {
+        let token;
+        const take = (e) => (token = e.detail.change.token);
+        el.addEventListener('save', take);
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+        await flush();
+        el.removeEventListener('save', take);
+        return token;
+    };
+    const q = (el, s) => el.shadowRoot.querySelector(s);
+
+    test('a message waiting in To send is said, with a link there, and the next room under opens from the line', async () => {
+        const data = under();
+        const el = await renderDay(data);
+        const token = await choose(el, 't-cara');
+        // The reload after the save holds the cover and the draft it made (kvellMessages).
+        el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] };
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is waiting in To send.');
+        const toSend = q(el, '[data-action="to-send"]');
+        const next = q(el, '[data-action="next-under"]');
+        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Review in To send', true, 'Next room under']);
+        // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
+        next.click();
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel').request).toEqual({ roomId: 'r-tod', start: '15:00', end: '16:00' });
+        expect(q(el, '[data-action="next-under"]')).toBeNull();
+        toSend.click();
+        await flush();
+        expect(q(el, 'c-kvell-to-send')).not.toBeNull();
+    });
+
+    test('with no message waiting and no room under, neither link shows; a refusal or a removal offers none', async () => {
+        const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] });
+        const el = await renderDay(data);
+        const token = await choose(el, 't-cara');
+        el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.');
+        expect([q(el, '[data-action="to-send"]'), q(el, '[data-action="next-under"]')]).toEqual([null, null]);
+        const refusedEl = await renderDay(under());
+        const refused = await choose(refusedEl, 't-cara');
+        refusedEl.saved = { token: refused, ok: false, error: 'No.' };
+        await flush();
+        expect([q(refusedEl, '[data-action="to-send"]'), q(refusedEl, '[data-action="next-under"]')]).toEqual([null, null]);
+    });
+
+    test('SHOW-32 Assign cover is given where its stretch stands, for its summary line', async () => {
+        const el = await renderDay(under());
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel').staffing).toEqual({ have: 0, need: 1 });
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-gone', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel')?.staffing ?? null).toBeNull();
+    });
+
+    test('SHOW-3 a room\'s name on the grid opens its week (U14)', async () => {
+        const el = await renderDay(under());
+        view(el).dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-tod' } }));
+        await flush();
+        const week = q(el, 'c-kvell-room-week');
+        expect([week.roomId, q(el, '.title').textContent]).toEqual(['r-tod', 'Toddlers']);
+    });
+});
