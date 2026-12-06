@@ -105,10 +105,10 @@ describe('SHOW-1 one visual system', () => {
 
     test('shared rules live only in the shared file, so no screen loses one by missing its copy (D68)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
-        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid']) {
+        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid', '.kv-panel', '.kv-tabs', '.kv-tab']) {
             expect([rule, new RegExp(`\\n\\${rule} \\{`).test(shared)]).toEqual([rule, true]);
         }
-        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-button\[disabled\])[\s,{:]/;
+        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-panel|\.kv-tabs?|\.kv-button\[disabled\])[\s,{:]/;
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
             expect([path.basename(file), copies.test(css)]).toEqual([path.basename(file), false]);

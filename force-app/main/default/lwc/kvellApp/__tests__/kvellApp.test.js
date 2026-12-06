@@ -388,7 +388,7 @@ describe('Kvell app shell, home', () => {
             ['calendar', 'c-kvell-calendar', 'Calendar'],
             ['rooms', 'c-kvell-rooms', 'Rooms'],
             ['teachers', 'c-kvell-teachers', 'Teachers'],
-            ['leave', 'c-kvell-leave', 'Leave requests'],
+            ['leave', 'c-kvell-leave', 'Time off'],
             ['setup', 'c-kvell-setup', 'Setup']
         ];
         for (const [screen, tag, title] of screens) {
@@ -412,6 +412,63 @@ describe('Kvell app shell, home', () => {
         go(el, 'payroll');
         await flush();
         expect(el.shadowRoot.querySelector('.title').textContent).toBe('Teacher');
+    });
+
+    test('SHOW-30 leaving Setup, Rooms or Teachers with changes not saved says so and stays; that screen chosen again leaves without them', async () => {
+        const el = render();
+        const inner = (tag) => el.shadowRoot.querySelector(tag).shadowRoot;
+        const typeIn = async (tag, selector, value) => {
+            const input = inner(tag).querySelector(selector);
+            input.value = value;
+            input.dispatchEvent(new CustomEvent('input'));
+            input.dispatchEvent(new CustomEvent('change'));
+            await flush();
+        };
+        const note = () => el.shadowRoot.querySelector('.leave-status');
+        const cases = [
+            ['setup', 'c-kvell-setup', async () => typeIn('c-kvell-setup', '[data-field="name"]', 'Renamed Center')],
+            ['rooms', 'c-kvell-rooms', async () => {
+                inner('c-kvell-rooms').querySelector('[data-list="rooms"] button.kv-row[data-id="r-pre"]').click();
+                await flush();
+                await typeIn('c-kvell-rooms', '[data-field="name"]', 'Pre-K Two');
+            }],
+            ['teachers', 'c-kvell-teachers', async () => {
+                inner('c-kvell-teachers').querySelector('.kv-row[data-id="t-ana"]').click();
+                await flush();
+                await typeIn('c-kvell-teachers', '[data-field="name"]', 'Ana Renamed');
+            }]
+        ];
+        for (const [screen, tag, change] of cases) {
+            go(el, screen);
+            await flush();
+            // Nothing typed: the list of screens goes straight on.
+            go(el, 'calendar');
+            await flush();
+            expect([el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual(['Calendar', '']);
+            go(el, screen);
+            await flush();
+            await change();
+            go(el, 'leave');
+            await flush();
+            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent, note().getAttribute('role')])
+                .toEqual([true, "Some changes here aren't saved. Save them first, or choose Time off again to leave without them.", 'status']);
+            // Another screen chosen asks again, naming it; the same one chosen again leaves without the changes.
+            go(el, 'home');
+            await flush();
+            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent]).toEqual([true, "Some changes here aren't saved. Save them first, or choose Today again to leave without them."]);
+            go(el, 'home');
+            await flush();
+            expect([el.shadowRoot.querySelector(tag), el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
+        }
+        // Leaving from inside the screen (its own link already asked) is never asked again.
+        go(el, 'rooms');
+        await flush();
+        inner('c-kvell-rooms').querySelector('[data-list="rooms"] button.kv-row[data-id="r-pre"]').click();
+        await flush();
+        await typeIn('c-kvell-rooms', '[data-field="name"]', 'Pre-K Two');
+        el.shadowRoot.querySelector('c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: 'r-pre' } }));
+        await flush();
+        expect(el.shadowRoot.querySelector('.title').textContent).toBe('Pre-K');
     });
 
     test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
@@ -489,7 +546,7 @@ describe('Kvell app shell, home', () => {
         expect(view(el).plan.date).toBe(TUESDAY);
     });
 
-    test('LEAVE-22 SHOW-22 the leave screen\'s ask for other dates is passed on as asked; the grid keeps its day, and today\'s records are asked for again', async () => {
+    test('LEAVE-22 SHOW-22 the Time off screen\'s ask for other dates is passed on as asked; the grid keeps its day, and today\'s records are asked for again', async () => {
         const el = render({ ...smallCenter(), range: TODAYS });
         const asked = holder(el);
         go(el, 'day');
@@ -567,7 +624,7 @@ describe('Kvell app shell, home', () => {
         expect(none).not.toHaveBeenCalled();
     });
 
-    test('SHOW-17 SHOW-21 a request on the home opens on the leave screen chosen; the Leave count is the home\'s and the New list\'s', async () => {
+    test('SHOW-17 SHOW-21 a request on the home opens on the Time off screen chosen; the Time off count is the home\'s and the New list\'s', async () => {
         const requests = [
             { id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY, text: 'Out Tuesday' },
             { id: 'q2', status: '', from: 'pat@example.org', text: 'Out' },
@@ -585,7 +642,7 @@ describe('Kvell app shell, home', () => {
         home().shadowRoot.querySelector('[data-action="request"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
-        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Leave requests', 'q1']);
+        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Time off', 'q1']);
         const rows = [...leave.shadowRoot.querySelectorAll('button.kv-row[data-id]')];
         expect(rows.map((r) => [r.dataset.id, r.getAttribute('aria-pressed')])).toEqual([['q2', 'false'], ['q1', 'true']]);
         expect(rows).toHaveLength(Number(navItem('leave').badge));
@@ -597,13 +654,17 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
-    test('SHOW-21 setup needs are counted on Rooms and Teachers, where they are fixed, as many as the home lists', async () => {
+    test('SHOW-21 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs', async () => {
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const listed = home.querySelectorAll('[data-group] button.kv-row').length;
+        // Coverage counts rooms (D83): a room under at several times is one, as the home's count says.
+        const stretches = home.querySelectorAll('[data-group="coverage"] button.kv-row').length;
+        const rooms = Number(home.querySelector('[data-group="coverage"] .count').textContent.replace(/\D/g, ''));
+        expect(rooms).toBeLessThan(stretches);
+        const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['home', String(listed), `, ${listed} to look at`],
             ['rooms', '1', ', 1 to fix'],
@@ -738,7 +799,7 @@ describe('Kvell app shell, home', () => {
         expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*display: flex;\s*flex-wrap: wrap;/);
     });
 
-    test('LEAVE-11 the answer to a change sent with a token reaches the leave screen', async () => {
+    test('LEAVE-11 the answer to a change sent with a token reaches the Time off screen', async () => {
         const el = render();
         go(el, 'leave');
         await flush();

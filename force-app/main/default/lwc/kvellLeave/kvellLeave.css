@@ -16,43 +16,7 @@
     gap: var(--kv-space-2);
 }
 
-/* The tabs: one quiet strip with the two sections in it, larger than a filter and without a
-   filter's outline, so they read as switching the whole view (U5). The chosen one is shaded with
-   a full outline, never underlined on one edge (D73). */
-.tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-self: start;
-    gap: var(--kv-space-1);
-    padding: var(--kv-space-1);
-    background: var(--kv-white);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius);
-}
-
-.tab {
-    display: inline-flex;
-    align-items: center;
-    font: inherit;
-    font-size: var(--kv-text-md);
-    font-weight: 600;
-    padding: var(--kv-space-2) var(--kv-space-4);
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    background: transparent;
-    color: var(--kv-muted);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), color var(--kv-motion);
-}
-
-.tab:hover {
-    color: var(--kv-ink);
-}
-
-.tab.kv-selected {
-    color: var(--kv-blue);
-}
-
+/* The two tabs are the shared segmented control (.kv-tabs, .kv-tab in kvellStyles); only their count is drawn here. */
 .count {
     margin-left: var(--kv-space-2);
     padding: 0 var(--kv-space-2);
@@ -216,11 +180,6 @@
 /* A date echoed as Kvell writes it ("Mon, Dec 7") under its box, taking no room when there is none (U16). */
 .echo:empty {
     display: none;
-}
-
-/* "These are right" is a regular button at its content's width, never stretched (U22). */
-.confirm {
-    justify-self: start;
 }
 
 /* Remove in a row: quieter than Change, set apart from it (U22); it still asks first (LEAVE-17). */

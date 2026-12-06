@@ -91,11 +91,11 @@ function covers(held, wanted) {
 }
 
 /**
- * Leave requests and absences (D65, D66, D25, D37). Two sections, each a list on the left with its
+ * Time off (D84): time-off requests and absences (D65, D66, D25, D37). Two sections, each a list on the left with its
  * details or form beside it (D68, D72):
  * - Requests: time-off requests to process, filtered by kind and status. The chosen one shows its
  *   message (only here, like a reason, D25) and the teacher, dates and times read from it, marked
- *   as not checked until the admin changes or confirms them (D66). Accept records one absence per
+ *   as not checked until a change to them or Accept is saved (D66, D85). Accept records one absence per
  *   open day; Set aside puts it away. Add request reads pasted text or a .txt or .eml file.
  * - Absences: those in the records held, newest first, with their reason (the only place reasons
  *   appear, D25); a form records one without a preview (D37); one can be removed.
@@ -334,7 +334,8 @@ export default class KvellLeave extends LightningElement {
 
     tab(key) {
         const on = this.section === key;
-        return { selected: String(on), tabIndex: on ? '0' : '-1', className: `tab kv-focus${on ? ' kv-selected' : ''}` };
+        // The shared tabs show the chosen one by aria-selected (raised white), never kv-selected, the chosen-item look.
+        return { selected: String(on), tabIndex: on ? '0' : '-1', className: 'kv-tab kv-focus' };
     }
 
     showSection(event) {
@@ -431,9 +432,9 @@ export default class KvellLeave extends LightningElement {
         return `Forwarding emails to Kvell and the ${word('teacher', this.words)} form are not built yet. For now, paste the email or choose its file.`;
     }
 
-    /** The screen's name, in the center's word for absence, as its switch says it. */
+    /** The screen's name (Time off, D84) and its two tabs, in the center's word for absence. */
     get screenLabel() {
-        return `Leave requests and ${word('absence', this.words)} records`;
+        return `Time off: requests and ${word('absence', this.words)} records`;
     }
 
     whoOf(request) {
@@ -715,14 +716,8 @@ export default class KvellLeave extends LightningElement {
         this.plan = null; // what a change would do depends on what is here
     }
 
-    markChecked(id = this.chosenId) {
+    markChecked(id) {
         if (!this.checked.includes(id)) this.checked = [...this.checked, id];
-    }
-
-    confirmGuess() {
-        this.markChecked();
-        this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, checked: true } });
-        this.say('Marked as checked.');
     }
 
     /** The request as the draft has it, or the problems in words. */

@@ -43,6 +43,13 @@
     gap: var(--kv-space-1);
 }
 
+/* Said when a screen is chosen while changes here aren't saved (SHOW-30): in ink, since nothing else moved. */
+.leave-status {
+    padding: var(--kv-space-2) var(--kv-space-4) 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
 /* What the grid says about a cover once its save is answered. */
 .day-status {
     padding: var(--kv-space-2) var(--kv-space-4) 0;

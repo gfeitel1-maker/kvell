@@ -330,6 +330,12 @@ export default class KvellRooms extends LightningElement {
         return this.hasEditor ? this.editorTitle : 'Editor';
     }
 
+    /** Changes not saved in the open editor, as "Open its week" asks about them: the frame asks before leaving Rooms (SHOW-30). */
+    @api
+    hasUnsavedChanges() {
+        return this.hasChanges;
+    }
+
     /** Typed changes not saved yet: Cancel is offered only then (D68: one panel pattern). */
     get hasChanges() {
         return Boolean(this.draft) && !sameDraft(this.draft, this.baseline);

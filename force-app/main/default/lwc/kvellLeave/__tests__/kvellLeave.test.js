@@ -209,9 +209,11 @@ describe('LEAVE-7 the requests list', () => {
     test('Requests and Absence records are tabs with a look of their own, not the filters\' small button; arrows move between them', async () => {
         const el = render();
         const tabs = () => $$(el, '[role="tablist"][aria-label="Show"] [role="tab"]').map((b) => [b.dataset.section, b.getAttribute('aria-selected'), b.getAttribute('tabindex'), b.className]);
+        // The shared tabs (kv-tabs, kv-tab): the chosen one is shown by aria-selected, never kv-selected (D68).
+        expect($(el, '[role="tablist"]').className).toBe('kv-tabs');
         expect(tabs()).toEqual([
-            ['requests', 'true', '0', 'tab kv-focus kv-selected'],
-            ['absences', 'false', '-1', 'tab kv-focus']
+            ['requests', 'true', '0', 'kv-tab kv-focus'],
+            ['absences', 'false', '-1', 'kv-tab kv-focus']
         ]);
         // Each tab names the panel it shows, and the panel is named by its tab.
         const tab = $(el, '[role="tab"][data-section="requests"]');
@@ -222,10 +224,10 @@ describe('LEAVE-7 the requests list', () => {
         $(el, '[role="tab"][data-section="absences"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
         await flush();
         expect([tabs().map((t) => t[1]), el.shadowRoot.activeElement.dataset.section]).toEqual([['true', 'false'], 'requests']);
-        // Real buttons, so Enter and Space press them; the tabs' look is their own, the filters' the shared small button.
+        // Real buttons, so Enter and Space press them; the tabs' look is the shared one, with no copy here.
         expect($$(el, '[role="tab"]').every((b) => b.tagName === 'BUTTON')).toBe(true);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).toMatch(/\n\.tab \{/);
+        expect(css).not.toMatch(/\.tabs?\b/);
         expect(css).not.toMatch(/\.(switch|chip)\b/);
     });
 
@@ -319,18 +321,27 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(el, 'input[data-field="wholeDay"]').checked).toBe(false);
     });
 
-    test('the check is saved on the request: "These are right" and Save changes save it, and a checked request stays unmarked after a reload', async () => {
+    test('D85 Accept is the check: the mark stays until Accept (or Save changes) is answered yes, with no separate "These are right"; a checked request stays unmarked after a reload', async () => {
         const data = center();
         const el = render(data);
         const sent = saves(el);
-        await choose(el, 'rq-2');
-        await click(el, '[data-action="confirm"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-2', checked: true } }]);
+        await choose(el, 'rq-1');
+        expect([$(el, '[data-action="confirm"]'), el.shadowRoot.textContent.includes('These are right')]).toEqual([null, false]);
+        // Accept saves the check with the request; until its yes, and after a refusal, the mark stays.
+        await click(el, '[data-action="accept"]');
+        expect(sent()[0].changes.at(-1)).toMatchObject({ type: 'saveRecord', kind: 'request', record: { id: 'rq-1', status: 'accepted', checked: true } });
+        expect($(el, '[data-note="unchecked"]')).not.toBeNull();
+        await answer(el, sent()[0], false, 'No.');
+        expect($(el, '[data-note="unchecked"]')).not.toBeNull();
+        await click(el, '[data-action="accept"]');
+        await answer(el, sent()[1]);
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
+        const before = sent().length;
         await choose(el, 'rq-5');
         await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2026-12-11');
         await click(el, '[data-action="save-changes"]');
-        expect(sent()[1].record).toMatchObject({ id: 'rq-5', checked: true });
-        await answer(el, sent()[1]);
+        expect(sent()[before].record).toMatchObject({ id: 'rq-5', checked: true });
+        await answer(el, sent()[before]);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         // A fresh screen (a reload, another tab) reads the check from the record.
         const again = render({ ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, checked: true } : r)) });
@@ -340,7 +351,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(again, '[data-note="unchecked"]')).not.toBeNull();
     });
 
-    test('changing a field hides the mark until it saves; left unsaved, the mark comes back; saying they are right takes it away', async () => {
+    test('changing a field hides the mark until it saves; left unsaved, the mark comes back; saved, it stays away', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-1');
@@ -361,9 +372,6 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         await choose(el, 'rq-2');
         expect($(el, '[data-note="unchecked"]')).not.toBeNull();
-        await click(el, '[data-action="confirm"]');
-        expect($(el, '[data-note="unchecked"]')).toBeNull();
-        expect(text($(el, '.note'))).toBe('Marked as checked.');
         await choose(el, 'rq-1');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
     });
@@ -581,16 +589,15 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
-        // "These are right" just before Accept: its reload lands while the Accept is still saving.
-        await click(el, '[data-action="confirm"]');
         await click(el, '[data-action="accept"]');
-        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, checked: true } : r)) };
+        // Records reloaded for someone else's change land while the Accept is still saving.
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, checked: true } : r)) };
         await flush();
         expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
         expect($(el, '[data-action="accept"]').disabled).toBe(true);
         await click(el, '[data-action="accept"]');
         expect(sent().filter((c) => c.type === 'saveRecords')).toHaveLength(1);
-        await answer(el, sent()[1]);
+        await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
     });
 
@@ -688,7 +695,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
 });
 
 describe('LEAVE-5 days listed that are not in a row are left for the admin to check', () => {
-    test('only the first day is filled in, and the screen says so until the days are checked', async () => {
+    test('only the first day is filled in, and the screen says so until the days are checked: a change to them saved (D85)', async () => {
         const data = center();
         data.requests[0] = { ...data.requests[0], text: 'Out Dec 9 and 11', startDate: '2026-12-09', start: null, end: null };
         const el = render(data);
@@ -698,7 +705,10 @@ describe('LEAVE-5 days listed that are not in a row are left for the admin to ch
         await choose(el, 'rq-2');
         expect($(el, '[data-note="scattered"]')).toBeNull();
         await choose(el, 'rq-1');
-        await click(el, '[data-action="confirm"]');
+        const sent = saves(el);
+        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-09');
+        await click(el, '[data-action="save-changes"]');
+        await answer(el, sent()[0]);
         expect($(el, '[data-note="scattered"]')).toBeNull();
     });
 });
@@ -1444,14 +1454,14 @@ describe('LEAVE-19 the center\'s own words', () => {
     test('the teacher form, the note that it is not built and the screen\'s name use the center\'s words', async () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
-        expect($(el, 'section').getAttribute('aria-label')).toBe('Leave requests and time off records');
+        expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
         expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe('Forwarding emails to Kvell and the educator form are not built yet. For now, paste the email or choose its file.');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');
         expect(text(panel(el, 'request').querySelector('.panel-head + .kv-label'))).toBe('Educator form');
         const plain = render();
-        expect(plain.shadowRoot.querySelector('section').getAttribute('aria-label')).toBe('Leave requests and absence records');
+        expect(plain.shadowRoot.querySelector('section').getAttribute('aria-label')).toBe('Time off: requests and absence records');
     });
 });
 
@@ -1487,13 +1497,11 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect($$(el, '[role="tablist"]').map((g) => g.getAttribute('aria-label'))).toEqual(['Show']);
         expect($$(el, '[role="radiogroup"]').map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Kind', 'Status']);
         await choose(el, 'rq-1');
-        await click(el, '[data-action="confirm"]');
-        expect($(el, '.note').getAttribute('role')).toBe('status');
-        // The button pressed may be gone afterwards (accepted, removed): focus moves to what was done.
-        expect(el.shadowRoot.activeElement).toBe($(el, '.note'));
         // The message is a named region that can be reached and scrolled by keyboard.
         expect([$(el, '.message').getAttribute('tabindex'), $(el, '.message').getAttribute('role'), $(el, '.message').getAttribute('aria-label')]).toEqual(['0', 'region', 'The message']);
         await click(el, '[data-action="accept"]');
+        expect($(el, '.note').getAttribute('role')).toBe('status');
+        // The button pressed may be gone afterwards (accepted, removed): focus moves to what was done.
         expect(el.shadowRoot.activeElement).toBe($(el, '.note'));
         await showAbsences(el);
         // Remove asks in place of the button pressed, so focus moves to its answer; Keep brings it back.
@@ -1545,7 +1553,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
     });
 });
 
-describe('LEAVE-23 given a teacher, the leave screen opens on recording their absence', () => {
+describe('LEAVE-23 given a teacher, the Time off screen opens on recording their absence', () => {
     test('the absences open with that teacher chosen in Record absence and in the list, even with nothing recorded', async () => {
         const el = createElement('c-kvell-leave', { is: KvellLeave });
         el.data = center();

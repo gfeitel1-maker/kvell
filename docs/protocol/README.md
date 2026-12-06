@@ -14,7 +14,7 @@ it, and a check fails the build when one doesn't.
 | DATA | How Salesforce records become what the rules read | [records.md](records.md) |
 | ROOMS | The rooms screen and one room's week | [rooms.md](rooms.md) |
 | TEACH | The teachers screen and one teacher's week | [teachers.md](teachers.md) |
-| LEAVE | Leave requests and absences | [leave.md](leave.md) |
+| LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
 | COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
 

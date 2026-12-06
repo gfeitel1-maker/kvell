@@ -17,13 +17,15 @@ describe('list of screens', () => {
         document.body.appendChild(el);
         const buttons = [...el.shadowRoot.querySelectorAll('.nav-item')];
         expect(buttons.map((b) => [b.querySelector('.nav-label').textContent, b.className, b.getAttribute('aria-current')])).toEqual([
-            ['Today', 'nav-item kv-focus kv-selected', 'page'],
+            ['Today, 3 to look at', 'nav-item kv-focus kv-selected', 'page'],
             ['Grid', 'nav-item kv-focus', null],
             ['Rooms', 'nav-item kv-focus', null]
         ]);
         expect([buttons[0].querySelector('.badge').textContent, buttons[1].querySelector('.kv-label').textContent, buttons[2].children.length]).toEqual(['3', 'day by room', 1]);
-        // The count is for the eye; a screen reader hears what it means ("Today, 3 to look at").
-        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].querySelector('.sr').textContent]).toEqual(['true', ', 3 to look at']);
+        // The count is for the eye; a screen reader hears what it means ("Today, 3 to look at"), the
+        // words inside the label so no space comes before the comma (a flex row's items are read apart).
+        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].querySelector('.nav-label .sr').textContent]).toEqual(['true', ', 3 to look at']);
+        expect(buttons[0].querySelector('.nav-label').firstChild.textContent).toBe('Today');
         expect(el.shadowRoot.querySelector('nav').className).toBe('nav kv-card kv-surface');
         expect(el.shadowRoot.querySelectorAll('[role="separator"]')).toHaveLength(1);
         const handler = jest.fn();

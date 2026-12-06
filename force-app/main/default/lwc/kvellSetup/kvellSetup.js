@@ -289,6 +289,15 @@ export default class KvellSetup extends LightningElement {
         this.errors = {};
     }
 
+    /**
+     * Changes not saved in any section, or a special day open in its form (as the list of sections
+     * says them): the frame asks before leaving Setup (SHOW-30).
+     */
+    @api
+    hasUnsavedChanges() {
+        return Object.values(this.dirty).some(Boolean) || Boolean(this.special);
+    }
+
     /** The open section has changes not saved yet: said beside its Save, with Cancel to drop them (U12). */
     get sectionUnsaved() {
         return Boolean(this.dirty[this.section]);

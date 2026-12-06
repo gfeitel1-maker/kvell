@@ -272,6 +272,12 @@ export default class KvellTeachers extends LightningElement {
         this.focusNext = '[data-field="name"]';
     }
 
+    /** Changes typed in either form and not saved, as "Open their week" asks about them: the frame asks before leaving Teachers (SHOW-30). */
+    @api
+    hasUnsavedChanges() {
+        return Boolean(this.unsavedNote());
+    }
+
     /** Moving away drops typed changes that weren't saved; say so rather than lose them silently. */
     unsavedNote() {
         return [this.detailsNote(), this.blockNote()].filter(Boolean).join(' ');
