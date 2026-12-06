@@ -1,0 +1,117 @@
+@import 'c/kvellStyles';
+
+/* The whole public page: the grey canvas, since the form is the only thing on it (D20). */
+:host {
+    display: block;
+    min-height: 100vh;
+    background: var(--kv-grey);
+    font-variant-numeric: tabular-nums;
+}
+
+/* One card, centred, narrow enough to read on a computer and full width on a phone. */
+.page {
+    display: grid;
+    justify-items: center;
+    padding: var(--kv-space-5) var(--kv-space-4);
+}
+
+.sheet {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 36rem;
+    display: grid;
+    gap: var(--kv-space-5);
+    padding: var(--kv-space-5);
+}
+
+.intro {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+/* The page title, the size of the app's page title. */
+.title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.lead {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    line-height: 1.45;
+    color: var(--kv-muted);
+}
+
+.fields {
+    display: grid;
+    gap: var(--kv-space-4);
+}
+
+/* Two fields side by side, their boxes in line even when one has a hint under it. */
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+
+/* The three kinds: a group of radios, its legend set like a field's label. */
+.choices {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.choices > legend {
+    padding: 0;
+    margin-bottom: var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-5);
+}
+
+/* Radio and checkbox rows tall enough to tap (24px or more, WCAG 2.5.8). */
+.options .kv-check,
+.fields > .kv-check {
+    min-height: 24px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+/* The hidden field against bots (FORM-7): off the page, not display: none, which some bots skip. */
+.trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* On a phone the two dates and the two times stack (WCAG 1.4.10 reflow). */
+@media (max-width: 720px) {
+    .page {
+        padding: var(--kv-space-3);
+    }
+
+    .sheet {
+        padding: var(--kv-space-4);
+    }
+
+    .pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

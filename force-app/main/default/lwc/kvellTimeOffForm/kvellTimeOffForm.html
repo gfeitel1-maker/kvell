@@ -1,0 +1,98 @@
+<template>
+    <!-- One card on the grey canvas: a teacher fills it in from a link, on a phone or a computer (D65). -->
+    <main class="page kv-enter">
+        <section class="kv-card kv-surface sheet" aria-labelledby="form-title">
+            <div class="intro">
+                <h1 id="form-title" class="title kv-focus" tabindex="-1">{heading}</h1>
+                <p lwc:if={sent} class="lead">The office will look at it and contact you if they need anything.</p>
+                <p lwc:else class="lead">This goes to your center's office. They will look at it and contact you if they need anything.</p>
+            </div>
+            <template lwc:if={sent}>
+                <div class="actions">
+                    <button class="kv-button kv-button_secondary kv-focus" type="button" onclick={startAgain}>{againLabel}</button>
+                </div>
+            </template>
+            <template lwc:else>
+                <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
+                <form class="fields" novalidate onsubmit={submit}>
+                    <label class="kv-field">
+                        <span>Your email (required)</span>
+                        <input class="kv-input" type="email" autocomplete="email" maxlength="254" data-field="email" data-error-for="email"
+                            value={form.email} aria-required="true" aria-invalid={emailInvalid} aria-describedby="email-hint email-error" onchange={edit} />
+                        <span id="email-hint" class="kv-label">The one your center has for you</span>
+                        <span lwc:if={errors.email} id="email-error" data-error="email" class="kv-error">{errors.email}</span>
+                    </label>
+
+                    <fieldset class="choices" aria-describedby="kind-error" aria-invalid={kindInvalid}>
+                        <legend>What kind (required)</legend>
+                        <div class="options">
+                            <template for:each={kinds} for:item="k">
+                                <label key={k.key} class="kv-check">
+                                    <input type="radio" class="kv-focus" name="kind" value={k.key} checked={k.checked}
+                                        data-error-for={k.id} onchange={chooseKind} />
+                                    <span>{k.label}</span>
+                                </label>
+                            </template>
+                        </div>
+                        <span lwc:if={errors.kind} id="kind-error" data-error="kind" class="kv-error">{errors.kind}</span>
+                    </fieldset>
+
+                    <div class="pair">
+                        <label class="kv-field">
+                            <span>First day (required)</span>
+                            <input class="kv-input" type="date" data-field="firstDay" data-error-for="firstDay" value={form.firstDay}
+                                aria-required="true" aria-invalid={firstDayInvalid} aria-describedby="first-day-error" onchange={edit} />
+                            <span lwc:if={errors.firstDay} id="first-day-error" data-error="firstDay" class="kv-error">{errors.firstDay}</span>
+                        </label>
+                        <label class="kv-field">
+                            <span>Last day</span>
+                            <input class="kv-input" type="date" data-field="lastDay" data-error-for="lastDay" value={form.lastDay}
+                                aria-invalid={lastDayInvalid} aria-describedby="last-day-hint last-day-error" onchange={edit} />
+                            <span id="last-day-hint" class="kv-label">If more than one day</span>
+                            <span lwc:if={errors.lastDay} id="last-day-error" data-error="lastDay" class="kv-error">{errors.lastDay}</span>
+                        </label>
+                    </div>
+
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={form.wholeDay} onchange={edit} />
+                        <span>Whole day</span>
+                    </label>
+                    <template lwc:if={showTimes}>
+                        <div class="pair">
+                            <label class="kv-field">
+                                <span>From</span>
+                                <input class="kv-input" type="time" step="300" data-field="start" data-error-for="times" value={form.start}
+                                    aria-invalid={timesInvalid} aria-describedby="times-error" onchange={edit} />
+                            </label>
+                            <label class="kv-field">
+                                <span>To</span>
+                                <input class="kv-input" type="time" step="300" data-field="end" value={form.end}
+                                    aria-invalid={timesInvalid} aria-describedby="times-error" onchange={edit} />
+                            </label>
+                        </div>
+                        <span lwc:if={errors.times} id="times-error" data-error="times" class="kv-error">{errors.times}</span>
+                    </template>
+
+                    <label class="kv-field">
+                        <span>Note for the office</span>
+                        <textarea class="kv-textarea" maxlength="1000" data-field="note" data-error-for="note" aria-invalid={noteInvalid}
+                            aria-describedby="note-hint note-error" onchange={edit}>{form.note}</textarea>
+                        <span id="note-hint" class="kv-label">Optional. {noteCount}</span>
+                        <span lwc:if={errors.note} id="note-error" data-error="note" class="kv-error">{errors.note}</span>
+                    </label>
+
+                    <!-- Against bots (FORM-7): out of sight, out of the Tab order and hidden from screen readers. A person never fills it. -->
+                    <div class="trap" aria-hidden="true">
+                        <label>Leave this empty <input type="text" name="kvell-extra" tabindex="-1" autocomplete="off" data-field="extra" value={form.extra} onchange={edit} /></label>
+                    </div>
+
+                    <div class="actions">
+                        <button class="kv-button kv-focus" type="submit" aria-disabled={sending}>Send request</button>
+                    </div>
+                    <p lwc:if={problem} class="kv-warning" role="alert">{problem}</p>
+                </form>
+            </template>
+            <p class="kv-status kv-label" role="status">{status}</p>
+        </section>
+    </main>
+</template>

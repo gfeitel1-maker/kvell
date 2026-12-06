@@ -17,6 +17,7 @@ it, and a check fails the build when one doesn't.
 | LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
+| FORM | The teacher's public time-off form: what it asks, what it saves, and how it is kept safe | [form.md](form.md) |
 | COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).

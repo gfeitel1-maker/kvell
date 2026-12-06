@@ -1,0 +1,264 @@
+/**
+ * Tests for the teacher's time-off form (KvellTimeOffForm). Every record and address here is
+ * invented. The comment above each test names the protocol statements it proves
+ * (docs/protocol/form.md, docs/protocol/access.md).
+ *
+ * A site's guest user can't be made in a test, so the "guest" here is a user on the Minimum Access
+ * profile holding only a permission set built from the same grants as the shipped Kvell Time Off
+ * Form set (scripts/metadata.test.js checks the two lists match). What a test user can't show is
+ * guest sharing: guests see no Kvell record because requests are private to outsiders and a guest's
+ * records belong to the site's default owner (docs/SECURITY.md).
+ */
+@IsTest
+private class KvellTimeOffFormTest {
+    // The fields the guest may fill, the same list as Kvell_Time_Off_Form.permissionset-meta.xml.
+    private static final List<String> FORM_FIELDS = new List<String>{
+        'From__c', 'Kind__c', 'Start_Date__c', 'End_Date__c', 'Start_Time__c', 'End_Time__c', 'Text__c'
+    };
+    private static final Integer HUMAN_MS = 9000;
+
+    /** A user with only the form's grants: read and create on requests, those fields, nothing else. */
+    private static User guest() {
+        User u = minimumUser();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + Crypto.getRandomInteger().toString().replace('-', 'n'), Label = 'Kvell form test');
+            insert form;
+            insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Request__c', PermissionsRead = true, PermissionsCreate = true);
+            List<FieldPermissions> fields = new List<FieldPermissions>();
+            for (String f : FORM_FIELDS) {
+                fields.add(new FieldPermissions(ParentId = form.Id, SobjectType = 'Kvell_Request__c', Field = 'Kvell_Request__c.' + f,
+                    PermissionsRead = true, PermissionsEdit = true));
+            }
+            insert fields;
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = form.Id);
+        }
+        return u;
+    }
+
+    /** A user with no Kvell access at all: the form not turned on. */
+    private static User minimumUser() {
+        List<Profile> profiles = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce' LIMIT 1];
+        if (profiles.isEmpty()) profiles = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            Alias = 'kvform', Email = 'kvell.form@example.invalid', EmailEncodingKey = 'UTF-8',
+            LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
+            ProfileId = profiles[0].Id, TimeZoneSidKey = 'America/New_York',
+            Username = 'kvell.form.' + Crypto.getRandomInteger() + '@example.invalid'
+        );
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert u;
+        }
+        return u;
+    }
+
+    private static String day(Integer fromToday) {
+        return String.valueOf(Date.today().addDays(fromToday));
+    }
+
+    /** A whole-day sick request in a week's time from this address, sent at a person's pace. */
+    private static KvellTimeOffForm.Answer sendAs(User u, String email) {
+        return sendAs(u, email, 'sick', day(7), '', true, null, null, 'Doctor visit', '', HUMAN_MS);
+    }
+
+    private static KvellTimeOffForm.Answer sendAs(User u, String email, String kind, String firstDay, String lastDay, Boolean wholeDay,
+            String startTime, String endTime, String note, String extra, Integer elapsedMs) {
+        KvellTimeOffForm.Answer answer;
+        System.runAs(u) {
+            answer = KvellTimeOffForm.send(email, kind, firstDay, lastDay, wholeDay, startTime, endTime, note, extra, elapsedMs);
+        }
+        return answer;
+    }
+
+    private static List<Kvell_Request__c> saved() {
+        return [
+            SELECT Source__c, Status__c, From__c, Kind__c, Teacher__c, Start_Date__c, End_Date__c, Start_Time__c, End_Time__c, Text__c
+            FROM Kvell_Request__c ORDER BY CreatedDate, Id
+        ];
+    }
+
+    @TestSetup
+    static void makeTeachers() {
+        insert new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid'),
+            new Kvell_Teacher__c(Name = 'Old Example', Role__c = 'Lead', Active__c = false, Email__c = 'old@example.invalid'),
+            new Kvell_Teacher__c(Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid'),
+            new Kvell_Teacher__c(Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid')
+        };
+    }
+
+    // FORM-3 FORM-6
+    @IsTest
+    static void savesOneNewFormRequestLinkedToTheActiveTeacher() {
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c WHERE Name = 'Ana Example'];
+        KvellTimeOffForm.Answer answer = sendAs(guest(), '  Ana@Example.invalid ', 'vacation', day(10), day(12), false, '13:00', '15:30', 'Family trip', '', HUMAN_MS);
+        Assert.areEqual('sent', answer.outcome);
+        List<Kvell_Request__c> requests = saved();
+        Assert.areEqual(1, requests.size());
+        Kvell_Request__c r = requests[0];
+        Assert.areEqual('Form', r.Source__c);
+        Assert.areEqual('New', r.Status__c);
+        Assert.areEqual('ana@example.invalid', r.From__c, 'the address is kept trimmed and in lower case');
+        Assert.areEqual(ana.Id, r.Teacher__c);
+        Assert.areEqual('Vacation', r.Kind__c);
+        Assert.areEqual(Date.today().addDays(10), r.Start_Date__c);
+        Assert.areEqual(Date.today().addDays(12), r.End_Date__c);
+        Assert.areEqual(Time.newInstance(13, 0, 0, 0), r.Start_Time__c);
+        Assert.areEqual(Time.newInstance(15, 30, 0, 0), r.End_Time__c);
+        Assert.areEqual('Family trip', r.Text__c);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c], 'nothing becomes an absence until an admin accepts it');
+    }
+
+    // FORM-5 FORM-6
+    @IsTest
+    static void anUnknownInactiveOrSharedAddressStillSavesUnmatchedAndHearsTheSameThanks() {
+        User u = guest();
+        String known = JSON.serialize(sendAs(u, 'ana@example.invalid'));
+        for (String email : new List<String>{ 'nobody@example.invalid', 'old@example.invalid', 'shared@example.invalid' }) {
+            Assert.areEqual(known, JSON.serialize(sendAs(u, email)), email + ' must get exactly the answer a teacher gets');
+        }
+        List<Kvell_Request__c> requests = saved();
+        Assert.areEqual(4, requests.size());
+        Assert.isNotNull(requests[0].Teacher__c);
+        for (Integer i = 1; i < 4; i++) {
+            Assert.isNull(requests[i].Teacher__c, requests[i].From__c + ' is saved with no teacher, so Time off shows it unmatched');
+            Assert.areEqual('Form', requests[i].Source__c);
+        }
+        Assert.areEqual(new Set<String>{ 'outcome', 'errors' }, ((Map<String, Object>) JSON.deserializeUntyped(known)).keySet(),
+            'the answer carries an outcome and field errors, nothing read from the org');
+    }
+
+    // FORM-4
+    @IsTest
+    static void checksEveryFieldOnTheServerAndSavesNothingWhenOneIsWrong() {
+        User u = guest();
+        Map<String, String> e = sendAs(u, '', 'holiday', '', '', true, null, null, null, '', HUMAN_MS).errors;
+        Assert.areEqual(new Set<String>{ 'email', 'kind', 'firstDay' }, e.keySet());
+        Assert.areEqual('Enter your email address.', e.get('email'));
+        Assert.areEqual('Enter the first day off.', e.get('firstDay'));
+
+        Assert.areEqual('check', sendAs(u, 'not an email', 'sick', day(1), '', true, null, null, null, '', HUMAN_MS).outcome);
+        Assert.isTrue(sendAs(u, 'a@b', 'sick', day(1), '', true, null, null, null, '', HUMAN_MS).errors.containsKey('email'));
+        Assert.isTrue(sendAs(u, 'x'.repeat(250) + '@example.invalid', 'sick', day(1), '', true, null, null, null, '', HUMAN_MS).errors.containsKey('email'), 'over 254 characters');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', '2026-02-30', '', true, null, null, null, '', HUMAN_MS).errors.containsKey('firstDay'), 'not a real date');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(-8), '', true, null, null, null, '', HUMAN_MS).errors.containsKey('firstDay'), 'more than a week ago');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(367), '', true, null, null, null, '', HUMAN_MS).errors.containsKey('firstDay'), 'more than a year ahead');
+        Assert.areEqual('The last day can\'t be before the first day.', sendAs(u, 'a@example.invalid', 'sick', day(5), day(4), true, null, null, null, '', HUMAN_MS).errors.get('lastDay'));
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(5), 'soon', true, null, null, null, '', HUMAN_MS).errors.containsKey('lastDay'));
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(1), day(62), true, null, null, null, '', HUMAN_MS).errors.containsKey('lastDay'), 'more than 60 days at a time');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(1), '', false, '09:00', null, null, '', HUMAN_MS).errors.containsKey('times'), 'one time only');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(1), '', false, '09:02', '10:00', null, '', HUMAN_MS).errors.containsKey('times'), 'off a 5-minute mark');
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'sick', day(1), '', null, '25:00', '10:00', null, '', HUMAN_MS).errors.containsKey('times'), 'not a time');
+        Assert.areEqual('The end time must be after the start time.', sendAs(u, 'a@example.invalid', 'sick', day(1), '', false, '10:00', '10:00', null, '', HUMAN_MS).errors.get('times'));
+        Assert.isTrue(sendAs(u, 'a@example.invalid', 'other', day(1), '', true, null, null, 'n'.repeat(1001), '', HUMAN_MS).errors.containsKey('note'));
+        Assert.areEqual(0, saved().size(), 'nothing is saved while any field is wrong');
+
+        Assert.areEqual('sent', sendAs(u, 'a@example.invalid', 'OTHER', day(-7), day(53), true, '09:02', 'x', 'n'.repeat(1000) + '\u0007', '', HUMAN_MS).outcome,
+            'the edges are allowed, times are ignored for a whole day, and control characters are dropped');
+        Kvell_Request__c r = saved()[0];
+        Assert.areEqual('Other', r.Kind__c);
+        Assert.isNull(r.Start_Time__c);
+        Assert.areEqual(1000, r.Text__c.length());
+        Assert.areEqual('sent', sendAs(u, 'b@example.invalid', 'sick', day(1), '', false, '08:00:00.000', '09:55', '   ', '', HUMAN_MS).outcome);
+        Assert.isNull(saved()[1].Text__c, 'an empty note is saved as no note');
+        Assert.isNull(saved()[1].End_Date__c, 'an empty last day means the first day only');
+    }
+
+    // FORM-7
+    @IsTest
+    static void aFilledHiddenFieldIsThankedAndDropped() {
+        KvellTimeOffForm.Answer answer = sendAs(guest(), 'ana@example.invalid', 'sick', day(1), '', true, null, null, null, 'http://spam.example.invalid', HUMAN_MS);
+        Assert.areEqual('sent', answer.outcome);
+        Assert.isTrue(answer.errors.isEmpty());
+        Assert.areEqual(0, saved().size());
+    }
+
+    // FORM-8
+    @IsTest
+    static void aFormSentFasterThanAPersonCanIsThankedAndDropped() {
+        User u = guest();
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid', 'sick', day(1), '', true, null, null, null, '', 2999).outcome);
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid', 'sick', day(1), '', true, null, null, null, null, null).outcome);
+        Assert.areEqual(0, saved().size());
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid', 'sick', day(1), '', true, null, null, null, null, 3000).outcome);
+        Assert.areEqual(1, saved().size(), 'three seconds is enough');
+    }
+
+    // FORM-9
+    @IsTest
+    static void anAddressMaySendThreeRequestsADay() {
+        User u = guest();
+        for (Integer i = 0; i < 3; i++) Assert.areEqual('sent', sendAs(u, 'ana@example.invalid').outcome);
+        Assert.areEqual('tooMany', sendAs(u, 'ANA@example.invalid').outcome, 'the same address in other letters');
+        Assert.areEqual('sent', sendAs(u, 'nobody@example.invalid').outcome, 'another address is not held back');
+        Assert.areEqual(4, saved().size());
+        for (Kvell_Request__c r : [SELECT Id FROM Kvell_Request__c WHERE From__c = 'ana@example.invalid']) {
+            Test.setCreatedDate(r.Id, Datetime.now().addDays(-1));
+        }
+        Assert.areEqual('sent', sendAs(u, 'ana@example.invalid').outcome, 'yesterday\'s requests don\'t count');
+    }
+
+    // FORM-10
+    @IsTest
+    static void theCenterTakesFiftyFormRequestsADay() {
+        List<Kvell_Request__c> earlier = new List<Kvell_Request__c>();
+        for (Integer i = 0; i < 50; i++) {
+            earlier.add(new Kvell_Request__c(Source__c = 'Form', Status__c = 'New', From__c = 'sender' + i + '@example.invalid'));
+        }
+        earlier.add(new Kvell_Request__c(Source__c = 'Paste', Status__c = 'New', From__c = 'pasted@example.invalid'));
+        insert earlier;
+        Assert.areEqual('full', sendAs(guest(), 'ana@example.invalid').outcome);
+        Assert.areEqual(51, saved().size());
+    }
+
+    // ACCESS-29
+    @IsTest
+    static void withoutTheFormsPermissionSetNothingIsSaved() {
+        Assert.areEqual('closed', sendAs(minimumUser(), 'ana@example.invalid').outcome);
+        Assert.areEqual(0, saved().size());
+    }
+
+    // ACCESS-28 ACCESS-30
+    @IsTest
+    static void theGuestCanReadChangeOrDeleteNothing() {
+        User u = guest();
+        sendAs(u, 'ana@example.invalid');
+        List<String> objects = new List<String>{
+            'Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c', 'Kvell_Absence__c', 'Kvell_Cover__c',
+            'Kvell_Usual_Block__c', 'Kvell_Message__c', 'Kvell_Special_Day__c', 'Kvell_Daily_Count__c', 'Kvell_Room_Age_Group__c',
+            'Kvell_Special_Day_Room__c'
+        };
+        System.runAs(u) {
+            for (String api : objects) {
+                Boolean refused = false;
+                try {
+                    Database.query('SELECT Id FROM ' + api + ' LIMIT 1', AccessLevel.USER_MODE);
+                } catch (QueryException e) {
+                    refused = true;
+                }
+                Assert.isTrue(refused, 'the guest must not read ' + api);
+                Assert.isFalse(Schema.getGlobalDescribe().get(api).getDescribe().isAccessible(), api);
+            }
+            Schema.DescribeSObjectResult requests = Kvell_Request__c.SObjectType.getDescribe();
+            Assert.isTrue(requests.isCreateable());
+            Assert.isFalse(requests.isUpdateable(), 'the guest can\'t change a request');
+            Assert.isFalse(requests.isDeletable(), 'the guest can\'t delete a request');
+            Assert.isFalse(Schema.SObjectType.Kvell_Request__c.fields.Teacher__c.isAccessible(), 'the guest can\'t see who a request is from');
+            Assert.isFalse(Schema.SObjectType.Kvell_Request__c.fields.Checked__c.isAccessible());
+        }
+    }
+
+    // FORM-4
+    @IsTest
+    static void readsDatesAndTimesStrictly() {
+        Assert.areEqual(Date.newInstance(2028, 2, 29), KvellTimeOffForm.toDay('2028-02-29'));
+        Assert.isNull(KvellTimeOffForm.toDay('2027-02-29'));
+        Assert.isNull(KvellTimeOffForm.toDay('2027-13-01'));
+        Assert.isNull(KvellTimeOffForm.toDay('2027-00-10'));
+        Assert.isNull(KvellTimeOffForm.toDay('12/07/2026'));
+        Assert.isNull(KvellTimeOffForm.toDay(null));
+        Assert.areEqual(Time.newInstance(7, 5, 0, 0), KvellTimeOffForm.toTime('07:05'));
+        Assert.isNull(KvellTimeOffForm.toTime('7:05'));
+        Assert.isNull(KvellTimeOffForm.toTime('07:05:30'));
+        Assert.isNull(KvellTimeOffForm.toTime(null));
+    }
+}

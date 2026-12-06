@@ -224,11 +224,62 @@ describe('Salesforce files', () => {
         for (const a of permissionSet.getElementsByTagName('applicationVisibilities')) expect(a.getElementsByTagName('default')).toHaveLength(0);
     });
 
-    test('ACCESS-1 one permission set gives every grant, and no profile or other permission set is shipped', () => {
+    test('ACCESS-1 one permission set gives every grant to people, the form\'s guest set is the only other, and no profile is shipped', () => {
         const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
         const grants = everything(path.join(root, '..', '..', '..', 'force-app'))
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
-        expect(grants).toEqual(['Kvell_Admin.permissionset-meta.xml']);
+        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+    });
+
+    // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).
+    const formSet = parse(path.join(root, 'permissionsets/Kvell_Time_Off_Form.permissionset-meta.xml'));
+    const formApex = fs.readFileSync(path.join(root, 'classes/KvellTimeOffForm.cls'), 'utf8');
+    const FORM_FIELDS = ['End_Date__c', 'End_Time__c', 'From__c', 'Kind__c', 'Start_Date__c', 'Start_Time__c', 'Text__c'];
+
+    test('ACCESS-28 the form\'s guest set grants only creating a request: its fields, its page and its Apex, nothing else', () => {
+        const objectPerms = [...formSet.getElementsByTagName('objectPermissions')];
+        expect(objectPerms.map((p) => text(p, 'object'))).toEqual(['Kvell_Request__c']);
+        const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'viewAllRecords', 'modifyAllRecords'].map((g) => text(objectPerms[0], g));
+        expect(grants).toEqual(['true', 'true', 'false', 'false', 'false', 'false']);
+        const fields = [...formSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field'));
+        expect(fields.sort()).toEqual(FORM_FIELDS.map((f) => `Kvell_Request__c.${f}`));
+        expect([...formSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'))).toEqual(['KvellTimeOffForm']);
+        expect([...formSet.getElementsByTagName('pageAccesses')].map((c) => text(c, 'apexPage'))).toEqual(['KvellTimeOff']);
+        const allowed = new Set(['classAccesses', 'description', 'fieldPermissions', 'hasActivationRequired', 'label', 'objectPermissions', 'pageAccesses']);
+        expect([...formSet.documentElement.children].map((e) => e.tagName).filter((t) => !allowed.has(t))).toEqual([]);
+        // The Apex test builds its guest from the same list, so it tests what ships.
+        const testList = /FORM_FIELDS = new List<String>\{([^}]*)\}/.exec(fs.readFileSync(path.join(root, 'classes/KvellTimeOffFormTest.cls'), 'utf8'))[1];
+        expect(testList.match(/'(\w+)'/g).map((s) => s.slice(1, -1)).sort()).toEqual(FORM_FIELDS);
+        expect(fs.existsSync(path.join(root, 'pages/KvellTimeOff.page'))).toBe(true);
+    });
+
+    test('ACCESS-29 the form\'s Apex runs as the guest; only its Guarded class steps outside, and the page gets back an outcome only', () => {
+        expect(formApex).toMatch(/public with sharing class KvellTimeOffForm/);
+        expect(formApex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Guarded']);
+        const guarded = formApex.slice(formApex.indexOf('without sharing class Guarded'));
+        const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
+        expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
+        expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true]);
+        expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
+        expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
+        expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();']);
+    });
+
+    test('ACCESS-30 every Kvell object is private to people outside the org (a detail through its private parent), so a guest sees no record', () => {
+        for (const o of objects) {
+            const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
+            expect([o.api, text(o.doc, 'externalSharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'Private']);
+        }
+    });
+
+    test('FORM-11 Kvell ships no site, community or guest assignment: turning the form on is a center\'s own step', () => {
+        const dirs = fs.readdirSync(root);
+        for (const d of ['sites', 'experiences', 'networks', 'digitalExperiences', 'siteDotComSites', 'profiles']) expect([d, dirs.includes(d)]).toEqual([d, false]);
+        const site = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
+        expect(site).toMatch(/<active>false<\/active>/);
+        expect(site).toMatch(/<indexPage>KvellTimeOff<\/indexPage>/);
+        expect(site).toMatch(/<clickjackProtectionLevel>SameOriginOnly<\/clickjackProtectionLevel>/);
     });
 });
