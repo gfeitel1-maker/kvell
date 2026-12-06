@@ -355,7 +355,7 @@ describe('one teacher\'s week', () => {
         expect(segs(el, MONDAY)[0].getAttribute('title')).toBe('Monday, December 7, all day: absent.');
     });
 
-    test('TEACH-20 after Make inactive, the status says once records arrive whether the teacher is still active or now inactive', async () => {
+    test('TEACH-20 after Make inactive, the status says once its own answer arrives whether the teacher is still active or now inactive', async () => {
         const el = render(smallCenter(), 't-ana');
         const sent = listen(el, 'save');
         el.data = smallCenter();
