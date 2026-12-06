@@ -1,5 +1,5 @@
 <template>
-    <section lwc:if={hasData} class="screen kv-enter" aria-label="Leave requests and absences">
+    <section lwc:if={hasData} class="screen kv-enter" aria-label={screenLabel}>
         <div class="switches" role="group" aria-label="Show">
             <template for:each={sections} for:item="s">
                 <button key={s.key} class={s.className} aria-pressed={s.pressed} data-section={s.key} onclick={showSection}>
@@ -8,7 +8,7 @@
             </template>
         </div>
 
-        <div lwc:if={noteText} class="kv-card kv-surface note kv-focus" role="status" tabindex="-1">
+        <div lwc:if={noteText} class="kv-card kv-surface kv-status note kv-focus" role="status" tabindex="-1">
             <span>{noteText}</span>
             <button lwc:if={noteDate} class="kv-button kv-button_secondary kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
         </div>
@@ -17,7 +17,6 @@
         <div lwc:if={isRequests} class="split" data-section="requests">
             <div class="kv-card kv-surface list">
                 <div class="list-head">
-                    <h2 class="kv-title">Requests</h2>
                     <button class="kv-button kv-focus" data-action="add" onclick={startAdding}>Add a request</button>
                 </div>
                 <div class="chips" role="group" aria-label="Kind">
@@ -33,16 +32,16 @@
                 <template lwc:if={hasRequestRows}>
                     <template for:each={requestRows} for:item="row">
                         <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={chooseRequest}>
-                            <span class="what"><b>{row.who}</b><span>{row.when}</span><span>{row.source}</span></span>
-                            <span class="tag">{row.tag}</span>
+                            <span class="kv-row-what"><b>{row.who}</b><span>{row.when}</span><span>{row.source}</span></span>
+                            <span class="kv-tag">{row.tag}</span>
                         </button>
                     </template>
                 </template>
-                <p lwc:else class="empty kv-label">{requestsEmpty}</p>
+                <p lwc:else class="kv-empty">{requestsEmpty}</p>
             </div>
 
             <div class="side">
-                <div lwc:if={adding} class="kv-card kv-surface panel" data-panel="add">
+                <div lwc:if={adding} class="kv-card kv-surface panel" data-panel="add" onkeydown={addKey}>
                     <h2 class="kv-title">Add a request</h2>
                     <label class="kv-field">
                         <span>Paste the message</span>
@@ -67,8 +66,8 @@
                 <div lwc:if={showDetail} class="kv-card kv-surface panel" data-panel="request">
                     <div class="panel-head">
                         <h2 class="kv-title">{detail.who}</h2>
-                        <span class="tag">{detail.kind}</span>
-                        <span class="tag">{detail.status}</span>
+                        <span class="kv-tag">{detail.kind}</span>
+                        <span class="kv-tag">{detail.status}</span>
                     </div>
                     <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
                     <h3 class="kv-label">The message</h3>
@@ -155,7 +154,6 @@
         <div lwc:if={isAbsences} class="split" data-section="absences">
             <div class="kv-card kv-surface list">
                 <div class="list-head">
-                    <h2 class="kv-title">{absenceTitle}</h2>
                     <label class="kv-field filter">
                         <span>{absenceHeads.teacher}</span>
                         <select class="kv-select" data-filter="teacher" onchange={filterTeacher}>
@@ -167,10 +165,10 @@
                     </label>
                 </div>
                 <div lwc:if={rangeText} class="range-row">
-                    <p class="kv-label range" role="status">{rangeText}</p>
+                    <p class="kv-label kv-status" role="status">{rangeText}</p>
                     <div lwc:if={rangeMoves} class="range-moves">
-                        <button class="kv-button kv-button_secondary kv-focus small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
-                        <button class="kv-button kv-button_secondary kv-focus small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
+                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
+                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
                     </div>
                 </div>
                 <div lwc:if={hasAbsenceRows} class="table-wrap">
@@ -191,20 +189,20 @@
                                 <td class="name">{row.teacher}</td>
                                 <td class="nowrap">{row.times}</td>
                                 <td class="name">{row.reason}</td>
-                                <td class="nowrap end">
+                                <td class="nowrap end" data-id={row.id} onkeydown={removeKey}>
                                     <template lwc:if={row.confirming}>
                                         <span class="kv-label">Remove it?</span>
-                                        <button class="kv-button kv-focus small" data-action="remove" data-id={row.id} aria-label={row.removeLabel} onclick={removeAbsence}>Remove</button>
-                                        <button class="kv-button kv-button_secondary kv-focus small" data-action="keep" onclick={keepAbsence}>Keep</button>
+                                        <button class="kv-button kv-focus kv-button_small" data-action="remove" data-id={row.id} aria-label={row.removeLabel} onclick={removeAbsence}>Remove</button>
+                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="keep" onclick={keepAbsence}>Keep</button>
                                     </template>
-                                    <button lwc:else class="kv-button kv-button_secondary kv-focus small" data-action="ask-remove" data-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
+                                    <button lwc:else class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="ask-remove" data-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
                                 </td>
                             </tr>
                         </template>
                     </tbody>
                 </table>
                 </div>
-                <p lwc:else class="empty kv-label">{absencesEmpty}</p>
+                <p lwc:else class="kv-empty">{absencesEmpty}</p>
             </div>
 
             <div class="side">

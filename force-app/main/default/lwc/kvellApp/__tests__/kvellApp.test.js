@@ -396,7 +396,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Leave requests', 'q1']);
-        const rows = [...leave.shadowRoot.querySelectorAll('button.row[data-id]')];
+        const rows = [...leave.shadowRoot.querySelectorAll('button.kv-row[data-id]')];
         expect(rows.map((r) => [r.dataset.id, r.getAttribute('aria-pressed')])).toEqual([['q2', 'false'], ['q1', 'true']]);
         expect(rows).toHaveLength(Number(navItem('leave').badge));
         // From the list of screens, nothing is chosen.
@@ -404,7 +404,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         go(el, 'leave');
         await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.row[aria-pressed="true"]')).toBeNull();
+        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
     test('SHOW-21 setup needs are counted on Rooms and Teachers, where they are fixed, as many as the home lists', async () => {

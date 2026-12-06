@@ -49,7 +49,7 @@ const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
-const rows = (el) => $$(el, '[data-section="requests"] .row');
+const rows = (el) => $$(el, '[data-section="requests"] .kv-row');
 const saves = (el) => {
     const handler = jest.fn();
     el.addEventListener('save', handler);
@@ -60,7 +60,7 @@ async function click(el, sel) {
     await flush();
 }
 async function choose(el, id) {
-    $(el, `.row[data-id="${id}"]`).click();
+    $(el, `.kv-row[data-id="${id}"]`).click();
     await flush();
 }
 async function setField(root, sel, value, type = 'change') {
@@ -102,7 +102,7 @@ afterEach(() => {
 describe('LEAVE-7 the requests list', () => {
     test('new requests by default, undated first then by first day, each with who, when, where from and kind', () => {
         const el = render();
-        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelector('b')), [...r.querySelectorAll('.what span')].map(text), text(r.querySelector('.tag'))])).toEqual([
+        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
             ['rq-5', 'No teacher matched', ['No dates yet', 'Pasted'], 'Other'],
             ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
             ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Vacation']
@@ -111,7 +111,7 @@ describe('LEAVE-7 the requests list', () => {
         // "Out until Thursday": a last day with the first not given says so.
         el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', kind: 'sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
-            expect(text(rows(el)[0].querySelector('.what span'))).toBe('First day not given, until Thu, Dec 10');
+            expect(text(rows(el)[0].querySelector('.kv-row-what span'))).toBe('First day not given, until Thu, Dec 10');
         });
     });
 
@@ -128,7 +128,7 @@ describe('LEAVE-7 the requests list', () => {
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-4']);
         await click(el, '[data-filter="kind"][data-key="sick"]');
         expect(rows(el)).toEqual([]);
-        expect(text($(el, '[data-section="requests"] .empty'))).toBe('No accepted sick requests.');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No accepted sick requests.');
         await click(el, '[data-filter="kind"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
@@ -140,11 +140,32 @@ describe('LEAVE-7 the requests list', () => {
         expect(panel(el, 'pick')).not.toBeNull();
         await choose(el, 'rq-1');
         const chosen = rows(el).find((r) => r.dataset.id === 'rq-1');
-        expect([chosen.className, chosen.getAttribute('aria-pressed')]).toEqual(['row kv-focus kv-selected', 'true']);
+        expect([chosen.className, chosen.getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
         expect(rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
         expect(text(panel(el, 'request').querySelector('h2'))).toBe('Ana Example');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
         expect(css).not.toMatch(/border-left|border-inline-start|inset \d+px 0 0/);
+    });
+});
+
+describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', () => {
+    test('a request is the shared list row, with the shared empty state, and no local copy of their rules', async () => {
+        const el = render();
+        expect(rows(el).map((r) => r.className)).toEqual(['kv-row kv-focus', 'kv-row kv-focus', 'kv-row kv-focus']);
+        expect(rows(el).map((r) => [r.querySelector('.kv-row-what b') !== null, r.querySelector('.kv-tag') !== null])).toEqual([[true, true], [true, true], [true, true]]);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
+        expect(css.match(/^\.(row|what|tag|empty|small|range|status)(?![\w-])/gm)).toBeNull();
+    });
+
+    test('the cards under the switch carry no heading repeating "Requests" or "Absence records"', async () => {
+        const el = render();
+        const headings = () => $$(el, '.list h2, .list h3').map(text);
+        expect(headings()).toEqual([]);
+        expect($$(el, 'h2').map(text)).not.toContain('Requests');
+        await showAbsences(el);
+        expect(headings()).toEqual([]);
+        expect($$(el, 'h2').map(text)).not.toContain('Absence records');
+        expect($(el, '.list table').className).toBe('kv-table');
     });
 });
 
@@ -544,7 +565,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         data.requests[4] = { ...data.requests[4], status: 'setAside' };
         const el = render(data);
         await click(el, '[data-filter="status"][data-key="setAside"]');
-        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelectorAll('.what span')[0])])).toEqual([['rq-5', 'No dates yet'], ['rq-3', 'Thu, Dec 10']]);
+        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelectorAll('.kv-row-what span')[0])])).toEqual([['rq-5', 'No dates yet'], ['rq-3', 'Thu, Dec 10']]);
         await choose(el, 'rq-5');
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
     });
@@ -724,9 +745,9 @@ describe('LEAVE-15 the absences list', () => {
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-1']);
         el.data = { ...center(), absences: [] };
         await flush();
-        expect(text($(el, '[data-section="absences"] .empty'))).toBe('No absence records for this teacher in these dates.');
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
         await setField(el.shadowRoot, 'select[data-filter="teacher"]', '');
-        expect(text($(el, '[data-section="absences"] .empty'))).toBe('No absence records in these dates.');
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
     });
 
     test('the dates held are named; odd records show as stored, never an id', async () => {
@@ -744,7 +765,7 @@ describe('LEAVE-15 the absences list', () => {
         data.teachers.push({ id: 't-blank', name: '', active: true });
         const el = render(data);
         await showAbsences(el);
-        expect(text($(el, '.range'))).toBe('Showing what is held from Tue, Dec 1 to Thu, Dec 31.');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Showing what is held from Tue, Dec 1 to Thu, Dec 31.');
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['not a date', '(no name)', 'Whole day', '—'],
             ['Wed, Dec 2', '(no name) (inactive)', '9am to ?', '—'],
@@ -773,23 +794,23 @@ describe('LEAVE-15 every absence can be reached: Earlier and Later move the date
         const earlier = $(el, '[data-action="earlier"]');
         expect([text(earlier), earlier.getAttribute('aria-label')]).toEqual(['Earlier', 'Show the absence records before Tue, Dec 1']);
         expect($(el, '[data-action="later"]').getAttribute('aria-label')).toBe('Show the absence records after Thu, Jan 7');
-        expect($(el, '.range').getAttribute('role')).toBe('status');
+        expect($(el, '.range-row .kv-status').getAttribute('role')).toBe('status');
         await click(el, '[data-action="earlier"]');
         // A load around Oct 30 holds up to Nov 30, the day before those held now.
         expect(asked()).toEqual([{ date: '2026-10-30' }]);
-        expect(text($(el, '.range'))).toBe('Loading the absence records before Tue, Dec 1…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records before Tue, Dec 1…');
         // Other records arriving for the same dates (a save's reload) don't end the wait.
         el.data = { ...data };
         await flush();
-        expect(text($(el, '.range'))).toBe('Loading the absence records before Tue, Dec 1…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records before Tue, Dec 1…');
         el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' }, absences: [{ id: 'old', teacherId: 't-ana', date: '2026-10-14', start: null, end: null, reason: 'Sick' }] };
         await flush();
-        expect(text($(el, '.range'))).toBe('Showing what is held from Thu, Oct 1 to Mon, Nov 30.');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Showing what is held from Thu, Oct 1 to Mon, Nov 30.');
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['old']);
         await click(el, '[data-action="later"]');
         // A load around Dec 8 starts by Dec 1, the day after those held now.
         expect(asked()[1]).toEqual({ date: '2026-12-08' });
-        expect(text($(el, '.range'))).toBe('Loading the absence records after Mon, Nov 30…');
+        expect(text($(el, '.range-row .kv-status'))).toBe('Loading the absence records after Mon, Nov 30…');
     });
 
     test('with no dates held (the preview) there is nothing to move', async () => {
@@ -798,7 +819,7 @@ describe('LEAVE-15 every absence can be reached: Earlier and Later move the date
         expect($(el, '[data-action="earlier"]')).toBeNull();
         const none = render(center());
         await showAbsences(none);
-        expect($(none, '.range')).toBeNull();
+        expect($(none, '.range-row .kv-status')).toBeNull();
     });
 });
 
@@ -981,7 +1002,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         app.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave' } }));
         await flush();
         const leave = app.shadowRoot.querySelector('c-kvell-leave');
-        leave.shadowRoot.querySelector('.row[data-id="rq-1"]').click();
+        leave.shadowRoot.querySelector('.kv-row[data-id="rq-1"]').click();
         await flush();
         leave.shadowRoot.querySelector('[data-action="accept"]').click();
         await flush();
@@ -1082,6 +1103,19 @@ describe('LEAVE-19 the center\'s own words', () => {
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
     });
+
+    test('the teacher form, the note that it is not built and the screen\'s name use the center\'s words', async () => {
+        const words = { teacher: 'educator', absence: 'time off' };
+        const el = render(center({ words }));
+        expect($(el, 'section').getAttribute('aria-label')).toBe('Leave requests and time off records');
+        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe('Forwarding emails to Kvell and the educator form are not built yet. For now, paste the email or choose its file.');
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
+        await choose(el, 'rq-3');
+        expect(text(panel(el, 'request').querySelector('p.kv-label'))).toBe('Educator form');
+        const plain = render();
+        expect(plain.shadowRoot.querySelector('section').getAttribute('aria-label')).toBe('Leave requests and absence records');
+    });
 });
 
 describe('LEAVE-20 usable by keyboard and screen reader', () => {
@@ -1131,6 +1165,44 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         await click(el, 'tr[data-id="a-1"] [data-action="remove"]');
         expect(el.shadowRoot.activeElement).toBe($(el, '.note'));
     });
+
+    const key = async (node, k) => {
+        node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+        await flush();
+    };
+
+    test('Escape closes Add a request, with focus back on Add a request; Cancel does the same', async () => {
+        const el = render();
+        await click(el, '[data-action="add"]');
+        const box = panel(el, 'add').querySelector('textarea');
+        await key(box, 'a');
+        expect(panel(el, 'add')).not.toBeNull();
+        await key(box, 'Escape');
+        expect(panel(el, 'add')).toBeNull();
+        expect(panel(el, 'pick')).not.toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+        await click(el, '[data-action="add"]');
+        await click(el, '[data-action="cancel"]');
+        expect(panel(el, 'add')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+    });
+
+    test('Escape on "Remove it?" keeps the absence, as Keep does, with focus back on its Remove', async () => {
+        const el = render();
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
+        await key($(el, 'tr[data-id="a-1"] [data-action="remove"]'), 'Tab');
+        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).not.toBeNull();
+        // Escape in another row's cell asks nothing of this one.
+        await key($(el, 'tr[data-id="a-3"] [data-action="ask-remove"]'), 'Escape');
+        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).not.toBeNull();
+        await key($(el, 'tr[data-id="a-1"] [data-action="remove"]'), 'Escape');
+        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).toBeNull();
+        expect($(el, 'tr[data-id="a-1"]').className).toBe('');
+        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="ask-remove"]'));
+        expect(sent()).toEqual([]);
+    });
 });
 
 describe('LEAVE-23 given a teacher, the leave screen opens on recording their absence', () => {
@@ -1148,7 +1220,7 @@ describe('LEAVE-23 given a teacher, the leave screen opens on recording their ab
         // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
         const filter = $(el, 'select[data-filter="teacher"]');
         expect([filter.value, filter.querySelector('option:checked').textContent]).toEqual(['t-dov', 'Dov Test']);
-        expect(text($(el, '[data-section="absences"] .empty'))).toBe('No absence records for this teacher in these dates.');
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
         const sent = saves(el);
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
@@ -1302,11 +1374,11 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect($(el, '.screen')).toBeNull();
         el.data = {};
         await flush();
-        expect(text($(el, '[data-section="requests"] .empty'))).toBe('No new requests.');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests.');
         expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests');
         el.today = MONDAY;
         await showAbsences(el);
-        expect(text($(el, '[data-section="absences"] .empty'))).toBe('No absence records in these dates.');
+        expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
         expect([...$(el, '[data-panel="record"] select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…']);
         expect(panel(el, 'record').querySelector('input[data-field="date"]').value).toBe(MONDAY);
     });
@@ -1320,7 +1392,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
             { id: 'q4', kind: 'other', teacherId: 't-ana', startDate: '2026-12-09' }
         ];
         const el = render(data);
-        expect(rows(el).map((r) => [text(r.querySelector('b')), [...r.querySelectorAll('.what span')].map(text), text(r.querySelector('.tag'))])).toEqual([
+        expect(rows(el).map((r) => [text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
             ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
             ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
             ['(no name)', ['Wed, Dec 9, 9am to 10:00', 'Pasted'], 'Other'],
@@ -1336,7 +1408,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['q1', 'q4']);
         await choose(el, 'q1');
         expect(text($(el, '.message'))).toBe('There is no message text.');
-        expect($$(el, '[data-panel="request"] .tag').map(text)).toEqual(['Other', 'New']);
+        expect($$(el, '[data-panel="request"] .kv-tag').map(text)).toEqual(['Other', 'New']);
         expect(text(panel(el, 'request').querySelector('.kv-label'))).toBe('Pasted');
         await setField(panel(el, 'request'), 'select[data-field="teacherId"]', 't-ana');
         await click(el, '[data-action="accept"]');
@@ -1372,7 +1444,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
 
     test('long names and long messages wrap instead of spilling', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
-        for (const sel of ['.what', '.panel-head', '.message', '.name']) {
+        for (const sel of ['.list', '.panel-head', '.message', '.name']) {
             expect([sel, new RegExp(`\\${sel} \\{[^}]*overflow-wrap: anywhere`).test(css)]).toEqual([sel, true]);
         }
     });
