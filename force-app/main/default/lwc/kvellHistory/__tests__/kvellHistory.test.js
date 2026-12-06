@@ -55,15 +55,12 @@ describe('R16 HIST-12 the History screen', () => {
         const { el, asked } = render();
         answer(el);
         await flush();
-        expect(q(el, '[data-nav="next"]').getAttribute('aria-disabled')).toBe('true');
-        q(el, '[data-nav="next"]').click();
-        expect(asked).toHaveBeenCalledTimes(1);
+        expect(q(el, '[data-nav="next"]')).toBeNull();
         q(el, '[data-nav="previous"]').click();
         await flush();
         expect(asked.mock.calls[1][0].detail).toEqual({ day: '2026-12-06', area: null });
         expect(q(el, 'h2').textContent).toBe('Sunday, December 6, 2026');
         expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
-        expect(q(el, '[data-nav="next"]').getAttribute('aria-disabled')).toBe('false');
         q(el, '[data-nav="next"]').click();
         expect(asked.mock.calls[2][0].detail.day).toBe(MONDAY);
         const input = q(el, 'input[type="date"]');

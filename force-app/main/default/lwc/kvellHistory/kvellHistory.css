@@ -60,7 +60,9 @@
 
 .chips {
     display: flex;
+    flex: 1;
     flex-wrap: wrap;
+    min-width: 0;
     gap: var(--kv-space-2);
 }
 

@@ -24,7 +24,7 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         const el = render();
         await flush();
         expect(undoButton(el).getAttribute('aria-disabled')).toBe('true');
-        expect(undoButton(el).getAttribute('title')).toBe('Nothing to undo since you opened Kvell');
+        expect(undoButton(el).getAttribute('title')).toBe('Undo: nothing to undo since you opened Kvell');
         const saves = jest.fn();
         el.addEventListener('save', saves);
         undoButton(el).click();
@@ -53,7 +53,7 @@ describe('R15 HIST-7 HIST-9 Undo in the frame', () => {
         const { change } = saves.mock.calls[0][0].detail;
         expect(change).toEqual({ type: 'undo', token: expect.stringMatching(/^undo-/) });
         expect(undoButton(el).getAttribute('aria-disabled')).toBe('true');
-        expect(undoButton(el).getAttribute('title')).toBe('Undoing…');
+        expect(undoButton(el).getAttribute('title')).toBe('Undo: undoing…');
         undoButton(el).click();
         expect(saves).toHaveBeenCalledTimes(1);
         // Another change's answer settles nothing here.

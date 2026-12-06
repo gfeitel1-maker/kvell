@@ -72,13 +72,13 @@ export default class KvellHistory extends LightningElement {
         this.goTo(addDays(this.day, -1));
     }
 
-    /** There is no history after today. */
     nextDay() {
-        if (this.day < this._today) this.goTo(addDays(this.day, 1));
+        this.goTo(addDays(this.day, 1));
     }
 
-    get atToday() {
-        return String(!this.day || this.day >= this._today);
+    /** There is no history after today, so Next day is offered only before it. */
+    get canGoNext() {
+        return Boolean(this.day && this.day < this._today);
     }
 
     chooseDay(event) {

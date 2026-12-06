@@ -38,9 +38,16 @@
     color: var(--kv-muted);
 }
 
-/* Undo sits at the end of the title row on every screen (R15), the same place each time. */
+/*
+ * Undo sits at the end of the title row on every screen (R15), the same place each time, set apart
+ * from the grid's day buttons so it never reads as one of them.
+ */
 .undo {
     margin-left: auto;
+}
+
+.day-nav + .undo {
+    margin-left: var(--kv-space-5);
 }
 
 .day-nav {

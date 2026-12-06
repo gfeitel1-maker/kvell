@@ -13,7 +13,7 @@
                         <span class="sr">Day</span>
                         <input type="date" class="kv-input" value={day} max={today} onchange={chooseDay} />
                     </label>
-                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" aria-disabled={atToday} onclick={nextDay}>Next day</button>
+                    <button lwc:if={canGoNext} class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
                 </span>
             </div>
             <!-- One filter row, its label in view: one choice of the shared filter chips (U5, D73). -->

@@ -100,8 +100,8 @@ export default class KvellApp extends LightningElement {
 
     /** What Undo would take back, said on hover and to a screen reader. */
     get undoTitle() {
-        if (this.undoToken) return 'Undoing…';
-        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Nothing to undo since you opened Kvell';
+        if (this.undoToken) return 'Undo: undoing…';
+        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Undo: nothing to undo since you opened Kvell';
     }
 
     /**
@@ -116,6 +116,9 @@ export default class KvellApp extends LightningElement {
         }
         this.undoToken = `undo-${++tokens}`;
         this.frameNote = '';
+        // What the grid said about the last cover may be what is being undone: it isn't said on.
+        this.coverStatus = '';
+        this.coverNext = null;
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo', token: this.undoToken } } }));
     }
 
