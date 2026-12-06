@@ -164,14 +164,14 @@ describe('printing only what changed, or the day on one page', () => {
         const table = part('rooms').querySelector('table');
         expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Room', 'Needs', 'Today']);
         expect(rows(part('rooms'))).toEqual([
-            ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM'],
+            ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample'],
             ['Pre-K', 'Needs 1', 'Fully staffed; covering: Cara Float']
         ]);
         expect([...table.querySelectorAll('tbody tr')].map((tr) => tr.className)).toEqual(['problem', '']);
         expect([text(table, 'caption'), table.querySelector('caption').className]).toEqual(['Every room, Monday, December 7, 2026', 'sr']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellPrintPlan.css'), 'utf8');
-        expect(css).toMatch(/\.sheet \{\s*font-size: 10pt;/);
+        expect(css).toMatch(/\.sheet \{\s*font-size: 9pt;/);
     });
 
     test('SETUP-76 a quiet day says so in the center\'s words; a closed day and a day not loaded say so plainly', () => {

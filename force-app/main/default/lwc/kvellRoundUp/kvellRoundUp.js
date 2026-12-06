@@ -342,22 +342,8 @@ function findChanged(data, today) {
     const plan = planDay(data, today);
     if (plan.closed) return [];
     const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
-    const weekday = weekdayOf(today);
-    // The usual room blocks in force today, by teacher.
-    const usual = new Map();
-    for (const b of data.usualBlocks ?? []) {
-        if (b.kind !== 'room' || Number(b.weekday) !== weekday || (b.effectiveFrom && b.effectiveFrom > today) || (b.effectiveUntil && b.effectiveUntil < today)) continue;
-        usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
-    }
-    const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
-    const covered = new Set();
-    const left = new Set();
-    for (const t of plan.teachers) {
-        for (const s of t.segments.filter((x) => x.coverId || x.place === 'absent')) {
-            if (s.coverId) covered.add(s.roomId);
-            for (const b of usual.get(t.teacherId) ?? []) if (b.roomId !== s.roomId && overlaps(b, s)) left.add(b.roomId);
-        }
-    }
+    const covered = new Set(plan.teachers.flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => s.roomId)));
+    const left = new Set(awayFrom(data, today, plan, true).keys());
     const fine = new Set((data.overrides ?? []).filter((o) => o.date === today).map((o) => o.roomId));
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
     const name = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
@@ -365,6 +351,29 @@ function findChanged(data, today) {
         .filter((r) => covered.has(r.roomId) || left.has(r.roomId) || fine.has(r.roomId) || problemStretches(r, day).some((s) => s.short > 0))
         .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(name(a.roomId), name(b.roomId)))
         .map((r) => r.roomId);
+}
+
+/**
+ * Who is missing from which room today: room id → the ids of teachers whose usual room block in force
+ * today puts them there while they are absent (or, with `covering`, also covering another room).
+ */
+function awayFrom(data, today, plan, covering) {
+    const weekday = weekdayOf(today);
+    const usual = new Map();
+    for (const b of data.usualBlocks ?? []) {
+        if (b.kind !== 'room' || Number(b.weekday) !== weekday || (b.effectiveFrom && b.effectiveFrom > today) || (b.effectiveUntil && b.effectiveUntil < today)) continue;
+        usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
+    }
+    const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+    const away = new Map();
+    for (const t of plan.teachers) {
+        for (const s of t.segments.filter((x) => x.place === 'absent' || (covering && x.coverId))) {
+            for (const b of usual.get(t.teacherId) ?? []) {
+                if (b.roomId !== s.roomId && overlaps(b, s)) away.set(b.roomId, new Set([...(away.get(b.roomId) ?? []), t.teacherId]));
+            }
+        }
+    }
+    return away;
 }
 
 /**
@@ -385,6 +394,7 @@ export function daySheet(data, today) {
     const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
     const clip = (s) => spoken(toClock(Math.max(toMinutes(s.start), day.start)), toClock(Math.min(toMinutes(s.end), day.end)));
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(byName);
+    const away = awayFrom(data, today, plan, false);
     const covers = plan.teachers
         .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId)}, ${clip(s)}` })))
         .sort((a, b) => byName(a.who, b.who) || a.start.localeCompare(b.start));
@@ -398,9 +408,11 @@ export function daySheet(data, today) {
             const unknown = stretches.some((s) => s.unknown);
             const by = [...new Set(covers.filter((c) => c.roomId === planned.roomId).map((c) => c.who))];
             const covering = by.length ? `; ${w('covering')}: ${by.join(', ')}` : '';
+            const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(byName);
+            const outHere = missing.length ? `; ${w('absent')}: ${missing.join(', ')}` : '';
             const under = short.length ? underLine(short, planned, words) : '';
             const said = under || (unknown ? "Need can't be worked out" : 'Fully staffed');
-            return { id: planned.roomId, name, needs: needsText(planned, words, roomsById.get(planned.roomId)), today: `${said}${covering}`, under, problem: Boolean(under) || unknown };
+            return { id: planned.roomId, name, needs: needsText(planned, words, roomsById.get(planned.roomId)), today: `${said}${outHere}${covering}`, under, problem: Boolean(under) || unknown };
         });
     return {
         closed: false,

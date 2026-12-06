@@ -68,8 +68,8 @@ describe('SETUP-76 the day on one page', () => {
             covers: [{ key: 'c0', text: 'Cara Float in Pre-K, 7:00 AM to 2:00 PM' }, { key: 'c1', text: 'Cara Float in Toddlers, 3:00 PM to 4:00 PM' }],
             under: [{ key: 'r-tod', text: 'Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM' }],
             rooms: [
-                { id: 'r-tod', name: 'Toddlers', needs: 'Needs 2, 1 at nap', today: '1 of 2 (1 under), 9:00 AM to 11:00 AM; covering: Cara Float', under: '1 of 2 (1 under), 9:00 AM to 11:00 AM', problem: true },
-                { id: 'r-pre', name: 'Pre-K', needs: 'Needs 1', today: 'Fully staffed; covering: Cara Float', under: '', problem: false }
+                { id: 'r-tod', name: 'Toddlers', needs: 'Needs 2, 1 at nap', today: '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample; covering: Cara Float', under: '1 of 2 (1 under), 9:00 AM to 11:00 AM', problem: true },
+                { id: 'r-pre', name: 'Pre-K', needs: 'Needs 1', today: 'Fully staffed; absent: Dov Test; covering: Cara Float', under: '', problem: false }
             ]
         });
         expect(JSON.stringify(sheet)).not.toContain('PRIVATE');
