@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 function render(data, today = MONDAY) {
     const el = createElement('c-kvell-home', { is: KvellHome });
@@ -41,7 +41,7 @@ describe('home', () => {
     });
 
     test('SHOW-17 the middle lists what needs attention: each stretch a room is under, no lead as one item', () => {
-        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')],
+        const data = leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent, r.querySelector('.tag').textContent])).toEqual([
@@ -54,7 +54,7 @@ describe('home', () => {
     });
 
     test('SHOW-17 a room under at one time and with no lead at another shows both', () => {
-        const data = smallCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '13:00', '13:30')] });
+        const data = leadCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '13:00', '13:30')] });
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent])).toEqual([
             ['Toddlers', '1 under, 9:00 AM to 10:00 AM'],
@@ -63,7 +63,7 @@ describe('home', () => {
     });
 
     test('SHOW-17 the chosen item is shaded with a full outline, and its actions show on the right (D72, D73)', async () => {
-        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')] }));
+        const el = render(leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')] }));
         const rows = rowsOf(el, 'coverage');
         expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['row kv-focus kv-selected', 'true']);
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 under, 9:00 AM to 10:00 AM');
@@ -82,7 +82,7 @@ describe('home', () => {
     });
 
     test('SHOW-17 setup needs: an unknown need, a room with no lead on its usual schedule, an unusable ratio', () => {
-        const data = smallCenter();
+        const data = leadCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         data.ageGroups = [...data.ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }];
@@ -176,10 +176,10 @@ describe('home', () => {
     });
 
     test('SHOW-19 Calendar: this month (D58), rooms under, no lead, special days; days not loaded dashed', async () => {
-        const data = { ...smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), range: { from: '2026-12-02', to: '2026-12-09' } };
+        const data = { ...leadCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), range: { from: '2026-12-02', to: '2026-12-09' } };
         data.center = { ...data.center, specialDays: [{ id: 's1', date: TUESDAY, label: 'Pajama day', openTime: '08:00' }, { id: 's2', date: '2026-12-09', closeTime: '17:00' }] };
         // Tuesday has everyone's usual week; Wednesday the same with a lead's break, so no lead only.
-        const week = (weekday, extra = []) => [...smallCenter().usualBlocks.map((b) => ({ ...b, id: `${b.id}-${weekday}`, weekday })), ...extra];
+        const week = (weekday, extra = []) => [...leadCenter().usualBlocks.map((b) => ({ ...b, id: `${b.id}-${weekday}`, weekday })), ...extra];
         data.usualBlocks = [...data.usualBlocks, ...week(2), ...week(3, [{ id: 'bx', teacherId: 't-ana', kind: 'break', weekday: 3, start: '13:00', end: '13:30' }])];
         const el = render(data);
         nav(el, 'Calendar').click();
@@ -241,7 +241,7 @@ describe('home', () => {
     });
 
     test('no lead in many rooms reads as a short list; two covering teachers; a room closed in the week', async () => {
-        const data = smallCenter({
+        const data = leadCenter({
             covers: [
                 { id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' },
                 { id: 'c2', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '15:00', end: '16:00' }
@@ -259,7 +259,7 @@ describe('home', () => {
         nav(el, 'Calendar').click();
         await flush();
         expect([...all(el, '.week .day')[0].querySelectorAll('.tile')].map((t) => t.className)).toContain('tile kv-mark-closed');
-        const bare = render({ ...smallCenter(), center: undefined });
+        const bare = render({ ...leadCenter(), center: undefined });
         expect(bare.shadowRoot.querySelector('.home')).toBeTruthy();
     });
 });

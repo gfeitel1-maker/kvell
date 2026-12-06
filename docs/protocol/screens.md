@@ -9,7 +9,7 @@ center's own words for its terms (D48), and every mark recognizable without a le
 | SHOW-2 | The center's own words MUST replace Kvell's defaults for its terms wherever they appear. | in force |
 | SHOW-3 | The daily view MUST show rooms across the top in the center's order, each headed by what it needs, and time down the side (D31, D69); each room is one column of its coverage, with no teachers (D67). | in force |
 | SHOW-4 | An under stretch MUST be striped blue with a full outline, never colour alone, show its count, say how many under on hover and for screen readers, and open Assign cover (D62, D70, D73). | in force |
-| SHOW-5 | A stretch with no lead present MUST have a dashed blue outline all round, say so on hover and for screen readers, and open Assign cover (D35, D52, D73). | in force |
+| SHOW-5 | When the center turns on the lead check (off by default, D74), a stretch with no lead present MUST have a dashed blue outline all round, say so on hover and for screen readers, and open Assign cover (D73). | in force |
 | SHOW-6 | A closed day, a room closed for the day, a center with no rooms and a center whose rooms are all inactive MUST each say so in words, never show an empty grid. | in force |
 | SHOW-7 | When a room's need can't be worked out, the room MUST show "Needs ?" and grey dots that name the cause on hover and for screen readers: the child count or the ratio. | in force |
 | SHOW-8 | A missing or blank name MUST show as "(no name)", never an id. | in force |

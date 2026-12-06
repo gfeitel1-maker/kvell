@@ -25,7 +25,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R11 | End not after start is refused; outside opening hours is allowed and flagged | built |
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, count over limit, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
-| R13a | A room that needs a teacher but has no lead present is flagged | built |
+| R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
 | R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
 | R15 | Undo, one step at a time | later (screens) |
 | R16 | Every change recorded in history | later (server) |

@@ -10,7 +10,7 @@ import {
     todayIn
 } from 'c/coverageRules';
 
-import { smallCenter as center, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as center, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);
@@ -507,15 +507,22 @@ describe('problems', () => {
     });
 
     test('R13 a cover that brings the room\'s only lead is still needed', () => {
-        const data = center({
+        const data = leadCenter({
             absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: null, end: null }],
             covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' }]
         });
         expect(kinds(planDay(data, MONDAY))).not.toContain('coverNotNeeded');
     });
 
-    test('R13a a room needing a teacher with no lead present is flagged, ratio met or not (D35)', () => {
+    test('R13a without the lead check (the default, D74) no lead is ever flagged, nor counted against a cover', () => {
         const data = center({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] });
+        expect(planDay(data, MONDAY).rooms.flatMap((r) => r.noLead)).toEqual([]);
+        const effects = coverOptions(center(), MONDAY, 'r-tod', '09:00', '10:00').find((o) => o.teacherId === 't-dov').effects;
+        expect(effects.map((e) => e.kind)).toEqual(['under']);
+    });
+
+    test('R13a with the lead check on, a room needing a teacher with no lead present is flagged, ratio met or not', () => {
+        const data = leadCenter({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] });
         const plan = planDay(data, MONDAY);
         // At nap Ben alone meets the ratio, but there is no lead.
         expect(room(plan, 'r-tod').under).toEqual([]);
@@ -563,7 +570,7 @@ describe('finding cover', () => {
     });
 
     test('R14 shows what choosing each teacher would do to other rooms (D36)', () => {
-        const options = Object.fromEntries(coverOptions(center(), MONDAY, 'r-tod', '09:00', '10:00').map((o) => [o.teacherId, o.effects]));
+        const options = Object.fromEntries(coverOptions(leadCenter(), MONDAY, 'r-tod', '09:00', '10:00').map((o) => [o.teacherId, o.effects]));
         expect(options['t-cara']).toEqual([]);
         expect(options['t-dov']).toEqual([
             { roomId: 'r-pre', kind: 'under', short: 1, start: '09:00', end: '10:00' },

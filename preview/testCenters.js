@@ -39,6 +39,12 @@ export function smallCenter(overrides = {}) {
     return { ...data, ...overrides };
 }
 
+/** smallCenter with the qualified-lead check turned on (R13a; off by default, D74). */
+export function leadCenter(overrides = {}) {
+    const data = smallCenter(overrides);
+    return { ...data, center: { ...data.center, leadRequired: true } };
+}
+
 /**
  * The awkward cases the synthetic center never has: two leads in one room, a room closed for the
  * day, a room with no age group, a double-booked teacher, a teacher covering elsewhere already, a

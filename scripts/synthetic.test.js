@@ -1,5 +1,5 @@
 /**
- * The synthetic center (30 rooms, 3 teachers each with one lead, 5 floats) run through the real
+ * The synthetic center (30 rooms, 3 teachers each with two leads, 5 floats) run through the real
  * rules, plus a check that the fast "what would choosing them do" gives the same answer as planning
  * the whole day again with the cover added.
  */
@@ -51,24 +51,25 @@ function fastEffects(option) {
 describe('synthetic center', () => {
     const usual = usualCenter();
 
-    test('has 30 rooms, three teachers per room with one lead, and 5 floats', () => {
+    test('has 30 rooms, three teachers per room with two leads, and 5 floats (D75)', () => {
         expect(usual.rooms).toHaveLength(30);
         expect(usual.teachers).toHaveLength(95);
         expect(usual.teachers.filter((t) => t.role === 'float')).toHaveLength(5);
         for (const room of usual.rooms) {
             const staff = new Set(usual.usualBlocks.filter((b) => b.kind === 'room' && b.roomId === room.id).map((b) => b.teacherId));
             const roles = [...staff].map((id) => usual.teachers.find((t) => t.id === id).role).sort();
-            expect([room.id, roles]).toEqual([room.id, ['assistant', 'assistant', 'lead']]);
+            expect([room.id, roles]).toEqual([room.id, ['assistant', 'lead', 'lead']]);
         }
     });
 
-    test('an ordinary day has no room under and no problems, but every lead break shows no lead', () => {
+    test('R13a an ordinary day has no room under, no problems and no lead flags, with the lead check off or on (D74, D75)', () => {
         const plan = planDay(usual, DEMO_DATE);
         expect(plan.rooms.flatMap((r) => r.under)).toEqual([]);
         expect(plan.problems).toEqual([]);
-        // One lead per room: each lead's break and planning hour leaves the room without a lead
-        // (D35). Kept visible here on purpose; whether that is too strict is Greg's call.
-        expect(plan.rooms.map((r) => r.noLead.length)).toEqual(Array(30).fill(2));
+        expect(plan.rooms.flatMap((r) => r.noLead)).toEqual([]);
+        // With two leads a room, one lead's break or planning hour leaves the other in charge.
+        const checked = planDay({ ...usual, center: { ...usual.center, leadRequired: true } }, DEMO_DATE);
+        expect(checked.rooms.flatMap((r) => r.noLead)).toEqual([]);
     });
 
     test('ACCESS-7 the demo day has rooms under, flags, and never carries a reason', () => {
