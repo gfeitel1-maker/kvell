@@ -23,7 +23,7 @@ const utc = (date) => new Date(`${date}T00:00:00Z`);
  *
  * Inputs: `data`, `today`, `roomId`.
  * Events: `openday` { date, roomId, start?, end? }; `navigate` { screen: 'rooms' };
- * `needdata` { date } (bubbles out of the frame) with the first day of the week shown that the
+ * `needdata` { date } (passed on by the frame, kvellApp) with the first day of the week shown that the
  * records don't cover yet, so whatever holds them loads from there (it loads only for a date
  * outside what it holds, so the Monday alone isn't enough when only the week's end is missing).
  */
@@ -65,7 +65,7 @@ export default class KvellRoomWeek extends LightningElement {
         const date = this.view.firstUnloaded;
         if (!date || date === this.asked) return;
         this.asked = date;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date }, bubbles: true, composed: true }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
     get isThisWeek() {

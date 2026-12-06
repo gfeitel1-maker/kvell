@@ -10,11 +10,6 @@
     display: grid;
 }
 
-.group:hover {
-    transform: none;
-    box-shadow: none;
-}
-
 .group-head {
     display: flex;
     justify-content: space-between;
@@ -152,24 +147,4 @@
     position: absolute;
     left: var(--kv-space-1);
     bottom: 2px;
-}
-
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
-.fallback {
-    width: 100%;
-    min-height: 96px;
-    box-sizing: border-box;
-    padding: var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    font: inherit;
-    font-size: var(--kv-text-xs);
 }

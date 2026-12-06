@@ -29,7 +29,9 @@ describe('calendar', () => {
         expect(days.map((d) => d.querySelector('.day-name').textContent)).toEqual(['Mon 7Today', 'Tue 8', 'Wed 9', 'Thu 10', 'Fri 11', 'Sat 12', 'Sun 13']);
         expect([days[0].className, days[5].className]).toEqual(['day kv-target kv-focus', 'day kv-target kv-focus kv-mark-closed day_dashed']);
         expect([...days[0].querySelectorAll('.tile')].map((t) => t.className)).toEqual(['tile kv-mark-under', 'tile kv-mark-ok']);
-        expect(days[0].getAttribute('aria-label')).toBe('Mon 7, Monday, December 7: 1 room under, 0 with no lead, 1 teacher absent');
+        // The label starts with the tile's own words, Today included (WCAG 2.5.3).
+        expect(days[0].getAttribute('aria-label')).toBe('Mon 7 Today, Monday, December 7: 1 room under, 0 with no lead, 1 teacher absent');
+        expect(days[1].getAttribute('aria-label')).toMatch(/^Tue 8, Tuesday, December 8: /);
         const handler = opened(el);
         days[1].click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
@@ -48,13 +50,17 @@ describe('calendar', () => {
         expect(cells).toHaveLength(35);
         expect(byDate('2026-11-30').className).toBe('cell cell_outside');
         expect(byDate('2026-12-01').getAttribute('aria-label')).toBe('1, Tuesday, December 1: not loaded yet');
-        expect([byDate(MONDAY).querySelector('.cell-out').textContent, byDate(MONDAY).getAttribute('aria-label').startsWith('Today, 7, Monday')]).toEqual(['1 out', true]);
+        expect([byDate(MONDAY).querySelector('.cell-out').textContent, byDate(MONDAY).getAttribute('aria-label').startsWith('Today, 7, Monday')]).toEqual(['1 absent', true]);
         expect([byDate(MONDAY).className, byDate(MONDAY).querySelector('.cell-count').textContent]).toEqual(['cell kv-target kv-focus kv-mark-under cell_today', '1']);
         expect(byDate(TUESDAY).getAttribute('aria-label')).toBe('8, Tuesday, December 8: 0 rooms under, 0 with no lead, 0 teachers absent. Pajama day');
         expect(byDate('2026-12-09').className).toBe('cell kv-target kv-focus kv-mark-nolead cell_special');
         expect(byDate('2026-12-09').getAttribute('aria-label')).toContain('. Special day');
         expect(all(el, '.week .day')[3].className).toBe('day kv-target kv-focus day_dashed');
         expect(byDate('2026-12-05').className).toContain('kv-mark-closed');
+        // Choosing a day of the month opens it.
+        const handler = opened(el);
+        byDate('2026-12-09').click();
+        expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09' });
         // The shared marks win: the home's own styles never paint a day's background over them.
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
         for (const rule of ['.day {', '.cell {']) expect(css.slice(css.indexOf(rule), css.indexOf('}', css.indexOf(rule)))).toMatch(/background: transparent/);
@@ -71,6 +77,26 @@ describe('calendar', () => {
         expect([cells.length, cells[0].dataset.date, cells.at(-1).dataset.date]).toEqual([31, '2027-01-01', '2027-01-31']);
         const busy = render(data);
         expect(all(busy, '.month .cell').find((c) => c.dataset.date === MONDAY).className).toBe('cell kv-target kv-focus kv-mark-under cell_heavy cell_today');
+    });
+
+    test('SHOW-25 words on a day\'s stripes or hatching sit on a white backing; the cards are working surfaces', () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const cell = all(el, '.month .cell').find((c) => c.dataset.date === MONDAY);
+        expect(['.cell-number', '.cell-out', '.cell-count'].map((s) => cell.querySelector(s).classList.contains('kv-on-mark'))).toEqual([true, true, true]);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.kv-on-mark \{\s*padding: 0 3px;\s*border-radius: 3px;\s*background: var\(--kv-white\);/);
+        expect(all(el, '[data-card]').map((c) => c.className)).toEqual(['kv-card kv-surface group', 'kv-card kv-surface group']);
+        const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
+        expect(own).not.toMatch(/:hover|\.sr\b|\.fallback/);
+    });
+
+    test('SHOW-2 the calendar reads in the center\'s words', () => {
+        const words = { room: 'class', rooms: 'classes', absent: 'away', closedDay: 'Day off', teacher: 'educator' };
+        const el = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
+        const days = all(el, '.week .day');
+        expect(days[0].getAttribute('aria-label')).toBe('Mon 7 Today, Monday, December 7: 1 class under, 0 with no lead, 1 educator away');
+        expect(days[5].getAttribute('aria-label')).toMatch(/: Day off$/);
+        expect(all(el, '.month .cell').find((c) => c.dataset.date === MONDAY).querySelector('.cell-out').textContent).toBe('1 away');
     });
 
     test('nothing shows without data, and a room closed for the day shows in the week', () => {

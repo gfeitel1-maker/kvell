@@ -1,6 +1,6 @@
 <template>
     <div class="calendar kv-enter" lwc:if={hasData}>
-        <div class="kv-card group" data-card="week">
+        <div class="kv-card kv-surface group" data-card="week">
             <div class="group-head"><h2 class="kv-title">This week</h2></div>
             <div class="week">
                 <template for:each={view.week} for:item="day">
@@ -15,7 +15,7 @@
                 </template>
             </div>
         </div>
-        <div class="kv-card group" data-card="month">
+        <div class="kv-card kv-surface group" data-card="month">
             <div class="group-head"><h2 class="kv-title">This month</h2><span class="kv-label">{view.month.label}</span></div>
             <div class="month">
                 <template for:each={view.month.weekdays} for:item="weekday">
@@ -23,9 +23,9 @@
                 </template>
                 <template for:each={view.month.days} for:item="cell">
                     <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
-                        <span class="cell-number">{cell.number}</span>
-                        <span class="cell-out kv-label">{cell.out}</span>
-                        <span class="cell-count">{cell.count}</span>
+                        <span class="cell-number kv-on-mark">{cell.number}</span>
+                        <span class="cell-out kv-label kv-on-mark">{cell.out}</span>
+                        <span class="cell-count kv-on-mark">{cell.count}</span>
                     </button>
                 </template>
             </div>

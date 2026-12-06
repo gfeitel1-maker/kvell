@@ -20,10 +20,10 @@ Part of [Kvell's protocol](README.md). Teachers, their roles and qualifications 
 | TEACH-14 | Each day MUST show where the teacher is, as the coverage rules work it out: in a room (by name), covering (tinted like a cover), break, planning time, on shift, absent and double-booked, each in words and never by colour alone; the week MUST be named by the teacher's name, or by the center's word for a teacher. | in force |
 | TEACH-15 | An absence's reason and a request's text MUST NOT appear on the Teachers screen or a teacher's week (D25, ACCESS-7). | in force |
 | TEACH-16 | A closed day, a day not loaded, a day that can't be worked out, an inactive teacher and an unknown teacher MUST each say so in words; a day's problems for this teacher (a usual block or cover in an inactive room or a room not on the list, or an inactive teacher's schedule) MUST be said in words under that day's heading. | in force |
-| TEACH-17 | One teacher's week MUST offer "Record an absence", which MUST send navigate { screen: 'leave', teacherId } for that teacher. Leave choosing that teacher is TEACH-23 (planned): until it is in force, Leave opens with no teacher chosen, so this button is not finished. | in force |
+| TEACH-17 | One teacher's week MUST offer "Record an absence", which MUST send navigate { screen: 'leave', teacherId } for that teacher. Leave then opens with that teacher chosen (TEACH-23). | in force |
 | TEACH-18 | Every control on these screens MUST be a real button or a labelled field with visible focus; a field's error MUST be tied to it. | in force |
 | TEACH-19 | One teacher's week MUST offer "Change usual schedule", opening the Teachers screen with that teacher chosen. | in force |
 | TEACH-20 | One teacher's week MUST offer "Make inactive" for an active teacher, MUST ask before acting, and then MUST send only that teacher's active set to false, never a deletion (ACCESS-3). | in force |
 | TEACH-21 | One teacher's week MUST offer "Assign as cover" (spec 5.3). | planned |
 | TEACH-22 | One teacher's week MUST show that teacher's messages (spec 5.3, R18). | planned |
-| TEACH-23 | Leave MUST open with the teacher sent by "Record an absence" already chosen in Record absence (needs the frame to pass teacherId to Leave and Leave to take it). | planned |
+| TEACH-23 | Leave MUST open on its absence records with the teacher sent by "Record an absence" already chosen in Record absence, when they are an active teacher; Leave opened from the list of screens MUST have no teacher chosen. | in force |

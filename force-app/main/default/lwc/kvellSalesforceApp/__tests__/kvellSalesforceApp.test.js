@@ -324,4 +324,20 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(2);
     });
+
+    test('SHOW-22 a date held but a first day that is not loads around the date, so today\'s week and month are held again', async () => {
+        const el = render();
+        await flush();
+        // Held: Dec 1 to Jan 8. Dec 1 to Jan 7 is held, so nothing loads.
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-07', from: '2026-12-01', to: '2027-01-07' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenCalledTimes(1);
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-02', to: '2027-02-02' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-26', toDate: '2027-02-02' });
+        // Dec 26 to Feb 2 holds Dec 28 itself, but not the start of its month: load around Dec 28.
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', from: '2026-12-01', to: '2027-01-28' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-28' });
+    });
 });

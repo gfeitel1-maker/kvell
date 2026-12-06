@@ -12,6 +12,7 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
  * shows what the coverage rules worked out (`plan` from planDay) and never suggests anyone (D23).
  *
  * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen.
+ * Method: `focusStretch({ roomId, start, end })`.
  */
 export default class KvellDailyView extends LightningElement {
     layout = emptyLayout();
@@ -92,6 +93,17 @@ export default class KvellDailyView extends LightningElement {
     handleStretch(event) {
         const { roomId, start, end } = event.currentTarget.dataset;
         this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end } }));
+    }
+
+    /**
+     * Put keyboard focus back where the admin was (after Assign cover closes): the stretch with that
+     * start and end in that room, or, when it is gone (a cover just placed), that room's heading.
+     */
+    @api
+    focusStretch({ roomId, start, end }) {
+        const stretch = [...this.template.querySelectorAll('button.seg')].find((b) => b.dataset.roomId === roomId && b.dataset.start === start && b.dataset.end === end);
+        const heading = [...this.template.querySelectorAll('.room-head')].find((h) => h.dataset.roomId === roomId);
+        (stretch ?? heading)?.focus();
     }
 }
 

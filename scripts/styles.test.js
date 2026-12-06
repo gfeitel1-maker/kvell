@@ -64,6 +64,44 @@ describe('SHOW-1 one visual system', () => {
         expect(NAMED_VALUE.test('border: 2px solid transparent;')).toBe(false);
     });
 
+    test('shared rules live only in the shared file, so no screen loses one by missing its copy (D68)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid']) {
+            expect([rule, new RegExp(`\\n\\${rule} \\{`).test(shared)]).toEqual([rule, true]);
+        }
+        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-button\[disabled\])[\s,{:]/;
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            expect([path.basename(file), copies.test(css)]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('every template that hides words for screen readers has the shared rule that hides them', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            const html = fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html'));
+            for (const file of html) {
+                if (!/class="([^"]* )?sr( [^"]*)?"/.test(fs.readFileSync(path.join(lwc, dir, file), 'utf8'))) continue;
+                const css = path.join(lwc, dir, file.replace(/\.html$/, '.css'));
+                expect([file, fs.existsSync(css) && fs.readFileSync(css, 'utf8').includes("@import 'c/kvellStyles';")]).toEqual([file, true]);
+            }
+        }
+    });
+
+    test('the frame\'s screens use only classes their own styles or the shared file define (or the shared marks)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        // Classes kept only as hooks for tests and code, with nothing to style.
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'room-needs', 'seg-label', 'nav', 'cover', 'day', 'nav-label', 'print-plan', 'option-text', 'option', 'facts', 'effects']);
+        for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellCoverPanel']) {
+            const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
+            const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');
+            const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
+            for (const name of new Set(used)) {
+                const defined = hooks.has(name) || name.startsWith('kv-mark-') || [own, shared].some((css) => new RegExp(`\\.${name}(?![\\w-])`).test(css));
+                expect([dir, name, defined]).toEqual([dir, name, true]);
+            }
+        }
+    });
+
     test('every screen imports the shared style file', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').includes("@import 'c/kvellStyles';")]).toEqual([path.basename(file), true]);

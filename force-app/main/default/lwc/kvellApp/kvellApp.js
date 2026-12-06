@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, coverOptions, addDays } from 'c/coverageRules';
+import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
-import { Word } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup', 'room', 'teacher'];
 
@@ -14,7 +14,11 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  * Inputs: `data` (the rules input, docs/data.md, with the center's `words`, and optionally the
  * `range` { from, to } of dates it holds records for) and `today`. A date outside the range shows
  * "Loading" instead of a plan made without its absences and covers.
- * Events: `needdata` { date } when another date is chosen, so the holder can load it;
+ * Events: `needdata` { date, from?, to? } when records are needed that may not be held, so the
+ *         holder can load around `date` (`from` and `to`: the first and last days that must be
+ *         held with it). The frame asks for the day chosen on the grid, and for today's records
+ *         (its week, its month and the 31 days after it) on every other screen but a room's week,
+ *         which asks for its own dates, as the leave screen does;
  *         `save` { change } when the admin makes a change:
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } },
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
@@ -23,14 +27,16 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         { type: 'saveRecords', changes, token } (several saveRecord changes saved in order, each
  *           only after the one before it has saved; the leave screen's Accept). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
- * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`; the
- * leave screen also `needdata` { date, to? }, to check days outside the records held (`to`: the
- * last day that must be held with `date`).
+ * Every screen may send `save`, `navigate` { screen, roomId?, teacherId?, requestId? } and
+ * `openday`; the leave screen and a room's week also `needdata` { date, to? }, passed on as they
+ * are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, teacherId: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, teacherId: null, requestId: null };
     plan;
     options = [];
+    focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
+    returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
     /** The answer to the last change sent with a token: { token, ok, error } (the leave screen's Accept). */
     @api saved;
 
@@ -68,6 +74,10 @@ export default class KvellApp extends LightningElement {
 
     get teacherId() {
         return this.state.teacherId;
+    }
+
+    get requestId() {
+        return this.state.requestId;
     }
 
     get focusRoom() {
@@ -114,22 +124,25 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'teacher';
     }
 
-    /** The list of screens, with what's waiting beside them (from the home's round-up). */
+    /**
+     * The list of screens, with what's waiting beside them (from the home's round-up), each count on
+     * the screen where it is dealt with: setup needs on Rooms or Teachers, where they are fixed.
+     */
     get navItems() {
         const words = this.words;
         const counts = this.state.data && this.state.today ? roundUp({ data: this.state.data, today: this.state.today }) : {};
         const at = (key) => this.screen === key || (key === 'rooms' && this.screen === 'room') || (key === 'teachers' && this.screen === 'teacher');
-        const badge = (n) => (n ? String(n) : '');
+        const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         return [
-            { key: 'home', label: 'Today', badge: badge(counts.needs) },
-            { key: 'day', label: 'Grid', hint: 'day by room' },
+            { key: 'home', label: 'Today', ...badge(counts.needs, 'to look at') },
+            { key: 'day', label: 'Grid', hint: `day by ${word('room', words)}` },
             { key: 'calendar', label: 'Calendar', hint: 'week, month' },
             { key: 'sep1', separator: true },
-            { key: 'rooms', label: Word('rooms', words) },
-            { key: 'teachers', label: Word('teachers', words) },
-            { key: 'leave', label: 'Leave requests', badge: badge(counts.requestsWaiting) },
+            { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
+            { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
+            { key: 'leave', label: 'Leave requests', ...badge(counts.requestsWaiting, 'new') },
             { key: 'sep2', separator: true },
-            { key: 'setup', label: 'Setup', badge: badge(counts.setupCount) }
+            { key: 'setup', label: 'Setup' }
         ].map((i) => ({ ...i, current: at(i.key) }));
     }
 
@@ -165,8 +178,9 @@ export default class KvellApp extends LightningElement {
             .format(new Date(`${date}T00:00:00Z`));
     }
 
-    get isToday() {
-        return this.state.date === this.state.today;
+    /** Today is already shown: Today can't be used, but keeps focus (aria-disabled, not disabled). */
+    get todayDisabled() {
+        return String(this.state.date === this.state.today);
     }
 
     get isLoading() {
@@ -181,36 +195,61 @@ export default class KvellApp extends LightningElement {
         return this.state.request;
     }
 
-    /** A screen from the list, or from another screen (with the room or teacher it is about). */
+    /** A screen chosen in the list of screens: focus stays on the list's button. */
+    chooseScreen(event) {
+        this.show(event.detail, false);
+    }
+
+    /** A screen asked for by another screen (with the room, teacher or request it is about). */
     navigate(event) {
-        const { screen, roomId, teacherId } = event.detail;
+        this.show(event.detail, true);
+    }
+
+    /**
+     * Show a screen. The button pressed inside the old screen goes with it, so focus moves to the new
+     * screen's title. The home is always about today. Whatever the screen shows must be held: the
+     * day chosen for the grid, today's records for the rest (a room's week asks for its own).
+     */
+    show({ screen, roomId, teacherId, requestId }, fromScreen) {
         if (!SCREENS.includes(screen)) return;
-        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, teacherId: teacherId ?? null });
-        // The home is always about today: coming back to it returns to today and its records.
-        if (screen === 'home' && this.state.date !== this.state.today) this.goTo(this.state.today);
+        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
+        this.focusTitle = fromScreen;
+        const { data, today, date } = this.state;
+        if (!data || !today) return;
+        if (screen === 'home' && date !== today) this.update({ date: today });
+        if (screen === 'day') {
+            if (!this.holds(date, date)) this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
+        } else if (screen !== 'room') {
+            const monday = addDays(today, 1 - weekdayOf(today));
+            const monthStart = `${today.slice(0, 7)}-01`;
+            const from = monthStart < monday ? monthStart : monday;
+            const to = addDays(today, 31);
+            if (!this.holds(from, to)) this.dispatchEvent(new CustomEvent('needdata', { detail: { date: today, from, to } }));
+        }
+    }
+
+    /** The records held cover every day from `from` to `to` (all of them, when no range is given). */
+    holds(from, to) {
+        const range = this.state.data.range;
+        return !range || (from >= range.from && to <= range.to);
     }
 
     /** Open a day on the grid: the room chosen, and Assign cover if a stretch was chosen. */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
         this.update({ screen: 'day', focusRoom: roomId ?? null });
+        this.focusTitle = true;
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
     }
 
     /**
-     * A screen needs the records for a date: that date becomes the one chosen, as when a day is
-     * chosen on the grid, so going back to the home reloads today's. The leave screen may add `to`,
-     * the last day that must be held with it.
+     * A screen needs the records for other dates (the leave screen may add `to`, the last day that
+     * must be held with it): passed on as asked. The day chosen on the grid stays as it was.
      */
     passNeedData(event) {
         const { date, to } = event.detail;
-        if (!to) {
-            this.goTo(date);
-            return;
-        }
-        this.update({ date, request: null });
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date, to } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: to ? { date, to } : { date } }));
     }
 
     /** A change from any screen, passed to whatever holds the records. */
@@ -246,21 +285,38 @@ export default class KvellApp extends LightningElement {
     }
 
     backToToday() {
-        this.goTo(this.state.today);
+        if (this.state.date !== this.state.today) this.goTo(this.state.today);
     }
 
     openCover(event) {
         this.update({ request: { ...event.detail } });
     }
 
+    /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
     closeCover() {
+        const { roomId, start, end } = this.state.request;
+        this.returnFocus = { roomId, start, end };
         this.update({ request: null });
     }
 
+    /** A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. */
     chooseCover(event) {
         const { roomId, start, end } = this.state.request;
         const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
+        this.returnFocus = { roomId };
         this.update({ request: null });
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover } } }));
+    }
+
+    renderedCallback() {
+        if (this.focusTitle) {
+            this.focusTitle = false;
+            this.template.querySelector('.title').focus();
+        }
+        if (this.returnFocus) {
+            const at = this.returnFocus;
+            this.returnFocus = null;
+            this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
+        }
     }
 }

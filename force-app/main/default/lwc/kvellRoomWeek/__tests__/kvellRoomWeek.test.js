@@ -193,7 +193,9 @@ describe("one room's week", () => {
         const host = document.createElement('div');
         const asked = [];
         const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
-        host.addEventListener('needdata', (e) => {
+        // The ask goes to the frame (kvellApp passes it on), so it doesn't bubble past the week.
+        host.addEventListener('needdata', () => asked.push('bubbled'));
+        el.addEventListener('needdata', (e) => {
             const { date } = e.detail;
             asked.push(date);
             const held = el.data.range;
@@ -292,9 +294,9 @@ describe("one room's week", () => {
         const data = { ...smallCenter(), range: { from: '2026-12-01', to: '2026-12-09' } };
         const host = document.createElement('div');
         const handler = jest.fn();
-        host.addEventListener('needdata', handler);
         document.body.appendChild(host);
         const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
+        el.addEventListener('needdata', handler);
         Object.assign(el, { data, today: TUESDAY, roomId: 'r-tod' });
         host.appendChild(el);
         await flush();

@@ -235,15 +235,6 @@
     gap: var(--kv-space-3);
 }
 
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
 @media (max-width: 640px) {
     .block {
         grid-template-columns: minmax(0, 1fr);

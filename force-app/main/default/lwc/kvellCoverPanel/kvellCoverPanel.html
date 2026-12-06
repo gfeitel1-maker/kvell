@@ -1,8 +1,8 @@
 <template>
-    <section class="panel kv-card" role="dialog" aria-label={heading} onkeydown={handleKeydown}>
+    <section class="panel kv-card kv-surface kv-enter" role="dialog" aria-label={heading} onkeydown={handleKeydown}>
         <header class="panel-head">
-            <h2 class="panel-title">{heading}</h2>
-            <button class="kv-button kv-button_secondary" data-close onclick={handleClose}>{closeLabel}</button>
+            <h2 class="kv-title">{heading}</h2>
+            <button class="kv-button kv-button_secondary kv-focus" data-close onclick={handleClose}>{closeLabel}</button>
         </header>
         <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
         <ul class="options">
@@ -21,7 +21,7 @@
                             </template>
                         </ul>
                     </div>
-                    <button class="kv-button kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
                 </li>
             </template>
         </ul>

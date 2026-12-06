@@ -198,12 +198,3 @@
 .row-actions .kv-label + .kv-button {
     margin-left: var(--kv-space-1);
 }
-
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}

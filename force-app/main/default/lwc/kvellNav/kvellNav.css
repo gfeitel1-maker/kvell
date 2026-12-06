@@ -6,11 +6,6 @@
     padding: var(--kv-space-2);
 }
 
-.nav:hover {
-    transform: none;
-    box-shadow: none;
-}
-
 .nav-item {
     display: flex;
     justify-content: space-between;
@@ -53,4 +48,16 @@
     font-size: var(--kv-text-xs);
     font-weight: 600;
     text-align: center;
+}
+
+/* A narrow window or high zoom (WCAG 1.4.10): the screens wrap into rows of buttons. */
+@media (max-width: 720px) {
+    .nav {
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .sep {
+        display: none;
+    }
 }

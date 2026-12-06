@@ -1,7 +1,9 @@
 @import 'c/kvellStyles';
 
+/* Assign cover beside the grid: a working surface in the shared rhythm (D68), with at most one
+   primary action (D45), so each teacher's Choose is a small secondary button. */
 .panel {
-    padding: 16px;
+    padding: var(--kv-space-4);
     max-height: calc(100vh - 160px);
     overflow: auto;
 }
@@ -10,13 +12,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.panel-title {
-    margin: 0;
-    font-size: 1rem;
+    gap: var(--kv-space-3);
+    margin-bottom: var(--kv-space-3);
 }
 
 .options,
@@ -31,8 +28,8 @@
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    gap: 12px;
-    padding: 10px 0;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-2) 0;
     border-top: 1px solid var(--kv-line);
 }
 
@@ -42,6 +39,6 @@
 
 .facts,
 .effects {
-    font-size: 0.85rem;
+    font-size: var(--kv-text-sm);
     margin-top: 2px;
 }
