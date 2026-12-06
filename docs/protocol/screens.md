@@ -20,3 +20,8 @@ center's own words for its terms (D48), and every mark recognizable without a le
 | SHOW-13 | The day's counts and a filter for rooms that need attention MUST sit above the grid. Moved to the round-up home (D61, D64). | retired |
 | SHOW-14 | Each of a room's own teachers MUST keep their own lane all day, named at the top with their role: white while in the room, grey while away, the why on hover and for screen readers, never an absence reason (D25, D63). | in force |
 | SHOW-15 | Escape MUST close Assign cover. | in force |
+| SHOW-16 | Kvell MUST open on the round-up home, with the day grid one choice away (D64). | in force |
+| SHOW-17 | The home MUST list today's rooms that need a look, rooms under first, each day as a track in the grid's marks; choosing an under or no-lead mark MUST open Assign cover for that stretch, and choosing the room MUST open its day. | in force |
+| SHOW-18 | The home MUST show who is absent today (never the reason, D25) and who is covering, each with their stretch of the day. | in force |
+| SHOW-19 | The home MUST show this week's days and this month's calendar (D58), each day shaded by its problems, closed or not-yet-loaded days dashed; choosing a day MUST open it. | in force |
+| SHOW-20 | The home MUST show every room and every teacher scheduled today as small marks in the grid's shades, with names and status on hover and for screen readers. | in force |

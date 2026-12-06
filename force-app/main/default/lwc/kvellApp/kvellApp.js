@@ -2,8 +2,8 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays } from 'c/coverageRules';
 
 /**
- * Kvell's screens without any Salesforce code: the chosen date, the toolbar, the daily view and
- * the Assign cover panel. Whatever holds the records sits outside it and answers its events, so
+ * Kvell's screens without any Salesforce code: the round-up home it opens on (D64), the chosen
+ * date, the toolbar, the daily view and the Assign cover panel. Whatever holds the records sits outside it and answers its events, so
  * the same shell runs in Salesforce (kvellSalesforceApp) and in the local preview.
  *
  * Inputs: `data` (the rules input, docs/data.md, with the center's `words`, and optionally the
@@ -14,7 +14,7 @@ import { planDay, coverOptions, addDays } from 'c/coverageRules';
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } }.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, view: 'home', focusRoom: null };
     plan;
     options = [];
 
@@ -51,6 +51,38 @@ export default class KvellApp extends LightningElement {
         if (!date) return '';
         return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
             .format(new Date(`${date}T00:00:00Z`));
+    }
+
+    get isHome() {
+        return this.state.view === 'home';
+    }
+
+    get homePressed() {
+        return String(this.isHome);
+    }
+
+    get dayPressed() {
+        return String(!this.isHome);
+    }
+
+    get focusRoom() {
+        return this.state.focusRoom;
+    }
+
+    showHome() {
+        this.update({ view: 'home', request: null });
+    }
+
+    showDay() {
+        this.update({ view: 'day' });
+    }
+
+    /** From the home: open a day, the room chosen there, and Assign cover if a stretch was chosen. */
+    openDay(event) {
+        const { date, roomId, start, end } = event.detail;
+        this.update({ view: 'day', focusRoom: roomId ?? null });
+        this.goTo(date);
+        if (start) this.update({ request: { roomId, start, end } });
     }
 
     get isToday() {

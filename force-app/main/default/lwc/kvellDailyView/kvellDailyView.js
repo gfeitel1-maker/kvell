@@ -51,9 +51,21 @@ export default class KvellDailyView extends LightningElement {
         this.change('words', value);
     }
 
+    /** A room to bring into view, chosen on the home (D64). */
+    @api focusRoom;
+
     change(key, value) {
         this.input = { ...this.input, [key]: value };
         this.layout = layOut(this.input);
+    }
+
+    renderedCallback() {
+        if (!this.focusRoom || this.focusRoom === this.scrolledTo) return;
+        const column = this.template.querySelector(`.column[data-room-id="${this.focusRoom}"]`);
+        const scroller = this.template.querySelector('.scroller');
+        if (!column || !scroller) return;
+        this.scrolledTo = this.focusRoom;
+        scroller.scrollLeft = Math.max(0, column.offsetLeft - 64);
     }
 
     get hasPlan() {

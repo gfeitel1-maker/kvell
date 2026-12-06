@@ -1,0 +1,324 @@
+@import 'c/kvellStyles';
+
+.home {
+    padding: 16px;
+}
+
+.closed {
+    padding: 24px;
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+/* A calm table of cards, like Shoresh's Roots: two across on a laptop, one on a narrow screen. */
+.table {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.card {
+    padding: 16px;
+}
+
+.wide {
+    grid-column: 1 / -1;
+}
+
+h2 {
+    margin: 0 0 12px;
+    font-size: 1rem;
+}
+
+.month-label {
+    font-weight: 400;
+}
+
+.clear {
+    margin: 0;
+    font-size: 1.4rem;
+}
+
+.rows {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+
+/* A row: a name, then the day as a track with the grid's own marks. */
+.row {
+    display: grid;
+    grid-template-columns: minmax(120px, 30%) 1fr;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 4px 6px;
+    background: none;
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    color: var(--kv-ink);
+}
+
+.row-name {
+    font-weight: 600;
+    overflow-wrap: break-word;
+}
+
+.row-where {
+    display: block;
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+
+.scale {
+    position: relative;
+    height: 14px;
+}
+
+.scale-mark {
+    position: absolute;
+    font-size: 0.7rem;
+    transform: translateX(-50%);
+}
+
+.track {
+    position: relative;
+    height: 24px;
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 6px;
+    padding: 0;
+    border: 0;
+}
+
+button.mark {
+    cursor: pointer;
+}
+
+.link {
+    padding: 0;
+    background: none;
+    border: 0;
+    font: inherit;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+}
+
+.link:hover {
+    text-decoration: underline;
+}
+
+.mark_under {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 4px, var(--kv-blue-tint) 4px, var(--kv-blue-tint) 8px);
+    border-left: 2px solid var(--kv-blue);
+}
+
+.mark_nolead {
+    background: var(--kv-blue-tint);
+    border-left: 2px dashed var(--kv-blue);
+}
+
+.mark_unknown {
+    background: repeating-linear-gradient(-45deg, var(--kv-line), var(--kv-line) 3px, transparent 3px, transparent 7px);
+}
+
+.mark_away {
+    background: var(--kv-line);
+}
+
+.mark_cover {
+    background: var(--kv-blue-tint);
+    border-left: 2px solid var(--kv-blue);
+}
+
+/* The week: a day each, its rooms as small tiles in the grid's marks. */
+.week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.day {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.day_today {
+    border: 2px solid var(--kv-blue);
+}
+
+.day_closed,
+.day_unknown {
+    background: var(--kv-grey);
+    border-style: dashed;
+}
+
+.day-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 12px);
+    gap: 3px;
+}
+
+.tile {
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: 3px;
+}
+
+.tile_under {
+    background: repeating-linear-gradient(45deg, var(--kv-blue), var(--kv-blue) 2px, var(--kv-blue-wash) 2px, var(--kv-blue-wash) 4px);
+    border-color: var(--kv-blue);
+}
+
+.tile_nolead {
+    background: var(--kv-blue-tint);
+    border: 1px dashed var(--kv-blue);
+}
+
+.tile_unknown {
+    background: repeating-linear-gradient(-45deg, var(--kv-line), var(--kv-line) 2px, transparent 2px, transparent 4px);
+}
+
+.tile_closed {
+    background: var(--kv-grey);
+    border-style: dashed;
+}
+
+/* Rooms: the same marks as named tiles. */
+.room-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
+}
+
+.room-tiles .tile {
+    width: auto;
+    height: auto;
+    padding: 6px;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+}
+
+/* The month: a calendar, each day shaded by how many rooms run under (D58). */
+.month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.weekday {
+    font-size: 0.7rem;
+    text-align: center;
+}
+
+.cell {
+    position: relative;
+    min-height: 36px;
+    padding: 3px 4px;
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 0.75rem;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+}
+
+.cell-count {
+    position: absolute;
+    right: 4px;
+    bottom: 2px;
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.cell_under {
+    background: var(--kv-blue-tint);
+    border-color: var(--kv-blue);
+}
+
+.cell_heavy {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 4px, var(--kv-blue-tint) 4px, var(--kv-blue-tint) 8px);
+}
+
+.cell_closed,
+.cell_unknown {
+    background: var(--kv-grey);
+    border-style: dashed;
+}
+
+.cell_outside {
+    visibility: hidden;
+}
+
+.cell_today {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: -2px;
+}
+
+/* Teachers working today as small marks: white working, grey hatched out, blue covering; names on hover. */
+.dots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 16px);
+    gap: 4px;
+}
+
+.dot {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: 50%;
+}
+
+.dot_away {
+    background: repeating-linear-gradient(135deg, var(--kv-line), var(--kv-line) 2px, var(--kv-grey) 2px, var(--kv-grey) 4px);
+    border: 1px dashed var(--kv-muted);
+}
+
+.dot_idle {
+    background: var(--kv-grey);
+    border-style: dashed;
+}
+
+.dot_cover {
+    background: var(--kv-blue-tint);
+    border: 2px solid var(--kv-blue);
+}
