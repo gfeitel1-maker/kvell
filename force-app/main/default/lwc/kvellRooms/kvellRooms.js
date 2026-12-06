@@ -4,9 +4,11 @@ import {
     ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 import { clock } from 'c/kvellGrid';
+import { checkTimes } from 'c/coverageRules';
 
 let tokens = 0; // each save's own token, so only the answer to it settles that save
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
+const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
 /**
  * Rooms and age groups (D22, D28, D33, D40, D60, D76). On the left, every room (active and
@@ -255,11 +257,22 @@ export default class KvellRooms extends LightningElement {
                 name,
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                // Two facts and the nap, no ratio: the ratio is on the age group's own row (ROOMS-1).
-                facts: [groupNames(room, groups, w), childText(room.childCount), napShort(room, w)].join(' · '),
+                // Two facts and the nap, no ratio: the ratio is on the age group's own row (ROOMS-1);
+                // its own hours only when it has them (ROOMS-41).
+                facts: [groupNames(room, groups, w), childText(room.childCount), napShort(room, w), this.ownHoursText(room)].filter(Boolean).join(' · '),
                 inactive: room.active === false
             };
         });
+    }
+
+    /** A room's own hours, said only when it has them: "6:30 AM to 6:00 PM" (ROOMS-41). */
+    ownHoursText(room) {
+        if (!TIME.test(room.openTime ?? '') && !TIME.test(room.closeTime ?? '')) return '';
+        const center = this.data?.center ?? {};
+        const open = room.openTime || center.openTime;
+        const close = room.closeTime || center.closeTime;
+        if (checkTimes(open, close)) return 'hours not usable';
+        return `open ${clock(open)} to ${clock(close)}`;
     }
 
     get hasRooms() {
@@ -409,7 +422,10 @@ export default class KvellRooms extends LightningElement {
                 displayOrder: field('displayOrder', 'Display order', `Lower numbers come first in Coverage. Blank counts as 0.`),
                 childCount: field('childCount', 'Child count', `The most children the ${word('room', w)} holds: its upper limit.`, true),
                 napStart: field('napStart', `${Word('nap', w)} start`, `Leave both blank if the ${word('room', w)} doesn't ${word('nap', w)}.`),
-                napEnd: field('napEnd', `${Word('nap', w)} end`)
+                napEnd: field('napEnd', `${Word('nap', w)} end`),
+                // ROOMS-40: blank is the center's, said with the center's own time.
+                openTime: field('openTime', 'Opens', this.centerTimeHint('openTime')),
+                closeTime: field('closeTime', 'Closes', this.centerTimeHint('closeTime'))
             };
         }
         return {
@@ -418,6 +434,16 @@ export default class KvellRooms extends LightningElement {
             napChildrenPerTeacher: field('napChildrenPerTeacher', `${Word('nap', w)} children per ${word('teacher', w)}`,
                 `Blank means the same as normal.`)
         };
+    }
+
+    /** "Blank: the center's 7:00 AM" (ROOMS-40). */
+    centerTimeHint(key) {
+        const time = this.data?.center?.[key];
+        return TIME.test(time ?? '') ? `Blank: the center's ${clock(time)}` : "Blank: the center's time";
+    }
+
+    get hoursNote() {
+        return `Kvell judges this ${word('room', this.words)}'s ${word('ratio', this.words)} only while it is open.`;
     }
 
     get activeHint() {
@@ -544,7 +570,7 @@ export default class KvellRooms extends LightningElement {
      * checks everything again. The two nap times share their errors, so changing one clears both.
      */
     clearError(field) {
-        const gone = NAP_TIMES.includes(field) ? NAP_TIMES : [field];
+        const gone = NAP_TIMES.includes(field) ? NAP_TIMES : HOURS.includes(field) ? HOURS : [field];
         if (gone.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !gone.includes(key)));
     }
 
@@ -592,7 +618,12 @@ export default class KvellRooms extends LightningElement {
         if (this.pending) return; // the last save hasn't been answered: a second press sends nothing
         this.leaving = false;
         const kind = this.chosen.kind;
-        const { errors, record } = kind === 'room' ? checkRoom(this.draft, this.words) : checkAgeGroup(this.draft, this.words);
+        const checked = kind === 'room' ? checkRoom(this.draft, this.words) : checkAgeGroup(this.draft, this.words);
+        const hours = kind === 'room' ? hoursErrors(this.draft, this.data?.center ?? {}) : {};
+        const errors = { ...checked.errors, ...hours };
+        // ROOMS-40: the room's own hours go with it; a blank one is saved blank (the center's).
+        let record = Object.keys(hours).length ? null : checked.record;
+        if (record && kind === 'room') record = { ...record, openTime: this.draft.openTime || null, closeTime: this.draft.closeTime || null };
         this.errors = errors;
         if (!record) {
             this.status = '';
@@ -672,9 +703,32 @@ function roomDraft(room) {
         childCount: text(room.childCount),
         napStart: room.napStart ?? '',
         napEnd: room.napEnd ?? '',
+        openTime: room.openTime ?? '',
+        closeTime: room.closeTime ?? '',
         active: room.active !== false,
         ageGroupIds: [...(room.ageGroupIds ?? [])]
     };
+}
+
+/**
+ * ROOMS-40: a room's own hours, checked as Salesforce checks them (on 5-minute marks, closing after
+ * opening), a blank one standing for the center's, so a room closing before the center opens is refused.
+ */
+function hoursErrors(draft, center) {
+    const errors = {};
+    for (const key of HOURS) {
+        const refused = draft[key] ? checkTimes(draft[key], '24:00') : null;
+        if (refused) errors[key] = refused === 'notOnFiveMinutes' ? 'Use a time on a 5-minute mark, such as 6:30 or 6:35.' : 'Enter a time, or leave it blank.';
+    }
+    if (Object.keys(errors).length || (!draft.openTime && !draft.closeTime)) return errors;
+    const open = draft.openTime || center.openTime;
+    const close = draft.closeTime || center.closeTime;
+    if (open && close && checkTimes(open, close)) {
+        errors.closeTime = draft.openTime && draft.closeTime
+            ? 'Closing must be after opening.'
+            : `Closing must be after opening: the center's ${draft.openTime ? 'closing' : 'opening'} time is ${clock(draft.openTime ? close : open)}.`;
+    }
+    return errors;
 }
 
 function ageGroupDraft(group) {

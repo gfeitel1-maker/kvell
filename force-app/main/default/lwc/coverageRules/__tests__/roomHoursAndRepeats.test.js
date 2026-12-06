@@ -113,7 +113,7 @@ describe('R25 opening hours follow the rooms', () => {
         expect(outside).toEqual(['b2', 'b4']);
     });
 
-    test('R25 the day\'s hours widen to every open room, so the grid draws a room open early', () => {
+    test('ROOMS-42 R25 the day\'s hours widen to every open room, so the grid draws a room open early', () => {
         const data = withRoom('r-tod', { openTime: '06:30', closeTime: '18:30' });
         const plan = planDay(data, MONDAY);
         expect(plan.hours).toEqual({ open: '06:30', close: '18:30' });
@@ -136,7 +136,7 @@ describe('R25 opening hours follow the rooms', () => {
         expect(kinds(planDay(data({ openTime: '18:30' }), MONDAY))).toEqual(['endNotAfterStart']);
     });
 
-    test('R24 R25 Coverage\'s grey closed time follows each room\'s own hours', () => {
+    test('ROOMS-42 R24 R25 Coverage\'s grey closed time follows each room\'s own hours', () => {
         const data = withRoom('r-tod', { openTime: '06:30' }, {
             rooms: [...center().rooms.map((r) => (r.id === 'r-tod' ? { ...r, openTime: '06:30' } : r.id === 'r-pre' ? { ...r, closeTime: '16:00' } : r))]
         });

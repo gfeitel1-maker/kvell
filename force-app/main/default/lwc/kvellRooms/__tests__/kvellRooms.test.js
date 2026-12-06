@@ -347,7 +347,7 @@ describe('asked for a room or age group', () => {
         expect(handler.mock.calls[0][0].detail.change).toEqual({
             type: 'saveRecord',
             kind: 'room',
-            record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, active: true, ageGroupIds: ['inf', 'pre'] },
+            record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, openTime: null, closeTime: null, active: true, ageGroupIds: ['inf', 'pre'] },
             token: expect.stringMatching(/^rooms-\d+$/)
         });
         expect($(el, '.kv-status').textContent).toBe('Saving Toddler room. If Salesforce refuses it, what you typed stays here to correct.');
@@ -394,7 +394,7 @@ describe('asked for a room or age group', () => {
         await type(el, 'napEnd', '13:30');
         await submit(el);
         expect(handler.mock.calls[0][0].detail.change.record).toEqual({
-            name: 'Garden', displayOrder: 3, childCount: 0, napStart: '12:00', napEnd: '13:30', active: true, ageGroupIds: []
+            name: 'Garden', displayOrder: 3, childCount: 0, napStart: '12:00', napEnd: '13:30', openTime: null, closeTime: null, active: true, ageGroupIds: []
         });
         // Still open while Salesforce answers, with what was typed; Save waits (focus stays on it).
         expect($(el, 'form h2').textContent).toBe('New room');
@@ -750,7 +750,7 @@ describe('words and access', () => {
         expect($(el, '[data-action="open-week"]').getAttribute('aria-label')).toBe('Open its week: (no name)');
         expect($(el, 'form').textContent).toContain("With no age band, Kvell can't work out what this class needs.");
         expect($(el, 'form').textContent).toContain('Classes are never deleted.');
-        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Rest start', 'Rest end']);
+        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Rest start', 'Rest end', 'Opens', 'Closes']);
         await type(el, 'napStart', '12:00');
         await submit(el);
         expect(errorOf(el, 'napEnd')[1]).toBe('Enter both rest times, or neither.');
