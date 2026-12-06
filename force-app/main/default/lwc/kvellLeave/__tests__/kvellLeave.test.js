@@ -91,8 +91,23 @@ function problems(el, scope = '') {
     const fields = $$(el, `${scope} .kv-error[id]`).map(text).filter(Boolean);
     return [...fields, ...$$(el, `${scope} .errors li:not([data-fields="true"])`).map(text)];
 }
+/** Record absence's teacher field: one type-ahead box (U19); `data-chosen` holds the teacher chosen. */
+const teacherBox = (root) => root.querySelector('input[data-field="teacherId"]');
+const chosenTeacher = (root) => teacherBox(root).dataset.chosen ?? '';
+/** The names Record absence's teacher field offers once it has focus, for what is typed in it. */
+async function offered(root) {
+    teacherBox(root).dispatchEvent(new CustomEvent('focus'));
+    await flush();
+    return [...root.querySelectorAll('[role="option"]')].map(text);
+}
+/** Choose a teacher in Record absence: empty the box, which lists everyone, and click their name. */
+async function pickTeacher(root, id) {
+    await setField(root, 'input[data-field="teacherId"]', '', 'input');
+    root.querySelector(`[role="option"][data-id="${id}"]`).click();
+    await flush();
+}
 async function showAbsences(el) {
-    await click(el, '[data-section="absences"].switch');
+    await click(el, '[role="tab"][data-section="absences"]');
 }
 
 afterEach(() => {
@@ -108,7 +123,7 @@ describe('LEAVE-7 the requests list', () => {
             ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
             ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Vacation']
         ]);
-        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
         // "Out until Thursday": a last day with the first not given says so.
         el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', kind: 'sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
@@ -116,13 +131,14 @@ describe('LEAVE-7 the requests list', () => {
         });
     });
 
-    test('filter chips for kind and status say which is on, shaded with a full outline', async () => {
+    test('filter chips for kind and status say which is on, shaded with a full outline and a check mark', async () => {
         const el = render();
-        const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-pressed'), c.className]);
+        const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-checked'), c.className]);
         expect(chips('kind')).toEqual([
-            ['All', 'true', `${TOGGLE} chip kv-selected`], ['Sick', 'false', `${TOGGLE} chip`], ['Vacation', 'false', `${TOGGLE} chip`], ['Other', 'false', `${TOGGLE} chip`]
+            ['✓All', 'true', `${TOGGLE} chip kv-selected`], ['Sick', 'false', `${TOGGLE} chip`], ['Vacation', 'false', `${TOGGLE} chip`], ['Other', 'false', `${TOGGLE} chip`]
         ]);
-        expect(chips('status').map((c) => c[0])).toEqual(['New', 'Set aside', 'Accepted', 'Replaced']);
+        expect($(el, '[data-filter="kind"] .tick').getAttribute('aria-hidden')).toBe('true');
+        expect(chips('status').map((c) => c[0])).toEqual(['✓New', 'Set aside', 'Accepted', 'Replaced']);
         await click(el, '[data-filter="kind"][data-key="vacation"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-2']);
         await click(el, '[data-filter="status"][data-key="accepted"]');
@@ -133,21 +149,70 @@ describe('LEAVE-7 the requests list', () => {
         await click(el, '[data-filter="kind"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
-        expect(chips('status')[1]).toEqual(['Set aside', 'true', `${TOGGLE} chip kv-selected`]);
+        expect(chips('status')[1]).toEqual(['✓Set aside', 'true', `${TOGGLE} chip kv-selected`]);
     });
 
-    test('the filters and the switch are the shared small button, pressed state said, with no look of their own', async () => {
+    test('each filter row has its label in view and is a radio group; only the chosen filter is in the Tab order, arrows move the choice', async () => {
         const el = render();
-        const switches = () => $$(el, '[role="group"][aria-label="Show"] button').map((b) => [b.dataset.section, b.getAttribute('aria-pressed'), b.className]);
-        expect(switches()).toEqual([
-            ['requests', 'true', `${TOGGLE} switch kv-selected`],
-            ['absences', 'false', `${TOGGLE} switch`]
+        const groups = $$(el, '[role="radiogroup"]');
+        expect(groups.map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Kind', 'Status']);
+        expect(groups.map((g) => g.previousElementSibling.className)).toEqual(['filter-label', 'filter-label']);
+        expect($$(el, '[data-filter]').every((b) => b.tagName === 'BUTTON' && b.getAttribute('role') === 'radio')).toBe(true);
+        const tabStops = () => $$(el, '[data-filter="kind"]').map((b) => b.getAttribute('tabindex'));
+        expect(tabStops()).toEqual(['0', '-1', '-1', '-1']);
+        const key = async (node, k) => {
+            node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+            await flush();
+        };
+        await key($(el, '[data-filter="kind"][data-key="all"]'), 'ArrowRight');
+        expect([tabStops(), el.shadowRoot.activeElement.dataset.key]).toEqual([['-1', '0', '-1', '-1'], 'sick']);
+        await key($(el, '[data-filter="kind"][data-key="sick"]'), 'ArrowLeft');
+        await key($(el, '[data-filter="kind"][data-key="all"]'), 'ArrowLeft');
+        expect(el.shadowRoot.activeElement.dataset.key).toBe('other');
+        await key($(el, '[data-filter="kind"][data-key="other"]'), 'Home');
+        expect(el.shadowRoot.activeElement.dataset.key).toBe('all');
+        await key($(el, '[data-filter="status"][data-key="new"]'), 'End');
+        expect([el.shadowRoot.activeElement.dataset.key, $(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')]).toEqual(['replaced', 'true']);
+        // Any other key is left alone.
+        await key($(el, '[data-filter="status"][data-key="replaced"]'), 'a');
+        expect($(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')).toBe('true');
+    });
+
+    test('a line above the list says how many requests are showing, of which status and kind', async () => {
+        const el = render();
+        const count = () => text($(el, '[data-note="count"]'));
+        expect(count()).toBe('3 new requests');
+        await click(el, '[data-filter="kind"][data-key="sick"]');
+        expect(count()).toBe('1 new sick request');
+        await click(el, '[data-filter="kind"][data-key="all"]');
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        expect(count()).toBe('1 request set aside');
+        await click(el, '[data-filter="status"][data-key="accepted"]');
+        expect(count()).toBe('1 accepted request');
+        await click(el, '[data-filter="status"][data-key="replaced"]');
+        expect($(el, '[data-note="count"]')).toBeNull();
+    });
+
+    test('Requests and Absence records are tabs with a look of their own, not the filters\' small button; arrows move between them', async () => {
+        const el = render();
+        const tabs = () => $$(el, '[role="tablist"][aria-label="Show"] [role="tab"]').map((b) => [b.dataset.section, b.getAttribute('aria-selected'), b.getAttribute('tabindex'), b.className]);
+        expect(tabs()).toEqual([
+            ['requests', 'true', '0', 'tab kv-focus kv-selected'],
+            ['absences', 'false', '-1', 'tab kv-focus']
         ]);
+        // Each tab names the panel it shows, and the panel is named by its tab.
+        const tab = $(el, '[role="tab"][data-section="requests"]');
+        const shown = $(el, `[id="${tab.getAttribute('aria-controls')}"]`);
+        expect([shown.getAttribute('role'), shown.getAttribute('aria-labelledby')]).toEqual(['tabpanel', tab.id]);
         await showAbsences(el);
-        expect(switches().map((s) => s[1])).toEqual(['false', 'true']);
-        // Real buttons, so Enter and Space press them.
-        expect($$(el, '[role="group"] button').every((b) => b.tagName === 'BUTTON')).toBe(true);
+        expect(tabs().map((t) => t[1])).toEqual(['false', 'true']);
+        $(el, '[role="tab"][data-section="absences"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await flush();
+        expect([tabs().map((t) => t[1]), el.shadowRoot.activeElement.dataset.section]).toEqual([['true', 'false'], 'requests']);
+        // Real buttons, so Enter and Space press them; the tabs' look is their own, the filters' the shared small button.
+        expect($$(el, '[role="tab"]').every((b) => b.tagName === 'BUTTON')).toBe(true);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).toMatch(/\n\.tab \{/);
         expect(css).not.toMatch(/\.(switch|chip)\b/);
     });
 
@@ -224,11 +289,15 @@ describe('LEAVE-8 a message shows only on this screen, like a reason', () => {
 });
 
 describe('LEAVE-9 what was read from a message is marked until checked (D66)', () => {
-    test('a pasted, uploaded or emailed request is marked, with a dashed outline and words', async () => {
+    test('a pasted, uploaded or emailed request is marked, with a thin outline headed by the words (not the dashed problem look)', async () => {
         const el = render();
         await choose(el, 'rq-1');
         expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
         expect($(el, 'fieldset').className).toBe('fields fields_guessed');
+        // The "?" line is the frame's first line, its header (U8).
+        expect($(el, 'fieldset .guess')).toBe($(el, 'fieldset legend').nextElementSibling);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css.match(/\.fields_guessed \{[^}]*\}/)[0]).not.toMatch(/dashed/);
         expect($(el, 'input[data-field="startDate"]').value).toBe('2026-12-09');
         expect($(el, 'input[data-field="start"]').value).toBe('13:00');
         expect($(el, 'input[data-field="wholeDay"]').checked).toBe(false);
@@ -402,7 +471,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
         expect(problems(el)).toEqual([
-            'Wed, Dec 9: part of this is already recorded (9:00 AM to 11:00 AM). Change or remove that one in the absence records first, or change the times here.'
+            'Wed, Dec 9: part of this is already recorded (Ana Example, 9:00 AM to 11:00 AM). Change or remove that row in the absence records first, or change the times here.'
         ]);
         expect(sent()).toEqual([]);
         // Times that fit inside what is held count as already recorded.
@@ -617,11 +686,11 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
     });
 
-    test('Save changes is ready only after a change, keeps the status, and refuses wrong dates', async () => {
+    test('Save changes shows only after a change (U8), keeps the status, and refuses wrong dates', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-5');
-        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        expect($(el, '[data-action="save-changes"]')).toBeNull();
         const p = panel(el, 'request');
         await setField(p, 'input[data-field="startDate"]', '2026-12-11');
         await setField(p, 'input[data-field="endDate"]', '2026-12-10');
@@ -644,7 +713,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(text($(el, '.note span'))).toBe('Saving…');
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Changes saved.');
-        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        expect($(el, '[data-action="save-changes"]')).toBeNull();
     });
 
     test('until Salesforce answers yes the corrections stay: a reload doesn\'t reset them, and a refusal keeps them with its words', async () => {
@@ -674,7 +743,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await flush();
         await answer(el, sent()[2]);
         expect(text($(el, '.note span'))).toBe('Changes saved.');
-        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        expect($(el, '[data-action="save-changes"]')).toBeNull();
     });
 
     test('typing while a save is under way is kept; an answer for a request left behind changes only the words', async () => {
@@ -744,7 +813,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect(Boolean(panel(el, 'add'))).toBe(true);
         await click(el, '[data-action="cancel"]');
         expect($(el, 'input[data-field="end"]').value).toBe('17:00');
-        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        expect($(el, '[data-action="save-changes"]')).toBeNull();
         expect(sent()).toEqual([]);
     });
 
@@ -904,13 +973,13 @@ describe('LEAVE-15 the absences list', () => {
     test('newest first, with date, teacher, time or whole day, and reason: the only place a reason shows', async () => {
         const el = render();
         await showAbsences(el);
-        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Teacher', 'Time', 'Reason', 'Remove']);
+        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Teacher', 'Time', 'Reason', 'Change or remove']);
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['Tue, Dec 8', 'Ana Example', '9:00 AM to 11:00 AM', 'Sick'],
             ['Mon, Dec 7', 'Ben Sample', 'Whole day', REASON],
             ['Mon, Dec 7', 'Cara Float', '1:00 PM to 2:00 PM', '—']
         ]);
-        expect($(el, '.switch[data-section="absences"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected')).toBe('true');
     });
 
     test('filtered by teacher; an empty list says so', async () => {
@@ -951,7 +1020,7 @@ describe('LEAVE-15 the absences list', () => {
             ['No date', 'Ana Example', 'Whole day', '—'],
             ['No date', 'Ana Example', 'Whole day', '—']
         ]);
-        expect([...$(el, '[data-panel="record"] select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…', '(no name)', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        expect(await offered(panel(el, 'record'))).toEqual(['(no name)', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
     });
 });
 
@@ -1007,11 +1076,14 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         const form = panel(el, 'record');
         expect(text(form.querySelector('h2'))).toBe('Record absence');
         expect(form.querySelector('input[data-field="date"]').value).toBe(MONDAY);
-        await setField(form, 'input[data-field="search"]', 'BEN', 'input');
-        expect([...form.querySelector('select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…', 'Ben Sample']);
-        await setField(form, 'select[data-field="teacherId"]', 't-ben');
-        await setField(form, 'input[data-field="search"]', 'zzz', 'input');
-        expect([...form.querySelector('select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…', 'Ben Sample']);
+        // One type-ahead field: part of a name lists who has it; choosing one fills in their name.
+        await setField(form, 'input[data-field="teacherId"]', 'BEN', 'input');
+        expect([...form.querySelectorAll('[role="option"]')].map(text)).toEqual(['Ben Sample']);
+        expect(teacherBox(form).getAttribute('aria-expanded')).toBe('true');
+        form.querySelector('[role="option"][data-id="t-ben"]').click();
+        await flush();
+        expect([teacherBox(form).value, chosenTeacher(form), teacherBox(form).getAttribute('aria-expanded')]).toEqual(['Ben Sample', 't-ben', 'false']);
+        expect(form.querySelector('[role="listbox"]').hidden).toBe(true);
         await setField(form, 'input[data-field="date"]', '2026-12-09');
         await setField(form, 'input[data-field="wholeDay"]', false);
         await setField(form, 'input[data-field="start"]', '09:00');
@@ -1021,7 +1093,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' } }]);
         expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM.');
-        expect(panel(el, 'record').querySelector('select[data-field="teacherId"]').value).toBe('');
+        expect([teacherBox(panel(el, 'record')).value, chosenTeacher(panel(el, 'record'))]).toEqual(['', '']);
         expect(panel(el, 'record').querySelector('input[data-field="date"]').value).toBe('2026-12-09');
     });
 
@@ -1036,7 +1108,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await setField(form, 'input[data-field="end"]', '09:00');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Choose who is absent.', 'Enter the date.', 'The end time must be after the start time.']);
-        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await pickTeacher(form, 't-ana');
         await setField(form, 'input[data-field="date"]', '2026-12-08');
         await setField(form, 'input[data-field="start"]', '10:30');
         await setField(form, 'input[data-field="end"]', '12:00');
@@ -1058,7 +1130,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         const sent = saves(el);
         await showAbsences(el);
         expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label')[0])).toBe('No reason list is set up yet; it is kept in Setup.');
-        await setField(panel(el, 'record'), 'select[data-field="teacherId"]', 't-dov');
+        await pickTeacher(panel(el, 'record'), 't-dov');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
         expect(text($(el, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day.');
@@ -1069,7 +1141,10 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, active: false } : t));
         const el = render(data);
         await showAbsences(el);
-        expect([...$(el, '[data-panel="record"] select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…', 'Ana Example', 'Ben Sample', 'Cara Float']);
+        expect(await offered(panel(el, 'record'))).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
+        // Typed in full, an inactive teacher's name chooses no one.
+        await setField(panel(el, 'record'), 'input[data-field="teacherId"]', 'Dov Test', 'input');
+        expect([chosenTeacher(panel(el, 'record')), await offered(panel(el, 'record')), text($(el, '[data-panel="record"] .combo [role="status"]'))]).toEqual(['', [], 'No active teacher is called that.']);
     });
 });
 
@@ -1087,7 +1162,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await pickTeacher(form, 't-ana');
         await setField(form, 'input[data-field="date"]', '2027-01-20');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. Press Save again in a moment.']);
@@ -1193,7 +1268,7 @@ describe('opened for a request or a teacher', () => {
         el.requestId = 'rq-2';
         await flush();
         expect(rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id).toBe('rq-2');
-        expect($(el, '[data-filter="status"][data-key="new"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '[data-filter="status"][data-key="new"]').getAttribute('aria-checked')).toBe('true');
         el.requestId = null;
         await flush();
         expect([el.requestId, rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id]).toEqual([null, 'rq-2']);
@@ -1206,17 +1281,17 @@ describe('opened for a request or a teacher', () => {
         el.today = MONDAY;
         document.body.appendChild(el);
         await flush();
-        const select = () => panel(el, 'record').querySelector('select[data-field="teacherId"]');
-        expect([el.teacherId, select().value]).toEqual(['t-cara', 't-cara']);
+        const select = () => ({ value: chosenTeacher(panel(el, 'record')) });
+        expect([el.teacherId, select().value, teacherBox(panel(el, 'record')).value]).toEqual(['t-cara', 't-cara', 'Cara Float']);
         // The admin chooses someone else; new records don't put the first teacher back.
-        await setField(panel(el, 'record'), 'select[data-field="teacherId"]', 't-dov');
+        await pickTeacher(panel(el, 'record'), 't-dov');
         el.data = center();
         await flush();
         expect(select().value).toBe('t-dov');
         const inactive = render(center({ teachers: [...center().teachers, { id: 't-gone', name: 'Gone Away', active: false }] }));
         inactive.teacherId = 't-gone';
         await flush();
-        expect(panel(inactive, 'record').querySelector('select[data-field="teacherId"]').value).toBe('');
+        expect(chosenTeacher(panel(inactive, 'record'))).toBe('');
         inactive.teacherId = '';
         expect(inactive.teacherId).toBeNull();
     });
@@ -1270,11 +1345,11 @@ describe('LEAVE-19 the center\'s own words', () => {
         expect(text(panel(el, 'request').querySelector('.kv-field span'))).toBe('Who it is from (educator)');
         expect(text($$(el, '[data-panel="request"] > p.kv-label').at(-1))).toBe("Accept records the time off for each open day, with the kind as its why (the center's own why when one matches).");
         await showAbsences(el);
-        expect(text($(el, '.switch[data-section="absences"]'))).toBe('Time off records');
-        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why', 'Remove']);
+        expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
+        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why', 'Change or remove']);
         expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record time off');
-        expect(text(panel(el, 'record').querySelector('.kv-field span'))).toBe('Search educators');
-        await setField(panel(el, 'record'), 'select[data-field="teacherId"]', 't-ana');
+        expect(text(panel(el, 'record').querySelector('.combo label'))).toBe('Educator');
+        await pickTeacher(panel(el, 'record'), 't-ana');
         await setField(panel(el, 'record'), 'input[data-field="date"]', '2026-12-08');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
@@ -1312,8 +1387,9 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         await everyState((el) => {
             for (const b of $$(el, 'button')) expect([b.outerHTML, Boolean((b.getAttribute('aria-label') || b.textContent).trim())]).toEqual([b.outerHTML, true]);
             for (const field of $$(el, 'input, select, textarea')) {
-                const label = field.closest('label');
-                expect([field.outerHTML, Boolean(label && label.querySelector('span')?.textContent.trim())]).toEqual([field.outerHTML, true]);
+                // Wrapped in its label, or (the teacher type-ahead) named by a label for it.
+                const label = field.closest('label') ?? $(el, `label[for="${field.id}"]`);
+                expect([field.outerHTML, Boolean(label && (label.querySelector('span') ?? label).textContent.trim())]).toEqual([field.outerHTML, true]);
             }
             for (const b of $$(el, 'button')) expect([b.outerHTML, /kv-focus|kv-button/.test(b.className)]).toEqual([b.outerHTML, true]);
         });
@@ -1321,7 +1397,8 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
 
     test('groups of toggles are named, and what was done is announced', async () => {
         const el = render();
-        expect($$(el, '[role="group"]').map((g) => g.getAttribute('aria-label'))).toEqual(['Show', 'Kind', 'Status']);
+        expect($$(el, '[role="tablist"]').map((g) => g.getAttribute('aria-label'))).toEqual(['Show']);
+        expect($$(el, '[role="radiogroup"]').map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Kind', 'Status']);
         await choose(el, 'rq-1');
         await click(el, '[data-action="confirm"]');
         expect($(el, '.note').getAttribute('role')).toBe('status');
@@ -1390,9 +1467,9 @@ describe('LEAVE-23 given a teacher, the leave screen opens on recording their ab
         document.body.appendChild(el);
         await flush();
         expect(el.teacherId).toBe('t-dov');
-        expect([$(el, '[data-section="absences"].switch').getAttribute('aria-pressed'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].split')]).toEqual(['true', true, null]);
+        expect([$(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].split')]).toEqual(['true', true, null]);
         const form = panel(el, 'record');
-        expect([form.querySelector('select[data-field="teacherId"]').value, form.querySelector('select[data-field="teacherId"] option:checked').textContent]).toEqual(['t-dov', 'Dov Test']);
+        expect([chosenTeacher(form), teacherBox(form).value]).toEqual(['t-dov', 'Dov Test']);
         // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
         const filter = $(el, 'select[data-filter="teacher"]');
         expect([filter.value, filter.querySelector('option:checked').textContent]).toEqual(['t-dov', 'Dov Test']);
@@ -1413,14 +1490,24 @@ describe('LEAVE-23 given a teacher, the leave screen opens on recording their ab
         old.teacherId = 't-dov';
         await flush();
         const sent = saves(old);
-        expect(panel(old, 'record').querySelector('select[data-field="teacherId"] option:checked').textContent).toBe('Choose…');
+        expect([chosenTeacher(panel(old, 'record')), teacherBox(panel(old, 'record')).value]).toEqual(['', '']);
         await click(old, '[data-action="save-absence"]');
         expect([problems(old, '[data-panel="record"]'), sent()]).toEqual([['Choose who is absent.'], []]);
     });
 });
 
 describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves there', () => {
-    const errorOf = (el, control) => [control.getAttribute('aria-invalid'), text($(el, `[id="${control.getAttribute('aria-describedby')}"]`))];
+    // A field may be described by a hint as well; its error is the description that is a .kv-error.
+    const errorOf = (el, control) => [
+        control.getAttribute('aria-invalid'),
+        control
+            .getAttribute('aria-describedby')
+            .split(' ')
+            .map((id) => $(el, `[id="${id}"]`))
+            .filter((node) => node.classList.contains('kv-error'))
+            .map(text)
+            .join(' ')
+    ];
     const summary = (el, scope) => $$(el, `${scope} [role="alert"] li, ${scope} p[role="alert"]`).map(text);
 
     test('Record absence: each field marked and described by its error, a short summary, and focus on the first one', async () => {
@@ -1442,7 +1529,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         expect(summary(el, '[data-panel="record"]')).toEqual(['Check the 3 marked fields.']);
         expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
         // Fixed fields lose their mark on the next press; a clash is the date's.
-        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await pickTeacher(form, 't-ana');
         await setField(form, 'input[data-field="date"]', '2026-12-08');
         await setField(form, 'input[data-field="start"]', '10:30');
         await setField(form, 'input[data-field="end"]', '12:00');
@@ -1457,7 +1544,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await pickTeacher(form, 't-ana');
         await setField(form, 'input[data-field="date"]', '2027-01-20');
         const save = $(el, '[data-action="save-absence"]');
         save.focus();
@@ -1551,11 +1638,11 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         el.data = {};
         await flush();
         expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No new requests.');
-        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests');
+        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests');
         el.today = MONDAY;
         await showAbsences(el);
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
-        expect([...$(el, '[data-panel="record"] select[data-field="teacherId"]').options].map((o) => o.textContent)).toEqual(['Choose…']);
+        expect(await offered(panel(el, 'record'))).toEqual([]);
         expect(panel(el, 'record').querySelector('input[data-field="date"]').value).toBe(MONDAY);
     });
 
@@ -1616,7 +1703,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
     test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
         const el = render(center({ requests: [{ id: 'b', status: '', text: 'x' }, { id: 'u', status: 'odd', text: 'y' }, { id: 'n', text: 'z' }, { id: 'd', status: 'accepted', text: 'w' }] }));
         expect(rows(el).map((r) => r.dataset.id).sort()).toEqual(['b', 'n', 'u']);
-        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
     });
 
     test('long names and long messages wrap instead of spilling', () => {
@@ -1628,7 +1715,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
 });
 
 describe('opened from a teacher\'s week', () => {
-    const chosen = (record) => [...record.querySelector('[data-field="teacherId"]').options].find((o) => o.selected).value;
+    const chosen = (record) => chosenTeacher(record);
 
     test('TEACH-23 Leave opens on Record absence with the teacher sent already chosen, on its Date field', async () => {
         const el = createElement('c-kvell-leave', { is: KvellLeave });
@@ -1639,11 +1726,11 @@ describe('opened from a teacher\'s week', () => {
         await flush();
         const record = panel(el, 'record');
         expect(el.teacherId).toBe('t-dov');
-        expect($(el, '[data-section="absences"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '[data-section="absences"]').getAttribute('aria-selected')).toBe('true');
         expect(chosen(record)).toBe('t-dov');
         expect(el.shadowRoot.activeElement).toBe(record.querySelector('[data-field="date"]'));
         // Records arriving later don't choose them again over the admin's own choice.
-        await setField(record, '[data-field="teacherId"]', 't-ana');
+        await pickTeacher(record, 't-ana');
         el.data = center();
         await flush();
         expect(chosen(panel(el, 'record'))).toBe('t-ana');
@@ -1662,7 +1749,7 @@ describe('opened from a teacher\'s week', () => {
         const none = render();
         none.teacherId = null;
         await flush();
-        expect($(none, '[data-section="requests"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(none, '[data-section="requests"]').getAttribute('aria-selected')).toBe('true');
     });
 });
 
@@ -1718,7 +1805,7 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         const gap = render(data);
         await choose(gap, 'rq-2');
         await click(gap, '[data-action="accept"]');
-        expect(problems(gap)).toEqual(['Tue, Dec 8: part of this is already recorded (3:00 PM to 5:00 PM). Change or remove that one in the absence records first, or change the times here.']);
+        expect(problems(gap)).toEqual(['Tue, Dec 8: part of this is already recorded (Ana Example, 3:00 PM to 5:00 PM). Change or remove that row in the absence records first, or change the times here.']);
     });
 
     test('LEAVE-11 after an Accepted answer whose reload failed, the request shows accepted and Accept is not offered again', async () => {
@@ -1877,7 +1964,7 @@ describe('LEAVE-16 a reason taken out of the list is not saved', () => {
         const sent = saves(el);
         await showAbsences(el);
         const form = () => panel(el, 'record');
-        await setField(form(), 'select[data-field="teacherId"]', 't-ben');
+        await pickTeacher(form(), 't-ben');
         await setField(form(), 'input[data-field="date"]', '2026-12-09');
         await setField(form(), 'select[data-field="reason"]', 'Jury duty');
         // A reload with the list unchanged keeps the choice.
@@ -2134,7 +2221,7 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         expect(sent()).toEqual([]);
         expect(plan(el)).toBeNull();
         expect(problems(el, '[data-panel="request"]')).toEqual([
-            'Fri, Dec 18: part of this is already recorded (9:00 AM to 10:00 AM). Change or remove that one in the absence records first, or change the times here.'
+            'Fri, Dec 18: part of this is already recorded (Ana Example, 9:00 AM to 10:00 AM). Change or remove that row in the absence records first, or change the times here.'
         ]);
     });
 
@@ -2227,7 +2314,7 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         const data = cancelling({ status: 'accepted' });
         data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r));
         const el = render(data);
-        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
         await click(el, '[data-filter="status"][data-key="accepted"]');
         await choose(el, 'rq-c');
         expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: it cancelled the earlier request.');
@@ -2263,5 +2350,249 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         await click(el, '[data-action="cancel-earlier"]');
         expect(sent()).toHaveLength(1);
         expect(text($(el, '.note span'))).toBe('Still saving the last Accept. Press Accept again once it says it is done.');
+    });
+});
+
+describe('LEAVE-13 while Add a request is open, no request shows as chosen (U18)', () => {
+    test('the chosen row loses its shade and pressed state when Add opens, and gets them back on Cancel', async () => {
+        const el = render();
+        await choose(el, 'rq-1');
+        const pressed = () => rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true' || r.classList.contains('kv-selected')).map((r) => r.dataset.id);
+        expect(pressed()).toEqual(['rq-1']);
+        await click(el, '[data-action="add"]');
+        expect([pressed(), Boolean(panel(el, 'add'))]).toEqual([[], true]);
+        await click(el, '[data-action="cancel"]');
+        expect([pressed(), Boolean(panel(el, 'request'))]).toEqual([['rq-1'], true]);
+        // Choosing it again while adding also brings it back.
+        await click(el, '[data-action="add"]');
+        await choose(el, 'rq-1');
+        expect([pressed(), Boolean(panel(el, 'add'))]).toEqual([['rq-1'], false]);
+    });
+
+    test('Add a request is an outlined button at the right of the list\'s head; solid blue stays for Save and Accept (U7)', () => {
+        const el = render();
+        const add = $(el, '[data-action="add"]');
+        expect([add.className, add.parentElement.className]).toEqual(['kv-button kv-button_secondary kv-focus', 'list-head list-head_end']);
+    });
+});
+
+describe('LEAVE-9 the request\'s days, with the last day\'s hint under it (U8)', () => {
+    test('"Last day" is labelled in a few words, "If more than one" a hint under its box that describes it', async () => {
+        const el = render();
+        await choose(el, 'rq-1');
+        const end = $(el, 'input[data-field="endDate"]');
+        expect(text(end.closest('label').querySelector('span'))).toBe('Last day');
+        const hint = end.nextElementSibling;
+        expect([text(hint), end.getAttribute('aria-describedby').split(' ')[0]]).toEqual(['If more than one', hint.id]);
+    });
+});
+
+describe('LEAVE-20 on a narrow screen the details are brought into view (U6)', () => {
+    /** Lay the list and the panels out as the page would: the panels beside the list, or under it when stacked. */
+    function layOut(stacked) {
+        const scrolled = [];
+        jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function box() {
+            if (this.classList.contains('list')) return { top: 100, bottom: 2100, height: 2000 };
+            return { top: stacked ? 2120 : 100, bottom: 2400, height: 300 };
+        });
+        Element.prototype.scrollIntoView = function scroll(options) {
+            scrolled.push([this.dataset.panel, options.block]);
+        };
+        return scrolled;
+    }
+
+    afterEach(() => {
+        delete Element.prototype.scrollIntoView;
+    });
+
+    test('choosing a request scrolls its panel into view only when it sits under the list', async () => {
+        const el = render();
+        const scrolled = layOut(true);
+        await choose(el, 'rq-1');
+        expect(scrolled).toEqual([['request', 'start']]);
+        // Choosing it again (say after scrolling back up) brings it back into view too.
+        await choose(el, 'rq-1');
+        expect(scrolled).toHaveLength(2);
+        jest.restoreAllMocks();
+        const wide = render();
+        const beside = layOut(false);
+        await choose(wide, 'rq-2');
+        expect(beside).toEqual([]);
+    });
+
+    test('Change on an absence row scrolls the editor into view when stacked, and puts focus on its heading', async () => {
+        const el = render();
+        const scrolled = layOut(true);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-2"] [data-action="change"]');
+        expect(scrolled).toEqual([['record', 'start']]);
+        expect(el.shadowRoot.activeElement).toBe(panel(el, 'record').querySelector('h2'));
+    });
+
+    test('with no layout (as in a test or before paint) nothing scrolls', async () => {
+        const el = render();
+        Element.prototype.scrollIntoView = jest.fn();
+        await choose(el, 'rq-1');
+        expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    });
+});
+
+describe('LEAVE-16 a recorded absence can be changed in the editor, and the editor has Save and Cancel (U19)', () => {
+    test('Change opens the row in the editor, shaded; Save sends the change to that absence, said in words', async () => {
+        const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-2"] [data-action="change"]');
+        const form = panel(el, 'record');
+        expect(text(form.querySelector('h2'))).toBe('Change absence');
+        expect([
+            chosenTeacher(form),
+            teacherBox(form).value,
+            form.querySelector('input[data-field="date"]').value,
+            form.querySelector('input[data-field="start"]').value,
+            form.querySelector('input[data-field="end"]').value,
+            form.querySelector('select[data-field="reason"]').value
+        ]).toEqual(['t-ana', 'Ana Example', '2026-12-08', '09:00', '11:00', 'Sick']);
+        const row = $(el, 'tr[data-id="a-2"]');
+        const change = row.querySelector('[data-action="change"]');
+        expect([row.className, change.getAttribute('aria-pressed'), change.getAttribute('aria-label')]).toEqual(['kv-selected', 'true', "Change Ana Example's absence on Tue, Dec 8"]);
+        // Its own times don't clash with itself.
+        await setField(form, 'input[data-field="end"]', '12:00');
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '12:00', reason: 'Sick' } }]);
+        expect(text($(el, '.note span'))).toBe('Changed: Ana Example, Tue, Dec 8, 9:00 AM to 12:00 PM.');
+        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record')), $(el, 'tr[data-id="a-2"]').className]).toEqual(['Record absence', '', '']);
+    });
+
+    test('a change that clashes with another absence of that teacher is refused in words', async () => {
+        const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
+        data.absences = [...data.absences, { id: 'a-4', teacherId: 't-ana', date: '2026-12-08', start: '13:00', end: '14:00', reason: null }];
+        const el = render(data);
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-4"] [data-action="change"]');
+        await setField(panel(el, 'record'), 'input[data-field="start"]', '10:00');
+        await click(el, '[data-action="save-absence"]');
+        expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ana Example is already absent at that time on Tue, Dec 8.'], []]);
+    });
+
+    test('Cancel leaves a change as it was with focus back on its Change; for a new one it empties the form', async () => {
+        const el = render();
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
+        await click(el, '[data-action="cancel-absence"]');
+        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record')), panel(el, 'record').querySelector('input[data-field="wholeDay"]').checked, sent()]).toEqual([
+            'Record absence',
+            '',
+            true,
+            []
+        ]);
+        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="change"]'));
+        // A new one: what was typed goes, the date stays.
+        const form = panel(el, 'record');
+        await pickTeacher(form, 't-ben');
+        await setField(form, 'input[data-field="date"]', '2026-12-09');
+        await click(el, '[data-action="cancel-absence"]');
+        expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('input[data-field="date"]').value]).toEqual(['', '', '2026-12-09']);
+        // Save is the content-width main button beside Cancel, as in the other editors.
+        expect($(el, '[data-action="save-absence"]').parentElement.className).toBe('actions');
+    });
+
+    test('an inactive teacher\'s absence can be changed and keeps them; one removed while open sends the editor back to recording', async () => {
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t));
+        const el = render(data);
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        const form = panel(el, 'record');
+        // A reason no longer on the center's list shows as none given.
+        expect([teacherBox(form).value, form.querySelector('select[data-field="reason"]').value, form.querySelector('input[data-field="wholeDay"]').checked]).toEqual(['Ben Sample (inactive)', '', true]);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()[0].record).toEqual({ id: 'a-1', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null });
+        // Removing the absence being changed, here or elsewhere, puts the editor back to recording.
+        await click(el, 'tr[data-id="a-3"] [data-action="change"]');
+        await click(el, 'tr[data-id="a-3"] [data-action="ask-remove"]');
+        await click(el, 'tr[data-id="a-3"] [data-action="remove"]');
+        expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record absence');
+        await click(el, 'tr[data-id="a-2"] [data-action="change"]');
+        el.data = { ...data, absences: data.absences.filter((a) => a.id !== 'a-2') };
+        await flush();
+        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record'))]).toEqual(['Record absence', '']);
+        // Records arriving with it still there keep it open.
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        el.data = { ...data };
+        await flush();
+        expect(text(panel(el, 'record').querySelector('h2'))).toBe('Change absence');
+    });
+
+    test('an odd record (no teacher, no date) opens with nothing filled in rather than breaking', async () => {
+        const el = render(center({ absences: [{ id: 'odd', teacherId: null, date: null }] }));
+        await showAbsences(el);
+        await click(el, 'tr[data-id="odd"] [data-action="change"]');
+        const form = panel(el, 'record');
+        expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('input[data-field="date"]').value]).toEqual(['', '(no name)', '']);
+    });
+});
+
+describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
+    const key = async (node, k) => {
+        node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        await flush();
+    };
+
+    test('arrow keys open the list and move through it, Enter chooses, Escape closes it; the active one is said', async () => {
+        const el = render();
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        const box = teacherBox(form);
+        expect([box.getAttribute('role'), box.getAttribute('aria-expanded'), box.getAttribute('aria-autocomplete')]).toEqual(['combobox', 'false', 'list']);
+        await key(box, 'ArrowDown');
+        const options = () => [...form.querySelectorAll('[role="option"]')];
+        const active = () => options().find((o) => o.getAttribute('aria-selected') === 'true');
+        expect([box.getAttribute('aria-expanded'), text(active()), box.getAttribute('aria-activedescendant')]).toEqual(['true', 'Ana Example', active().id]);
+        expect(active().className).toBe('option kv-selected');
+        await key(box, 'ArrowDown');
+        expect(text(active())).toBe('Ben Sample');
+        await key(box, 'ArrowUp');
+        await key(box, 'ArrowUp');
+        expect(text(active())).toBe('Dov Test');
+        await key(box, 'Enter');
+        expect([chosenTeacher(form), box.value, box.getAttribute('aria-expanded')]).toEqual(['t-dov', 'Dov Test', 'false']);
+        // Opened again, the list starts on the one chosen.
+        await key(box, 'ArrowUp');
+        expect(text(active())).toBe('Dov Test');
+        // Escape closes the list, and nothing else.
+        await key(box, 'Escape');
+        expect([box.getAttribute('aria-expanded'), chosenTeacher(form)]).toEqual(['false', 't-dov']);
+        // Enter and Escape with the list closed, and other keys, do nothing.
+        await key(box, 'Enter');
+        await key(box, 'Escape');
+        await key(box, 'a');
+        expect([box.getAttribute('aria-expanded'), chosenTeacher(form)]).toEqual(['false', 't-dov']);
+    });
+
+    test('a name typed in full chooses that teacher; part of one waits for a choice; leaving the box closes the list', async () => {
+        const el = render();
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        await setField(form, 'input[data-field="teacherId"]', ' cara float ', 'input');
+        expect(chosenTeacher(form)).toBe('t-cara');
+        await setField(form, 'input[data-field="teacherId"]', 'Car', 'input');
+        expect(chosenTeacher(form)).toBe('');
+        teacherBox(form).dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(teacherBox(form).getAttribute('aria-expanded')).toBe('false');
+        // A press on a match keeps focus in the box, so the click lands.
+        await offered(form);
+        const press = new CustomEvent('mousedown', { cancelable: true });
+        form.querySelector('[role="option"]').dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(true);
+        // Enter with no match left does nothing.
+        await setField(form, 'input[data-field="teacherId"]', 'zzz', 'input');
+        await key(teacherBox(form), 'Enter');
+        expect(chosenTeacher(form)).toBe('');
     });
 });

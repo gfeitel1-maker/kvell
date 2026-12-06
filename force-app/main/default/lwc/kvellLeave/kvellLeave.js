@@ -31,8 +31,10 @@ const HOLD_BEFORE = 7;
 const HOLD_AFTER = 31;
 let tokens = 0; // each Accept's and Save changes' own token, so only the answer to it settles it
 
-/** A toggle is the shared small button, shaded with a full outline when on (D73); `hook` only names it. */
+/** A filter is the shared small button, shaded with a full outline when chosen (D73); `hook` only names it. */
 const toggleClass = (hook, on) => `kv-button kv-button_secondary kv-focus kv-button_small ${hook}${on ? ' kv-selected' : ''}`;
+/** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"). */
+const STATUS_COUNT = { new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
 const kindLabel = (key) => KINDS.find((k) => k.key === key)?.label ?? 'Other';
 const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';
 
@@ -145,6 +147,9 @@ export default class KvellLeave extends LightningElement {
     _teacherId = null;
     wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
     focusDate = false;
+    editingId = null; // the absence opened in the editor to change, or null when recording a new one
+    teacherListOpen = false; // the teacher field's list of matches is showing
+    activeOption = 0; // the match the arrow keys are on
 
     @api
     get teacherId() {
@@ -164,7 +169,8 @@ export default class KvellLeave extends LightningElement {
         this.section = 'absences';
         this.note = null;
         if (!this.activeTeachers.some((t) => t.id === id)) return;
-        this.form = { ...this.form, teacherId: id, search: '' };
+        this.editingId = null;
+        this.form = { ...this.form, teacherId: id, search: this.teacherName(id) };
         this.teacherFilter = id;
         this.focusDate = true;
     }
@@ -190,6 +196,8 @@ export default class KvellLeave extends LightningElement {
         this.acceptedHere = {};
         // A reason taken out of the center's list (in Setup) can't be saved from Record absence.
         if (this.form.reason && !this.reasons.includes(this.form.reason)) this.form = { ...this.form, reason: '' };
+        // The absence being changed was removed (here or by someone else): the editor goes back to recording one.
+        if (this.editingId && !(value?.absences ?? []).some((a) => a.id === this.editingId)) this.stopEditing();
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
@@ -305,17 +313,42 @@ export default class KvellLeave extends LightningElement {
         return this.section === 'absences';
     }
 
-    get sections() {
+    /**
+     * The two sections are tabs (U5): they switch the whole view, so they look and read as tabs,
+     * not as the filters under them. Only the chosen tab is in the Tab order; arrows move between them.
+     */
+    get requestsTab() {
         const waiting = this.requests.filter(isNew).length;
-        return [
-            { key: 'requests', label: 'Requests', count: waiting ? String(waiting) : '', countWords: waiting ? `, ${waiting} new` : '' },
-            { key: 'absences', label: `${Word('absence', this.words)} records`, count: '', countWords: '' }
-        ].map((s) => ({ ...s, pressed: String(s.key === this.section), className: toggleClass('switch', s.key === this.section) }));
+        return { ...this.tab('requests'), count: waiting ? String(waiting) : '', countWords: waiting ? `, ${waiting} new` : '' };
+    }
+
+    get absencesTab() {
+        return { ...this.tab('absences'), label: `${Word('absence', this.words)} records` };
+    }
+
+    tab(key) {
+        const on = this.section === key;
+        return { selected: String(on), tabIndex: on ? '0' : '-1', className: `tab kv-focus${on ? ' kv-selected' : ''}` };
     }
 
     showSection(event) {
         this.section = event.currentTarget.dataset.section;
         this.note = null;
+    }
+
+    /**
+     * Arrow keys (and Home and End) move along a tab list or a row of filters and choose the one
+     * they land on, as a tab list and a radio group do; Tab leaves the row.
+     */
+    moveChoice(event) {
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!step && event.key !== 'Home' && event.key !== 'End') return;
+        event.preventDefault();
+        const buttons = [...event.currentTarget.querySelectorAll('button')];
+        const at = buttons.indexOf(event.target);
+        const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (at + step + buttons.length) % buttons.length;
+        buttons[index].click();
+        buttons[index].focus();
     }
 
     // ---------- requests ----------
@@ -328,8 +361,9 @@ export default class KvellLeave extends LightningElement {
         return STATUSES.map((s) => this.chip(s, this.statusFilter === s.key));
     }
 
+    /** A filter in its row (a radio group): chosen says so, with a check mark and a shade (D73), and only it is in the Tab order. */
     chip(item, on) {
-        return { ...item, pressed: String(on), className: toggleClass('chip', on) };
+        return { ...item, checked: String(on), on, tabIndex: on ? '0' : '-1', className: toggleClass('chip', on) };
     }
 
     filterKind(event) {
@@ -356,7 +390,8 @@ export default class KvellLeave extends LightningElement {
             .filter((r) => this.kindFilter === 'all' || (KINDS.some((k) => k.key === r.kind) ? r.kind : 'other') === this.kindFilter)
             .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
             .map((r) => {
-                const chosen = r.id === this.chosenId;
+                // While Add a request is open, no request shows as chosen, so the new one isn't read as added to it (U18).
+                const chosen = r.id === this.chosenId && !this.adding;
                 return {
                     id: r.id,
                     who: this.whoOf(r),
@@ -371,6 +406,14 @@ export default class KvellLeave extends LightningElement {
 
     get hasRequestRows() {
         return this.requestRows.length > 0;
+    }
+
+    /** What the list is showing, above it: "2 new requests", "1 sick request set aside". */
+    get requestsCount() {
+        const n = this.requestRows.length;
+        const [before, after] = STATUS_COUNT[this.statusFilter];
+        const kind = this.kindFilter === 'all' ? '' : `${kindLabel(this.kindFilter).toLowerCase()} `;
+        return `${n} ${before}${kind}${n === 1 ? 'request' : 'requests'}${after}`;
     }
 
     get requestsEmpty() {
@@ -423,6 +466,7 @@ export default class KvellLeave extends LightningElement {
         const id = event.currentTarget.dataset.id;
         if (id === this.chosenId) {
             this.adding = false;
+            this.reveal('[data-panel="request"]');
             return;
         }
         if (this.dirty && this.leaveAsked !== id) {
@@ -432,6 +476,7 @@ export default class KvellLeave extends LightningElement {
         }
         this.note = null;
         this.choose(id);
+        this.reveal('[data-panel="request"]');
     }
 
     get showDetail() {
@@ -487,7 +532,9 @@ export default class KvellLeave extends LightningElement {
             fieldsClass: `fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
             ...this.errorView(this.requestErrors, ['teacherId', 'startDate', 'endDate', 'times']),
-            saveDisabled: !this.dirty || Boolean(this.pendingSave) || this.pendingAccept?.id === r.id,
+            // Save changes shows only once something here has changed (or while it saves), so it isn't one more choice to puzzle over (U8).
+            showSave: this.dirty || this.pendingSave?.id === r.id,
+            saveDisabled: Boolean(this.pendingSave) || this.pendingAccept?.id === r.id,
             saving: this.pendingAccept?.id === r.id,
             scattered: guessed && this.listsSeparateDays(r.text)
         };
@@ -797,9 +844,10 @@ export default class KvellLeave extends LightningElement {
                 else days.push(date);
             }
             this.unheldErrors([...new Set(unheld)].sort(), first, end).forEach(general);
+            // Names the row it clashes with, as the absence records list it, where Change and Remove are (U9).
             for (const p of partly) {
                 general(
-                    `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${absence} records first, or change the times here.`
+                    `${shortDate(p.date)}: part of this is already recorded (${this.teacherName(p.held.teacherId)}, ${timesPhrase(p.held.start, p.held.end)}). Change or remove that row in the ${absence} records first, or change the times here.`
                 );
             }
             // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
@@ -1047,7 +1095,9 @@ export default class KvellLeave extends LightningElement {
                     reason: a.reason?.trim() || '—',
                     confirming: this.confirmRemoveId === a.id,
                     removeLabel: `Remove ${name}'s ${word('absence', this.words)} on ${when}`,
-                    className: this.confirmRemoveId === a.id ? 'kv-selected' : ''
+                    changeLabel: `Change ${name}'s ${word('absence', this.words)} on ${when}`,
+                    editing: String(this.editingId === a.id),
+                    className: this.confirmRemoveId === a.id || this.editingId === a.id ? 'kv-selected' : ''
                 };
             });
     }
@@ -1114,7 +1164,44 @@ export default class KvellLeave extends LightningElement {
         const id = event.currentTarget.dataset.id;
         this.send({ type: 'removeRecord', kind: 'absence', id });
         this.confirmRemoveId = null;
+        if (id === this.editingId) this.stopEditing();
         this.say(`${Word('absence', this.words)} removed.`);
+    }
+
+    /** Change opens a row in the editor beside the list, its teacher, day, times and reason ready to change (U19). */
+    changeAbsence(event) {
+        const a = (this._data?.absences ?? []).find((x) => x.id === event.currentTarget.dataset.id);
+        const inactive = this.teachers.some((t) => t.id === a.teacherId && t.active === false);
+        this.editingId = a.id;
+        this.confirmRemoveId = null;
+        this.formErrors = [];
+        this.teacherListOpen = false;
+        this.form = {
+            teacherId: a.teacherId ?? '',
+            search: `${this.teacherName(a.teacherId)}${inactive ? ' (inactive)' : ''}`,
+            date: a.date ?? '',
+            wholeDay: !a.start && !a.end,
+            start: a.start ?? '',
+            end: a.end ?? '',
+            reason: this.reasons.includes(a.reason) ? a.reason : ''
+        };
+        this.reveal('[data-panel="record"]');
+        this.focusNext = '[data-panel="record"] .kv-title';
+    }
+
+    /** Back to recording a new absence, the form empty on the same date. */
+    stopEditing() {
+        this.editingId = null;
+        this.formErrors = [];
+        this.teacherListOpen = false;
+        this.form = { ...this.emptyForm(), date: this.form.date };
+    }
+
+    /** Cancel: a change is left as it was, focus back on its row's Change; a new one's form is emptied. */
+    cancelForm() {
+        const id = this.editingId;
+        this.stopEditing();
+        if (id) this.focusRow = { id, action: 'change' };
     }
 
     /** The center's absence reasons, as Record absence offers them. */
@@ -1127,21 +1214,38 @@ export default class KvellLeave extends LightningElement {
     }
 
     get recordTitle() {
-        return `Record ${word('absence', this.words)}`;
+        return `${this.editingId ? 'Change' : 'Record'} ${word('absence', this.words)}`;
+    }
+
+    /** The active teachers whose name holds what is typed in the teacher field (all of them when it is empty or names the one chosen). */
+    get teacherMatches() {
+        const f = this.form;
+        const search = f.search.trim().toLowerCase();
+        const chosen = Boolean(f.teacherId) && this.teacherName(f.teacherId).toLowerCase() === search;
+        return this.activeTeachers.filter((t) => chosen || !search || t.name.toLowerCase().includes(search));
     }
 
     get formView() {
         const f = this.form;
-        const search = f.search.trim().toLowerCase();
         const words = this.words;
         const reasons = this.reasons;
+        const matches = this.teacherMatches;
+        const open = this.teacherListOpen && matches.length > 0;
+        const active = Math.min(this.activeOption, matches.length - 1);
         return {
             teacherLabel: Word('teacher', words),
-            searchLabel: `Search ${word('teachers', words)}`,
-            teacherOptions: this.activeTeachers
-                .filter((t) => !search || t.name.toLowerCase().includes(search) || t.id === f.teacherId)
-                .map((t) => ({ ...t, selected: t.id === f.teacherId })),
-            noTeacherSelected: !this.activeTeachers.some((t) => t.id === f.teacherId),
+            teacherHint: 'Type part of a name, then choose from the list.',
+            listClosed: !open,
+            expanded: String(open),
+            activeDescendant: open ? `teacher-option-${active}` : null,
+            teacherOptions: matches.map((t, i) => ({
+                ...t,
+                domId: `teacher-option-${i}`,
+                selected: String(i === active),
+                className: `option${i === active ? ' kv-selected' : ''}`
+            })),
+            noMatches: this.teacherListOpen && matches.length === 0,
+            noMatchesText: `No active ${word('teacher', words)} is called that.`,
             reasonLabel: Word('reason', words),
             reasonOptions: reasons.map((r) => ({ key: r, label: r, selected: r === f.reason })),
             noReasonSelected: !f.reason,
@@ -1157,28 +1261,92 @@ export default class KvellLeave extends LightningElement {
         this.form = { ...this.form, [field]: value };
     }
 
+    /**
+     * The teacher field is one type-ahead box (U19): typing shows the active teachers whose name
+     * holds it; a name typed in full that only one active teacher has chooses them, anything else
+     * waits for a choice from the list.
+     */
+    typeTeacher(event) {
+        const search = event.target.value;
+        const exact = this.activeTeachers.filter((t) => t.name.toLowerCase() === search.trim().toLowerCase());
+        this.form = { ...this.form, search, teacherId: exact.length === 1 ? exact[0].id : '' };
+        this.teacherListOpen = true;
+        this.activeOption = 0;
+    }
+
+    openTeachers() {
+        this.teacherListOpen = true;
+        this.activeOption = Math.max(0, this.teacherMatches.findIndex((t) => t.id === this.form.teacherId));
+    }
+
+    closeTeachers() {
+        this.teacherListOpen = false;
+    }
+
+    /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes the list. */
+    teacherKey(event) {
+        const matches = this.teacherMatches;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (!this.teacherListOpen) {
+                this.openTeachers();
+                return;
+            }
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            this.activeOption = (Math.min(this.activeOption, matches.length - 1) + step + matches.length) % matches.length;
+            return;
+        }
+        if (event.key === 'Enter' && this.teacherListOpen && matches.length) {
+            event.preventDefault();
+            this.pickTeacher(matches[Math.min(this.activeOption, matches.length - 1)].id);
+            return;
+        }
+        if (event.key === 'Escape' && this.teacherListOpen) {
+            event.stopPropagation();
+            this.teacherListOpen = false;
+        }
+    }
+
+    /** A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands. */
+    holdFocus(event) {
+        event.preventDefault();
+    }
+
+    chooseTeacher(event) {
+        this.pickTeacher(event.currentTarget.dataset.id);
+    }
+
+    pickTeacher(id) {
+        this.form = { ...this.form, teacherId: id, search: this.teacherName(id) };
+        this.teacherListOpen = false;
+    }
+
     /** Record an absence: checked in words, then saved without a preview (D37). */
     saveAbsence() {
         const f = this.form;
         const errors = [];
         const add = (field, text) => errors.push({ field, text });
-        // Only an active teacher can be chosen (one sent from an inactive teacher's week is not).
-        if (!this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
+        // Only an active teacher can be chosen (one sent from an inactive teacher's week is not);
+        // an absence being changed may keep the teacher it already has.
+        const kept = Boolean(this.editingId) && (this._data?.absences ?? []).some((a) => a.id === this.editingId && a.teacherId === f.teacherId);
+        if (!kept && !this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
         if (!isDate(f.date)) add('date', 'Enter the date.');
         if (!f.wholeDay) this.timeErrors(f.start, f.end).forEach((text) => add('times', text));
-        const record = { teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
+        const record = { ...(this.editingId ? { id: this.editingId } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
         if (!errors.length && !this.isHeld(f.date)) {
             // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
             this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
             add(null, `Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. Press Save again in a moment.`);
         }
-        if (!errors.length && (this._data?.absences ?? []).some((a) => a.teacherId === f.teacherId && a.date === f.date && overlaps(a, record))) {
+        if (!errors.length && (this._data?.absences ?? []).some((a) => a.id !== this.editingId && a.teacherId === f.teacherId && a.date === f.date && overlaps(a, record))) {
             add('date', `${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
         }
         this.refuse('formErrors', errors, 'record');
         if (errors.length) return;
         this.send({ type: 'saveRecord', kind: 'absence', record });
-        this.say(`Saved: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.`, f.date);
+        this.say(`${this.editingId ? 'Changed' : 'Saved'}: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.`, f.date);
+        this.editingId = null;
+        this.teacherListOpen = false;
         this.form = { ...this.emptyForm(), date: f.date };
     }
 
@@ -1247,6 +1415,22 @@ export default class KvellLeave extends LightningElement {
             this.focusDate = false;
             this.template.querySelector('[data-panel="record"] [data-field="date"]')?.focus();
         }
+    }
+
+    /**
+     * On a narrow screen the details sit under the whole list, so a row chosen there would change
+     * nothing in view (U6): its panel is scrolled into view. Beside the list it is already in view.
+     */
+    reveal(selector) {
+        // After the render this change brings (renders run first), or at once when nothing renders.
+        Promise.resolve().then(() => this.revealIfUnder(this.template.querySelector(selector)));
+    }
+
+    revealIfUnder(panel) {
+        const list = this.template.querySelector('.split .list');
+        if (!panel || !list) return;
+        const listBox = list.getBoundingClientRect();
+        if (listBox.height > 0 && panel.getBoundingClientRect().top >= listBox.bottom) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
     get noteText() {
