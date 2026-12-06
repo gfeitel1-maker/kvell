@@ -89,9 +89,70 @@ describe('Kvell app shell', () => {
         panel.dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
         await flush();
         expect(saved.mock.calls[0][0].detail).toEqual({
-            change: { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } }
+            change: { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }, token: expect.any(String) }
         });
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
+    });
+
+    test('ACT-16 once a cover is answered, the grid says who now covers which room and when, in the center\'s words; a refusal in its own words', async () => {
+        const data = smallCenter({ words: { covering: 'subbing in' }, rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, name: ' Pre-K 2 ' } : r)) });
+        const el = await renderDay(data);
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const status = () => el.shadowRoot.querySelector('.day-status');
+        const choose = async (teacherId, start = '09:00', end = '10:00') => {
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start, end } }));
+            await flush();
+            el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+            await flush();
+            return sent.at(-1).token;
+        };
+        const token = await choose('t-cara', '10:45', '11:15');
+        expect(status().getAttribute('role')).toBe('status');
+        // Nothing is said until the save is answered: new records alone don't say it saved.
+        el.data = { ...data };
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token: 'someone-else', ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('Cara Float is now subbing in Pre-K 2, 10:45 AM to 11:15 AM.');
+        // A second answer to the same token says nothing new; opening Assign cover again clears it.
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(status().textContent).toBe('');
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        // Refused: the refusal's own words.
+        const refused = await choose('t-dov');
+        el.saved = { token: refused, ok: false, error: 'This teacher is already covering then.' };
+        await flush();
+        expect(status().textContent).toBe("Cover for Dov Test in Pre-K 2 wasn't saved: This teacher is already covering then.");
+        // Moving to another day clears it; a refusal with no words still says it wasn't saved.
+        nav(el, 'next').click();
+        await flush();
+        expect(status().textContent).toBe('');
+        nav(el, 'previous').click();
+        await flush();
+        const silent = await choose('t-ana');
+        el.saved = { token: silent, ok: false };
+        await flush();
+        expect(status().textContent).toBe("Cover for Ana Example in Pre-K 2 wasn't saved: it could not be saved.");
+        // A teacher or room gone from the records reads "(no name)"; another screen clears the line.
+        const gone = await choose('t-gone');
+        el.saved = { token: gone, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('(no name) is now subbing in Pre-K 2, 9:00 AM to 10:00 AM.');
+        go(el, 'home');
+        await flush();
+        go(el, 'day');
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = null;
+        await flush();
+        expect(el.saved).toBeNull();
     });
 
     test('ACT-5 SHOW-15 closing the panel, or moving to another day, puts it away', async () => {

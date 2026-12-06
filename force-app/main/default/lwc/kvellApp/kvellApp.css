@@ -43,6 +43,11 @@
     gap: var(--kv-space-1);
 }
 
+/* What the grid says about a cover once its save is answered. */
+.day-status {
+    padding: var(--kv-space-2) var(--kv-space-4) 0;
+}
+
 /* The panel sits beside the grid, so the day stays in view while choosing. */
 .body {
     display: flex;

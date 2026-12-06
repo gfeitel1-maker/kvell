@@ -2,6 +2,9 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
+import { NO_NAME, spoken } from 'c/kvellGrid';
+
+let tokens = 0; // each cover's own token, so only the answer to it says whether it saved
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup', 'room', 'teacher'];
 
@@ -20,7 +23,8 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         (its week, its month and the 31 days after it) on every other screen but a room's week,
  *         which asks for its own dates, as the leave screen does;
  *         `save` { change } when the admin makes a change:
- *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } },
+ *         { type: 'addCover', cover: { teacherId, roomId, date, start, end }, token } (Assign cover;
+ *           the grid says it saved, or why not, once `saved` answers its token),
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
  *         { type: 'removeRecord', kind, id },
@@ -38,8 +42,32 @@ export default class KvellApp extends LightningElement {
     options = [];
     focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
     returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
-    /** The answer to the last change sent with a token: { token, ok, error } (the leave screen's Accept). */
-    @api saved;
+    pendingCover = null; // a cover sent and not yet answered: { token, teacher, room, start, end }
+    coverStatus = ''; // what the grid says about the last cover chosen, once its save is answered
+    _saved;
+
+    /**
+     * The answer to the last change sent with a token: { token, ok, error } (the leave screen's
+     * Accept, a cover). The answer to the cover being waited for says on the grid that it saved,
+     * in the center's words, or why it didn't.
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const pending = this.pendingCover;
+        if (!pending || !value || value.token !== pending.token) return;
+        this.pendingCover = null;
+        const words = this.words;
+        if (value.ok) {
+            this.coverStatus = `${pending.teacher} is now ${word('covering', words)} ${pending.room}, ${spoken(pending.start, pending.end)}.`;
+        } else {
+            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+            this.coverStatus = `${Word('cover', words)} for ${pending.teacher} in ${pending.room} wasn't saved: ${why}.`;
+        }
+    }
 
     @api
     get data() {
@@ -222,6 +250,7 @@ export default class KvellApp extends LightningElement {
      */
     show({ screen, roomId, ageGroupId, teacherId, requestId }, fromScreen) {
         if (!SCREENS.includes(screen)) return;
+        this.coverStatus = '';
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = fromScreen;
         const { data, today, date } = this.state;
@@ -292,6 +321,7 @@ export default class KvellApp extends LightningElement {
     }
 
     goTo(date) {
+        this.coverStatus = '';
         this.update({ date, request: null });
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
@@ -309,6 +339,7 @@ export default class KvellApp extends LightningElement {
     }
 
     openCover(event) {
+        this.coverStatus = '';
         this.update({ request: { ...event.detail } });
     }
 
@@ -319,13 +350,26 @@ export default class KvellApp extends LightningElement {
         this.update({ request: null });
     }
 
-    /** A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. */
+    /**
+     * A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. The
+     * cover goes with a token, so the grid says it saved only once its answer comes back (S1).
+     */
     chooseCover(event) {
         const { roomId, start, end } = this.state.request;
+        const { data } = this.state;
         const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
+        const token = `cover-${++tokens}`;
+        this.pendingCover = {
+            token,
+            teacher: data.teachers?.find((t) => t.id === cover.teacherId)?.name?.trim() || NO_NAME,
+            room: data.rooms?.find((r) => r.id === roomId)?.name?.trim() || NO_NAME,
+            start,
+            end
+        };
+        this.coverStatus = '';
         this.returnFocus = { roomId };
         this.update({ request: null });
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover } } }));
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover, token } } }));
     }
 
     renderedCallback() {
