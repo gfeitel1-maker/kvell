@@ -8,7 +8,7 @@ let tokens = 0; // each cover's own token (added or removed), so only the answer
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup', 'room', 'teacher'];
 // The screens whose editors can hold changes not saved, and the component that knows (SHOW-35).
-const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-kvell-teachers' };
+const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-kvell-teachers', home: 'c-kvell-first-run' };
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
@@ -67,6 +67,9 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
     }
+
+    firstRun = false; // the first setup shows on Today: the center had no rooms or no teachers (SETUP-60)
+    firstRunFinished = false; // Open Today was pressed: the first setup doesn't come back in this tab
 
     leaveNote = ''; // said when a screen is chosen in the list while Setup, Rooms or Teachers has changes not saved
     leavingTo = null; // that screen: chosen again, the frame goes there without the changes (SHOW-35)
@@ -203,6 +206,22 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'home';
     }
 
+    /** Today shows the first setup while it is open, the round-up otherwise (SETUP-60). */
+    get isFirstRun() {
+        return this.isHome && this.firstRun;
+    }
+
+    get isRoundUp() {
+        return this.isHome && !this.firstRun;
+    }
+
+    /** Open Today in the first setup: the round-up from now on, with focus on its title. */
+    finishFirstRun() {
+        this.firstRun = false;
+        this.firstRunFinished = true;
+        this.focusTitle = true;
+    }
+
     get isDay() {
         return this.screen === 'day';
     }
@@ -287,7 +306,7 @@ export default class KvellApp extends LightningElement {
             case 'teacher':
                 return data?.teachers?.find((t) => t.id === this.teacherId)?.name?.trim() || Word('teacher', words);
             default:
-                return 'Today';
+                return this.firstRun ? 'Set up Kvell' : 'Today';
         }
     }
 
@@ -417,6 +436,9 @@ export default class KvellApp extends LightningElement {
         const before = this.state;
         this.state = { ...this.state, ...changes };
         const { data, date, request, screen } = this.state;
+        // A center with no rooms or no teachers opens on the first setup instead of an empty day; it
+        // stays open (as rooms and teachers arrive) until Open Today is pressed (SETUP-60).
+        if (data && data !== before.data && !this.firstRunFinished && (!(data.rooms ?? []).length || !(data.teachers ?? []).length)) this.firstRun = true;
         const held = data && date && screen === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);

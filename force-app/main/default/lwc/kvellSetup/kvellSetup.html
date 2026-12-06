@@ -282,6 +282,11 @@
                 </table>
                 <p lwc:else class="kv-label empty">No special days yet.</p>
             </template>
+
+            <div class="import-section" hidden={importHidden}>
+                <div class="kv-panel-head"><h2 class="kv-panel-title">Import from a spreadsheet</h2></div>
+                <c-kvell-import data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-import>
+            </div>
         </section>
     </div>
 </template>

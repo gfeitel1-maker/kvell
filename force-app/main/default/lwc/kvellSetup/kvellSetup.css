@@ -263,3 +263,9 @@
 .channel {
     gap: 2px;
 }
+
+/* Import from a spreadsheet (SETUP-64): kept in the page while hidden, laid out like a section when shown. */
+.import-section:not([hidden]) {
+    display: grid;
+    gap: var(--kv-space-3);
+}

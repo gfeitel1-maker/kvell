@@ -1,0 +1,85 @@
+<template>
+    <div class="first-run kv-enter">
+        <p class="lead-in">{leadIn}</p>
+        <div class="split">
+            <nav class="kv-card kv-surface steps" aria-label="Steps of the first setup">
+                <template for:each={steps} for:item="s">
+                    <button key={s.key} class={s.className} aria-current={s.current} data-step={s.key} onclick={chooseStep}>
+                        <span class="kv-row-what"><b>{s.label}</b><span>{s.line}</span></span>
+                        <span lwc:if={s.tag} class="kv-tag">{s.tag}</span>
+                    </button>
+                </template>
+            </nav>
+
+            <section class="kv-card kv-surface pane" aria-label={paneLabel}>
+                <template lwc:if={importing}>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus step-title" tabindex="-1">Import from a spreadsheet</h2>
+                            <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={stopImport}>{backLabel}</button>
+                        </div>
+                    </div>
+                    <c-kvell-import data={data} today={today} saved={saved} onsave={passSave}></c-kvell-import>
+                </template>
+                <template lwc:else>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus step-title" tabindex="-1">{step.title}</h2>
+                            <p class="kv-panel-kind">{step.number}</p>
+                        </div>
+                    </div>
+                    <p class="about">{step.about}</p>
+
+                    <template for:each={step.missing} for:item="m">
+                        <p key={m.key} class="kv-warning">{m.text}</p>
+                    </template>
+
+                    <template lwc:if={step.held.length}>
+                        <h3 class="part">{step.heldTitle}</h3>
+                        <ul class="held">
+                            <template for:each={step.held} for:item="h"><li key={h.key}>{h.text}</li></template>
+                        </ul>
+                    </template>
+
+                    <template lwc:if={step.isDone}>
+                        <template lwc:if={step.remaining.length}>
+                            <h3 class="part">Still to do</h3>
+                            <ul class="held">
+                                <template for:each={step.remaining} for:item="r">
+                                    <li key={r.key}>
+                                        <button class="kv-link kv-link_forward kv-focus" data-step={r.key} onclick={goNext}>{r.label}</button>
+                                        <span class="kv-label"> {r.text}</span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                        <div class="actions">
+                            <button lwc:if={ready} class="kv-button kv-focus" data-action="finish" onclick={finish}>Open Today</button>
+                        </div>
+                    </template>
+
+                    <div lwc:if={step.fromSheet} class="ways">
+                        <div class="way">
+                            <h3 class="part">From a spreadsheet</h3>
+                            <p class="kv-label">One workbook fills in {ageGroupsWord}, {roomsWord}, {teachersWord} and their week together.</p>
+                            <button class="kv-button kv-focus" data-action="import" onclick={startImport}>Import from a spreadsheet</button>
+                        </div>
+                        <div class="way">
+                            <h3 class="part">By hand</h3>
+                            <p class="kv-label">Add or change one at a time, then come back to Today.</p>
+                            <button class="kv-link kv-link_forward kv-focus" data-action="by-hand" data-screen={step.byHand.screen} onclick={byHand}>{step.byHand.label}</button>
+                        </div>
+                    </div>
+                    <div lwc:elseif={step.byHand} class="actions">
+                        <button class="kv-link kv-link_forward kv-focus" data-action="by-hand" data-screen={step.byHand.screen} onclick={byHand}>{step.byHand.label}</button>
+                        <span class="kv-label">The spreadsheet doesn't hold the center's own details.</span>
+                    </div>
+
+                    <div lwc:if={step.next} class="next">
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="next" data-step={step.nextStep} onclick={goNext}>{step.next}</button>
+                    </div>
+                </template>
+            </section>
+        </div>
+    </div>
+</template>

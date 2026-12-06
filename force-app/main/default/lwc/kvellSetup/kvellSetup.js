@@ -264,7 +264,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'words', label: 'Words' },
             { key: 'reasons', label: this.reasonsTitle },
             { key: 'special', label: 'Special days' },
-            { key: 'channels', label: Word('messages', this.words) }
+            { key: 'channels', label: Word('messages', this.words) },
+            { key: 'import', label: 'Import from a spreadsheet' }
         ].map((s) => {
             const current = s.key === this.section;
             return {
@@ -296,6 +297,20 @@ export default class KvellSetup extends LightningElement {
         return this.section === 'special';
     }
 
+    /**
+     * Import from a spreadsheet (SETUP-64): kept in the page while another section is open, so a
+     * file read and its answers aren't lost by looking at another section.
+     */
+    get importHidden() {
+        return this.section !== 'import';
+    }
+
+    /** The import's saves go to the frame as every Setup save does; their answers come back through `saved`. */
+    passImportSave(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
+    }
+
     chooseSection(event) {
         this.section = event.currentTarget.dataset.section;
         this.status = '';
@@ -308,7 +323,7 @@ export default class KvellSetup extends LightningElement {
      */
     @api
     hasUnsavedChanges() {
-        return Object.values(this.dirty).some(Boolean) || Boolean(this.special);
+        return Object.values(this.dirty).some(Boolean) || Boolean(this.special) || Boolean(this.template.querySelector('c-kvell-import')?.hasUnsavedChanges());
     }
 
     /** The open section has changes not saved yet: said beside its Save, with Cancel to drop them (U12). */

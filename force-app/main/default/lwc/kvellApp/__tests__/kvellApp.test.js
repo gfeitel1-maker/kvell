@@ -1015,3 +1015,56 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         expect([week.roomId, q(el, '.title').textContent]).toEqual(['r-tod', 'Toddlers']);
     });
 });
+
+describe('SETUP-60 a center with no rooms or no teachers opens on the first setup', () => {
+    const q = (el, selector) => el.shadowRoot.querySelector(selector);
+    const emptyCenter = () => ({
+        center: { name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] },
+        ageGroups: [], rooms: [], teachers: [], usualBlocks: [], absences: [], covers: [], dailyCounts: []
+    });
+
+    test('SETUP-60 Today shows the first setup, titled Set up Kvell, until Open Today, even once rooms and teachers arrive', async () => {
+        const el = render(emptyCenter());
+        await flush();
+        const first = () => q(el, 'c-kvell-first-run');
+        expect([q(el, '.title').textContent, Boolean(first()), q(el, 'c-kvell-home')]).toEqual(['Set up Kvell', true, null]);
+        // Its saves go where every screen's go, and the answers come back to it.
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        first().dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [], token: 'import-1' } } }));
+        expect(saved.mock.calls[0][0].detail.change.token).toBe('import-1');
+        el.saved = { token: 'import-1', ok: true };
+        await flush();
+        expect(first().saved).toEqual({ token: 'import-1', ok: true });
+        // Rooms and teachers arriving don't take the first setup away.
+        el.data = smallCenter();
+        await flush();
+        expect(Boolean(first())).toBe(true);
+        // A file read and not saved there stops a move to another screen, as Setup's changes do (SHOW-35).
+        first().hasUnsavedChanges = () => true;
+        go(el, 'rooms');
+        await flush();
+        expect(q(el, '.leave-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Rooms again to leave without them.");
+        first().hasUnsavedChanges = () => false;
+        first().dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        await flush();
+        expect(q(el, '.title').textContent).toBe('Teachers');
+        go(el, 'home');
+        await flush();
+        expect(Boolean(first())).toBe(true);
+        first().dispatchEvent(new CustomEvent('finish'));
+        await flush();
+        expect([q(el, '.title').textContent, first(), Boolean(q(el, 'c-kvell-home'))]).toEqual(['Today', null, true]);
+        expect(el.shadowRoot.activeElement).toBe(q(el, '.title'));
+        // Finished: records with no teachers later in the same visit don't bring it back.
+        el.data = { ...smallCenter(), teachers: [] };
+        await flush();
+        expect(first()).toBeNull();
+    });
+
+    test('SETUP-60 a center with rooms and teachers opens on the round-up as before', async () => {
+        const el = render();
+        await flush();
+        expect([q(el, '.title').textContent, q(el, 'c-kvell-first-run')]).toEqual(['Today', null]);
+    });
+});
