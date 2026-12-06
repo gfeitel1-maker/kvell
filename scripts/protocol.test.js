@@ -9,8 +9,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md', 'docs/protocol/rooms.md', 'docs/protocol/teachers.md', 'docs/protocol/leave.md', 'docs/protocol/setup.md', 'docs/protocol/messages.md', 'docs/protocol/history.md', 'docs/protocol/import.md', 'docs/protocol/form.md'];
-const ID = /\b(?:ACCESS|ACT|SHOW|DATA|ROOMS|TEACH|LEAVE|SETUP|MSG|HIST|IMPORT|FORM)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
+const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md', 'docs/protocol/rooms.md', 'docs/protocol/teachers.md', 'docs/protocol/leave.md', 'docs/protocol/setup.md', 'docs/protocol/messages.md', 'docs/protocol/history.md', 'docs/protocol/import.md', 'docs/protocol/form.md', 'docs/protocol/api.md'];
+const ID = /\b(?:ACCESS|ACT|SHOW|DATA|ROOMS|TEACH|LEAVE|SETUP|MSG|HIST|IMPORT|FORM|API)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
 
 /** A row written twice on one line ("| in force || LEAVE-18 |"): broken, not one long statement. */
 const doubledRow = (line, idCell) => /\|\|/.test(line) || /\| [A-Z]+-\d+ \|/.test(line.slice(idCell.length));
@@ -82,7 +82,9 @@ function apexCitations(source) {
 }
 
 /** id -> the tests that name it, as "file: title". */
-const JEST_FILES = filesUnder('force-app', (f) => /__tests__\/.*\.test\.js$/.test(f)).concat(filesUnder('scripts', (f) => f.endsWith('.test.js')));
+const JEST_FILES = filesUnder('force-app', (f) => /__tests__\/.*\.test\.js$/.test(f))
+    .concat(filesUnder('scripts', (f) => f.endsWith('.test.js')))
+    .concat(filesUnder('connect', (f) => /__tests__\/.*\.test\.js$/.test(f)));
 
 function citations() {
     const byId = new Map();
