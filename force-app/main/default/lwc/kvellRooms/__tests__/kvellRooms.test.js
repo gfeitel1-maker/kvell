@@ -582,6 +582,67 @@ describe('asked for a room or age group', () => {
     });
 });
 
+describe('the editor and the records', () => {
+    test('ROOMS-3 with a room at display order 9999, Add room fills in 9999, which Save takes', async () => {
+        const data = withExtras();
+        data.rooms = [...data.rooms, { id: 'r-last', name: 'Last', displayOrder: 9999, active: true, childCount: 4, ageGroupIds: ['tod'] }];
+        const el = render(data);
+        const handler = saved(el);
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        expect($(el, '[data-field="displayOrder"]').value).toBe('9999');
+        await type(el, 'name', 'Brand new');
+        await type(el, 'childCount', '4');
+        await submit(el);
+        expect(errorOf(el, 'displayOrder')).toEqual(['false', '']);
+        expect(handler.mock.calls[0][0].detail.change.record.displayOrder).toBe(9999);
+    });
+
+    test('ROOMS-3 records that change the open room: fields not typed in follow them and Save sends them; typing stays and the change is said in words', async () => {
+        const data = withExtras();
+        const el = render(data);
+        const handler = saved(el);
+        const status = () => $(el, '[role="status"]').textContent;
+        await chooseRoom(el, 'r-pre');
+        await type(el, 'name', 'Pre-K Blue');
+        const changed = (fields) => ({ ...data, rooms: data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ...fields } : r)) });
+        el.data = changed({ childCount: 14 });
+        await flush();
+        expect([$(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value]).toEqual(['Pre-K Blue', '14']);
+        expect(status()).toBe('Pre-K was changed elsewhere; check before saving.');
+        el.data = changed({ childCount: 14 }); // the same records again: nothing new
+        await flush();
+        await submit(el);
+        expect(handler.mock.calls[0][0].detail.change.record).toMatchObject({ name: 'Pre-K Blue', childCount: 14 });
+        // While the save waits, the records it brings never count as a change made elsewhere.
+        el.data = changed({ childCount: 14, name: 'Pre-K Blue' });
+        await flush();
+        await answer(el, handler, 0);
+        expect(status()).toBe('Saved Pre-K Blue.');
+        // Nothing typed: the form follows the records quietly, age groups included.
+        el.data = changed({ childCount: 12, name: 'Pre-K Blue', ageGroupIds: ['pre', 'tod'] });
+        await flush();
+        expect($(el, '[data-field="childCount"]').value).toBe('12');
+        expect(status()).toBe('Saved Pre-K Blue.');
+        await submit(el);
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ childCount: 12, ageGroupIds: ['pre', 'tod'] });
+    });
+
+    test('ROOMS-3 an age group with no name changed elsewhere is named in the center\'s words; one gone from the records is left as it is', async () => {
+        const data = withExtras({ ageGroups: [...smallCenter().ageGroups, { id: 'blank', name: ' ', childrenPerTeacher: 5 }] });
+        const el = render(data);
+        await chooseGroup(el, 'blank');
+        await type(el, 'napChildrenPerTeacher', '9');
+        el.data = { ...data, words: { ageGroup: 'class' }, ageGroups: data.ageGroups.map((g) => (g.id === 'blank' ? { ...g, childrenPerTeacher: 6 } : g)) };
+        await flush();
+        expect($(el, '[data-field="childrenPerTeacher"]').value).toBe('6');
+        expect($(el, '[role="status"]').textContent).toBe('This class was changed elsewhere; check before saving.');
+        el.data = { ...data, ageGroups: smallCenter().ageGroups };
+        await flush();
+        expect($(el, '[data-field="napChildrenPerTeacher"]').value).toBe('9');
+    });
+});
+
 describe('checks before saving', () => {
     test('ROOMS-5 a room is checked as Salesforce checks it, in words beside each field, and nothing is sent', async () => {
         const el = render();
