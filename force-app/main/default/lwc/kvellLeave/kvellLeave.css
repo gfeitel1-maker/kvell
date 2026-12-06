@@ -1,20 +1,56 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: a switch between the two sections, then a list on the left
-   and its details or form on the right (D68, D72). The switch and filter toggles are the shared
-   small button, chosen with kv-selected (D73). */
+/* Beside the app's list of screens: two tabs for the two sections, then a list on the left and its
+   details or form on the right (D68, D72). The filters are the shared small button; the tab and
+   filter chosen are shaded with a full outline (kv-selected, D73). */
 .screen {
     display: grid;
     gap: var(--kv-space-4);
     padding: var(--kv-space-4);
 }
 
-.switches,
 .chips,
 .actions {
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
+}
+
+/* The tabs: one quiet strip with the two sections in it, larger than a filter and without a
+   filter's outline, so they read as switching the whole view (U5). The chosen one is shaded with
+   a full outline, never underlined on one edge (D73). */
+.tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-1);
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius);
+}
+
+.tab {
+    display: inline-flex;
+    align-items: center;
+    font: inherit;
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: transparent;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+
+.tab:hover {
+    color: var(--kv-ink);
+}
+
+.tab.kv-selected {
+    color: var(--kv-blue);
 }
 
 .count {
@@ -73,8 +109,35 @@
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
 }
 
-.list > .chips {
+/* "Add …" at the right of the list's head (U7). */
+.list-head_end {
+    justify-content: flex-end;
+}
+
+/* A filter row: its label in view, then its choices (U5). */
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
     padding: 0 var(--kv-space-4) var(--kv-space-2);
+}
+
+.filter-label {
+    min-width: 3.5rem;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.tick {
+    margin-right: var(--kv-space-1);
+}
+
+/* What the list is showing, just above it ("2 new requests"). */
+.list-count {
+    margin: 0;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
 /* A narrow screen scrolls the table sideways rather than cutting it off. */
@@ -152,9 +215,15 @@
     border-radius: var(--kv-radius-small);
 }
 
-/* Read from the message, not checked yet (D66): a dashed outline all round and a "?" with words. */
+/* Read from the message, not checked yet (D66): a thin blue outline all round with the "?" line as
+   its header (U8). Dashed and hatched stays for problems (kv-alert), which a guess is not. */
 .fields_guessed {
-    border: 2px dashed var(--kv-blue);
+    border-color: var(--kv-blue);
+}
+
+.fields_guessed > .guess {
+    padding-bottom: var(--kv-space-2);
+    border-bottom: 1px solid var(--kv-line);
 }
 
 .guess {
@@ -176,10 +245,54 @@
     font-size: var(--kv-text-xs);
 }
 
+/* Two fields side by side, their boxes in line even when one has a hint under it. */
 .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--kv-space-3);
+    align-items: start;
+}
+
+/* The teacher field and its list of matches, under it and over what follows (U19). */
+.combo-box {
+    position: relative;
+}
+
+.combo > label {
+    font-weight: 600;
+}
+
+.options {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    right: 0;
+    z-index: 2;
+    max-height: 240px;
+    overflow: auto;
+    margin: 0;
+    padding: var(--kv-space-1);
+    list-style: none;
+    box-shadow: var(--kv-lift-shadow);
+}
+
+.options:hover {
+    transform: none;
+}
+
+.options[hidden] {
+    display: none;
+}
+
+.option {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.option:hover {
+    background-color: var(--kv-grey);
 }
 
 .errors {
