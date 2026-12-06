@@ -115,7 +115,9 @@ export function toCenterData(raw = {}) {
             startDate: r.Start_Date__c,
             endDate: r.End_Date__c,
             start: wallClock(r.Start_Time__c),
-            end: wallClock(r.End_Time__c)
+            end: wallClock(r.End_Time__c),
+            // The admin has checked what was read from its message (D66).
+            checked: r.Checked__c === true
         })),
         // The link records' own ids, so a change to a room's age groups or a special day's rooms can
         // add and remove exactly the links that changed.
@@ -205,7 +207,8 @@ const FIELDS = {
     request: {
         teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
         status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
-        startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime]
+        startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
+        checked: ['Checked__c']
     }
 };
 

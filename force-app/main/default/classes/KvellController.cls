@@ -61,7 +61,7 @@ public with sharing class KvellController {
         // Requests still to process, and any in the range (D65).
         result.put('requests', [
             SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
-                Start_Time__c, End_Time__c
+                Start_Time__c, End_Time__c, Checked__c
             FROM Kvell_Request__c
             WHERE Status__c = 'New' OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
             WITH USER_MODE ORDER BY Id

@@ -70,7 +70,7 @@
                     </div>
                     <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
                     <h3 class="kv-label">The message</h3>
-                    <pre class="message" tabindex="0" aria-label="The message">{detail.text}</pre>
+                    <pre class="message" role="region" tabindex="0" aria-label="The message">{detail.text}</pre>
 
                     <p lwc:if={detail.accepted} class="kv-label" data-note="accepted">{detail.acceptedText}</p>
 
@@ -128,11 +128,11 @@
                         </template>
                     </ul>
                     <div lwc:if={detail.editable} class="actions">
-                        <button class="kv-button kv-focus" data-action="accept" onclick={accept}>Accept</button>
+                        <button class="kv-button kv-focus" data-action="accept" disabled={detail.saving} onclick={accept}>Accept</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="save-changes" disabled={detail.saveDisabled} onclick={saveDraft}>Save changes</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" onclick={setAside}>{detail.setAsideLabel}</button>
                     </div>
-                    <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord}.</p>
+                    <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord} (the center's own {reasonWord} when one matches).</p>
                 </div>
 
                 <div lwc:if={showPick} class="kv-card kv-surface panel" data-panel="pick">

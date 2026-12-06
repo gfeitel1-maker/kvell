@@ -33,5 +33,6 @@ function describe(change) {
         const room = data.rooms.find((r) => r.id === change.cover.roomId);
         return `${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end}`;
     }
+    if (change.type === 'saveRecords') return change.changes.map(describe).join('; ');
     return change.type === 'removeRecord' ? `removed a ${change.kind}` : `${change.kind} ${change.record.name ?? change.record.label ?? ''}`.trim();
 }

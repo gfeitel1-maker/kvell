@@ -9,7 +9,9 @@ import { addDays, weekdayOf } from 'c/coverageRules';
  */
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+// A weekday in full or short ("mon", "tues", "thurs"), as a word of its own.
+const WEEKDAY = 'mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?';
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
 const ORD = '(?:st|nd|rd|th)?';
 
@@ -19,7 +21,8 @@ const DATE = new RegExp(
         `(?<md>(?<mdM>${MONTH})\\s+(?<mdD>\\d{1,2})${ORD}(?![\\d:])(?:,?\\s*(?<mdY>\\d{4})(?!\\d))?)`,
         `(?<dm>(?<dmD>\\d{1,2})${ORD}\\s+(?:of\\s+)?(?<dmM>${MONTH})(?![a-z])(?:,?\\s*(?<dmY>\\d{4})(?!\\d))?)`,
         '(?<num>(?<numM>\\d{1,2})\\/(?<numD>\\d{1,2})(?:\\/(?<numY>\\d{4}|\\d{2}))?(?![\\d/])(?!\\s*days?\\b))',
-        `(?<wd>(?:(?<wdNext>next|this)\\s+)?(?<wdN>${WEEKDAYS.join('|')})s?(?![a-z]))`,
+        // "Monday the 14th", "Mon, Dec 14": a day number written after the weekday decides the date.
+        `(?<wd>(?:(?<wdNext>next|this)\\s+)?(?<wdN>${WEEKDAY})s?(?![a-z])\\.?(?:,?\\s+(?:(?<wdM>${MONTH})\\s+(?<wdMD>\\d{1,2})${ORD}|the\\s+(?<wdTD>\\d{1,2})${ORD}|(?<wdOD>\\d{1,2})(?:st|nd|rd|th))(?![\\d:/a-z]))?)`,
         '(?<rel>the day after tomorrow|day after tomorrow|tomorrow|today)(?![a-z])',
         '(?<ord>(?:the\\s+)?(?<ordD>\\d{1,2})(?:st|nd|rd|th)(?![a-z]))'
     ].join('|')})`,
@@ -31,6 +34,10 @@ const JOIN = /\s*(?:-|–|—|to|through|thru|until|till)\s*(?:the\s+)?/y;
 const BARE_DAY = new RegExp(`(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))`, 'y');
 // "back on the 28th", "returning Monday": the day they return, not a day off.
 const RETURN = /\b(?:back|return|returns|returning)(?:\s+(?:on|by))?\s*$/;
+// "out until Dec 10" with no day before it: the last day off, the first one not said.
+const UNTIL = /\b(?:until|till|til|through|thru)\s*(?:the\s+)?$/;
+// "Dec 9, 10 and 11": more days of the same month listed after the first.
+const LISTED_DAY = new RegExp(`(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))`, 'y');
 const MERIDIEM = '(a\\.?m\\.?|p\\.?m\\.?)?';
 const TIME = new RegExp(
     `(?<![\\d:/.])(?:(from|between)\\s+)?(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}\\s*(-|–|—|to|until|till|and)\\s*(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}(?![\\d:a-z])`,
@@ -89,7 +96,9 @@ function partsOf(g, base) {
     }
     if (g.num) return { month: Number(g.numM), day: Number(g.numD), year: g.numY ? fullYear(g.numY) : null };
     if (g.wd) {
-        const target = WEEKDAYS.indexOf(g.wdN) + 1;
+        if (g.wdMD) return { month: monthNumber(g.wdM), day: Number(g.wdMD), year: null };
+        if (g.wdTD || g.wdOD) return { day: Number(g.wdTD ?? g.wdOD) };
+        const target = WEEKDAYS.indexOf(g.wdN.slice(0, 3)) + 1;
         let ahead = (target - weekdayOf(base) + 7) % 7;
         if (ahead === 0 && g.wdNext === 'next') ahead = 7;
         return { date: addDays(base, ahead) };
@@ -127,7 +136,7 @@ function findDates(text, base) {
             const next = DATE.exec(text);
             if (next && next.index === after) {
                 last = partsOf(next.groups, base);
-                if (next.groups.wd) lastWeekday = next.groups;
+                if (next.groups.wd && last.date) lastWeekday = next.groups;
                 end = after + next[0].length;
             } else {
                 BARE_DAY.lastIndex = after;
@@ -137,16 +146,31 @@ function findDates(text, base) {
                     end = after + bare[0].length;
                 }
             }
+        } else if (start.month) {
+            // Consecutive days listed after the first ("Dec 9, 10 and 11") are a range; any other list keeps its first day.
+            const listed = [];
+            let at = end;
+            LISTED_DAY.lastIndex = at;
+            for (let more = LISTED_DAY.exec(text); more; more = LISTED_DAY.exec(text)) {
+                listed.push(Number(more[1]));
+                at = LISTED_DAY.lastIndex;
+            }
+            if (listed.length && listed.every((day, i) => day === start.day + i + 1)) {
+                last = { day: listed.at(-1), month: start.month, year: start.year };
+                end = at;
+            }
         }
         // "the 21st to 23rd of December": the first day takes the month the last one names.
         if (last && !start.month && !start.date && last.month) Object.assign(start, { month: last.month, year: last.year });
         DATE.lastIndex = end;
-        const returning = RETURN.test(text.slice(Math.max(0, match.index - 20), match.index));
+        const before = text.slice(Math.max(0, match.index - 20), match.index);
+        const returning = RETURN.test(before);
+        const until = !last && UNTIL.test(before);
         const first = resolve(start, base);
         if (!first) continue;
         // "Friday to Monday": the Monday after that Friday.
         const through = last ? resolve(lastWeekday ? partsOf(lastWeekday, first) : last, first) : null;
-        found.push({ index: match.index, end, returning, startDate: first, endDate: through && through > first ? through : null });
+        found.push({ index: match.index, end, returning, until, startDate: first, endDate: through && through > first ? through : null });
     }
     return found;
 }
@@ -220,7 +244,9 @@ function isDate(value) {
  *   email), or that line as written when it has no address; teacherId: the one teacher with that
  *   address, compared without case. Two teachers with one address is no match.
  * - startDate, endDate: the first date mentioned that isn't a return ("back on the 28th"), and the
- *   end of its range ("Dec 21-23", "21st to 23rd"); endDate is null for one day. Words like
+ *   end of its range ("Dec 21-23", "21st to 23rd", "Dec 9, 10 and 11"); endDate is null for one
+ *   day. A first date written after "until" ("out until Dec 10") is the last day, with startDate
+ *   null. A weekday with a day number after it ("Monday the 14th") is that day of the month. Words like
  *   "tomorrow" and "Monday" (the next one on or after the day) count from the date the email was
  *   sent when a "Date:" or "Sent:" line gives one on or before today, otherwise from today.
  * - start, end: the first range of times ("1-5pm", "from 9 to 11:30"), else null (a whole day).
@@ -269,7 +295,8 @@ export function readRequest(text, today, teachers) {
     if (!isDate(today)) return guess;
     const sentOn = sent.map(headerDate).find((d) => d && d <= today);
     const dates = findDates(words, sentOn ?? today).filter((d) => !d.returning);
-    if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate });
+    if (dates.length && dates[0].until) guess.endDate = dates[0].startDate;
+    else if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate });
     // Times are read with the dates taken out, so "Dec 21-23" is never 9 PM to 11 PM.
     let rest = words;
     for (const d of findDates(words, sentOn ?? today).reverse()) rest = `${rest.slice(0, d.index)} | ${rest.slice(d.end)}`;

@@ -53,7 +53,7 @@ function timesPhrase(start, end) {
 }
 
 function datesText(startDate, endDate) {
-    if (!startDate) return 'No dates yet';
+    if (!startDate) return endDate ? `First day not given, until ${shortDate(endDate)}` : 'No dates yet';
     return endDate && endDate !== startDate ? `${shortDate(startDate)} to ${shortDate(endDate)}` : shortDate(startDate);
 }
 
@@ -61,6 +61,13 @@ function datesText(startDate, endDate) {
 function overlaps(a, b) {
     if ((!a.start && !a.end) || (!b.start && !b.end)) return true;
     return a.start < b.end && b.start < a.end;
+}
+
+/** A stretch already held covers the whole of the one wanted: a whole day only by a whole day. */
+function covers(held, wanted) {
+    if (!held.start && !held.end) return true;
+    if (!wanted.start && !wanted.end) return false;
+    return held.start <= wanted.start && held.end >= wanted.end;
 }
 
 /**
@@ -75,8 +82,10 @@ function overlaps(a, b) {
  * Kvell never suggests who should cover (D23).
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`.
- * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record } or
- * { type: 'removeRecord', kind: 'absence', id }; `openday` { date }.
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
+ * { type: 'saveRecords', changes } (Accept: its absences, then the request, saved in that order) or
+ * { type: 'removeRecord', kind: 'absence', id }; `openday` { date }; `needdata` { date } when a
+ * day to check lies outside the records held (data.range).
  */
 export default class KvellLeave extends LightningElement {
     _data;
@@ -99,6 +108,9 @@ export default class KvellLeave extends LightningElement {
     formErrors = [];
     confirmRemoveId = null;
     focusNote = false;
+    focusRow = null; // { id, action }: the row button to focus after Remove asks or Keep answers
+    pendingAccept = null; // an Accept sent and not yet back: { id, data, done, date }
+    asked = []; // dates whose records were asked for while accepting the chosen request
 
     @api
     get data() {
@@ -117,6 +129,18 @@ export default class KvellLeave extends LightningElement {
         }
         this.knownIds = requests.map((r) => r.id);
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
+        // An Accept comes back with the records reloaded: say what happened only now.
+        const pending = this.pendingAccept;
+        if (pending && value !== pending.data) {
+            this.pendingAccept = null;
+            const accepted = requests.find((r) => r.id === pending.id)?.status === 'accepted';
+            if (accepted) this.say(pending.done, pending.date);
+            else {
+                this.say(
+                    `Not accepted: not everything could be saved (what went wrong is shown at the top of the screen). Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`
+                );
+            }
+        }
     }
 
     @api
@@ -258,6 +282,7 @@ export default class KvellLeave extends LightningElement {
 
     choose(id) {
         this.chosenId = id;
+        this.asked = [];
         this.adding = false;
         this.dirty = false;
         this.requestErrors = [];
@@ -281,7 +306,8 @@ export default class KvellLeave extends LightningElement {
         const r = this.chosenRequest;
         const d = this.draft;
         const status = STATUSES.some((s) => s.key === r.status) ? r.status : 'new';
-        const guessed = r.source !== 'form' && status !== 'accepted' && !this.checked.includes(r.id);
+        // The admin's check is saved on the request (Checked__c), so the mark doesn't come back after a reload.
+        const guessed = r.source !== 'form' && status !== 'accepted' && r.checked !== true && !this.checked.includes(r.id);
         const words = this.words;
         const teacherOptions = this.activeTeachers.map((t) => ({ ...t, selected: t.id === d.teacherId }));
         // A teacher no longer active still shows as chosen rather than vanishing.
@@ -309,7 +335,8 @@ export default class KvellLeave extends LightningElement {
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
             hasErrors: this.requestErrors.length > 0,
             errors: this.requestErrors.map((e, i) => ({ key: String(i), text: e })),
-            saveDisabled: !this.dirty
+            saveDisabled: !this.dirty,
+            saving: this.pendingAccept?.id === r.id
         };
     }
 
@@ -343,6 +370,7 @@ export default class KvellLeave extends LightningElement {
 
     confirmGuess() {
         this.markChecked();
+        this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, checked: true } });
         this.say('Marked as checked.');
     }
 
@@ -380,7 +408,8 @@ export default class KvellLeave extends LightningElement {
             endDate: d.endDate && d.endDate !== d.startDate ? d.endDate : null,
             start: d.wholeDay ? null : d.start,
             end: d.wholeDay ? null : d.end,
-            status
+            status,
+            checked: true
         };
     }
 
@@ -400,41 +429,100 @@ export default class KvellLeave extends LightningElement {
         return !(center.specialDays ?? []).some((s) => s.date === date && s.closed && !(s.roomIds ?? []).length);
     }
 
-    /** Accept: one absence per open day of the request, not already recorded, then mark it accepted. */
+    /** Is this date inside the records held (all of them when the data doesn't say which). */
+    isHeld(date) {
+        const range = this._data?.range;
+        return !range?.from || !range?.to || (date >= range.from && date <= range.to);
+    }
+
+    /** The reason an accepted request's absences get: the center's own when one matches the kind, else the kind. */
+    reasonFor(kind) {
+        const label = kindLabel(kind).toLowerCase();
+        const reasons = (this._data?.center?.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim());
+        return reasons.find((r) => r.toLowerCase() === label) ?? reasons.find((r) => r.toLowerCase().startsWith(label)) ?? kindLabel(kind);
+    }
+
+    /**
+     * Accept: one absence per open day of the request that isn't already recorded, then the request
+     * marked accepted, all sent as one change so the request is saved only after every absence has.
+     */
     accept() {
+        if (this.pendingAccept) return;
         const errors = this.checkDraft({ forAccept: true });
         const record = this.draftRecord('accepted');
+        const words = this.words;
         const days = [];
+        const partly = [];
+        const unheld = [];
         let closed = 0;
         let already = 0;
+        const teacher = this.teachers.find((t) => t.id === record.teacherId);
+        if (!errors.length && teacher?.active === false) {
+            errors.push(`${this.teacherName(record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.`);
+        }
         if (!errors.length) {
             const last = record.endDate ?? record.startDate;
             const held = (this._data?.absences ?? []).filter((a) => a.teacherId === record.teacherId);
             for (let date = record.startDate; date <= last; date = addDays(date, 1)) {
+                const clashes = held.filter((a) => a.date === date && overlaps(a, record));
                 if (!this.isOpen(date)) closed++;
-                else if (held.some((a) => a.date === date && overlaps(a, record))) already++;
+                else if (!this.isHeld(date)) unheld.push(date);
+                else if (clashes.some((a) => covers(a, record))) already++;
+                else if (clashes.length) partly.push({ date, held: clashes[0] });
                 else days.push(date);
             }
-            if (!days.length) {
-                errors.push(already ? `Every open day here is already in the ${word('absence', this.words)} records.` : 'The center is closed on every one of these days.');
+            errors.push(...this.unheldErrors(unheld, record.startDate));
+            for (const p of partly) {
+                errors.push(
+                    `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${word('absence', words)} records first, or change the times here.`
+                );
+            }
+            if (!errors.length && !days.length) {
+                errors.push(already ? `Every open day here is already in the ${word('absence', words)} records.` : 'The center is closed on every one of these days.');
             }
         }
         this.requestErrors = errors;
         if (errors.length) return;
-        for (const date of days) {
-            this.send({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason: kindLabel(record.kind) } });
-        }
-        this.send({ type: 'saveRecord', kind: 'request', record });
+        const reason = this.reasonFor(record.kind);
+        const changes = days.map((date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason } }));
+        changes.push({ type: 'saveRecord', kind: 'request', record });
         this.markChecked();
         this.dirty = false;
+        const name = this.teacherName(record.teacherId);
+        const count = `${days.length} ${days.length === 1 ? 'day' : 'days'}`;
         const skipped = [
             closed ? `${closed} closed ${closed === 1 ? 'day' : 'days'} skipped` : '',
             already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''
         ].filter(Boolean);
-        this.say(
-            `Accepted. Recorded for ${this.teacherName(record.teacherId)} on ${days.length} ${days.length === 1 ? 'day' : 'days'} (${datesText(days[0], days.at(-1))})${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
-            days[0]
-        );
+        // Said once the records come back (see the data setter); in the preview that is at once.
+        this.pendingAccept = {
+            id: this.chosenId,
+            data: this._data,
+            done: `Accepted. Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
+            date: days[0]
+        };
+        this.say(`Saving ${count} for ${name}…`);
+        this.send({ type: 'saveRecords', changes });
+    }
+
+    /**
+     * Days of the request outside the records held can't be checked against absences already
+     * recorded: their records are asked for (once each), and Accept is refused in words.
+     */
+    unheldErrors(unheld, startDate) {
+        if (!unheld.length) return [];
+        const span = datesText(unheld[0], unheld.at(-1) === unheld[0] ? null : unheld.at(-1));
+        const absence = word('absence', this.words);
+        const ask = this.isHeld(startDate) ? unheld[0] : startDate;
+        if (this.asked.includes(ask)) {
+            const range = this._data.range;
+            return [
+                `Kvell can't hold all of these days at once to check them against the ${absence} records (it holds ${shortDate(range.from)} to ${shortDate(range.to)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`
+            ];
+        }
+        this.asked = [...this.asked, ask];
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: ask } }));
+        return [`Kvell is loading the ${absence} records for ${span} to check them against what is already recorded. Press Accept again in a moment.`];
     }
 
     setAside() {
@@ -501,7 +589,8 @@ export default class KvellLeave extends LightningElement {
             this.add = { ...this.add, error: `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.` };
             return;
         }
-        const guess = readRequest(text, this._today, this.teachers);
+        // Only an active teacher is matched to the sender (LEAVE-1).
+        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false));
         const record = { source: this.add.source, status: 'new', text, ...guess };
         this.send({ type: 'saveRecord', kind: 'request', record });
         this.pendingText = text;
@@ -570,11 +659,14 @@ export default class KvellLeave extends LightningElement {
         return range?.from && range?.to ? `Showing what is held from ${shortDate(range.from)} to ${shortDate(range.to)}.` : '';
     }
 
+    // The pressed button is replaced by others, so focus moves to the one now in its place.
     askRemove(event) {
         this.confirmRemoveId = event.currentTarget.dataset.id;
+        this.focusRow = { id: this.confirmRemoveId, action: 'remove' };
     }
 
     keepAbsence() {
+        this.focusRow = { id: this.confirmRemoveId, action: 'ask-remove' };
         this.confirmRemoveId = null;
     }
 
@@ -633,15 +725,18 @@ export default class KvellLeave extends LightningElement {
         if (!isDate(f.date)) errors.push('Enter the date.');
         if (!f.wholeDay) errors.push(...this.timeErrors(f.start, f.end));
         const record = { teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
+        if (!errors.length && !this.isHeld(f.date)) {
+            // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
+            this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
+            errors.push(`Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. Press Save again in a moment.`);
+        }
         if (!errors.length && (this._data?.absences ?? []).some((a) => a.teacherId === f.teacherId && a.date === f.date && overlaps(a, record))) {
             errors.push(`${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
         }
         this.formErrors = errors;
         if (errors.length) return;
         this.send({ type: 'saveRecord', kind: 'absence', record });
-        const range = this._data?.range;
-        const outside = range && (f.date < range.from || f.date > range.to) ? ' It is outside the dates shown here.' : '';
-        this.say(`Saved: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.${outside}`, f.date);
+        this.say(`Saved: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.`, f.date);
         this.form = { ...this.emptyForm(), date: f.date };
     }
 
@@ -663,6 +758,12 @@ export default class KvellLeave extends LightningElement {
         if (this.focusNote) {
             this.focusNote = false;
             this.template.querySelector('.note')?.focus();
+        }
+        if (this.focusRow) {
+            const { id, action } = this.focusRow;
+            this.focusRow = null;
+            const row = [...this.template.querySelectorAll('tr[data-id]')].find((tr) => tr.dataset.id === id);
+            row?.querySelector(`[data-action="${action}"]`)?.focus();
         }
     }
 

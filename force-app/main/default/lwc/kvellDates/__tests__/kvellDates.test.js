@@ -93,6 +93,31 @@ describe('LEAVE-2 which days', () => {
         expect(dates('Away Friday to 23 kids')).toEqual(['2026-12-11', null]);
     });
 
+    test('short weekdays, a weekday with its day number, a list of days, and "until" with no first day', () => {
+        // Short weekday names, as words of their own.
+        expect(dates('Out Mon-Wed')).toEqual([TODAY, '2026-12-09']);
+        expect(dates('Out tues')).toEqual(['2026-12-08', null]);
+        expect(dates('Out Thurs. and back Fri')).toEqual(['2026-12-10', null]);
+        expect(dates('Out thu')).toEqual(['2026-12-10', null]);
+        expect(dates('A friend asked; a month off maybe')).toEqual([null, null]);
+        // The day number written after a weekday wins over the weekday.
+        expect(dates('out monday the 14th', '2026-12-06')).toEqual(['2026-12-14', null]);
+        expect(dates('Out Mon, Dec 14', '2026-12-06')).toEqual(['2026-12-14', null]);
+        expect(dates('Out Monday 14th to Wednesday the 16th', '2026-12-06')).toEqual(['2026-12-14', '2026-12-16']);
+        expect(dates('Out Monday 9-11am', '2026-12-06')).toEqual([TODAY, null]);
+        // Consecutive days listed are a range; any other list keeps only its first day.
+        expect(dates('out Dec 9, 10 and 11')).toEqual(['2026-12-09', '2026-12-11']);
+        expect(dates('out Dec 9 and 10')).toEqual(['2026-12-09', '2026-12-10']);
+        expect(dates('out Dec 9, and 10')).toEqual(['2026-12-09', '2026-12-10']);
+        expect(dates('out Dec 9 and 11')).toEqual(['2026-12-09', null]);
+        expect(dates('out Dec 9, 1-5pm')).toEqual(['2026-12-09', null]);
+        expect(times('out Dec 9, 10 and 11, 1-5pm')).toEqual(['13:00', '17:00']);
+        // A date after "until" with none before it is the last day; the first is left to the admin.
+        expect(dates('Out until Dec 10', '2026-12-06')).toEqual([null, '2026-12-10']);
+        expect(dates('Off till the 10th', '2026-12-06')).toEqual([null, '2026-12-10']);
+        expect(dates('Out Dec 8 until Dec 10', '2026-12-06')).toEqual(['2026-12-08', '2026-12-10']);
+    });
+
     test('the day they come back is not a day off', () => {
         expect(dates('Family trip, back on the 28th.')).toEqual([null, null]);
         expect(dates('Out tomorrow, returning Thursday')).toEqual(['2026-12-08', null]);

@@ -194,4 +194,35 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Child count must be zero or more.');
         expect(loadCenter).toHaveBeenCalledTimes(1);
     });
+
+    describe('LEAVE-11 an Accept is saved in order, the request only after every absence, then reloaded once', () => {
+        const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't1', date, start: null, end: null, reason: 'Sick' } });
+        const request = { type: 'saveRecord', kind: 'request', record: { id: 'q1', status: 'accepted', checked: true } };
+
+        test('every absence, then the request, then one reload', async () => {
+            const el = render();
+            await flush();
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), request] } } }));
+            await flush();
+            expect(createRecord.mock.calls.map((c) => c[0].fields.Date__c)).toEqual(['2026-12-09', '2026-12-10']);
+            expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'q1', Status__c: 'Accepted', Checked__c: true } });
+            expect(createRecord.mock.invocationCallOrder.at(-1)).toBeLessThan(updateRecord.mock.invocationCallOrder[0]);
+            expect(loadCenter).toHaveBeenCalledTimes(2);
+            expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+        });
+
+        test('an absence refused stops there: the request is not marked accepted, the records reload, and the refusal is shown', async () => {
+            const el = render();
+            await flush();
+            createRecord
+                .mockImplementationOnce(() => Promise.resolve({ id: 'a1' }))
+                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Insufficient access to create absences.' } }));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), absence('2026-12-11'), request] } } }));
+            await flush();
+            expect(createRecord).toHaveBeenCalledTimes(2);
+            expect(updateRecord).not.toHaveBeenCalled();
+            expect(loadCenter).toHaveBeenCalledTimes(2);
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to create absences.');
+        });
+    });
 });

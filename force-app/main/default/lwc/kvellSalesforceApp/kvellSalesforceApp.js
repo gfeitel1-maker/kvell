@@ -80,10 +80,23 @@ export default class KvellSalesforceApp extends LightningElement {
                 await this.load(date);
                 return;
             }
+            if (change.type === 'saveRecords') {
+                // In order, each only after the one before has saved (Accept: the request last). A
+                // failure stops there; the records are reloaded either way, so what did save shows.
+                let failed;
+                try {
+                    for (const c of change.changes) await this.saveRecord(c.kind, c.record);
+                } catch (e) {
+                    failed = e;
+                }
+                await this.load(this.centeredOn());
+                if (failed) this.error = messageOf(failed);
+                return;
+            }
             if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
             else if (change.type === 'removeRecord') await deleteRecord(change.id);
             else return;
-            await this.load(this.data?.range ? this.centeredOn() : this.today);
+            await this.load(this.centeredOn());
         } catch (e) {
             this.error = messageOf(e);
         }
@@ -101,9 +114,9 @@ export default class KvellSalesforceApp extends LightningElement {
         for (const linkId of remove) await deleteRecord(linkId);
     }
 
-    /** The date the records held are centred on, so a reload keeps the same window. */
+    /** The date the records held are centred on, so a reload keeps the same window (today before any). */
     centeredOn() {
-        return addDays(this.data.range.to, -AFTER);
+        return this.data?.range ? addDays(this.data.range.to, -AFTER) : this.today;
     }
 }
 

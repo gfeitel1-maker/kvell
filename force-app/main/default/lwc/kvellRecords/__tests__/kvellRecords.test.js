@@ -47,7 +47,7 @@ describe('Salesforce records to rules input', () => {
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
         expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100' });
         expect(data.teachers[1].qualifiedLead).toBe(false);
-        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null }]);
+        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
@@ -97,6 +97,15 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(empty, MONDAY).rooms).toEqual([]);
         const two = toCenterData({ centers: [{ Id: 'c2', Open_Time__c: '08:00:00.000Z' }, { Id: 'c1', Open_Time__c: '07:00:00.000Z' }, { Id: 'c3' }] });
         expect(two.center.openTime).toBe('07:00');
+    });
+});
+
+describe('LEAVE-9 the admin\'s check of a request is kept on the record', () => {
+    test('Checked__c is read as checked, and written back from it', () => {
+        const data = records();
+        data.requests.push({ ...data.requests[0], Id: 'q2', Checked__c: true });
+        expect(toCenterData(data).requests.map((r) => [r.id, r.checked])).toEqual([['q1', false], ['q2', true]]);
+        expect(toRecordFields('request', { id: 'q1', checked: true })).toEqual({ apiName: 'Kvell_Request__c', fields: { Id: 'q1', Checked__c: true } });
     });
 });
 

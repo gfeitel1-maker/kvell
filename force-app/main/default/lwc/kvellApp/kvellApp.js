@@ -19,8 +19,11 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } },
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
- *         { type: 'removeRecord', kind, id }.
- * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`.
+ *         { type: 'removeRecord', kind, id },
+ *         { type: 'saveRecords', changes } (several saveRecord changes saved in order, each only
+ *           after the one before it has saved; the leave screen's Accept).
+ * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`; the
+ * leave screen also `needdata` { date }, to check a day outside the records held.
  */
 export default class KvellApp extends LightningElement {
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, teacherId: null };
@@ -189,6 +192,14 @@ export default class KvellApp extends LightningElement {
         this.update({ screen: 'day', focusRoom: roomId ?? null });
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
+    }
+
+    /**
+     * A screen needs the records for a date: that date becomes the one chosen, as when a day is
+     * chosen on the grid, so going back to the home reloads today's.
+     */
+    passNeedData(event) {
+        this.goTo(event.detail.date);
     }
 
     /** A change from any screen, passed to whatever holds the records. */

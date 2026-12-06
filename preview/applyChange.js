@@ -15,6 +15,7 @@ const LISTS = {
 
 export function applyChange(data, change, newId) {
     if (change.type === 'addCover') return { ...data, covers: [...data.covers, { id: newId, ...change.cover }] };
+    if (change.type === 'saveRecords') return change.changes.reduce((held, c, i) => applyChange(held, c, `${newId}-${i + 1}`), data);
     if (change.type === 'saveRecord') {
         const { kind, record } = change;
         if (kind === 'center') return { ...data, center: { ...data.center, ...record, specialDays: data.center.specialDays }, words: record.words ?? data.words };
