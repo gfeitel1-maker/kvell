@@ -978,6 +978,13 @@ input[type='radio'] {
  * A closed panel below 1180px shows only its status line (at the top of the screen), so a
  * placeholder such as "Choose one…" is never shown under a long list.
  */
+/* A button in a side panel wraps its words rather than push past the panel's edge, whatever the
+   font: a center's Windows font, or a longer word for a renamed term (TEACH-4). */
+.kv-panel .kv-button {
+    max-width: 100%;
+    white-space: normal;
+}
+
 .kv-panel {
     /* Its cards one under the other, never wider than the 380px column (U1). */
     display: grid;

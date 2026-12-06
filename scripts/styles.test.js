@@ -400,12 +400,19 @@ describe('the side panel holds its content (U1)', () => {
         const page = path.join(dir, 'panel.html');
         fs.writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><title>-</title></head><body style="margin:0"><div id="host"></div><script>
             const root = document.getElementById('host').attachShadow({ mode: 'open' });
-            root.innerHTML = '<style>' + ${JSON.stringify(css)} + '</style>' + ${JSON.stringify(markup)};
+            // A scrollbar that takes room, as on Windows (where centers run Kvell) and Linux CI, and a wide font
+            // (Verdana where it exists) standing in for whatever font a center's computers use; a Mac hides both.
+            root.innerHTML = '<style>::-webkit-scrollbar { width: 15px; height: 15px; } :host, * { font-family: Verdana !important; } ' + ${JSON.stringify(css)} + '</style>' + ${JSON.stringify(markup)};
             const panel = root.querySelector('.kv-panel');
             const edge = panel.getBoundingClientRect().right + 0.5;
             const out = [...panel.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge)
                 .map((e) => e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
-            if (panel.scrollWidth > panel.clientWidth) out.unshift('panel scrolls sideways: ' + panel.scrollWidth + ' > ' + panel.clientWidth);
+            if (panel.scrollWidth > panel.clientWidth) {
+                out.unshift('panel scrolls sideways: ' + panel.scrollWidth + ' > ' + panel.clientWidth);
+                // Name the widest things inside, so the cause shows in the failure.
+                const inner = panel.getBoundingClientRect().left + panel.clientWidth + 0.5;
+                for (const e of panel.querySelectorAll('*')) if (e.getBoundingClientRect().right > inner) out.push('wider: ' + e.tagName.toLowerCase() + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().width));
+            }
             document.title = JSON.stringify({ width: Math.round(panel.getBoundingClientRect().width), out });
         </script></body></html>`);
         const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`,
