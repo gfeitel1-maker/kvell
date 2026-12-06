@@ -145,7 +145,7 @@ describe('rooms list', () => {
         // Going to another screen is a link with an arrow under the title, never a button (D68, U7).
         const button = $(el, 'form .kv-panel-heading [data-action="open-week"]');
         expect([button.tagName, button.getAttribute('href'), button.className, button.dataset.id, button.textContent, button.getAttribute('aria-label')])
-            .toEqual(['A', '#', 'kv-panel-link', 'r-pre', 'Open its week ›', 'Open its week: Pre-K']);
+            .toEqual(['A', '#', 'kv-link kv-link_forward kv-focus kv-panel-link', 'r-pre', 'Open its week', 'Open its week: Pre-K']);
         const go = new CustomEvent('click', { cancelable: true });
         button.dispatchEvent(go);
         expect(go.defaultPrevented).toBe(true);
@@ -227,16 +227,16 @@ describe('choosing and editing', () => {
         expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'side']);
         const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
         // The editor column has the same width as on Teachers and Leave, and stays in view while the lists scroll.
-        expect(layout).toMatch(/\.rooms \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
-        expect(layout).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.rooms \{\s*grid-template-columns: minmax\(0, 1fr\);/);
-        const teachers = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellTeachers', 'kvellTeachers.css'), 'utf8');
-        expect([teachers.includes('minmax(0, 1fr) 380px'), teachers.includes('@media (max-width: 1179.98px)')]).toEqual([true, true]);
+        // Both are the shared list-and-panel layout (kv-split), so neither keeps a copy of its own.
+        expect([$(el, '.rooms').classList.contains('kv-split'), /380px/.test(layout.replace(/\/\*[\s\S]*?\*\//g, ''))]).toEqual([true, false]);
+        const teachers = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellTeachers', 'kvellTeachers.html'), 'utf8');
+        expect(teachers).toContain('class="teachers kv-split kv-enter"');
         // The editor is the shared side panel: sticky beside the lists, and open while one is chosen.
         expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
         expect(layout).not.toMatch(/position: sticky/);
         // The panel's header (U7): the name as the title, the kind under it, the week link, and Close at the right.
         expect([...$(el, 'form .kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
-        expect([...$(el, 'form .kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Toddlers'], ['P', 'Room'], ['A', 'Open its week ›']]);
+        expect([...$(el, 'form .kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Toddlers'], ['P', 'Room'], ['A', 'Open its week']]);
         expect([$(el, 'form h2').className, $(el, '[data-action="close"]').textContent, $(el, '[data-action="close"]').getAttribute('aria-label')])
             .toEqual(['kv-panel-title kv-focus', 'Close', 'Close Toddlers']);
         expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
@@ -564,7 +564,7 @@ describe('asked for a room or age group', () => {
         const handler = saved(el);
         await chooseRoom(el, 'r-pre');
         expect($(el, '#hint-active') ?? $(el, '[id^="hint-active"]')).not.toBeNull();
-        expect(el.shadowRoot.textContent).toContain('Rooms are never deleted. An inactive room leaves the grid; its past records stay.');
+        expect(el.shadowRoot.textContent).toContain('Rooms are never deleted. An inactive room leaves Coverage; its past records stay.');
         await tick($(el, '[data-field="active"]'), false);
         await submit(el);
         expect(handler.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecord', kind: 'room', record: { id: 'r-pre', active: false } });
@@ -1026,7 +1026,7 @@ describe('the side panel', () => {
         await type(el, 'childCount', 'x');
         await submit(el);
         expect(handler).not.toHaveBeenCalled();
-        expect($(el, '.actions').textContent).toBe('Save the roomCancelNot saved yet');
+        expect($(el, '.kv-actions').textContent).toBe('Save the roomCancelNot saved yet');
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect([$(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value, errorOf(el, 'childCount')[0]]).toEqual(['Pre-K', '10', 'false']);

@@ -2,21 +2,11 @@
 
 /*
  * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in
- * the shared side panel (kv-panel) on the right. Below 1180px the list takes the full width and the
- * panel is the shared drawer over the right side, shown only while a teacher is chosen.
+ * the shared side panel (kv-panel) on the right (kv-split). Below 1180px the list takes the full
+ * width and the panel is the shared drawer over the right side, shown only while a teacher is chosen.
  */
 .teachers {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: var(--kv-space-5);
-    align-items: start;
     padding: var(--kv-space-4);
-}
-
-@media (max-width: 1179.98px) {
-    .teachers {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 .list {
@@ -24,29 +14,12 @@
     overflow: hidden;
 }
 
-/* The list card's header: what it holds, with Add at its right, as on Rooms. */
-.list-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
-}
-
 .find {
     padding: 0 var(--kv-space-4) var(--kv-space-4);
 }
 
-.group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
-}
-
 /* The usual schedule card's header: its title, then Copy at the right, wrapping under when too narrow. */
-.panel-head {
+.schedule-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -54,13 +27,8 @@
     gap: var(--kv-space-2);
 }
 
-.panel-head .kv-button {
+.schedule-head .kv-button {
     flex: none;
-}
-
-.group-head {
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
-    border-top: 1px solid var(--kv-line);
 }
 
 .hint {
@@ -73,24 +41,13 @@
     overflow-wrap: anywhere;
 }
 
-/*
- * The panel's cards, one under the other; the shared kv-panel keeps it in view with its own scroll.
- * One column no wider than the panel, so nothing inside can widen a card past its 380px (U1).
- */
-.side {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--kv-space-4);
-    min-width: 0;
-}
-
 .panel {
     display: grid;
     gap: var(--kv-space-3);
     padding: var(--kv-space-4);
 }
 
-.panel-head .kv-title {
+.schedule-head .kv-title {
     flex: 1 1 8rem;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -109,29 +66,6 @@
 
 .wide {
     grid-column: 1 / -1;
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
-}
-
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-grey);
-}
-
-.confirm p {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: var(--kv-text-sm);
 }
 
 .day {
@@ -229,12 +163,10 @@
     justify-self: start;
 }
 
+/* Adding or changing a block: an inner box (kv-box) under its day. */
 .block-form {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
 .form-title {

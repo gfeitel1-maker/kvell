@@ -393,6 +393,7 @@ export default class KvellSetup extends LightningElement {
                 label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
                 // Kvell's own word under every box, so a blank box never looks like a typed word (U17).
                 hint: `Kvell's word: ${DEFAULT_WORDS[key]}${WORD_HINTS[key] ? ` (${WORD_HINTS[key]})` : ''}`,
+                inputId: `${key}-word`,
                 hintId: `${key}-hint`,
                 changed,
                 changedId: `${key}-changed`,

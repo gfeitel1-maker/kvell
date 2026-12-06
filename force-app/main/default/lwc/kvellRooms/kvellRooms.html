@@ -1,8 +1,8 @@
 <template>
-    <div class="rooms kv-enter" lwc:if={hasData}>
+    <div class="rooms kv-split kv-enter" lwc:if={hasData}>
         <div class="lists">
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
-                <div class="list-head">
+                <div class="kv-list-head">
                     <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                 </div>
@@ -24,7 +24,7 @@
             </section>
 
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
-                <div class="list-head">
+                <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
                 </div>
@@ -46,8 +46,8 @@
                     <div class="kv-panel-heading">
                         <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
                         <p lwc:if={editorKind} class="kv-panel-kind">{editorKind}</p>
-                        <a lwc:if={weekRoomId} href="#" class="kv-panel-link" data-action="open-week" data-id={weekRoomId}
-                            aria-label={openWeekLabel} onclick={openWeek}>Open its week<span aria-hidden="true"> ›</span></a>
+                        <a lwc:if={weekRoomId} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="open-week" data-id={weekRoomId}
+                            aria-label={openWeekLabel} onclick={openWeek}>Open its week</a>
                     </div>
                     <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                         aria-label={closeLabel} onclick={closePanel}>Close</button>
@@ -60,7 +60,7 @@
                     <span lwc:if={fields.name.error} class="kv-error" id={fields.name.errorId}>{fields.name.error}</span>
                 </div>
                 <template lwc:if={isRoomEditor}>
-                    <div class="pair">
+                    <div class="kv-pair">
                         <div class="kv-field">
                             <label for="field-childCount">{fields.childCount.label}</label>
                             <input id="field-childCount" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="childCount" aria-required="true" value={fields.childCount.value}
@@ -76,7 +76,7 @@
                             <span lwc:if={fields.displayOrder.hint} class="kv-label" id={fields.displayOrder.hintId}>{fields.displayOrder.hint}</span>
                         </div>
                     </div>
-                    <div class="pair">
+                    <div class="kv-pair">
                         <div class="kv-field">
                             <label for="field-napStart">{fields.napStart.label}</label>
                             <input id="field-napStart" class="kv-input" type="time" step="300" data-field="napStart" value={fields.napStart.value}
@@ -92,8 +92,8 @@
                             <span lwc:if={fields.napEnd.hint} class="kv-label" id={fields.napEnd.hintId}>{fields.napEnd.hint}</span>
                         </div>
                     </div>
-                    <fieldset class="groups">
-                        <legend class="legend">{ageGroupLegend}</legend>
+                    <fieldset class="kv-fieldset">
+                        <legend>{ageGroupLegend}</legend>
                         <template for:each={ageGroupChoices} for:item="choice">
                             <label key={choice.id} class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-id={choice.id} checked={choice.checked} onchange={toggleAgeGroup} />
@@ -129,7 +129,7 @@
                     <p lwc:if={ageGroupUse} class="kv-label note" data-note="use">{ageGroupUse}</p>
                     <p class="kv-label note">{neverDeletedNote}</p>
                 </template>
-                <div class="actions">
+                <div class="kv-actions">
                     <button type="submit" class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>{saveLabel}</button>
                     <button lwc:if={hasChanges} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                     <span lwc:if={hasChanges} class="kv-label">Not saved yet</span>

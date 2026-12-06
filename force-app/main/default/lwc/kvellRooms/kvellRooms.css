@@ -2,25 +2,15 @@
 
 /*
  * The house pattern (D72): the lists on the left, the chosen one's editor in the shared side panel
- * (kv-panel) on the right, 380px wide. Below 1180px the lists take the full width and the panel is
- * the shared drawer over the right side, shown only while one is chosen (the skill's side-panel rule).
+ * (kv-panel) on the right, 380px wide (kv-split). Below 1180px the lists take the full width and the
+ * panel is the shared drawer over the right side, shown only while one is chosen (the skill's
+ * side-panel rule).
  */
 .rooms {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: var(--kv-space-5);
-    align-items: start;
     padding: var(--kv-space-4);
 }
 
-@media (max-width: 1179.98px) {
-    .rooms {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-.lists,
-.side {
+.lists {
     display: grid;
     gap: var(--kv-space-4);
     min-width: 0;
@@ -32,20 +22,8 @@
     overflow-wrap: anywhere;
 }
 
-.list-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
-}
-
 .find {
     padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
-.kv-field > label {
-    font-weight: 600;
 }
 
 .editor {
@@ -54,34 +32,6 @@
     padding: var(--kv-space-4);
 }
 
-.pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--kv-space-3);
-    align-items: start;
-}
-
-.groups {
-    display: grid;
-    gap: var(--kv-space-2);
-    margin: 0;
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-}
-
-.legend {
-    padding: 0 var(--kv-space-1);
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
 .note {
     margin: 0;
-}
-
-.actions {
-    display: flex;
-    align-items: center;
-    gap: var(--kv-space-2);
 }

@@ -36,7 +36,6 @@
     border: 0;
     border-radius: var(--kv-radius-small);
     font: inherit;
-    font-weight: 500;
     text-align: left;
     color: var(--kv-ink);
     cursor: pointer;
@@ -89,10 +88,8 @@
     padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
 }
 
-.status,
 .summary,
-.intro,
-.empty {
+.intro {
     margin: 0;
 }
 
@@ -137,44 +134,9 @@
     justify-self: start;
 }
 
-/* "Back to Kvell's words" asks first, on a quiet panel of its own. */
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-grey);
-}
-
-.confirm p {
-    flex-basis: 100%;
-    margin: 0;
-}
-
-.group {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-}
-
-.group legend {
-    padding: 0;
-    margin-bottom: var(--kv-space-2);
-}
-
-/* A group's error sits under its legend, outside it, so it isn't read as the group's name. */
-.group > .kv-error {
-    display: block;
-    margin-bottom: var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-}
-
+/* A group's error sits under its legend (kv-fieldset), outside it, so it isn't read as the group's name. */
 .unknown-days {
-    margin: var(--kv-space-2) 0 0;
+    margin: 0;
 }
 
 .checks {
@@ -187,14 +149,10 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: var(--kv-space-4);
-    margin-top: var(--kv-space-3);
 }
 
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
+/* A section's Save sits a little apart from its fields. */
+.form > .kv-actions {
     padding-top: var(--kv-space-2);
 }
 
@@ -223,7 +181,7 @@
     display: inline-flex;
     flex: none;
     gap: var(--kv-space-1);
-    padding-top: 3px;
+    padding-top: var(--kv-space-1);
 }
 
 .add-row {
@@ -234,19 +192,14 @@
     max-width: 560px;
 }
 
-/* Special days: the editor above the list, on the shared card. */
+/* Special days: the editor above the list, an inner box in the section's card (kv-box, never a card in a card). */
 .editor {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
 }
 
 .days .name {
     overflow-wrap: anywhere;
-}
-
-.nowrap {
-    white-space: nowrap;
 }
 
 .row-actions {

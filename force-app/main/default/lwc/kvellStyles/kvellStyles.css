@@ -34,6 +34,9 @@
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
     /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
     --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
+    --kv-leading-tight: 1.25;
+    --kv-leading: 1.45;
 
     /*
      * Blue tints and the deep problem blue, mixed from the one blue (D20, D59, D62): never a fourth
@@ -237,7 +240,8 @@ h3[tabindex='-1']:focus-visible {
 }
 /* The drawn warning icon (U6), 1em, a small gap before the words; a screen reader is told nothing extra. */
 .kv-warning::before,
-.kv-tag_problem::before {
+.kv-tag_problem::before,
+.kv-mark-double > .kv-on-mark::before {
     content: '';
     display: inline-block;
     flex: none;
@@ -345,6 +349,36 @@ h3[tabindex='-1']:focus-visible {
     background: var(--kv-blue-tint);
     box-shadow: inset 0 0 0 1px var(--kv-blue);
 }
+/*
+ * Where a teacher is, on a teacher's time grid (D69, U13), with kv-mark-ok (in a room) and
+ * kv-mark-cover (covering). On shift in no room, and break or planning time: white with a line all
+ * round, a break's words muted. Absent: the grey of closed time with a muted line all round, so it
+ * differs from closed by more than words. Double-booked is a problem: the deep blue outline all
+ * round, deep blue words and the drawn warning icon (D59, D62), never colour alone.
+ */
+.kv-mark-shift,
+.kv-mark-break {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.kv-mark-break > .kv-on-mark {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+.kv-mark-absent {
+    background: var(--kv-grey);
+    box-shadow: inset 0 0 0 1px var(--kv-muted);
+}
+.kv-mark-absent > .kv-on-mark {
+    color: var(--kv-muted);
+}
+.kv-mark-double {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+.kv-mark-double > .kv-on-mark {
+    color: var(--kv-blue-deep);
+}
 
 /* The item being worked on: lightly shaded with a full outline (D73), never an edge bar. */
 .kv-selected {
@@ -361,7 +395,9 @@ h3[tabindex='-1']:focus-visible {
     gap: var(--kv-space-1);
     font-size: var(--kv-text-sm);
 }
-.kv-field > span:first-child {
+/* The field's label: its first span, or its first label when the label points at the control with for. */
+.kv-field > span:first-child,
+.kv-field > label:first-child {
     font-weight: 600;
 }
 .kv-input,
@@ -414,6 +450,10 @@ input[type='radio'] {
     font-size: var(--kv-text-xs);
     font-weight: 600;
     color: var(--kv-blue);
+}
+/* A field's error span with nothing to say takes no room, so it never adds a gap to the field. */
+.kv-error:empty {
+    display: none;
 }
 .kv-table {
     width: 100%;
@@ -919,6 +959,11 @@ input[type='radio'] {
  * placeholder such as "Choose one…" is never shown under a long list.
  */
 .kv-panel {
+    /* Its cards one under the other, never wider than the 380px column (U1). */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--kv-space-4);
     position: sticky;
     top: var(--kv-space-4);
     max-height: calc(100vh - 2 * var(--kv-space-4));
@@ -947,7 +992,7 @@ input[type='radio'] {
     margin: 0;
     font-size: var(--kv-text-lg);
     font-weight: 600;
-    line-height: 1.25;
+    line-height: var(--kv-leading-tight);
     overflow-wrap: anywhere;
     scroll-margin-top: var(--kv-space-4);
 }
@@ -956,22 +1001,13 @@ input[type='radio'] {
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);
 }
-/* Going to another screen is a link in blue with an arrow, never a button (the skill's Components). */
+/*
+ * A link under a panel's title ("Open its week"): the shared link (kv-link kv-link_forward, its
+ * arrow drawn, never typed) at the secondary size, as wide as its words.
+ */
 .kv-panel-link {
     justify-self: start;
-    padding: 2px 0;
     font-size: var(--kv-text-sm);
-    font-weight: 600;
-    color: var(--kv-blue);
-    text-decoration: none;
-    border-radius: 4px;
-}
-.kv-panel-link:hover {
-    text-decoration: underline;
-}
-.kv-panel-link:focus-visible {
-    outline: 2px solid var(--kv-blue);
-    outline-offset: 2px;
 }
 /*
  * A quiet action in a row (Remove, "Add to Monday"): blue words with no outline, so a row of them
@@ -991,7 +1027,124 @@ input[type='radio'] {
     text-decoration: underline;
 }
 
+/*
+ * The patterns every list screen shares (D68, D96): each was copied on several screens and the
+ * copies drifted apart, so there is one of each, here. styles.test.js fails a local copy.
+ */
+/* A list beside its side panel (the side-panel rule): the 380px panel beside it at 1180px and wider. */
+.kv-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+/* A list card's head: its name and count on the left, its outlined "Add …" at the right, wrapping when narrow. */
+.kv-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+/* A group inside a list card: a line above, its name (kv-title) and its count as a quiet kv-label. */
+.kv-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+    border-top: 1px solid var(--kv-line);
+}
+/* A count on a tab: a small outline pill. The number is aria-hidden and said in the tab's name. */
+.kv-count {
+    margin-left: var(--kv-space-2);
+    padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+}
+/* A row of actions: the main button first, then the others, then a quiet hint ("Not saved yet"). */
+.kv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+/* Two fields side by side, their boxes in line even when one has a hint under it. */
+.kv-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+/*
+ * A box inside a card or a panel (never a card in a card, D46): a thin line, small corners, white.
+ * kv-box_quiet sits on the grey, for something quoted (a message as it came, a teacher's text).
+ */
+.kv-box {
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+}
+.kv-box_quiet {
+    background: var(--kv-grey);
+}
+/*
+ * Asking first, on the line, never a modal (the skill's On the line): a grey box where the admin
+ * acted, the question on a line of its own, then the yes (solid) and Keep (outlined). Escape is no.
+ */
+.kv-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-grey);
+    font-size: var(--kv-text-sm);
+}
+.kv-ask > :not(button) {
+    flex-basis: 100%;
+    margin: 0;
+}
+/*
+ * A group of checkboxes or radios: no frame of its own, and its legend is a bold label in the flow
+ * (floated, so it sits inside the group rather than on its border), the same as a field's label.
+ */
+.kv-fieldset {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.kv-fieldset > legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+/* A message that fills the screen (closed today, no rooms yet), on a kv-card kv-surface. */
+.kv-notice {
+    margin: 0;
+    padding: var(--kv-space-5);
+    font-size: var(--kv-text-md);
+}
+/* Times and dates stay on one line. */
+.kv-nowrap {
+    white-space: nowrap;
+}
+
 @media (max-width: 1179.98px) {
+    .kv-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
     .kv-panel {
         position: static;
         max-height: none;
