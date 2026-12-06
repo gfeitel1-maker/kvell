@@ -675,7 +675,8 @@ export default class KvellSetup extends LightningElement {
                 label,
                 change: specialDayWords(d, this.words),
                 rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',
-                past: Boolean(this.today && isDate(d.date) && d.date < this.today),
+                // A repeat still to come isn't past, though its first date is (SETUP-70).
+                past: Boolean(this.today && isDate(d.date) && (again ? d.repeatUntil : d.date) < this.today),
                 className: editing ? 'kv-selected' : '',
                 editLabel: `Change ${label}`,
                 removeLabel: `Remove ${label}`,

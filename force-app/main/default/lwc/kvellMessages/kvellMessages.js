@@ -1,4 +1,4 @@
-import { planDay, addDays, weekdayOf, toMinutes, toTime } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 
 /**
@@ -84,7 +84,9 @@ export function touchedBy(change, before, today) {
     }
     if (kind === 'specialDay') {
         const was = (before?.center?.specialDays ?? []).find((d) => d.id === id);
-        return [was?.date, now?.date].filter(Boolean).map((date) => ({ teacherId: null, date }));
+        // R23: a repeat touches each of its days in the coming week, as it was and as it is now.
+        const days = (d) => (d?.date ? [d.date, ...specialDayDates(d, today, addDays(today, USUAL_DAYS - 1))] : []);
+        return [...new Set([...days(was), ...days(now && { ...was, ...now })])].map((date) => ({ teacherId: null, date }));
     }
     return [];
 }

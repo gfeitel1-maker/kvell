@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, checkTimes } from 'c/coverageRules';
+import { addDays, weekdayOf, checkTimes, specialDaysOn } from 'c/coverageRules';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
@@ -821,7 +821,7 @@ export default class KvellLeave extends LightningElement {
     isOpen(date) {
         const center = this._data?.center ?? {};
         if (Array.isArray(center.openWeekdays) && !center.openWeekdays.includes(weekdayOf(date))) return false;
-        return !(center.specialDays ?? []).some((s) => s.date === date && s.closed && !(s.roomIds ?? []).length);
+        return !specialDaysOn(center.specialDays, date).some((s) => s.closed && !(s.roomIds ?? []).length);
     }
 
     /** Is this date inside the records held (all of them when the data doesn't say which). */

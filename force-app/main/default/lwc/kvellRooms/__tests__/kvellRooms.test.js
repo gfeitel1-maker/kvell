@@ -750,7 +750,7 @@ describe('words and access', () => {
         expect($(el, '[data-action="open-week"]').getAttribute('aria-label')).toBe('Open its week: (no name)');
         expect($(el, 'form').textContent).toContain("With no age band, Kvell can't work out what this class needs.");
         expect($(el, 'form').textContent).toContain('Classes are never deleted.');
-        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Rest start', 'Rest end', 'Opens', 'Closes']);
+        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Opens', 'Closes', 'Rest start', 'Rest end']);
         await type(el, 'napStart', '12:00');
         await submit(el);
         expect(errorOf(el, 'napEnd')[1]).toBe('Enter both rest times, or neither.');

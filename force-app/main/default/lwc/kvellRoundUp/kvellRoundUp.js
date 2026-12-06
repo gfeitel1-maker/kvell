@@ -1,4 +1,4 @@
-import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
@@ -319,8 +319,13 @@ function monthAfter(date, n) {
  */
 function calendarOf(data, today, planOf, weeks, months) {
     const words = data.words;
-    const specials = new Map();
-    for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
+    // R23: a repeat is each of its days' special day.
+    const specials = {
+        get: (date) => {
+            const on = specialDaysOn(data.center?.specialDays, date);
+            return on.length ? on : undefined;
+        }
+    };
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     const sunday = addDays(monday, 6);
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, words));

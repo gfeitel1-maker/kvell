@@ -151,6 +151,11 @@
     gap: var(--kv-space-2);
 }
 
+/* The last day is a date, as wide as the date above it. */
+.repeat .kv-field {
+    max-width: 16rem;
+}
+
 .repeat-words {
     display: block;
 }

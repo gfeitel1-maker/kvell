@@ -88,6 +88,16 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
         await click(el, '[data-save="special"]');
         expect(sent()[0].record).toEqual({ id: 's-fri', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:00', roomIds: [], repeatUntil: '2027-01-08' });
     });
+
+    test('a repeat that began before today but still runs is not marked past; one that ended is', async () => {
+        const el = render(center([{ ...FRIDAYS, date: '2026-11-27' }, { ...FRIDAYS, id: 's-old', date: '2026-10-02', repeatUntil: '2026-11-20', label: 'Old Fridays' }]));
+        await click(el, '[data-section="special"]');
+        const firstCells = $$(el, '.days tbody tr').map((tr) => tr.querySelector('td').textContent);
+        expect(firstCells).toEqual([
+            'Fri, Nov 27every Friday until Fri, Jan 8, 2027 (1 day taken off)',
+            'Fri, Oct 2 (past)every Friday until Fri, Nov 20, 2026'
+        ]);
+    });
 });
 
 describe('SETUP-72 removing a repeat in Setup removes every day of it, and says how many', () => {

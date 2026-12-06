@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
+import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
@@ -167,7 +167,7 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }
     const planned = plan.rooms.find((r) => r.roomId === room.id);
-    const special = (data.center?.specialDays ?? []).find((d) => d.date === date && (!(d.roomIds ?? []).length || d.roomIds.includes(room.id)));
+    const special = specialDaysOn(data.center?.specialDays, date).find((d) => !(d.roomIds ?? []).length || d.roomIds.includes(room.id));
     const label = special?.label?.trim() ?? '';
     const roomName = `${name}, ${said}`;
     const column = coverageColumn({ planned, room, roomName, range, words });
