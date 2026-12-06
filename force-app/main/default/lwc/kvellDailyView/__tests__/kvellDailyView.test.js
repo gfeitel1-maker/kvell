@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('daily view', () => {
-    test('rooms run across the top in display order, time down the left (D31)', () => {
+    test('SHOW-3 rooms run across the top in display order, time down the left (D31)', () => {
         const el = render(data());
         expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['Toddlers', 'Pre-K']);
         const hours = all(el, '.hour').map((n) => n.textContent);
@@ -31,7 +31,7 @@ describe('daily view', () => {
         expect(all(el, '.room-needs').map((n) => n.textContent)).toEqual(['needs 1 to 2', 'needs 1']);
     });
 
-    test('each teacher in a room shows as a block; a cover is marked with a check', () => {
+    test('SHOW-3 each teacher in a room shows as a block; a cover is marked with a check', () => {
         const el = render(
             data({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] })
         );
@@ -51,7 +51,7 @@ describe('daily view', () => {
         expect(tod.map((b) => b.style.width)).toEqual(['50%', '50%']);
     });
 
-    test('an under stretch shows a symbol and words, not just colour, and asks to assign cover', () => {
+    test('SHOW-4 an under stretch shows a symbol and words, not just colour, and asks to assign cover', () => {
         const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const alert = el.shadowRoot.querySelector('button[data-kind="under"]');
         expect(alert.textContent.trim()).toBe('⚠ 1 of 2');
@@ -87,7 +87,7 @@ describe('daily view', () => {
         expect(cells.every((c) => c.getAttribute('role') === 'note')).toBe(true);
     });
 
-    test('a room with no lead is marked, with the full wording for screen readers (D35)', () => {
+    test('SHOW-5 a room with no lead is marked, with the full wording for screen readers (D35)', () => {
         const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] }));
         const mark = el.shadowRoot.querySelector('[data-kind="noLead"]');
         expect(mark.getAttribute('role')).toBe('note');
@@ -103,7 +103,7 @@ describe('daily view', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ teacherId: 't-dov' });
     });
 
-    test('uses the center\'s own words (D3)', () => {
+    test('SHOW-2 uses the center\'s own words (D3)', () => {
         const el = render(
             data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }),
             { under: 'short', cover: 'coverage' }
@@ -112,7 +112,7 @@ describe('daily view', () => {
         expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 short, 9:00 AM to 11:00 AM. Assign coverage.');
     });
 
-    test('a closed day says so instead of showing an empty grid', () => {
+    test('SHOW-6 a closed day says so instead of showing an empty grid', () => {
         const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }));
         expect(el.shadowRoot.querySelector('.closed').textContent).toBe('Closed day.');
         expect(all(el, '.column')).toHaveLength(0);
@@ -126,14 +126,14 @@ describe('daily view', () => {
         expect(hours[hours.length - 1]).toBe('11 AM');
     });
 
-    test('never shows an absence reason (D25)', () => {
+    test('ACCESS-7 never shows an absence reason (D25)', () => {
         const el = render(
             data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00', reason: 'PRIVATE-REASON' }] })
         );
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('a room with no age group shows that the ratio cannot be worked out', () => {
+    test('SHOW-7 a room with no age group shows that the ratio cannot be worked out', () => {
         const input = data();
         input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const el = render(input);
@@ -204,7 +204,7 @@ describe('daily view', () => {
         expect(el.shadowRoot.querySelector('.scroller')).not.toBeNull();
     });
 
-    test('a room closed for the day says so; missing names never show an id or crash', () => {
+    test('SHOW-6 SHOW-8 a room closed for the day says so; missing names never show an id or crash', () => {
         const input = data({
             center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }] }
         });
@@ -255,7 +255,7 @@ describe('daily view', () => {
         expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['(no name)', '(no name)']);
     });
 
-    test('a legend explains every mark, and opens and closes', async () => {
+    test('SHOW-9 a legend explains every mark, and opens and closes', async () => {
         const el = render(data());
         const toggle = el.shadowRoot.querySelector('.toolbar button');
         expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -263,7 +263,7 @@ describe('daily view', () => {
         toggle.click();
         await Promise.resolve();
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(all(el, '.legend li').map((li) => li.dataset.key)).toEqual(['staffing', 'under', 'cover', 'lead', 'double']);
+        expect(all(el, '.legend li').map((li) => li.dataset.key)).toEqual(['staffing', 'under', 'unknown', 'cover', 'lead', 'double']);
         toggle.click();
         await Promise.resolve();
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
@@ -272,14 +272,14 @@ describe('daily view', () => {
 
 // Cases an adversarial test round found (2026-12-05).
 describe('daily view, break round', () => {
-    test('a name of only spaces shows as (no name)', () => {
+    test('SHOW-8 a name of only spaces shows as (no name)', () => {
         const input = data();
         input.teachers = input.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: '   ' } : t));
         const el = render(input);
         expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('(no name)');
     });
 
-    test('a center with no rooms says so instead of showing an empty grid', () => {
+    test('SHOW-6 a center with no rooms says so instead of showing an empty grid', () => {
         const el = render(data({ rooms: [], usualBlocks: [] }));
         expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No rooms set up yet.');
         expect(el.shadowRoot.querySelector('.scroller')).toBeNull();
@@ -291,7 +291,7 @@ describe('daily view, break round', () => {
         expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['Room 1', 'Room 2', 'Room 10']);
     });
 
-    test('two teachers who would share a short name keep their full names', () => {
+    test('SHOW-8 two teachers who would share a short name keep their full names', () => {
         const input = data();
         input.teachers = input.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: 'Ana Ebbington' } : t));
         const el = render(input);
@@ -324,14 +324,14 @@ describe('daily view, break round', () => {
         expect(topOf(cells[i + 2])).toBe(topOf(cells[i]) + 24);
     });
 
-    test('rooms that exist but are all inactive say so', () => {
+    test('SHOW-6 rooms that exist but are all inactive say so', () => {
         const input = data({ usualBlocks: [] });
         input.rooms = input.rooms.map((r) => ({ ...r, active: false }));
         const el = render(input);
         expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
     });
 
-    test('short names that clash in different rooms keep their full names', () => {
+    test('SHOW-8 short names that clash in different rooms keep their full names', () => {
         const input = data();
         input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Ana Eastwood' } : t));
         const el = render(input);
@@ -339,7 +339,7 @@ describe('daily view, break round', () => {
         expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Ana Eastwood');
     });
 
-    test('a child count that cannot be judged is named as the cause, not the ratio', () => {
+    test('SHOW-7 a child count that cannot be judged is named as the cause, not the ratio', () => {
         const input = data();
         input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -8 } : r));
         const el = render(input);
@@ -348,7 +348,7 @@ describe('daily view, break round', () => {
         expect(cell.getAttribute('aria-label')).toContain("The child count can't be worked out.");
     });
 
-    test('Escape closes the legend from anywhere in the view', async () => {
+    test('SHOW-9 Escape closes the legend from anywhere in the view', async () => {
         const el = render(data());
         el.shadowRoot.querySelector('[data-legend-toggle]').click();
         await Promise.resolve();
@@ -357,7 +357,16 @@ describe('daily view, break round', () => {
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
     });
 
-    test('a ratio that cannot be worked out is shown as a warning', () => {
+    test('SHOW-7 a bad ratio is named as the cause', () => {
+        const input = data();
+        input.ageGroups = input.ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 }));
+        const el = render(input);
+        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
+        expect(cell.className).toContain('kv-alert');
+        expect(cell.getAttribute('aria-label')).toContain("The ratio can't be worked out.");
+    });
+
+    test('SHOW-7 a missing age group makes the ratio the cause', () => {
         const input = data();
         input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: ['nope'] } : r));
         const el = render(input);
@@ -385,7 +394,7 @@ describe('daily view, break round', () => {
         expect(all(el, '.block').length).toBeGreaterThan(0);
     });
 
-    test('the legend is a pop-up tied to its button, and Escape closes it', async () => {
+    test('SHOW-9 the legend is a pop-up tied to its button, and Escape closes it', async () => {
         const el = render(data());
         const toggle = el.shadowRoot.querySelector('[data-legend-toggle]');
         toggle.click();

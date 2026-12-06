@@ -33,7 +33,7 @@ describe('assign cover panel', () => {
         expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Choose', 'Choose', 'Choose', 'Choose']);
     });
 
-    test('R14 plain facts and effects in words, and never an absence reason (D25, D36)', () => {
+    test('ACCESS-7 R14 plain facts and effects in words, and never an absence reason (D25, D36)', () => {
         const el = render(data, request);
         expect(factsOf(el, 't-cara')).toEqual(['On shift, not in a room, 9:00 AM to 10:00 AM']);
         expect(factsOf(el, 't-dov')).toEqual(['Absent, 9:00 AM to 10:00 AM']);
@@ -46,7 +46,7 @@ describe('assign cover panel', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('every fact reads in the center\'s words', () => {
+    test('SHOW-2 every fact reads in the center\'s words', () => {
         const busy = smallCenter({
             usualBlocks: [
                 ...smallCenter().usualBlocks,
@@ -65,7 +65,7 @@ describe('assign cover panel', () => {
         expect(factsOf(here, 't-ana')).toEqual(['Not scheduled, 6:00 AM to 7:00 AM', 'Already in this room, 7:00 AM to 7:30 AM']);
     });
 
-    test('choosing a teacher, closing, or pressing Escape tells the screen around it', () => {
+    test('ACT-5 SHOW-9 choosing a teacher, closing, or pressing Escape tells the screen around it', () => {
         const el = render(data, request);
         const chosen = jest.fn();
         const closed = jest.fn();
@@ -79,7 +79,7 @@ describe('assign cover panel', () => {
         expect(closed).toHaveBeenCalledTimes(2);
     });
 
-    test('no teachers, no names, missing rooms: it still reads sensibly', () => {
+    test('SHOW-8 no teachers, no names, missing rooms: it still reads sensibly', () => {
         const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
         el.options = [{ teacherId: 'x', name: '  ', facts: [{ status: 'inRoom', roomId: 'gone', start: '09:00', end: '10:00' }], effects: [] }];
         document.body.appendChild(el);

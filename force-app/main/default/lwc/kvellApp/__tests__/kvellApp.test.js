@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 describe('Kvell app shell', () => {
-    test('opens on today and plans it', () => {
+    test('ACT-1 opens on today and plans it', () => {
         const el = render();
         expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
@@ -27,7 +27,7 @@ describe('Kvell app shell', () => {
         expect(nav(el, 'today').disabled).toBe(true);
     });
 
-    test('moving between days plans the new day and asks for its records', async () => {
+    test('ACT-1 ACT-2 moving between days plans the new day and asks for its records', async () => {
         const el = render();
         const needed = jest.fn();
         el.addEventListener('needdata', needed);
@@ -45,7 +45,7 @@ describe('Kvell app shell', () => {
         expect(view(el).plan.date).toBe(MONDAY);
     });
 
-    test('choosing an under stretch opens Assign cover; choosing a teacher asks to save that cover', async () => {
+    test('ACT-5 ACT-6 choosing an under stretch opens Assign cover; choosing a teacher asks to save that cover', async () => {
         const el = render();
         const saved = jest.fn();
         el.addEventListener('save', saved);
@@ -61,8 +61,10 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
     });
 
-    test('closing the panel, or moving to another day, puts it away', async () => {
+    test('ACT-5 closing the panel, or moving to another day, puts it away', async () => {
         const el = render();
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
         view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
         await flush();
         el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('close'));
@@ -73,6 +75,7 @@ describe('Kvell app shell', () => {
         nav(el, 'next').click();
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
+        expect(saved).not.toHaveBeenCalled();
     });
 
     test('new data replans the same day; before any data, nothing is planned', async () => {
@@ -90,7 +93,7 @@ describe('Kvell app shell', () => {
 });
 
 describe('Kvell app shell, records not yet loaded', () => {
-    test('a day outside the records held says Loading instead of planning without them', async () => {
+    test('ACT-2 a day outside the records held says Loading instead of planning without them', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
         el.today = MONDAY;

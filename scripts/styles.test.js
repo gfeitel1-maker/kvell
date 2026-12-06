@@ -22,7 +22,7 @@ const cssFiles = fs
     .readdirSync(lwc)
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.css')).map((f) => path.join(lwc, dir, f)));
 
-describe('one visual system', () => {
+describe('SHOW-1 one visual system', () => {
     test('only the shared style file names colours', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').match(COLOUR)]).toEqual([path.basename(file), null]);

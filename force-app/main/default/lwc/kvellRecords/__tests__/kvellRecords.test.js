@@ -29,7 +29,7 @@ function records() {
 }
 
 describe('Salesforce records to rules input', () => {
-    test('names, picklists, times and links become what the rules take', () => {
+    test('DATA-1 names, picklists, times and links become what the rules take', () => {
         const data = toCenterData(records());
         expect(data.center).toEqual({
             openTime: '07:00',
@@ -47,14 +47,14 @@ describe('Salesforce records to rules input', () => {
         expect(data.dailyCounts[0]).toEqual({ id: 'd1', roomId: 'r1', date: MONDAY, count: 6, source: 'Registration' });
     });
 
-    test('records straight from Salesforce plan a day with no problems', () => {
+    test('DATA-1 records straight from Salesforce plan a day with no problems', () => {
         const plan = planDay(toCenterData(records()), MONDAY);
         expect(plan.problems).toEqual([]);
         expect(plan.rooms[0].hours).toEqual({ open: '07:00', close: '17:00' });
         expect(plan.rooms[0].children).toBe(6);
     });
 
-    test('odd values pass through so the rules show them instead of hiding them', () => {
+    test('DATA-2 odd values pass through so the rules show them instead of hiding them', () => {
         const raw = records();
         raw.usualBlocks[0].Weekday__c = 'Funday';
         raw.usualBlocks[1].Kind__c = 'Nap duty';
@@ -68,7 +68,7 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'usualBlock', recordId: 'b4' });
     });
 
-    test('a Salesforce time in any of the forms it arrives in', () => {
+    test('DATA-3 a Salesforce time in any of the forms it arrives in', () => {
         expect(wallClock('07:30:00.000Z')).toBe('07:30');
         expect(wallClock('07:30:00')).toBe('07:30');
         expect(wallClock('07:30')).toBe('07:30');
@@ -81,7 +81,7 @@ describe('Salesforce records to rules input', () => {
         expect(wallClock(-60000)).toBe(-60000);
     });
 
-    test('nothing loaded, or several centers: the rules still get a usable shape', () => {
+    test('DATA-4 nothing loaded, or several centers: the rules still get a usable shape', () => {
         const empty = toCenterData();
         expect(empty.rooms).toEqual([]);
         expect(empty.center.openWeekdays).toBeUndefined();

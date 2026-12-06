@@ -1,0 +1,12 @@
+# DATA: from Salesforce records to the rules
+
+Part of [Kvell's protocol](README.md). `kvellRecords` is the one place that knows Kvell's object
+and field names; the rules never see Salesforce ([../data.md](../data.md)).
+
+| ID | Statement | Status |
+| --- | --- | --- |
+| DATA-1 | Salesforce records MUST become the rules' input in one place, with names, picklist values, times and links translated. | in force |
+| DATA-2 | An odd value MUST pass through as it came, so the rules show it as a problem, never quietly fixed or dropped. | in force |
+| DATA-3 | A time MUST be read in every form Salesforce sends it ("12:00:00.000Z", seen in Kvell's org on 2026-12-06). A time with seconds is not trimmed to fit. | in force |
+| DATA-4 | With no records, the rules MUST still get a usable center; with more than one center record, the first by id MUST be used. | in force |
+| DATA-5 | The Apex loader MUST only read, and MUST read only fields its objects have. | in force |

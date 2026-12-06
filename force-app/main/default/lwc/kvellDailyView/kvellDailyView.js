@@ -92,7 +92,8 @@ export default class KvellDailyView extends LightningElement {
         const w = (k) => word(k, this.words);
         return [
             { key: 'staffing', symbol: '2 of 2', text: `${Word('teachers', this.words)} present of those the ${w('ratio')} needs` },
-            { key: 'under', symbol: '⚠', text: `${Word('under', this.words)}: fewer ${w('teachers')} than the ${w('ratio')} needs. Choose it to assign ${w('cover')}.` },
+            { key: 'under', symbol: '⚠', text: `${Word('under', this.words)}: fewer ${w('teachers')} than the ${w('ratio')} needs. Choose it to assign ${w('cover')}. Also marks a ${w('room')} whose need can't be worked out.` },
+            { key: 'unknown', symbol: '?', text: `Can't be worked out: the child count or the ${w('ratio')} is missing or unusable` },
             { key: 'cover', symbol: '✓', text: `${Word('cover', this.words)}: placed in this ${w('room')} for the day` },
             { key: 'lead', symbol: '◇', text: `No ${w('lead')} present` },
             { key: 'double', symbol: '✕', text: `Double-booked: in two ${w('rooms')} at once, so counted in neither` }

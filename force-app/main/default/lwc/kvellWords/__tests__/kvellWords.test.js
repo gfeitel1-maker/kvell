@@ -1,6 +1,6 @@
 import { word, Word, parseWords, DEFAULT_WORDS } from 'c/kvellWords';
 
-describe('words (D3, D48)', () => {
+describe('SHOW-2 words (D3, D48)', () => {
     test('defaults are the agreed words', () => {
         expect(word('room')).toBe('room');
         expect(word('under')).toBe('under');

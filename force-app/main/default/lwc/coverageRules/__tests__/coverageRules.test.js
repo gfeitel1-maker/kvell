@@ -788,7 +788,7 @@ describe('calendar', () => {
         expect(() => addDays('2026-02-30', 1)).toThrow();
     });
 
-    test("today is the center's date, from a clock passed in", () => {
+    test("ACT-1 today is the center's date, from a clock passed in", () => {
         const lateEvening = Date.UTC(2026, 11, 8, 2, 30); // 2:30 AM UTC on 8 December
         expect(todayIn('America/New_York', lateEvening)).toBe('2026-12-07');
         expect(todayIn('Asia/Jerusalem', lateEvening)).toBe('2026-12-08');
