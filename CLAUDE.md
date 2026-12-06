@@ -7,9 +7,11 @@ there, and `../wiki/decisions.md`, `../wiki/product/spec.md`). This file covers 
   independent review must be done before merging.
 - The coverage rules live in `force-app/main/default/lwc/coverageRules/` as plain JavaScript with
   no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
-- Every rule number in `docs/rules.md` marked "built" needs a test whose name starts with that
-  number; `scripts/rules.test.js` checks it. A new or changed rule updates the spec in the wiki,
-  `docs/rules.md` and its tests together.
+- Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
+  who is allowed where and what actions can be taken, with the coverage rules (`docs/rules.md`)
+  as its COVER part. Every statement in force needs a test that names its ID;
+  `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
+  spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
 - Kvell's own Salesforce org has the CLI alias `kvell` (D53). Every `sf` command names it
   (`--target-org kvell`). How to deploy: `skills/deploy-to-org/SKILL.md`.

@@ -5,7 +5,7 @@ import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 const byId = (list) => new Map(list.map((x) => [x.id, x]));
 
 describe('room column layout', () => {
-    test('time is shown and read the American way', () => {
+    test('SHOW-10 time is shown and read the American way', () => {
         expect(clock('07:30')).toBe('7:30 AM');
         expect(clock('12:00')).toBe('12:00 PM');
         expect(clock('00:05')).toBe('12:05 AM');

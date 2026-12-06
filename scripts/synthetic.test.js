@@ -71,7 +71,7 @@ describe('synthetic center', () => {
         expect(plan.rooms.map((r) => r.noLead.length)).toEqual(Array(30).fill(2));
     });
 
-    test('the demo day has rooms under, flags, and never carries a reason', () => {
+    test('ACCESS-7 the demo day has rooms under, flags, and never carries a reason', () => {
         const plan = planDay(demoCenter(), DEMO_DATE);
         expect(plan.rooms.filter((r) => r.under.length).length).toBeGreaterThan(0);
         expect(JSON.stringify(plan)).not.toMatch(/Sick|Planned leave|Appointment|Family|Training/);

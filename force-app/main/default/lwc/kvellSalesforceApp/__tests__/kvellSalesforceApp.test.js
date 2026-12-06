@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe('Kvell in Salesforce', () => {
-    test("loads a week before to five weeks after today, as the rules input, on the center's today", async () => {
+    test("ACT-1 loads a week before to five weeks after today, as the rules input, on the center's today", async () => {
         const el = render();
         await flush();
         expect(loadCenter).toHaveBeenCalledWith({ fromDate: '2026-11-30', toDate: '2027-01-11' });
@@ -44,7 +44,7 @@ describe('Kvell in Salesforce', () => {
         expect(app(el).today).toBe('2026-12-07');
     });
 
-    test('loads again only when a date outside what it holds is chosen', async () => {
+    test('ACT-2 loads again only when a date outside what it holds is chosen', async () => {
         const el = render();
         await flush();
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-08' } }));
@@ -55,7 +55,7 @@ describe('Kvell in Salesforce', () => {
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-01-25', toDate: '2027-03-08' });
     });
 
-    test('saves a chosen cover, then reloads so the grid shows it', async () => {
+    test('ACT-6 ACT-8 saves a chosen cover, then reloads so the grid shows it', async () => {
         const el = render();
         await flush();
         const cover = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
@@ -68,7 +68,7 @@ describe('Kvell in Salesforce', () => {
         expect(addCover).toHaveBeenCalledTimes(1);
     });
 
-    test('a refusal from Salesforce is shown in its own words', async () => {
+    test('ACT-7 a refusal from Salesforce is shown in its own words', async () => {
         loadCenter.mockRejectedValueOnce({ body: { message: 'Choose a date range of up to two months.' } });
         const el = render();
         await flush();
@@ -99,7 +99,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(app(el).data.range.from).toBe('2027-01-25');
     });
 
-    test('a slow older load finishing last never replaces the newer one', async () => {
+    test('ACT-4 a slow older load finishing last never replaces the newer one', async () => {
         const el = render();
         await flush();
         let finishOld;
@@ -129,7 +129,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(app(el).today).toBe('2026-12-07');
     });
 
-    test("a validation rule's or field's own words reach the admin", async () => {
+    test("ACT-7 a validation rule's or field's own words reach the admin", async () => {
         const el = render();
         await flush();
         const save = () => app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: {} } } }));

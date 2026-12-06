@@ -59,7 +59,7 @@ function withRefIds(data) {
 describe('demo records', () => {
     const files = demoTreeFiles(demoCenter());
 
-    test('read back, they plan the demo day and a usual day exactly as the demo center does', () => {
+    test('DATA-1 read back, they plan the demo day and a usual day exactly as the demo center does', () => {
         const loaded = toCenterData(asLoaded(files));
         const expected = withRefIds(demoCenter());
         for (const date of [DEMO_DATE, '2026-12-08']) {

@@ -1,0 +1,23 @@
+---
+name: add-protocol-statement
+description: Add or change a statement in Kvell's protocol (what happens, who is allowed where, what actions can be taken) together with the test that proves it. Use whenever Kvell's behaviour is added or changed.
+---
+
+# Add a protocol statement
+
+Plain steps for any agent. The protocol is explained in `docs/protocol/README.md`.
+
+1. **Find its protocol.** ACCESS (who is allowed where), ACT (what an admin can do and what
+   happens), SHOW (what the screens show), DATA (records to the rules), or COVER (how a day is
+   planned: `docs/rules.md`).
+2. **Write the statement** as a new row with the next unused number: one MUST, MUST NOT or MAY in
+   plain words, citing the decision it comes from (`D23`). Never renumber or reuse a number; mark a
+   statement that no longer applies **retired**.
+3. **Status.** "planned" if it isn't built yet. "in force" only once a test proves it.
+4. **Write the test** and put the ID at the start of its title (Jest), or in a comment directly
+   above `@IsTest` (Apex). The test must fail if the behaviour breaks.
+5. **Check.** `npx sfdx-lwc-jest -- --maxWorkers=2` must pass; `scripts/protocol.test.js` fails
+   if a statement in force has no test or a test names an ID that isn't in force. Apex tests run
+   in the org with `skills/deploy-to-org`.
+6. **Keep the wiki in step.** A change in behaviour also updates `../wiki/product/spec.md`, and a
+   decision of Greg's goes in `../wiki/decisions.md`.

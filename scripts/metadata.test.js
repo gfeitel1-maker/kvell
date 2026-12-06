@@ -82,7 +82,7 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('the admin permission set covers every object, and every field that can carry access', () => {
+    test('ACCESS-2 the admin permission set covers every object, and every field that can carry access', () => {
         const objectPerms = [...permissionSet.getElementsByTagName('objectPermissions')].map((p) => text(p, 'object'));
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
         expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
@@ -118,7 +118,7 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('teachers, rooms, age groups and the center are deactivated, never deleted, so history survives', () => {
+    test('ACCESS-3 teachers, rooms, age groups and the center are deactivated, never deleted, so history survives', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
         for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
@@ -126,11 +126,11 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('no field could hold HR or pay records (D5)', () => {
+    test('ACCESS-6 no field could hold HR or pay records (D5)', () => {
         const banned = /salary|wage|pay|hours_worked|ssn|birth|address|emergency/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
     });
-    test('the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
+    test('ACCESS-5 DATA-5 the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
@@ -148,11 +148,17 @@ describe('Salesforce files', () => {
         expect(access).toEqual(['KvellController']);
     });
 
-    test('the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
+    test('ACCESS-4 the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
         const tab = parse(path.join(root, 'tabs/Kvell.tab-meta.xml'));
         const component = text(tab, 'lwcComponent');
         expect(fs.existsSync(path.join(root, 'lwc', component, `${component}.js`))).toBe(true);
         const tabs = [...permissionSet.getElementsByTagName('tabSettings')].map((t) => [text(t, 'tab'), text(t, 'visibility')]);
         expect(tabs).toEqual([['Kvell', 'Visible']]);
+    });
+
+    test('ACCESS-1 one permission set gives every grant, and no profile or other permission set is shipped', () => {
+        const kinds = fs.readdirSync(root).sort();
+        expect(kinds).toEqual(['classes', 'lwc', 'objects', 'permissionsets', 'tabs']);
+        expect(fs.readdirSync(path.join(root, 'permissionsets'))).toEqual(['Kvell_Admin.permissionset-meta.xml']);
     });
 });

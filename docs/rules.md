@@ -1,5 +1,7 @@
 # Coverage rules: where each one lives and what tests it
 
+The COVER part of [Kvell's protocol](protocol/README.md): each built rule is a statement in force, proved by a test that names it.
+
 The rules are written out in full in the project wiki (`../wiki/product/spec.md`, section 4). This
 page maps each rule number to its code and its tests. A test checks that every rule marked
 **built** here has at least one test whose name starts with its number

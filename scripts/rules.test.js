@@ -3,21 +3,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const rulesDoc = fs.readFileSync(path.join(root, 'docs/rules.md'), 'utf8');
-const tests = fs.readFileSync(
-    path.join(root, 'force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js'),
-    'utf8'
-);
-
-const built = [...rulesDoc.matchAll(/^\| (R\d+a?) \|.*\| built \|$/gm)].map((m) => m[1]);
-
-describe('every built rule has a test', () => {
-    test('the rules page lists built rules', () => {
-        expect(built.length).toBeGreaterThan(10);
-    });
-    test.each(built)('%s has a test named after it', (rule) => {
-        expect(tests).toMatch(new RegExp(`test(\\.each\\([^)]*\\))?\\(\\s*['\`]${rule} `));
-    });
-});
+// That every built rule has a test is checked with the rest of the protocol (protocol.test.js).
 
 const { PROBLEM_KINDS } = require('../force-app/main/default/lwc/coverageRules/coverageRules');
 const kindsSection = rulesDoc.slice(rulesDoc.indexOf('## Problem kinds'));

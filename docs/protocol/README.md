@@ -1,0 +1,56 @@
+# Kvell's protocol
+
+Kvell behaves by a written protocol: numbered statements of what happens, who is allowed where and
+what actions can be taken (Greg, 2026-12-06, D54). Every statement in force has a test that proves
+it, and a check fails the build when one doesn't.
+
+## The protocols
+
+| Protocol | What it covers | Document |
+| --- | --- | --- |
+| ACCESS | Who is allowed where, and what Kvell never holds or shows | [access.md](access.md) |
+| ACT | What an admin can do, and what happens when they do | [actions.md](actions.md) |
+| SHOW | What the screens show and how | [screens.md](screens.md) |
+| DATA | How Salesforce records become what the rules read | [records.md](records.md) |
+| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
+
+COVER keeps its rule numbers as they are (`R6`, `R13a`).
+
+## Statements
+
+A statement is one MUST, MUST NOT or MAY in plain words, with an ID: `ACCESS-3` is ACCESS's third
+statement. Each has a status:
+
+- **in force**: Kvell does this today, and a test proves it.
+- **planned**: decided but not built yet (messages, undo, history). It needs its test the day it
+  is built and moves to "in force".
+
+A statement's number never changes and is never reused. A statement that stops applying is marked
+**retired**, not deleted.
+
+## How a statement is tested
+
+A test proves a statement by naming its ID in its title, or in the title of the `describe` around
+it. In Apex the ID goes in a comment on the line directly above `@IsTest`. One test may name
+several IDs.
+
+```js
+test('ACT-5 nothing is saved by closing the panel or moving away', () => {
+```
+
+```apex
+// ACCESS-5
+@IsTest
+static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
+```
+
+`scripts/protocol.test.js` checks, on every run and in CI:
+
+- every statement in force is named by at least one test;
+- every ID a test names is a statement that exists and is in force (a typo, or a planned statement
+  claimed as tested, fails);
+- every statement has an ID, a MUST, MUST NOT or MAY, and a status.
+
+The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
+The Jest tests run on every pull request; the Apex tests run in Kvell's org on every deploy
+(`skills/deploy-to-org`), not in CI.

@@ -1,5 +1,7 @@
 /**
- * Tests for KvellController. Every record here is invented. Not yet run: there is no org (D19).
+ * Tests for KvellController. Every record here is invented. They run in Kvell's org on every
+ * deploy (skills/deploy-to-org). The comment above each test names the protocol statements it
+ * proves (docs/protocol/README.md).
  */
 @IsTest
 private class KvellControllerTest {
@@ -7,16 +9,22 @@ private class KvellControllerTest {
 
     /** An admin with only Kvell's permission set, so the tests check what the set really grants. */
     private static User admin() {
-        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-        User u = new User(
-            Alias = 'kvadm', Email = 'kvell.admin@example.invalid', EmailEncodingKey = 'UTF-8',
-            LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
-            ProfileId = standard.Id, TimeZoneSidKey = 'America/New_York',
-            Username = 'kvell.admin.' + Crypto.getRandomInteger() + '@example.invalid'
-        );
-        insert u;
+        User u = standardUser();
         PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+        return u;
+    }
+
+    /** A Salesforce user without Kvell Admin. */
+    private static User standardUser() {
+        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            Alias = 'kvusr', Email = 'kvell.user@example.invalid', EmailEncodingKey = 'UTF-8',
+            LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
+            ProfileId = standard.Id, TimeZoneSidKey = 'America/New_York',
+            Username = 'kvell.user.' + Crypto.getRandomInteger() + '@example.invalid'
+        );
+        insert u;
         return u;
     }
 
@@ -44,6 +52,7 @@ private class KvellControllerTest {
         insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id);
     }
 
+    // ACT-3
     @IsTest
     static void loadsSetupAndOnlyDatedRecordsInRange() {
         Map<String, List<SObject>> result;
@@ -60,6 +69,7 @@ private class KvellControllerTest {
         Assert.isTrue(result.containsKey('dailyCounts'));
     }
 
+    // ACT-3
     @IsTest
     static void refusesAMissingBackwardsOrTooLongRange() {
         User kvellAdmin = admin();
@@ -79,6 +89,7 @@ private class KvellControllerTest {
         }
     }
 
+    // ACT-6 ACT-7
     @IsTest
     static void savesACoverChosenInAssignCover() {
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
@@ -100,5 +111,31 @@ private class KvellControllerTest {
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('9am'));
         }
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c], 'the refused cover is not saved');
+    }
+
+    // ACCESS-5
+    @IsTest
+    static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        User outsider = standardUser();
+        Boolean loaded = true;
+        Boolean saved = true;
+        System.runAs(outsider) {
+            try {
+                KvellController.loadCenter(MONDAY, MONDAY);
+            } catch (Exception e) {
+                loaded = false;
+            }
+            try {
+                KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:00');
+            } catch (Exception e) {
+                saved = false;
+            }
+        }
+        Assert.isFalse(loaded, 'a user without Kvell Admin must not load Kvell records');
+        Assert.isFalse(saved, 'a user without Kvell Admin must not save a cover');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 }
