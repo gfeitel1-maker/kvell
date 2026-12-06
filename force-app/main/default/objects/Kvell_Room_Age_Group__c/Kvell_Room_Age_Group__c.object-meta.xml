@@ -17,7 +17,6 @@
         <label>Link Number</label>
         <type>AutoNumber</type>
     </nameField>
-    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Room Age Groups</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

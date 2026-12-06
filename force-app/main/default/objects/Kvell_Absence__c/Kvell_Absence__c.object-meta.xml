@@ -17,7 +17,6 @@
         <label>Absence Number</label>
         <type>AutoNumber</type>
     </nameField>
-    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Absences</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

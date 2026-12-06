@@ -105,9 +105,9 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('auto-numbered names have a starting number; unique comes after type', () => {
+    test('no object-level startingNumber (the org refuses it); unique comes after type', () => {
         for (const o of objects) {
-            if (text(o.doc, 'displayFormat')) expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, '1']);
+            expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, undefined]);
             for (const f of o.fields) {
                 const raw = fs.readFileSync(path.join(objectsDir, o.api, 'fields', f.file), 'utf8');
                 if (raw.includes('<unique>')) expect([f.file, raw.indexOf('<unique>') > raw.indexOf('<type>')]).toEqual([f.file, true]);
@@ -143,5 +143,13 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         expect(access).toEqual(['KvellController']);
+    });
+
+    test('the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
+        const tab = parse(path.join(root, 'tabs/Kvell.tab-meta.xml'));
+        const component = text(tab, 'lwcComponent');
+        expect(fs.existsSync(path.join(root, 'lwc', component, `${component}.js`))).toBe(true);
+        const tabs = [...permissionSet.getElementsByTagName('tabSettings')].map((t) => [text(t, 'tab'), text(t, 'visibility')]);
+        expect(tabs).toEqual([['Kvell', 'Visible']]);
     });
 });
