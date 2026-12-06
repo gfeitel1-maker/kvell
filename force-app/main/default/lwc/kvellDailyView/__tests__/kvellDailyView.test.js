@@ -20,6 +20,7 @@ const segs = (el, roomId) => [...column(el, roomId).querySelectorAll('.seg')];
 const label = (seg) => seg.querySelector('.seg-label')?.textContent ?? '';
 const marks = (seg) => seg.className.split(' ').filter((c) => c.startsWith('kv-mark-'));
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
 
 afterEach(() => {
@@ -41,9 +42,9 @@ describe('daily view', () => {
         const el = render(data());
         const tod = segs(el, 'r-tod');
         expect(tod.map((s) => [marks(s), label(s), s.getAttribute('title')])).toEqual([
-            [['kv-mark-ok'], '2 of 2', 'Toddlers, 7:00 AM to 12:30 PM: 2 of 2 teachers.'],
-            [['kv-mark-ok'], '2 of 1', 'Toddlers, 12:30 PM to 2:30 PM: 2 of 1 teacher.'],
-            [['kv-mark-ok'], '2 of 2', 'Toddlers, 2:30 PM to 6:00 PM: 2 of 2 teachers.']
+            [['kv-mark-ok'], '2 of 2', 'Toddlers, 7:00 AM to 12:30 PM: 2 teachers, needs 2.'],
+            [['kv-mark-ok'], '2 of 1', 'Toddlers, 12:30 PM to 2:30 PM: 2 teachers, needs 1.'],
+            [['kv-mark-ok'], '2 of 2', 'Toddlers, 2:30 PM to 6:00 PM: 2 teachers, needs 2.']
         ]);
         expect(tod.every((s) => s.tagName === 'LI' && s.querySelector('.sr').textContent === s.getAttribute('title'))).toBe(true);
         expect(el.shadowRoot.querySelector('.view').textContent).not.toMatch(/Ana|Ben|Dov/);
@@ -54,7 +55,7 @@ describe('daily view', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
         expect([under.tagName, under.textContent, under.style.top]).toEqual(['BUTTON', '1 of 2', `${120 * 1.5}px`]);
-        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 of 2 teachers, 1 under. Assign cover.');
+        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Assign cover.');
         expect(under.className).toContain('kv-target');
         expect(shared).toMatch(/\.kv-mark-under \{\s*background: repeating-linear-gradient/);
         const handler = jest.fn();
@@ -68,7 +69,7 @@ describe('daily view', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const nolead = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-nolead'));
         expect([nolead.tagName, marks(nolead)]).toEqual(['BUTTON', ['kv-mark-nolead']]);
-        expect(nolead.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 10:00 AM: 2 of 2 teachers, no lead. Assign cover.');
+        expect(nolead.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 10:00 AM: 2 teachers, needs 2, no lead. Assign cover.');
         expect(shared).toMatch(/\.kv-mark-nolead \{\s*background: var\(--kv-blue-tint\);\s*border: 2px dashed/);
         const both = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00')] }));
         expect(marks(segs(both, 'r-tod').find((s) => s.tagName === 'BUTTON'))).toEqual(['kv-mark-under', 'kv-mark-nolead']);
@@ -118,10 +119,15 @@ describe('daily view', () => {
         expect(segs(render(noGroup), 'r-pre')[0].getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: the ratio can't be worked out.");
     });
 
-    test('SHOW-11 a stretch too short for its count leaves it to hover', () => {
+    test('SHOW-11 SHOW-30 every stretch keeps its count: set tight when short, shown when pointed at or focused when too short to hold it (D70)', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '09:10')] }));
         const under = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
-        expect([under.textContent, under.getAttribute('title')]).toEqual(['', 'Toddlers, 9:00 AM to 9:10 AM: 1 of 2 teachers, 1 under.']);
+        expect([under.textContent, under.getAttribute('title'), under.className.includes('seg_short')]).toEqual(['1 of 2', 'Toddlers, 9:00 AM to 9:10 AM: 1 teacher, needs 2, 1 under.', true]);
+        const tiny = segs(render(data({ absences: [absent('t-ben', '09:00', '09:05')] })), 'r-tod').find((s) => s.tagName === 'BUTTON');
+        expect([tiny.textContent, tiny.className.includes('seg_tiny'), tiny.className.includes('seg_short')]).toEqual(['1 of 2', true, false]);
+        expect(segs(el, 'r-tod')[0].className).not.toMatch(/seg_(short|tiny)/);
+        expect(shared).toMatch(/\.kv-grid \.seg_tiny > \.seg-label \{\s*opacity: 0;/);
+        expect(shared).toMatch(/\.kv-grid \.seg_tiny:focus-visible > \.seg-label \{\s*position: relative;\s*max-height: none;\s*overflow: visible;\s*opacity: 1;/);
     });
 
     test('a room with no children needs nobody, and shows calm', () => {
@@ -180,7 +186,7 @@ describe('daily view', () => {
     test('SHOW-2 uses the center\'s own words (D48)', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }), { under: 'short', teacher: 'educator', teachers: 'educators', cover: 'swap' });
         const under = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
-        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 of 2 educators, 1 short. Assign swap.');
+        expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. Assign swap.');
     });
 
     test('the grid stretches to show anyone working outside opening hours (D39)', () => {
@@ -192,7 +198,7 @@ describe('daily view', () => {
     test('many rooms scroll sideways at a fixed width each, the header over the body', () => {
         const el = render(data());
         const headStyle = el.shadowRoot.querySelector('.head').style.gridTemplateColumns;
-        expect(headStyle).toBe('64px repeat(2, 104px)');
+        expect(headStyle).toBe('64px 104px 104px');
         expect(el.shadowRoot.querySelector('.body').style.gridTemplateColumns).toBe(headStyle);
     });
 
@@ -243,7 +249,7 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
             expect(el.covers).toEqual(input.covers);
             const covered = tod.find((s) => s.dataset.start === '13:00');
             expect([covered.tagName, covered.dataset.assign, covered.className.includes('kv-target')]).toEqual(['BUTTON', 'false', true]);
-            expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 of 1 teacher. See who is subbing.');
+            expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 teachers, needs 1. See who is subbing.');
             expect(segs(el, 'r-pre').every((s) => s.tagName === 'LI')).toBe(true);
             const shown = jest.fn();
             const assign = jest.fn();
@@ -261,7 +267,7 @@ describe('ACT-18 a stretch with a cover in it can be chosen to see who is coveri
         el.covers = input.covers;
         return Promise.resolve().then(() => {
             const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
-            expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 of 2 teachers, 1 under. Assign cover, or see who is covering.');
+            expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 teacher, needs 2, 1 under. Assign cover, or see who is covering.');
             const assign = jest.fn();
             el.addEventListener('assigncover', assign);
             under.click();
@@ -313,18 +319,172 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
         expect(el.shadowRoot.querySelector('.shown')).toBeNull();
         Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 104 + 50 });
         window.dispatchEvent(new Event('resize'));
-        await Promise.resolve();
+        await flush();
         expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Classes 1–1 of 2');
-        scroller.scrollLeft = 104;
+        // The one column in view fills the width (154px), so the next one starts there.
+        scroller.scrollLeft = 154;
         scroller.dispatchEvent(new CustomEvent('scroll'));
-        await Promise.resolve();
+        await flush();
         expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Classes 2–2 of 2');
         Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 2000 });
         scroller.scrollLeft = 0;
         scroller.dispatchEvent(new CustomEvent('scroll'));
-        await Promise.resolve();
+        await flush();
         expect(el.shadowRoot.querySelector('.shown')).toBeNull();
         document.body.removeChild(el);
         window.dispatchEvent(new Event('resize'));
+    });
+});
+
+describe('SHOW-32 choosing a stretch widens its room in place, beside the chosen stretch (D79, D80)', () => {
+    const under = () => data({ absences: [absent('t-ben', '09:00', '11:00')] });
+    const button = (el) => segs(el, 'r-tod').find((s) => s.dataset.start === '09:00');
+
+    test('the chosen stretch is shaded with a full outline and expanded; its column widens by whole columns and its details sit beside it', async () => {
+        const el = render(under());
+        expect(button(el).getAttribute('aria-expanded')).toBe('false');
+        expect(el.shadowRoot.querySelector('.expand')).toBeNull();
+        el.chosen = { roomId: 'r-tod', start: '09:00', end: '11:00' };
+        await flush();
+        const chosen = button(el);
+        expect([chosen.getAttribute('aria-expanded'), chosen.className.includes('kv-selected')]).toEqual(['true', true]);
+        expect(el.chosen).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        // 104px columns: the chosen one gains 4 whole columns (416px) for its details.
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px 520px 104px');
+        expect(column(el, 'r-tod').className).toBe('column column_wide');
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-tod"]').className).toBe('room-head room-head_wide');
+        const expand = el.shadowRoot.querySelector('.expand');
+        expect([expand.style.left, expand.style.width, expand.style.top]).toEqual(['176px', '400px', `${120 * 1.5}px`]);
+        expect(expand.querySelector('slot[name="expand"]')).not.toBeNull();
+        // Straight after its room, before the rooms that follow, so the keyboard reaches it next.
+        expect([expand.previousElementSibling, expand.nextElementSibling]).toEqual([column(el, 'r-tod'), column(el, 'r-pre')]);
+        expect(shared).toMatch(/\.kv-grid \.seg\.kv-selected,\s*\.kv-grid \.seg\.kv-selected:hover \{\s*z-index: 3;\s*background: var\(--kv-blue-50\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
+        el.chosen = null;
+        await flush();
+        expect([el.shadowRoot.querySelector('.expand'), button(el).getAttribute('aria-expanded')]).toEqual([null, 'false']);
+    });
+
+    test('a stretch chosen from the home that spans several of the grid\'s stretches marks each of them, and a room not shown widens nothing', async () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')] }));
+        el.chosen = { roomId: 'r-tod', start: '09:00', end: '11:00' };
+        await flush();
+        expect(segs(el, 'r-tod').filter((s) => s.getAttribute('aria-expanded') === 'true').map((s) => s.dataset.start)).toEqual(['09:00', '10:00', '10:30']);
+        el.chosen = { roomId: 'r-gone', start: '09:00', end: '11:00' };
+        await flush();
+        expect(el.shadowRoot.querySelector('.expand')).toBeNull();
+    });
+
+    test('details near the day\'s end sit higher, so they fit within the grid, and never taller than the grid shows at once', async () => {
+        const el = render(data({ absences: [absent('t-ben', '16:00', '17:00')] }));
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 400 });
+        Object.defineProperty(el.shadowRoot.querySelector('.head'), 'offsetHeight', { configurable: true, value: 50 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        el.chosen = { roomId: 'r-tod', start: '16:00', end: '17:00' };
+        await flush();
+        const expand = el.shadowRoot.querySelector('.expand');
+        // The grid shows 350px under its head; the day is 11 hours (990px) tall.
+        expect([expand.style.top, expand.style.maxHeight]).toEqual([`${990 - 334 - 8}px`, '334px']);
+    });
+
+    test('the widened column and the stretch are scrolled into view once, sideways and down', async () => {
+        const el = render(data({ absences: [absent('t-dov', '15:00', '16:00')] }));
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 104 + 20 });
+        Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 300 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const left = jest.fn();
+        const top = jest.fn();
+        Object.defineProperty(scroller, 'scrollLeft', { set: left, get: () => 0, configurable: true });
+        Object.defineProperty(scroller, 'scrollTop', { set: top, get: () => 0, configurable: true });
+        el.chosen = { roomId: 'r-pre', start: '15:00', end: '16:00' };
+        await flush();
+        // One 124px column fills the width; Pre-K is the second, so it starts at 124px. Its details
+        // (284px, all the grid shows) sit at 698px so they fit above the day's end: both come into view.
+        expect([left.mock.calls[0][0], top.mock.calls[0][0]]).toEqual([124, 990 - 284 - 8 - 8]);
+        el.words = { room: 'class' };
+        await flush();
+        expect([left, top].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+    });
+
+    test('choosing the chosen stretch again, or Escape on the grid, asks to collapse; Escape with nothing open does nothing', async () => {
+        const el = render(under());
+        const collapse = jest.fn();
+        const assign = jest.fn();
+        el.addEventListener('collapse', collapse);
+        el.addEventListener('assigncover', assign);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        scroller.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(collapse).not.toHaveBeenCalled();
+        el.chosen = { roomId: 'r-tod', start: '09:00', end: '11:00' };
+        await flush();
+        button(el).click();
+        scroller.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        scroller.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect([collapse.mock.calls.length, assign.mock.calls.length]).toEqual([2, 0]);
+    });
+});
+
+describe('SHOW-31 quiet until it matters, in the calendar\'s white (D80, D81)', () => {
+    test('covered is a thin outline on white, under keeps faint stripes and the deep outline and lifts when pointed at, closed hours are warm grey', () => {
+        expect(shared).toMatch(/\.kv-mark-ok \{[^}]*background: var\(--kv-white\);\s*box-shadow: inset 0 0 0 1px var\(--kv-line\);/);
+        expect(shared).toMatch(/\.kv-grid \.seg\.kv-mark-under \{\s*background: repeating-linear-gradient\(135deg, var\(--kv-blue-200\) 0 3px, var\(--kv-white\) 3px 7px\);[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
+        expect(shared).toMatch(/\.kv-grid button\.seg\.kv-mark-under:hover \{\s*z-index: 2;\s*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\), var\(--kv-shadow-lift\);/);
+        expect(shared).toMatch(/\.kv-mark-closed \{\s*background: var\(--kv-grey\);/);
+        expect(shared).toMatch(/--kv-shadow-overlay: [^;]+;/);
+        expect(shared).toMatch(/--kv-motion-panel: 220ms/);
+    });
+
+    test('each room\'s head has a thin strip of its whole day, its stretches under marked, said on hover and to a screen reader', () => {
+        const center = { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closeTime: '15:00', roomIds: ['r-pre'] }] };
+        const el = render(data({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-dov', '13:00', '13:30')], center }), { under: 'short' });
+        const strip = (id) => el.shadowRoot.querySelector(`.room-head[data-room-id="${id}"] .kv-strip`);
+        expect([strip('r-tod').getAttribute('role'), strip('r-tod').getAttribute('aria-label'), strip('r-tod').getAttribute('title')])
+            .toEqual(['img', "Toddlers, whole day: Short 9:00 AM to 10:00 AM.", "Toddlers, whole day: Short 9:00 AM to 10:00 AM."]);
+        expect([...strip('r-tod').children].map((p) => [p.className, p.style.left, p.style.width])).toEqual([['kv-strip-under', '18.2%', '9.1%']]);
+        expect(strip('r-pre').getAttribute('aria-label')).toBe("Pre-K, whole day: Short 1:00 PM to 1:30 PM.");
+        expect([...strip('r-pre').children].map((p) => p.className)).toEqual(['kv-strip-under', 'kv-strip-closed']);
+        const calm = render(data());
+        expect(calm.shadowRoot.querySelector('.kv-strip').getAttribute('aria-label')).toBe("Toddlers, whole day: Covered all day.");
+    });
+
+    test('on today a line marks now across the rooms, with the time in the gutter in place of the hour label it would cover', async () => {
+        const el = render(data());
+        expect(el.shadowRoot.querySelector('.now-line')).toBeNull();
+        el.now = '10:05';
+        await flush();
+        expect(el.now).toBe('10:05');
+        expect([el.shadowRoot.querySelector('.now-line').style.top, el.shadowRoot.querySelector('.now-time').textContent]).toEqual([`${185 * 1.5}px`, '10:05']);
+        expect(all(el, '.hour_hidden').map((h) => h.textContent)).toEqual(['10 AM']);
+        el.now = '20:00';
+        await flush();
+        expect([el.shadowRoot.querySelector('.now-line'), all(el, '.hour_hidden').length]).toEqual([null, 0]);
+    });
+});
+
+describe('SHOW-33 whole columns, snapped, with a cue while more lie to the right', () => {
+    test('columns share the grid\'s width as whole columns, scrolling snaps to them, and a shade at the right edge shows while more rooms lie that way', async () => {
+        const el = render(data());
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        const frame = () => el.shadowRoot.querySelector('.frame');
+        expect(frame().className).toBe('frame kv-scroll-cue');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 300 });
+        Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 64 + 2 * 150 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        // Two rooms in 300px: each takes 150px, so both fit whole and nothing lies beyond.
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px 150px 150px');
+        expect(frame().className).toBe('frame kv-scroll-cue');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 180 });
+        Object.defineProperty(scroller, 'scrollWidth', { configurable: true, value: 64 + 2 * 180 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px 180px 180px');
+        expect(frame().className).toBe('frame kv-scroll-cue kv-scroll-cue_right');
+        expect(shared).toMatch(/\.kv-grid \{[^}]*scroll-snap-type: x mandatory;\s*scroll-padding-left: 64px;/);
+        expect(shared).toMatch(/\.kv-grid \.head > :not\(\.gutter\) \{\s*scroll-snap-align: start;/);
+        expect(shared).toMatch(/\.kv-scroll-cue_right::after \{[^}]*linear-gradient\(to left/);
     });
 });

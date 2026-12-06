@@ -1,4 +1,4 @@
-import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, clock, spoken, coverRemovedText } from 'c/kvellGrid';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -104,5 +104,48 @@ describe('SHOW-3 what a room needs, and SHOW-29 which rooms are in view', () => 
         expect(shownColumns({ scrollLeft: 0, width: 64 + 104 * 3, count: 3 })).toBeNull();
         expect(shownColumns({ scrollLeft: 0, width: 0, count: 3 })).toBeNull();
         expect(shownColumns({ scrollLeft: 0, width: 500, count: 0 })).toBeNull();
+    });
+});
+
+describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
+    test('columns fill the width as whole columns; the rooms in view follow columns of any width', () => {
+        expect(fillColumns(0, 5)).toBe(104);
+        expect(fillColumns(64 + 100, 5)).toBe(104);
+        expect(fillColumns(64 + 300, 2)).toBe(150);
+        expect(fillColumns(64 + 1000, 30)).toBe(111.11);
+        expect(fillColumns(64 + 1000, 0)).toBe(104);
+        expect(shownColumns({ scrollLeft: 0, width: 64 + 520 + 104, count: 3, widths: [520, 104, 104] })).toEqual({ first: 1, last: 2, count: 3 });
+        expect(shownColumns({ scrollLeft: 520, width: 64 + 208, count: 3, widths: [520, 104, 104] })).toEqual({ first: 2, last: 3, count: 3 });
+    });
+
+    test('a day strip joins stretches under that meet, marks closed hours, and says the day in words', () => {
+        const range = { start: 420, end: 1080 };
+        const seg = (from, to, kind) => ({ from, to, under: kind === 'under', closed: kind === 'closed', className: `seg kv-mark-${kind}` });
+        const day = dayStrip([seg(420, 450, 'closed'), seg(450, 540, 'ok'), seg(540, 600, 'under'), seg(600, 630, 'under'), seg(630, 1080, 'ok')], range, { under: 'short' });
+        expect(day).toEqual({
+            parts: [
+                { key: 'closed-420', className: 'kv-strip-closed', style: 'left:0%;width:4.5%' },
+                { key: 'under-540', className: 'kv-strip-under', style: 'left:18.2%;width:13.6%' }
+            ],
+            words: 'Short 9:00 AM to 10:30 AM.'
+        });
+        expect(dayStrip([seg(420, 1080, 'closed')], range).words).toBe('Closed today.');
+        expect(dayStrip([seg(420, 1080, 'unknown')], range).words).toBe('Need unknown.');
+        expect(dayStrip([seg(420, 1080, 'ok')], range).words).toBe('Covered all day.');
+        expect(dayStrip([seg(420, 500, 'under'), seg(600, 700, 'under')], range).words).toBe('Under 7:00 AM to 8:20 AM and 10:00 AM to 11:40 AM.');
+    });
+
+    test('the clock at the center now, in its time zone, or the browser\'s when that isn\'t usable', () => {
+        const at = Date.UTC(2026, 11, 7, 15, 20);
+        expect(clockIn('America/New_York', at)).toBe('10:20');
+        expect(clockIn('UTC', at)).toBe('15:20');
+        expect(clockIn('Not/AZone', at)).toMatch(/^\d\d:\d\d$/);
+        expect(clockIn(undefined, at)).toMatch(/^\d\d:\d\d$/);
+    });
+
+    test('ROOMS-8 TEACH-13 a week shows the center\'s open days: Monday to Friday unless it says otherwise, every day when none are usable', () => {
+        expect(openWeekdays(undefined)).toEqual([1, 2, 3, 4, 5]);
+        expect(openWeekdays({ openWeekdays: ['6', 1, 1, 3, 9, 'x'] })).toEqual([1, 3, 6]);
+        expect(openWeekdays({ openWeekdays: [] })).toEqual([1, 2, 3, 4, 5, 6, 7]);
     });
 });

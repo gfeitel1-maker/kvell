@@ -1,13 +1,13 @@
 <template>
     <div class="week kv-enter" lwc:if={view.ready}>
         <div class="bar">
-            <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToRooms}>{view.backLabel}</button>
+            <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToRooms}>{view.backLabel}</button>
             <template lwc:if={view.header}>
                 <span class="week-label" data-week>{view.weekLabel}</span>
                 <span class="week-nav" role="group" aria-label="Choose a week">
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={thisWeekDisabled} onclick={thisWeek}>This week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                    <button class={thisWeekClass} data-nav="this" aria-pressed={thisWeekShown} onclick={thisWeek}>This week</button>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
                 </span>
             </template>
         </div>
@@ -59,13 +59,12 @@
                         </template>
                     </div>
                     <template for:each={view.columns} for:item="day">
-                        <div key={day.date} class={day.columnClass} data-date={day.date}>
+                        <ul key={day.date} class={day.columnClass} role="list" data-date={day.date} aria-label={day.listLabel}>
                             <!-- The heading above already says it; said once, not twice per day. -->
-                            <span lwc:if={day.note} class="unloaded kv-label" aria-hidden="true">{day.note}</span>
+                            <li lwc:if={day.note} class="unloaded kv-label" aria-hidden="true">{day.note}</li>
                             <template for:each={day.segments} for:item="seg">
-                                <template lwc:if={seg.actionable}>
+                                <li lwc:if={seg.actionable} key={seg.key}>
                                     <button
-                                        key={seg.key}
                                         class={seg.className}
                                         style={seg.style}
                                         aria-label={seg.ariaLabel}
@@ -77,14 +76,16 @@
                                     >
                                         <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
                                     </button>
-                                </template>
-                                <template lwc:else>
-                                    <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
-                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
-                                    </span>
-                                </template>
+                                </li>
+                                <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                    <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
+                                </li>
+                                <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                    <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                    <span class="sr">{seg.ariaLabel}</span>
+                                </li>
                             </template>
-                        </div>
+                        </ul>
                     </template>
                 </div>
             </div>

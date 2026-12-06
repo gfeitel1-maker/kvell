@@ -62,8 +62,9 @@ export default class KvellCoverPanel extends LightningElement {
         });
     }
 
+    /** It opened in place, widening the room's column, so closing it collapses the column. */
     get closeLabel() {
-        return 'Close';
+        return 'Collapse';
     }
 
     get rows() {

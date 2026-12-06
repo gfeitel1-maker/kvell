@@ -3,18 +3,18 @@
         <template lwc:if={view.unknown}>
             <div class="kv-card kv-surface missing" role="status">
                 <p>{view.unknownText}</p>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
             </div>
         </template>
         <template lwc:else>
             <!-- The same bar as one room's week: back, the week, and moving between weeks (U13). -->
             <div class="bar">
-                <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
                 <span class="week-label" aria-live="polite">{view.weekLabel}</span>
                 <span class="week-nav" role="group" aria-label="Choose a week">
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={view.thisWeekUnavailable} onclick={thisWeek}>This week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                    <button class={view.thisWeekClass} data-nav="this" aria-pressed={view.thisWeekShown} onclick={thisWeek}>This week</button>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
                 </span>
             </div>
             <!-- What they are and the everyday actions; Make inactive, heavy and rare, set apart at the far right. -->

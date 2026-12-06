@@ -1,9 +1,13 @@
 @import 'c/kvellStyles';
 
 /*
- * The time grid's frame (scroller, head, gutter, lines, columns, stretches and their 24px targets)
- * is the shared kv-grid; only what is the day's own is here. With many rooms the grid scrolls
- * sideways; columns never wrap under the time gutter (D31).
+ * The time grid's frame (scroller, head, gutter, lines, columns, stretches and their 24px targets,
+ * the now line, the day strip and the scroll cue) is the shared kv-grid; only what is the day's own
+ * is here. With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31).
+ *
+ * Where details open: in place (D79, D80). Choosing a stretch widens its room's column inside the
+ * grid; the stretch keeps its width and its details sit beside it on the sunken grey, so the time
+ * scale never changes. Choosing it again, Collapse or Escape puts the column back.
  */
 .view {
     padding: var(--kv-space-4);
@@ -15,6 +19,7 @@
     font-size: var(--kv-text-md);
 }
 
+/* The room's name, what it needs and its day strip; the strips line up along the bottom of the head. */
 .room-head {
     display: flex;
     flex-direction: column;
@@ -27,6 +32,61 @@
 .room-name {
     font-weight: 600;
     overflow-wrap: break-word;
+}
+
+.room-head .kv-strip {
+    margin-top: auto;
+    transform: translateY(2px);
+}
+
+/* A widened room: its name and strip keep the stretch's width; the rest of the column is the grey well. */
+.room-head_wide {
+    background: linear-gradient(to right, var(--kv-white) var(--kv-col), var(--kv-grey) var(--kv-col));
+}
+
+.room-head_wide > * {
+    max-width: calc(var(--kv-col) - 2 * var(--kv-space-2));
+}
+
+.column_wide::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--kv-col);
+    right: 0;
+    background: var(--kv-grey);
+}
+
+.column_wide .seg {
+    right: auto;
+    width: calc(var(--kv-col) - 2 * var(--kv-space-1));
+}
+
+/* The chosen stretch's details, beside it in the widened column, growing from it. */
+.expand {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    animation: grow var(--kv-motion-panel);
+}
+
+@keyframes grow {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* An hour label the now pill sits on stays out of the way. */
+.hour_hidden {
+    visibility: hidden;
 }
 
 /* A stretch scrolled into view clears the sticky head. */
@@ -68,4 +128,10 @@
     clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .expand {
+        animation: none;
+    }
 }

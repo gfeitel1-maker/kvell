@@ -32,6 +32,21 @@
     --kv-text-md: 1rem;
     --kv-text-lg: 1.2rem;
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
+    --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+    /*
+     * Blue tints and the deep problem blue, mixed from the one blue (D20, D59, D62): never a fourth
+     * colour. blue-50 is the chosen fill, blue-200 the stripes of a stretch under, blue-deep the
+     * outline of a stretch under and the problem ink.
+     */
+    --kv-blue-50: color-mix(in srgb, var(--kv-blue) 8%, var(--kv-white));
+    --kv-blue-100: color-mix(in srgb, var(--kv-blue) 16%, var(--kv-white));
+    --kv-blue-200: color-mix(in srgb, var(--kv-blue) 30%, var(--kv-white));
+    --kv-blue-deep: color-mix(in srgb, var(--kv-blue) 70%, var(--kv-ink));
+    /* The lifted plane (hovered, chosen) and the overlay plane (a drawer): soft, with a real downward offset. */
+    --kv-shadow-lift: 0 1px 2px rgba(43, 42, 39, 0.1), 0 4px 12px -2px rgba(43, 42, 39, 0.16);
+    --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -279,7 +294,10 @@ h3[tabindex='-1']:focus-visible {
  * tiles and calendar all use these, so a mark means the same thing everywhere.
  */
 .kv-mark-ok {
-    background: var(--kv-blue-tint);
+    /* Covered is quiet: white with a thin line round it, like the calendar (D80, D81). Solid, so an
+       hour line never runs through a stretch and reads as its edge. */
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 .kv-mark-empty {
     background: var(--kv-white);
@@ -507,11 +525,19 @@ h3[tabindex='-1']:focus-visible {
 /*
  * The time grid's frame, one for every time grid (D56, D69): put kv-grid on the scrolling card.
  * Rooms or days across the top (head), time down the left (gutter, hour), faint hour and half-hour
- * lines, and each column's stretches (seg) in the shared marks, square, with counts on a backing.
+ * lines, and each column's stretches (seg) in the shared marks, with counts on a backing.
+ *
+ * Quiet until it matters (D80) in the calendar's white (D81): the grid is white, a covered stretch
+ * is white with a thin outline (hour lines show between stretches), a stretch under keeps its deep blue outline and
+ * faint stripes (never colour alone) and lifts when pointed at, closed hours are warm grey, and the
+ * chosen stretch is shaded with a full outline and lifted (D73). Sideways scrolling snaps to whole
+ * columns, so no column is ever half in view at the left edge.
  */
 .kv-grid {
     overflow: auto;
     max-height: calc(100vh - 200px);
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 64px;
 }
 .kv-grid .head,
 .kv-grid .body {
@@ -524,6 +550,9 @@ h3[tabindex='-1']:focus-visible {
     z-index: 4;
     background: var(--kv-white);
     border-bottom: 1px solid var(--kv-line);
+}
+.kv-grid .head > :not(.gutter) {
+    scroll-snap-align: start;
 }
 .kv-grid .gutter {
     position: sticky;
@@ -560,6 +589,12 @@ h3[tabindex='-1']:focus-visible {
     z-index: 1;
     border-left: 1px solid var(--kv-line-faint);
 }
+/* A column's stretches are a list for screen readers; the list itself takes no room. */
+.kv-grid ul.column {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
 .kv-grid .seg {
     position: absolute;
     left: var(--kv-space-1);
@@ -567,8 +602,10 @@ h3[tabindex='-1']:focus-visible {
     box-sizing: border-box;
     margin: 0;
     border: 0;
-    /* A line in the hour-line colour where each stretch starts, so neighbouring stretches part (D56). */
-    border-top: 1px solid var(--kv-line);
+    /* A clear 2px gap where each stretch starts, so neighbouring stretches part (D56). */
+    border-top: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 4px;
     padding: 2px var(--kv-space-2);
     overflow: hidden;
     font: inherit;
@@ -578,12 +615,23 @@ h3[tabindex='-1']:focus-visible {
     text-align: left;
     vertical-align: top;
     color: var(--kv-ink);
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+/* Under: faint stripes and the deep blue outline all round (D59, D62, D81). */
+.kv-grid .seg.kv-mark-under {
+    background: repeating-linear-gradient(135deg, var(--kv-blue-200) 0 3px, var(--kv-white) 3px 7px);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+    color: var(--kv-blue-deep);
+}
+.kv-grid .seg.kv-mark-closed {
+    border-radius: 0;
 }
 .kv-grid .seg.kv-mark-nolead {
     border: 2px dashed var(--kv-blue);
 }
 /*
- * A stretch that opens Assign cover is a target at least 24px tall (WCAG 2.2, 2.5.8) however short
+ * A stretch that opens something is a target at least 24px tall (WCAG 2.2, 2.5.8) however short
  * it is: an invisible area centred on it takes the press, and it sits above the stretches around it.
  * What it shows stays inside the stretch itself.
  */
@@ -591,6 +639,7 @@ h3[tabindex='-1']:focus-visible {
     z-index: 1;
     min-height: 6px;
     overflow: visible;
+    cursor: pointer;
     /* Its words sit at the top, as on a stretch that isn't a button (a button centres them). */
     display: flex;
     flex-direction: column;
@@ -611,6 +660,115 @@ h3[tabindex='-1']:focus-visible {
     max-height: 100%;
     overflow: hidden;
     vertical-align: top;
+}
+/* Pointing at a stretch: a covered one takes the grey tint, one under lifts (one or the other, never both). */
+.kv-grid button.seg:hover {
+    filter: none;
+}
+.kv-grid button.seg.kv-mark-ok:hover {
+    background-color: var(--kv-grey);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.kv-grid button.seg.kv-mark-under:hover {
+    z-index: 2;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-lift);
+}
+/* The chosen stretch (its details open in place): shaded, a full blue outline, lifted (D73). */
+.kv-grid .seg.kv-selected,
+.kv-grid .seg.kv-selected:hover {
+    z-index: 3;
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+}
+/* A short stretch keeps its count, set tight (D70); one too short to hold it shows it when pointed at or focused. */
+.kv-grid .seg_short {
+    padding-top: 0;
+    padding-bottom: 0;
+}
+.kv-grid .seg_short > .seg-label {
+    line-height: 1.1;
+}
+.kv-grid .seg_tiny > .seg-label {
+    opacity: 0;
+}
+.kv-grid .seg_tiny:hover,
+.kv-grid .seg_tiny:focus-visible {
+    z-index: 3;
+    overflow: visible;
+}
+.kv-grid .seg_tiny:hover > .seg-label,
+.kv-grid .seg_tiny:focus-visible > .seg-label {
+    position: relative;
+    max-height: none;
+    overflow: visible;
+    opacity: 1;
+    box-shadow: var(--kv-shadow-lift);
+}
+/* Now, on today: a blue line across the columns, with the time in a pill in the gutter. */
+.kv-grid .now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    border-top: 2px solid var(--kv-blue);
+    pointer-events: none;
+}
+.kv-grid .now-time {
+    position: absolute;
+    right: var(--kv-space-1);
+    transform: translateY(-50%);
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 16px;
+}
+/*
+ * A room's whole day in a thin strip under its name (D80): pale blue where it is covered, deep blue
+ * where it is under, grey where it is closed. Its words are on hover and for screen readers.
+ */
+.kv-strip {
+    position: relative;
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--kv-blue-100);
+    overflow: hidden;
+}
+.kv-strip > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+.kv-strip .kv-strip-under {
+    min-width: 3px;
+    background: var(--kv-blue-deep);
+}
+.kv-strip .kv-strip-closed {
+    background: var(--kv-line);
+}
+/* More columns lie to the right: a soft shade at the right edge of the grid's card says it scrolls. */
+.kv-scroll-cue {
+    position: relative;
+}
+.kv-scroll-cue_right::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    z-index: 5;
+    width: var(--kv-space-5);
+    border-radius: 0 var(--kv-radius) var(--kv-radius) 0;
+    background: linear-gradient(to left, rgba(43, 42, 39, 0.14), rgba(43, 42, 39, 0));
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-grid .seg {
+        transition: none;
+    }
 }
 
 /* Moving between screens: the new one settles in, so the frame feels continuous (D68). */
@@ -763,8 +921,8 @@ h3[tabindex='-1']:focus-visible {
         overflow-y: auto;
         overscroll-behavior: contain;
         background: var(--kv-white);
-        box-shadow: var(--kv-shadow-overlay, 0 12px 32px rgba(43, 42, 39, 0.18), 0 2px 8px rgba(43, 42, 39, 0.12));
-        animation: kv-drawer var(--kv-motion);
+        box-shadow: var(--kv-shadow-overlay);
+        animation: kv-drawer var(--kv-motion-panel);
     }
     /* Its cards lose their frame: the drawer is the surface, with a line between two cards. */
     .kv-panel.kv-panel-open > .kv-card {

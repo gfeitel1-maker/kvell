@@ -40,7 +40,8 @@
 
 .day-nav {
     display: inline-flex;
-    gap: var(--kv-space-1);
+    align-items: center;
+    gap: var(--kv-space-3);
 }
 
 /* What the grid says about a cover once its save is answered. */
@@ -48,7 +49,7 @@
     padding: var(--kv-space-2) var(--kv-space-4) 0;
 }
 
-/* The panel sits beside the grid, so the day stays in view while choosing. */
+/* The grid takes the width; Assign cover opens inside it, beside the chosen stretch (D79, D80). */
 .body {
     display: flex;
     align-items: flex-start;
@@ -59,9 +60,12 @@
     min-width: 0;
 }
 
+/* Assign cover fills the room the widened column gives it, with its own scroll. */
 .cover {
-    flex: 0 0 380px;
-    margin: var(--kv-space-4) var(--kv-space-4) 0 0;
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
 }
 
 .loading {
@@ -72,7 +76,7 @@
 
 /*
  * A narrow window or high zoom (WCAG 1.4.10): the list of screens moves above the screen, which
- * takes the full width; Assign cover goes under the grid. Time grids may still scroll both ways.
+ * takes the full width. Time grids may still scroll both ways.
  */
 @media (max-width: 720px) {
     .app {
@@ -82,16 +86,6 @@
 
     .nav {
         position: static;
-    }
-
-    .body {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .cover {
-        flex: none;
-        margin: var(--kv-space-4);
     }
 }
 

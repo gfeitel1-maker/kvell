@@ -1,5 +1,5 @@
 import { DEFAULT_WORDS } from 'c/kvellWords';
-import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
+import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, youngestFirst, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
 
 const room = (extra) => ({ id: null, name: 'Garden', displayOrder: '', childCount: '4', napStart: '', napEnd: '', active: true, ageGroupIds: [], ...extra });
 
@@ -25,6 +25,16 @@ describe('a room in words', () => {
         expect(sortRooms(rooms).map((r) => r.name)).toEqual(['z', 'a9', 'a10', 'b']);
         expect(sortAgeGroups([{ name: 'Twos' }, { name: 'Infants' }]).map((g) => g.name)).toEqual(['Infants', 'Twos']);
         expect([sortRooms(undefined), sortAgeGroups(null)]).toEqual([[], []]);
+    });
+
+    test('ROOMS-6 ROOMS-9 age groups youngest first, as the rooms run: by the first room using each, then unused ones by name; a room\'s own list the same', () => {
+        const groups = [{ id: 'g-pre', name: 'Pre-K', childrenPerTeacher: 10 }, { id: 'g-inf', name: 'Infants', childrenPerTeacher: 4 }, { id: 'g-two', name: 'Twos', childrenPerTeacher: 8 }, { id: 'g-old', name: 'Afterschool', childrenPerTeacher: 12 }];
+        const rooms = [{ name: 'Pre-K 1', displayOrder: 3, ageGroupIds: ['g-pre'] }, { name: 'Infants 1', displayOrder: 1, ageGroupIds: ['g-inf'] }, { name: 'Twos 1', displayOrder: 2, ageGroupIds: ['g-two'] }];
+        expect(youngestFirst(groups, rooms).map((g) => g.name)).toEqual(['Infants', 'Twos', 'Pre-K', 'Afterschool']);
+        const mixed = { name: 'Mixed', ageGroupIds: ['g-pre', 'gone', 'g-inf', 'g-two'] };
+        expect(ageGroupsOf(mixed, groups, undefined, rooms)).toEqual(['Infants, 1 to 4', 'Twos, 1 to 8', 'Pre-K, 1 to 10', '(missing age group)']);
+        // Without the center's rooms, by name.
+        expect(ageGroupsOf({ ageGroupIds: ['g-two', 'g-inf'] }, groups)).toEqual(['Infants, 1 to 4', 'Twos, 1 to 8']);
     });
 
     test('ROOMS-1 ratios with nap figures, child counts and nap windows, odd values said plainly', () => {

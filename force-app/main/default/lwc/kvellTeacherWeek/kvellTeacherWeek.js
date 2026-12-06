@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, problemSubjects } from 'c/coverageRules';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
@@ -234,14 +234,6 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 }
 
-function isWeekday(n) {
-    return Number.isInteger(n) && n >= 1 && n <= 7;
-}
-
-function wholeNumber(value) {
-    return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
-}
-
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
@@ -298,13 +290,13 @@ export function buildWeek({ data, today, teacherId, offset }) {
             unknown: true,
             weekAria: `One ${word('teacher', words)}'s week`,
             unknownText: `This ${word('teacher', words)} isn't on the list. They may have been removed from the records, or the link is out of date.`,
-            backLabel: `‹ All ${word('teachers', words)}`
+            backLabel: `All ${word('teachers', words)}`
         };
     }
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
     const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
-    const open = [...new Set((data.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(wholeNumber).filter(isWeekday))].sort((a, b) => a - b);
-    const weekdays = open.length ? open : [1, 2, 3, 4, 5, 6, 7];
+    // The center's open days, as one room's week shows them.
+    const weekdays = openWeekdays(data.center);
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
 
     const days = weekdays.map((weekday) => {
@@ -406,7 +398,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         ready: true,
         unknown: false,
         name: nameOf(teacher),
-        backLabel: `‹ All ${word('teachers', words)}`,
+        backLabel: `All ${word('teachers', words)}`,
         firstUnloaded: days.find((day) => day.state === 'notLoaded')?.date,
         weekAria: named ? `${named}'s week` : `One ${word('teacher', words)}'s week`,
         actionsLabel: `Actions for ${nameOf(teacher)}`,
@@ -419,7 +411,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
         facts: facts.join(' · '),
         inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
         weekLabel: weekLabel(weekStart, lastDate),
-        thisWeekUnavailable: String(offset === 0),
+        // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.
+        thisWeekShown: String(offset === 0),
+        thisWeekClass: `kv-button kv-button_secondary kv-button_small kv-focus${offset === 0 ? ' kv-selected' : ''}`,
         // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17).
         canRecordAbsence: active,
         absenceLabel: `Record ${word('absence', words)}`,

@@ -57,7 +57,7 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
         expect(view(el).rooms).toHaveLength(2);
-        expect(nav(el, 'today').getAttribute('aria-disabled')).toBe('true');
+        expect(nav(el, 'today').getAttribute('aria-pressed')).toBe('true');
     });
 
     test('ACT-1 ACT-2 moving between days plans the new day and asks for its records', async () => {
@@ -67,7 +67,7 @@ describe('Kvell app shell', () => {
         nav(el, 'next').click();
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        expect(nav(el, 'today').getAttribute('aria-disabled')).toBe('false');
+        expect([nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['false', false]);
         expect(needed.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -688,25 +688,33 @@ describe('Kvell app shell, home', () => {
         panel().dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
         await flush();
         expect(view(el).shadowRoot.activeElement).toBe(view(el).shadowRoot.querySelector('.room-head[data-room-id="r-pre"]'));
-        // Records for another day arrive while the panel is open: closing it has no grid to return to.
+        // Records for another day arrive while Assign cover is open: it opened inside the grid, so it
+        // waits with the grid for the day's records, and comes back with them; closing it then works.
         stretch().click();
         await flush();
         el.data = { ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } };
         await flush();
+        expect([panel(), view(el)]).toEqual([null, null]);
+        el.data = { ...smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] }) };
+        await flush();
         panel().dispatchEvent(new CustomEvent('close'));
         await flush();
         expect(panel()).toBeNull();
+        expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-24 Today keeps focus when it can\'t be used: it is marked unusable, not disabled, and does nothing', async () => {
+    test('SHOW-24 SHOW-34 Today keeps focus while today shows: it is shown chosen (pressed, shaded with a full outline), never faded, and does nothing; Previous day and Next day are links', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         const today = nav(el, 'today');
-        expect([today.disabled, today.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        expect([today.disabled, today.getAttribute('aria-disabled'), today.getAttribute('aria-pressed'), today.className]).toEqual([false, null, 'true', 'kv-button kv-button_secondary kv-button_small kv-focus kv-selected']);
         today.click();
         expect(asked).not.toHaveBeenCalled();
-        expect([...el.shadowRoot.querySelectorAll('.day-nav [aria-hidden="true"]')].map((s) => s.textContent)).toEqual(['‹ ', ' ›']);
+        expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).textContent])).toEqual([
+            ['kv-link kv-link_back kv-focus', 'Previous day'],
+            ['kv-link kv-link_forward kv-focus', 'Next day']
+        ]);
     });
 
     test('SHOW-28 the hatch marks only under and problems; closed and away are plain shading; a button that can\'t be used is faded; focus stands clear of a chosen outline', () => {
@@ -715,7 +723,7 @@ describe('Kvell app shell, home', () => {
             .replace(/\/\*[\s\S]*?\*\//g, '');
         const rules = [...shared.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
         const hatched = rules.filter(([, body]) => /repeating-linear-gradient/.test(body)).map(([selector]) => selector);
-        expect(hatched).toEqual(['.kv-alert', '.kv-mark-under', '.kv-mark-under.kv-mark-nolead']);
+        expect(hatched).toEqual(['.kv-alert', '.kv-mark-under', '.kv-mark-under.kv-mark-nolead', '.kv-grid .seg.kv-mark-under']);
         const rule = (selector) => rules.find(([s]) => s === selector)[1];
         expect([rule('.kv-mark-closed'), rule('.kv-mark-away')].map((b) => b.trim())).toEqual(['background: var(--kv-grey);', 'background: var(--kv-line-faint);']);
         const disabled = rule(".kv-button[disabled],\n.kv-button[aria-disabled='true']");
@@ -813,5 +821,42 @@ describe('ACT-18 removing a cover on the grid', () => {
         panel(el).dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'gone' } }));
         await flush();
         expect(sent.length).toBe(before);
+    });
+});
+
+describe('SHOW-32 Assign cover opens in place, inside the grid', () => {
+    test('the chosen stretch goes to the grid, Assign cover sits in its widened column, and collapsing from the grid closes it with focus back on the stretch', async () => {
+        const el = await renderDay();
+        const stretch = () => view(el).shadowRoot.querySelector('button.seg[data-room-id="r-pre"]');
+        stretch().click();
+        await flush();
+        const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+        expect([panel.getAttribute('slot'), panel.parentElement]).toEqual(['expand', view(el)]);
+        expect(view(el).chosen).toEqual({ roomId: 'r-pre', start: '09:00', end: '10:00' });
+        view(el).dispatchEvent(new CustomEvent('collapse'));
+        await flush();
+        expect([el.shadowRoot.querySelector('c-kvell-cover-panel'), view(el).chosen]).toEqual([null, null]);
+        expect(view(el).shadowRoot.activeElement).toBe(stretch());
+    });
+});
+
+describe('SHOW-31 the now line on today', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('the grid gets the center\'s clock only while today shows, moved on as time passes', async () => {
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 15, 20) });
+        const data = smallCenter();
+        data.center = { ...data.center, timeZone: 'America/New_York' };
+        const el = render(data);
+        go(el, 'day');
+        await flush();
+        expect(view(el).now).toBe('10:20');
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        await flush();
+        expect(view(el).now).toBe('10:25');
+        nav(el, 'next').click();
+        await flush();
+        expect(view(el).now).toBeNull();
+        document.body.removeChild(el);
     });
 });

@@ -49,7 +49,8 @@
 .week-nav {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--kv-space-1);
+    align-items: center;
+    gap: var(--kv-space-3);
 }
 
 /* The everyday actions, then Make inactive set apart at the far right. */

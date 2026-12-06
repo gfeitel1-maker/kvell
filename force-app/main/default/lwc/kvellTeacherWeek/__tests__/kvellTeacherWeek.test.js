@@ -56,20 +56,26 @@ describe('one teacher\'s week', () => {
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 
-    test('TEACH-13 previous and next week; This week comes back, and is unavailable while showing it without dropping focus', async () => {
+    test('TEACH-13 previous and next week are links; This week comes back, and is shown chosen while showing it, without dropping focus', async () => {
         const el = render(smallCenter(), 't-ana');
         const thisWeek = () => $(el, '[data-nav="this"]');
-        // Marked unavailable, never disabled: a disabled button would drop the focus of the person who just pressed it.
-        expect([thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        const chosen = () => [thisWeek().disabled, thisWeek().getAttribute('aria-pressed'), thisWeek().className.includes('kv-selected')];
+        // Shown chosen (pressed, shaded with a full outline), never disabled or faded: a disabled button
+        // would drop the focus of the person who just pressed it.
+        expect([...chosen(), thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true', true, null]);
+        expect(['previous', 'next'].map((n) => [$(el, `[data-nav="${n}"]`).className, $(el, `[data-nav="${n}"]`).textContent])).toEqual([
+            ['kv-link kv-link_back kv-focus', 'Previous week'],
+            ['kv-link kv-link_forward kv-focus', 'Next week']
+        ]);
         $(el, '[data-nav="previous"]').click();
         await flush();
         expect($(el, '.week-label').textContent).toBe('November 30 to December 6, 2026');
-        expect(thisWeek().getAttribute('aria-disabled')).toBe('false');
+        expect(chosen()).toEqual([false, 'false', false]);
         expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
         thisWeek().focus();
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual(['December 7 to 13, 2026', false, 'true']);
+        expect([$(el, '.week-label').textContent, ...chosen()]).toEqual(['December 7 to 13, 2026', false, 'true', true]);
         expect(el.shadowRoot.activeElement).toBe(thisWeek());
         // Pressed again on this week, it stays where it is.
         thisWeek().click();
@@ -220,7 +226,7 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="back"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers' });
         const none = render({ ...smallCenter(), teachers: undefined, words: { teachers: 'staff', teacher: 'staff member' } }, undefined);
-        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('‹ All staff');
+        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('All staff');
     });
 
     test('TEACH-16 nothing shows until there is data and a date', () => {
@@ -300,7 +306,8 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter({ words: { teachers: 'educators' } }), 't-ben');
         const moved = listen(el, 'navigate');
         const back = $(el, '.bar > button');
-        expect([back.dataset.action, back.textContent]).toEqual(['back', '‹ All educators']);
+        // A link back to another screen, its arrow drawn by the shared kv-link_back.
+        expect([back.dataset.action, back.className, back.textContent]).toEqual(['back', 'kv-link kv-link_back kv-focus', 'All educators']);
         back.click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
     });
@@ -342,7 +349,7 @@ describe('one teacher\'s week', () => {
 
     test('TEACH-13 TEACH-20 the bar is one room\'s week\'s (back, the week, moving between weeks); the actions sit below, Make inactive set apart last', () => {
         const el = render(smallCenter(), 't-ben');
-        expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-button', 'week-label', 'week-nav']);
+        expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-link', 'week-label', 'week-nav']);
         const actions = [...$(el, '.who-bar .actions').querySelectorAll('button')];
         expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'schedule', 'inactive']);
         expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, true]);

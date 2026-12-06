@@ -1,12 +1,17 @@
 @import 'c/kvellStyles';
 
-/* Assign cover beside the grid: a working surface in the shared rhythm (D68), with at most one
+/* Assign cover opens in place, beside the chosen stretch in its widened column (D79, D80): a
+   working surface in the shared rhythm (D68), with its own scroll, at most 560px tall, with at most one
    primary action (D45), so each teacher's Choose is a small secondary button. What choosing a
    teacher would do is the shared calm warning line (.kv-warning), never the hatched box kept for
    under, so the list reads as names and buttons rather than stripes. */
 .panel {
     padding: var(--kv-space-4);
-    max-height: calc(100vh - 160px);
+    max-height: min(560px, calc(100vh - 160px));
+    box-sizing: border-box;
+    /* Inside the widened column it shrinks to the room given, scrolling within. */
+    flex: 0 1 auto;
+    min-height: 0;
     overflow: auto;
 }
 

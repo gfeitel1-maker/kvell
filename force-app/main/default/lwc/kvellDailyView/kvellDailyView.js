@@ -1,29 +1,49 @@
 import { LightningElement, api } from 'lwc';
+import { toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { PX_PER_MINUTE, NO_NAME, COLUMN_PX, GUTTER_PX, timeRange, hourMarks, coverageColumn, shownColumns } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, clock } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
+const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
+const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
+const DETAILS_MAX_PX = 560; // the tallest the details get (kvellCoverPanel's own limit), for placing them
+const GAP_PX = 8;
 
 /**
  * The daily view (D42): one day, every room, showing what a decision needs and letting the admin
  * make it (D61). Time runs down the left, rooms across the top (D31), with faint lines at each hour
  * and half hour like a spreadsheet (D56). Each room is one column of its coverage, no teachers
- * (D67), in the shared marks (D62); counts and names are on hover and for screen readers. It only
- * shows what the coverage rules worked out (`plan` from planDay) and never suggests anyone (D23).
+ * (D67), in the shared marks: quiet until it matters (D80), in the calendar's white (D81). Counts are
+ * in every stretch (D70); the rest is on hover and for screen readers. Under each room's name a thin
+ * strip shows its whole day, and on today a line marks now. It only shows what the coverage rules
+ * worked out (`plan` from planDay) and never suggests anyone (D23).
+ *
+ * Choosing a stretch that opens something widens its room's column in place (D79, D80): the chosen
+ * stretch is shaded with a full outline (D73) and stays in view, and its details sit beside it, in
+ * the slot named "expand" (the frame puts Assign cover there). The time scale never changes.
+ * Choosing the stretch again, or Escape, asks for it to collapse. Columns share the grid's width as
+ * whole columns, sideways scrolling snaps to them, and a shade at the right edge says more rooms lie
+ * that way.
+ *
  * For a screen reader each room is a list named by the room and what it needs, without the stretches
  * before opening and after closing, and a first button goes to the rooms under. With more rooms than
  * fit, a note says which are in view ("Rooms 1–10 of 30") as the grid scrolls sideways.
  *
- * Inputs: `plan`, `rooms`, `words`, `focusRoom`, and `covers` (the day's cover records, so a stretch
- * with a cover in it can be chosen to see who is covering and remove one, ACT-18).
+ * Inputs: `plan`, `rooms`, `words`, `focusRoom`, `covers` (the day's cover records, so a stretch
+ * with a cover in it can be chosen to see who is covering and remove one, ACT-18), `chosen`
+ * { roomId, start, end } (the stretch whose details are open) and `now` ("10:20", the center's clock,
+ * only when the day shown is today).
  * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen;
- * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen.
+ * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen;
+ * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid.
  * Method: `focusStretch({ roomId, start, end })`.
  */
 export default class KvellDailyView extends LightningElement {
     layout = emptyLayout();
-    input = { plan: undefined, rooms: [], words: undefined, covers: [] };
+    input = { plan: undefined, rooms: [], words: undefined, covers: [], chosen: null, now: null, width: 0, view: 0 };
     shown = null; // the rooms wholly in view, from shownColumns, or null when all fit
+    moreRight = false; // more rooms lie to the right, out of view
+    scrolledToChosen = null; // the chosen stretch last scrolled into view
     onResize = () => this.measure();
 
     @api
@@ -67,6 +87,24 @@ export default class KvellDailyView extends LightningElement {
         this.change('focusRoom', value);
     }
 
+    /** The stretch whose details are open in place: its room's column widens beside it. */
+    @api
+    get chosen() {
+        return this.input.chosen;
+    }
+    set chosen(value) {
+        this.change('chosen', value ?? null);
+    }
+
+    /** The center's clock now ("10:20"), given only when the day shown is today: the now line. */
+    @api
+    get now() {
+        return this.input.now;
+    }
+    set now(value) {
+        this.change('now', value ?? null);
+    }
+
     change(key, value) {
         this.input = { ...this.input, [key]: value };
         this.layout = layOut(this.input);
@@ -82,6 +120,7 @@ export default class KvellDailyView extends LightningElement {
 
     renderedCallback() {
         this.scrollToRoom();
+        this.scrollToChosen();
         this.measure();
     }
 
@@ -94,17 +133,61 @@ export default class KvellDailyView extends LightningElement {
         scroller.scrollLeft = Math.max(0, column.offsetLeft - GUTTER_PX);
     }
 
-    /** Which rooms are wholly in view, worked out again as the grid scrolls or the window resizes. */
+    /**
+     * Once a stretch's details open, its room's column and the details beside it are brought into
+     * view sideways (the column first at the left when they don't fit as they are), and the stretch
+     * down the grid, clear of the sticky head. Done once for each stretch chosen.
+     */
+    scrollToChosen() {
+        const expand = this.layout.expand;
+        const key = expand ? `${expand.roomId}|${expand.start}` : null;
+        if (key === this.scrolledToChosen) return;
+        this.scrolledToChosen = key;
+        const scroller = this.template.querySelector('.scroller');
+        if (!expand || !scroller) return;
+        const view = scroller.clientWidth - GUTTER_PX;
+        const left = scroller.scrollLeft;
+        if (expand.left < left || expand.right > left + view) scroller.scrollLeft = expand.left;
+        // Down the grid: the stretch and its details wholly in view below the sticky head.
+        const shown = this.template.querySelector('.expand').offsetHeight;
+        const top = scroller.scrollTop;
+        const bottom = top + this.input.view;
+        if (expand.stretchTop < top || Math.max(expand.top + shown, expand.stretchTop + 24) > bottom) scroller.scrollTop = Math.max(0, Math.min(expand.stretchTop, expand.top) - GAP_PX);
+    }
+
+    /**
+     * The grid's width (columns share it as whole columns), which rooms are wholly in view, and
+     * whether more lie to the right, worked out again as the grid scrolls or the window resizes.
+     */
     measure() {
         const scroller = this.template.querySelector('.scroller');
-        const next = scroller ? shownColumns({ scrollLeft: scroller.scrollLeft, width: scroller.clientWidth, count: this.layout.columns.length }) : null;
+        const width = scroller ? scroller.clientWidth : 0;
+        if (width !== this.input.width) {
+            this.change('width', width);
+            return;
+        }
+        // The height of the grid below its sticky head, so open details fit within it.
+        const view = scroller ? Math.max(0, scroller.clientHeight - this.template.querySelector('.head').offsetHeight) : 0;
+        if (view !== this.input.view) {
+            this.change('view', view);
+            return;
+        }
+        const { widths } = this.layout;
+        const next = scroller ? shownColumns({ scrollLeft: scroller.scrollLeft, width, count: widths.length, widths }) : null;
         if (JSON.stringify(next) !== JSON.stringify(this.shown)) this.shown = next;
+        const more = Boolean(scroller) && scroller.scrollLeft + width < scroller.scrollWidth - 1;
+        if (more !== this.moreRight) this.moreRight = more;
     }
 
     /** "Rooms 1–10 of 30", while some rooms are out of view. */
     get shownText() {
         const s = this.shown;
         return s ? `${Word('rooms', this.words)} ${s.first}–${s.last} of ${s.count}` : '';
+    }
+
+    /** The grid's card, with the shade at its right edge while more rooms lie that way. */
+    get frameClass() {
+        return `frame kv-scroll-cue${this.moreRight ? ' kv-scroll-cue_right' : ''}`;
     }
 
     /** The first button goes to the first stretch that opens Assign cover, in the rooms' order. */
@@ -136,9 +219,19 @@ export default class KvellDailyView extends LightningElement {
         return `${Word('closedDay', this.words)}.`;
     }
 
+    /** A stretch chosen: its details open in place, or, chosen again, they collapse. */
     handleStretch(event) {
-        const { roomId, start, end, assign } = event.currentTarget.dataset;
+        const { roomId, start, end, assign, expanded } = event.currentTarget.dataset;
+        if (expanded === 'true') {
+            this.dispatchEvent(new CustomEvent('collapse'));
+            return;
+        }
         this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
+    }
+
+    /** Escape on the grid collapses the open details (the details handle their own Escape). */
+    handleKeydown(event) {
+        if (event.key === 'Escape' && this.layout.expand) this.dispatchEvent(new CustomEvent('collapse'));
     }
 
     /**
@@ -154,31 +247,94 @@ export default class KvellDailyView extends LightningElement {
 }
 
 function emptyLayout() {
-    return { columns: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '' };
+    return { columns: [], lead: [], rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null };
 }
 
+const px = (n) => `${n}px`;
+
 /** Everything the template draws, from the inputs. */
-function layOut({ plan, rooms, words, covers }) {
+function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     if (!plan) return emptyLayout();
     const range = timeRange(plan);
+    const height = (range.end - range.start) * PX_PER_MINUTE;
     const byId = new Map((rooms ?? []).map((r) => [r.id, r]));
-    const columns = plan.rooms
+    const sorted = plan.rooms
         .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
         .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
-        .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name))
-        .map(({ planned, room, name }) => ({ id: room.id, name, ...coverageColumn({ planned, room, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) }) }))
-        .map((column) => ({ ...column, listLabel: `${column.name}, ${column.needs}` }));
+        .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name));
+
+    // Whole columns that fill the width; the chosen room's column widens by whole columns too.
+    const columnPx = fillColumns(width, sorted.length);
+    const room = width - GUTTER_PX;
+    const wantPx = room > 0 && room < columnPx + EXPAND_PX + GAP_PX ? Math.max(EXPAND_NARROW_PX, room - columnPx - GAP_PX) : EXPAND_PX;
+    const extraPx = Math.ceil(wantPx / columnPx) * columnPx;
+    const isChosen = (id, seg) => Boolean(chosen) && chosen.roomId === id && seg.button && seg.start >= chosen.start && seg.end <= chosen.end;
+
+    let at = 0;
+    let expand = null;
+    const columns = sorted.map(({ planned, room: record, name }) => {
+        const column = coverageColumn({ planned, room: record, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) });
+        const segments = column.segments.map((seg) => {
+            const on = isChosen(record.id, seg);
+            return { ...seg, className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
+        });
+        // The chosen room widens even when no stretch matches the time chosen exactly, so its details always show.
+        const wide = Boolean(chosen) && chosen.roomId === record.id;
+        const widthPx = columnPx + (wide ? extraPx : 0);
+        if (wide) {
+            const start = segments.find((s) => s.expanded === 'true')?.start ?? chosen.start;
+            const stretchTop = Math.max(0, (toMinutes(start) - range.start) * PX_PER_MINUTE);
+            // At most as tall as the grid shows at once, and placed so it fits above the day's end.
+            const tallest = view > 0 ? Math.min(DETAILS_MAX_PX, view - 2 * GAP_PX) : DETAILS_MAX_PX;
+            const top = Math.max(GAP_PX, Math.min(stretchTop, height - tallest - GAP_PX));
+            expand = {
+                roomId: record.id,
+                start,
+                left: at,
+                right: at + widthPx,
+                stretchTop,
+                top,
+                style: `left:${px(GUTTER_PX + at + columnPx + GAP_PX)};width:${px(extraPx - 2 * GAP_PX)};top:${px(top)};max-height:${px(Math.max(160, Math.min(tallest, height - top - GAP_PX)))}`
+            };
+        }
+        at += widthPx;
+        const strip = `${name}, whole day: ${column.strip.words}`;
+        return {
+            id: record.id,
+            name,
+            needs: column.needs,
+            segments,
+            strip: column.strip.parts,
+            stripLabel: strip,
+            listLabel: `${name}, ${column.needs}`,
+            widthPx,
+            headClass: wide ? 'room-head room-head_wide' : 'room-head',
+            columnClass: wide ? 'column column_wide' : 'column',
+            columnStyle: `--kv-col:${px(columnPx)}`
+        };
+    });
+    const widths = columns.map((c) => c.widthPx);
+    // Drawn in two runs around the open details, so they come straight after their room by keyboard.
+    const split = expand ? columns.findIndex((c) => c.id === expand.roomId) + 1 : columns.length;
     // Fixed widths keep the header's columns exactly over the body's.
-    const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${columns.length}, ${COLUMN_PX}px)`;
+    const gridStyle = `grid-template-columns:${GUTTER_PX}px ${widths.map(px).join(' ')}`;
     const marks = hourMarks(range);
+    const nowAt = now ? (toMinutes(now) - range.start) * PX_PER_MINUTE : null;
+    const nowLine = nowAt !== null && nowAt >= 0 && nowAt <= height ? { style: `top:${px(nowAt)}`, label: clock(now).replace(/ [AP]M$/, '') } : null;
     const under = columns.filter((c) => c.segments.some((s) => s.actionable)).length;
     const roomsWord = word(under === 1 ? 'room' : 'rooms', words);
     return {
         columns,
+        lead: columns.slice(0, split),
+        rest: columns.slice(split),
+        widths,
         under: under ? `Go to the ${under} ${roomsWord} ${word('under', words)}` : '',
-        hourLabels: marks.labels,
+        // An hour label the now pill would sit on is left out, so the two never overlap.
+        hourLabels: marks.labels.map((h) => ({ ...h, className: nowLine && Math.abs(parseFloat(h.style.slice(4)) + 9 - nowAt) < 14 ? 'hour kv-label hour_hidden' : 'hour kv-label' })),
         hourLines: marks.lines,
         gridStyle,
-        bodyStyle: `${gridStyle};height:${(range.end - range.start) * PX_PER_MINUTE}px`
+        bodyStyle: `${gridStyle};height:${height}px`,
+        expand,
+        nowLine
     };
 }

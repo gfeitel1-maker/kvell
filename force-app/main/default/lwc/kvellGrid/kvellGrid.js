@@ -5,8 +5,9 @@ import { word, Word } from 'c/kvellWords';
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
  * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
  * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
- * when closed. Each stretch shows its count ("2 of 2") where it fits (D70), with the rest on hover
- * and for screen readers; an under or no-lead stretch opens Assign cover, and a stretch with a cover
+ * when closed. Each stretch shows its count ("2 of 2", D70), set tight on a short stretch and shown
+ * when pointed at or focused on one too short to hold it, with the rest on hover and for screen
+ * readers, where the count is said plainly ("1 teacher, needs 2, 1 under"); an under or no-lead stretch opens Assign cover, and a stretch with a cover
  * in it opens who is covering there, to remove one (ACT-18). Stretches before opening and after
  * closing are drawn but left out of what a screen reader says (hidden).
  *
@@ -20,7 +21,8 @@ export const COLUMN_PX = 104; // a room's column: wide enough for its name on tw
 export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
-const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its count to hover
+const SHORT_PX = 22; // a stretch shorter than this sets its count tight
+const TINY_PX = 13; // a stretch shorter than this shows its count only when pointed at or focused
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -79,7 +81,8 @@ export function needsAttention(planned) {
  * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
  * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
  * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
- * Returns { needs, segments }, ready for a template.
+ * Returns { needs, segments, strip }, ready for a template: strip is the room's whole day in a thin
+ * line (D80), from dayStrip.
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     const w = (k) => word(k, words);
@@ -106,8 +109,12 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             // Not open yet, closed: drawn, but left out of what a screen reader goes through.
             hidden: kinds.includes('closed'),
             assign: String(actionable),
-            label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? count : '',
-            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable || hasCovers ? ' kv-target kv-focus' : ''}`,
+            label: count,
+            under: kinds.includes('under'),
+            closed: kinds.includes('closed'),
+            from,
+            to,
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
             ariaLabel
@@ -115,7 +122,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     };
     if (!planned.hours) {
         add(range.start, range.end, ['closed'], 'closed today', false);
-        return { needs: needsText(planned, words, room), segments };
+        return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
@@ -150,7 +157,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             kinds.push('unknown');
             parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
         } else {
-            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} of ${n} ${w(n === 1 ? 'teacher' : 'teachers')}`);
+            // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
+            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
             if (h < n) {
                 kinds.push('under');
                 parts.push(`${n - h} ${w('under')}`);
@@ -166,7 +174,39 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
-    return { needs: needsText(planned, words, room), segments };
+    return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
+}
+
+/** " seg_short" or " seg_tiny" for a stretch too short for its count at the usual spacing. */
+function sizeClass(px) {
+    if (px < TINY_PX) return ' seg_tiny';
+    return px < SHORT_PX ? ' seg_short' : '';
+}
+
+/**
+ * A room's whole day as a thin strip (D80): its stretches under (joined where they meet) and its
+ * closed hours, placed by percent of the drawn span, with the day in words for hover and screen
+ * readers ("Under 9:00 AM to 11:00 AM and 1:00 PM to 1:30 PM."). Returns { parts, words }.
+ */
+export function dayStrip(segments, range, words) {
+    const span = range.end - range.start;
+    const runs = [];
+    for (const s of segments) {
+        const kind = s.under ? 'under' : s.closed ? 'closed' : '';
+        const last = runs.at(-1);
+        if (!kind) continue;
+        if (last && last.kind === kind && last.to === s.from) last.to = s.to;
+        else runs.push({ kind, from: s.from, to: s.to });
+    }
+    const pct = (m) => `${Math.round(((m - range.start) / span) * 1000) / 10}%`;
+    const parts = runs.map((r) => ({ key: `${r.kind}-${r.from}`, className: `kv-strip-${r.kind}`, style: `left:${pct(r.from)};width:${pct(r.to - r.from + range.start)}` }));
+    const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toClock(r.from), toClock(r.to)));
+    let said;
+    if (runs.length === 1 && runs[0].kind === 'closed' && runs[0].from === range.start && runs[0].to === range.end) said = 'Closed today.';
+    else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.`;
+    else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = 'Need unknown.';
+    else said = 'Covered all day.';
+    return { parts, words: said };
 }
 
 /**
@@ -191,13 +231,59 @@ export function needsText(planned, words, room) {
 /**
  * Which rooms of a sideways-scrolling grid are wholly in view: { first, last, count } (1-based), or
  * null when everything fits or the width isn't known yet. scrollLeft and width are the scroller's;
- * the time gutter (64px) stays put on the left.
+ * the time gutter (64px) stays put on the left. widths: each column's width when they differ (a
+ * room widened in place, columns stretched to fill); otherwise each is COLUMN_PX.
  */
-export function shownColumns({ scrollLeft, width, count }) {
+export function shownColumns({ scrollLeft, width, count, widths }) {
     if (!width || !count) return null;
-    const first = Math.min(count, Math.ceil(scrollLeft / COLUMN_PX) + 1);
-    const last = Math.max(first, Math.min(count, Math.floor((scrollLeft + width - GUTTER_PX) / COLUMN_PX)));
+    const sizes = widths ?? Array(count).fill(COLUMN_PX);
+    const view = { from: scrollLeft - 1, to: scrollLeft + width - GUTTER_PX + 1 };
+    let at = 0;
+    let first = 0;
+    let last = 0;
+    sizes.forEach((size, i) => {
+        if (!first && at >= view.from) first = i + 1;
+        if (at + size <= view.to) last = i + 1;
+        at += size;
+    });
+    first = first || count;
+    last = Math.max(first, last);
     return first === 1 && last === count ? null : { first, last, count };
+}
+
+/**
+ * Column widths that fill the grid's width with whole columns, so none is ever cut at either edge
+ * (U14): as many columns of at least COLUMN_PX as fit, sharing what is left over. width is the
+ * scroller's; returns COLUMN_PX when the width isn't known yet.
+ */
+export function fillColumns(width, count) {
+    const room = width - GUTTER_PX;
+    if (!(room > COLUMN_PX) || !count) return COLUMN_PX;
+    const fit = Math.max(1, Math.min(count, Math.floor(room / COLUMN_PX)));
+    return Math.floor((room / fit) * 100) / 100;
+}
+
+/** The clock at the center now, "13:05", in its time zone (the browser's when it isn't usable). */
+export function clockIn(timeZone, nowMs) {
+    let parts;
+    try {
+        parts = new Intl.DateTimeFormat('en-GB', { timeZone: timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
+    } catch {
+        parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
+    }
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part('hour')}:${part('minute')}`;
+}
+
+/**
+ * The days a week view shows: the center's open weekdays (1 Monday to 7 Sunday), in order, or every
+ * day when none are set usable; Monday to Friday when the center says nothing. One room's week and
+ * one teacher's week both show these, so they show the same days (U13).
+ */
+export function openWeekdays(center) {
+    const whole = (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+    const open = [...new Set((center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(whole).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort((a, b) => a - b);
+    return open.length ? open : [1, 2, 3, 4, 5, 6, 7];
 }
 
 // ---------- problem bands ----------

@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, clockIn } from 'c/kvellGrid';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
@@ -50,6 +50,19 @@ export default class KvellApp extends LightningElement {
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     pendingCovers = new Map(); // covers sent (added or removed) and not yet answered, by token: { removing?, teacher, room, date, start, end }
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
+    minute = 0; // the time now (ms), moved on every 30 seconds, for the grid's now line
+    clockTimer = null;
+
+    connectedCallback() {
+        this.minute = Date.now();
+        this.clockTimer = setInterval(() => {
+            this.minute = Date.now();
+        }, 30000);
+    }
+
+    disconnectedCallback() {
+        clearInterval(this.clockTimer);
+    }
     _saved;
 
     /**
@@ -231,9 +244,19 @@ export default class KvellApp extends LightningElement {
         return longDate(date, true);
     }
 
-    /** Today is already shown: Today can't be used, but keeps focus (aria-disabled, not disabled). */
-    get todayDisabled() {
+    /** Today is already shown: Today is shown chosen (pressed, shaded with a full outline, D73), never faded. */
+    get todayShown() {
         return String(this.state.date === this.state.today);
+    }
+
+    get todayClass() {
+        return `kv-button kv-button_secondary kv-button_small kv-focus${this.state.date === this.state.today ? ' kv-selected' : ''}`;
+    }
+
+    /** The center's clock now, for the grid's now line, only while the day shown is today. */
+    get nowClock() {
+        const { date, today, data } = this.state;
+        return this.minute && date && date === today ? clockIn(data?.center?.timeZone, this.minute) : null;
     }
 
     get isLoading() {

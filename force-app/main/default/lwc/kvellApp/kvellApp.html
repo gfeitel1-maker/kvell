@@ -7,9 +7,9 @@
                 <span lwc:if={dateLabel} class="date">{dateLabel}</span>
                 <template lwc:if={isDay}>
                     <span class="day-nav" role="group" aria-label="Choose a day">
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}><span aria-hidden="true">‹ </span>Previous day</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="today" aria-disabled={todayDisabled} onclick={backToToday}>Today</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day<span aria-hidden="true"> ›</span></button>
+                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
+                        <button class={todayClass} data-nav="today" aria-pressed={todayShown} onclick={backToToday}>Today</button>
+                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
                     </span>
                 </template>
             </header>
@@ -19,9 +19,23 @@
                 <p lwc:if={isDay} class="kv-status kv-label day-status" role="status">{coverStatus}</p>
                 <div lwc:if={isDay} class="body">
                     <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
-                    <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} covers={dayCovers} onassigncover={openCover} onshowcovers={showCovers}></c-kvell-daily-view>
-                    <template lwc:if={hasPanel}>
+                    <c-kvell-daily-view
+                        lwc:else
+                        class="day"
+                        plan={plan}
+                        rooms={rooms}
+                        words={words}
+                        focus-room={focusRoom}
+                        covers={dayCovers}
+                        chosen={request}
+                        now={nowClock}
+                        onassigncover={openCover}
+                        onshowcovers={showCovers}
+                        oncollapse={closeCover}
+                    >
                         <c-kvell-cover-panel
+                            lwc:if={hasPanel}
+                            slot="expand"
                             class="cover"
                             request={request}
                             options={options}
@@ -32,7 +46,7 @@
                             onremove={removeCover}
                             onclose={closeCover}
                         ></c-kvell-cover-panel>
-                    </template>
+                    </c-kvell-daily-view>
                 </div>
                 <c-kvell-calendar lwc:if={isCalendar} data={data} today={today} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                 <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={roomId} age-group-id={ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>

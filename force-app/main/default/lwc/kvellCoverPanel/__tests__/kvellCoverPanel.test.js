@@ -104,10 +104,12 @@ describe('assign cover panel', () => {
 });
 
 describe('SHOW-1 assign cover in the one visual system', () => {
-    test('a working surface that settles in, the shared title, focus rings, and one small secondary Choose per teacher (D45)', () => {
+    test('SHOW-32 a working surface opened in place (the grid widens to it), named, with Collapse, focus rings, and one small secondary Choose per teacher (D45)', () => {
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
-        expect(el.shadowRoot.querySelector('section').className).toBe('panel kv-card kv-surface kv-enter');
-        expect(el.shadowRoot.querySelector('[data-close]').className).toBe('kv-button kv-button_secondary kv-focus');
+        const section = el.shadowRoot.querySelector('section');
+        expect([section.className, section.getAttribute('role'), section.getAttribute('aria-label')]).toEqual(['panel kv-card kv-surface', 'region', 'Assign cover: Pre-K, 9:00 AM to 10:00 AM']);
+        const close = el.shadowRoot.querySelector('[data-close]');
+        expect([close.className, close.textContent]).toEqual(['kv-button kv-button_secondary kv-focus', 'Collapse']);
         const choose = [...el.shadowRoot.querySelectorAll('.option button')];
         expect([...new Set(choose.map((b) => b.className))]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');

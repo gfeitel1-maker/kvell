@@ -21,7 +21,8 @@
 .week-nav {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--kv-space-1);
+    align-items: center;
+    gap: var(--kv-space-3);
 }
 
 .message {
