@@ -61,39 +61,7 @@
     font-size: var(--kv-text-md);
 }
 
-/* A row: its mark, what it is, and a tag. Chosen: shaded with a full outline (D73). */
-.row {
-    display: flex;
-    align-items: center;
-    gap: var(--kv-space-3);
-    width: 100%;
-    padding: var(--kv-space-3) var(--kv-space-4);
-    background: none;
-    border: 0;
-    border-top: 1px solid var(--kv-line-faint);
-    font: inherit;
-    text-align: left;
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
-}
-
-.row:hover {
-    background-color: var(--kv-grey);
-}
-
-.row.kv-selected {
-    background-color: var(--kv-blue-tint);
-}
-
-.row_still {
-    cursor: default;
-}
-
-.row_still:hover {
-    background: none;
-}
-
+/* A row's mark; the row, what it is and its tag are the shared kv-row, kv-row-what and kv-tag. */
 .mark {
     flex: none;
     box-sizing: border-box;
@@ -105,30 +73,6 @@
 
 .mark.kv-mark-nolead {
     border: 2px dashed var(--kv-blue);
-}
-
-.what {
-    flex: 1;
-    min-width: 0;
-}
-
-.what b {
-    display: block;
-}
-
-.what span {
-    display: block;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
-
-.tag {
-    flex: none;
-    padding: 2px var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: 999px;
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
 }
 
 .detail {
@@ -145,7 +89,6 @@
     gap: 2px;
     margin-bottom: var(--kv-space-2);
 }
-
 
 /* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */
 @media screen {

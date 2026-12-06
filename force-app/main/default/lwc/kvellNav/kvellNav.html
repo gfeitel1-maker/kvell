@@ -1,5 +1,5 @@
 <template>
-    <nav class="nav kv-card" aria-label="Screens">
+    <nav class="nav kv-card kv-surface" aria-label="Screens">
         <template for:each={rows} for:item="item">
             <template lwc:if={item.separator}>
                 <span key={item.key} class="sep" role="separator"></span>
@@ -7,7 +7,9 @@
             <template lwc:else>
                 <button key={item.key} class={item.className} aria-current={item.ariaCurrent} data-screen={item.key} onclick={choose}>
                     <span class="nav-label">{item.label}</span>
-                    <span lwc:if={item.badge} class="badge">{item.badge}</span>
+                    <template lwc:if={item.badge}>
+                        <span class="badge" aria-hidden="true">{item.badge}</span><span class="sr">{item.badgeWords}</span>
+                    </template>
                     <span lwc:elseif={item.hint} class="kv-label">{item.hint}</span>
                 </button>
             </template>

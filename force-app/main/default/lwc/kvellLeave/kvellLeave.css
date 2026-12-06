@@ -288,15 +288,6 @@
     display: none;
 }
 
-.kv-button[disabled] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
-    cursor: default;
-    transform: none;
-    box-shadow: none;
-}
-
 .small {
     padding: 4px 10px;
     font-size: var(--kv-text-sm);
@@ -316,14 +307,4 @@
 
 .end > * + * {
     margin-left: var(--kv-space-2);
-}
-
-/* Words for screen readers only. */
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
 }

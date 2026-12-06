@@ -26,5 +26,5 @@ Part of [Kvell's protocol](README.md). Teachers, their roles and qualifications 
 | TEACH-20 | One teacher's week MUST offer "Make inactive" for an active teacher, MUST ask before acting, and then MUST send only that teacher's active set to false, never a deletion (ACCESS-3). | in force |
 | TEACH-21 | One teacher's week MUST offer "Assign as cover" (spec 5.3). | planned |
 | TEACH-22 | One teacher's week MUST show that teacher's messages (spec 5.3, R18). | planned |
-| TEACH-23 | Leave MUST open with the teacher sent by "Record an absence" already chosen in Record absence: the frame MUST pass that teacherId to Leave, which takes it as LEAVE-23 says. | in force |
+| TEACH-23 | Leave MUST open on its absence records with the teacher sent by "Record an absence" already chosen in Record absence, when they are an active teacher; Leave opened from the list of screens MUST have no teacher chosen. | in force |
 | TEACH-24 | Every term on the Teachers screen and one teacher's week MUST come from the center's words (D3, D48), never with an "a" or "an" guessed from the word's spelling (as ROOMS-12). | in force |

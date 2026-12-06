@@ -1,9 +1,9 @@
 <template>
     <div class="home kv-enter" lwc:if={hasData}>
         <section class="middle" aria-label="Needs attention">
-            <p lwc:if={view.todayNote} class="kv-card note" role="status">{view.todayNote}</p>
+            <p lwc:if={view.todayNote} class="kv-card kv-surface note" role="status">{view.todayNote}</p>
             <template for:each={view.groups} for:item="group">
-                <div key={group.key} class="kv-card group" data-group={group.key}>
+                <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
                     <div class="group-head">
                         <h2 class="kv-title">{group.title}</h2>
                         <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
@@ -12,36 +12,35 @@
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
                                 <span class={row.markClass} aria-hidden="true"></span>
-                                <span class="what"><b>{row.title}</b><span>{row.detail}</span></span>
-                                <span class="tag">{row.tag}</span>
+                                <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
+                                <span class="kv-tag">{row.tag}</span>
                             </button>
                         </template>
                     </template>
                     <p lwc:else class="empty kv-label">{group.empty}</p>
                 </div>
             </template>
-            <div lwc:if={view.hasUpdates} class="kv-card group" data-group="updates">
+            <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">
                 <div class="group-head"><h2 class="kv-title">Updates</h2></div>
                 <template for:each={view.updates} for:item="update">
-                    <div key={update.key} class="row row_still">
+                    <div key={update.key} class="kv-row kv-row_still">
                         <span class="mark kv-mark-away" aria-hidden="true"></span>
-                        <span class="what"><b>{update.title}</b><span>{update.detail}</span></span>
+                        <span class="kv-row-what"><b>{update.title}</b><span>{update.detail}</span></span>
                     </div>
                 </template>
             </div>
         </section>
 
         <aside class="right" aria-label="Actions">
-            <div lwc:if={view.chosen} class="kv-card panel" data-panel="chosen">
-                <div class="group-head"><h2 class="kv-title">{view.chosen.title}</h2><span class="tag">{view.chosen.tag}</span></div>
+            <div lwc:if={view.chosen} class="kv-card kv-surface panel" data-panel="chosen">
+                <div class="group-head"><h2 class="kv-title">{view.chosen.title}</h2><span class="kv-tag">{view.chosen.tag}</span></div>
                 <p class="kv-label detail">{view.chosen.detail}</p>
-                <p lwc:if={view.chosen.unbuilt} class="kv-label">{view.chosen.unbuilt}</p>
                 <template for:each={view.chosen.actions} for:item="action">
-                    <button key={action.key} class={action.className} disabled={action.disabled} title={action.title} data-action={action.key}
-                        data-room-id={action.roomId} data-start={action.start} data-end={action.end} onclick={openDay}>{action.label}</button>
+                    <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
+                        data-room-id={action.roomId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                 </template>
             </div>
-            <div class="kv-card panel" data-panel="plan">
+            <div class="kv-card kv-surface panel" data-panel="plan">
                 <div class="group-head"><h2 class="kv-title">Today's plan</h2></div>
                 <template for:each={view.plan} for:item="action">
                     <div key={action.key} class="plan-action">
@@ -50,7 +49,7 @@
                     </div>
                 </template>
                 <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
-                <textarea lwc:if={fallback} class="fallback" readonly aria-label="Day summary">{fallback}</textarea>
+                <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="Day summary">{fallback}</textarea>
             </div>
         </aside>
         <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today}></c-kvell-print-plan>

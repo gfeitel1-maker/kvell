@@ -23,15 +23,6 @@
     gap: var(--kv-space-1);
 }
 
-.kv-button[disabled] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
-    cursor: default;
-    transform: none;
-    box-shadow: none;
-}
-
 .message {
     margin: 0;
     padding: var(--kv-space-5);

@@ -1,23 +1,23 @@
 <template>
     <div class="app">
-        <c-kvell-nav class="nav" items={navItems} onnavigate={navigate}></c-kvell-nav>
+        <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         <main class="main">
             <header class="toolbar">
-                <h1 class="title">{title}</h1>
+                <h1 class="title kv-focus" tabindex="-1">{title}</h1>
                 <span lwc:if={dateLabel} class="date">{dateLabel}</span>
                 <template lwc:if={isDay}>
                     <span class="day-nav" role="group" aria-label="Choose a day">
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}>‹ Previous day</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="today" disabled={isToday} onclick={backToToday}>Today</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day ›</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}><span aria-hidden="true">‹ </span>Previous day</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-nav="today" aria-disabled={todayDisabled} onclick={backToToday}>Today</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day<span aria-hidden="true"> ›</span></button>
                     </span>
                 </template>
             </header>
-            <p lwc:if={isWaiting} class="loading kv-card" role="status">Loading…</p>
+            <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay}></c-kvell-home>
+                <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
                 <div lwc:if={isDay} class="body">
-                    <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
+                    <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
                     <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} onassigncover={openCover}></c-kvell-daily-view>
                     <template lwc:if={hasPanel}>
                         <c-kvell-cover-panel
@@ -34,9 +34,9 @@
                 <c-kvell-calendar lwc:if={isCalendar} data={data} today={today} onopenday={openDay}></c-kvell-calendar>
                 <c-kvell-rooms lwc:if={isRooms} data={data} today={today} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
-                <c-kvell-leave lwc:if={isLeave} data={data} today={today} teacher-id={teacherId} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
+                <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
-                <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-room-week>
+                <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
         </main>

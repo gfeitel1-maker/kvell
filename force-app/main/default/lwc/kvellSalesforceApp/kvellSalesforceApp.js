@@ -83,11 +83,14 @@ export default class KvellSalesforceApp extends LightningElement {
         }
     }
 
-    /** Load around `date` unless it (and `to`, the last day that must be held with it) is held or loading. */
+    /**
+     * Load around `date` unless it (with `from` and `to`, the first and last days that must be held
+     * with it) is held or loading.
+     */
     handleNeedData(event) {
-        const { date, to = date } = event.detail;
+        const { date, from = date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
-        if (!held || date < held.from || to > held.to) this.load(date);
+        if (!held || from < held.from || to > held.to) this.load(date);
     }
 
     /**

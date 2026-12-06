@@ -1,4 +1,4 @@
-import { word, Word, parseWords, DEFAULT_WORDS } from 'c/kvellWords';
+import { word, Word, aWord, parseWords, DEFAULT_WORDS } from 'c/kvellWords';
 
 describe('SHOW-2 words (D3, D48)', () => {
     test('defaults are the agreed words', () => {
@@ -13,6 +13,12 @@ describe('SHOW-2 words (D3, D48)', () => {
         expect(word('room', { room: 7 })).toBe('room');
         expect(word('unknownTerm')).toBe('unknownTerm');
         expect(Word('room', { room: 'classroom' })).toBe('Classroom');
+    });
+
+    test('a term with "a" or "an" before it reads right after the center renames it', () => {
+        expect(aWord('room')).toBe('a room');
+        expect(aWord('room', { room: 'area' })).toBe('an area');
+        expect(aWord('teacher', { teacher: 'Educator' })).toBe('an Educator');
     });
 
     test('the center\'s saved words are read safely', () => {

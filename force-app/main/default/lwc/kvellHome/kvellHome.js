@@ -9,8 +9,9 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
  * round-up itself is worked out in kvellRoundUp.
  *
  * Inputs: `data` (the rules input with its `range`), `today`.
- * Event: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
- * Assign cover for that stretch.
+ * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
+ * Assign cover for that stretch. `navigate` { screen, requestId? }: a leave request opens on the
+ * leave screen, a setup need on the screen where it is fixed (Rooms or Teachers).
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
@@ -54,9 +55,18 @@ export default class KvellHome extends LightningElement {
         this.change({ chosen: event.currentTarget.dataset.id });
     }
 
-    /** An action on the chosen item: open the day (with Assign cover for a stretch). */
-    openDay(event) {
-        const { roomId, start, end } = event.currentTarget.dataset;
+    /**
+     * An action on the chosen item: go to the screen where it is dealt with (a request on the leave
+     * screen, a setup need on Rooms or Teachers), or open the day (with Assign cover for a stretch).
+     */
+    act(event) {
+        const { screen, requestId, roomId, start, end } = event.currentTarget.dataset;
+        if (screen) {
+            const detail = { screen };
+            if (requestId) detail.requestId = requestId;
+            this.dispatchEvent(new CustomEvent('navigate', { detail }));
+            return;
+        }
         const detail = { date: this.input.today };
         if (roomId) detail.roomId = roomId;
         if (start) Object.assign(detail, { start, end });

@@ -12,7 +12,7 @@ function render(data, today = MONDAY) {
 
 const group = (el, key) => el.shadowRoot.querySelector(`[data-group="${key}"]`);
 const panel = (el, key) => el.shadowRoot.querySelector(`[data-panel="${key}"]`);
-const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.row')];
+const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.kv-row')];
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const flush = () => Promise.resolve();
 const opened = (el) => {
@@ -31,19 +31,61 @@ describe('home', () => {
         const data = leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
         const el = render(data);
-        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent, r.querySelector('.tag').textContent])).toEqual([
+        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.kv-tag').textContent])).toEqual([
             ['Toddlers', '1 under, 9:00 AM to 11:00 AM', 'Under'],
             ['No lead at times', '1 room: Pre-K', 'No lead']
         ]);
         expect(rowsOf(el, 'coverage')[0].querySelector('.mark').className).toBe('mark kv-mark-under');
         expect(group(el, 'coverage').querySelector('.kv-label [aria-hidden]').textContent).toBe('2');
         expect(group(el, 'coverage').querySelector('.sr').textContent).toBe('2 to look at');
+        // The spoken count is hidden on screen by the one shared rule, which the home's styles import.
+        const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
+        expect(css('kvellStyles/kvellStyles.css')).toMatch(/\n\.sr \{[^}]*clip: rect\(0 0 0 0\);/);
+        expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
+        expect(css('kvellHome/kvellHome.css')).not.toMatch(/\.sr\b/);
+    });
+
+    test('SHOW-17 leave requests still to process are listed by who, days and kind, never the message; each opens on the leave screen', async () => {
+        const data = smallCenter({
+            requests: [
+                { id: 'q1', teacherId: 't-ben', status: 'new', kind: 'sick', startDate: TUESDAY, text: 'PRIVATE-MESSAGE' },
+                { id: 'q2', from: ' pat@example.org ', status: '', kind: 'odd', startDate: '2026-12-09', endDate: '2026-12-11' },
+                { id: 'q3', status: 'accepted', teacherId: 't-ana', startDate: TUESDAY },
+                { id: 'q4', status: 'setAside', teacherId: 't-ana', startDate: TUESDAY },
+                { id: 'q5', status: 'mystery', endDate: '2026-12-20' },
+                { id: 'q6', kind: 'vacation' },
+                { id: 'q7', startDate: 'soon', endDate: 'soon' }
+            ]
+        });
+        const el = render(data);
+        expect(rowsOf(el, 'requests').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.kv-tag').textContent])).toEqual([
+            ['No teacher matched', 'First day not given, until Sun, Dec 20', 'Other'],
+            ['No teacher matched', 'No dates yet', 'Vacation'],
+            ['Ben Sample', 'Tue, Dec 8', 'Sick'],
+            ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11', 'Other'],
+            ['No teacher matched', 'soon', 'Other']
+        ]);
+        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('.sr').textContent]).toEqual(['5', '5 to look at']);
+        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');
+        rowsOf(el, 'requests')[2].click();
+        await flush();
+        const open = panel(el, 'chosen').querySelector('[data-action="request"]');
+        expect([open.textContent, open.className]).toEqual(['Open in Leave requests', 'kv-button kv-focus wide']);
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        open.click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', requestId: 'q1' });
+    });
+
+    test('SHOW-17 with only accepted or set-aside requests, the group says there are none new', () => {
+        const el = render(smallCenter({ requests: [{ id: 'q3', status: 'accepted' }, { id: 'q4', status: 'setAside' }] }));
+        expect([rowsOf(el, 'requests'), group(el, 'requests').querySelector('.empty').textContent, group(el, 'requests').querySelector('[aria-hidden]').textContent]).toEqual([[], 'No new requests.', '0']);
     });
 
     test('SHOW-17 a room under at one time and with no lead at another shows both', () => {
         const data = leadCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '13:00', '13:30')] });
         const el = render(data);
-        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent])).toEqual([
+        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
             ['Toddlers', '1 under, 9:00 AM to 10:00 AM'],
             ['No lead at times', '1 room: Toddlers']
         ]);
@@ -52,7 +94,7 @@ describe('home', () => {
     test('SHOW-17 the chosen item is shaded with a full outline, and its actions show on the right (D72, D73)', async () => {
         const el = render(leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')] }));
         const rows = rowsOf(el, 'coverage');
-        expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['row kv-focus kv-selected', 'true']);
+        expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 under, 9:00 AM to 10:00 AM');
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="assign"]').click();
@@ -62,34 +104,43 @@ describe('home', () => {
         rows[1].click();
         await flush();
         const again = rowsOf(el, 'coverage');
-        expect([again[0].className, again[1].className]).toEqual(['row kv-focus', 'row kv-focus kv-selected']);
+        expect([again[0].className, again[1].className]).toEqual(['kv-row kv-focus', 'kv-row kv-focus kv-selected']);
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('2 under, no lead, 10:00 AM to 10:30 AM');
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
     });
 
-    test('SHOW-17 setup needs: an unknown need, a room with no lead on its usual schedule, an unusable ratio', () => {
+    test('SHOW-17 setup needs: an unknown need, a room with no lead on its usual schedule, an unusable ratio; each opens the screen where it is fixed', async () => {
         const data = leadCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         data.ageGroups = [...data.ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }];
         const el = render(data);
-        expect(rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent])).toEqual([
+        expect(rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
             ['Pre-K', "Its need can't be worked out: the child count needs fixing"],
             ['Toddlers', 'No lead on its usual schedule today'],
             ['Mixed', "Its ratio isn't usable: children per teacher must be 1 or more"]
         ]);
-        rowsOf(el, 'setup')[2].click();
-        return flush().then(() => {
-            const fix = panel(el, 'chosen').querySelector('[data-action="setup"]');
-            expect([fix.disabled, fix.getAttribute('title')]).toEqual([true, 'Not built yet']);
-        });
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        const actionsOf = async (i) => {
+            rowsOf(el, 'setup')[i].click();
+            await flush();
+            return [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.dataset.screen]);
+        };
+        expect(await actionsOf(0)).toEqual([['Fix it in Rooms', false, 'rooms'], ['Open in the grid', false, undefined]]);
+        expect(await actionsOf(1)).toEqual([['Change a usual schedule in Teachers', false, 'teachers'], ['Open in the grid', false, undefined]]);
+        panel(el, 'chosen').querySelector('[data-action="teachers"]').click();
+        expect(await actionsOf(2)).toEqual([['Fix it in Rooms', false, 'rooms']]);
+        panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
+        expect(went.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'teachers' }, { screen: 'rooms' }]);
+        expect(panel(el, 'chosen').textContent).not.toMatch(/built/);
     });
 
-    test('SHOW-17 with nothing to attend to, each group says so; leave requests wait for D65', () => {
+    test('SHOW-17 with nothing to attend to, each group says so', () => {
         const el = render(smallCenter());
         expect(group(el, 'coverage').querySelector('.empty').textContent).toBe('✓ Every room is fully staffed today.');
-        expect(group(el, 'requests').querySelector('.empty').textContent).toBe('No requests yet. Forwarded emails, pasted requests and the teacher form will land here.');
+        expect(group(el, 'requests').querySelector('.empty').textContent).toBe('No new requests.');
         expect(group(el, 'setup').querySelector('.empty').textContent).toBe('Nothing missing.');
         expect(panel(el, 'chosen')).toBeNull();
     });
@@ -101,14 +152,14 @@ describe('home', () => {
         });
         data.teachers = [...data.teachers, { id: 't-gone', name: 'Gone Away', role: 'assistant', active: false }];
         const el = render(data);
-        expect(rowsOf(el, 'updates').map((r) => [r.querySelector('b').textContent, r.querySelector('.what span').textContent])).toEqual([
+        expect(rowsOf(el, 'updates').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
             ['1 teacher absent today', 'Ben Sample'],
             ['1 teacher covering today', 'Cara Float in Toddlers']
         ]);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('SHOW-22 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
+    test('SHOW-23 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
         const writeText = jest.fn().mockResolvedValue();
         Object.assign(navigator, { clipboard: { writeText } });
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE' })],
@@ -126,7 +177,11 @@ describe('home', () => {
         await flush();
         expect(panel(el, 'plan').querySelector('[role="status"]').textContent).toBe("Couldn't copy here. The summary is below; select it and copy.");
         expect(panel(el, 'plan').querySelector('textarea').value).toBe(writeText.mock.calls[0][0]);
-        expect([...panel(el, 'plan').querySelectorAll('.kv-label')][0].textContent).toBe("Not built yet. You'll review each message before it sends.");
+        expect(panel(el, 'plan').querySelector('textarea').className).toBe('kv-textarea');
+        expect([...panel(el, 'plan').querySelectorAll('.kv-label')].map((l) => l.textContent).filter((t) => /^(Not built|Covers)/.test(t))).toEqual([
+            "Not built yet. You'll review each message before it sends.",
+            'Covers and rooms under, for a message or the front desk'
+        ]);
     });
 
     test('SETUP-9 Print the daily plan draws the plan, hidden on screen, then opens the browser\'s print; it is taken down after', async () => {
@@ -177,17 +232,51 @@ describe('home', () => {
         expect(app).toMatch(/@media print \{[\s\S]*\.nav,\s*\.toolbar \{\s*display: none;/);
     });
 
-    test('SHOW-16 a closed day says so; today\'s groups give way; Loading while records load', () => {
+    test('SHOW-16 a closed day says so; today\'s coverage gives way while requests and setup needs stay; Loading while records load', () => {
         const closed = render(smallCenter(), '2026-12-12');
         expect(closed.shadowRoot.querySelector('.note').textContent).toBe('Closed day today.');
-        expect([group(closed, 'coverage'), group(closed, 'requests'), group(closed, 'setup')]).toEqual([null, null, null]);
+        expect(group(closed, 'coverage')).toBeNull();
+        expect([group(closed, 'requests').querySelector('.empty').textContent, group(closed, 'setup').querySelector('.empty').textContent]).toEqual(['No new requests.', 'Nothing missing.']);
+        expect(panel(closed, 'chosen')).toBeNull();
         expect(panel(closed, 'plan').querySelector('[data-action="copy"]').disabled).toBe(true);
         expect(panel(closed, 'plan').querySelector('[data-action="print"]').disabled).toBe(true);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(notLoaded.shadowRoot.querySelector('.note').textContent).toBe('Loading…');
+        expect(group(notLoaded, 'coverage')).toBeNull();
     });
 
-    test('names missing or blank read as (no name), rooms sort by name without an order, the center\'s words are used', () => {
+    test('SHOW-16 on a closed day an unusable ratio is still listed, so what is counted and chosen is what is shown', () => {
+        const data = smallCenter({ ageGroups: [{ id: 'tod', name: 'Toddlers', childrenPerTeacher: 0 }] });
+        const el = render(data, '2026-12-12');
+        const rows = rowsOf(el, 'setup');
+        expect(rows.map((r) => [r.querySelector('b').textContent, r.getAttribute('aria-pressed')])).toEqual([['Toddlers', 'true']]);
+        expect(panel(el, 'chosen').querySelector('h2').textContent).toBe('Toddlers');
+        // Every item counted (the Today count beside the screens) is a row on the home.
+        const shown = el.shadowRoot.querySelectorAll('[data-group] button.kv-row').length;
+        const { roundUp } = require('c/kvellRoundUp');
+        expect(roundUp({ data, today: '2026-12-12' }).needs).toBe(shown);
+    });
+
+    test('SHOW-2 the home reads in the center\'s words', () => {
+        const words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short', cover: 'sub', teachers: 'educators', teacher: 'educator', lead: 'head teacher' };
+        const short = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
+        expect(rowsOf(short, 'coverage')[0].querySelector('.kv-tag').textContent).toBe('Short');
+        expect(rowsOf(short, 'updates')[0].querySelector('b').textContent).toBe('1 educator away today');
+        expect(panel(short, 'chosen').querySelector('[data-action="assign"]').textContent).toBe('Assign sub');
+        const plan = panel(short, 'plan');
+        expect(plan.querySelector('[data-action="print"]').nextElementSibling.textContent).toMatch(/^One page per class:/);
+        expect(plan.querySelector('[data-action="copy"]').nextElementSibling.textContent).toBe('Subs and classes short, for a message or the front desk');
+        expect(plan.querySelector('[data-action="email"]').textContent).toBe("Email today's changes to educators");
+        const fine = render(smallCenter({ words }));
+        expect(group(fine, 'coverage').querySelector('.empty').textContent).toBe('✓ Every class is fully staffed today.');
+        const lead = leadCenter({ words, absences: [absent('t-ana', '13:00', '13:30')] });
+        expect(rowsOf(render(lead), 'coverage').map((r) => r.querySelector('b').textContent)).toEqual(['No head teacher at times']);
+        const unmatched = render(smallCenter({ words, requests: [{ id: 'q', status: 'new' }] }));
+        expect(rowsOf(unmatched, 'requests')[0].querySelector('b').textContent).toBe('No educator matched');
+        for (const el of [short, fine]) expect(el.shadowRoot.textContent).not.toMatch(/\b(Room|rooms?|under|teachers?|cover)\b/);
+    });
+
+    test('names missing or blank read as (no name), rooms sort by name without an order', () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '09:00', '10:00')] });
         data.teachers = data.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: ' ' } : t));
         data.rooms = data.rooms.map((r) => ({ ...r, displayOrder: undefined, name: r.id === 'r-tod' ? undefined : r.name }));
@@ -195,7 +284,7 @@ describe('home', () => {
         data.words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short' };
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => r.querySelector('b').textContent)).toEqual(['(no name)', 'Pre-K']);
-        expect(rowsOf(el, 'updates')[0].querySelector('.what span').textContent).toContain('(no name)');
+        expect(rowsOf(el, 'updates')[0].querySelector('.kv-row-what span').textContent).toContain('(no name)');
         expect(rowsOf(el, 'setup').at(-1).querySelector('b').textContent).toBe('(no name)');
         const noLists = { ...smallCenter(), rooms: undefined, teachers: undefined, ageGroups: undefined };
         expect(rowsOf(render(noLists), 'setup')).toHaveLength(0);
@@ -219,7 +308,7 @@ describe('home', () => {
         data.usualBlocks = [...data.usualBlocks, ...extra.map((r) => ({ id: `b-${r.id}`, teacherId: `t-${r.id}`, kind: 'room', roomId: r.id, weekday: 1, start: '07:00', end: '18:00' }))];
         const el = render(data);
         const nolead = rowsOf(el, 'coverage').find((r) => r.querySelector('b').textContent === 'No lead at times');
-        expect(nolead.querySelector('.what span').textContent).toBe('4 rooms: Extra 1, Extra 2, Extra 3 and 1 more');
+        expect(nolead.querySelector('.kv-row-what span').textContent).toBe('4 rooms: Extra 1, Extra 2, Extra 3 and 1 more');
         expect(rowsOf(el, 'updates').at(-1).querySelector('b').textContent).toBe('2 teachers covering today');
         const bare = render({ ...leadCenter(), center: undefined });
         expect(bare.shadowRoot.querySelector('.home')).toBeTruthy();

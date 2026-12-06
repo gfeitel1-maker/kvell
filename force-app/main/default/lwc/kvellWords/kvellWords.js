@@ -41,6 +41,12 @@ export function Word(key, centerWords) {
     return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
+/** The center's word with "a" or "an" before it, so a renamed term still reads ("an area"). */
+export function aWord(key, centerWords) {
+    const w = word(key, centerWords);
+    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+}
+
 /** Read the center's Words__c JSON safely; a broken value falls back to the defaults. */
 export function parseWords(json) {
     if (!json) return {};

@@ -968,8 +968,9 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         expect(asked()).toEqual(['2026-12-28 to 2027-01-28']);
     });
 
-    test('the frame passes the ask on to whatever holds the records, as a chosen date', async () => {
-        const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
+    test('the frame passes the ask on to whatever holds the records, as asked', async () => {
+        // Today's records are held (the month from its 1st and 31 days on), so only Accept asks.
+        const data = center({ range: { from: '2026-12-01', to: '2027-01-07' } });
         data.requests[0] = { ...data.requests[0], startDate: '2027-02-02', start: null, end: null };
         const app = createElement('c-kvell-app', { is: KvellApp });
         app.data = data;
@@ -985,6 +986,42 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         leave.shadowRoot.querySelector('[data-action="accept"]').click();
         await flush();
         expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-02-02', to: '2027-02-02' }]);
+    });
+});
+
+describe('opened for a request or a teacher', () => {
+    test('SHOW-17 a request opened from the home is chosen on Requests, under New, whatever was showing', async () => {
+        const el = render();
+        await showAbsences(el);
+        el.requestId = 'rq-2';
+        await flush();
+        expect(rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id).toBe('rq-2');
+        expect($(el, '[data-filter="status"][data-key="new"]').getAttribute('aria-pressed')).toBe('true');
+        el.requestId = null;
+        await flush();
+        expect([el.requestId, rows(el).find((r) => r.getAttribute('aria-pressed') === 'true').dataset.id]).toEqual([null, 'rq-2']);
+    });
+
+    test('TEACH-23 a teacher sent to Leave is chosen in Record absence once the records show them active; nobody otherwise', async () => {
+        const el = createElement('c-kvell-leave', { is: KvellLeave });
+        el.teacherId = 't-cara'; // before the records arrive: chosen when they do
+        el.data = center();
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        const select = () => panel(el, 'record').querySelector('select[data-field="teacherId"]');
+        expect([el.teacherId, select().value]).toEqual(['t-cara', 't-cara']);
+        // The admin chooses someone else; new records don't put the first teacher back.
+        await setField(panel(el, 'record'), 'select[data-field="teacherId"]', 't-dov');
+        el.data = center();
+        await flush();
+        expect(select().value).toBe('t-dov');
+        const inactive = render(center({ teachers: [...center().teachers, { id: 't-gone', name: 'Gone Away', active: false }] }));
+        inactive.teacherId = 't-gone';
+        await flush();
+        expect(panel(inactive, 'record').querySelector('select[data-field="teacherId"]').value).toBe('');
+        inactive.teacherId = '';
+        expect(inactive.teacherId).toBeNull();
     });
 });
 
@@ -1325,6 +1362,12 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         document.body.appendChild(blank);
         await showAbsences(blank);
         expect(blank.shadowRoot.querySelector('input[data-field="date"]').value).toBe('');
+    });
+
+    test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
+        const el = render(center({ requests: [{ id: 'b', status: '', text: 'x' }, { id: 'u', status: 'odd', text: 'y' }, { id: 'n', text: 'z' }, { id: 'd', status: 'accepted', text: 'w' }] }));
+        expect(rows(el).map((r) => r.dataset.id).sort()).toEqual(['b', 'n', 'u']);
+        expect(text($(el, '.switch[data-section="requests"]'))).toBe('Requests3, 3 new');
     });
 
     test('long names and long messages wrap instead of spilling', () => {

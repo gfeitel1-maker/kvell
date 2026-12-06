@@ -3,6 +3,7 @@ import { addDays, weekdayOf, checkTimes } from 'c/coverageRules';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
+import { isNew } from 'c/kvellRoundUp';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const KINDS = [
@@ -88,8 +89,8 @@ function covers(held, wanted) {
  * Kvell never suggests who should cover (D23).
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
- * answer to a change sent with a token, and `teacherId`, a teacher to record an absence for
- * ("Record an absence" on their week): it opens the absences with that teacher chosen.
+ * answer to a change sent with a token, `requestId` (a request to open on Requests) and `teacherId`
+ * (a teacher to choose in Record absence).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
  * order, answered through `saved`) or { type: 'removeRecord', kind: 'absence', id }; `openday`
@@ -124,6 +125,7 @@ export default class KvellLeave extends LightningElement {
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
     _saved;
+    _requestId;
     _teacherId = null;
     wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
     focusDate = false;
@@ -203,6 +205,18 @@ export default class KvellLeave extends LightningElement {
         if (!this.form.date) this.form = { ...this.form, date: value ?? '' };
     }
 
+    /** A request opened from the home's list (SHOW-17): chosen on Requests, under New. */
+    @api
+    get requestId() {
+        return this._requestId;
+    }
+    set requestId(value) {
+        this._requestId = value;
+        if (!value) return;
+        Object.assign(this, { section: 'requests', statusFilter: 'new', kindFilter: 'all', note: null });
+        this.choose(value);
+    }
+
     emptyForm() {
         return { teacherId: '', search: '', date: this._today ?? '', wholeDay: true, start: '', end: '', reason: '' };
     }
@@ -242,7 +256,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get sections() {
-        const waiting = (this._data?.requests ?? []).filter((r) => r.status === 'new').length;
+        const waiting = (this._data?.requests ?? []).filter(isNew).length;
         return [
             { key: 'requests', label: 'Requests', count: waiting ? String(waiting) : '', countWords: waiting ? `, ${waiting} new` : '' },
             { key: 'absences', label: `${Word('absence', this.words)} records`, count: '', countWords: '' }
@@ -283,7 +297,7 @@ export default class KvellLeave extends LightningElement {
     /** The requests shown: undated first (they need reading), then by first day. */
     get requestRows() {
         return (this._data?.requests ?? [])
-            .filter((r) => (r.status ?? 'new') === this.statusFilter || (this.statusFilter === 'new' && !STATUSES.some((s) => s.key === r.status)))
+            .filter((r) => (this.statusFilter === 'new' ? isNew(r) : r.status === this.statusFilter))
             .filter((r) => this.kindFilter === 'all' || (KINDS.some((k) => k.key === r.kind) ? r.kind : 'other') === this.kindFilter)
             .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
             .map((r) => {

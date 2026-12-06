@@ -226,7 +226,7 @@
 .kv-textarea:focus {
     outline: none;
     border-color: var(--kv-blue);
-    box-shadow: 0 0 0 2px var(--kv-blue-tint);
+    box-shadow: 0 0 0 2px var(--kv-blue);
 }
 /* The same grey hint text in every browser, at AA contrast (muted on white is about 5.6:1). */
 .kv-input::placeholder,
@@ -298,6 +298,185 @@
 .kv-surface:hover {
     transform: none;
     box-shadow: none;
+}
+
+/* Words for screen readers only: read aloud, never shown. One rule for every screen. */
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/*
+ * A list row on a card: a full-width button (or a still line) with what it is and a tag. Chosen:
+ * shaded with a full outline (D73). Its focus ring is drawn inside, so the card never cuts it off.
+ */
+.kv-row {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-3);
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    background: none;
+    border: 0;
+    border-top: 1px solid var(--kv-line-faint);
+    font: inherit;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+.kv-row:hover {
+    background-color: var(--kv-grey);
+}
+.kv-row.kv-selected {
+    background-color: var(--kv-blue-tint);
+}
+.kv-row:focus-visible {
+    outline-offset: -2px;
+}
+.kv-row_still {
+    cursor: default;
+}
+.kv-row_still:hover {
+    background: none;
+}
+.kv-row-what {
+    flex: 1;
+    min-width: 0;
+}
+.kv-row-what b {
+    display: block;
+}
+.kv-row-what span {
+    display: block;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+.kv-tag {
+    flex: none;
+    padding: 2px var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+/* Words on a striped or hatched mark sit on a white backing, so they read at AA contrast. */
+.kv-on-mark {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: var(--kv-white);
+}
+.kv-on-mark:empty {
+    padding: 0;
+    background: none;
+}
+
+/*
+ * The time grid's frame, one for every time grid (D56, D69): put kv-grid on the scrolling card.
+ * Rooms or days across the top (head), time down the left (gutter, hour), faint hour and half-hour
+ * lines, and each column's stretches (seg) in the shared marks, square, with counts on a backing.
+ */
+.kv-grid {
+    overflow: auto;
+    max-height: calc(100vh - 200px);
+}
+.kv-grid .head,
+.kv-grid .body {
+    display: grid;
+    min-width: max-content;
+}
+.kv-grid .head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--kv-white);
+    border-bottom: 1px solid var(--kv-line);
+}
+.kv-grid .gutter {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--kv-white);
+    border-right: 1px solid var(--kv-line);
+}
+.kv-grid .body {
+    position: relative;
+}
+.kv-grid .lines {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+.kv-grid .line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--kv-line);
+}
+.kv-grid .line_half {
+    border-top-color: var(--kv-line-faint);
+}
+.kv-grid .hour {
+    position: absolute;
+    right: var(--kv-space-2);
+    transform: translateY(2px);
+}
+.kv-grid .column {
+    position: relative;
+    z-index: 1;
+    border-left: 1px solid var(--kv-line-faint);
+}
+.kv-grid .seg {
+    position: absolute;
+    left: var(--kv-space-1);
+    right: var(--kv-space-1);
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    padding: 2px var(--kv-space-2);
+    overflow: hidden;
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    vertical-align: top;
+    color: var(--kv-ink);
+}
+.kv-grid .seg.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
+}
+/*
+ * A stretch that opens Assign cover is a target at least 24px tall (WCAG 2.2, 2.5.8) however short
+ * it is: an invisible area centred on it takes the press, and it sits above the stretches around it.
+ * What it shows stays inside the stretch itself.
+ */
+.kv-grid button.seg {
+    z-index: 1;
+    min-height: 6px;
+    overflow: visible;
+}
+.kv-grid button.seg::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: max(100%, 24px);
+    transform: translateY(-50%);
+}
+.kv-grid button.seg > * {
+    display: inline-block;
+    max-height: 100%;
+    overflow: hidden;
+    vertical-align: top;
 }
 
 /* Moving between screens: the new one settles in, so the frame feels continuous (D68). */

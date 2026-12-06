@@ -1,21 +1,48 @@
 import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
+import { plural } from 'c/kvellRoomFacts';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const NOT_BUILT = 'Not built yet';
+const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
+const DONE = ['setAside', 'accepted'];
 
 // Plans already worked out, per data set and date: switching screens, or a new day in the
 // calendar, doesn't plan a day twice. A new data set (after a load or a save) starts afresh.
 const plansByData = new WeakMap();
 
 export function emptyView() {
-    return { needs: 0, setupCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
+    return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
 }
 
 function dateLabel(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/**
+ * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass
+ * through from the records, DATA-2). The home, the list of screens and the leave screen's New
+ * filter all count with this, so their numbers agree.
+ */
+export function isNew(request) {
+    return !DONE.includes(request?.status);
+}
+
+function shortDate(date) {
+    try {
+        weekdayOf(date);
+    } catch {
+        return date;
+    }
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** A request's days, as the leave screen gives them. */
+function requestDates(r) {
+    if (!r.startDate) return r.endDate ? `First day not given, until ${shortDate(r.endDate)}` : 'No dates yet';
+    return r.endDate && r.endDate !== r.startDate ? `${shortDate(r.startDate)} to ${shortDate(r.endDate)}` : shortDate(r.startDate);
 }
 
 function toClock(minutes) {
@@ -24,7 +51,8 @@ function toClock(minutes) {
 
 /**
  * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
- * list: what needs attention (coverage, setup), updates, today's plan, and the calendar (D58).
+ * list: what needs attention (coverage, leave requests, setup), updates, today's plan, and the
+ * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
  * Plain JavaScript over the rules' plan; plans are kept per data set and date, so asking again is
  * cheap. `chosen` is the id of the item being worked on.
  */
@@ -56,6 +84,7 @@ export function roundUp({ data, today, chosen }) {
     const coverage = [];
     const noLeadRooms = [];
     const setup = [];
+    const fixInRooms = { key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms' };
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
@@ -80,7 +109,7 @@ export function roundUp({ data, today, chosen }) {
                 title: name,
                 detail: `Its need can't be worked out: ${planned.children === null ? 'the child count' : `the ${w('ratio')}`} needs fixing`,
                 tag: 'Setup',
-                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+                actions: [fixInRooms, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
             });
         }
     }
@@ -107,7 +136,10 @@ export function roundUp({ data, today, chosen }) {
                 title: roomName(planned.roomId),
                 detail: `No ${w('lead')} on its ${w('usualSchedule')} today`,
                 tag: 'Setup',
-                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+                actions: [
+                    { key: 'teachers', label: `Change a ${w('usualSchedule')} in ${Word('teachers', words)}`, screen: 'teachers' },
+                    { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
+                ]
             });
         }
     }
@@ -119,10 +151,24 @@ export function roundUp({ data, today, chosen }) {
                 title: g.name?.trim() || NO_NAME,
                 detail: `Its ${w('ratio')} isn't usable: children per ${w('teacher')} must be 1 or more`,
                 tag: 'Setup',
-                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }]
+                actions: [fixInRooms]
             });
         }
     }
+
+    // Leave requests still to process (D65): who, their days and the kind, never the message or a
+    // reason (D25). Each opens on the leave screen, where requests are processed.
+    const requests = (data.requests ?? [])
+        .filter(isNew)
+        .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
+        .map((r) => ({
+            id: `request-${r.id}`,
+            mark: 'kv-mark-away',
+            title: r.teacherId ? teacherName(r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${w('teacher')} matched)` : `No ${w('teacher')} matched`,
+            detail: requestDates(r),
+            tag: KINDS[r.kind] ?? 'Other',
+            actions: [{ key: 'request', label: 'Open in Leave requests', primary: true, screen: 'leave', requestId: r.id }]
+        }));
 
     // Updates: who's out and who's covering today, as one line each.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
@@ -146,28 +192,27 @@ export function roundUp({ data, today, chosen }) {
         });
     }
 
-    const items = [...coverage, ...setup];
+    const items = [...coverage, ...requests, ...setup];
     const chosenItem = items.find((i) => i.id === chosen) ?? items[0] ?? null;
     const asRow = (i) => ({
         ...i,
-        className: `row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
+        className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
         pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
         markClass: `mark ${i.mark}`
     });
-    const groups = !open
-        ? []
-        : [
-              { key: 'coverage', title: 'Coverage today', count: coverage.length, rows: coverage.map(asRow), empty: `✓ Every ${w('room')} is fully staffed today.` },
-              { key: 'requests', title: 'Leave requests', count: 0, rows: [], empty: 'No requests yet. Forwarded emails, pasted requests and the teacher form will land here.' },
-              { key: 'setup', title: 'Setup needs', count: setup.length, rows: setup.map(asRow), empty: 'Nothing missing.' }
-          ].map((g) => ({ ...g, hasRows: g.rows.length > 0, countWords: `${g.count} to look at` }));
+    // On a closed day, or while today isn't loaded, only today's coverage gives way to one line:
+    // requests and setup needs aren't about today, so they stay, and every item counted is listed.
+    const groups = [
+        open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: `✓ Every ${w('room')} is fully staffed today.` },
+        { key: 'requests', title: 'Leave requests', rows: requests, empty: 'No new requests.' },
+        { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
+    ]
+        .filter(Boolean)
+        .map((g) => ({ ...g, count: g.rows.length, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, countWords: `${g.rows.length} to look at` }));
 
-    const needs = items.length;
-    const requestsWaiting = (data.requests ?? []).filter((r) => r.status === 'new').length;
     const chosenView = chosenItem && {
         ...chosenItem,
-        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide`, title: a.disabled ? NOT_BUILT : null })),
-        unbuilt: chosenItem.actions.some((a) => a.disabled) ? "Setup isn't built yet; fix this in the records for now." : ''
+        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide` }))
     };
 
     // Today's plan: the day summary (D43) to copy, and the daily plan to print; emailing isn't built yet.
@@ -181,7 +226,7 @@ export function roundUp({ data, today, chosen }) {
     const dayPlan = [
         { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: `${NOT_BUILT}. You'll review each message before it sends.`, disabled: true, title: NOT_BUILT },
         { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`, disabled: !open, title: null },
-        { key: 'copy', label: 'Copy a day summary', note: 'Covers and rooms under, for a message or the front desk', disabled: !open, title: null }
+        { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
     ];
 
     // Calendar: the week, Monday to Sunday around today, and the month (D58).
@@ -196,9 +241,10 @@ export function roundUp({ data, today, chosen }) {
     }
 
     return {
-        needs,
-        setupCount: setup.length,
-        requestsWaiting,
+        needs: items.length,
+        roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
+        teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
+        requestsWaiting: requests.length,
         todayNote: !plan ? 'Loading…' : plan.closed ? `${Word('closedDay', words)} today.` : '',
         groups,
         updates,
@@ -229,7 +275,8 @@ function dayTile(date, plan, today, roomsById, words) {
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))) };
     const className = 'day kv-target kv-focus';
     base.today = date === today;
-    const said = `${base.name} ${base.number}, ${dateLabel(date)}`;
+    // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
+    const said = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
     if (!plan) return { ...base, className: `${className} day_dashed`, tiles: [], label: `${said}: not loaded yet` };
     if (plan.closed) return { ...base, className: `${className} kv-mark-closed day_dashed`, tiles: [], label: `${said}: ${word('closedDay', words)}` };
     // planDay only lists rooms from the data, so every room has its record.
@@ -260,7 +307,7 @@ function monthCell(date, plan, special, today, words) {
             className += counts.roomsUnder > 2 ? ' kv-mark-under cell_heavy' : ' kv-mark-under';
             base.count = String(counts.roomsUnder);
         } else if (counts.roomsNoLead) className += ' kv-mark-nolead';
-        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} out`;
+        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} ${word('absent', words)}`;
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) {
