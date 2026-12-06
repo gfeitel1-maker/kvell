@@ -6,10 +6,8 @@ accounts (D8).
 
 | ID | Statement | Status |
 | --- | --- | --- |
-| ACCESS-1 | Kvell MUST give access through one permission set, Kvell Admin, and MUST NOT grant anything to any profile or other permission set. | in force |
-| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object but the history and the support log (ACCESS-20, ACCESS-21), and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
 | ACCESS-1 | Kvell MUST give people access through one permission set, Kvell Admin, and MUST NOT grant anything to any profile or other permission set, except Kvell Time Off Form, which is only for the guest user of the teacher form's site (ACCESS-28). | in force |
-| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
+| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object but the history and the support log (ACCESS-20, ACCESS-21), and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
 | ACCESS-3 | Kvell Admin MUST NOT be able to delete teachers, rooms, age groups or the center; teachers and rooms are made inactive instead, so the history of past days survives. | in force |
 | ACCESS-4 | The Kvell tab MUST be shown only to people with Kvell Admin. | in force |
 | ACCESS-5 | Kvell's Apex MUST read and save as the signed-in person (user mode, with sharing), so someone without Kvell Admin can neither load nor save Kvell records. | in force |

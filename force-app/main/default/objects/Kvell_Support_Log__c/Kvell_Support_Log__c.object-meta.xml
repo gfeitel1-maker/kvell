@@ -10,7 +10,7 @@
     <enableSearch>false</enableSearch>
     <enableSharing>true</enableSharing>
     <enableStreamingApi>true</enableStreamingApi>
-    <externalSharingModel>ReadWrite</externalSharingModel>
+    <externalSharingModel>Private</externalSharingModel>
     <label>Kvell Support Log</label>
     <nameField>
         <displayFormat>SL-{000000}</displayFormat>
