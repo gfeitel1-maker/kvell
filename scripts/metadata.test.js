@@ -179,6 +179,14 @@ describe('Salesforce files', () => {
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
     });
 
+    test('ACCESS-9 a special day can be removed by any admin, whoever made it (two admins, D93); no other object grants that', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
+        expect(modifyAll).toEqual(['Kvell_Special_Day__c']);
+        // Salesforce grants Modify All only with View All; special days are open to every admin anyway.
+        expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object'))).toEqual(['Kvell_Special_Day__c']);
+    });
+
     test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
         for (const api of READ_AND_CREATE_ONLY) {

@@ -16,10 +16,14 @@ private class KvellDoorTest {
             ProfileId = standard.Id, TimeZoneSidKey = 'America/New_York',
             Username = 'kvell.door.' + Crypto.getRandomInteger() + '@example.invalid'
         );
-        insert u;
-        if (firstName != null) {
-            PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+        // Users and permission sets are setup records: saved in a runAs of their own, so the test can
+        // go on saving Kvell's records without Salesforce's mixed-save refusal.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert u;
+            if (firstName != null) {
+                PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
+                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+            }
         }
         return u;
     }
