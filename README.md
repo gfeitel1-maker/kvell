@@ -23,6 +23,7 @@ is reloaded.
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`). The only code that knows field names |
 | `kvellApp` | The screens without Salesforce: chosen date, toolbar, daily view, Assign cover |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
+| `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellCoverPanel` | Assign cover: everyone, alphabetically, with facts and effects |

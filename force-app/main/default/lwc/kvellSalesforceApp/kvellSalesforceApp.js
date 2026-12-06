@@ -4,8 +4,8 @@ import addCover from '@salesforce/apex/KvellController.addCover';
 import { toCenterData } from 'c/kvellRecords';
 import { addDays, todayIn } from 'c/coverageRules';
 
-const BEFORE = 7; // days loaded before the chosen date
-const AFTER = 35; // and after it
+const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
+const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
 
 /**
  * Kvell in Salesforce: loads the center's records, turns them into the rules input, and hands
@@ -26,7 +26,10 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     async load(date) {
-        const from = addDays(date, -BEFORE);
+        // From the first of the month, so the home's month (D58) is whole.
+        const weekBack = addDays(date, -BEFORE);
+        const monthStart = `${date.slice(0, 7)}-01`;
+        const from = monthStart < weekBack ? monthStart : weekBack;
         const to = addDays(date, AFTER);
         const ticket = ++this.latest;
         this.loading = { from, to };

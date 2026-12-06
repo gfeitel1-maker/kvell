@@ -1,24 +1,39 @@
 <template>
     <div class="app">
-        <nav class="toolbar" aria-label="Choose a day">
-            <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}>‹ Previous day</button>
-            <h1 class="date">{dateLabel}</h1>
-            <button class="kv-button kv-button_secondary kv-focus" data-nav="today" disabled={isToday} onclick={backToToday}>Today</button>
-            <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day ›</button>
+        <nav class="toolbar" aria-label="Choose a screen and a day">
+            <span class="switch" role="group" aria-label="Screen">
+                <button class="kv-button kv-button_secondary kv-focus" aria-pressed={homePressed} data-view="home" onclick={showHome}>Home</button>
+                <button class="kv-button kv-button_secondary kv-focus" aria-pressed={dayPressed} data-view="day" onclick={showDay}>Day</button>
+            </span>
+            <template lwc:if={isHome}>
+                <h1 class="date">{dateLabel}</h1>
+            </template>
+            <template lwc:else>
+                <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}>‹ Previous day</button>
+                <h1 class="date">{dateLabel}</h1>
+                <button class="kv-button kv-button_secondary kv-focus" data-nav="today" disabled={isToday} onclick={backToToday}>Today</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day ›</button>
+            </template>
         </nav>
         <div class="body">
-            <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
-            <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} teachers={teachers} words={words} onassigncover={openCover}></c-kvell-daily-view>
-            <template lwc:if={hasPanel}>
-                <c-kvell-cover-panel
-                    class="cover"
-                    request={request}
-                    options={options}
-                    rooms={rooms}
-                    words={words}
-                    onchoose={chooseCover}
-                    onclose={closeCover}
-                ></c-kvell-cover-panel>
+            <template lwc:if={isHome}>
+                <p lwc:if={isWaiting} class="loading kv-card" role="status">Loading…</p>
+                <c-kvell-home class="day" data={data} today={today} onopenday={openDay}></c-kvell-home>
+            </template>
+            <template lwc:else>
+                <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
+                <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} onassigncover={openCover}></c-kvell-daily-view>
+                <template lwc:if={hasPanel}>
+                    <c-kvell-cover-panel
+                        class="cover"
+                        request={request}
+                        options={options}
+                        rooms={rooms}
+                        words={words}
+                        onchoose={chooseCover}
+                        onclose={closeCover}
+                    ></c-kvell-cover-panel>
+                </template>
             </template>
         </div>
     </div>

@@ -40,12 +40,12 @@ describe('Kvell in Salesforce', () => {
         const el = render();
         await flush();
         // The first load centres on UTC's date (a day either way is inside the window); today is the center's.
-        expect(loadCenter).toHaveBeenCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-12' });
+        expect(loadCenter).toHaveBeenCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
         expect(app(el).data.rooms[0]).toMatchObject({ id: 'r1', name: 'Toddlers 1' });
         expect(app(el).today).toBe('2026-12-07');
     });
 
-    test('ACT-2 loads again only when a date outside what it holds is chosen', async () => {
+    test('ACT-2 ACT-3 loads again only when a date outside what it holds is chosen', async () => {
         const el = render();
         await flush();
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-08' } }));
@@ -53,7 +53,11 @@ describe('Kvell in Salesforce', () => {
         expect(loadCenter).toHaveBeenCalledTimes(1);
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
         await flush();
-        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-01-25', toDate: '2027-03-08' });
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-01-25', toDate: '2027-03-04' });
+        // Late in a month the load starts on the 1st, so the home's month is whole; still under 62 days.
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-05-31' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-05-01', toDate: '2027-07-01' });
     });
 
     test('ACT-6 ACT-8 saves a chosen cover, then reloads so the grid shows it', async () => {
@@ -89,7 +93,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     test('the data says which dates it holds; a load already under way is not started twice', async () => {
         const el = render();
         await flush();
-        expect(app(el).data.range).toEqual({ from: '2026-12-01', to: '2027-01-12' });
+        expect(app(el).data.range).toEqual({ from: '2026-12-01', to: '2027-01-08' });
         let finish;
         loadCenter.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));

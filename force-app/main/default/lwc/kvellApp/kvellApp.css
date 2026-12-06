@@ -12,6 +12,16 @@
     padding: 16px 16px 0;
 }
 
+.switch {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.switch [aria-pressed='true'] {
+    background: var(--kv-blue);
+    color: var(--kv-white);
+}
+
 .date {
     flex: 1;
     margin: 0;

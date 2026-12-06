@@ -1,23 +1,25 @@
 @import 'c/kvellStyles';
 
 .view {
-    background: var(--kv-grey);
-    padding: 16px;
+    padding: var(--kv-space-4);
 }
 
 .closed {
-    padding: 24px;
     margin: 0;
-    font-size: 1.1rem;
+    padding: var(--kv-space-5);
+    font-size: var(--kv-text-md);
 }
 
 /* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
 .scroller {
     overflow: auto;
     max-height: calc(100vh - 160px);
-    background: var(--kv-white);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius);
+}
+
+/* The grid is a working surface, not a card to lift. */
+.scroller:hover {
+    transform: none;
+    box-shadow: none;
 }
 
 .head,
@@ -45,43 +47,15 @@
 .room-head {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 10px 4px 6px;
-    border-left: 1px solid var(--kv-line);
-    font-size: 0.8rem;
-}
-
-.room-title {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 0 4px;
+    gap: 2px;
+    padding: var(--kv-space-2) var(--kv-space-2) var(--kv-space-2);
+    border-left: 1px solid var(--kv-line-faint);
+    font-size: var(--kv-text-sm);
 }
 
 .room-name {
     font-weight: 600;
-    font-size: 1rem;
-}
-
-/* Each lane's teacher, named once at the top like a spreadsheet's column headings. */
-.lane-names {
-    display: grid;
-}
-
-.lane-name {
-    display: flex;
-    flex-direction: column;
-    padding: 4px 6px;
-    border-left: 3px solid transparent;
-    background: var(--kv-grey);
-    background-clip: padding-box;
-    border-radius: var(--kv-radius-small);
     overflow-wrap: break-word;
-}
-
-.lane-person {
-    font-weight: 600;
 }
 
 .body {
@@ -92,6 +66,7 @@
 .lines {
     position: absolute;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
 }
 
@@ -108,110 +83,51 @@
 
 .hour {
     position: absolute;
-    right: 8px;
-    font-size: 0.75rem;
+    right: var(--kv-space-2);
     transform: translateY(2px);
 }
 
 .column {
     position: relative;
-    border-left: 1px solid var(--kv-line);
-    margin: 0 4px;
+    border-left: 1px solid var(--kv-line-faint);
 }
 
-/* A teacher's lane: white with their name while in the room (D63). */
-.item {
+/* A stretch of a room's coverage, in the shared marks (kvellStyles). */
+.seg {
     position: absolute;
+    left: var(--kv-space-1);
+    right: var(--kv-space-1);
     box-sizing: border-box;
-    padding: 2px 6px;
-    border: 2px solid transparent;
-    background-clip: padding-box;
-    font-size: 0.8rem;
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--kv-ink);
-    overflow: hidden;
-    overflow-wrap: break-word;
-}
-
-.item_here {
-    background-color: var(--kv-white);
-    outline: 1px solid var(--kv-line);
-    outline-offset: -2px;
-    border-radius: var(--kv-radius-small);
-}
-
-/* Covering here: tinted blue with a solid blue edge; the name stays dark so it reads under a band. */
-.item_cover {
-    background-color: var(--kv-blue-tint);
-    outline: 2px solid var(--kv-blue);
-    outline-offset: -2px;
-    border-radius: var(--kv-radius-small);
-}
-
-/* Away from the room: grey hatching with a dashed grey edge, no words; the why is on hover (D63). */
-.item_away {
-    background: repeating-linear-gradient(135deg, var(--kv-line), var(--kv-line) 3px, var(--kv-grey) 3px, var(--kv-grey) 7px);
-    background-clip: padding-box;
-    outline: 1px dashed var(--kv-muted);
-    outline-offset: -2px;
-    border-radius: var(--kv-radius-small);
-}
-
-.item_conflict {
-    outline: 2px dashed var(--kv-blue);
-    outline-offset: -2px;
-    border-radius: var(--kv-radius-small);
-}
-
-/*
- * Problems: blue shade with a pattern across the room, so colour is never the only sign (D62). The
- * band lets the pointer through to the teachers under it; the handle at its edge is what's chosen.
- */
-.band {
-    position: absolute;
-    left: 0;
-    right: 0;
-    z-index: 1;
-    box-sizing: border-box;
-    pointer-events: none;
-}
-
-.band-handle {
-    position: absolute;
-    left: -4px;
-    width: 14px;
-    z-index: 2;
-    box-sizing: border-box;
-    padding: 0;
     margin: 0;
     border: 0;
-    background: var(--kv-blue);
+    padding: 2px var(--kv-space-2);
+    overflow: hidden;
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    vertical-align: top;
+    color: var(--kv-ink);
+    scroll-margin-top: 80px;
+}
+
+/* A count sits on a white backing so it reads on stripes and shading alike. */
+.seg-label {
+    padding: 0 4px;
     border-radius: 3px;
-    cursor: pointer;
-    scroll-margin-top: 160px;
+    background: var(--kv-white);
 }
 
-/* Under: a wash with diagonal stripes; its handle solid blue. */
-.band.band_under {
-    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 6px, transparent 6px, transparent 12px);
+.column {
+    z-index: 1;
 }
 
-/* No lead: a light wash with a dashed edge; its handle dashed. Both together: stripes and dashes. */
-.band.band_nolead {
-    border-left: 4px dashed var(--kv-blue);
+button.seg {
+    min-height: 6px;
 }
 
-.band.band_nolead:not(.band_under) {
-    background: var(--kv-blue-tint);
-}
-
-.band-handle.band_nolead {
-    background: repeating-linear-gradient(180deg, var(--kv-blue), var(--kv-blue) 5px, var(--kv-white) 5px, var(--kv-white) 9px);
-    outline: 1px solid var(--kv-blue);
-}
-
-/* Need unknown: grey dots; nothing to assign. */
-.band.band_unknown {
-    background: radial-gradient(var(--kv-muted) 1px, transparent 1.5px) 0 0 / 8px 8px;
+/* Keep the shared no-lead edge where stretches reset their borders. */
+.seg.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
 }

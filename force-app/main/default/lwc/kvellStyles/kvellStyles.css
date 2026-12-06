@@ -19,6 +19,18 @@
     --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
 
+    /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
+    --kv-space-1: 4px;
+    --kv-space-2: 8px;
+    --kv-space-3: 12px;
+    --kv-space-4: 16px;
+    --kv-space-5: 24px;
+    --kv-text-xs: 0.75rem;
+    --kv-text-sm: 0.85rem;
+    --kv-text-md: 1rem;
+    --kv-text-lg: 1.2rem;
+    --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
     font-family: var(--kv-font);
     color: var(--kv-ink);
 }
@@ -28,7 +40,7 @@
     background: var(--kv-white);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius);
-    transition: transform 120ms ease, box-shadow 120ms ease;
+    transition: transform var(--kv-motion), box-shadow var(--kv-motion);
 }
 .kv-card:hover {
     transform: translateY(-1px);
@@ -45,7 +57,7 @@
     background: var(--kv-blue);
     color: var(--kv-white);
     cursor: pointer;
-    transition: transform 120ms ease, box-shadow 120ms ease;
+    transition: transform var(--kv-motion), box-shadow var(--kv-motion), background-color var(--kv-motion);
 }
 .kv-button_secondary {
     background: var(--kv-white);
@@ -73,13 +85,94 @@
     color: var(--kv-muted);
 }
 
+/* Headings and quiet labels, the same on every screen. */
+.kv-title {
+    margin: 0;
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+}
+
+.kv-label {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+/* Anything that can be chosen in a grid, a track or a calendar: the same hover and press. */
+.kv-target {
+    cursor: pointer;
+    transition: filter var(--kv-motion), box-shadow var(--kv-motion);
+}
+.kv-target:hover {
+    filter: brightness(0.94);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+/*
+ * The coverage marks, one set for every screen (D62): the grid's columns, the home's tracks,
+ * tiles and calendar all use these, so a mark means the same thing everywhere.
+ */
+.kv-mark-ok {
+    background: var(--kv-blue-tint);
+}
+.kv-mark-empty {
+    background: var(--kv-white);
+}
+.kv-mark-under {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 5px, var(--kv-white) 5px, var(--kv-white) 10px);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+/* No lead: a dashed outline all the way round (D73: never one edge). */
+.kv-mark-nolead {
+    background: var(--kv-blue-tint);
+    border: 2px dashed var(--kv-blue);
+}
+.kv-mark-under.kv-mark-nolead {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 5px, var(--kv-white) 5px, var(--kv-white) 10px);
+}
+.kv-mark-unknown {
+    background: radial-gradient(var(--kv-muted) 1px, transparent 1.5px) 0 0 / 8px 8px, var(--kv-white);
+}
+.kv-mark-away,
+.kv-mark-closed {
+    background: repeating-linear-gradient(135deg, var(--kv-line), var(--kv-line) 3px, var(--kv-grey) 3px, var(--kv-grey) 7px);
+}
+.kv-mark-cover {
+    background: var(--kv-blue-tint);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+
+/* The item being worked on: lightly shaded with a full outline (D73), never an edge bar. */
+.kv-selected {
+    background-color: var(--kv-blue-tint);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+/* Moving between screens: the new one settles in, so the frame feels continuous (D68). */
+.kv-enter {
+    animation: kv-enter var(--kv-motion);
+}
+@keyframes kv-enter {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .kv-card,
-    .kv-button {
+    .kv-button,
+    .kv-target {
         transition: none;
     }
     .kv-card:hover,
     .kv-button:hover {
         transform: none;
+    }
+    .kv-enter {
+        animation: none;
     }
 }
