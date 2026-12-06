@@ -45,6 +45,7 @@ function render(data = center(), today = MONDAY) {
 }
 
 const flush = () => Promise.resolve();
+const TOGGLE = 'kv-button kv-button_secondary kv-focus kv-button_small';
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
@@ -119,7 +120,7 @@ describe('LEAVE-7 the requests list', () => {
         const el = render();
         const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-pressed'), c.className]);
         expect(chips('kind')).toEqual([
-            ['All', 'true', 'chip kv-focus kv-selected'], ['Sick', 'false', 'chip kv-focus'], ['Vacation', 'false', 'chip kv-focus'], ['Other', 'false', 'chip kv-focus']
+            ['All', 'true', `${TOGGLE} chip kv-selected`], ['Sick', 'false', `${TOGGLE} chip`], ['Vacation', 'false', `${TOGGLE} chip`], ['Other', 'false', `${TOGGLE} chip`]
         ]);
         expect(chips('status').map((c) => c[0])).toEqual(['New', 'Set aside', 'Accepted']);
         await click(el, '[data-filter="kind"][data-key="vacation"]');
@@ -132,7 +133,22 @@ describe('LEAVE-7 the requests list', () => {
         await click(el, '[data-filter="kind"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
-        expect(chips('status')[1]).toEqual(['Set aside', 'true', 'chip kv-focus kv-selected']);
+        expect(chips('status')[1]).toEqual(['Set aside', 'true', `${TOGGLE} chip kv-selected`]);
+    });
+
+    test('the filters and the switch are the shared small button, pressed state said, with no look of their own', async () => {
+        const el = render();
+        const switches = () => $$(el, '[role="group"][aria-label="Show"] button').map((b) => [b.dataset.section, b.getAttribute('aria-pressed'), b.className]);
+        expect(switches()).toEqual([
+            ['requests', 'true', `${TOGGLE} switch kv-selected`],
+            ['absences', 'false', `${TOGGLE} switch`]
+        ]);
+        await showAbsences(el);
+        expect(switches().map((s) => s[1])).toEqual(['false', 'true']);
+        // Real buttons, so Enter and Space press them.
+        expect($$(el, '[role="group"] button').every((b) => b.tagName === 'BUTTON')).toBe(true);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).not.toMatch(/\.(switch|chip)\b/);
     });
 
     test('choosing a request shades it with a full outline and opens it beside the list, never an edge bar (D73)', async () => {
@@ -229,6 +245,8 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2026-12-11');
         await click(el, '[data-action="save-changes"]');
         expect(sent()[1].record).toMatchObject({ id: 'rq-5', checked: true });
+        await answer(el, sent()[1]);
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
         // A fresh screen (a reload, another tab) reads the check from the record.
         const again = render({ ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, checked: true } : r)) });
         await choose(again, 'rq-2');
@@ -237,12 +255,25 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(again, '[data-note="unchecked"]')).not.toBeNull();
     });
 
-    test('changing a field, or saying they are right, takes the mark away', async () => {
+    test('changing a field hides the mark until it saves; left unsaved, the mark comes back; saying they are right takes it away', async () => {
         const el = render();
+        const sent = saves(el);
         await choose(el, 'rq-1');
         await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         expect($(el, 'fieldset').className).toBe('fields');
+        // Leaving it unsaved (choosing another twice) brings the mark back: nothing was checked.
+        await choose(el, 'rq-2');
+        await choose(el, 'rq-2');
+        await choose(el, 'rq-1');
+        expect($(el, '[data-note="unchecked"]')).not.toBeNull();
+        expect($(el, 'input[data-field="end"]').value).toBe('17:00');
+        // A change saved, and answered yes, takes the mark away for good.
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await click(el, '[data-action="save-changes"]');
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
+        await answer(el, sent()[0]);
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
         await choose(el, 'rq-2');
         expect($(el, '[data-note="unchecked"]')).not.toBeNull();
         await click(el, '[data-action="confirm"]');
@@ -461,6 +492,26 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toEqual([]);
     });
 
+    test('a refused Accept keeps the admin\'s corrections, even after its reload; a yes shows the request as accepted', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await click(el, '[data-action="accept"]');
+        el.data = { ...data };
+        await flush();
+        await answer(el, sent()[0], false, 'Record locked');
+        expect(text($(el, '.note span'))).toMatch(/^Not accepted: Record locked\./);
+        expect($(el, 'input[data-field="end"]').value).toBe('16:00');
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
+        await click(el, '[data-action="accept"]');
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, end: '16:00', status: 'accepted', checked: true } : r)) };
+        await flush();
+        await answer(el, sent()[1]);
+        expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: Wed, Dec 9, 1:00 PM to 4:00 PM. Its days are in the absence records.');
+    });
+
     test('changed dates, times and kind are what is recorded; a whole day has no times', async () => {
         const el = render();
         const sent = saves(el);
@@ -583,9 +634,105 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await setField(p, 'input[data-field="endDate"]', '2026-12-11');
         await setField(p, 'select[data-field="teacherId"]', 't-cara');
         await click(el, '[data-action="save-changes"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-5', teacherId: 't-cara', kind: 'other', startDate: '2026-12-11', endDate: null, start: null, end: null, status: 'new', checked: true } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-5', teacherId: 't-cara', kind: 'other', startDate: '2026-12-11', endDate: null, start: null, end: null, status: 'new', checked: true }, token: expect.stringMatching(/^save-\d+$/) }]);
+        // Nothing is claimed until the answer to its own token arrives, and it isn't sent twice.
+        expect(text($(el, '.note span'))).toBe('Saving…');
+        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        // Even pressed while saving (the button forced on), nothing more is sent.
+        const button = $(el, '[data-action="save-changes"]');
+        button.disabled = false;
+        await click(el, '[data-action="save-changes"]');
+        button.disabled = true;
+        expect(sent()).toHaveLength(1);
+        await answer(el, { token: 'other' });
+        expect(text($(el, '.note span'))).toBe('Saving…');
+        await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Changes saved.');
         expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+    });
+
+    test('until Salesforce answers yes the corrections stay: a reload doesn\'t reset them, and a refusal keeps them with its words', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        const p = panel(el, 'request');
+        await setField(p, 'select[data-field="teacherId"]', 't-cara');
+        await setField(p, 'input[data-field="endDate"]', '2026-12-22');
+        await click(el, '[data-action="save-changes"]');
+        // The save's reload, with the request as it was (Salesforce refused it), lands before the answer.
+        el.data = { ...data };
+        await flush();
+        expect([$(el, 'select[data-field="teacherId"]').value, $(el, 'input[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
+        await answer(el, sent()[0], false, 'Insufficient access to change requests.');
+        expect(text($(el, '.note span'))).toBe('Not saved: Insufficient access to change requests. Your changes are still here; Save changes tries again.');
+        expect([$(el, 'select[data-field="teacherId"]').value, $(el, 'input[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
+        expect($(el, '[data-action="save-changes"]').disabled).toBe(false);
+        // Without words it still says so; then a yes shows the request as saved.
+        await click(el, '[data-action="save-changes"]');
+        await answer(el, sent()[1], false, null);
+        expect(text($(el, '.note span'))).toBe('Not saved: the changes could not be saved. Your changes are still here; Save changes tries again.');
+        await click(el, '[data-action="save-changes"]');
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, teacherId: 't-cara', endDate: '2026-12-22', checked: true } : r)) };
+        await flush();
+        await answer(el, sent()[2]);
+        expect(text($(el, '.note span'))).toBe('Changes saved.');
+        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+    });
+
+    test('typing while a save is under way is kept; an answer for a request left behind changes only the words', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        const p = panel(el, 'request');
+        await setField(p, 'input[data-field="endDate"]', '2026-12-22');
+        await click(el, '[data-action="save-changes"]');
+        await setField(p, 'select[data-field="kind"]', 'other');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toBe('Changes saved.');
+        expect($(el, 'select[data-field="kind"]').value).toBe('other');
+        expect($(el, '[data-action="save-changes"]').disabled).toBe(false);
+        // Saved, then left for another request before the answer: a refusal doesn't claim the changes are here.
+        await click(el, '[data-action="save-changes"]');
+        await choose(el, 'rq-1');
+        await choose(el, 'rq-1');
+        await answer(el, sent()[1], false, 'Record locked');
+        expect(text($(el, '.note span'))).toBe('Not saved: Record locked.');
+        expect(text(panel(el, 'request').querySelector('h2'))).toBe('Ana Example');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await click(el, '[data-action="save-changes"]');
+        await choose(el, 'rq-2');
+        await choose(el, 'rq-2');
+        await answer(el, sent()[2]);
+        expect(text($(el, '.note span'))).toBe('Changes saved.');
+        expect(text(panel(el, 'request').querySelector('h2'))).toBe('stranger@else.test (no teacher matched)');
+    });
+
+    test('choosing another request with changes not saved says so and stays; choosing it again moves without them', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await choose(el, 'rq-2');
+        expect(text($(el, '.note span'))).toBe("Some changes to this request aren't saved. Save changes first, or choose the other request again to leave without them.");
+        expect([text(panel(el, 'request').querySelector('h2')), $(el, 'input[data-field="end"]').value]).toEqual(['Ana Example', '16:00']);
+        // Choosing the one already open keeps the typing; typing more asks again.
+        await choose(el, 'rq-1');
+        expect($(el, 'input[data-field="end"]').value).toBe('16:00');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '15:00');
+        await choose(el, 'rq-2');
+        expect(text(panel(el, 'request').querySelector('h2'))).toBe('Ana Example');
+        await choose(el, 'rq-2');
+        expect(text(panel(el, 'request').querySelector('h2'))).toBe('stranger@else.test (no teacher matched)');
+        expect($(el, '.note')).toBeNull();
+        await choose(el, 'rq-1');
+        expect($(el, 'input[data-field="end"]').value).toBe('17:00');
+        expect(sent()).toEqual([]);
+        // With nothing typed, choosing another moves at once; the open one chosen while adding closes Add a request.
+        await click(el, '[data-action="add"]');
+        await choose(el, 'rq-1');
+        expect([panel(el, 'add'), Boolean(panel(el, 'request'))]).toEqual([null, true]);
     });
 
     test('a saved change arriving in new data refreshes what the request shows; an unsaved edit is kept', async () => {
@@ -1404,6 +1551,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
         await click(el, '[data-action="save-changes"]');
         expect(sent()[0].record.status).toBe('new');
+        await answer(el, sent()[0]);
         await click(el, '[data-filter="kind"][data-key="other"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['q1', 'q4']);
         await choose(el, 'q1');
