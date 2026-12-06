@@ -323,6 +323,19 @@ describe('LEAVE-1 LEAVE-2 header lines count only where an email has them', () =
 });
 
 describe('LEAVE-2 more ways days are written', () => {
+    test('S3: a date written out in the message beats "tomorrow" or a weekday in the subject', () => {
+        const sunday = 'From: Ben <ben@center.test>\nDate: Sun, 6 Dec 2026 19:02:00 -0500\nSubject: sick tomorrow\n\n';
+        expect(dates(`${sunday}Sorry, I won't be in on Tuesday Dec 8.`)).toEqual(['2026-12-08', null]);
+        expect(dates('Subject: out Monday\n\nI need Dec 9-10 off')).toEqual(['2026-12-09', '2026-12-10']);
+        // With no date written out in the message, the subject's word still counts.
+        expect(dates(`${sunday}Sorry, I won't be in.`)).toEqual(['2026-12-07', null]);
+        expect(dates(`${sunday}I won't be in Tuesday either.`)).toEqual(['2026-12-07', null]);
+        // A date written out in the subject is still the first day.
+        expect(dates('Subject: out Dec 9\n\nback on Dec 14, out tomorrow too')).toEqual(['2026-12-09', null]);
+        // Inside a forwarded email, its own subject counts the same way.
+        expect(dates('From: Office <office@center.test>\nSubject: Fwd: sick today\n\n---------- Forwarded message ---------\nFrom: Ben <ben@center.test>\nSubject: sick today\n\nOut 12/10')).toEqual(['2026-12-10', null]);
+    });
+
     test('B5: a reply\'s "On ... wrote:" line is not a day off', () => {
         expect(dates('From: ana.example@center.test\n\nSee below, same as I said.\n\nOn Mon, Dec 7, 2026 at 8:14 AM Ana <ana.example@center.test> wrote:\n> I need Dec 18 off')).toEqual(['2026-12-18', null]);
         expect(dates('See below.\n\nOn Dec 4, 2026, at 9:02 AM, Ana <ana.example@center.test> wrote:\n> Out Friday')).toEqual(['2026-12-11', null]);

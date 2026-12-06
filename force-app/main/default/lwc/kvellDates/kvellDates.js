@@ -271,7 +271,7 @@ function findDates(text, base, original) {
         if (!first) continue;
         // "Friday to Monday": the Monday after that Friday.
         const through = last ? resolve(lastWeekday ? partsOf(lastWeekday, first) : last, first) : null;
-        found.push({ index, end, returning, until, scattered, startDate: first, endDate: through && through > first ? through : null });
+        found.push({ index, end, returning, until, scattered, kind: dateKind(g), startDate: first, endDate: through && through > first ? through : null });
     }
     return found;
 }
@@ -374,7 +374,7 @@ export function readRequest(text, today, teachers, closes) {
     // Who: the From lines, and the body without header lines that would read as dates. Header lines
     // count only in an email's opening lines, or a forwarded or replied-to email's (after its
     // marker, or from a From line that is not a date); "From: Dec 21" is the request itself.
-    const { froms, body, sent } = splitHeaders(lines);
+    const { froms, body, sent, subjects } = splitHeaders(lines);
     const addresses = froms.map((f) => ({ ...f, address: EMAIL.exec(f.line)?.[0] ?? null }));
     const chosen = addresses.find((a) => a.address && byEmail(a.address)) ?? addresses.find((a) => a.address) ?? addresses.find((a) => a.line);
     if (chosen) {
@@ -391,8 +391,16 @@ export function readRequest(text, today, teachers, closes) {
     const base = (chosen && sentOn(chosen.sent)) ?? sentOn(sent) ?? today;
     const all = findDates(words, base, original);
     const dates = all.filter((d) => !d.returning);
-    if (dates.length && dates[0].until) guess.endDate = dates[0].startDate;
-    else if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate, scattered: dates[0].scattered });
+    // A date written out in the message ("Tuesday Dec 8") beats a word like "tomorrow" or "Monday"
+    // in a subject line, which is often written in a hurry (S3).
+    const inSubject = (d) => subjects.some((i) => {
+        const start = body.slice(0, i).join('\n').length + (i > 0 ? 1 : 0);
+        return d.index >= start && d.index < start + body[i].length;
+    });
+    const hurried = dates[0] && dates[0].kind !== 'dated' && inSubject(dates[0]);
+    const chosenDate = (hurried && dates.find((d) => d.kind === 'dated' && !inSubject(d))) || dates[0];
+    if (chosenDate?.until) guess.endDate = chosenDate.startDate;
+    else if (chosenDate) Object.assign(guess, { startDate: chosenDate.startDate, endDate: chosenDate.endDate, scattered: chosenDate.scattered });
     // Times are read with the dates taken out, so "Dec 21-23" is never 9 PM to 11 PM.
     let rest = words;
     for (const d of [...all].reverse()) rest = `${rest.slice(0, d.index)} | ${rest.slice(d.end)}`;
@@ -410,12 +418,13 @@ function holdsDate(value) {
 /**
  * An email's lines split into its From lines ({ line, sent }: `sent` the Date and Sent lines of
  * the same email) and the body to read, without header lines or a reply's "On ... wrote:" line.
- * `sent` holds every Date and Sent line, in order.
+ * `sent` holds every Date and Sent line, in order; `subjects` the body's lines that were subjects.
  */
 function splitHeaders(lines) {
     const froms = [];
     const body = [];
     const allSent = [];
+    const subjects = []; // which lines of the body are subject lines
     let block = { sent: [] };
     let headers = true; // in an email's header lines
     let skipping = false;
@@ -457,6 +466,7 @@ function splitHeaders(lines) {
         }
         const subject = /^subject:\s*(.*)$/i.exec(bare);
         if (subject) {
+            subjects.push(body.length);
             body.push(subject[1]);
             continue;
         }
@@ -464,7 +474,7 @@ function splitHeaders(lines) {
         // "From: Dec 21", "To: Dec 23", "Date: Friday Dec 11" in the message: its words, without the colon.
         body.push(header && (from || SKIP_HEADER.test(bare)) ? `${header[1]} ${header[2]}` : line);
     }
-    return { froms, body, sent: allSent };
+    return { froms, body, sent: allSent, subjects };
 }
 
 /** "from 1 to close": that time to the center's closing time ("HH:MM"), when it is known and later. */
