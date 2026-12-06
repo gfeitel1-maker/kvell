@@ -28,7 +28,7 @@
 
 .who {
     display: grid;
-    gap: calc(var(--kv-space-1) / 2);
+    gap: var(--kv-space-1);
     min-width: 0;
 }
 
@@ -134,13 +134,6 @@
     content: '\203A' / '';
 }
 
-/* A day's stretches are a list; the list itself takes no room. */
-.column {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
 .note {
     padding: var(--kv-space-2);
 }
@@ -173,6 +166,62 @@
 .seg.seg_whole {
     font-weight: 400;
     color: var(--kv-muted);
+}
+
+/*
+ * A usual block that can be moved (TEACH-40): a target (kv-target) that shows the grab hand. While it
+ * is dragged it fades where it was, and the preview floats where it would land (the overlay plane, as
+ * any dragged item): blue-50 with a full blue outline when it can go there (D73), white with the deep
+ * blue outline and the warning words when it can't. Nothing moves on hover.
+ */
+.seg.seg_movable {
+    cursor: grab;
+}
+
+.seg.seg_dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+.seg.seg_preview {
+    z-index: 4;
+    pointer-events: none;
+    background: var(--kv-blue-50);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-overlay);
+}
+
+.seg.seg_preview.seg_refused {
+    background: var(--kv-white);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-overlay);
+}
+
+/*
+ * A block's Move… and Copy…, and their small form, above the week like the cover's Remove question:
+ * the question or title takes its own line; the day and two times sit side by side when there is room.
+ */
+.move-title {
+    flex-basis: 100%;
+    font-size: var(--kv-text-sm);
+}
+
+.move-fields {
+    display: grid;
+    flex-basis: 100%;
+    /* Each field as wide as a day or a time needs, never stretched across a wide window. */
+    grid-template-columns: repeat(auto-fit, minmax(140px, 220px));
+    gap: var(--kv-space-3);
+}
+
+.move-error {
+    flex-basis: 100%;
+}
+
+.move-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
 }
 
 /* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */

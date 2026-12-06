@@ -990,7 +990,7 @@ describe('the usual schedule', () => {
         };
         const said = (field) => {
             const control = form().querySelector(`[data-field="${field}"]`);
-            return [control.getAttribute('aria-invalid'), $(el, `[id="${control.getAttribute('aria-describedby')}"]`).textContent];
+            return [control.getAttribute('aria-invalid'), $(el, `[id="${control.getAttribute('aria-describedby')}"]`)?.textContent ?? ''];
         };
         await save();
         expect(said('roomId')).toEqual(['true', 'Choose the room.']);
@@ -1041,7 +1041,7 @@ describe('the usual schedule', () => {
         await choose(el, 't-ana');
         daySection(el, 1).querySelector('[data-action="change"]').click();
         await flush();
-        expect(daySection(el, 1).querySelector('.block').className).toBe('block kv-selected');
+        expect(daySection(el, 1).querySelector('.block').className).toBe('block block_movable kv-selected');
         const form = $(el, '[data-form]');
         expect(form.querySelector('h4').textContent).toBe('Change block');
         expect(form.querySelector('[data-field="roomId"]').value).toBe('r-tod');
@@ -1710,7 +1710,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(daySection(el, 1).querySelector('[data-action="add-block"]').className).toBe('kv-button kv-button_text kv-focus add');
         row.querySelector('[data-action="remove"]').click();
         await flush();
-        expect(row.className).toBe('block block_asking');
+        expect(row.className).toBe('block block_movable block_asking');
     });
 });
 

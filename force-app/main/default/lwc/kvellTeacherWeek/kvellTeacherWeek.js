@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, addDays, weekdayOf, toMinutes, problemSubjects } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects } from 'c/coverageRules';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays } from 'c/kvellGrid';
+import { canMove, moveRefusal, moveChange, blockWhat, moveForm } from 'c/kvellTeachers';
 import { word, Word } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
@@ -9,6 +10,10 @@ let tokens = 0; // each Make inactive's or cover removal's own token, so only th
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const CLOSED_LABEL_PX = 24; // closed time at least this tall says Closed, as on the grid
 const DEFAULT_HOURS = ['07:00', '18:00'];
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const USUAL_PLACES = ['room', 'break', 'planning', 'onShift'];
+const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
+const SNAP_MINUTES = 5;
 
 /**
  * One teacher's week (D42), like Shoresh's Activity view: the days of the week containing today
@@ -28,11 +33,20 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * made without its absences and covers, and the first such day of the week shown is asked for, as
  * on one room's week (ROOMS-11), so a holder that loads only dates outside what it holds still
  * loads the whole week.
+ *
+ * A usual block (room, break, planning time, on shift) still on the schedule can be dragged with a
+ * mouse or pen to another time or day of the week shown, snapping to 5 minutes, Ctrl (Cmd on a Mac)
+ * copying instead (TEACH-40); a preview shows where it lands, or why it can't (TEACH-41), and the
+ * drop saves at once as one change by the usual-schedule rules (TEACH-42), so Undo takes it back.
+ * Choosing the block instead offers Move… and Copy…, the same small form as on the Teachers screen
+ * (TEACH-43). Covers and absences are dated records, never dragged.
+ *
  * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
  * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
- * 'cover', id, token } }, each settled when `saved` answers its token.
+ * 'cover', id, token } } or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, token },
+ * TEACH-42), each settled when `saved` answers its token.
  */
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
@@ -44,6 +58,10 @@ export default class KvellTeacherWeek extends LightningElement {
     pendingInactive = null; // Make inactive sent and not yet answered: { token, teacherId }
     removing = null; // the cover whose Remove is being asked about: { coverId, segKey, date, label, question }
     pendingRemove = null; // a cover removal sent and not yet answered: { token, teacher, room, on, start, end }
+    pendingMove = null; // a block moved or copied, sent and not yet answered: { token, done, failed }
+    drag = null; // a block being dragged: { blockId, segKey, pointerId, x, y, dragging, to?, copy?, refused? }
+    menu = null; // a block chosen: { blockId, segKey, date, mode: null | 'move' | 'copy', form: { weekday, start, end }, errors }
+    clickAfterDrag = false; // the click a drop sends is not a choice
     _saved;
 
     renderedCallback() {
@@ -52,8 +70,13 @@ export default class KvellTeacherWeek extends LightningElement {
             this.asked = date;
             this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
         }
+        // The day list shows the day being chosen, whatever the options were before.
+        for (const select of this.template.querySelectorAll('select[data-move-field]')) {
+            if (select.value !== select.dataset.value) select.value = select.dataset.value;
+        }
         if (this.focusNext) {
-            const target = this.template.querySelector(this.focusNext);
+            // One selector, or several in order of preference.
+            const target = [this.focusNext].flat().map((selector) => this.template.querySelector(selector)).find(Boolean);
             this.focusNext = null;
             if (target) target.focus();
         }
@@ -65,6 +88,11 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set data(value) {
         this.change({ data: value });
+        // A chosen block that is no longer in the records can't be moved; say so rather than keep a stale form.
+        if (this.menu && !this.blockById(this.menu.blockId)) {
+            this.menu = null;
+            this.status = 'That block was changed elsewhere, so nothing was moved. Look again and move it if needed.';
+        }
     }
 
     /**
@@ -78,6 +106,13 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (this.pendingMove && value?.token === this.pendingMove.token) {
+            const { done, failed } = this.pendingMove;
+            const why = typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
+            this.status = value.ok ? done : `${failed}: ${why || 'it could not be saved'}.`;
+            this.pendingMove = null;
+            return;
+        }
         if (this.pendingRemove && value?.token === this.pendingRemove.token) {
             this.status = coverRemovedText(this.pendingRemove, value, this.input.data?.words);
             this.pendingRemove = null;
@@ -111,6 +146,9 @@ export default class KvellTeacherWeek extends LightningElement {
         this.pendingInactive = null;
         this.removing = null;
         this.pendingRemove = null;
+        this.pendingMove = null;
+        this.menu = null;
+        this.drag = null;
         this.change({ teacherId: value, offset: 0 });
     }
 
@@ -120,26 +158,243 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     previousWeek() {
-        this.removing = null;
+        this.leaveWeek();
         this.change({ offset: this.input.offset - 1 });
     }
 
     nextWeek() {
-        this.removing = null;
+        this.leaveWeek();
         this.change({ offset: this.input.offset + 1 });
     }
 
     /** Back to the week containing today. The button stays (marked unavailable there), so focus stays on it. */
     thisWeek() {
-        this.removing = null;
+        this.leaveWeek();
         this.change({ offset: 0 });
     }
 
-    /** The days drawn, with the cover being asked about marked as the one chosen. */
+    /** Another week: a question, a chosen block or a drag on this one goes. */
+    leaveWeek() {
+        this.removing = null;
+        this.menu = null;
+        this.drag = null;
+    }
+
+    /**
+     * The days drawn: the cover being asked about or the block chosen marked as the one chosen (D73),
+     * the block being dragged faded where it was, and the preview where it would land (TEACH-40).
+     */
     get columns() {
-        const chosen = this.removing?.segKey;
-        if (!chosen) return this.view.columns;
-        return this.view.columns.map((c) => ({ ...c, segments: c.segments.map((s) => (s.key === chosen ? { ...s, className: `${s.className} kv-selected` } : s)) }));
+        const chosen = this.removing?.segKey ?? this.menu?.segKey;
+        const drag = this.drag?.dragging ? this.drag : null;
+        if (!chosen && !drag) return this.view.columns;
+        return this.view.columns.map((c) => ({
+            ...c,
+            preview: drag?.to?.date === c.date ? this.previewOf(drag) : null,
+            segments: c.segments.map((s) => {
+                if (s.key === chosen) return { ...s, className: `${s.className} kv-selected` };
+                if (s.key === drag?.segKey) return { ...s, className: `${s.className} seg_dragging` };
+                return s;
+            })
+        }));
+    }
+
+    /** Where a dragged block would land, in words: blue-50 with a blue outline, or why it can't go there. */
+    previewOf(drag) {
+        const { rangeStart, rangeEnd } = this.view;
+        const from = Math.max(toMinutes(drag.to.start), rangeStart);
+        const to = Math.min(toMinutes(drag.to.end), rangeEnd);
+        const day = DAY_NAMES[drag.to.weekday];
+        const label = drag.refused ? `Can't drop here: ${drag.refused}` : `${drag.copy ? 'Copy' : 'Move'} to ${day}, ${spoken(drag.to.start, drag.to.end)}`;
+        return {
+            className: `seg seg_preview${drag.refused ? ' seg_refused' : ''}`,
+            labelClass: `seg-label kv-on-mark${drag.refused ? ' kv-warning' : ''}`,
+            style: `top:${(from - rangeStart) * PX_PER_MINUTE}px;height:${Math.max(to - from, 0) * PX_PER_MINUTE}px`,
+            label
+        };
+    }
+
+    blockById(id) {
+        return (this.input.data?.usualBlocks ?? []).find((b) => b.id === id);
+    }
+
+    // ---------- dragging a usual block (TEACH-40 to TEACH-42) ----------
+
+    /** A usual block pressed with a mouse or pen may be dragged; touch keeps the block's Move… and Copy…. */
+    pressBlock(event) {
+        this.clickAfterDrag = false;
+        if (event.button !== 0 || event.pointerType === 'touch') return;
+        const { blockId, segKey } = event.currentTarget.dataset;
+        this.drag = { blockId, segKey, pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+
+    /**
+     * Past a few pixels it is a drag: up and down moves the time in 5-minute steps, the day under the
+     * pointer is the day it goes to, and Ctrl (Cmd on a Mac) held copies instead.
+     */
+    dragBlock(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
+        const b = this.blockById(drag.blockId);
+        const length = toMinutes(b.end) - toMinutes(b.start);
+        const moved = Math.round((event.clientY - drag.y) / PX_PER_MINUTE / SNAP_MINUTES) * SNAP_MINUTES;
+        // It stays within the hours drawn, the way a dragged item stays on its board.
+        const { rangeStart, rangeEnd } = this.view;
+        const start = Math.max(Math.min(toMinutes(b.start) + moved, rangeEnd - length), rangeStart);
+        const over = [...this.template.querySelectorAll('.column[data-date]')].find((column) => {
+            const box = column.getBoundingClientRect();
+            return event.clientX >= box.left && event.clientX < box.right;
+        });
+        const date = over?.dataset.date ?? drag.to?.date ?? drag.segKey.slice(0, 10);
+        const to = { date, weekday: weekdayOf(date), start: toTime(start), end: toTime(start + length) };
+        const copy = event.ctrlKey || event.metaKey;
+        const was = drag.to;
+        if (drag.dragging && was.date === to.date && was.start === to.start && drag.copy === copy) return;
+        this.drag = { ...drag, dragging: true, to, copy, refused: this.dropRefusal(b, to, copy) };
+    }
+
+    /**
+     * Why a block can't be dropped at `to` on the week shown (TEACH-41): a day not open on the week
+     * (closed, not loaded, can't be worked out), the usual-schedule rules (moveRefusal), and the hours
+     * drawn for that day, so the grey of closed time is never a place to drop.
+     */
+    dropRefusal(b, to, copy) {
+        const column = this.view.columns.find((c) => c.date === to.date);
+        if (column.state === 'closed') return `${column.listLabel} is a closed day.`;
+        if (column.state !== 'open') return `${column.listLabel} isn't loaded yet.`;
+        const refused = moveRefusal(this.input.data, b, to, { copy, today: this.input.today });
+        if (refused) return refused.text;
+        const { open, close } = column.hours;
+        if (toMinutes(to.start) < toMinutes(open) || toMinutes(to.end) > toMinutes(close)) {
+            return `That reaches outside the hours on ${column.listLabel}, ${spoken(open, close)}.`;
+        }
+        return '';
+    }
+
+    /** Dropped: saved at once as one change (TEACH-42), or refused in words with nothing sent (TEACH-41). */
+    dropBlock(event) {
+        const drag = this.drag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        this.drag = null;
+        if (!drag.dragging) return; // a press without a drag is a click: the block's actions open
+        this.clickAfterDrag = true;
+        const verb = drag.copy ? 'copied' : 'moved';
+        if (drag.refused) {
+            this.status = `${drag.refused} Nothing was ${verb}.`;
+            return;
+        }
+        this.save(this.blockById(drag.blockId), drag.to, drag.copy, null); // a pointer drop leaves focus where it is
+    }
+
+    /** Pointer lost, or Escape while dragging: nothing is moved. */
+    cancelDrag() {
+        this.drag = null;
+    }
+
+    blockKey(event) {
+        if (event.key === 'Escape' && this.drag) {
+            event.stopPropagation();
+            this.cancelDrag();
+        }
+    }
+
+    /** One change through the door, with its own token, said in words now and settled by its answer. */
+    save(b, to, copy, focus) {
+        const moved = moveChange(this.input.data, b, to, { copy, today: this.input.today });
+        this.menu = null;
+        this.focusNext = focus;
+        if (!moved) {
+            this.status = 'Nothing changed.';
+            return;
+        }
+        const token = `teacher-week-${++tokens}`;
+        this.pendingMove = { token, done: moved.done, failed: moved.failed };
+        this.status = moved.said;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...moved.change, token } } }));
+    }
+
+    // ---------- a block's Move… and Copy… (TEACH-43), the route without dragging ----------
+
+    /** Choosing a usual block (a click or Enter) shades it and offers Move… and Copy… above the week. */
+    chooseBlock(event) {
+        if (this.clickAfterDrag) {
+            this.clickAfterDrag = false;
+            return;
+        }
+        const { blockId, segKey } = event.currentTarget.dataset;
+        const b = this.blockById(blockId);
+        this.removing = null;
+        this.asking = false;
+        this.status = '';
+        this.menu = { blockId, segKey, mode: null, form: { weekday: String(b.weekday), start: b.start, end: b.end }, errors: {} };
+        this.focusNext = '[data-action="block-move"]';
+    }
+
+    /** What the block's actions and its form show. */
+    get menuView() {
+        const menu = this.menu;
+        if (!menu) return null;
+        const data = this.input.data;
+        const b = this.blockById(menu.blockId);
+        const what = blockWhat(b, data);
+        const day = DAY_NAMES[Number(b.weekday)];
+        const form = menu.mode ? moveForm({ ...b, weekday: menu.form.weekday, mode: menu.mode }, data, openWeekdays(data.center)) : null;
+        const error = (field) => menu.errors[field] ?? '';
+        return {
+            label: `${what}, ${day}`,
+            question: `${what}, ${spoken(b.start, b.end)} on ${day}, on ${this.view.name}'s ${word('usualSchedule', data.words)}.`,
+            moveLabel: `Move ${what}, ${day}`,
+            copyLabel: `Copy ${what}, ${day}`,
+            form: form && {
+                ...form,
+                values: menu.form,
+                weekdayError: error('weekday'),
+                weekdayInvalid: String(Boolean(error('weekday'))),
+                timesError: error('times'),
+                timesInvalid: String(Boolean(error('times')))
+            }
+        };
+    }
+
+    /** Move… or Copy…: the same small form, the day and times only, with the block's own as they are. */
+    chooseMode(event) {
+        this.menu = { ...this.menu, mode: event.currentTarget.dataset.action === 'block-copy' ? 'copy' : 'move', errors: {} };
+        this.focusNext = '[data-move-field="weekday"]';
+    }
+
+    /** A field changed: its error goes (start and end share one). */
+    editMove(event) {
+        const field = event.target.dataset.moveField;
+        const errors = { ...this.menu.errors };
+        delete errors[field === 'weekday' ? 'weekday' : 'times'];
+        this.menu = { ...this.menu, form: { ...this.menu.form, [field]: event.target.value }, errors };
+    }
+
+    /** The form's Save: refused in words by its field (TEACH-41), or sent as one change (TEACH-42). */
+    saveMove() {
+        const { blockId, segKey, mode, form } = this.menu;
+        const b = this.blockById(blockId);
+        const copy = mode === 'copy';
+        const refused = moveRefusal(this.input.data, b, form, { copy, today: this.input.today });
+        if (refused) {
+            this.menu = { ...this.menu, errors: { [refused.field]: refused.text } };
+            this.focusNext = '[data-move-field][aria-invalid="true"]';
+            return;
+        }
+        // Focus goes back to the block's place on the week (the moved block arrives with the reload).
+        this.save(b, form, copy, [`[data-seg-key="${segKey}"]`, `.day-head[data-date="${segKey.slice(0, 10)}"]`]);
+    }
+
+    /** Close, Cancel or Escape: nothing is sent, and focus goes back to the block. */
+    closeMenu() {
+        this.focusNext = `[data-seg-key="${this.menu.segKey}"]`;
+        this.menu = null;
+    }
+
+    menuKey(event) {
+        if (event.key === 'Escape') this.closeMenu();
     }
 
     /** A cover block chosen: Remove asks first, above the week (ACT-18). */
@@ -152,6 +407,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const room = nameOf((data.rooms ?? []).find((r) => r.id === cover.roomId));
         const day = format(cover.date, { weekday: 'long', month: 'long', day: 'numeric' });
         const what = word('cover', words);
+        this.menu = null;
         this.removing = {
             coverId,
             segKey,
@@ -198,6 +454,7 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     askInactive() {
+        this.menu = null;
         this.focusNext = '[data-action="inactive-yes"]';
         this.asking = true;
         this.status = '';
@@ -267,6 +524,20 @@ function placeOf(seg, words, roomsById) {
             return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-empty' };
         }
     }
+}
+
+/**
+ * The usual block a stretch of the teacher's day comes from: theirs, on that weekday, in force on
+ * that date, of the stretch's kind (and room), holding the stretch's start; null for a cover, an
+ * absence, a double-booking or time in no block.
+ */
+function usualBlockOf(seg, data, teacherId, date) {
+    if (seg.coverId || !USUAL_PLACES.includes(seg.place)) return null;
+    const weekday = weekdayOf(date);
+    const at = toMinutes(seg.start);
+    return (data.usualBlocks ?? []).find((b) => b.teacherId === teacherId && Number(b.weekday) === weekday && b.kind === seg.place
+        && (seg.place !== 'room' || b.roomId === seg.roomId) && (!b.effectiveFrom || b.effectiveFrom <= date) && (!b.effectiveUntil || b.effectiveUntil >= date)
+        && !checkTimes(b.start, b.end) && toMinutes(b.start) <= at && at < toMinutes(b.end)) ?? null;
 }
 
 /** A problem the coverage rules found for this teacher, in the center's words; null for any other kind. */
@@ -352,6 +623,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
             headHint: `, ${fullDate}: open this day on the grid`,
             listLabel: fullDate,
+            // What a drop there meets (TEACH-41).
+            state: day.state,
+            hours: day.hours,
             problemsLabel: `${fullDate}: ${word('problem', words)} notes`,
             problems: (day.problems ?? []).map((text, i) => ({ key: `${day.date}-p${i}`, text })),
             segments: [],
@@ -375,20 +649,25 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 const from = Math.max(toMinutes(s.start), range.start);
                 const to = Math.min(toMinutes(s.end), range.end);
                 const place = placeOf(s, words, roomsById);
+                // A stretch from a usual block still on the schedule can be dragged or chosen to move (TEACH-40, TEACH-43).
+                const usual = usualBlockOf(s, data, teacherId, day.date);
+                const movable = usual && canMove(usual, today) ? usual : null;
                 // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
                 const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
                 const said = `${fullDate}, ${when}: ${place.said}.`;
                 const cover = place.kind === 'cover';
                 column.segments.push({
                     key: `${day.date}-${s.start}`,
-                    className: `seg seg_${place.kind} ${place.mark}${cover ? ' kv-target kv-focus' : ''}`,
+                    className: `seg seg_${place.kind} ${place.mark}${cover || movable ? ' kv-target kv-focus' : ''}${movable ? ' seg_movable' : ''}`,
                     style: at(from, to),
                     label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? place.label : '',
                     said,
                     title: said,
                     // A cover block is a button: choosing it asks to remove it (ACT-18).
                     coverId: cover ? s.coverId : undefined,
-                    removeHint: cover ? ` Remove this ${word('cover', words)}.` : undefined
+                    removeHint: cover ? ` Remove this ${word('cover', words)}.` : undefined,
+                    blockId: movable?.id,
+                    moveHint: movable ? ` Move or copy this block of the ${word('usualSchedule', words)}.` : undefined
                 });
             }
             if (!column.segments.some((s) => !s.hidden) && !column.problems.length) column.note = 'Not scheduled';
@@ -428,6 +707,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         canRecordAbsence: active,
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
+        rangeStart: range.start,
+        rangeEnd: range.end,
         hourLabels: marks.labels,
         hourLines: marks.lines,
         gridStyle: columnsTemplate,

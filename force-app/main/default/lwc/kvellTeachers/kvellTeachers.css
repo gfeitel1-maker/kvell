@@ -225,6 +225,47 @@
     flex-wrap: wrap;
 }
 
+/*
+ * Move… and Copy… (TEACH-44): quiet text buttons under Change and Remove, at the right, so the
+ * block's two lines keep their width in the 380px panel. Asking "Remove it?" hides them.
+ */
+.block-moves {
+    grid-row: 2;
+    grid-column: 2;
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--kv-space-1);
+}
+
+.block_movable .block-note {
+    grid-row: 2;
+}
+
+.block_asking .block-moves {
+    display: none;
+}
+
+/* A block that can be dragged to another day shows the grab hand; the one being dragged fades where it was. */
+.block_movable {
+    cursor: grab;
+}
+
+.block_dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+/* The day a dragged block would land on: shaded with a full outline when it can go there (D73), saying what dropping does. */
+.day_drop {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+}
+
+.drop-note {
+    margin: 0;
+    color: var(--kv-ink);
+}
+
 .add {
     justify-self: start;
 }
