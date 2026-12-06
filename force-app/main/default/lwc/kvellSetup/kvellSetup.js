@@ -289,6 +289,27 @@ export default class KvellSetup extends LightningElement {
         this.errors = {};
     }
 
+    /** The open section has changes not saved yet: said beside its Save, with Cancel to drop them (U12). */
+    get sectionUnsaved() {
+        return Boolean(this.dirty[this.section]);
+    }
+
+    /**
+     * Cancel drops the open section's changes and shows what is saved again; nothing is sent. Focus
+     * goes to the section's Save, which stays where it was.
+     */
+    cancelSection() {
+        const key = this.section;
+        this.dirty = { ...this.dirty, [key]: false };
+        if (key === 'reasons') this.newReason = '';
+        if (key === 'words') this.askingDefaults = false;
+        this.refused = without(this.refused, key);
+        this.errors = {};
+        this.takeRecords();
+        this.status = 'Your changes were dropped; nothing was saved.';
+        this.focusAfter = `[data-save="${key}"]`;
+    }
+
     // ---------- the center ----------
 
     get weekdays() {
@@ -377,14 +398,14 @@ export default class KvellSetup extends LightningElement {
             return {
                 key,
                 label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
-                hint: WORD_HINTS[key] ?? '',
+                // Kvell's own word under every box, so a blank box never looks like a typed word (U17).
+                hint: `Kvell's word: ${DEFAULT_WORDS[key]}${WORD_HINTS[key] ? ` (${WORD_HINTS[key]})` : ''}`,
                 hintId: `${key}-hint`,
                 changed,
                 changedId: `${key}-changed`,
                 errorId: `${key}-error`,
-                describedBy: [changed ? `${key}-changed` : null, WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
+                describedBy: [changed ? `${key}-changed` : null, `${key}-hint`, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' '),
                 value,
-                placeholder: DEFAULT_WORDS[key],
                 error: this.errors[key] ?? '',
                 invalid: this.errors[key] ? 'true' : null
             };
@@ -471,7 +492,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get addReasonLabel() {
-        return `Add the ${word('reason', this.words)}`;
+        return `Add ${word('reason', this.words)}`;
     }
 
     get reasonsNote() {
@@ -586,7 +607,7 @@ export default class KvellSetup extends LightningElement {
                 rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',
                 past: Boolean(this.today && isDate(d.date) && d.date < this.today),
                 className: editing ? 'kv-selected' : '',
-                editLabel: `Edit ${label}`,
+                editLabel: `Change ${label}`,
                 removeLabel: `Remove ${label}`,
                 asking: this.removing === d.id,
                 confirmLabel: `Yes, remove ${label}`
@@ -615,7 +636,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get specialHeading() {
-        return this.special?.id ? `Edit ${this.special.original}` : 'Add a special day';
+        return this.special?.id ? `Change ${this.special.original}` : 'Add special day';
     }
 
     get closedLabel() {

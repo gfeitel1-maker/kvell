@@ -1,8 +1,9 @@
 @import 'c/kvellStyles';
 
 /*
- * The house pattern (D72): the lists on the left, the chosen one's editor in a fixed column on the
- * right, the same width and stacking point as on Teachers and Leave.
+ * The house pattern (D72): the lists on the left, the chosen one's editor in the shared side panel
+ * (kv-panel) on the right, 380px wide. Below 1180px the lists take the full width and the panel is
+ * the shared drawer over the right side, shown only while one is chosen (the skill's side-panel rule).
  */
 .rooms {
     display: grid;
@@ -12,15 +13,9 @@
     padding: var(--kv-space-4);
 }
 
-/* Narrow: the editor drops below the lists; opening it moves focus to its heading, bringing it into view. */
-@media (max-width: 1180px) {
+@media (max-width: 1179.98px) {
     .rooms {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .side {
-        position: static;
-        max-height: none;
     }
 }
 
@@ -29,14 +24,6 @@
     display: grid;
     gap: var(--kv-space-4);
     min-width: 0;
-}
-
-/* The editor stays in view while the lists scroll; a long one scrolls inside itself. */
-.side {
-    position: sticky;
-    top: var(--kv-space-4);
-    max-height: calc(100vh - 2 * var(--kv-space-4));
-    overflow-y: auto;
 }
 
 /* A long name without spaces wraps inside its row rather than running out of the card. */
@@ -51,29 +38,6 @@
     align-items: center;
     gap: var(--kv-space-2);
     padding: var(--kv-space-3) var(--kv-space-4);
-}
-
-/*
- * The editor's header, as on Teachers: its title, then "Open its week" at the right, on one line. The
- * title keeps at least 8rem, so the button moves under it only when the line is too narrow for both.
- */
-.panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-2);
-}
-
-.panel-head .kv-button {
-    flex: none;
-}
-
-.panel-head .kv-title {
-    flex: 1 1 8rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-    scroll-margin-top: var(--kv-space-4);
 }
 
 .kv-field > label {
@@ -114,5 +78,6 @@
 
 .actions {
     display: flex;
+    align-items: center;
     gap: var(--kv-space-2);
 }

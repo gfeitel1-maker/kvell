@@ -359,8 +359,29 @@ export default class KvellTeachers extends LightningElement {
         this.update({ draft: baseline, errors: {}, status: '' });
     }
 
+    /**
+     * Close (or Escape anywhere in the panel) puts the teacher away (D68: one panel pattern): nothing
+     * is saved, typed changes that go with it are said in words, and focus goes back to their row
+     * (or to the search when it hides the row, or to Add for a new teacher).
+     */
+    closePanel() {
+        const { draft } = this.state;
+        // A change already sent is being saved, not dropped: say nothing about it.
+        const status = this.pendingEdit ? '' : this.unsavedNote();
+        this.pendingNew = null;
+        const listed = this.view.groups.some((g) => g.rows.some((r) => r.id === draft.id));
+        this.focusNext = !draft.id ? '[data-action="add"]' : listed ? `.kv-row[data-id="${draft.id}"]` : '[data-search]';
+        this.update({ chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
+    }
+
+    /** Escape in the panel closes it, unless a question or block form inside took the key first. */
+    panelKey(event) {
+        if (event.key === 'Escape' && this.state.draft) this.closePanel();
+    }
+
     /** Leaving with typed changes says so first and stays; choosing it again leaves without them. */
-    openWeek() {
+    openWeek(event) {
+        event.preventDefault(); // a link to another screen, never to a page address
         if (!this.state.leaving && this.unsavedNote()) {
             this.update({ leaving: true, status: "Some changes here aren't saved. Save them first, or choose Open their week again to leave without them." });
             return;
@@ -403,7 +424,9 @@ export default class KvellTeachers extends LightningElement {
 
     /** Escape closes the form like Cancel, and says in words when typed changes went with it. */
     blockFormKey(event) {
-        if (event.key === 'Escape') this.closeBlock(this.blockNote(), this.blockOpener());
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); // the form closes, not the whole panel
+        this.closeBlock(this.blockNote(), this.blockOpener());
     }
 
     /** The button that opened the block form: the block's Change, or its day's add button. */
@@ -467,7 +490,10 @@ export default class KvellTeachers extends LightningElement {
     /** Escape on "Remove it?" keeps the block, as Keep does. */
     removeKey(event) {
         const { id } = event.currentTarget.dataset;
-        if (event.key === 'Escape' && this.state.removing === id) this.keep(id);
+        if (event.key === 'Escape' && this.state.removing === id) {
+            event.stopPropagation(); // the question closes, not the whole panel
+            this.keep(id);
+        }
     }
 
     keep(id) {
@@ -511,7 +537,9 @@ export default class KvellTeachers extends LightningElement {
 
     /** Escape on the copy question cancels it, as Cancel does. */
     copyKey(event) {
-        if (event.key === 'Escape') this.cancelCopy();
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); // the question closes, not the whole panel
+        this.cancelCopy();
     }
 
     /** The first open weekday's blocks replace every other open weekday's, from today on. */
@@ -715,7 +743,10 @@ export function buildView(state) {
         emptyText: teachers.length ? `No ${word('teacher', words)} has a name with "${query.trim()}".` : `No ${word('teachers', words)} yet. Add the first one.`,
         editor: editorView(state, words),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
-        status: state.status
+        status: state.status,
+        // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
+        panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
+        panelLabel: draft ? editorView(state, words).title : 'Details'
     };
 }
 
@@ -725,8 +756,13 @@ function editorView(state, words) {
     const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
     // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
     if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
+    const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
-        title: draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`,
+        // The panel names the chosen teacher, with the kind under it (D68: one panel header).
+        title,
+        kind: draft.id ? Word('teacher', words) : '',
+        closeLabel: `Close ${title}`,
+        hasChanges: !sameDraft(draft, state.baseline),
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
@@ -764,7 +800,7 @@ function scheduleView(state, words, rooms, roomsById) {
             note: notes.join(' · '),
             editing: block?.id === b.id,
             asking: state.removing === b.id,
-            className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
+            className: `block${block?.id === b.id ? ' kv-selected' : ''}${state.removing === b.id ? ' block_asking' : ''}`,
             // The day leads each name, so the same block on five days is never five identical buttons.
             changeLabel: `Change ${dayName}: ${what}, ${when}`,
             removeLabel: `Remove ${dayName}: ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
