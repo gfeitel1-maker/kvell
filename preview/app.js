@@ -17,12 +17,15 @@ app.addEventListener('needdata', (e) => {
     status.textContent = `Showing ${e.detail.date}.`;
 });
 app.addEventListener('save', (e) => {
+    const { token } = e.detail.change;
     try {
         data = applyChange(data, e.detail.change, `new-${next++}`);
         app.data = data;
         status.textContent = `Saved (until reload): ${describe(e.detail.change)}.`;
+        if (token) app.saved = { token, ok: true, error: null };
     } catch (error) {
         status.textContent = `Not saved: ${error.message}`;
+        if (token) app.saved = { token, ok: false, error: error.message };
     }
 });
 document.getElementById('app').appendChild(app);
@@ -33,5 +36,6 @@ function describe(change) {
         const room = data.rooms.find((r) => r.id === change.cover.roomId);
         return `${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end}`;
     }
+    if (change.type === 'saveRecords') return change.changes.map(describe).join('; ');
     return change.type === 'removeRecord' ? `removed a ${change.kind}` : `${change.kind} ${change.record.name ?? change.record.label ?? ''}`.trim();
 }

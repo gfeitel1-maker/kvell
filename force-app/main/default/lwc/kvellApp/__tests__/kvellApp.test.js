@@ -237,4 +237,31 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
     });
+
+    test('LEAVE-22 the leave screen\'s ask for a date\'s records is passed on, and that date becomes the one chosen', async () => {
+        const el = render();
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        go(el, 'leave');
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-leave').dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-20' } }));
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-01-20' }]);
+        // Back on the home, today is chosen again and its records asked for.
+        go(el, 'home');
+        expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY });
+        // With the last day that must be held with it, both are passed on.
+        go(el, 'leave');
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-leave').dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-20', to: '2027-02-01' } }));
+        expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: '2027-01-20', to: '2027-02-01' });
+    });
+
+    test('LEAVE-11 the answer to a change sent with a token reaches the leave screen', async () => {
+        const el = render();
+        go(el, 'leave');
+        await flush();
+        el.saved = { token: 'accept-1', ok: true, error: null };
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-leave').saved).toEqual({ token: 'accept-1', ok: true, error: null });
+    });
 });

@@ -19,13 +19,20 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } },
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
- *         { type: 'removeRecord', kind, id }.
- * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`.
+ *         { type: 'removeRecord', kind, id },
+ *         { type: 'saveRecords', changes, token } (several saveRecord changes saved in order, each
+ *           only after the one before it has saved; the leave screen's Accept). A change with a
+ *           token is answered through `saved` { token, ok, error } once it and its reload are done.
+ * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`; the
+ * leave screen also `needdata` { date, to? }, to check days outside the records held (`to`: the
+ * last day that must be held with `date`).
  */
 export default class KvellApp extends LightningElement {
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, teacherId: null };
     plan;
     options = [];
+    /** The answer to the last change sent with a token: { token, ok, error } (the leave screen's Accept). */
+    @api saved;
 
     @api
     get data() {
@@ -189,6 +196,21 @@ export default class KvellApp extends LightningElement {
         this.update({ screen: 'day', focusRoom: roomId ?? null });
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
+    }
+
+    /**
+     * A screen needs the records for a date: that date becomes the one chosen, as when a day is
+     * chosen on the grid, so going back to the home reloads today's. The leave screen may add `to`,
+     * the last day that must be held with it.
+     */
+    passNeedData(event) {
+        const { date, to } = event.detail;
+        if (!to) {
+            this.goTo(date);
+            return;
+        }
+        this.update({ date, request: null });
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date, to } }));
     }
 
     /** A change from any screen, passed to whatever holds the records. */

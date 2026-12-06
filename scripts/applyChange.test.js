@@ -30,6 +30,14 @@ describe('preview saves', () => {
         expect(applyChange(data, { type: 'removeRecord', kind: 'usualBlock', id: 'b1' }, 'x').usualBlocks.map((b) => b.id)).toEqual(['b2', 'b3', 'b4']);
         const requests = applyChange({ ...data, requests: undefined }, { type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday' } }, 'q1');
         expect(requests.requests).toEqual([{ id: 'q1', text: 'Out Tuesday' }]);
+        // Several changes at once (an Accept): each applied in order, each new record its own id.
+        const accepted = applyChange({ ...requests, absences: [] }, { type: 'saveRecords', changes: [
+            { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: MONDAY } },
+            { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2026-12-08' } },
+            { type: 'saveRecord', kind: 'request', record: { id: 'q1', status: 'accepted' } }
+        ] }, 'n');
+        expect(accepted.absences.map((a) => [a.id, a.date])).toEqual([['n-1', MONDAY], ['n-2', '2026-12-08']]);
+        expect(accepted.requests).toEqual([{ id: 'q1', text: 'Out Tuesday', status: 'accepted' }]);
     });
 
     test('a kind or change it doesn\'t know is refused, not guessed', () => {

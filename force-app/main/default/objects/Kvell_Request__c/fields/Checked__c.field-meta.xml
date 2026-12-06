@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Checked__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The admin has checked the teacher, days and times Kvell read from the message, so the leave screen no longer marks them as not checked (D66).</description>
+    <inlineHelpText>Ticked when an admin confirms or corrects what was read from the message.</inlineHelpText>
+    <label>Checked</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>
