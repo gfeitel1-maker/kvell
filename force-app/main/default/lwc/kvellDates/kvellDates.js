@@ -21,8 +21,8 @@ const DATE = new RegExp(
         `(?<md>(?<mdM>${MONTH})\\s+(?<mdD>\\d{1,2})${ORD}(?![\\d:])(?:,?\\s*(?<mdY>\\d{4})(?!\\d))?)`,
         `(?<dm>(?<dmD>\\d{1,2})${ORD}\\s+(?:of\\s+)?(?<dmM>${MONTH})(?![a-z])(?:,?\\s*(?<dmY>\\d{4})(?!\\d))?)`,
         '(?<num>(?<numM>\\d{1,2})\\/(?<numD>\\d{1,2})(?:\\/(?<numY>\\d{4}|\\d{2}))?(?![\\d/])(?!\\s*days?\\b))',
-        // "Monday the 14th", "Mon, Dec 14": a day number written after the weekday decides the date.
-        `(?<wd>(?:(?<wdNext>next|this)\\s+)?(?<wdN>${WEEKDAY})s?(?![a-z])\\.?(?:,?\\s+(?:(?<wdM>${MONTH})\\s+(?<wdMD>\\d{1,2})${ORD}|the\\s+(?<wdTD>\\d{1,2})${ORD}|(?<wdOD>\\d{1,2})(?:st|nd|rd|th))(?![\\d:/a-z]))?)`,
+        // "Monday the 14th", "Mon, Dec 14", "Mon 12/14": a date written after the weekday decides it.
+        `(?<wd>(?:(?<wdNext>next|this)\\s+)?(?<wdN>${WEEKDAY})s?(?![a-z])\\.?(?:,?\\s+(?:(?<wdM>${MONTH})\\s+(?<wdMD>\\d{1,2})${ORD}(?:,?\\s*(?<wdY>\\d{4})(?!\\d))?|(?<wdNM>\\d{1,2})\\/(?<wdND>\\d{1,2})(?:\\/(?<wdNY>\\d{4}|\\d{2}))?|the\\s+(?<wdTD>\\d{1,2})${ORD}|(?<wdOD>\\d{1,2})(?:st|nd|rd|th))(?![\\d:/a-z]))?)`,
         '(?<rel>the day after tomorrow|day after tomorrow|tomorrow|today)(?![a-z])',
         '(?<ord>(?:the\\s+)?(?<ordD>\\d{1,2})(?:st|nd|rd|th)(?![a-z]))'
     ].join('|')})`,
@@ -32,8 +32,11 @@ const DATE = new RegExp(
 const JOIN = /\s*(?:-|–|—|to|through|thru|until|till)\s*(?:the\s+)?/y;
 // A day number alone ends a range that began with a month ("Dec 21-23"); "23 Dec" is a date of its own.
 const BARE_DAY = new RegExp(`(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))`, 'y');
-// "back on the 28th", "returning Monday": the day they return, not a day off.
-const RETURN = /\b(?:back|return|returns|returning)(?:\s+(?:on|by))?\s*$/;
+// "between Dec 21 and Dec 23": "and" joins a range only after "between".
+const BETWEEN = /\bbetween\s+$/;
+const AND_JOIN = /\s+and\s+(?:the\s+)?/y;
+// "back on the 28th", "returning Monday", "back to work Thursday": the day they return, not a day off.
+const RETURN = /\b(?:back|return|returns|returning)(?:\s+(?:to|at)\s+work)?(?:\s+(?:on|by))?\s*$/;
 // "out until Dec 10" with no day before it: the last day off, the first one not said.
 const UNTIL = /\b(?:until|till|til|through|thru)\s*(?:the\s+)?$/;
 // "Dec 9, 10 and 11": more days of the same month listed after the first.
@@ -46,6 +49,12 @@ const WEEKDAY_CUE = /(?:\b(?:on|this|next|until|till|til|thru|through|from|by|to
 const SENTENCE_START = /(?:^|[.!?]\s+|\n\s*)$/;
 // Not the start of a range of times ("Dec 9, 1-5pm").
 const LISTED_DAY = new RegExp(`(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))(?!\\s*(?:-|–|—|to)\\s*\\d)`, 'y');
+// Between days listed in full ("Dec 9 and Dec 11", "Thursday, Friday"); dates with their month may
+// also be listed one to a line, with or without a bullet ("•", "*"; "-" would be a range).
+const LIST_SEP = /\s*,\s*(?:and\s+)?|\s+and\s+/y;
+const LINE_SEP = /[ \t]*\n[ \t]*(?:[*•][ \t]*)?/y;
+// "from 1 to close", "2:30pm until closing", "3 to end of day": until the center closes.
+const TO_CLOSE = /(?<![\d:/.])(\d{1,2})(?::([0-5]\d))?\s*(a\.?m\.?|p\.?m\.?)?\s*(?:-|–|—|to|until|till|til)\s*(?:the\s+)?(?:close|closing|end of (?:the\s+)?day)\b/;
 const MERIDIEM = '(a\\.?m\\.?|p\\.?m\\.?)?';
 const TIME = new RegExp(
     `(?<![\\d:/.])(?:(from|between)\\s+)?(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}\\s*(-|–|—|to|until|till|and)\\s*(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}(?![\\d:a-z])`,
@@ -56,6 +65,11 @@ const VACATION = /\b(?:vacation|trip|holiday|holidays)\b/;
 const EMAIL = /[^\s<>"'(),;:[\]]+@[^\s<>"'(),;:[\]]+\.[a-z]{2,}/i;
 // Header lines that are not the request itself: the date it was sent would read as a day off.
 const SKIP_HEADER = /^(?:date|sent|to|cc|bcc|received|message-id|mime-version|content-[a-z-]+|reply-to|return-path|x-[a-z0-9-]+|in-reply-to|references|delivered-to|dkim-signature|arc-[a-z-]+|authentication-results|thread-[a-z-]+|importance):/i;
+// The line that starts a forwarded or replied-to email's own headers.
+const FORWARD = /^(?:-+\s*(?:forwarded|original)\s+message\s*-+|begin forwarded message:?|_{10,})$/i;
+// A reply's "On Mon, Dec 7, 2026 at 8:14 AM Ana <ana@...> wrote:": the date it was sent, not a day off.
+const REPLY_START = /^on\s.*\d/i;
+const WROTE = /\bwrote:\s*$/i;
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -104,7 +118,8 @@ function partsOf(g, base) {
     }
     if (g.num) return { month: Number(g.numM), day: Number(g.numD), year: g.numY ? fullYear(g.numY) : null };
     if (g.wd) {
-        if (g.wdMD) return { month: monthNumber(g.wdM), day: Number(g.wdMD), year: null };
+        if (g.wdMD) return { month: monthNumber(g.wdM), day: Number(g.wdMD), year: g.wdY ? Number(g.wdY) : null };
+        if (g.wdNM) return { month: Number(g.wdNM), day: Number(g.wdND), year: g.wdNY ? fullYear(g.wdNY) : null };
         if (g.wdTD || g.wdOD) return { day: Number(g.wdTD ?? g.wdOD) };
         const target = WEEKDAYS.indexOf(g.wdN.slice(0, 3)) + 1;
         let ahead = (target - weekdayOf(base) + 7) % 7;
@@ -139,6 +154,46 @@ function isDoubtfulWeekday(g, text, index, original, startsRange) {
     return !capital || SENTENCE_START.test(before);
 }
 
+/** How a date is written, for lists: only dates written the same way are listed together. */
+function dateKind(g) {
+    if (g.rel) return 'relative';
+    if (g.md || g.dm || g.num || g.wdMD || g.wdNM) return 'dated';
+    return g.wd && !g.wdTD && !g.wdOD ? 'weekday' : 'day';
+}
+
+/**
+ * Days listed after a date that starts at `first` ("Dec 9, 10 and 11", "Dec 9 and Dec 11",
+ * "Thursday and Friday"): their dates (null for one that isn't real) and where the list ends.
+ */
+function listedAfter(text, at, g, start, first, base, original) {
+    const kind = dateKind(g);
+    const listed = [];
+    let previous = first;
+    for (;;) {
+        LISTED_DAY.lastIndex = at;
+        const bare = start.month ? LISTED_DAY.exec(text) : null;
+        if (bare) {
+            listed.push(resolve({ day: Number(bare[1]), month: start.month, year: start.year }, first));
+            at = LISTED_DAY.lastIndex;
+            continue;
+        }
+        LIST_SEP.lastIndex = at;
+        LINE_SEP.lastIndex = at;
+        const sep = LIST_SEP.exec(text) ?? (kind === 'dated' ? LINE_SEP.exec(text) : null);
+        if (!sep || kind === 'day') break;
+        const from = at + sep[0].length;
+        DATE.lastIndex = from;
+        const next = DATE.exec(text);
+        if (next?.index !== from || dateKind(next.groups) !== kind || isDoubtfulWeekday(next.groups, text, from, original, false)) break;
+        // A weekday is the next one after the day before it; "tomorrow" counts from the day it was sent.
+        const date = resolve(partsOf(next.groups, kind === 'weekday' ? previous : base), first);
+        listed.push(date);
+        previous = date ?? previous;
+        at = from + next[0].length;
+    }
+    return { listed, at };
+}
+
 /**
  * Every date mentioned, in order, each with the end of its range if it has one; `scattered` when
  * days that aren't in a row are listed after it ("Dec 9 and 11").
@@ -163,7 +218,9 @@ function findDates(text, base, original) {
             index -= lead[0].length;
         }
         JOIN.lastIndex = end;
-        const join = last ? null : JOIN.exec(text);
+        AND_JOIN.lastIndex = end;
+        const between = BETWEEN.test(text.slice(Math.max(0, index - 10), index));
+        const join = last ? null : (JOIN.exec(text) ?? (between ? AND_JOIN.exec(text) : null));
         let next = null;
         if (join) {
             DATE.lastIndex = end + join[0].length;
@@ -185,22 +242,20 @@ function findDates(text, base, original) {
                 BARE_DAY.lastIndex = after;
                 const bare = BARE_DAY.exec(text);
                 if (bare && start.month) {
-                    last = { day: Number(bare[1]), month: start.month, year: start.year };
+                    const day = Number(bare[1]);
+                    // "Dec 30-2": a smaller day number is in the next month.
+                    last = day < start.day ? { day } : { day, month: start.month, year: start.year };
                     end = after + bare[0].length;
                 }
             }
-        } else if (start.month && !last) {
-            // Consecutive days listed after the first ("Dec 9, 10 and 11") are a range; any other
-            // list keeps its first day and says the days are scattered, for the admin to check.
-            const listed = [];
-            let at = end;
-            LISTED_DAY.lastIndex = at;
-            for (let more = LISTED_DAY.exec(text); more; more = LISTED_DAY.exec(text)) {
-                listed.push(Number(more[1]));
-                at = LISTED_DAY.lastIndex;
-            }
-            if (listed.length && listed.every((day, i) => day === start.day + i + 1)) {
-                last = { day: listed.at(-1), month: start.month, year: start.year };
+        } else if (!last) {
+            // Consecutive days listed after the first ("Dec 9, 10 and 11", "Thursday and Friday")
+            // are a range; any other list keeps its first day and says the days are scattered, for
+            // the admin to check.
+            const first = resolve(start, base);
+            const { listed, at } = first ? listedAfter(text, end, g, start, first, base, original) : { listed: [] };
+            if (listed.length && listed.every((date, i) => date === addDays(first, i + 1))) {
+                last = { date: listed.at(-1) };
                 end = at;
             } else if (listed.length) {
                 scattered = true;
@@ -209,7 +264,7 @@ function findDates(text, base, original) {
         // "the 21st to 23rd of December": the first day takes the month the last one names.
         if (last && !start.month && !start.date && last.month) Object.assign(start, { month: last.month, year: last.year });
         DATE.lastIndex = end;
-        const before = text.slice(Math.max(0, index - 20), index);
+        const before = text.slice(Math.max(0, index - 30), index);
         const returning = RETURN.test(before);
         const until = !last && UNTIL.test(before);
         const first = resolve(start, base);
@@ -260,7 +315,7 @@ function headerDate(value) {
     let m;
     while ((m = DATE.exec(text))) {
         const g = m.groups;
-        const year = g.mdY ?? g.dmY ?? g.numY;
+        const year = g.mdY ?? g.dmY ?? g.numY ?? g.wdY ?? g.wdNY;
         if (year) return resolve(partsOf(g, '2000-01-01'), '2000-01-01');
     }
     return null;
@@ -289,20 +344,25 @@ function isDate(value) {
  * - from: the address on a "From:" line (the first one that is a teacher's, for a forwarded
  *   email), or that line as written when it has no address; teacherId: the one teacher with that
  *   address, compared without case. Two teachers with one address is no match.
- * - startDate, endDate: the first date mentioned that isn't a return ("back on the 28th"), and the
- *   end of its range ("Dec 21-23", "21st to 23rd", "Dec 9, 10 and 11"); endDate is null for one
- *   day. A first date written after "until" ("out until Dec 10") is the last day, with startDate
- *   null. A weekday with a day number after it ("Monday the 14th") is that day of the month. Words like
- *   "tomorrow" and "Monday" (the next one on or after the day) count from the date the email was
- *   sent when a "Date:" or "Sent:" line gives one on or before today, otherwise from today.
- * - start, end: the first range of times ("1-5pm", "from 9 to 11:30"), else null (a whole day).
+ *   A "From:", "To:" or "Date:" line holding a date and no address ("From: Dec 21") is part of
+ *   the request, as is any "To:" or "Date:" line outside an email's header lines.
+ * - startDate, endDate: the first date mentioned that isn't a return ("back on the 28th", "back to
+ *   work Thursday"), and the end of its range ("Dec 21-23", "21st to 23rd", "between Dec 21 and
+ *   Dec 23", "Dec 9, 10 and 11", "Thursday and Friday"); endDate is null for one day. A first date
+ *   written after "until" ("out until Dec 10") is the last day, with startDate null. A weekday with
+ *   a date after it ("Monday the 14th", "Mon 12/14") is that date. A reply's "On ... wrote:" line
+ *   is skipped. Words like "tomorrow" and "Monday" (the next one on or after the day) count from
+ *   the date the email was sent when a "Date:" or "Sent:" line gives one on or before today (the
+ *   one with the From line chosen, for a forwarded email), otherwise from today.
+ * - start, end: the first range of times ("1-5pm", "from 9 to 11:30"), else "from 1 to close" up
+ *   to `closes` (the center's closing time, "HH:MM") when it is given, else null (a whole day).
  * - kind: sick (sick, ill, doctor...), vacation (vacation, trip, holiday), or other.
- * - scattered: true when days that aren't in a row are listed ("Dec 9 and 11"): only the first is
- *   read, for the admin to check. "sat" and "sun" are read as days only with a sign they are
- *   one ("on sat", "Sat-Sun", "next sun", "Sat the 12th", or capitalised mid-sentence).
+ * - scattered: true when days that aren't in a row are listed ("Dec 9 and 11", "Dec 9 and Dec 11",
+ *   "Monday and Wednesday"): only the first is read, for the admin to check. "sat" and "sun" are
+ *   read as days only with a sign they are one ("on sat", "Sat-Sun", "next sun", "Sat the 12th", or capitalised mid-sentence).
  * Anything it can't read is null. `today` is "YYYY-MM-DD"; teachers have { id, email }.
  */
-export function readRequest(text, today, teachers) {
+export function readRequest(text, today, teachers, closes) {
     const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
     if (typeof text !== 'string' || !text.trim()) return guess;
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -311,28 +371,11 @@ export function readRequest(text, today, teachers) {
         return matches.length === 1 ? matches[0].id : null;
     };
 
-    // Who: the From lines, and the body without header lines that would read as dates.
-    const froms = [];
-    const sent = [];
-    const body = [];
-    let skipping = false;
-    for (const line of lines) {
-        if (skipping && /^[ \t]+\S/.test(line)) continue; // a header folded onto the next line
-        skipping = false;
-        const from = /^\s*(?:>\s*)*from:\s*(.*)$/i.exec(line);
-        if (from) {
-            froms.push(from[1].trim());
-            continue;
-        }
-        if (SKIP_HEADER.test(line.replace(/^\s*(?:>\s*)*/, ''))) {
-            const sentLine = /^\s*(?:>\s*)*(?:date|sent):\s*(.*)$/i.exec(line);
-            if (sentLine) sent.push(sentLine[1]);
-            skipping = true;
-            continue;
-        }
-        body.push(line.replace(/^\s*(?:>\s*)*subject:\s*/i, ''));
-    }
-    const addresses = froms.map((f) => ({ line: f, address: EMAIL.exec(f)?.[0] ?? null }));
+    // Who: the From lines, and the body without header lines that would read as dates. Header lines
+    // count only in an email's opening lines, or a forwarded or replied-to email's (after its
+    // marker, or from a From line that is not a date); "From: Dec 21" is the request itself.
+    const { froms, body, sent } = splitHeaders(lines);
+    const addresses = froms.map((f) => ({ ...f, address: EMAIL.exec(f.line)?.[0] ?? null }));
     const chosen = addresses.find((a) => a.address && byEmail(a.address)) ?? addresses.find((a) => a.address) ?? addresses.find((a) => a.line);
     if (chosen) {
         guess.from = (chosen.address ?? chosen.line).slice(0, 255);
@@ -343,16 +386,96 @@ export function readRequest(text, today, teachers) {
     const words = original.toLowerCase();
     guess.kind = kindOf(words);
     if (!isDate(today)) return guess;
-    const sentOn = sent.map(headerDate).find((d) => d && d <= today);
-    const all = findDates(words, sentOn ?? today, original);
+    // The date sent with the From line chosen (the teacher's own email), else the first one given.
+    const sentOn = (list) => list.map(headerDate).find((d) => d && d <= today);
+    const base = (chosen && sentOn(chosen.sent)) ?? sentOn(sent) ?? today;
+    const all = findDates(words, base, original);
     const dates = all.filter((d) => !d.returning);
     if (dates.length && dates[0].until) guess.endDate = dates[0].startDate;
     else if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate, scattered: dates[0].scattered });
     // Times are read with the dates taken out, so "Dec 21-23" is never 9 PM to 11 PM.
     let rest = words;
     for (const d of [...all].reverse()) rest = `${rest.slice(0, d.index)} | ${rest.slice(d.end)}`;
-    Object.assign(guess, findTimes(rest) ?? {});
+    Object.assign(guess, findTimes(rest) ?? toClose(rest, closes) ?? {});
     return guess;
+}
+
+/** A line read as a date ("Dec 21", "12/21", "Fri Dec 11"), not a name. */
+function holdsDate(value) {
+    DATE.lastIndex = 0;
+    const m = DATE.exec(value.toLowerCase());
+    return Boolean(m && dateKind(m.groups) === 'dated');
+}
+
+/**
+ * An email's lines split into its From lines ({ line, sent }: `sent` the Date and Sent lines of
+ * the same email) and the body to read, without header lines or a reply's "On ... wrote:" line.
+ * `sent` holds every Date and Sent line, in order.
+ */
+function splitHeaders(lines) {
+    const froms = [];
+    const body = [];
+    const allSent = [];
+    let block = { sent: [] };
+    let headers = true; // in an email's header lines
+    let skipping = false;
+    const newBlock = () => {
+        block = { sent: [] };
+        headers = true;
+    };
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (skipping && /^[ \t]+\S/.test(line)) continue; // a header folded onto the next line
+        skipping = false;
+        const bare = line.replace(/^\s*(?:>\s*)*/, '');
+        if (FORWARD.test(bare.trim())) {
+            newBlock();
+            continue;
+        }
+        if (REPLY_START.test(bare) && (WROTE.test(bare) || WROTE.test(lines[i + 1] ?? ''))) {
+            if (!WROTE.test(bare)) i++;
+            headers = false;
+            continue;
+        }
+        const from = /^from:\s*(.*)$/i.exec(bare);
+        if (from) {
+            const value = from[1].trim();
+            if (EMAIL.test(value) || !holdsDate(value)) {
+                if (!headers) newBlock();
+                froms.push({ line: value, sent: block.sent });
+                continue;
+            }
+        }
+        const header = /^([a-z][\w-]*):\s*(.*)$/i.exec(bare);
+        if (headers && header && SKIP_HEADER.test(bare)) {
+            if (/^(?:date|sent)$/i.test(header[1])) {
+                block.sent.push(header[2]);
+                allSent.push(header[2]);
+            }
+            skipping = true;
+            continue;
+        }
+        const subject = /^subject:\s*(.*)$/i.exec(bare);
+        if (subject) {
+            body.push(subject[1]);
+            continue;
+        }
+        headers = false;
+        // "From: Dec 21", "To: Dec 23", "Date: Friday Dec 11" in the message: its words, without the colon.
+        body.push(header && (from || SKIP_HEADER.test(bare)) ? `${header[1]} ${header[2]}` : line);
+    }
+    return { froms, body, sent: allSent };
+}
+
+/** "from 1 to close": that time to the center's closing time ("HH:MM"), when it is known and later. */
+function toClose(text, closes) {
+    const m = TO_CLOSE.exec(text);
+    if (!m || typeof closes !== 'string' || !/^\d{2}:\d{2}$/.test(closes)) return null;
+    const [, h, min, meridiem] = m;
+    if (meridiem ? Number(h) < 1 || Number(h) > 12 : Number(h) > 23) return null;
+    const start = hour24(Number(h), meridiem?.[0]) * 60 + Number(min ?? 0);
+    const end = Number(closes.slice(0, 2)) * 60 + Number(closes.slice(3));
+    return end > start ? { start: `${pad(Math.floor(start / 60))}:${pad(start % 60)}`, end: closes } : null;
 }
 
 // ---------- the readable part of an uploaded email ----------
@@ -368,11 +491,36 @@ function utf8(bytes) {
     }
 }
 
+/** Text as UTF-8 bytes, one per character: characters written as they are, in a quoted-printable body. */
+function bytesOf(text) {
+    return text.replace(/[\u0080-\u{10FFFF}]/gu, (c) => {
+        try {
+            return encodeURIComponent(c).replace(/%([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+        } catch {
+            return '\xEF\xBF\xBD'; // half of a character pair: the sign for a character that can't be read
+        }
+    });
+}
+
+const fromQuotedPrintable = (text) => bytesOf(text).replace(/=([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+
+/** A header's encoded words ("=?UTF-8?B?T3V0?=", "=?utf-8?q?Out_Dec?="), decoded. */
+function decodeWords(value) {
+    const WORD = /=\?([^?\s]+)\?([bq])\?([^?\s]*)\?=/gi;
+    return value.replace(/(\?=)\s+(?==\?)/g, '$1').replace(WORD, (word, charset, how, text) => {
+        let bytes;
+        try {
+            bytes = how.toLowerCase() === 'b' ? atob(text) : fromQuotedPrintable(text.replace(/_/g, ' '));
+        } catch {
+            return word;
+        }
+        return /^utf-?8$/i.test(charset) ? utf8(bytes) : bytes;
+    });
+}
+
 function decodePart(body, encoding) {
     const how = (encoding ?? '').toLowerCase();
-    if (how === 'quoted-printable') {
-        return utf8(body.replace(/=\n/g, '').replace(/=([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))));
-    }
+    if (how === 'quoted-printable') return utf8(fromQuotedPrintable(body.replace(/=\n/g, '')));
     if (how === 'base64') {
         try {
             return utf8(atob(body.replace(/\s+/g, '')));
@@ -397,53 +545,84 @@ function splitMessage(text) {
     return { headers, body };
 }
 
-function plainFromHtml(html) {
-    return html
-        .replace(/<(?:style|script)[\s\S]*?<\/(?:style|script)>/gi, '')
-        .replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/g, ' ')
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'")
-        .replace(/&amp;/g, '&');
+const ENTITIES = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', ndash: '–', mdash: '—', hellip: '…', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', bull: '•', middot: '·', eacute: 'é', egrave: 'è', aacute: 'á', agrave: 'à', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', ccedil: 'ç', uuml: 'ü', ouml: 'ö', auml: 'ä' };
+
+/** HTML without its style and script blocks, in one pass (an unclosed one ends the text). */
+function withoutBlocks(html) {
+    const lower = html.toLowerCase();
+    const open = /<(style|script)\b/g;
+    let out = '';
+    let at = 0;
+    for (let m = open.exec(lower); m; m = open.exec(lower)) {
+        out += html.slice(at, m.index);
+        const close = lower.indexOf(`</${m[1]}`, open.lastIndex);
+        const end = close < 0 ? -1 : lower.indexOf('>', close);
+        at = end < 0 ? html.length : end + 1;
+        open.lastIndex = at;
+    }
+    return out + html.slice(at);
 }
 
-/** The body of a message (or of one part of it), as plain text. */
-function bodyText(headers, body, depth = 0) {
+/** HTML as plain text: tags taken out in one pass (a stray "<" can't stall it), entities decoded. */
+function plainFromHtml(html) {
+    return withoutBlocks(html)
+        .replace(/<br\s*\/?>|<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+        .replace(/<[^<>]*>/g, '')
+        .replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z]+));/gi, (entity, dec, hex, name) => {
+            if (name) return ENTITIES[name.toLowerCase()] ?? entity;
+            try {
+                return String.fromCodePoint(dec ? Number(dec) : parseInt(hex, 16));
+            } catch {
+                return entity;
+            }
+        });
+}
+
+/** The first plain-text and HTML parts of a message, in order, leaving out attached files. */
+function textParts(headers, body, found, depth = 0) {
     const type = (headers['content-type'] ?? 'text/plain').toLowerCase();
     const boundary = /boundary="?([^";]+)"?/i.exec(headers['content-type'] ?? '')?.[1];
     if (type.startsWith('multipart/') && boundary && depth < 5) {
-        const parts = body
-            .split(`--${boundary}`)
-            .slice(1)
-            .filter((p) => !p.startsWith('--'))
-            .map((p) => splitMessage(p.replace(/^\n/, '')));
-        const plain = parts.find((p) => (p.headers['content-type'] ?? 'text/plain').toLowerCase().startsWith('text/plain'));
-        const nested = parts.find((p) => (p.headers['content-type'] ?? '').toLowerCase().startsWith('multipart/'));
-        const html = parts.find((p) => (p.headers['content-type'] ?? '').toLowerCase().startsWith('text/html'));
-        const part = plain ?? nested ?? html;
-        return part ? bodyText(part.headers, part.body, depth + 1) : '';
+        for (const chunk of body.split(`--${boundary}`).slice(1)) {
+            if (chunk.startsWith('--')) continue;
+            const part = splitMessage(chunk.replace(/^\n/, ''));
+            const attached = /^attachment/i.test(part.headers['content-disposition'] ?? '') || /\bname=/i.test(part.headers['content-type'] ?? '');
+            if (!attached) textParts(part.headers, part.body, found, depth + 1);
+        }
+        return found;
     }
     const decoded = decodePart(body, headers['content-transfer-encoding']);
-    return type.startsWith('text/html') ? plainFromHtml(decoded) : decoded;
+    if (type.startsWith('text/html')) found.html ??= plainFromHtml(decoded);
+    else found.plain ??= decoded;
+    return found;
 }
+
+/** The body of a message as plain text: its first plain-text part, else its first HTML part. */
+function bodyText(headers, body) {
+    const found = textParts(headers, body, {});
+    return found.plain ?? found.html ?? '';
+}
+
+const isEmail = (text) => {
+    const firstLine = text.split('\n').find((l) => l.trim()) ?? '';
+    return /^[A-Za-z][\w-]*:\s/.test(firstLine) && /^(?:from|subject|received|return-path|mime-version|date|to|delivered-to|message-id):/im.test(text);
+};
 
 /**
  * What an admin needs to read from an uploaded file: for an email file (.eml), its From, Date and
- * Subject lines and its plain-text body, decoded; any other text as it is. Trimmed.
+ * Subject lines (decoded) and its plain-text body, decoded, never an attached file; any other text
+ * as it is. Trimmed. A mailbox's "From " line before the headers (Thunderbird) is left out.
  */
 export function readableText(raw) {
     if (typeof raw !== 'string') return '';
-    const text = raw.replace(/\r\n?/g, '\n');
-    const firstLine = text.split('\n').find((l) => l.trim()) ?? '';
-    const looksLikeEmail = /^[A-Za-z][\w-]*:\s/.test(firstLine) && /^(?:from|subject|received|return-path|mime-version|date|to|delivered-to|message-id):/im.test(text);
-    if (!looksLikeEmail) return text.trim();
+    let text = raw.replace(/\r\n?/g, '\n');
+    const mailbox = /^From [^\n]*\n/.exec(text);
+    if (mailbox && isEmail(text.slice(mailbox[0].length))) text = text.slice(mailbox[0].length);
+    if (!isEmail(text)) return text.trim();
     const { headers, body } = splitMessage(text);
     const top = ['from', 'date', 'subject']
         .filter((h) => headers[h])
-        .map((h) => `${h.charAt(0).toUpperCase()}${h.slice(1)}: ${headers[h]}`);
+        .map((h) => `${h.charAt(0).toUpperCase()}${h.slice(1)}: ${decodeWords(headers[h])}`);
     return [...top, '', bodyText(headers, body).trim()].join('\n').trim();
 }
 
