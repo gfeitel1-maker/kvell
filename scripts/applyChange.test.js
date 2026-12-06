@@ -40,6 +40,12 @@ describe('preview saves', () => {
         expect(accepted.requests).toEqual([{ id: 'q1', text: 'Out Tuesday', status: 'accepted' }]);
     });
 
+    test('ACT-18 a cover removed with its token is gone, the others kept', () => {
+        const data = smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }, { id: 'c2', teacherId: 't-ana', roomId: 'r-pre', date: MONDAY, start: '10:00', end: '11:00' }] });
+        expect(applyChange(data, { type: 'removeRecord', kind: 'cover', id: 'c1', token: 'cover-1' }, 'x').covers.map((c) => c.id)).toEqual(['c2']);
+        expect(data.covers).toHaveLength(2);
+    });
+
     test('a kind or change it doesn\'t know is refused, not guessed', () => {
         const data = smallCenter();
         expect(() => applyChange(data, { type: 'saveRecord', kind: 'payroll', record: {} }, 'x')).toThrow('Not a kind the preview saves: payroll');

@@ -709,3 +709,71 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').saved).toEqual({ token: 'accept-1', ok: true, error: null });
     });
 });
+
+describe('ACT-18 removing a cover on the grid', () => {
+    const covers = [
+        { id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' },
+        { id: 'c2', teacherId: 't-ghost', roomId: 'r-pre', date: MONDAY, start: '12:00', end: '13:30' },
+        { id: 'c3', teacherId: 't-ana', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' },
+        { id: 'c4', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '13:00', end: '14:00' },
+        { id: 'c5', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '15:00', end: '16:00' }
+    ];
+    const panel = (el) => el.shadowRoot.querySelector('c-kvell-cover-panel');
+    const status = (el) => el.shadowRoot.querySelector('.day-status');
+
+    test('the grid gets the day\'s covers; a covered stretch shows who is covering there, with no teachers to choose', async () => {
+        const el = await renderDay(smallCenter({ covers }));
+        expect(view(el).covers.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c5']);
+        view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+        await flush();
+        expect(panel(el).request).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00', assign: false });
+        expect(panel(el).options).toEqual([]);
+        expect(panel(el).covers).toEqual([
+            { id: 'c2', name: '(no name)', start: '12:00', end: '13:30' },
+            { id: 'c1', name: 'Cara Float', start: '13:00', end: '14:00' }
+        ]);
+        // An under stretch opens Assign cover with its covers listed as well.
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '12:00', end: '13:00' } }));
+        await flush();
+        expect(panel(el).options.length).toBeGreaterThan(0);
+        expect(panel(el).covers.map((c) => c.id)).toEqual(['c2']);
+    });
+
+    test('Remove sends one removeRecord with a token; only its answer says it was removed, or why not', async () => {
+        const data = smallCenter({ covers, words: { covering: 'subbing in' } });
+        const el = await renderDay(data);
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const remove = async (coverId) => {
+            view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+            await flush();
+            panel(el).dispatchEvent(new CustomEvent('remove', { detail: { coverId } }));
+            await flush();
+            return sent.at(-1);
+        };
+        const change = await remove('c1');
+        expect(change).toEqual({ type: 'removeRecord', kind: 'cover', id: 'c1', token: change.token });
+        expect(change.token).toMatch(/^cover-\d+$/);
+        expect(panel(el)).toBeNull();
+        // Records arriving say nothing; the answer to its own token does.
+        el.data = { ...data, covers: covers.filter((c) => c.id !== 'c1') };
+        await flush();
+        expect(status(el).textContent).toBe('');
+        el.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect(status(el).textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K, 1:00 PM to 2:00 PM.');
+        expect(view(el).covers.map((c) => c.id)).toEqual(['c2', 'c3', 'c5']);
+        // Refused: Salesforce's own words.
+        const refused = await remove('c2');
+        el.saved = { token: refused.token, ok: false, error: 'insufficient access rights on cross-reference id' };
+        await flush();
+        expect(status(el).textContent).toBe("Cover for (no name) in Pre-K wasn't removed: insufficient access rights on cross-reference id.");
+        // A cover no longer held sends nothing.
+        view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+        await flush();
+        const before = sent.length;
+        panel(el).dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'gone' } }));
+        await flush();
+        expect(sent.length).toBe(before);
+    });
+});

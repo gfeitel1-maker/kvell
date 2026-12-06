@@ -4,26 +4,52 @@
             <h2 class="kv-title">{heading}</h2>
             <button class="kv-button kv-button_secondary kv-focus" data-close onclick={handleClose}>{closeLabel}</button>
         </header>
+        <template lwc:if={hasCovers}>
+            <h3 lwc:if={isAssign} class="section-head kv-label">{coversHeading}</h3>
+            <ul class="options">
+                <template for:each={coverRows} for:item="row">
+                    <li key={row.id} class="option" data-cover-id={row.id}>
+                        <div class="option-text">
+                            <span class="option-name">{row.name}</span>
+                            <ul class="facts kv-muted">
+                                <li>{row.times}</li>
+                            </ul>
+                        </div>
+                        <div class="option-actions">
+                            <template lwc:if={row.confirming}>
+                                <span class="kv-label">{removeQuestion}</span>
+                                <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
+                            </template>
+                            <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
+                        </div>
+                    </li>
+                </template>
+            </ul>
+        </template>
         <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
-        <ul class="options">
-            <template for:each={rows} for:item="row">
-                <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
-                    <div class="option-text">
-                        <span class="option-name">{row.name}</span>
-                        <ul class="facts kv-muted">
-                            <template for:each={row.facts} for:item="fact">
-                                <li key={fact.key}>{fact.text}</li>
-                            </template>
-                        </ul>
-                        <ul lwc:if={row.hasEffects} class="effects kv-alert">
-                            <template for:each={row.effects} for:item="effect">
-                                <li key={effect.key}>⚠ {effect.text}</li>
-                            </template>
-                        </ul>
-                    </div>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
-                </li>
-            </template>
-        </ul>
+        <template lwc:if={isAssign}>
+            <h3 lwc:if={hasCovers} class="section-head kv-label">{chooseHeading}</h3>
+            <ul class="options">
+                <template for:each={rows} for:item="row">
+                    <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
+                        <div class="option-text">
+                            <span class="option-name">{row.name}</span>
+                            <ul class="facts kv-muted">
+                                <template for:each={row.facts} for:item="fact">
+                                    <li key={fact.key}>{fact.text}</li>
+                                </template>
+                            </ul>
+                            <ul lwc:if={row.hasEffects} class="effects kv-alert">
+                                <template for:each={row.effects} for:item="effect">
+                                    <li key={effect.key}>⚠ {effect.text}</li>
+                                </template>
+                            </ul>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
+                    </li>
+                </template>
+            </ul>
+        </template>
     </section>
 </template>

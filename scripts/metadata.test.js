@@ -136,16 +136,17 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-9 an admin can delete only what a screen removes, never covers, daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
+    test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
+        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
         }
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        for (const api of ['Kvell_Cover__c', 'Kvell_Daily_Count__c', 'Kvell_Request__c']) {
+        for (const api of ['Kvell_Daily_Count__c', 'Kvell_Request__c']) {
             expect([api, text(perms.find((x) => text(x, 'object') === api), 'allowDelete')]).toEqual([api, 'false']);
         }
+        expect(text(perms.find((x) => text(x, 'object') === 'Kvell_Cover__c'), 'allowDelete')).toBe('true');
     });
 
     test('ACCESS-6 no field for weekly hours, pay or HR records (D5)', () => {

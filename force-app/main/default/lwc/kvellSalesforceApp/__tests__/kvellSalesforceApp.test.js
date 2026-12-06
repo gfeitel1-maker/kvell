@@ -281,6 +281,22 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(loadCenter).toHaveBeenCalledTimes(6);
     });
 
+    test('ACT-18 a cover removed goes through the record service with its token, answered after the reload, refused in Salesforce\'s own words', async () => {
+        const el = render();
+        await flush();
+        const save = (change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        save({ type: 'removeRecord', kind: 'cover', id: 'v9', token: 'cover-1' });
+        await flush();
+        expect(deleteRecord).toHaveBeenLastCalledWith('v9');
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).saved).toEqual({ token: 'cover-1', ok: true, error: null });
+        deleteRecord.mockRejectedValue(refusal({ errors: [{ message: 'insufficient access rights on object id' }] }));
+        save({ type: 'removeRecord', kind: 'cover', id: 'v9', token: 'cover-2' });
+        await flush();
+        expect(app(el).saved).toEqual({ token: 'cover-2', ok: false, error: 'insufficient access rights on object id' });
+        expect(loadCenter).toHaveBeenCalledTimes(3);
+    });
+
     test('ACT-12 a refused save is shown in Salesforce\'s own words, and the records reload so every screen sees what Salesforce holds', async () => {
         const el = render();
         await flush();

@@ -227,3 +227,46 @@ describe('daily view', () => {
         expect(texts(all(el, '.room-name'))).toEqual(['(no name)', '(no name)']);
     });
 });
+
+describe('ACT-18 a stretch with a cover in it can be chosen to see who is covering', () => {
+    const cover = (id, teacherId, roomId, start, end) => ({ id, teacherId, roomId, date: MONDAY, start, end });
+
+    test('a calm stretch with a cover is a button that asks to see who is covering; one without stays a note', () => {
+        const input = data({ covers: [cover('c1', 't-cara', 'r-tod', '13:00', '14:00')] });
+        const el = render(input, { covering: 'subbing' });
+        el.covers = input.covers;
+        return Promise.resolve().then(() => {
+            const tod = segs(el, 'r-tod');
+            expect(el.covers).toEqual(input.covers);
+            const covered = tod.find((s) => s.dataset.start === '13:00');
+            expect([covered.tagName, covered.dataset.assign, covered.className.includes('kv-target')]).toEqual(['BUTTON', 'false', true]);
+            expect(covered.getAttribute('aria-label')).toBe('Toddlers, 1:00 PM to 2:00 PM: 3 of 1 teacher. See who is subbing.');
+            expect(segs(el, 'r-pre').every((s) => s.tagName === 'SPAN')).toBe(true);
+            const shown = jest.fn();
+            const assign = jest.fn();
+            el.addEventListener('showcovers', shown);
+            el.addEventListener('assigncover', assign);
+            covered.click();
+            expect(shown.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '13:00', end: '14:00' });
+            expect(assign).not.toHaveBeenCalled();
+        });
+    });
+
+    test('an under stretch with a cover in it still opens Assign cover, and says who is covering can be seen', () => {
+        const input = data({ absences: [absent('t-ben', '09:00', '11:00')], covers: [cover('c1', 't-ben', 'r-tod', '09:30', '10:00'), { id: 'bad', teacherId: 't-ben', roomId: 'r-tod', date: MONDAY }] });
+        const el = render(input);
+        el.covers = input.covers;
+        return Promise.resolve().then(() => {
+            const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
+            expect(under.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 11:00 AM: 1 of 2 teachers, 1 under. Assign cover, or see who is covering.');
+            const assign = jest.fn();
+            el.addEventListener('assigncover', assign);
+            under.click();
+            expect(assign.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+            el.covers = undefined;
+            return Promise.resolve();
+        }).then(() => {
+            expect(segs(el, 'r-tod').find((s) => s.dataset.start === '09:00').getAttribute('aria-label')).toMatch(/Assign cover\.$/);
+        });
+    });
+});

@@ -19,15 +19,17 @@
                 <p lwc:if={isDay} class="kv-status kv-label day-status" role="status">{coverStatus}</p>
                 <div lwc:if={isDay} class="body">
                     <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
-                    <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} onassigncover={openCover}></c-kvell-daily-view>
+                    <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} covers={dayCovers} onassigncover={openCover} onshowcovers={showCovers}></c-kvell-daily-view>
                     <template lwc:if={hasPanel}>
                         <c-kvell-cover-panel
                             class="cover"
                             request={request}
                             options={options}
+                            covers={panelCovers}
                             rooms={rooms}
                             words={words}
                             onchoose={chooseCover}
+                            onremove={removeCover}
                             onclose={closeCover}
                         ></c-kvell-cover-panel>
                     </template>

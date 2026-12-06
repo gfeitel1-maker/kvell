@@ -2,9 +2,9 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText } from 'c/kvellGrid';
 
-let tokens = 0; // each cover's own token, so only the answer to it says whether it saved
+let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup', 'room', 'teacher'];
 
@@ -27,7 +27,8 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *           the grid says it saved, or why not, once `saved` answers its token),
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
- *         { type: 'removeRecord', kind, id },
+ *         { type: 'removeRecord', kind, id, token? } (a cover removed on the grid goes with a token,
+ *           and the grid says it was removed, or why not, once `saved` answers it, ACT-18),
  *         { type: 'saveRecords', changes, token? } (several saveRecord or removeRecord changes
  *           saved in order, each only after the one before it has saved, with one reload; the
  *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
@@ -42,10 +43,12 @@ export default class KvellApp extends LightningElement {
     state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null };
     plan;
     options = [];
+    dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
+    panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
     focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
     returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
-    pendingCovers = new Map(); // covers sent and not yet answered, by token: { teacher, room, date, start, end }
+    pendingCovers = new Map(); // covers sent (added or removed) and not yet answered, by token: { removing?, teacher, room, date, start, end }
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
     _saved;
 
@@ -69,7 +72,9 @@ export default class KvellApp extends LightningElement {
         const words = this.words;
         const on = pending.date === this.state.date ? '' : ` on ${longDate(pending.date)}`;
         let said;
-        if (value.ok) {
+        if (pending.removing) {
+            said = coverRemovedText({ ...pending, on }, value, words);
+        } else if (value.ok) {
             said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
         } else {
             const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
@@ -321,8 +326,16 @@ export default class KvellApp extends LightningElement {
         const held = data && date && screen === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
+        if (!held) this.dayCovers = [];
+        else if (data !== before.data || date !== before.date || screen !== before.screen) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
         this.options = [];
+        this.panelCovers = [];
         if (!held || !request) return;
+        this.panelCovers = this.dayCovers
+            .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
+            .map((c) => ({ id: c.id, name: this.teacherName(c.teacherId), start: c.start, end: c.end }))
+            .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+        if (request.assign === false) return;
         try {
             this.options = coverOptions(data, date, request.roomId, request.start, request.end);
         } catch (e) {
@@ -358,6 +371,36 @@ export default class KvellApp extends LightningElement {
         this.update({ request: { ...event.detail } });
     }
 
+    /** A stretch chosen only for its covers: who is covering there, each with Remove (ACT-18). */
+    showCovers(event) {
+        this.coverStatus = '';
+        this.update({ request: { ...event.detail, assign: false } });
+    }
+
+    teacherName(teacherId) {
+        return this.state.data?.teachers?.find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
+    }
+
+    roomName(roomId) {
+        return this.state.data?.rooms?.find((r) => r.id === roomId)?.name?.trim() || NO_NAME;
+    }
+
+    /**
+     * A cover removed (after Remove was asked and answered): sent with a token, so the grid says it
+     * was removed only once its answer comes back, and the room's coverage changes with the reload.
+     * The stretch may change, so focus goes to its room, as after a cover is chosen (ACT-18).
+     */
+    removeCover(event) {
+        const cover = this.dayCovers.find((c) => c.id === event.detail.coverId);
+        if (!cover) return;
+        const token = `cover-${++tokens}`;
+        this.pendingCovers.set(token, { removing: true, teacher: this.teacherName(cover.teacherId), room: this.roomName(cover.roomId), date: cover.date, start: cover.start, end: cover.end });
+        this.coverStatus = '';
+        this.returnFocus = { roomId: this.state.request.roomId };
+        this.update({ request: null });
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'cover', id: cover.id, token } } }));
+    }
+
     /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
     closeCover() {
         const { roomId, start, end } = this.state.request;
@@ -371,12 +414,11 @@ export default class KvellApp extends LightningElement {
      */
     chooseCover(event) {
         const { roomId, start, end } = this.state.request;
-        const { data } = this.state;
         const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
         const token = `cover-${++tokens}`;
         this.pendingCovers.set(token, {
-            teacher: data.teachers?.find((t) => t.id === cover.teacherId)?.name?.trim() || NO_NAME,
-            room: data.rooms?.find((r) => r.id === roomId)?.name?.trim() || NO_NAME,
+            teacher: this.teacherName(cover.teacherId),
+            room: this.roomName(roomId),
             date: cover.date,
             start,
             end

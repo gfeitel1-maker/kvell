@@ -30,6 +30,11 @@
                 <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="inactive-no" onclick={cancelInactive}>Cancel</button>
             </div>
+            <div lwc:if={removing} class="confirm kv-card kv-surface" role="group" aria-label={removing.label} onkeydown={coverKey}>
+                <p>{removing.question}</p>
+                <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>Remove</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
+            </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
             <div class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
@@ -64,11 +69,27 @@
                             <span key={hour.key} class="hour kv-label" style={hour.style}>{hour.label}</span>
                         </template>
                     </div>
-                    <template for:each={view.columns} for:item="column">
+                    <template for:each={columns} for:item="column">
                         <ul key={column.key} class="column" data-date={column.date} aria-label={column.listLabel}>
                             <li lwc:if={column.note} class="note kv-label">{column.note}</li>
                             <template for:each={column.segments} for:item="seg">
-                                <li key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                <template lwc:if={seg.coverId}>
+                                    <li key={seg.key}>
+                                        <button
+                                            class={seg.className}
+                                            style={seg.style}
+                                            title={seg.title}
+                                            data-seg-key={seg.key}
+                                            data-cover-id={seg.coverId}
+                                            onclick={askRemoveCover}
+                                        >
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.said}</span>
+                                            <span class="sr">{seg.removeHint}</span>
+                                        </button>
+                                    </li>
+                                </template>
+                                <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
                                     <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                     <span class="sr">{seg.said}</span>
                                 </li>

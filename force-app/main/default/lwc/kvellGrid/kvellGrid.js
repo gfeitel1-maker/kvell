@@ -1,12 +1,13 @@
 import { toMinutes } from 'c/coverageRules';
-import { word } from 'c/kvellWords';
+import { word, Word } from 'c/kvellWords';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
  * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
  * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
  * when closed. Each stretch shows its count ("2 of 2") where it fits (D70), with the rest on hover
- * and for screen readers; an under or no-lead stretch opens Assign cover.
+ * and for screen readers; an under or no-lead stretch opens Assign cover, and a stretch with a cover
+ * in it opens who is covering there, to remove one (ACT-18).
  *
  * Plain functions over the rules' plan, no Salesforce code. Also shared with the home: problem
  * stretches and their words, the day's counts, and how time is shown and read aloud.
@@ -72,27 +73,40 @@ export function needsAttention(planned) {
 
 /**
  * One room's column for the day: what it needs, and its coverage as stretches of the same staffing.
- * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan).
+ * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan); covers:
+ * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
+ * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
+ * covering there and remove one (ACT-18).
  * Returns { needs, segments }, ready for a template.
  */
-export function coverageColumn({ planned, roomName, range, words }) {
+export function coverageColumn({ planned, roomName, range, words, covers = [] }) {
     const w = (k) => word(k, words);
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
+    const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
     const segments = [];
     const add = (from, to, kinds, said, actionable, count = '') => {
         const start = toClock(from);
         const end = toClock(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
+        const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
+        const see = `see who is ${w('covering')}`;
+        let ariaLabel = title;
+        if (actionable && hasCovers) ariaLabel = `${title} Assign ${w('cover')}, or ${see}.`;
+        else if (actionable) ariaLabel = `${title} Assign ${w('cover')}.`;
+        else if (hasCovers) ariaLabel = `${title} ${see.charAt(0).toUpperCase()}${see.slice(1)}.`;
         segments.push({
             key: `seg-${start}`,
             start,
             end,
             actionable,
+            hasCovers,
+            button: actionable || hasCovers,
+            assign: String(actionable),
             label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? count : '',
-            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable ? ' kv-target kv-focus' : ''}`,
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable || hasCovers ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
-            ariaLabel: actionable ? `${title} Assign ${w('cover')}.` : title
+            ariaLabel
         });
     };
     if (!planned.hours) {
@@ -217,6 +231,19 @@ export function problemWords(stretch, planned, words) {
     if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);
     return parts.join(', ');
+}
+
+// ---------- removing a cover ----------
+
+/**
+ * What is said once a cover's removal is answered (ACT-18), in the center's words: who no longer
+ * covers which room and when, or that it wasn't removed and why, in the refusal's own words.
+ * `on` names the day (" on Tuesday, December 8") or is empty for the day shown.
+ */
+export function coverRemovedText({ teacher, room, on = '', start, end }, answer, words) {
+    if (answer.ok) return `Removed: ${teacher} is no longer ${word('covering', words)} ${room}${on}, ${spoken(start, end)}.`;
+    const why = (typeof answer.error === 'string' ? answer.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be removed';
+    return `${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed: ${why}.`;
 }
 
 // ---------- names and time ----------

@@ -1,4 +1,4 @@
-import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, clock, spoken } from 'c/kvellGrid';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, clock, spoken, coverRemovedText } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -57,5 +57,22 @@ describe('room column layout', () => {
         noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const ratio = planDay(noGroup, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
         expect(problemWords(problemStretches(ratio, { start: 420, end: 1080 })[0], ratio, { ratio: 'rule' })).toBe("Need unknown: the rule can't be worked out");
+    });
+});
+
+describe('ACT-18 what is said once a cover is removed', () => {
+    const pending = { teacher: 'Avery Elmstead', room: 'Infants 3', start: '10:45', end: '11:15' };
+
+    test('removed, in the center\'s words, naming the day when given', () => {
+        expect(coverRemovedText(pending, { ok: true })).toBe('Removed: Avery Elmstead is no longer covering Infants 3, 10:45 AM to 11:15 AM.');
+        expect(coverRemovedText({ ...pending, on: ' on Tuesday, December 8' }, { ok: true }, { covering: 'subbing' }))
+            .toBe('Removed: Avery Elmstead is no longer subbing Infants 3 on Tuesday, December 8, 10:45 AM to 11:15 AM.');
+    });
+
+    test('refused, with the refusal\'s own words, or a plain reason when it has none', () => {
+        expect(coverRemovedText(pending, { ok: false, error: ' insufficient access rights on object id. ' }))
+            .toBe("Cover for Avery Elmstead in Infants 3 wasn't removed: insufficient access rights on object id.");
+        expect(coverRemovedText(pending, { ok: false, error: null }, { cover: 'sub' }))
+            .toBe("Sub for Avery Elmstead in Infants 3 wasn't removed: it could not be removed.");
     });
 });

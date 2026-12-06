@@ -1,11 +1,11 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, problemSubjects } from 'c/coverageRules';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
 const ROLES = ['lead', 'assistant', 'float'];
-let tokens = 0; // each Make inactive's own token, so only the answer to it settles it
+let tokens = 0; // each Make inactive's or cover removal's own token, so only the answer to it settles it
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const DEFAULT_HOURS = ['07:00', '18:00'];
 
@@ -17,8 +17,9 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * double-booked, each in words, never by colour alone. A day's problems for this teacher (a usual
  * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
  * day says why. Previous and next week, and back to all teachers. Actions: Record absence and Make
- * inactive (asked first), both for an active teacher only, and Change usual schedule. Assign as
- * cover and their messages come later (TEACH planned rows).
+ * inactive (asked first), both for an active teacher only, and Change usual schedule. A cover block
+ * offers Remove, asked first ("Remove this cover?" Remove / Keep), ACT-18. Assign as cover and their
+ * messages come later (TEACH planned rows).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
  * `today`, `teacherId`, `saved` { token, ok, error } (the answer to a change sent with a token, once
@@ -29,7 +30,8 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
- * 'teacher', record: { id, active: false }, token } }, settled when `saved` answers its token.
+ * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
+ * 'cover', id, token } }, each settled when `saved` answers its token.
  */
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
@@ -39,6 +41,8 @@ export default class KvellTeacherWeek extends LightningElement {
     focusNext = null; // where focus goes after the next render
     asked = null; // the last date asked for, so each is asked for once
     pendingInactive = null; // Make inactive sent and not yet answered: { token, teacherId }
+    removing = null; // the cover whose Remove is being asked about: { coverId, segKey, date, label, question }
+    pendingRemove = null; // a cover removal sent and not yet answered: { token, teacher, room, on, start, end }
     _saved;
 
     renderedCallback() {
@@ -73,6 +77,11 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (this.pendingRemove && value?.token === this.pendingRemove.token) {
+            this.status = coverRemovedText(this.pendingRemove, value, this.input.data?.words);
+            this.pendingRemove = null;
+            return;
+        }
         const pending = this.pendingInactive;
         if (!pending || !value || value.token !== pending.token) return;
         this.pendingInactive = null;
@@ -99,6 +108,8 @@ export default class KvellTeacherWeek extends LightningElement {
         this.asking = false;
         this.status = '';
         this.pendingInactive = null;
+        this.removing = null;
+        this.pendingRemove = null;
         this.change({ teacherId: value, offset: 0 });
     }
 
@@ -108,16 +119,73 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     previousWeek() {
+        this.removing = null;
         this.change({ offset: this.input.offset - 1 });
     }
 
     nextWeek() {
+        this.removing = null;
         this.change({ offset: this.input.offset + 1 });
     }
 
     /** Back to the week containing today. The button stays (marked unavailable there), so focus stays on it. */
     thisWeek() {
+        this.removing = null;
         this.change({ offset: 0 });
+    }
+
+    /** The days drawn, with the cover being asked about marked as the one chosen. */
+    get columns() {
+        const chosen = this.removing?.segKey;
+        if (!chosen) return this.view.columns;
+        return this.view.columns.map((c) => ({ ...c, segments: c.segments.map((s) => (s.key === chosen ? { ...s, className: `${s.className} kv-selected` } : s)) }));
+    }
+
+    /** A cover block chosen: Remove asks first, above the week (ACT-18). */
+    askRemoveCover(event) {
+        const { coverId, segKey } = event.currentTarget.dataset;
+        const data = this.input.data;
+        const cover = (data.covers ?? []).find((c) => c.id === coverId);
+        if (!cover) return;
+        const words = data.words;
+        const room = nameOf((data.rooms ?? []).find((r) => r.id === cover.roomId));
+        const day = format(cover.date, { weekday: 'long', month: 'long', day: 'numeric' });
+        const what = word('cover', words);
+        this.removing = {
+            coverId,
+            segKey,
+            date: cover.date,
+            label: `Remove this ${what}`,
+            question: `Remove this ${what}? ${this.view.name} ${word('covering', words)} ${room}, ${day}, ${spoken(cover.start, cover.end)}.`,
+            pending: { teacher: this.view.name, room, on: ` on ${day}`, start: cover.start, end: cover.end }
+        };
+        this.status = '';
+        this.focusNext = '[data-action="cover-remove"]';
+    }
+
+    /** Keep sends nothing, and focus goes back to the cover block. */
+    keepCover() {
+        this.focusNext = `[data-seg-key="${this.removing.segKey}"]`;
+        this.removing = null;
+    }
+
+    /** Escape on the Remove question answers Keep. */
+    coverKey(event) {
+        if (event.key === 'Escape') this.keepCover();
+    }
+
+    /**
+     * Remove answered: sent with a token and settled on its own answer, "Removed: …" or the refusal
+     * in Salesforce's words. The block goes with the reload, so focus goes to its day's heading.
+     */
+    removeCover() {
+        const { coverId, date, pending } = this.removing;
+        const token = `teacher-week-${++tokens}`;
+        this.pendingRemove = { token, ...pending };
+        this.removing = null;
+        this.status = `Removing ${pending.teacher}'s ${word('cover', this.input.data?.words)}.`;
+        this.focusNext = `.day-head[data-date="${date}"]`;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'cover', id: coverId, token } } }));
     }
 
     recordAbsence() {
@@ -308,13 +376,17 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
                 const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
                 const said = `${fullDate}, ${when}: ${place.said}.`;
+                const cover = place.kind === 'cover';
                 column.segments.push({
                     key: `${day.date}-${s.start}`,
-                    className: `seg seg_${place.kind} ${place.mark}`,
+                    className: `seg seg_${place.kind} ${place.mark}${cover ? ' kv-target kv-focus' : ''}`,
                     style: at(from, to),
                     label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? place.label : '',
                     said,
-                    title: said
+                    title: said,
+                    // A cover block is a button: choosing it asks to remove it (ACT-18).
+                    coverId: cover ? s.coverId : undefined,
+                    removeHint: cover ? ` Remove this ${word('cover', words)}.` : undefined
                 });
             }
             if (!column.segments.length && !column.problems.length) column.note = 'Not scheduled';

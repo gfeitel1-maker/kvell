@@ -131,7 +131,7 @@ describe('one teacher\'s week', () => {
     test('TEACH-14 covering is tinted like a cover; on shift and double-booked are said in words', () => {
         const el = render(awkwardCenter(), 'e');
         expect(shown(el, MONDAY)).toEqual(['On shift', 'Covering One lead', 'On shift']);
-        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover', 'seg seg_onShift kv-mark-empty']);
+        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover kv-target kv-focus', 'seg seg_onShift kv-mark-empty']);
         expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, in no room.');
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
         const d = render(awkwardCenter(), 'd');
@@ -489,5 +489,107 @@ describe('one teacher\'s week', () => {
         }
         expect($(el, '.week-nav').getAttribute('aria-label')).toBe('Choose a week');
         expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7');
+    });
+});
+
+describe('ACT-18 removing a cover from a teacher\'s week', () => {
+    const coverData = () => smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '10:00', end: '11:00' }] });
+    const block = (el) => $(el, 'button.seg_cover');
+    const focused = (el) => el.shadowRoot.activeElement;
+
+    test('a cover block is a button that offers Remove; Remove asks first, and Keep and Escape send nothing', async () => {
+        const el = render(coverData(), 't-cara');
+        const saved = listen(el, 'save');
+        expect(block(el).querySelector('.sr').textContent).toBe('Tuesday, December 8, 10:00 AM to 11:00 AM: covering Pre-K.');
+        expect(block(el).querySelectorAll('.sr')[1].textContent).toBe(' Remove this cover.');
+        expect(block(el).className).toContain('kv-target');
+        block(el).click();
+        await flush();
+        expect($(el, '.confirm p').textContent).toBe('Remove this cover? Cara Float covering Pre-K, Tuesday, December 8, 10:00 AM to 11:00 AM.');
+        expect($(el, '.confirm').getAttribute('aria-label')).toBe('Remove this cover');
+        expect(focused(el).dataset.action).toBe('cover-remove');
+        expect(block(el).className).toContain('kv-selected');
+        $(el, '[data-action="cover-keep"]').click();
+        await flush();
+        expect($(el, '.confirm')).toBeNull();
+        expect(focused(el)).toBe(block(el));
+        expect(block(el).className).not.toContain('kv-selected');
+        block(el).click();
+        await flush();
+        $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($(el, '.confirm')).toBeNull();
+        expect(saved).not.toHaveBeenCalled();
+        // Moving to another week puts the question away.
+        block(el).click();
+        await flush();
+        $(el, '[data-nav="next"]').click();
+        await flush();
+        expect($(el, '.confirm')).toBeNull();
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        block(el).click();
+        await flush();
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        $(el, '[data-nav="this"]').click();
+        await flush();
+        expect($(el, '.confirm')).toBeNull();
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('Remove sends one removeRecord with a token and settles on its own answer, in the center\'s words or Salesforce\'s', async () => {
+        const data = coverData();
+        const el = render({ ...data, words: { covering: 'subbing in', cover: 'sub' } }, 't-cara');
+        const saved = listen(el, 'save');
+        const remove = async () => {
+            block(el).click();
+            await flush();
+            $(el, '[data-action="cover-remove"]').click();
+            await flush();
+            return saved.mock.calls.at(-1)[0].detail.change;
+        };
+        const change = await remove();
+        expect(change).toEqual({ type: 'removeRecord', kind: 'cover', id: 'c1', token: change.token });
+        expect($(el, '.confirm')).toBeNull();
+        expect($(el, '.status').textContent).toBe("Removing Cara Float's sub.");
+        expect(focused(el)).toBe($(el, `.day-head[data-date="${TUESDAY}"]`));
+        el.saved = { token: 'another', ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Removing Cara Float's sub.");
+        el.saved = { token: change.token, ok: false, error: 'insufficient access rights on object id.' };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Sub for Cara Float in Pre-K on Tuesday, December 8 wasn't removed: insufficient access rights on object id.");
+        const again = await remove();
+        el.data = { ...data, covers: [], words: { covering: 'subbing in', cover: 'sub' } };
+        el.saved = { token: again.token, ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K on Tuesday, December 8, 10:00 AM to 11:00 AM.');
+        expect(block(el)).toBeNull();
+    });
+
+    test('another teacher clears the question and any removal waited for; a cover no longer held asks nothing', async () => {
+        const data = coverData();
+        const el = render(data, 't-cara');
+        block(el).click();
+        await flush();
+        $(el, '[data-action="cover-remove"]').click();
+        const token = listen(el, 'save');
+        el.teacherId = 't-ana';
+        el.saved = { token: 'teacher-week-1', ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        expect(token).not.toHaveBeenCalled();
+        el.teacherId = 't-cara';
+        await flush();
+        el.data = { ...data, covers: data.covers.map((c) => ({ ...c, id: 'c-other' })) };
+        await flush();
+        // The block now names a cover that was replaced under it: choosing a stale one asks nothing.
+        const stale = block(el);
+        stale.dataset.coverId = 'missing';
+        stale.click();
+        await flush();
+        expect($(el, '.confirm')).toBeNull();
     });
 });

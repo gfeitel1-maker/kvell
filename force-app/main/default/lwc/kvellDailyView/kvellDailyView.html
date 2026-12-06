@@ -29,7 +29,7 @@
                     <template for:each={layout.columns} for:item="column">
                         <div key={column.id} class="column" data-room-id={column.id}>
                             <template for:each={column.segments} for:item="seg">
-                                <template lwc:if={seg.actionable}>
+                                <template lwc:if={seg.button}>
                                     <button
                                         key={seg.key}
                                         class={seg.className}
@@ -39,6 +39,7 @@
                                         data-room-id={column.id}
                                         data-start={seg.start}
                                         data-end={seg.end}
+                                        data-assign={seg.assign}
                                         onclick={handleStretch}
                                     >
                                         <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>

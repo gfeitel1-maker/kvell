@@ -123,3 +123,95 @@ describe('assign cover panel focus', () => {
         expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-close]'));
     });
 });
+
+describe('ACT-18 who is covering, and removing a cover', () => {
+    const data = smallCenter();
+    const covers = [{ id: 'c1', name: 'Cara Float', start: '09:00', end: '09:30' }, { id: 'c2', name: '  ', start: '09:15', end: '10:00' }];
+    const flush = () => Promise.resolve();
+
+    test('Assign cover lists who is already covering above the teachers to choose from', () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        return flush().then(() => {
+            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here', 'Choose a teacher']);
+            const coverRows = all(el, '.option[data-cover-id]');
+            expect(coverRows.map((r) => r.querySelector('.option-name').textContent)).toEqual(['Cara Float', '(no name)']);
+            expect(coverRows[0].querySelector('.facts li').textContent).toBe('9:00 AM to 9:30 AM');
+            expect(coverRows[0].querySelector('button').getAttribute('aria-label')).toBe("Remove Cara Float's cover, 9:00 AM to 9:30 AM");
+            expect(all(el, '.option[data-teacher-id]').length).toBe(4);
+        });
+    });
+
+    test('a stretch chosen for its covers shows only who is covering, in the center\'s words', () => {
+        const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
+        el.request = { roomId: 'r-pre', start: '09:00', end: '10:00', assign: false };
+        el.covers = covers;
+        el.rooms = data.rooms;
+        el.words = { covering: 'subbing', cover: 'sub' };
+        document.body.appendChild(el);
+        expect(el.shadowRoot.querySelector('h2').textContent).toBe('Who is subbing Pre-K, 9:00 AM to 10:00 AM');
+        expect(el.shadowRoot.querySelector('h3')).toBeNull();
+        expect(all(el, '.option[data-teacher-id]').length).toBe(0);
+        expect(el.shadowRoot.querySelector('p.kv-muted')).toBeNull();
+        el.covers = [];
+        return flush()
+            .then(() => {
+                expect(el.shadowRoot.querySelector('p.kv-muted').textContent).toBe('Nobody is subbing here now.');
+                el.covers = undefined;
+                el.options = undefined;
+                el.request = undefined;
+                return flush();
+            })
+            .then(() => {
+                expect(el.shadowRoot.querySelector('h2').textContent).toBe('Assign sub: (no name), ');
+            });
+    });
+
+    test('Remove asks first in its row; Keep and Escape send nothing; Remove sends the cover', () => {
+        const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        el.covers = covers;
+        const removed = jest.fn();
+        const closed = jest.fn();
+        el.addEventListener('remove', removed);
+        el.addEventListener('close', closed);
+        const q = (s) => el.shadowRoot.querySelector(s);
+        return flush()
+            .then(() => {
+                q('[data-action="ask-remove"][data-cover-id="c1"]').click();
+                return flush();
+            })
+            .then(() => {
+                expect(q('.option[data-cover-id="c1"] .kv-label').textContent).toBe('Remove this cover?');
+                expect(el.shadowRoot.activeElement).toBe(q('[data-action="remove"][data-cover-id="c1"]'));
+                q('[data-action="keep"]').click();
+                return flush();
+            })
+            .then(() => {
+                expect(q('[data-action="remove"]')).toBeNull();
+                expect(el.shadowRoot.activeElement).toBe(q('[data-action="ask-remove"][data-cover-id="c1"]'));
+                q('[data-action="ask-remove"][data-cover-id="c2"]').click();
+                return flush();
+            })
+            .then(() => {
+                q('section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                return flush();
+            })
+            .then(() => {
+                expect(q('[data-action="remove"]')).toBeNull();
+                expect(closed).not.toHaveBeenCalled();
+                expect(removed).not.toHaveBeenCalled();
+                q('[data-action="ask-remove"][data-cover-id="c2"]').click();
+                return flush();
+            })
+            .then(() => {
+                q('[data-action="remove"][data-cover-id="c2"]').click();
+                expect(removed.mock.calls.map((c) => c[0].detail)).toEqual([{ coverId: 'c2' }]);
+                return flush();
+            })
+            .then(() => {
+                expect(q('[data-action="remove"]')).toBeNull();
+                q('section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                expect(closed).toHaveBeenCalledTimes(1);
+            });
+    });
+});

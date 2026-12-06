@@ -11,12 +11,15 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
  * (D67), in the shared marks (D62); counts and names are on hover and for screen readers. It only
  * shows what the coverage rules worked out (`plan` from planDay) and never suggests anyone (D23).
  *
- * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen.
+ * Inputs: `plan`, `rooms`, `words`, `focusRoom`, and `covers` (the day's cover records, so a stretch
+ * with a cover in it can be chosen to see who is covering and remove one, ACT-18).
+ * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen;
+ * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen.
  * Method: `focusStretch({ roomId, start, end })`.
  */
 export default class KvellDailyView extends LightningElement {
     layout = emptyLayout();
-    input = { plan: undefined, rooms: [], words: undefined };
+    input = { plan: undefined, rooms: [], words: undefined, covers: [] };
 
     @api
     get plan() {
@@ -34,6 +37,13 @@ export default class KvellDailyView extends LightningElement {
         this.change('rooms', value);
     }
 
+    @api
+    get covers() {
+        return this.input.covers;
+    }
+    set covers(value) {
+        this.change('covers', value);
+    }
 
     @api
     get words() {
@@ -91,8 +101,8 @@ export default class KvellDailyView extends LightningElement {
     }
 
     handleStretch(event) {
-        const { roomId, start, end } = event.currentTarget.dataset;
-        this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end } }));
+        const { roomId, start, end, assign } = event.currentTarget.dataset;
+        this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
     }
 
     /**
@@ -112,7 +122,7 @@ function emptyLayout() {
 }
 
 /** Everything the template draws, from the inputs. */
-function layOut({ plan, rooms, words }) {
+function layOut({ plan, rooms, words, covers }) {
     if (!plan) return emptyLayout();
     const range = timeRange(plan);
     const byId = new Map((rooms ?? []).map((r) => [r.id, r]));
@@ -120,7 +130,7 @@ function layOut({ plan, rooms, words }) {
         .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
         .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
         .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name))
-        .map(({ planned, room, name }) => ({ id: room.id, name, ...coverageColumn({ planned, roomName: name, range, words }) }));
+        .map(({ planned, room, name }) => ({ id: room.id, name, ...coverageColumn({ planned, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) }) }));
     // Fixed widths keep the header's columns exactly over the body's.
     const gridStyle = `grid-template-columns:64px repeat(${columns.length}, ${COLUMN_PX}px)`;
     const marks = hourMarks(range);
