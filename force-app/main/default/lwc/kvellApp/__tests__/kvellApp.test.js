@@ -644,12 +644,13 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('select[data-field="teacherId"]')).toBeNull();
     });
 
-    test('SHOW-24 moving to a screen from inside another focuses its title; from the list of screens focus stays there', async () => {
+    test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
         const el = render();
         const title = el.shadowRoot.querySelector('.title');
         go(el, 'rooms');
         await flush();
-        expect(el.shadowRoot.activeElement).toBeNull();
+        expect([el.shadowRoot.activeElement, title.textContent]).toEqual([title, 'Rooms']);
+        title.blur();
         el.shadowRoot.querySelector('c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: 'r-pre' } }));
         await flush();
         expect([el.shadowRoot.activeElement, title.getAttribute('tabindex'), title.textContent]).toEqual([title, '-1', 'Pre-K']);
@@ -692,6 +693,29 @@ describe('Kvell app shell, home', () => {
         today.click();
         expect(asked).not.toHaveBeenCalled();
         expect([...el.shadowRoot.querySelectorAll('.day-nav [aria-hidden="true"]')].map((s) => s.textContent)).toEqual(['‹ ', ' ›']);
+    });
+
+    test('SHOW-28 the hatch marks only under and problems; closed and away are plain shading; a button that can\'t be used is faded; focus stands clear of a chosen outline', () => {
+        const shared = require('fs')
+            .readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = [...shared.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+        const hatched = rules.filter(([, body]) => /repeating-linear-gradient/.test(body)).map(([selector]) => selector);
+        expect(hatched).toEqual(['.kv-alert', '.kv-mark-under', '.kv-mark-under.kv-mark-nolead']);
+        const rule = (selector) => rules.find(([s]) => s === selector)[1];
+        expect([rule('.kv-mark-closed'), rule('.kv-mark-away')].map((b) => b.trim())).toEqual(['background: var(--kv-grey);', 'background: var(--kv-line-faint);']);
+        const disabled = rule(".kv-button[disabled],\n.kv-button[aria-disabled='true']");
+        expect([/opacity: 0\.5;/.test(disabled), /background|border-color|color:/.test(disabled)]).toEqual([true, false]);
+        // The ring stands off an item (offset 2px) and floats inside a row (offset -5px), never on the edge a chosen outline uses.
+        expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible')).toMatch(/outline: 2px solid var\(--kv-blue\);\s*outline-offset: 2px;/);
+        expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;/);
+        expect(rule("h1[tabindex='-1']:focus-visible,\nh2[tabindex='-1']:focus-visible,\nh3[tabindex='-1']:focus-visible")).toMatch(/outline: none;/);
+        // A chosen toggle button's border and inset line together make the same 2px outline as any chosen item.
+        expect(rule('.kv-button.kv-selected')).toMatch(/box-shadow: inset 0 0 0 1px var\(--kv-blue\);/);
+        // The frame's title is such a heading.
+        const el = render();
+        const title = el.shadowRoot.querySelector('.title');
+        expect([title.tagName, title.getAttribute('tabindex')]).toEqual(['H1', '-1']);
     });
 
     test('SHOW-25 below 720px the list of screens sits above the screen, which takes the full width', () => {
