@@ -27,3 +27,7 @@ Plain steps for any agent. The protocol is explained in `docs/protocol/README.md
    same piece of work (an agent whose brief limits its files says so in its report, and the
    coordinator updates the spec before merging), and a decision of Greg's goes in
    `../wiki/decisions.md`.
+
+**Coordinators of parallel work:** every brief that may add protocol statements, fix rounds
+included, names its own reserved range of numbers. Twice a round of parallel fixers without ranges
+picked the same number (SHOW-28, SHOW-93); a merge then has to renumber and fix the tests.
