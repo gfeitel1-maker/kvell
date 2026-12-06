@@ -200,7 +200,7 @@ describe('daily view', () => {
         const input = data();
         input.rooms = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `Room ${i}`, displayOrder: i, active: true, childCount: 4, ageGroupIds: ['tod'] }));
         const el = render(input);
-        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px repeat(12, minmax(240px, 1fr))');
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px repeat(12, minmax(300px, 1fr))');
         expect(el.shadowRoot.querySelector('.scroller')).not.toBeNull();
     });
 
@@ -396,5 +396,17 @@ describe('daily view, break round', () => {
         await Promise.resolve();
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
         expect(el.shadowRoot.activeElement).toBe(toggle);
+    });
+});
+
+describe('daily view inputs', () => {
+    test('gives back what it was given', () => {
+        const input = data();
+        const words = { room: 'classroom' };
+        const el = render(input, words);
+        expect(el.plan.date).toBe(MONDAY);
+        expect(el.rooms).toEqual(input.rooms);
+        expect(el.teachers).toEqual(input.teachers);
+        expect(el.words).toEqual(words);
     });
 });

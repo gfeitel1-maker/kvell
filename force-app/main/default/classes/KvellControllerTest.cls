@@ -57,4 +57,21 @@ private class KvellControllerTest {
             }
         }
     }
+
+    @IsTest
+    static void savesACoverChosenInAssignCover() {
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Id coverId = KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:30');
+        Kvell_Cover__c saved = [SELECT Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c WHERE Id = :coverId];
+        Assert.areEqual(Time.newInstance(9, 0, 0, 0), saved.Start_Time__c);
+        Assert.areEqual(Time.newInstance(10, 30, 0, 0), saved.End_Time__c);
+        Assert.areEqual(MONDAY, saved.Date__c);
+        try {
+            KvellController.addCover(ana.Id, room.Id, MONDAY, '9am', '10:30');
+            Assert.fail('expected a refusal');
+        } catch (AuraHandledException e) {
+            Assert.isTrue(e.getMessage().contains('9am'));
+        }
+    }
 }

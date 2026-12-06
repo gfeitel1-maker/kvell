@@ -1,0 +1,35 @@
+@import 'c/kvellStyles';
+
+.app {
+    background: var(--kv-grey);
+    color: var(--kv-ink);
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 16px 0;
+}
+
+.date {
+    flex: 1;
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+/* The panel sits beside the grid, so the day stays in view while choosing. */
+.body {
+    display: flex;
+    align-items: flex-start;
+}
+
+.day {
+    flex: 1;
+    min-width: 0;
+}
+
+.cover {
+    flex: 0 0 380px;
+    margin: 16px 16px 0 0;
+}

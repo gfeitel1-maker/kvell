@@ -64,4 +64,25 @@ public with sharing class KvellController {
         ]);
         return result;
     }
+
+    /**
+     * Saves a cover the admin chose in Assign cover. Times arrive as "HH:MM". The rules have
+     * already shown its effects; validation rules still refuse impossible times (R11).
+     */
+    @AuraEnabled
+    public static Id addCover(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        Kvell_Cover__c cover = new Kvell_Cover__c(
+            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate,
+            Start_Time__c = wallClock(startTime), End_Time__c = wallClock(endTime)
+        );
+        insert as user cover;
+        return cover.Id;
+    }
+
+    private static Time wallClock(String value) {
+        if (value == null || !Pattern.matches('\\d{2}:\\d{2}', value)) {
+            throw new AuraHandledException('Not a time: ' + value);
+        }
+        return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.right(2)), 0, 0);
+    }
 }

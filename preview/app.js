@@ -1,20 +1,28 @@
-// Local preview: the daily view with the synthetic center (preview/syntheticCenter.js).
+// Local preview: Kvell's screens with the synthetic center (preview/syntheticCenter.js), no
+// Salesforce. It plays the part kvellSalesforceApp plays there: holds the records and answers
+// kvellApp's events. Changes live only until the page is reloaded.
 import { createElement } from 'lwc';
-import KvellDailyView from 'c/kvellDailyView';
-import { planDay } from 'c/coverageRules';
+import KvellApp from 'c/kvellApp';
 import { demoCenter, DEMO_DATE } from './syntheticCenter';
 
-const data = demoCenter();
-const view = createElement('c-kvell-daily-view', { is: KvellDailyView });
-view.plan = planDay(data, DEMO_DATE);
-view.rooms = data.rooms;
-view.teachers = data.teachers;
+let data = demoCenter();
+let next = 1;
+const app = createElement('c-kvell-app', { is: KvellApp });
+app.data = data;
+app.today = DEMO_DATE;
 const status = document.getElementById('status');
-view.addEventListener('assigncover', (e) => {
-    const room = data.rooms.find((r) => r.id === e.detail.roomId);
-    status.textContent = `Assign cover: ${room.name}, ${e.detail.start} to ${e.detail.end} (the panel comes next).`;
+app.addEventListener('needdata', (e) => {
+    // The synthetic center's usual weeks cover every date already.
+    status.textContent = `Showing ${e.detail.date}.`;
 });
-view.addEventListener('openteacher', (e) => {
-    status.textContent = `Open teacher: ${data.teachers.find((t) => t.id === e.detail.teacherId).name} (the teacher view comes later).`;
+app.addEventListener('save', (e) => {
+    const { change } = e.detail;
+    if (change.type === 'addCover') {
+        data = { ...data, covers: [...data.covers, { id: `cv-new-${next++}`, ...change.cover }] };
+        app.data = data;
+        const teacher = data.teachers.find((t) => t.id === change.cover.teacherId);
+        const room = data.rooms.find((r) => r.id === change.cover.roomId);
+        status.textContent = `Saved: ${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end} (until reload).`;
+    }
 });
-document.getElementById('app').appendChild(view);
+document.getElementById('app').appendChild(app);

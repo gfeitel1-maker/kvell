@@ -65,12 +65,13 @@ export default class KvellDailyView extends LightningElement {
     }
 
     get hasNoRooms() {
-        return !this.isClosed && (this.plan?.rooms?.length ?? 0) === 0;
+        // Only asked while a plan is shown; planDay always lists rooms, even none.
+        return this.plan.rooms.length === 0;
     }
 
     get noRoomsText() {
         // planDay leaves out inactive rooms, so rooms that exist but are all inactive say so.
-        return (this.rooms ?? []).length
+        return this.rooms?.length
             ? `No active ${word('rooms', this.words)}.`
             : `No ${word('rooms', this.words)} set up yet.`;
     }
@@ -124,7 +125,8 @@ function layOut({ plan, rooms, teachers, words }) {
     if (!plan) return { columns: [], hourLabels: [], gridStyle: '', bodyStyle: '' };
     const range = timeRange(plan);
     const count = Math.max(1, plan.rooms.length);
-    const gridStyle = `grid-template-columns:64px repeat(${count}, minmax(240px, 1fr))`;
+    // Wide enough for three teachers side by side, so names never break mid-word.
+    const gridStyle = `grid-template-columns:64px repeat(${count}, minmax(300px, 1fr))`;
     const byId = new Map((rooms ?? []).map((r) => [r.id, r]));
     const teachersById = new Map((teachers ?? []).map((t) => [t.id, t]));
     const names = shownNames(plan, teachersById);

@@ -5,7 +5,9 @@ import {
     checkTimes,
     toMinutes,
     toTime,
-    weekdayOf
+    weekdayOf,
+    addDays,
+    todayIn
 } from 'c/coverageRules';
 
 import { smallCenter as center, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
@@ -774,5 +776,22 @@ describe('break round', () => {
         expect(() => coverOptions(center(), MONDAY, 'r-nowhere', '09:00', '10:00')).toThrow('noSuchRoom');
         const teachers = [...center().teachers, { id: 't-x', name: null, role: 'float', active: true }, { id: 't-y', role: 'float', active: true }];
         expect(coverOptions(center({ teachers }), MONDAY, 'r-pre', '09:00', '10:00')[0].teacherId).toBe('t-x');
+    });
+});
+
+describe('calendar', () => {
+    test('days add across months and years with no time zone involved', () => {
+        expect(addDays(MONDAY, 1)).toBe(TUESDAY);
+        expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+        expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+        expect(addDays('2026-11-01', 7)).toBe('2026-11-08');
+        expect(() => addDays('2026-02-30', 1)).toThrow();
+    });
+
+    test("today is the center's date, from a clock passed in", () => {
+        const lateEvening = Date.UTC(2026, 11, 8, 2, 30); // 2:30 AM UTC on 8 December
+        expect(todayIn('America/New_York', lateEvening)).toBe('2026-12-07');
+        expect(todayIn('Asia/Jerusalem', lateEvening)).toBe('2026-12-08');
+        expect(todayIn(undefined, lateEvening)).toBe('2026-12-08');
     });
 });

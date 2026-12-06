@@ -74,6 +74,25 @@ export function weekdayOf(date) {
     return day === 0 ? 7 : day;
 }
 
+/** The date n days after (or before) a date, with no time zone involved. */
+export function addDays(date, n) {
+    weekdayOf(date); // refuses anything that isn't a real date
+    const when = new Date(`${date}T00:00:00Z`);
+    when.setUTCDate(when.getUTCDate() + n);
+    return when.toISOString().slice(0, 10);
+}
+
+/**
+ * Today's date at the center, from the moment it is now (nowMs, as Date.now() gives it) and the
+ * center's time zone. The clock is passed in, so the rules never read it themselves.
+ */
+export function todayIn(timeZone, nowMs) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(nowMs));
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
 /**
  * R11: times are on 5-minute marks and an end is after its start. Returns null when fine, or the
  * reason it's refused.
