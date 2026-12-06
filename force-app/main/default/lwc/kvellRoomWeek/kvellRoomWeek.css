@@ -25,9 +25,18 @@
     gap: var(--kv-space-3);
 }
 
-/* The room's facts in one muted line under the week bar, as a teacher's week has them (U13). */
+/* The room's facts in one muted line under the week bar, as a teacher's week has them (U13), with
+   Change the room beside them (U17). */
+.who-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    margin-top: calc(-1 * var(--kv-space-2));
+}
+
 .facts {
-    margin: calc(-1 * var(--kv-space-2)) 0 0;
+    margin: 0;
     font-size: var(--kv-text-sm);
     overflow-wrap: anywhere;
 }

@@ -15,6 +15,7 @@
 
 /* The room's name, what it needs and its day strip; the strips line up along the bottom of the head. */
 .room-head {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -48,6 +49,26 @@
 
 .room-head_wide > * {
     max-width: calc(var(--kv-col) - 2 * var(--kv-space-2));
+}
+
+/* What is open beside the stretch, named in the widened part of the head (U4), over the details. */
+.room-head_wide > .wide-label {
+    position: absolute;
+    top: var(--kv-space-2);
+    left: calc(var(--kv-col) + var(--kv-space-2));
+    right: var(--kv-space-2);
+    max-width: none;
+    /* Level with the room's name beside it. */
+    line-height: 28px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* While details are open in place the grid doesn't snap sideways (U4), so it stays where it is. */
+.grid_open {
+    scroll-snap-type: none;
 }
 
 .column_wide::after {
@@ -96,9 +117,14 @@
     visibility: hidden;
 }
 
-/* A stretch scrolled into view clears the sticky head. */
+/* A stretch scrolled into view clears the sticky head; the one focused sits above its neighbours,
+   so its ring shows whole (SHOW-93). */
 .seg {
     scroll-margin-top: 80px;
+}
+
+.seg:focus-visible {
+    z-index: 3;
 }
 
 /* Above the grid: the link to the rooms under, shown to everyone (SHOW-87), on the left, and which

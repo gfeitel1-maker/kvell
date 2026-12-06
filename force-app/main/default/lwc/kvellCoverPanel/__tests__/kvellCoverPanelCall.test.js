@@ -38,6 +38,8 @@ describe('SHOW-85 how to reach each teacher, on their row', () => {
     test('SHOW-85 their email and mobile from their record, as links that open a message or a call', () => {
         const el = render(data, request);
         const links = (id) => [...row(el, id).querySelectorAll('.contact a')].map((a) => [a.getAttribute('href'), a.textContent, a.getAttribute('aria-label'), a.className]);
+        // Out of the Tab order, so each teacher is two Tab stops, Assign and the tick (U4).
+        expect([...el.shadowRoot.querySelectorAll('.contact a')].every((a) => a.getAttribute('tabindex') === '-1')).toBe(true);
         expect(links('t-ana')).toEqual([
             ['mailto:ana@example.org', 'ana@example.org', 'Email Ana Example, ana@example.org', 'kv-link kv-focus'],
             ['tel:5550100001', '(555) 010-0001', 'Call Ana Example, (555) 010-0001', 'kv-link kv-focus']
@@ -66,7 +68,8 @@ describe('ACT-66 "Asked, waiting", the admin\'s own note for this window', () =>
         el.addEventListener('save', sent);
         const box = () => row(el, 't-cara').querySelector('.asked input');
         const label = row(el, 't-cara').querySelector('.asked');
-        expect([box().type, box().checked, label.textContent, box().className]).toEqual(['checkbox', false, 'Asked, waiting: Cara Float', 'kv-focus']);
+        // Named whole on the tick, with no space before the colon (U4).
+        expect([box().type, box().checked, label.textContent, box().getAttribute('aria-label'), box().className]).toEqual(['checkbox', false, 'Asked, waiting', 'Asked, waiting: Cara Float', 'kv-focus']);
         box().checked = true;
         box().dispatchEvent(new CustomEvent('change'));
         await flush();

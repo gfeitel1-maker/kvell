@@ -38,7 +38,7 @@ describe('one teacher\'s week', () => {
         // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).
         expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
             .toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11']);
-        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 7 to 11, 2026');
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
         expect($$(el, '.line_half').length).toBe(11);
@@ -71,25 +71,25 @@ describe('one teacher\'s week', () => {
         ]);
         $(el, '[data-nav="previous"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('November 30 to December 6, 2026');
+        expect($(el, '.week-label').textContent).toBe('November 30 to December 4, 2026');
         expect(chosen()).toEqual([false, 'false', false]);
         expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
         thisWeek().focus();
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, ...chosen()]).toEqual(['December 7 to 13, 2026', false, 'true', true]);
+        expect([$(el, '.week-label').textContent, ...chosen()]).toEqual(['December 7 to 11, 2026', false, 'true', true]);
         expect(el.shadowRoot.activeElement).toBe(thisWeek());
         // Pressed again on this week, it stays where it is.
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to 13, 2026', thisWeek()]);
+        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to 11, 2026', thisWeek()]);
         $(el, '[data-nav="next"]').click();
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 21 to 27, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 21 to 25, 2026');
         el.teacherId = 't-ben';
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 7 to 11, 2026');
         expect([el.data.teachers.length, el.today, el.teacherId]).toEqual([4, MONDAY, 't-ben']);
     });
 
@@ -641,5 +641,21 @@ describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
         const el = render(smallCenter(), 't-ana');
         expect($(el, '[data-action="inactive"]').className).toBe('kv-button kv-button_text kv-focus apart');
         expect([$(el, '[data-action="absence"]').className, $(el, '[data-action="schedule"]').className]).toEqual(['kv-button kv-focus', 'kv-button kv-button_secondary kv-focus']);
+    });
+});
+
+describe('TEACH-13 TEACH-53 the week named by the days it shows, and a lead said once (U17)', () => {
+    test('TEACH-13 named first to last day shown: Monday to Friday, or the whole week when the center opens every day', () => {
+        expect($(render(smallCenter(), 't-ana'), '.week-label').textContent).toBe('December 7 to 11, 2026');
+        const everyDay = smallCenter();
+        everyDay.center = { ...everyDay.center, openWeekdays: [1, 2, 3, 4, 5, 6, 7] };
+        expect($(render(everyDay, 't-ana'), '.week-label').textContent).toBe('December 7 to 13, 2026');
+    });
+
+    test('TEACH-53 a lead qualified as lead is "Lead" alone; another role keeps "qualified as lead"', () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' || t.id === 't-ben' ? { ...t, qualifiedLead: true } : t));
+        expect($(render(data, 't-ana'), '.facts').textContent).toBe('Lead');
+        expect($(render(data, 't-ben'), '.facts').textContent).toBe('Assistant · qualified as lead');
     });
 });

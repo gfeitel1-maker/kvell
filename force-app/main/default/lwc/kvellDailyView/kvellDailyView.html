@@ -12,13 +12,14 @@
                     <span lwc:if={shownText} class="shown kv-label" aria-hidden="true">{shownText}</span>
                 </div>
                 <div class={frameClass}>
-                    <div class="scroller kv-card kv-surface kv-grid" onscroll={measure} onkeydown={handleKeydown}>
+                    <div class={scrollerClass} onscroll={measure} onkeydown={handleKeydown} onfocusin={handleFocus}>
                         <div class="head" style={layout.gridStyle}>
                             <div class="gutter"></div>
                             <template for:each={layout.columns} for:item="column">
                                 <div key={column.id} class={column.headClass} style={column.columnStyle} data-room-id={column.id} tabindex="-1">
                                     <!-- The room's name goes to its week (U14): a link, as the week's days link back here. -->
-                                    <button class="room-name kv-link kv-link_forward kv-focus" data-room-id={column.id} aria-label={column.weekLabel} onclick={openRoom}>{column.name}</button>
+                                    <!-- One Tab stop for the whole grid, moved by the arrow keys (SHOW-93). -->
+                                    <button class="room-name kv-link kv-link_forward kv-focus" data-room-id={column.id} data-nav={column.headNav} tabindex={column.headTabIndex} aria-label={column.weekLabel} onclick={openRoom}>{column.name}</button>
                                     <span class="room-needs kv-label" aria-hidden="true">{column.needsShown}</span>
                                     <span class="sr">{column.needs}</span>
                                     <span class="kv-strip" role="img" aria-label={column.stripLabel} title={column.stripLabel}>
@@ -26,6 +27,8 @@
                                             <span key={part.key} class={part.className} style={part.style}></span>
                                         </template>
                                     </span>
+                                    <!-- The widened part names what is open beside the stretch (U4); the details say it in full. -->
+                                    <span lwc:if={column.wideLabel} class="wide-label kv-label" aria-hidden="true">{column.wideLabel}</span>
                                 </div>
                             </template>
                         </div>
@@ -53,6 +56,8 @@
                                                 aria-label={seg.ariaLabel}
                                                 aria-expanded={seg.expanded}
                                                 title={seg.title}
+                                                tabindex={seg.tabIndex}
+                                                data-nav={seg.nav}
                                                 data-room-id={column.id}
                                                 data-start={seg.start}
                                                 data-end={seg.end}
@@ -67,7 +72,7 @@
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
                                             <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
                                         </li>
-                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title} tabindex={seg.tabIndex} data-nav={seg.nav}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>
                                         </li>
@@ -84,6 +89,8 @@
                                                 aria-label={seg.ariaLabel}
                                                 aria-expanded={seg.expanded}
                                                 title={seg.title}
+                                                tabindex={seg.tabIndex}
+                                                data-nav={seg.nav}
                                                 data-room-id={layout.chosen.id}
                                                 data-start={seg.start}
                                                 data-end={seg.end}
@@ -98,7 +105,7 @@
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
                                             <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
                                         </li>
-                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title} tabindex={seg.tabIndex} data-nav={seg.nav}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>
                                         </li>
@@ -114,6 +121,8 @@
                                                 aria-label={seg.ariaLabel}
                                                 aria-expanded={seg.expanded}
                                                 title={seg.title}
+                                                tabindex={seg.tabIndex}
+                                                data-nav={seg.nav}
                                                 data-room-id={layout.chosen.id}
                                                 data-start={seg.start}
                                                 data-end={seg.end}
@@ -128,7 +137,7 @@
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
                                             <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
                                         </li>
-                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title} tabindex={seg.tabIndex} data-nav={seg.nav}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>
                                         </li>
@@ -145,6 +154,8 @@
                                                 aria-label={seg.ariaLabel}
                                                 aria-expanded={seg.expanded}
                                                 title={seg.title}
+                                                tabindex={seg.tabIndex}
+                                                data-nav={seg.nav}
                                                 data-room-id={column.id}
                                                 data-start={seg.start}
                                                 data-end={seg.end}
@@ -159,7 +170,7 @@
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
                                             <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
                                         </li>
-                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                        <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title} tabindex={seg.tabIndex} data-nav={seg.nav}>
                                             <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                             <span class="sr">{seg.ariaLabel}</span>
                                         </li>

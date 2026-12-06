@@ -680,8 +680,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr))`;
     const role = ROLES.includes(teacher.role) ? Word(teacher.role, words) : teacher.role ? String(teacher.role) : 'No role';
     const facts = [role];
-    if (teacher.qualifiedLead) facts.push(`qualified as ${word('lead', words)}`);
-    const lastDate = addDays(weekStart, 6);
+    // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).
+    if (teacher.qualifiedLead && teacher.role !== 'lead') facts.push(`qualified as ${word('lead', words)}`);
     const active = teacher.active !== false;
     const named = teacher.name?.trim();
     return {
@@ -700,7 +700,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
         inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
-        weekLabel: weekLabel(weekStart, lastDate),
+        // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one room's week (U17).
+        weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
         // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.
         thisWeekShown: String(offset === 0),
         thisWeekClass: `kv-button kv-button_secondary kv-button_small kv-focus${offset === 0 ? ' kv-selected' : ''}`,

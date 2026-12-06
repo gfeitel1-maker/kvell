@@ -146,13 +146,15 @@ describe('daily view', () => {
         expect(segs(render(noGroup), 'r-pre')[0].getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: the ratio can't be worked out.");
     });
 
-    test('SHOW-11 SHOW-30 every stretch keeps its count: set tight when short, shown when pointed at or focused when too short to hold it (D70)', () => {
-        const el = render(data({ absences: [absent('t-ben', '09:00', '09:10')] }));
+    test('SHOW-11 SHOW-30 every stretch keeps its count, shown when pointed at or focused on one under 24px (D70, U24)', () => {
+        // 15 minutes is 22.5px: under 24px, so its count waits for a pointer or focus; 20 minutes (30px) shows it.
+        const el = render(data({ absences: [absent('t-ben', '09:00', '09:15')] }));
         const under = segs(el, 'r-tod').find((s) => s.tagName === 'BUTTON');
-        expect([under.textContent, under.getAttribute('title'), under.className.includes('seg_short')]).toEqual(['1 of 2', 'Toddlers, 9:00 AM to 9:10 AM: 1 teacher, needs 2, 1 under.', true]);
-        const tiny = segs(render(data({ absences: [absent('t-ben', '09:00', '09:05')] })), 'r-tod').find((s) => s.tagName === 'BUTTON');
-        expect([tiny.textContent, tiny.className.includes('seg_tiny'), tiny.className.includes('seg_short')]).toEqual(['1 of 2', true, false]);
+        expect([under.textContent, under.getAttribute('title'), under.className.includes('seg_tiny')]).toEqual(['1 of 2', 'Toddlers, 9:00 AM to 9:15 AM: 1 teacher, needs 2, 1 under.', true]);
+        const roomy = segs(render(data({ absences: [absent('t-ben', '09:00', '09:20')] })), 'r-tod').find((s) => s.tagName === 'BUTTON');
+        expect([roomy.textContent, roomy.className.includes('seg_tiny')]).toEqual(['1 of 2', false]);
         expect(segs(el, 'r-tod')[0].className).not.toMatch(/seg_(short|tiny)/);
+        expect(shared).not.toMatch(/seg_short/);
         expect(shared).toMatch(/\.kv-grid \.seg_tiny > \.seg-label \{\s*opacity: 0;/);
         expect(shared).toMatch(/\.kv-grid \.seg_tiny:focus-visible > \.seg-label \{\s*position: relative;\s*max-height: none;\s*overflow: visible;\s*opacity: 1;/);
     });
@@ -595,6 +597,85 @@ describe('SHOW-32 opening in place scrolls sideways only as far as needed (U2)',
         // Two 150px columns fit in 300px; Pre-K (second) widens past the right edge, so the grid
         // moves to the first column start that shows all of it, never further than Pre-K's own.
         expect((await open(64 + 300)).mock.calls[0][0]).toBe(150);
+    });
+});
+
+describe('SHOW-32 opening in place keeps the rooms before it and the grid where it is (U4)', () => {
+    // Invented rooms after Toddlers and Pre-K, none staffed, so each is under all day.
+    const many = (count) => {
+        const base = data({ absences: [absent('t-ben', '09:00', '11:00')] });
+        const extra = Array.from({ length: count - 2 }, (_, i) => ({ id: `r-x${i}`, name: `Room ${i + 3}`, displayOrder: i + 3, active: true, childCount: 3, ageGroupIds: ['inf'] }));
+        return { ...base, rooms: [...base.rooms, ...extra] };
+    };
+    const open = async (input, width, chosen) => {
+        const el = render(input);
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: width });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const left = jest.fn();
+        Object.defineProperty(scroller, 'scrollLeft', { set: left, get: () => 0, configurable: true });
+        el.chosen = chosen;
+        await flush();
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        return { el, left, scroller };
+    };
+
+    test('at 1440 wide, opening the third room leaves "Rooms 1–" in view, and the grid stops snapping while it is open', async () => {
+        // The 1440px window's grid is 1138px: ten columns; the third widens by four and still fits.
+        const { el, left, scroller } = await open(many(30), 1138, { roomId: 'r-x0', start: '07:00', end: '18:00' });
+        expect(left).not.toHaveBeenCalled();
+        expect(el.shadowRoot.querySelector('.shown').textContent).toMatch(/^Rooms 1–/);
+        expect(scroller.className).toBe('scroller kv-card kv-surface kv-grid grid_open');
+        const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        expect(own).toMatch(/\.grid_open \{\s*scroll-snap-type: none;/);
+        el.chosen = null;
+        await flush();
+        expect(scroller.className).toBe('scroller kv-card kv-surface kv-grid');
+    });
+
+    test('when four columns would push the rooms before it out of view, three do, if that leaves the details at least 300px', async () => {
+        // The 1024px window's grid is 720px: six columns of 109.33px. Four more (437px) would cut the
+        // third room's widened column; three (328px, details 312px) fit, so nothing scrolls.
+        const { el, left } = await open(many(8), 720, { roomId: 'r-x0', start: '07:00', end: '18:00' });
+        expect(left).not.toHaveBeenCalled();
+        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns.split(' ')[3]).toBe('437.32px');
+        expect(el.shadowRoot.querySelector('.shown').textContent).toBe('Rooms 1–3 of 8');
+    });
+
+    test('the widened part of the head names what is open, for sighted admins only', async () => {
+        const { el } = await open(many(3), 2000, { roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const label = el.shadowRoot.querySelector('.room-head_wide .wide-label');
+        expect([label.textContent, label.getAttribute('aria-hidden')]).toEqual(['Toddlers · Cover', 'true']);
+        expect(el.shadowRoot.querySelectorAll('.wide-label')).toHaveLength(1);
+    });
+
+    test('down the grid it keeps its place when the stretch shows, moving up only as far as the details need', async () => {
+        const tall = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+        let shown = 400;
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get() { return this.classList.contains('expand') ? shown : 0; } });
+        try {
+            const place = async () => {
+                const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+                const scroller = el.shadowRoot.querySelector('.scroller');
+                Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 500 });
+                window.dispatchEvent(new Event('resize'));
+                await flush();
+                const top = jest.fn();
+                Object.defineProperty(scroller, 'scrollTop', { set: top, get: () => 0, configurable: true });
+                el.chosen = { roomId: 'r-tod', start: '09:00', end: '11:00' };
+                await flush();
+                return top;
+            };
+            // The stretch is at 180px, in view; its 400px of details reach 580px, past the 500px shown:
+            // up by 88px (8px to spare), never the 172px that would put the stretch at the top.
+            expect((await place()).mock.calls).toEqual([[88]]);
+            shown = 200;
+            expect(await place()).not.toHaveBeenCalled();
+        } finally {
+            Object.defineProperty(HTMLElement.prototype, 'offsetHeight', tall);
+        }
     });
 });
 

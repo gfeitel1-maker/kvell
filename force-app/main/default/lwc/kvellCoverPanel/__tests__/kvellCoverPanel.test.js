@@ -161,7 +161,8 @@ describe('ACT-19 each Assign button carries its teacher\'s facts and effects for
         expect(el.shadowRoot.querySelector('.kv-alert')).toBeNull();
         expect(el.shadowRoot.textContent).not.toContain('⚠');
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');
-        expect(css).toMatch(/\.effect \{[^}]*border-radius: 999px;\s*background: var\(--kv-blue-50\);\s*color: var\(--kv-blue-deep\);/);
+        // The small radius, so a tag that wraps to two lines isn't a lumpy capsule (U4).
+        expect(css).toMatch(/\.effect \{[^}]*border-radius: var\(--kv-radius-small\);\s*background: var\(--kv-blue-50\);\s*color: var\(--kv-blue-deep\);/);
     });
 });
 
@@ -186,7 +187,9 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
         el.covers = covers;
         return flush().then(() => {
-            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here', 'Assign a teacher']);
+            // Find a teacher is the teachers' only label, set apart from who is covering (U4).
+            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here']);
+            expect([el.shadowRoot.querySelector('.find').className, el.shadowRoot.querySelector('.find > span').textContent]).toEqual(['find kv-field find_after', 'Find a teacher']);
             const coverRows = all(el, '.option[data-cover-id]');
             expect(coverRows.map((r) => r.querySelector('.option-name').textContent)).toEqual(['Cara Float', '(no name)']);
             expect(coverRows[0].querySelector('.facts li').textContent).toBe('9:00 AM to 9:30 AM');
@@ -327,6 +330,38 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
             .then(() => {
                 expect([names(), shown(), el.shadowRoot.querySelector('.no-match').textContent]).toEqual([[], '0 teachers shown', 'No teacher matches. Clear the search to see everyone.']);
             });
+    });
+
+    test('SHOW-32 the fade shows from the start once the grid gives the panel its height (U4)', async () => {
+        const watched = [];
+        const disconnect = jest.fn();
+        global.ResizeObserver = class {
+            constructor(callback) {
+                this.callback = callback;
+            }
+            observe(node) {
+                watched.push({ node, callback: this.callback });
+            }
+            disconnect() {
+                disconnect();
+            }
+        };
+        try {
+            const el = render(data, request);
+            const body = el.shadowRoot.querySelector('.body');
+            const panel = el.shadowRoot.querySelector('section');
+            expect([watched.length, watched[0].node, panel.className]).toEqual([1, body, 'panel kv-card kv-surface']);
+            // Laid out beside the stretch after its first render: the list's box changes size.
+            Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
+            Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 400 });
+            watched[0].callback();
+            await flush();
+            expect([panel.className, watched.length]).toEqual(['panel kv-card kv-surface panel_more', 1]);
+            document.body.removeChild(el);
+            expect(disconnect).toHaveBeenCalledTimes(1);
+        } finally {
+            delete global.ResizeObserver;
+        }
     });
 
     test('a fade at the bottom while more of the list lies below', () => {

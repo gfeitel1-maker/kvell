@@ -5,8 +5,8 @@ import { word, Word } from 'c/kvellWords';
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
  * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
  * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
- * when closed. Each stretch shows its count ("2 of 2", D70), set tight on a short stretch and shown
- * when pointed at or focused on one too short to hold it, with the rest on hover and for screen
+ * when closed. Each stretch shows its count ("2 of 2", D70), shown only when pointed at or focused
+ * on one under 24px, too short to hold it clear of its edges (U24), with the rest on hover and for screen
  * readers, where the count is said plainly ("1 teacher, needs 2, 1 under"); an under or no-lead stretch opens Assign cover, and a stretch with a cover
  * in it opens who is covering there, to remove one (ACT-18). A stretch the admin marked fine (D92,
  * R20) is calm, never said as covered: its count stays, with a small drawn mark, and on hover and
@@ -24,8 +24,7 @@ export const COLUMN_PX = 104; // a room's column: wide enough for its name on tw
 export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
-const SHORT_PX = 22; // a stretch shorter than this sets its count tight
-const TINY_PX = 13; // a stretch shorter than this shows its count only when pointed at or focused
+const TINY_PX = 24; // a stretch shorter than this shows its count only when pointed at or focused (U24)
 const CLOSED_LABEL_PX = 24; // closed time at least this tall is labelled "Closed" (U3)
 
 /**
@@ -198,10 +197,9 @@ export function fineWords(fine) {
     return `Marked fine${by} until ${clock(fine.until)}: fewer children`;
 }
 
-/** " seg_short" or " seg_tiny" for a stretch too short for its count at the usual spacing. */
+/** " seg_tiny" for a stretch too short to hold its count clear of its edges (U24). */
 function sizeClass(px) {
-    if (px < TINY_PX) return ' seg_tiny';
-    return px < SHORT_PX ? ' seg_short' : '';
+    return px < TINY_PX ? ' seg_tiny' : '';
 }
 
 /**
