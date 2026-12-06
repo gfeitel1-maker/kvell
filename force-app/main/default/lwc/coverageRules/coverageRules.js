@@ -141,7 +141,8 @@ const BREAKISH = new Set(['break', 'planning']);
  * Work out one date: where each teacher is, what each room needs, which rooms are under, and the
  * problems a person should see. Returns plain data; never changes its input.
  *
- * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }
+ * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }, as
+ * described in docs/data.md ("Rules input").
  * Absence reasons are never read here, so they can't reach any result (D25).
  */
 export function planDay(data, date) {
@@ -380,6 +381,8 @@ function clipToSpecialHours(ctx, block, hours) {
 }
 
 function problem(ctx, entry) {
+    // Can't happen from outside: it stops a new kind being added without listing (and explaining) it.
+    /* istanbul ignore next */
     if (!KNOWN_KINDS.has(entry.kind)) throw new Error(`Unlisted problem kind: ${entry.kind}`);
     const key = JSON.stringify(entry);
     if (ctx.seen.has(key)) return;

@@ -26,8 +26,12 @@ describe('what a problem is about', () => {
         expect(about({ kind: 'duplicate', recordKind: 'ageGroup', recordId: 'tod' })).toEqual({ teacherIds: [], roomIds: ['r-tod'] });
         expect(about({ kind: 'widensHours', recordKind: 'specialDay', recordId: 's1' })).toEqual({ teacherIds: [], roomIds: ['r-tod'] });
         expect(about({ kind: 'notOnFiveMinutes', recordKind: 'center' })).toEqual({ teacherIds: [], roomIds: [] });
+        expect(about({ kind: 'badCount', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd1' })).toEqual({ teacherIds: [], roomIds: ['r-tod'] });
         expect(about({ kind: 'unknownTeacher', recordKind: 'cover', recordId: 'gone' })).toEqual({ teacherIds: [], roomIds: [] });
         expect(problemSubjects({ kind: 'widensHours', recordKind: 'specialDay', recordId: 's1' }, {})).toEqual({ teacherIds: [], roomIds: [] });
+        expect(problemSubjects({ kind: 'coverNotNeeded', coverId: 'c1' }, {})).toEqual({ teacherIds: [], roomIds: [] });
+        expect(problemSubjects({ kind: 'duplicate', recordKind: 'ageGroup', recordId: 'g' }, {})).toEqual({ teacherIds: [], roomIds: [] });
+        expect(problemSubjects({ kind: 'duplicate', recordKind: 'ageGroup', recordId: 'g' }, { rooms: [{ id: 'r' }] })).toEqual({ teacherIds: [], roomIds: [] });
     });
 
     test('every problem the rules report on real days resolves to someone or something it names', () => {

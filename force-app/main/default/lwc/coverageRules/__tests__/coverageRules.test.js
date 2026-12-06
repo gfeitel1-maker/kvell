@@ -743,6 +743,7 @@ describe('break round', () => {
         expect(truthy.problems).toContainEqual({ rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: 'b1' });
         expect(() => weekdayOf('2026-02-30')).toThrow();
         expect(() => weekdayOf('2026-13-45')).toThrow();
+        expect(() => weekdayOf(undefined)).toThrow();
     });
 
     test('R11 a special day that alone leaves no hours is refused, not a quiet closed day', () => {
@@ -771,7 +772,7 @@ describe('break round', () => {
 
     test('R14 cover options refuse a room that does not exist; a teacher with no name sorts first', () => {
         expect(() => coverOptions(center(), MONDAY, 'r-nowhere', '09:00', '10:00')).toThrow('noSuchRoom');
-        const teachers = [...center().teachers, { id: 't-x', name: null, role: 'float', active: true }];
+        const teachers = [...center().teachers, { id: 't-x', name: null, role: 'float', active: true }, { id: 't-y', role: 'float', active: true }];
         expect(coverOptions(center({ teachers }), MONDAY, 'r-pre', '09:00', '10:00')[0].teacherId).toBe('t-x');
     });
 });

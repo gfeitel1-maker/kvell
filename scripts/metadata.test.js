@@ -127,4 +127,21 @@ describe('Salesforce files', () => {
         const banned = /salary|wage|pay|hours_worked|ssn|birth|address|emergency/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
     });
+    test('the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        expect(apex).toMatch(/public with sharing class KvellController/);
+        const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
+        expect(queries.length).toBe(11);
+        for (const [, fieldList, objectApi, rest] of queries) {
+            expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
+            const o = objects.find((x) => x.api === objectApi);
+            expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
+            const known = new Set(['Id', 'Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', ''))]);
+            for (const field of fieldList.split(',').map((f) => f.trim())) {
+                expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
+            }
+        }
+        const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
+        expect(access).toEqual(['KvellController']);
+    });
 });

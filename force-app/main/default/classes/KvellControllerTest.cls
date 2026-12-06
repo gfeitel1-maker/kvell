@@ -1,0 +1,60 @@
+/**
+ * Tests for KvellController. Every record here is invented. Not yet run: there is no org (D19).
+ */
+@IsTest
+private class KvellControllerTest {
+    private static final Date MONDAY = Date.newInstance(2026, 12, 7);
+
+    @TestSetup
+    static void makeCenter() {
+        insert new Kvell_Center__c(
+            Name = 'Test Center', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
+            Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
+        );
+        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Name = 'Toddlers', Children_Per_Teacher__c = 4);
+        insert toddlers;
+        Kvell_Room__c room = new Kvell_Room__c(Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
+        insert room;
+        insert new Kvell_Room_Age_Group__c(Room__c = room.Id, Age_Group__c = toddlers.Id);
+        Kvell_Teacher__c ana = new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        insert ana;
+        insert new Kvell_Usual_Block__c(
+            Teacher__c = ana.Id, Kind__c = 'Room', Room__c = room.Id, Weekday__c = 'Monday',
+            Start_Time__c = Time.newInstance(7, 0, 0, 0), End_Time__c = Time.newInstance(18, 0, 0, 0)
+        );
+        insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY);
+        insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(30));
+        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Name = 'Trip', Date__c = MONDAY, Closed__c = true);
+        insert trip;
+        insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id);
+    }
+
+    @IsTest
+    static void loadsSetupAndOnlyDatedRecordsInRange() {
+        Map<String, List<SObject>> result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        Assert.areEqual(1, result.get('centers').size());
+        Assert.areEqual(1, result.get('rooms').size());
+        Assert.areEqual(1, result.get('roomAgeGroups').size());
+        Assert.areEqual(1, result.get('usualBlocks').size());
+        Assert.areEqual(1, result.get('absences').size(), 'the absence 30 days later is out of range');
+        Assert.areEqual(1, result.get('specialDayRooms').size());
+        Assert.isTrue(result.containsKey('covers'));
+        Assert.isTrue(result.containsKey('dailyCounts'));
+    }
+
+    @IsTest
+    static void refusesAMissingBackwardsOrTooLongRange() {
+        for (List<Date> range : new List<List<Date>>{
+            new List<Date>{ null, MONDAY },
+            new List<Date>{ MONDAY, MONDAY.addDays(-1) },
+            new List<Date>{ MONDAY, MONDAY.addDays(63) }
+        }) {
+            try {
+                KvellController.loadCenter(range[0], range[1]);
+                Assert.fail('expected a refusal');
+            } catch (AuraHandledException e) {
+                Assert.isNotNull(e.getMessage());
+            }
+        }
+    }
+}
