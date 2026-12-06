@@ -60,7 +60,7 @@ describe('daily view', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
     });
 
-    test('SHOW-5 no lead has a dashed blue edge, says so on hover, and opens Assign cover (D35, D52)', () => {
+    test('SHOW-5 no lead has a dashed blue edge, says so on hover, and opens Assign cover (D74)', () => {
         const el = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const nolead = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-nolead'));

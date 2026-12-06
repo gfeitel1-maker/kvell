@@ -262,4 +262,12 @@ describe('home', () => {
         const bare = render({ ...leadCenter(), center: undefined });
         expect(bare.shadowRoot.querySelector('.home')).toBeTruthy();
     });
+
+    test('SHOW-17 without the lead check (the default, D74) a room with no lead on its usual schedule is no setup need', () => {
+        const data = smallCenter();
+        data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
+        const el = render(data);
+        expect(rowsOf(el, 'setup')).toHaveLength(0);
+        expect(group(el, 'setup').querySelector('.empty').textContent).toBe('Nothing missing.');
+    });
 });

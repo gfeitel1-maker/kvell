@@ -53,8 +53,9 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   flag every weekly schedule.
 - **A special day only narrows the hours.** One that would widen them, or names a missing room, is
   flagged.
-- **A cover that provides the room's only lead is still needed** (R13 with D35). A cover into the
-  teacher's own usual room is never needed.
+- **A cover that provides the room's only lead is still needed**, when the center has the lead check
+  on (R13 with R13a, D74); with it off, the ratio alone decides. A cover into the teacher's own usual
+  room is never needed.
 - **"Not needed" is judged in a fixed order, with earlier spare covers counted as gone.** Two
   covers that are only needed together are never both flagged (found in the 2026-12-05 break round).
 - **A cover during its teacher's absence** is shown as a problem (filed under R3), since it fills

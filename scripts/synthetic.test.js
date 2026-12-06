@@ -104,15 +104,18 @@ describe('synthetic center', () => {
         }
     });
 
-    test.each([
+    const awkward = [
         ['r-two', '07:30', '17:30', DEMO_DATE],
         ['r-one', '09:00', '13:00', DEMO_DATE],
         ['r-none', '08:00', '16:00', DEMO_DATE],
         ['r-shut', '09:00', '10:00', DEMO_DATE],
         ['r-one', '07:00', '08:00', DEMO_DATE],
         ['r-two', '09:00', '10:00', '2026-12-14']
-    ])('R14 fast effects match replanning in awkward cases (%s %s-%s on %s)', (roomId, start, end, date) => {
-        const data = awkwardCenter();
+    ];
+    // Both with the lead check off (the default, D74) and on, so the no-lead effects are checked too.
+    test.each([...awkward.map((c) => [...c, false]), ...awkward.map((c) => [...c, true])])('R14 fast effects match replanning in awkward cases (%s %s-%s on %s, lead check %s)', (roomId, start, end, date, leadRequired) => {
+        const base = awkwardCenter();
+        const data = { ...base, center: { ...base.center, leadRequired } };
         for (const option of coverOptions(data, date, roomId, start, end)) {
             expect([option.teacherId, fastEffects(option)]).toEqual([option.teacherId, slowEffects(data, option.teacherId, roomId, start, end, date)]);
         }

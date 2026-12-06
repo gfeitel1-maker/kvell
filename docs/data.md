@@ -67,7 +67,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 
 | Key | Each record |
 |---|---|
-| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, roomIds }`, `leadRequired` (true turns on the lead check, R13a; off by default and no Salesforce field yet, D74) |
+| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, roomIds }`, `leadRequired` (true turns on the lead check, R13a; off by default, D74. A placeholder: no Salesforce field yet, and whether it sits on the center or each age group, counting role or qualification, is open question 4 in the wiki) |
 | `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
 | `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
 | `dailyCounts` | `{ id, roomId, date, count, source }` |

@@ -21,7 +21,7 @@ center's own words for its terms (D48), and every mark recognizable without a le
 | SHOW-14 | Each of a room's own teachers MUST keep their own lane all day. Replaced by room columns with counts (D67, D70). | retired |
 | SHOW-15 | Escape MUST close Assign cover. | in force |
 | SHOW-16 | Kvell MUST open on the home; Grid there MUST open today's grid; on a closed day today's items MUST give way to one line while the calendar stays (D64, D72). | in force |
-| SHOW-17 | The home's middle MUST list what needs attention today: each stretch a room is under, no lead as one item, leave requests (D65) and setup needs. Choosing an item MUST shade it with a full outline and show its actions on the right, such as Assign cover for that stretch (D72, D73). | in force |
+| SHOW-17 | The home's middle MUST list what needs attention today: each stretch a room is under, no lead as one item when the lead check is on (D74), leave requests (D65) and setup needs. Choosing an item MUST shade it with a full outline and show its actions on the right, such as Assign cover for that stretch (D72, D73). | in force |
 | SHOW-18 | The home MUST show updates: who is absent today (never the reason, D25) and who is covering. | in force |
 | SHOW-19 | Calendar MUST show this week's days and this month (D58), each day in the shared marks by its problems, closed or not-yet-loaded days dashed, special days marked; choosing a day MUST open it. | in force |
 | SHOW-20 | The home's left MUST list the screens, showing those not built yet as unavailable; today's plan MUST offer a day summary to copy, with rooms under and covers and never a reason (D43, D72). | in force |

@@ -512,6 +512,11 @@ describe('problems', () => {
             covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' }]
         });
         expect(kinds(planDay(data, MONDAY))).not.toContain('coverNotNeeded');
+        // Without the lead check (the default, D74) the ratio alone decides: at nap Ben meets it.
+        const off = center({ absences: data.absences, covers: data.covers });
+        expect(planDay(off, MONDAY).problems.filter((p) => p.kind === 'coverNotNeeded')).toEqual([
+            { rule: 'R13', kind: 'coverNotNeeded', coverId: 'c1', start: '13:00', end: '14:00' }
+        ]);
     });
 
     test('R13a without the lead check (the default, D74) no lead is ever flagged, nor counted against a cover', () => {
