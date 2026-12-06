@@ -40,7 +40,7 @@
                     <template for:each={view.columns} for:item="day">
                         <div key={day.date} class={day.headClass} data-date={day.date}>
                             <button class="day-name kv-focus" aria-current={day.current} aria-label={day.openLabel} data-date={day.date} onclick={openDay}>
-                                <span class="day-weekday">{day.weekday}</span><span class="day-number">{day.number}</span><span lwc:if={day.isToday} class="today-tag">Today</span>
+                                <span class="day-weekday">{day.weekday} </span><span class="day-number">{day.number}</span><span lwc:if={day.isToday} class="today-tag"> Today</span>
                             </button>
                             <span class="day-needs kv-label">{day.needs}</span>
                             <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
@@ -60,7 +60,8 @@
                     </div>
                     <template for:each={view.columns} for:item="day">
                         <div key={day.date} class={day.columnClass} data-date={day.date}>
-                            <span lwc:if={day.note} class="unloaded kv-label" role="note">{day.note}</span>
+                            <!-- The heading above already says it; said once, not twice per day. -->
+                            <span lwc:if={day.note} class="unloaded kv-label" aria-hidden="true">{day.note}</span>
                             <template for:each={day.segments} for:item="seg">
                                 <template lwc:if={seg.actionable}>
                                     <button

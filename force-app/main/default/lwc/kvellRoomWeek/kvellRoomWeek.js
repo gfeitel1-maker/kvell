@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
+import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
@@ -154,7 +154,8 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         isToday,
         current: isToday ? 'date' : null,
         headClass: isToday ? 'day-head day-head_today' : 'day-head',
-        openLabel: `Open ${said} on the grid${isToday ? ' (today)' : ''}`
+        // The name starts with the words shown (WCAG 2.5.3), so "click Mon 7" works by voice.
+        openLabel: `${SHORT_DAYS[weekdayOf(date) - 1]} ${Number(date.slice(8))}${isToday ? ' Today' : ''}: open ${said} on the grid`
     };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
@@ -167,9 +168,10 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     if (!planned.hours) {
         const closed = label || Word('closedDay', words);
         const segments = column.segments.map((s) => ({ ...s, label: closed, title: `${roomName}: ${closed}.`, ariaLabel: `${roomName}: ${closed}.` }));
-        return { ...base, needs: 'Closed', special: label, segments, columnClass: 'column' };
+        return { ...base, needs: closed, special: label, segments, columnClass: 'column' };
     }
-    const segments = column.segments.map((s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, room.id, s, data))));
+    const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
+    const segments = column.segments.map((s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
     return { ...base, needs: column.needs, special: label, segments, columnClass: 'column' };
 }
 
@@ -177,10 +179,12 @@ const overlap = (a, from, to) => Math.max(0, Math.min(toMinutes(a.end), to) - Ma
 
 /**
  * Who is in the room during a stretch, by name, with covers marked and any part of the stretch
- * they miss given as times; and who usually in the room is absent then (never why, D25). Only
- * these two: Kvell never names anyone as a choice to cover (D23).
+ * they miss given as times; and who usually in the room is absent then (never why, D25): a teacher
+ * whose usual room block for this room overlaps both the stretch and their absence, so a teacher
+ * split between rooms is missed where they'd have been, and nobody is missed after their usual
+ * hours. Only these two: Kvell never names anyone as a choice to cover (D23).
  */
-function whoIn(plan, roomId, seg, data) {
+function whoIn(plan, usual, roomId, seg, data) {
     const words = data.words;
     const from = toMinutes(seg.start);
     const to = toMinutes(seg.end);
@@ -197,7 +201,10 @@ function whoIn(plan, roomId, seg, data) {
             const times = whole ? '' : ` ${here.map((s) => spoken(s.start < seg.start ? seg.start : s.start, s.end > seg.end ? seg.end : s.end)).join(' and ')}`;
             present.push({ name, text: `${name}${covering ? ` (${word('cover', words)})` : ''}${times}` });
         }
-        if (teacher.homeRoomId === roomId && teacher.segments.some((s) => s.place === 'absent' && overlap(s, from, to))) absent.push({ name, text: name });
+        const blocks = usual.filter((b) => b.teacherId === teacher.teacherId);
+        const away = teacher.segments.filter((s) => s.place === 'absent' && overlap(s, from, to));
+        const missed = away.some((a) => blocks.some((b) => overlap(b, Math.max(from, toMinutes(a.start)), Math.min(to, toMinutes(a.end)))));
+        if (missed) absent.push({ name, text: name });
     }
     const list = (items) => items.sort(byName).map((p) => p.text).join(', ');
     return {

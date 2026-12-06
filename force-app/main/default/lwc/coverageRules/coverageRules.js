@@ -459,6 +459,21 @@ function homeRoomOf(ctx, teacher) {
 }
 
 /**
+ * Read-only: the usual room blocks that apply on a date, as { teacherId, roomId, start, end }, by
+ * the same test homeRoomOf uses (R1's weekday and effective dates, usable times, an active teacher
+ * in an active room that isn't closed that day). Empty on a closed day. For screens that need to
+ * know who is usually in a room at a time, not just each teacher's longest room.
+ */
+export function usualRoomBlocks(data, date) {
+    const ctx = prepare(data, date);
+    if (ctx.closed) return [];
+    return ctx.usualBlocks
+        .filter((b) => b.kind === 'room' && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
+        .filter((b) => ctx.teachersById.get(b.teacherId)?.active && ctx.roomsById.get(b.roomId)?.active && !hoursFor(ctx, b.roomId).closed)
+        .map((b) => ({ teacherId: b.teacherId, roomId: b.roomId, start: b.start, end: b.end }));
+}
+
+/**
  * One teacher's place in every slot of the day:
  * { type: 'none' | 'absent' | 'break' | 'planning' | 'onShift' | 'room' | 'conflict', roomId?, coverId? }
  */

@@ -24,14 +24,11 @@ export function plural(term) {
     return `${term}s`;
 }
 
-/** A term with "a" or "an" before it: "a room", "an infant room", "an office". */
-export function withArticle(term) {
-    return `${/^[aeiou]/i.test(term) ? 'an' : 'a'} ${term}`;
-}
-
 /**
- * The center's word for age groups in the plural. A center may set its own (words.ageGroups) for a
- * word whose plural isn't regular ("child" to "children"); otherwise it is made from the singular.
+ * The center's word for age groups in the plural. A center may set its own (words.ageGroups, listed
+ * on Setup with Kvell's words) for a word whose plural isn't regular ("child" to "children");
+ * otherwise it is made from the singular, so renaming only the singular still gives a matching
+ * plural rather than the default "age groups".
  */
 export function ageGroupsWord(words) {
     const custom = words?.ageGroups;

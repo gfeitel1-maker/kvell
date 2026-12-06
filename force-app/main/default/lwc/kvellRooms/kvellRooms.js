@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    plural, withArticle, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
+    plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
     checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 
@@ -15,6 +15,12 @@ import {
  * Focus follows the editor: opening it moves focus to its heading (which also brings it into view
  * when the editor sits below the lists on a narrow screen); closing it returns focus to the button
  * that opened it; a failed check moves focus to the first field in error, in the form's order.
+ *
+ * A new room or age group stays in its editor after Save until Salesforce has it: Save waits
+ * (aria-disabled, so focus stays put) and the status line says so. When the records come back
+ * holding it, the editor becomes its "Change" editor. If they come back without it, or the admin
+ * edits the form (after a refusal, shown at the top of the page), Save works again and nothing
+ * typed is lost.
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`.
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record } } (a room's
@@ -31,8 +37,13 @@ export default class KvellRooms extends LightningElement {
     status = '';
     opener = null; // the selector of the button that opened the editor
     focusNext = null; // what to focus once the screen has drawn
+    pending = null; // a new record sent to be saved: { kind, name, known: ids of that kind before }
+    waiting = false; // Save waits for the records to come back
 
-    /** New records mean a save went through (or other news): the "Sent" line has done its job. */
+    /**
+     * New records mean a save went through (or other news): the "Sent" line has done its job. A new
+     * record that has arrived turns its editor into the "Change" editor for it.
+     */
     @api
     get data() {
         return this.records;
@@ -40,6 +51,22 @@ export default class KvellRooms extends LightningElement {
     set data(value) {
         this.records = value;
         this.status = '';
+        this.waiting = false;
+        const made = this.pending && this.arrived(this.pending);
+        if (!made) return;
+        const room = this.pending.kind === 'room';
+        this.pending = null;
+        this.chosen = { kind: room ? 'room' : 'ageGroup', id: made.id };
+        this.draft = room ? roomDraft(made) : ageGroupDraft(made);
+        this.opener = `[data-list="${room ? 'rooms' : 'ageGroups'}"] button.name[data-id="${made.id}"]`;
+        this.focusNext = '[data-editor-title]';
+        this.status = `Saved ${nameOf(made)}.`;
+    }
+
+    /** The record a pending save created: of its kind, not there before, with the name sent. */
+    arrived({ kind, name, known }) {
+        const list = kind === 'room' ? this.roomList : this.groupList;
+        return list.find((r) => !known.has(r.id) && nameOf(r) === name);
     }
 
     renderedCallback() {
@@ -73,12 +100,13 @@ export default class KvellRooms extends LightningElement {
         return AgeGroupsWord(this.words);
     }
 
+    // No "a" or "an": the right one can't be told from the spelling ("a unit", "an hour room").
     get addRoomLabel() {
-        return `Add ${withArticle(word('room', this.words))}`;
+        return `Add ${word('room', this.words)}`;
     }
 
     get addAgeGroupLabel() {
-        return `Add ${withArticle(word('ageGroup', this.words))}`;
+        return `Add ${word('ageGroup', this.words)}`;
     }
 
     get head() {
@@ -173,7 +201,7 @@ export default class KvellRooms extends LightningElement {
 
     get emptyEditorText() {
         const w = this.words;
-        return `Choose ${withArticle(word('room', w))} or ${word('ageGroup', w)} to change it, or add one.`;
+        return `Choose one of the ${word('rooms', w)} or ${ageGroupsWord(w)} to change it, or add one.`;
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
@@ -231,7 +259,7 @@ export default class KvellRooms extends LightningElement {
 
     get noAgeGroupNote() {
         const w = this.words;
-        if (!this.hasAgeGroups) return `Add ${withArticle(word('ageGroup', w))} first, below.`;
+        if (!this.hasAgeGroups) return `Add your first ${word('ageGroup', w)} below, then choose it here.`;
         if (this.draft.ageGroupIds.length === 0) return `With no ${word('ageGroup', w)}, Kvell can't work out what this ${word('room', w)} needs.`;
         return '';
     }
@@ -250,6 +278,10 @@ export default class KvellRooms extends LightningElement {
 
     get neverDeletedNote() {
         return `${AgeGroupsWord(this.words)} are never deleted.`;
+    }
+
+    get saveWaiting() {
+        return this.waiting ? 'true' : null;
     }
 
     get hasErrors() {
@@ -291,6 +323,8 @@ export default class KvellRooms extends LightningElement {
         this.status = '';
         this.opener = opener;
         this.focusNext = '[data-editor-title]';
+        this.pending = null;
+        this.waiting = false;
     }
 
     /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
@@ -299,18 +333,22 @@ export default class KvellRooms extends LightningElement {
         this.draft = null;
         this.errors = {};
         this.focusNext = this.opener;
+        this.pending = null;
+        this.waiting = false;
     }
 
     edit(event) {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
         this.draft = { ...this.draft, [field]: value };
+        this.waiting = false;
     }
 
     toggleAgeGroup(event) {
         const { id } = event.target.dataset;
         const ids = this.draft.ageGroupIds.filter((x) => x !== id);
         this.draft = { ...this.draft, ageGroupIds: event.target.checked ? [...ids, id] : ids };
+        this.waiting = false;
     }
 
     cancel() {
@@ -323,6 +361,7 @@ export default class KvellRooms extends LightningElement {
 
     save(event) {
         event.preventDefault();
+        if (this.waiting) return;
         const kind = this.chosen.kind;
         const { errors, record } = kind === 'room' ? checkRoom(this.draft, this.words) : checkAgeGroup(this.draft, this.words);
         this.errors = errors;
@@ -332,13 +371,19 @@ export default class KvellRooms extends LightningElement {
             [...this.template.querySelectorAll('[data-field]')].find((input) => errors[input.dataset.field]).focus();
             return;
         }
-        // A new record has no id until it is saved, so its editor closes (focus back to its Add
-        // button); an existing one stays open.
-        if (!record.id) this.close();
+        // A new record has no id until it is saved: its editor stays open with what was typed, and
+        // Save waits, until the records come back holding it (see the data setter).
+        if (!record.id) {
+            const list = kind === 'room' ? this.roomList : this.groupList;
+            this.pending = { kind, name: record.name, known: new Set(list.map((r) => r.id)) };
+            this.waiting = true;
+        }
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind, record } } }));
         // Whatever holds the records saves it and sends them again, which clears this line; a refusal
         // shows at the top of the page instead (kvellSalesforceApp).
-        this.status = `Sent ${record.name} to be saved. If Salesforce refuses it, the reason shows at the top of the page.`;
+        this.status = record.id
+            ? `Sent ${record.name} to be saved. If Salesforce refuses it, the reason shows at the top of the page.`
+            : `Sending ${record.name} to be saved. If Salesforce refuses it, the reason shows at the top of the page and what you typed stays here to correct.`;
     }
 
     openWeek(event) {

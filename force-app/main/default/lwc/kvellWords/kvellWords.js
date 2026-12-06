@@ -6,6 +6,7 @@ export const DEFAULT_WORDS = Object.freeze({
     room: 'room',
     rooms: 'rooms',
     ageGroup: 'age group',
+    ageGroups: 'age groups',
     ratio: 'ratio',
     nap: 'nap',
     teacher: 'teacher',

@@ -1,4 +1,5 @@
-import { plural, withArticle, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
+import { DEFAULT_WORDS } from 'c/kvellWords';
+import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
 
 const room = (extra) => ({ id: null, name: 'Garden', displayOrder: '', childCount: '4', napStart: '', napEnd: '', active: true, ageGroupIds: [], ...extra });
 
@@ -7,8 +8,9 @@ describe('a room in words', () => {
         expect(['age group', 'class', 'box', 'family', 'day', 'bunch'].map(plural)).toEqual(['age groups', 'classes', 'boxes', 'families', 'days', 'bunches']);
     });
 
-    test('ROOMS-12 "a" or "an" follows the word; the age-group plural is the center\'s own when set', () => {
-        expect(['room', 'infant room', 'office', 'Annex', 'class'].map(withArticle)).toEqual(['a room', 'an infant room', 'an office', 'an Annex', 'a class']);
+    test('ROOMS-12 the age-group plural is the center\'s own when set (Setup lists it), else made from its singular', () => {
+        // Setup lists every key of Kvell's words, so a center can set the plural there.
+        expect(DEFAULT_WORDS.ageGroups).toBe('age groups');
         expect([ageGroupsWord(undefined), ageGroupsWord({ ageGroup: 'class' }), ageGroupsWord({ ageGroup: 'child', ageGroups: 'children' }), ageGroupsWord({ ageGroups: '  ' }), ageGroupsWord({ ageGroups: 3 })])
             .toEqual(['age groups', 'classes', 'children', 'age groups', 'age groups']);
         expect(AgeGroupsWord({ ageGroups: 'children' })).toBe('Children');

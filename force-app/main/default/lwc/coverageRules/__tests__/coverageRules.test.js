@@ -7,7 +7,8 @@ import {
     toTime,
     weekdayOf,
     addDays,
-    todayIn
+    todayIn,
+    usualRoomBlocks
 } from 'c/coverageRules';
 
 import { smallCenter as center, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
@@ -830,5 +831,31 @@ describe('home room', () => {
         const off = center({ teachers: center().teachers.map((t) => ({ ...t, active: false })) });
         expect(planDay(off, MONDAY).teachers.every((t) => t.homeRoomId === null)).toBe(true);
         expect(planDay(center(), '2026-12-12').teachers.every((t) => t.homeRoomId === null)).toBe(true);
+    });
+});
+
+describe('usual room blocks', () => {
+    test('the usual room blocks that apply on a date, read-only: weekday, usable times, active teacher and open active room', () => {
+        const data = center();
+        data.usualBlocks = [
+            ...data.usualBlocks,
+            { id: 'x1', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: '1', start: '07:00', end: '09:00' },
+            { id: 'x2', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '25:00', end: '26:00' },
+            { id: 'x3', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 2, start: '07:00', end: '09:00' }
+        ];
+        const before = JSON.stringify(data);
+        expect(usualRoomBlocks(data, MONDAY)).toEqual([
+            { teacherId: 't-ana', roomId: 'r-tod', start: '07:00', end: '18:00' },
+            { teacherId: 't-ben', roomId: 'r-tod', start: '07:00', end: '18:00' },
+            { teacherId: 't-dov', roomId: 'r-pre', start: '07:00', end: '18:00' },
+            { teacherId: 't-cara', roomId: 'r-pre', start: '07:00', end: '09:00' }
+        ]);
+        expect(JSON.stringify(data)).toBe(before);
+        expect(usualRoomBlocks(data, '2026-12-12')).toEqual([]);
+        const shut = center({ teachers: center().teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)) });
+        shut.rooms = shut.rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r));
+        expect(usualRoomBlocks(shut, MONDAY).map((b) => b.teacherId)).toEqual(['t-ana']);
+        shut.center = { ...shut.center, specialDays: [{ id: 's', date: MONDAY, closed: true, roomIds: ['r-tod'] }] };
+        expect(usualRoomBlocks(shut, MONDAY)).toEqual([]);
     });
 });
