@@ -67,3 +67,37 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   worked out, the room shows "?" and the problem, not shortfalls it can't judge (R6).
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.
+
+## Problem kinds
+
+Every kind of problem the rules report (`PROBLEM_KINDS` in the code), what it names, and what it
+means in plain words. A check (`scripts/rules.test.js`) keeps this table and the code's list
+equal. Screens find the teachers and rooms a problem is about with `problemSubjects`, whatever
+fields it uses.
+
+| Kind | Rule | Names | In plain words |
+|---|---|---|---|
+| badCount | R12 | daily count or room, and its room | A child count isn't a whole number of zero or more, so the room's need can't be worked out |
+| badWeekday | R1 | usual block | A usual block's weekday isn't Monday to Sunday, so it never applies |
+| countOverLimit | R12 | room | Today's count is above the room's upper limit; it's used as given |
+| coverDuringAbsence | R3 | teacher, cover | A cover during its teacher's absence fills nothing |
+| coverInClosedRoom | R12 | cover | A cover in a room closed for the day can't apply |
+| coverNotNeeded | R13 | cover, times | Part of a cover the room doesn't need |
+| coverOnClosedDay | R12 | cover | A cover on a closed day can't apply |
+| coverOverBreak | R10 | teacher, cover, times | A cover over the teacher's own break or planning time, so it's lost |
+| doubleBooked | R10 | teacher, records, times | In two rooms at once, so counted in neither |
+| duplicate | R10, R12 | records, or a repeated record | The same thing entered twice; it counts once |
+| endNotAfterStart | R11 | record | An end that isn't after its start, or a special day that would leave no hours |
+| inactiveRoom | R12 | record, room | A record uses a room that's inactive or doesn't exist |
+| inactiveTeacher | R5, R12 | teacher | An inactive teacher still has usual blocks or covers |
+| invalidRatio | R12 | room | An age group's children per teacher is below one, so it can't be used |
+| missingAgeGroup | R12 | room | A room names an age group that doesn't exist |
+| noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
+| notADate | R1 | usual block | A usual block's effective date isn't a real date, so it never applies |
+| notATime | R11 | record | A time that isn't a time |
+| notOnFiveMinutes | R11 | record | A time that isn't on a 5-minute mark |
+| nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |
+| outsideOpeningHours | R11 | record | Allowed, but outside opening hours (D39) |
+| unknownTeacher | R12 | record | A record names a teacher who isn't on the list |
+| untilBeforeFrom | R1 | usual block | A usual block's "effective until" is before its "effective from" |
+| widensHours | R11 | special day | A special day that would open earlier or close later than usual |
