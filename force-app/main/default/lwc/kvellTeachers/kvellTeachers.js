@@ -29,6 +29,7 @@ export default class KvellTeachers extends LightningElement {
     state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, errors: {}, block: null, blockErrors: {}, copying: false, status: '' };
     view = buildView(this.state);
     pendingNew = null; // the ids known when a new teacher was sent, so the new one is chosen when it arrives
+    focusNext = null; // where focus goes after the next render
 
     @api
     get data() {
@@ -73,6 +74,13 @@ export default class KvellTeachers extends LightningElement {
         for (const select of this.template.querySelectorAll('select[data-field]')) {
             if (select.value !== select.dataset.value) select.value = select.dataset.value;
         }
+        // Keyboard and screen reader users land where the work moved to: a form that opened, the
+        // first field refused, or back on the button that opened a form that closed.
+        if (this.focusNext) {
+            const target = this.template.querySelector(this.focusNext);
+            this.focusNext = null;
+            if (target) target.focus();
+        }
     }
 
     get words() {
@@ -100,6 +108,7 @@ export default class KvellTeachers extends LightningElement {
             copying: false,
             status: ''
         });
+        this.focusNext = '[data-field="name"]';
     }
 
     teachers() {
@@ -123,6 +132,7 @@ export default class KvellTeachers extends LightningElement {
         if (!name) errors.name = `Give the ${word('teacher', this.words)} a name.`;
         if (email && !EMAIL.test(email)) errors.email = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
         if (errors.name || errors.email) {
+            this.focusNext = '[data-panel="details"] [aria-invalid="true"]';
             this.update({ errors, status: '' });
             return;
         }
@@ -130,7 +140,7 @@ export default class KvellTeachers extends LightningElement {
         if (draft.id) record.id = draft.id;
         else this.pendingNew = new Set(this.teachers().map((t) => t.id));
         this.send({ type: 'saveRecord', kind: 'teacher', record });
-        this.update({ errors: {}, draft: { ...draft, name, email, mobile }, status: draft.id ? `Saved ${name}.` : `Added ${name}.` });
+        this.update({ errors: {}, draft: { ...draft, name, email, mobile }, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
     }
 
     openWeek() {
@@ -141,11 +151,13 @@ export default class KvellTeachers extends LightningElement {
 
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
+        this.focusNext = '[data-form] [data-field="kind"]';
         this.update({ block: { id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' }, blockErrors: {}, copying: false, status: '' });
     }
 
     changeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
+        this.focusNext = '[data-form] [data-field="kind"]';
         this.update({
             block: { id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' },
             blockErrors: {},
@@ -160,13 +172,20 @@ export default class KvellTeachers extends LightningElement {
     }
 
     cancelBlock() {
-        this.update({ block: null, blockErrors: {} });
+        this.closeBlock('');
+    }
+
+    /** Close the block form, back on its day's add button (a block on no real day has none). */
+    closeBlock(status) {
+        this.focusNext = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`;
+        this.update({ block: null, blockErrors: {}, status });
     }
 
     saveBlock() {
         const b = this.state.block;
         const errors = blockErrors(b, this.words);
         if (Object.keys(errors).length) {
+            this.focusNext = '[data-form] [aria-invalid="true"]';
             this.update({ blockErrors: errors });
             return;
         }
@@ -177,7 +196,7 @@ export default class KvellTeachers extends LightningElement {
         if (!original) {
             this.send({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId, ...fields, effectiveFrom: today } });
         } else if (sameBlock(original, fields)) {
-            this.update({ block: null, blockErrors: {}, status: 'Nothing changed.' });
+            this.closeBlock('Nothing changed.');
             return;
         } else if (!startedBefore(original, today)) {
             this.send({ type: 'saveRecord', kind: 'usualBlock', record: { id: original.id, ...fields } });
@@ -185,13 +204,13 @@ export default class KvellTeachers extends LightningElement {
             this.send({ type: 'saveRecord', kind: 'usualBlock', record: { id: original.id, effectiveUntil: addDays(today, -1) } });
             this.send({ type: 'saveRecord', kind: 'usualBlock', record: withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil) });
         }
-        this.update({ block: null, blockErrors: {}, status: original ? `Changed from today on.` : `Added to ${DAY_NAMES[fields.weekday]}.` });
+        this.closeBlock(original ? 'Changing it from today on.' : `Adding to ${DAY_NAMES[fields.weekday]}.`);
     }
 
     removeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
         this.retire(b);
-        this.update({ block: null, blockErrors: {}, status: `Removed from today on.` });
+        this.update({ block: null, blockErrors: {}, status: 'Removing it from today on.' });
     }
 
     /** Take a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
@@ -204,10 +223,12 @@ export default class KvellTeachers extends LightningElement {
     }
 
     askCopy() {
+        this.focusNext = '[data-action="copy-yes"]';
         this.update({ copying: true, block: null, blockErrors: {}, status: '' });
     }
 
     cancelCopy() {
+        this.focusNext = '[data-action="copy"]';
         this.update({ copying: false });
     }
 
@@ -225,7 +246,8 @@ export default class KvellTeachers extends LightningElement {
                 this.send({ type: 'saveRecord', kind: 'usualBlock', record: withUntil(record, b.effectiveUntil) });
             }
         }
-        this.update({ copying: false, status: `Copied ${DAY_NAMES[source]} to the other weekdays from today on.` });
+        this.focusNext = '[data-action="copy"]';
+        this.update({ copying: false, status: `Copying ${DAY_NAMES[source]} to the other weekdays from today on.` });
     }
 
     blockById(id) {
@@ -281,6 +303,16 @@ export function kindLabel(kind, words) {
     return kind ? String(kind) : 'No kind';
 }
 
+/** The center's word with "a" or "an" before it, so a renamed term still reads ("an educator"). */
+function aWord(key, words) {
+    const w = word(key, words);
+    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+}
+
+function capital(text) {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Rooms in the center's order, then by name; a room that isn't on the list sorts with no order. */
 function byRoomOrder(a, b) {
     return (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0) || byName(nameOf(a), nameOf(b));
@@ -306,7 +338,7 @@ function timesOf(start, end) {
 export function blockErrors(b, words) {
     const errors = {};
     if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
-    if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose a ${word('room', words)}.`;
+    if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose ${aWord('room', words)}.`;
     if (!b.start || !b.end) {
         errors.times = 'Give a start and an end time.';
     } else {
@@ -351,18 +383,18 @@ export function buildView(state) {
         });
     const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
     const groups = [
-        group('placed', `In a ${word('room', words)}`, rows.filter((r) => r.active && r.placed)),
-        group('unplaced', `Not placed in a ${word('room', words)}`, rows.filter((r) => r.active && !r.placed), `No ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        group('placed', `In ${aWord('room', words)}`, rows.filter((r) => r.active && r.placed)),
+        group('unplaced', `Not placed in ${aWord('room', words)}`, rows.filter((r) => r.active && !r.placed), `No ${word('room', words)} on their ${word('usualSchedule', words)}.`),
         group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
     ].filter((g) => g.rows.length);
 
     return {
         hasData: Boolean(data && today),
         query,
-        oneTeacher: word('teacher', words),
+        oneTeacher: aWord('teacher', words),
         usualSchedule: word('usualSchedule', words),
-        searchLabel: `Find a ${word('teacher', words)} by name`,
-        addLabel: `Add a ${word('teacher', words)}`,
+        searchLabel: `Find ${aWord('teacher', words)} by name`,
+        addLabel: `Add ${aWord('teacher', words)}`,
         listLabel: Word('teachers', words),
         groups,
         hasGroups: groups.length > 0,
@@ -385,7 +417,7 @@ function editorView(state, words) {
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
-        qualifiedHint: `Separate from their role: an ${word('assistant', words)} may be qualified as ${word('lead', words)}.`,
+        qualifiedHint: `Separate from their role: ${aWord('assistant', words)} may be qualified as ${word('lead', words)}.`,
         activeHint: `An inactive ${word('teacher', words)} is kept with their past days; nobody is deleted.`,
         nameError: errors.name ?? '',
         emailError: errors.email ?? '',
@@ -465,7 +497,7 @@ function blockForm(block, errors, words, rooms, roomsById) {
         .filter((r) => r.active !== false || r.id === block.roomId)
         .sort(byRoomOrder)
         .map((r) => ({ key: `room-${r.id}`, value: r.id, label: r.active === false ? `${nameOf(r)} (inactive)` : nameOf(r), selected: r.id === block.roomId }));
-    if (block.roomId && !roomsById.has(block.roomId)) choices.unshift({ key: 'other', value: block.roomId, label: `A ${word('room', words)} that isn't on the list`, selected: true });
+    if (block.roomId && !roomsById.has(block.roomId)) choices.unshift({ key: 'other', value: block.roomId, label: `${capital(aWord('room', words))} that isn't on the list`, selected: true });
     const knownDay = isWeekday(weekdayNumber(block.weekday));
     const weekdays = DAY_NAMES.slice(1).map((name, i) => ({ key: String(i + 1), value: String(i + 1), label: name, selected: String(i + 1) === String(block.weekday) }));
     if (!knownDay) weekdays.unshift({ key: 'other', value: String(block.weekday), label: 'Choose a day', selected: true });
@@ -478,13 +510,14 @@ function blockForm(block, errors, words, rooms, roomsById) {
         kinds,
         isRoom: block.kind === 'room',
         roomLabel: Word('room', words),
-        roomPrompt: `Choose a ${word('room', words)}`,
+        roomPrompt: `Choose ${aWord('room', words)}`,
         rooms: choices,
         weekdays,
         kindErrorId: 'block-kind-error',
         roomErrorId: 'block-room-error',
         timesErrorId: 'block-times-error',
         kindError: errors.kind ?? '',
+        kindInvalid: errors.kind ? 'true' : 'false',
         roomError: errors.roomId ?? '',
         timesError: errors.times ?? '',
         roomInvalid: errors.roomId ? 'true' : 'false',

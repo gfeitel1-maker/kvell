@@ -41,7 +41,7 @@ describe('one teacher\'s week', () => {
         expect($$(el, '.line_half').length).toBe(11);
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
-        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.today-tag').textContent]).toEqual(['date', 'day-head kv-focus kv-selected', 'Today']);
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.today-tag').textContent]).toEqual(['date', 'day-head kv-focus day-head_today', 'Today']);
         expect(today.getAttribute('aria-label')).toBe('Wednesday, December 9, today: open this day on the grid');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
@@ -143,7 +143,7 @@ describe('one teacher\'s week', () => {
         expect(said(el, MONDAY)[2]).toBe('Monday, December 7, 9:10 AM to 10:00 AM: on shift, not in a classroom.');
         expect($(el, '.facts').textContent).toBe('Aide · qualified as head teacher');
         expect($(el, '[data-action="absence"]').textContent).toBe('Record an absence');
-        expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record an time off');
+        expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record a time off');
     });
 
     test('TEACH-14 time outside opening hours stretches the grid; a whole-day absence doesn\'t', () => {

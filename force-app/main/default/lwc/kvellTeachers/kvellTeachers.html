@@ -92,7 +92,7 @@
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             disabled={view.schedule.copy.disabled} onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
-                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="alertdialog" aria-label={view.schedule.copy.label}>
+                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy-no" onclick={cancelCopy}>Cancel</button>
@@ -130,7 +130,7 @@
                                     </label>
                                     <label class="kv-field">
                                         <span>What</span>
-                                        <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-describedby={view.schedule.form.kindErrorId} onchange={editBlock}>
+                                        <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-invalid={view.schedule.form.kindInvalid} aria-describedby={view.schedule.form.kindErrorId} onchange={editBlock}>
                                             <template for:each={view.schedule.form.kinds} for:item="k">
                                                 <option key={k.key} value={k.value} selected={k.selected}>{k.label}</option>
                                             </template>
@@ -171,7 +171,7 @@
                     </template>
                 </section>
             </template>
-            <p lwc:else class="kv-card kv-surface placeholder">Choose a {view.oneTeacher} from the list to see their details and {view.usualSchedule}, or add one.</p>
+            <p lwc:else class="kv-card kv-surface placeholder">Choose {view.oneTeacher} from the list to see their details and {view.usualSchedule}, or add one.</p>
         </div>
     </div>
 </template>

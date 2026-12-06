@@ -91,6 +91,12 @@ function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
 
+/** The center's word with "a" or "an" before it, so a renamed term still reads ("an educator"). */
+function aWord(key, words) {
+    const w = word(key, words);
+    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+}
+
 function format(date, options) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
 }
@@ -108,7 +114,7 @@ function placeOf(seg, words, roomsById) {
         case 'planning':
             return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-away' };
         case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, not in a ${word('room', words)}`, mark: 'kv-mark-empty' };
+            return { kind: 'onShift', label: 'On shift', said: `on shift, not in ${aWord('room', words)}`, mark: 'kv-mark-empty' };
         case 'absent':
             return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
         default: {
@@ -179,7 +185,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             number: format(day.date, { month: 'short', day: 'numeric' }),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
-            headClass: `day-head kv-focus${isToday ? ' kv-selected' : ''}`,
+            headClass: `day-head kv-focus${isToday ? ' day-head_today' : ''}`,
             headLabel: `${fullDate}${isToday ? ', today' : ''}: open this day on the grid`,
             listLabel: fullDate,
             segments: [],
@@ -225,7 +231,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         inactiveNote: teacher.active === false ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
         weekLabel: `${format(weekStart, { month: 'long', day: 'numeric' })} to ${format(lastDate, { month: 'long', day: 'numeric', year: 'numeric' })}`,
         isThisWeek: offset === 0,
-        absenceLabel: `Record an ${word('absence', words)}`,
+        absenceLabel: `Record ${aWord('absence', words)}`,
         columns,
         hourLabels: marks.labels,
         hourLines: marks.lines,

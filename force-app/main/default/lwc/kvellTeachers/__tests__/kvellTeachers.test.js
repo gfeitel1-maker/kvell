@@ -116,9 +116,9 @@ describe('the teachers list', () => {
         expect(group(el, 'unplaced').querySelector('.sr').textContent).toBe('1 educator');
         expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Aide · qualified as head teacher · Toddlers');
         expect(rowOf(el, 't-cara').querySelector('.facts').textContent).toBe('Floater · no classroom');
-        expect($(el, '[data-action="add"]').textContent).toBe('Add a educator');
-        expect($(el, '.list-head .kv-field span').textContent).toBe('Find a educator by name');
-        expect($(el, '.placeholder').textContent).toBe('Choose a educator from the list to see their details and regular week, or add one.');
+        expect($(el, '[data-action="add"]').textContent).toBe('Add an educator');
+        expect($(el, '.list-head .kv-field span').textContent).toBe('Find an educator by name');
+        expect($(el, '.placeholder').textContent).toBe('Choose an educator from the list to see their details and regular week, or add one.');
         expect(roleLabel('float', words)).toBe('Floater');
         expect(kindLabel('planning', { planning: 'prep' })).toBe('Prep');
         expect(kindLabel(undefined)).toBe('No kind');
@@ -224,7 +224,7 @@ describe('a teacher\'s details', () => {
         await flush();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher',
             record: { id: 't-ana', name: 'Ana Renamed', role: 'float', qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0101', active: true } }]);
-        expect($(el, '.status').textContent).toBe('Saved Ana Renamed.');
+        expect($(el, '.status').textContent).toBe('Saving Ana Renamed.');
     });
 
     test('TEACH-4 moving to another teacher without saving shows that teacher\'s own role, not the one picked before', async () => {
@@ -273,7 +273,7 @@ describe('a teacher\'s details', () => {
         await flush();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher',
             record: { name: 'Gil New', role: 'assistant', qualifiedLead: false, email: null, mobile: null, active: true } }]);
-        expect($(el, '.status').textContent).toBe('Added Gil New.');
+        expect($(el, '.status').textContent).toBe('Adding Gil New.');
         const data = center();
         el.data = { ...data, teachers: [...data.teachers] }; // a reload before the new one is in
         await flush();
@@ -404,7 +404,7 @@ describe('the usual schedule', () => {
         await flush();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'usualBlock',
             record: { teacherId: 't-cara', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: MONDAY } }]);
-        expect($(el, '.status').textContent).toBe('Added to Tuesday.');
+        expect($(el, '.status').textContent).toBe('Adding to Tuesday.');
         expect($(el, '[data-form]')).toBeNull();
     });
 
@@ -501,7 +501,7 @@ describe('the usual schedule', () => {
             { type: 'saveRecord', kind: 'usualBlock', record: { id: '1', effectiveUntil: YESTERDAY } },
             { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00', effectiveFrom: MONDAY, effectiveUntil: '2027-06-30' } }
         ]);
-        expect($(el, '.status').textContent).toBe('Changed from today on.');
+        expect($(el, '.status').textContent).toBe('Changing it from today on.');
     });
 
     test('TEACH-9 a block with no start date counts as applied before today; one starting today or later is changed in place', async () => {
@@ -603,7 +603,7 @@ describe('the usual schedule', () => {
             { type: 'saveRecord', kind: 'usualBlock', record: { id: 'old', effectiveUntil: YESTERDAY } },
             { type: 'removeRecord', kind: 'usualBlock', id: 'new' }
         ]);
-        expect($(el, '.status').textContent).toBe('Removed from today on.');
+        expect($(el, '.status').textContent).toBe('Removing it from today on.');
     });
 
     test('TEACH-11 "Copy Monday to the other weekdays" asks first, then replaces the other weekdays from today on by the same rule', async () => {
@@ -641,7 +641,7 @@ describe('the usual schedule', () => {
             { type: 'removeRecord', kind: 'usualBlock', id: 'w1' },
             ...copied(3)
         ]);
-        expect($(el, '.status').textContent).toBe('Copied Monday to the other weekdays from today on.');
+        expect($(el, '.status').textContent).toBe('Copying Monday to the other weekdays from today on.');
         expect($(el, '.confirm')).toBeNull();
     });
 
@@ -675,6 +675,44 @@ describe('what these screens never show', () => {
         await choose(el, 't-ana');
         expect(el.shadowRoot.innerHTML).not.toContain('Private medical reason');
         expect(el.shadowRoot.innerHTML).not.toContain('Private request text');
+    });
+
+    test('TEACH-18 focus moves to where the work is, and back when a form closes', async () => {
+        const data = center({ usualBlocks: [...center().usualBlocks, block('odd', 't-ana', 'break', 'x', '10:00', '10:15')] });
+        const el = render(data);
+        const focused = () => el.shadowRoot.activeElement;
+        $(el, '[data-action="add"]').click();
+        await flush();
+        expect(focused().dataset.field).toBe('name');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        expect(focused().dataset.field).toBe('name');
+        await choose(el, 't-ana');
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect(focused().dataset.field).toBe('kind');
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        expect(focused().dataset.field).toBe('roomId');
+        $(el, '[data-action="cancel-block"]').click();
+        await flush();
+        expect([focused().dataset.action, focused().dataset.day]).toEqual(['add-block', '2']);
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        expect(focused().dataset.action).toBe('copy-yes');
+        $(el, '[data-action="copy-no"]').click();
+        await flush();
+        expect(focused().dataset.action).toBe('copy');
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        $(el, '[data-action="copy-yes"]').click();
+        await flush();
+        expect(focused().dataset.action).toBe('copy');
+        daySection(el, '').querySelector('[data-action="change"]').click();
+        await flush();
+        $(el, '[data-action="cancel-block"]').click();
+        await flush();
+        expect($(el, '[data-form]')).toBeNull();
     });
 
     test('TEACH-18 every control is a real button or a labelled input, and focus shows', async () => {
