@@ -154,7 +154,8 @@ describe('LEAVE-7 the requests list', () => {
         expect(chips('status').map((c) => [c[0], c[1]])).toEqual([['All', 'false'], ['New', 'true'], ['Set aside', 'false'], ['Accepted', 'false'], ['Replaced', 'false']]);
         // The shared chip: ink words on a grey line, the chosen one blue-50 with a blue outline and the drawn tick (kvellStyles).
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
-        const rule = (sel) => shared.match(new RegExp(`\\n${sel.replace(/[.[\]'=]/g, '\\$&')}[^{]*\\{([^}]*)\\}`))[1];
+        // The rule for exactly this selector (alone, or first in a list), not one that only begins with it (":focus-visible").
+        const rule = (sel) => shared.match(new RegExp(`\\n${sel.replace(/[.[\]'=]/g, '\\$&')}\\s*(?:,[^{]*)?\\{([^}]*)\\}`))[1];
         expect([/border: 1px solid var\(--kv-line\)/.test(rule('.kv-chip')), /color: var\(--kv-ink\)/.test(rule('.kv-chip')), /--kv-blue\b/.test(rule('.kv-chip'))]).toEqual([true, true, false]);
         expect([/var\(--kv-blue-50\)/.test(rule(".kv-chip[aria-pressed='true']")), /mask: var\(--kv-icon-tick\)/.test(rule(".kv-chip[aria-pressed='true']::before"))]).toEqual([true, true]);
         // All shows every request, of every status, and says so plainly; with none it says "No requests."
