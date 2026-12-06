@@ -242,6 +242,19 @@ describe("one room's week", () => {
         expect(texts(all(pre, '.fact dd'))).toEqual(['Pre-K, 1 to 10', '10 children', 'No nap']);
     });
 
+    test('ROOMS-12 a room with more than one age group is headed with the center\'s plural, never the singular', () => {
+        const data = smallCenter();
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['tod', 'pre'] } : r));
+        expect($(render(data), '.fact dt').textContent).toBe('Age groups');
+        const renamed = { ...data, words: { ageGroup: 'age band', ageGroups: 'age bands' } };
+        expect($(render(renamed), '.fact dt').textContent).toBe('Age bands');
+        expect($(render(renamed, { roomId: 'r-pre' }), '.fact dt').textContent).toBe('Age band');
+    });
+
+    test('ROOMS-13 a day\'s name hovers with the shared kv-target, as a teacher\'s week does, with no hover of its own', () => {
+        expect(all(render(), '.day-name').every((b) => b.classList.contains('kv-target'))).toBe(true);
+    });
+
     test('ROOMS-10 choosing an under stretch opens that day with Assign cover for it; nobody is suggested', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const under = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-under'));

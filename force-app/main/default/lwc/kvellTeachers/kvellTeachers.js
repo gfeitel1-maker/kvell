@@ -15,6 +15,7 @@ const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
 const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
+let tokens = 0; // each new teacher's own token, so only the answer to it settles the add
 
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
@@ -31,9 +32,13 @@ export const LIMITS = { name: 80, email: 80, mobile: 40 };
  * The usual schedule is an editing list by weekday, not a time-down-the-left week (D69): it is where
  * blocks are added and changed. The week with time down the left is "Open their week".
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`, `teacherId` (optional: that teacher is
- * chosen when the screen opens, as when a teacher's week sends the admin here).
- * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record },
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error } (the answer
+ * to a change sent with a token, once it and its reload are done), `teacherId` (optional: that
+ * teacher is chosen when the screen opens, as when a teacher's week sends the admin here).
+ * A new teacher is sent with a token and Save waits (aria-disabled) until `saved` answers that
+ * token, so a second press never adds them twice; only then is the teacher who arrived chosen.
+ *
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record, token? },
  * { type: 'removeRecord', kind: 'usualBlock', id }, or { type: 'saveRecords', changes } when one
  * action changes several blocks (one save, one reload; the new blocks first, so a refusal part way
  * leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
@@ -41,11 +46,10 @@ export const LIMITS = { name: 80, email: 80, mobile: 40 };
 export default class KvellTeachers extends LightningElement {
     state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, removing: null, status: '' };
     view = buildView(this.state);
-    pendingNew = null; // { known, name }: the ids known and the name sent when a new teacher was sent, so that one is chosen when it arrives
+    pendingNew = null; // { known, name, token }: a new teacher sent and not yet answered: the ids known then and the name sent, so that one is chosen
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
-    /** The answer to this screen's last change sent with a token: { token, ok, error }. Not used yet. */
-    @api saved;
+    _saved;
 
     @api
     get data() {
@@ -54,17 +58,10 @@ export default class KvellTeachers extends LightningElement {
     set data(value) {
         const changes = { data: value };
         const teachers = value?.teachers ?? [];
-        const arrived = this.newArrival(teachers);
-        if (arrived) {
-            this.pendingNew = null;
-            // Typed changes made since the add was sent stay, now aimed at the teacher who arrived.
-            const draft = sameDraft(this.state.draft, this.state.baseline) ? draftOf(arrived) : { ...this.state.draft, id: arrived.id };
-            Object.assign(changes, { chosenId: arrived.id, draft, baseline: draftOf(arrived), errors: {}, block: null, blockBase: null, blockErrors: {} });
-        }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
         const record = chosen && teachers.find((t) => t.id === chosen);
-        if (!arrived && chosen && !record) {
+        if (chosen && !record) {
             Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockBase: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
         } else {
             if (record) Object.assign(changes, this.refreshed(record, value?.words));
@@ -76,11 +73,45 @@ export default class KvellTeachers extends LightningElement {
         this.chooseWanted();
     }
 
-    /** The teacher the admin just added, once the records bring them back: new since the add was sent, with the name sent. */
-    newArrival(teachers) {
-        if (!this.pendingNew) return null;
-        const { known, name } = this.pendingNew;
-        return teachers.find((t) => !known.has(t.id) && nameOf(t) === name);
+    /**
+     * The answer to a change sent with a token: { token, ok, error }. A new teacher is settled only
+     * by the answer to its own token, never by records that arrive for another change; by then the
+     * records hold what was saved, so the teacher who arrived is chosen.
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const pending = this.pendingNew;
+        if (!pending || !value || value.token !== pending.token) return;
+        this.pendingNew = null;
+        if (!value.ok) {
+            // Salesforce's own words for what went wrong, without their closing full stop; the draft stays to save again.
+            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+            this.update({ status: `${pending.name} wasn't added: ${why}.` });
+            return;
+        }
+        const { draft, baseline } = this.state;
+        const typed = !sameDraft(draft, baseline);
+        // The teacher who arrived: new since the add was sent, with the name sent.
+        const arrived = this.teachers().find((t) => !pending.known.has(t.id) && nameOf(t) === pending.name);
+        if (!arrived) {
+            // Saved, but not found by the name sent: the form closes rather than invite a second add.
+            const note = typed ? ' Changes typed since then weren\'t saved.' : '';
+            this.focusNext = '[data-action="add"]';
+            this.update({ draft: null, baseline: null, errors: {}, status: `Added ${pending.name}: choose them from the list.${note}` });
+            return;
+        }
+        // Typed changes made since the add was sent stay, now aimed at the teacher who arrived.
+        const next = typed ? { ...draft, id: arrived.id } : draftOf(arrived);
+        this.update({ chosenId: arrived.id, draft: next, baseline: draftOf(arrived), errors: {}, block: null, blockBase: null, blockErrors: {}, status: `Added ${pending.name}.` });
+    }
+
+    /** Save waits for the answer to a new teacher's token: it can't be used meanwhile, but keeps focus. */
+    get saveWaiting() {
+        return String(Boolean(this.pendingNew));
     }
 
     /**
@@ -206,6 +237,7 @@ export default class KvellTeachers extends LightningElement {
     }
 
     saveTeacher() {
+        if (this.pendingNew) return; // the add is still being saved: a second press adds nobody
         const draft = this.state.draft;
         const name = draft.name.trim();
         const email = draft.email.trim();
@@ -227,9 +259,13 @@ export default class KvellTeachers extends LightningElement {
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
+        const change = { type: 'saveRecord', kind: 'teacher', record };
         if (draft.id) record.id = draft.id;
-        else this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name };
-        this.send({ type: 'saveRecord', kind: 'teacher', record });
+        else {
+            change.token = `teacher-${++tokens}`;
+            this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name, token: change.token };
+        }
+        this.send(change);
         const sent = { ...draft, name, email, mobile };
         this.update({ errors: {}, draft: sent, baseline: sent, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
     }
@@ -325,7 +361,10 @@ export default class KvellTeachers extends LightningElement {
             const created = { type: 'saveRecord', kind: 'usualBlock', record: withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil) };
             this.send({ type: 'saveRecords', changes: [created, this.retireChange(original)] });
         }
-        this.closeBlock(original ? 'Changing it from today on.' : `Adding to ${DAY_NAMES[fields.weekday]}.`);
+        // A block already in use changes from today on; one not started yet is changed outright.
+        let said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
+        if (original) said = startedBefore(original, today) ? 'Changing it from today on.' : 'Changing it.';
+        this.closeBlock(said);
     }
 
     /** Remove asks first ("Remove it?"), in the block's row, like every Remove in Kvell. */
@@ -355,7 +394,8 @@ export default class KvellTeachers extends LightningElement {
         this.send(this.retireChange(b));
         // The Remove button goes with the block: land on its day's add button instead.
         this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
-        this.update({ block: null, blockBase: null, blockErrors: {}, status: ['Removing it from today on.', note].filter(Boolean).join(' ') });
+        const said = startedBefore(b, this.state.today) ? 'Removing it from today on.' : 'Removing it.';
+        this.update({ block: null, blockBase: null, blockErrors: {}, status: [said, note].filter(Boolean).join(' ') });
     }
 
     /** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
@@ -636,7 +676,7 @@ function scheduleView(state, words, rooms, roomsById) {
             asking: state.removing === b.id,
             className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
             changeLabel: `Change ${what}, ${when}`,
-            removeLabel: `Remove ${what}, ${when}, from today on`
+            removeLabel: `Remove ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
         };
     };
     const order = (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)) || String(a.id).localeCompare(String(b.id));

@@ -3,12 +3,12 @@ import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/cover
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
+import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
-const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
 const utc = (date) => new Date(`${date}T00:00:00Z`);
 
 /**
@@ -110,11 +110,13 @@ function layOut({ data, today, roomId, weeks }) {
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
+    const ageGroups = ageGroupsOf(room, data.ageGroups, words).map((text, i) => ({ key: `g${i}`, text }));
     const header = {
-        ageGroups: ageGroupsOf(room, data.ageGroups, words).map((text, i) => ({ key: `g${i}`, text })),
+        ageGroups,
         children: childText(room.childCount),
         nap: napText(room, words),
-        ageGroupsLabel: Word('ageGroup', words),
+        // The center's own plural when the room has more than one (ROOMS-12).
+        ageGroupsLabel: Word(ageGroups.length > 1 ? 'ageGroups' : 'ageGroup', words),
         napLabel: `${Word('nap', words)} window`
     };
     const base = { ready: true, backLabel, header, monday, weekLabel: weekLabel(dates[0], dates[6]) };
@@ -221,14 +223,4 @@ function withWho(seg, who) {
     const title = `${seg.title} ${said}`;
     const ariaLabel = seg.actionable ? `${title}${seg.ariaLabel.slice(seg.title.length)}` : title;
     return { ...seg, title, ariaLabel };
-}
-
-/** "December 7 to 13, 2026"; across months "November 30 to December 6, 2026"; across years both. */
-function weekLabel(first, last) {
-    const [y1, m1] = first.split('-');
-    const [y2, m2] = last.split('-');
-    const end = Number(last.slice(8));
-    if (y1 !== y2) return `${monthDay.format(utc(first))}, ${y1} to ${monthDay.format(utc(last))}, ${y2}`;
-    if (m1 !== m2) return `${monthDay.format(utc(first))} to ${monthDay.format(utc(last))}, ${y2}`;
-    return `${monthDay.format(utc(first))} to ${end}, ${y2}`;
 }

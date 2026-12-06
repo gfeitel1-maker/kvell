@@ -31,6 +31,12 @@ const listen = (el, name) => {
     return handler;
 };
 const changes = (handler) => handler.mock.calls.map((c) => c[0].detail.change);
+/** The holder answers the last change sent with a token, after its reload, as kvellSalesforceApp does. */
+async function answer(el, handler, ok = true, error = null) {
+    const token = changes(handler).filter((c) => c.token).pop().token;
+    el.saved = { token, ok, error };
+    await flush();
+}
 
 async function choose(el, id) {
     rowOf(el, id).click();
@@ -235,7 +241,7 @@ describe('the teachers list', () => {
         await flush();
         expect(changes(saved)[0].record.name).toBe('First One');
         el.data = { ...smallCenter(), teachers: [{ id: 't-1', name: 'First One' }], usualBlocks: undefined };
-        await flush();
+        await answer(el, saved);
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('First One');
         const sel = panel(el, 'details').querySelector('[data-field="role"]');
         expect(sel.value).toBe('');
@@ -528,7 +534,7 @@ describe('a teacher\'s details', () => {
         await type(el, '[data-field="name"]', 'Gil New');
         $(el, '[data-action="save"]').click();
         await flush();
-        expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher',
+        expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/),
             record: { name: 'Gil New', role: 'assistant', qualifiedLead: false, email: null, mobile: null, active: true } }]);
         expect($(el, '.status').textContent).toBe('Adding Gil New.');
         const data = center();
@@ -537,7 +543,11 @@ describe('a teacher\'s details', () => {
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
         el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
         await flush();
+        // The records alone don't settle it: only the answer to the add's own token does.
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
+        await answer(el, saved);
         expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '.status').textContent).toBe('Added Gil New.');
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('Gil New');
         expect(panel(el, 'schedule')).not.toBeNull();
     });
@@ -547,6 +557,7 @@ describe('a teacher\'s details', () => {
         const withGil = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
         for (const moveOn of [(el) => choose(el, 't-ben'), async (el) => { $(el, '[data-action="add"]').click(); await flush(); }]) {
             const el = render(data);
+            const saved = listen(el, 'save');
             $(el, '[data-action="add"]').click();
             await flush();
             await type(el, '[data-field="name"]', 'Gil New');
@@ -555,7 +566,7 @@ describe('a teacher\'s details', () => {
             await moveOn(el);
             await type(el, '[data-field="mobile"]', '555-0111');
             el.data = withGil;
-            await flush();
+            await answer(el, saved);
             expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('false');
             expect($(el, '[data-field="mobile"]').value).toBe('555-0111');
         }
@@ -577,7 +588,7 @@ describe('a teacher\'s details', () => {
         expect(rowOf(el, 't-hana').getAttribute('aria-pressed')).toBe('false');
         expect($(el, '[data-field="name"]').value).toBe('Gil New');
         el.data = { ...data, teachers: [hana, ...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
-        await flush();
+        await answer(el, saved);
         expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('true');
         // Typed after sending: the typing stays, now aimed at the teacher who arrived, so Save changes them rather than adding another.
         const again = render(data);
@@ -589,11 +600,78 @@ describe('a teacher\'s details', () => {
         await flush();
         await type(again, '[data-field="mobile"]', '555-0111');
         again.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
-        await flush();
+        await answer(again, sent);
         expect([rowOf(again, 't-gil').getAttribute('aria-pressed'), $(again, '[data-field="mobile"]').value]).toEqual(['true', '555-0111']);
         $(again, '[data-action="save"]').click();
         expect(changes(sent)[1].record).toMatchObject({ id: 't-gil', mobile: '555-0111' });
         expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    test('TEACH-6 Save waits for the answer to the new teacher\'s token: a second press adds nobody; another token\'s answer settles nothing', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        const save = () => $(el, '[data-action="save"]');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        expect(save().getAttribute('aria-disabled')).toBe('false');
+        await type(el, '[data-field="name"]', 'Gil New');
+        save().click();
+        await flush();
+        expect(save().getAttribute('aria-disabled')).toBe('true');
+        save().click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        el.saved = { token: 'someone-else', ok: true, error: null };
+        el.saved = null;
+        await flush();
+        expect(save().getAttribute('aria-disabled')).toBe('true');
+        expect(el.saved).toBeNull();
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        await answer(el, saved);
+        expect(save().getAttribute('aria-disabled')).toBe('false');
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('Gil New');
+        save().click();
+        expect(changes(saved)[1]).toEqual(expect.not.objectContaining({ token: expect.anything() }));
+        expect(changes(saved)[1].record.id).toBe('t-gil');
+    });
+
+    test('TEACH-6 a refused add keeps the new teacher\'s form, says why in words, and Save can be pressed again', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Gil New');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        await answer(el, saved, false, 'Insufficient access rights.');
+        expect($(el, '.status').textContent).toBe("Gil New wasn't added: Insufficient access rights.");
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('false');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        await answer(el, saved, false);
+        expect($(el, '.status').textContent).toBe("Gil New wasn't added: it could not be saved.");
+        expect(saved).toHaveBeenCalledTimes(2);
+    });
+
+    test('TEACH-6 an add answered saved, but with nobody new by that name in the records, closes the form rather than invite a second add', async () => {
+        const data = center();
+        for (const typed of [false, true]) {
+            const el = render(data);
+            const saved = listen(el, 'save');
+            $(el, '[data-action="add"]').click();
+            await flush();
+            await type(el, '[data-field="name"]', 'Gil New');
+            $(el, '[data-action="save"]').click();
+            await flush();
+            if (typed) await type(el, '[data-field="mobile"]', '555-0111');
+            el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil Renamed', role: 'assistant', active: true }] };
+            await answer(el, saved);
+            expect(panel(el, 'details')).toBeNull();
+            expect($(el, '.status').textContent).toBe(`Added Gil New: choose them from the list.${typed ? " Changes typed since then weren't saved." : ''}`);
+            expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
+        }
     });
 
     test('TEACH-6 email addresses Salesforce would refuse are refused in words; ordinary ones pass', async () => {
@@ -886,6 +964,9 @@ describe('the usual schedule', () => {
         await type(el, '[data-field="end"]', '12:45', $(el, '[data-form]'));
         $(el, '[data-action="save-block"]').click();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'usualBlock', record: { id: 'new', kind: 'break', roomId: null, weekday: 2, start: '12:00', end: '12:45' } }]);
+        await flush();
+        // Not started yet, so changed outright: "from today on" is only for a block already in use.
+        expect($(el, '.status').textContent).toBe('Changing it.');
     });
 
     test('TEACH-8 a stored time Kvell can\'t read is refused in words when the block is saved', async () => {
@@ -953,13 +1034,16 @@ describe('the usual schedule', () => {
         await choose(el, 't-ana');
         const [first, second] = daySection(el, 1).querySelectorAll('[data-action="remove"]');
         expect(first.getAttribute('aria-label')).toBe('Remove Toddlers, 7:00 AM to 6:00 PM, from today on');
+        expect(second.getAttribute('aria-label')).toBe('Remove Break, 12:00 PM to 12:30 PM');
         await removeIt(first);
+        // A block already in use is removed from today on; one not started yet is removed outright.
+        expect($(el, '.status').textContent).toBe('Removing it from today on.');
         await removeIt(second);
+        expect($(el, '.status').textContent).toBe('Removing it.');
         expect(changes(saved)).toEqual([
             { type: 'saveRecord', kind: 'usualBlock', record: { id: 'old', effectiveUntil: YESTERDAY } },
             { type: 'removeRecord', kind: 'usualBlock', id: 'new' }
         ]);
-        expect($(el, '.status').textContent).toBe('Removing it from today on.');
     });
 
     test('TEACH-11 "Copy Monday to the other weekdays" asks first, then replaces the other weekdays from today on by the same rule', async () => {

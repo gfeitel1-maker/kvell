@@ -35,7 +35,7 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter(), 't-ana', WEDNESDAY);
         expect($$(el, '.day-head').map((h) => `${h.querySelector('.day-name').textContent} ${h.querySelector('.kv-label').textContent}`))
             .toEqual(['Mon Dec 7', 'Tue Dec 8', 'Wed Dec 9', 'Thu Dec 10', 'Fri Dec 11']);
-        expect($(el, '.week-label').textContent).toBe('December 7 to December 13, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
         expect($$(el, '.line_half').length).toBe(11);
@@ -44,7 +44,8 @@ describe('one teacher\'s week', () => {
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         // Today has one look on every week: the shared pill, in words (not a blue day name).
-        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-focus', 'Today']);
+        // A day heading hovers with the shared kv-target, as on one room's week (no local hover).
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-focus kv-target', 'Today']);
         expect($$(el, '.kv-today').length).toBe(1);
         expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
@@ -67,19 +68,19 @@ describe('one teacher\'s week', () => {
         thisWeek().focus();
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual(['December 7 to December 13, 2026', false, 'true']);
+        expect([$(el, '.week-label').textContent, thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual(['December 7 to 13, 2026', false, 'true']);
         expect(el.shadowRoot.activeElement).toBe(thisWeek());
         // Pressed again on this week, it stays where it is.
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to December 13, 2026', thisWeek()]);
+        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to 13, 2026', thisWeek()]);
         $(el, '[data-nav="next"]').click();
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 21 to December 27, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 21 to 27, 2026');
         el.teacherId = 't-ben';
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 7 to December 13, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
         expect([el.data.teachers.length, el.today, el.teacherId]).toEqual([4, MONDAY, 't-ben']);
     });
 
@@ -135,7 +136,8 @@ describe('one teacher\'s week', () => {
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
         const d = render(awkwardCenter(), 'd');
         expect(shown(d, MONDAY)).toEqual(['No age group', 'Double-booked: One lead and Two leads', 'No age group']);
-        expect(segs(d, MONDAY)[1].className).toBe('seg seg_conflict kv-mark-under');
+        // Counted in no room: the plain mark with its own outline, never the striped "under" mark of a room under ratio.
+        expect(segs(d, MONDAY)[1].className).toBe('seg seg_conflict kv-mark-empty');
         expect(said(d, MONDAY)[1]).toBe('Monday, December 7, 2:00 PM to 3:00 PM: double-booked in One lead and Two leads, counted in neither.');
     });
 
@@ -329,6 +331,12 @@ describe('one teacher\'s week', () => {
         const moved = listen(el, 'navigate');
         $(el, '[data-action="absence"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'leave', teacherId: 't-ben' });
+    });
+
+    test('TEACH-17 an inactive teacher\'s week doesn\'t offer "Record absence", which Leave would refuse', () => {
+        const el = render(smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] }), 't-ana');
+        expect($(el, '[data-action="absence"]')).toBeNull();
+        expect($(el, '[data-action="schedule"]')).not.toBeNull();
     });
 
     test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {

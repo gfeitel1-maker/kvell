@@ -20,7 +20,7 @@
                     <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
                 </span>
                 <span class="actions" role="group" aria-label={view.actionsLabel}>
-                    <button class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
+                    <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
                     <button lwc:if={view.canDeactivate} class="kv-button kv-button_secondary kv-focus" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>

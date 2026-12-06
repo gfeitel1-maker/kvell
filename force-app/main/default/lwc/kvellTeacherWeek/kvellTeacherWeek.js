@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, problemSubjects } from 'c/coverageRules';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { weekLabel } from 'c/kvellDates';
 
 const ROLES = ['lead', 'assistant', 'float'];
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
@@ -14,8 +15,9 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * a room, covering, on a break, in planning time, on shift, absent (never the reason, D25) or
  * double-booked, each in words, never by colour alone. A day's problems for this teacher (a usual
  * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
- * day says why. Previous and next week, and back to all teachers. Actions: Record absence, Change usual schedule, and Make
- * inactive (asked first). Assign as cover and their messages come later (TEACH planned rows).
+ * day says why. Previous and next week, and back to all teachers. Actions: Record absence and Make
+ * inactive (asked first), both for an active teacher only, and Change usual schedule. Assign as
+ * cover and their messages come later (TEACH planned rows).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
  * `today`, `teacherId`. A date outside the range says "Not loaded yet" rather than showing a plan
@@ -171,7 +173,9 @@ function placeOf(seg, words, roomsById) {
             return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
         default: {
             const names = seg.roomIds.map(room).join(' and ');
-            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-under' };
+            // Counted in no room, so the plain mark of being in no room, with its own outline: never
+            // the striped "under" mark, which means a room under ratio everywhere else.
+            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-empty' };
         }
     }
 }
@@ -254,7 +258,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             number: format(day.date, { month: 'short', day: 'numeric' }),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
-            headClass: 'day-head kv-focus',
+            headClass: 'day-head kv-focus kv-target',
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
             headHint: `, ${fullDate}: open this day on the grid`,
             listLabel: fullDate,
@@ -313,8 +317,10 @@ export function buildWeek({ data, today, teacherId, offset }) {
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
         inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
-        weekLabel: `${format(weekStart, { month: 'long', day: 'numeric' })} to ${format(lastDate, { month: 'long', day: 'numeric', year: 'numeric' })}`,
+        weekLabel: weekLabel(weekStart, lastDate),
         thisWeekUnavailable: String(offset === 0),
+        // Leave refuses an inactive teacher, so the button isn't offered for one (TEACH-17).
+        canRecordAbsence: active,
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
         hourLabels: marks.labels,

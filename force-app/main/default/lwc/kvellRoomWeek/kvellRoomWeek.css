@@ -53,6 +53,7 @@
  * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
  * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.
  * Today is named with the shared Today pill, never shaded like the chosen item (D68, D73).
+ * A day's name opens it on the grid with the shared hover (kv-target), as on a teacher's week.
  */
 .day-head {
     display: flex;
@@ -75,11 +76,6 @@
     font-weight: 600;
     text-align: left;
     color: var(--kv-ink);
-    cursor: pointer;
-}
-
-.day-name:hover {
-    text-decoration: underline;
 }
 
 .day-special {
