@@ -2,17 +2,16 @@
     <!--
         History (R16, HIST-12): every change made in Kvell on one day, who made it and when, newest
         first. A list to read: nothing in it opens, so there is no side panel; Undo lives in the frame.
+        The day is chosen as on Coverage: Previous day, Today, Next day (U10, SHOW-95).
     -->
     <div class="screen kv-enter">
         <section class="kv-card kv-surface list" aria-labelledby="history-title">
             <div class="kv-list-head">
-                <h2 id="history-title" class="kv-title">{dayLabel}<span lwc:if={countLabel} class="kv-label count">{countLabel}</span></h2>
+                <!-- "Monday, December 7 · 3 changes", read as "Monday, December 7, 3 changes" (U10). -->
+                <h2 id="history-title" class="kv-title">{dayLabel}<template lwc:if={countLabel}><span class="sr">, </span><span class="kv-label count"><span aria-hidden="true">· </span>{countLabel}</span></template></h2>
                 <span class="day-nav" role="group" aria-label="Choose a day">
                     <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
-                    <label class="day-field">
-                        <span class="sr">Day</span>
-                        <input type="date" class="kv-input" value={day} max={today} onchange={chooseDay} />
-                    </label>
+                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={goToday}>Today</button>
                     <button lwc:if={canGoNext} class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
                 </span>
             </div>
@@ -31,8 +30,8 @@
                 <ol class="rows" aria-labelledby="history-title">
                     <template for:each={rows} for:item="row">
                         <li key={row.id} class="kv-row kv-row_still" data-id={row.id}>
-                            <span class="when">{row.time}</span>
-                            <span class="kv-row-what"><b>{row.label}</b><span>{row.facts}</span></span>
+                            <span class="when"><span class="time">{row.time}</span><span class="who">{row.who}</span></span>
+                            <span class="kv-row-what"><b>{row.head}</b><span lwc:if={row.detail} class="detail">{row.detail}</span></span>
                             <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                         </li>
                     </template>

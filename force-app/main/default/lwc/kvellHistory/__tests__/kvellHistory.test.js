@@ -38,12 +38,15 @@ describe('R16 HIST-12 the History screen', () => {
         expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
         answer(el);
         await flush();
-        expect(q(el, 'h2').textContent).toBe('Today, Monday, December 7, 20263 changes');
+        // U10: the day and its count, read with a pause between them ("Monday, December 7, 3 changes").
+        expect(q(el, 'h2').textContent).toBe('Monday, December 7, · 3 changes');
+        expect([q(el, 'h2 .sr').textContent, q(el, 'h2 .count [aria-hidden="true"]').textContent]).toEqual([', ', '· ']);
+        // Each change: a short bold line of what was done, its details quiet under it, the time and who at the left.
         const rows = qa(el, 'li.kv-row');
-        expect(rows.map((r) => [r.querySelector('.when').textContent, r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
-            ['9:20 AM', 'Undid: added a cover, Avery Elmstead in Infants 3', 'You · Covers'],
-            ['9:05 AM', 'Recorded an absence, Blair Cedarline on Monday, December 7', 'Jordan · Absences'],
-            ['8:12 AM', 'Added a cover, Avery Elmstead in Infants 3', 'You · Covers']
+        expect(rows.map((r) => [r.querySelector('.time').textContent, r.querySelector('.who').textContent, r.querySelector('b').textContent, r.querySelector('.detail').textContent])).toEqual([
+            ['9:20 AM', 'You', 'Undid: added a cover', 'Avery Elmstead in Infants 3'],
+            ['9:05 AM', 'Jordan', 'Recorded an absence', 'Blair Cedarline on Monday, December 7'],
+            ['8:12 AM', 'You', 'Added a cover', 'Avery Elmstead in Infants 3']
         ]);
         // An undone change is tagged; nothing in the list opens.
         expect(rows.map((r) => r.querySelector('.kv-tag')?.textContent ?? '')).toEqual(['', '', 'Undone']);
@@ -51,26 +54,36 @@ describe('R16 HIST-12 the History screen', () => {
         expect(q(el, '.more')).toBeNull();
     });
 
-    test('a day is chosen with the day links or the date, never after today; an answer for another day is not shown', async () => {
+    test('SHOW-95 U10 a day is chosen as on Coverage, Previous day, Today and Next day, never after today; an answer for another day is not shown', async () => {
         const { el, asked } = render();
         answer(el);
         await flush();
-        expect(q(el, '[data-nav="next"]')).toBeNull();
+        const today = () => q(el, '[data-nav="today"]');
+        expect(qa(el, '.day-nav button').map((b) => b.textContent)).toEqual(['Previous day', 'Today']);
+        expect(q(el, 'input[type="date"]')).toBeNull();
+        // Today is chosen while today shows: the current date, never "pressed" (U11).
+        expect([today().className, today().getAttribute('aria-current'), today().getAttribute('aria-pressed'), today().getAttribute('aria-label')]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus kv-selected', 'date', null, 'Go to today']);
         q(el, '[data-nav="previous"]').click();
         await flush();
         expect(asked.mock.calls[1][0].detail).toEqual({ day: '2026-12-06', area: null });
-        expect(q(el, 'h2').textContent).toBe('Sunday, December 6, 2026');
+        expect(q(el, 'h2').textContent).toBe('Sunday, December 6');
+        expect([today().className.includes('kv-selected'), today().getAttribute('aria-current')]).toEqual([false, null]);
         expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
         q(el, '[data-nav="next"]').click();
         expect(asked.mock.calls[2][0].detail.day).toBe(MONDAY);
-        const input = q(el, 'input[type="date"]');
-        expect(input.getAttribute('max')).toBe(MONDAY);
-        input.value = '2026-11-30';
-        input.dispatchEvent(new CustomEvent('change'));
-        expect(asked.mock.calls[3][0].detail.day).toBe('2026-11-30');
-        input.value = '';
-        input.dispatchEvent(new CustomEvent('change'));
-        expect(asked).toHaveBeenCalledTimes(4);
+        await flush();
+        q(el, '[data-nav="previous"]').click();
+        q(el, '[data-nav="previous"]').click();
+        await flush();
+        today().click();
+        expect(asked.mock.calls.at(-1)[0].detail.day).toBe(MONDAY);
+        // A day in another year says its year.
+        el.today = '2027-01-01';
+        await flush();
+        today().click();
+        q(el, '[data-nav="previous"]').click();
+        await flush();
+        expect(q(el, 'h2').textContent).toBe('Thursday, December 31, 2026');
     });
 
     test('one area at a time, as a radio group of chips in the center\'s words; Show all when an area has none', async () => {
@@ -81,7 +94,6 @@ describe('R16 HIST-12 the History screen', () => {
         expect(chips.map((c) => c.textContent)).toEqual(['All', 'Subs', 'Absences', 'Usual schedules', 'Classes', 'Teachers', 'Setup', 'Requests', 'Messages']);
         expect(chips.map((c) => c.getAttribute('aria-checked'))[0]).toBe('true');
         expect(chips.map((c) => c.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1', '-1', '-1', '-1', '-1', '-1']);
-        expect(q(el, '.kv-row-what span').textContent).toBe('You · Subs');
         chips[4].click();
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ day: MONDAY, area: 'Rooms' });
@@ -122,11 +134,11 @@ describe('R16 HIST-13 the History screen\'s limits', () => {
         answer(el, { more: true, entries: ENTRIES.map((e) => ({ ...e, records: '[{"before":{"Reason__c":"Private"}}]' })) });
         await flush();
         expect(q(el, '.more').textContent).toBe('Older entries not shown');
-        expect(q(el, 'h2 .count').textContent).toBe('3+ changes');
+        expect(q(el, 'h2 .count').textContent).toBe('· 3+ changes');
         expect(el.shadowRoot.textContent).not.toContain('Private');
         answer(el, { entries: [ENTRIES[1]] });
         await flush();
-        expect(q(el, 'h2 .count').textContent).toBe('1 change');
+        expect(q(el, 'h2 .count').textContent).toBe('· 1 change');
         answer(el, { entries: [], error: "You don't have access to Kvell." });
         await flush();
         expect(q(el, '[role="alert"]').textContent).toBe("You don't have access to Kvell.");
@@ -138,7 +150,7 @@ describe('R16 HIST-13 the History screen\'s limits', () => {
         answer(el, { entries: [{ id: 'x', area: 'Elsewhere' }] });
         await flush();
         const row = q(el, 'li.kv-row');
-        expect([row.querySelector('.when').textContent, row.querySelector('b').textContent, row.querySelector('.kv-row-what span').textContent]).toEqual(['', 'A change', 'Someone']);
+        expect([row.querySelector('.time').textContent, row.querySelector('.who').textContent, row.querySelector('b').textContent, row.querySelector('.detail')]).toEqual(['', 'Someone', 'A change', null]);
     });
 
     test('a today that arrives late asks for that day; one that does not change the day shown asks nothing', async () => {
@@ -150,7 +162,7 @@ describe('R16 HIST-13 the History screen\'s limits', () => {
         expect(asked).not.toHaveBeenCalled();
         expect(q(el, 'h2').textContent).toBe('History');
         el.today = MONDAY;
-        expect(asked.mock.calls[0][0].detail.day).toBe(MONDAY);
+        expect([asked.mock.calls[0][0].detail.day, el.today]).toEqual([MONDAY, MONDAY]);
         q(el, '[data-nav="previous"]').click();
         el.today = '2026-12-08';
         expect(asked).toHaveBeenCalledTimes(2);

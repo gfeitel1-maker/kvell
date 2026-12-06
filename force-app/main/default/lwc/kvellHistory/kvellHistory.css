@@ -2,7 +2,8 @@
 
 /*
  * History (R16): one list card on the screen's root, as the other lists (D68). Nothing in it opens,
- * so there is no side panel; the list takes the width up to a readable line length.
+ * so there is no side panel; the card takes the work area's width, as the other screens' cards do
+ * (U10), and each change is a short bold line with its details quiet under it, so lines stay short.
  */
 .screen {
     display: grid;
@@ -14,13 +15,13 @@
     display: grid;
     overflow: hidden;
     min-width: 0;
-    max-width: 960px;
     overflow-wrap: anywhere;
 }
 
-/* The head (kv-list-head): the day's name and count on the left, the day's way back and on at the right. */
+/* The head (kv-list-head): the day's name and count on the left, Coverage's day control at the right (U10). */
 .count {
     margin-left: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
     font-weight: 400;
 }
 
@@ -29,10 +30,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-3);
-}
-
-.day-field .kv-input {
-    width: auto;
 }
 
 /* The area filter: its label in view, then its chips (as Time off's filters, U5). */
@@ -63,12 +60,20 @@
     list-style: none;
 }
 
-/* The time each change was made, on the center's clock, in a column of its own so the day reads down. */
+/*
+ * The time each change was made, on the center's clock, and who made it under it, in a column of
+ * their own so the day reads down (U10).
+ */
 .when {
+    display: grid;
     flex: none;
-    width: 5.5rem;
+    width: 7.5rem;
     font-size: var(--kv-text-sm);
     color: var(--kv-muted);
+}
+
+.time {
+    color: var(--kv-ink);
     white-space: nowrap;
 }
 

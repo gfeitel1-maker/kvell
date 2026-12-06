@@ -20,15 +20,18 @@
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--kv-space-2);
-    /* Room above for the Today pill on a tile's top edge. */
     padding: var(--kv-space-4);
 }
 
+/*
+ * A week's day is tall enough to name its rooms under (U18), so the week tells what the month's
+ * small cell can't; every day of the week one height, the tallest's.
+ */
 .day {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--kv-space-2);
+    min-height: 9rem;
     padding: var(--kv-space-2);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
@@ -37,45 +40,68 @@
 }
 
 /*
- * Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. It
- * never wraps the date line (U18): in the week it sits on the tile's top edge at the right, so it
- * takes no width from a narrow tile; in the month it follows the date's number.
+ * Everything a day says, its date included, on one white backing, as wide as its widest line, never
+ * a strip per line of different widths over the stripes (U18). Words wrap between words.
  */
-.cell-number + .kv-today {
-    margin-left: var(--kv-space-1);
-    line-height: 1.2;
+.day-body,
+.cell-body {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
 }
 
-.day-name .kv-today {
-    position: absolute;
-    top: 0;
-    right: var(--kv-space-2);
-    transform: translateY(-50%);
+.day-body {
+    gap: 2px;
+    padding: 2px var(--kv-space-1);
+}
+
+/*
+ * The date line, with today named in the shared kv-today pill straight after the date, in the week
+ * as in the month (U18), so it never looks like the chosen item or a hover and never wraps the date.
+ */
+.day-head,
+.cell-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+    white-space: nowrap;
 }
 
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
-    white-space: nowrap;
-}
-
-/*
- * A day's facts in words and a special day's name, each on its own line, all on one white backing
- * (never a strip per line over the stripes). The tile grows to fit them; words wrap between words.
- */
-.day-facts {
-    display: flex;
-    flex-direction: column;
-    align-self: flex-start;
-    gap: 2px;
-    max-width: 100%;
-    box-sizing: border-box;
-    padding: 2px var(--kv-space-1);
 }
 
 .day-fact,
-.day-special {
+.day-special,
+.day-room {
     overflow-wrap: break-word;
+}
+
+/* A room under: its name, and when it is under on a quiet line beneath (U18). */
+.day-room {
+    display: grid;
+    margin-top: var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+}
+
+.day-room-name {
+    font-weight: 600;
+}
+
+/* "+2 more" after the rooms listed: the rest are in the day's name and on hover, and open with the day. */
+.day-more {
+    margin-top: var(--kv-space-1);
+}
+
+/* A day before today: its date quiet, so the days still to come stand out (U18). */
+.past .day-name,
+.past .cell-number {
+    font-weight: 400;
+    color: var(--kv-muted);
 }
 
 /*
@@ -87,8 +113,8 @@
     background: var(--kv-well);
 }
 
-.kv-mark-closed .day-facts,
-.kv-mark-closed .cell-number {
+.kv-mark-closed .day-body,
+.kv-mark-closed .cell-body {
     background: none;
 }
 
@@ -136,27 +162,12 @@
     border: 2px dashed var(--kv-blue);
 }
 
-.cell-head {
-    display: flex;
-    align-items: baseline;
-    white-space: nowrap;
-}
-
 /* Set tight, so the date line and three facts fit the cell's one height without being cut (U18). */
-.cell-head,
-.cell-facts {
+.cell-body {
     line-height: 1.2;
 }
 
-/* How many are out, how many rooms under, a special day's name: one line each on one backing, cut short with the rest on hover. */
-.cell-facts {
-    display: flex;
-    flex-direction: column;
-    box-sizing: border-box;
-    max-width: 100%;
-    min-width: 0;
-}
-
+/* How many are out, how many rooms under, a special day's name: one line each on the one backing, cut short with the rest on hover. */
 .cell-fact {
     max-width: 100%;
     overflow: hidden;

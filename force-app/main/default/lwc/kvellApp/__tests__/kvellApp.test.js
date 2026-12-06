@@ -57,7 +57,7 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
         expect(view(el).rooms).toHaveLength(2);
-        expect(nav(el, 'today').getAttribute('aria-pressed')).toBe('true');
+        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').getAttribute('aria-label')]).toEqual(['date', null, 'Go to today']);
     });
 
     test('ACT-1 ACT-2 moving between days plans the new day and asks for its records', async () => {
@@ -67,7 +67,7 @@ describe('Kvell app shell', () => {
         nav(el, 'next').click();
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        expect([nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['false', false]);
+        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual([null, false]);
         expect(needed.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -384,7 +384,7 @@ describe('Kvell app shell, home', () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
         expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
-        expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to look at' });
+        expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home']);
         const screens = [
             ['calendar', 'c-kvell-school-year', 'Calendar'],
@@ -424,7 +424,7 @@ describe('Kvell app shell, home', () => {
         const saved = jest.fn();
         el.addEventListener('save', saved);
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to review' });
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to check' });
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
         await flush();
         const screen = el.shadowRoot.querySelector('c-kvell-to-send');
@@ -691,7 +691,7 @@ describe('Kvell app shell, home', () => {
         expect(rooms).toBeLessThan(stretches);
         const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
-            ['home', String(listed), `, ${listed} to look at`],
+            ['home', String(listed), `, ${listed} to check`],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
@@ -829,12 +829,12 @@ describe('Kvell app shell, home', () => {
         expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-24 SHOW-34 Today keeps focus while today shows: it is shown chosen (pressed, shaded with a full outline), never faded, and does nothing; Previous day and Next day are links', async () => {
+    test('SHOW-24 SHOW-34 U11 Today keeps focus while today shows: it is shown chosen (shaded with a full outline, the current date, never pressed), never faded, and does nothing; Previous day and Next day are links', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         const today = nav(el, 'today');
-        expect([today.disabled, today.getAttribute('aria-disabled'), today.getAttribute('aria-pressed'), today.className]).toEqual([false, null, 'true', 'kv-button kv-button_secondary kv-button_small kv-focus kv-selected']);
+        expect([today.disabled, today.getAttribute('aria-disabled'), today.getAttribute('aria-pressed'), today.getAttribute('aria-current'), today.getAttribute('aria-label'), today.className]).toEqual([false, null, null, 'date', 'Go to today', 'kv-button kv-button_secondary kv-button_small kv-focus kv-selected']);
         today.click();
         expect(asked).not.toHaveBeenCalled();
         expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).textContent])).toEqual([
@@ -854,9 +854,10 @@ describe('Kvell app shell, home', () => {
         expect([rule('.kv-mark-closed'), rule('.kv-mark-away')].map((b) => b.trim())).toEqual(['background: var(--kv-grey);', 'background: var(--kv-line-faint);']);
         const disabled = rule(".kv-button[disabled],\n.kv-button[aria-disabled='true']");
         expect([/opacity/.test(disabled), /background: var\(--kv-white\);/.test(disabled), /border-color: var\(--kv-line\);/.test(disabled), /color: var\(--kv-muted\);/.test(disabled)]).toEqual([false, true, true, true]);
-        // The ring stands off an item (offset 2px) and floats inside a row (offset -5px), never on the edge a chosen outline uses.
-        expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible')).toMatch(/outline: 2px solid var\(--kv-blue\);\s*outline-offset: 2px;/);
-        expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;/);
+        // U1: focus is its own look, a deep blue halo standing off an item with a white gap (drawn inside a row),
+        // never the blue line on the edge a chosen outline uses; the transparent outline is for high-contrast mode.
+        expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible,\n.kv-link:focus-visible,\n.kv-tab:focus-visible,\n.kv-chip:focus-visible')).toMatch(/outline: 2px solid transparent;\s*outline-offset: 2px;\s*box-shadow: var\(--kv-focus-ring\);/);
+        expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;\s*box-shadow: var\(--kv-focus-ring-inside\);/);
         expect(rule("h1[tabindex='-1']:focus-visible,\nh2[tabindex='-1']:focus-visible,\nh3[tabindex='-1']:focus-visible")).toMatch(/outline: none;/);
         // A chosen toggle button's border and inset line together make the same 2px outline as any chosen item.
         expect(rule('.kv-button.kv-selected')).toMatch(/box-shadow: inset 0 0 0 1px var\(--kv-blue\);/);
@@ -1013,7 +1014,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is waiting in To send.');
         const toSend = q(el, '[data-action="to-send"]');
         const next = q(el, '[data-action="next-under"]');
-        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Review in To send', true, 'Next room under']);
+        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Check in To send', true, 'Next room under']);
         // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
         next.click();
         await flush();
@@ -1139,10 +1140,10 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         const date = () => $(el, '.date').textContent;
         expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Monday, December 7, 2026', 'Choose a day']);
         await pick(el, 'week');
-        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-pressed'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'December 7 to 13, 2026', 'true', 'Choose a week']);
+        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'December 7 to 13, 2026', 'date', 'Choose a week']);
         nav(el, 'next').click();
         await flush();
-        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-pressed'), asked.mock.calls.at(-1)[0].detail]).toEqual(['December 14 to 20, 2026', '2026-12-14', 'false', { date: '2026-12-14' }]);
+        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current'), asked.mock.calls.at(-1)[0].detail]).toEqual(['December 14 to 20, 2026', '2026-12-14', null, { date: '2026-12-14' }]);
         // Today is chosen while the week shown holds today, even on another day of it.
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -1152,12 +1153,12 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         nav(el, 'next').click();
         await flush();
         await pick(el, 'week');
-        expect([date(), nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['December 7 to 13, 2026', 'true', true]);
+        expect([date(), nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['December 7 to 13, 2026', 'date', true]);
         await pick(el, 'month');
-        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-pressed')]).toEqual([['Previous month', 'Today', 'Next month'], 'December 2026', 'true']);
+        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current')]).toEqual([['Previous month', 'Today', 'Next month'], 'December 2026', 'date']);
         nav(el, 'next').click();
         await flush();
-        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-pressed')]).toEqual(['January 2027', '2027-01-08', 'false']);
+        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current')]).toEqual(['January 2027', '2027-01-08', null]);
         nav(el, 'today').click();
         await flush();
         expect([date(), $(el, 'c-kvell-calendar').date]).toEqual(['December 2026', MONDAY]);

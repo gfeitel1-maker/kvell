@@ -54,6 +54,15 @@
     --kv-shadow-lift: 0 1px 2px rgba(43, 42, 39, 0.1), 0 4px 12px -2px rgba(43, 42, 39, 0.16);
     --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
     /*
+     * Keyboard focus (U1): a deep blue halo standing off the item with a white gap, so it never looks
+     * like a chosen item's blue outline on its edge (D73). -inside is the same halo drawn within an
+     * item a card would clip (a list row).
+     */
+    --kv-focus-ring: 0 0 0 2px var(--kv-white), 0 0 0 5px var(--kv-blue-deep);
+    --kv-focus-ring-inside: inset 0 0 0 2px var(--kv-white), inset 0 0 0 5px var(--kv-blue-deep);
+    /* What an open drawer covers below 1180px is dimmed behind it (U25): the ink at a third, never a colour of its own. */
+    --kv-scrim: rgba(43, 42, 39, 0.32);
+    /*
      * The one drawn icon set (the skill: never a text symbol, which each system draws its own way):
      * shapes only, painted in the words' colour through a mask, so they take no colour of their own.
      * Warning: a triangle with an exclamation mark cut out. Tick: a check mark.
@@ -121,13 +130,20 @@
     font-size: var(--kv-text-sm);
 }
 /*
- * Keyboard focus (only the keyboard: :focus-visible) is a blue ring standing off the item with a
- * gap, never on its edge, so it never looks like a chosen item's outline on the edge (D73).
+ * Keyboard focus (only the keyboard: :focus-visible) is a look of its own (U1): a deep blue halo
+ * standing off the item with a white gap, never a blue line on its edge, so it never looks like a
+ * chosen item's outline (D73). The outline stays, transparent, for Windows' high-contrast mode,
+ * which draws it in the system's own colour. Every control takes it: kv-focus, a button, a link, a
+ * tab, a chip; a chosen one keeps its own outline inside the halo (after .kv-selected, below).
  */
 .kv-button:focus-visible,
-.kv-focus:focus-visible {
-    outline: 2px solid var(--kv-blue);
+.kv-focus:focus-visible,
+.kv-link:focus-visible,
+.kv-tab:focus-visible,
+.kv-chip:focus-visible {
+    outline: 2px solid transparent;
     outline-offset: 2px;
+    box-shadow: var(--kv-focus-ring);
 }
 /*
  * Going to another screen or another week is a link, never a button (buttons do things, links go
@@ -153,10 +169,6 @@
 .kv-link:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
-}
-.kv-link:focus-visible {
-    outline: 2px solid var(--kv-blue);
-    outline-offset: 2px;
 }
 .kv-link_forward::after {
     content: '\203A';
@@ -201,9 +213,8 @@
     color: var(--kv-ink);
     box-shadow: var(--kv-shadow-lift);
 }
-.kv-tab:focus-visible {
-    outline: 2px solid var(--kv-blue);
-    outline-offset: 2px;
+.kv-tab[aria-selected='true']:focus-visible {
+    box-shadow: var(--kv-focus-ring), var(--kv-shadow-lift);
 }
 
 /*
@@ -388,6 +399,13 @@ h3[tabindex='-1']:focus-visible {
     background-color: var(--kv-blue-tint);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
+/* Chosen and focused: its outline stays on its edge, the focus halo outside it (U1). */
+.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring);
+}
+.kv-button.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--kv-blue), var(--kv-focus-ring);
+}
 
 /*
  * Forms and tables, the same on every screen (D68). A field is a label over its control, with a
@@ -545,9 +563,16 @@ input[type='radio'] {
 .kv-row.kv-selected {
     background-color: var(--kv-blue-tint);
 }
-/* Its focus ring floats just inside the row, clear of the edge where a chosen row's outline sits. */
+/*
+ * Its focus halo is drawn inside the row, so the card never cuts it off: a white gap, then the deep
+ * blue (U1). A chosen row keeps its blue outline on the edge, the gap and the halo inside it.
+ */
 .kv-row:focus-visible {
     outline-offset: -5px;
+    box-shadow: var(--kv-focus-ring-inside);
+}
+.kv-row.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep);
 }
 .kv-row_still {
     cursor: default;
@@ -627,10 +652,6 @@ input[type='radio'] {
     background-color: var(--kv-blue);
     -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
     mask: var(--kv-icon-tick) center / contain no-repeat;
-}
-.kv-chip:focus-visible {
-    outline: 2px solid var(--kv-blue);
-    outline-offset: 2px;
 }
 
 /* Words on a striped or hatched mark sit on a white backing, so they read at AA contrast. */
@@ -1190,7 +1211,8 @@ input[type='radio'] {
         overflow-y: auto;
         overscroll-behavior: contain;
         background: var(--kv-white);
-        box-shadow: var(--kv-shadow-overlay);
+        /* What it covers is dimmed behind it (U25): the drawer is the one thing to work in now. */
+        box-shadow: var(--kv-shadow-overlay), 0 0 0 100vmax var(--kv-scrim);
         animation: kv-drawer var(--kv-motion-panel);
     }
     /* Its cards lose their frame: the drawer is the surface, with a line between two cards. */

@@ -15,7 +15,7 @@
             <p lwc:if={errors.center} class="kv-error focus-error" tabindex="-1">{errors.center}</p>
 
             <template lwc:if={isCenter}>
-                <div class="kv-panel-head"><h2 class="kv-panel-title">The center</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title">The center</h2></div>
                 <p class="kv-label intro">The center's name, usual hours, the days it opens, and its time zone (Kvell works out "today" from it).</p>
                 <div class="fields">
                     <div class="kv-field wide">
@@ -75,8 +75,8 @@
             </template>
 
             <template lwc:if={isWords}>
-                <div class="kv-panel-head">
-                    <h2 class="kv-panel-title">Words</h2>
+                <div class="kv-list-head">
+                    <h2 class="kv-title">Words</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="default-words" onclick={askDefaultWords}>Back to Kvell's words</button>
                 </div>
                 <div lwc:if={askingDefaults} class="kv-ask confirm" role="group" aria-label="Back to Kvell's words" onkeydown={defaultsKey}>
@@ -106,7 +106,7 @@
             </template>
 
             <template lwc:if={isReasons}>
-                <div class="kv-panel-head"><h2 class="kv-panel-title">{reasonsTitle}</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title">{reasonsTitle}</h2></div>
                 <p class="kv-label intro">{reasonsNote}</p>
                 <ol lwc:if={hasReasons} class="reasons">
                     <template for:each={reasonRows} for:item="r">
@@ -142,7 +142,7 @@
             </template>
 
             <template lwc:if={isChannels}>
-                <div class="kv-panel-head"><h2 class="kv-panel-title">{channelsTitle}</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title">{channelsTitle}</h2></div>
                 <p class="kv-label intro">{channelsNote}</p>
                 <fieldset class="kv-fieldset channels" aria-describedby={described.channels}>
                     <legend>Ways to send (required)</legend>
@@ -177,8 +177,8 @@
             </template>
 
             <template lwc:if={isSpecial}>
-                <div class="kv-panel-head">
-                    <h2 class="kv-panel-title">Special days</h2>
+                <div class="kv-list-head">
+                    <h2 class="kv-title">Special days</h2>
                     <button lwc:if={editing} class="kv-button kv-button_secondary kv-focus add-special" disabled>Add special day</button>
                     <button lwc:else class="kv-button kv-button_secondary kv-focus add-special" onclick={addSpecial}>Add special day</button>
                 </div>
@@ -277,7 +277,7 @@
             </template>
 
             <div class="import-section" hidden={importHidden}>
-                <div class="kv-panel-head"><h2 class="kv-panel-title">Import from a spreadsheet</h2></div>
+                <div class="kv-list-head"><h2 class="kv-title">Import from a spreadsheet</h2></div>
                 <c-kvell-import data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-import>
             </div>
         </section>

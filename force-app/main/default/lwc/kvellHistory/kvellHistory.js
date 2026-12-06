@@ -68,6 +68,24 @@ export default class KvellHistory extends LightningElement {
         this.ask();
     }
 
+    /** Today, as on Coverage: back to today; shown chosen while today is shown (U10). */
+    goToday() {
+        this.goTo(this._today);
+    }
+
+    get todayInView() {
+        return Boolean(this.day && this.day === this._today);
+    }
+
+    /** Going to a date is an action, never "pressed": while today shows it is the current date (U11). */
+    get todayCurrent() {
+        return this.todayInView ? 'date' : null;
+    }
+
+    get todayClass() {
+        return `kv-button kv-button_secondary kv-button_small kv-focus${this.todayInView ? ' kv-selected' : ''}`;
+    }
+
     previousDay() {
         this.goTo(addDays(this.day, -1));
     }
@@ -79,11 +97,6 @@ export default class KvellHistory extends LightningElement {
     /** There is no history after today, so Next day is offered only before it. */
     get canGoNext() {
         return Boolean(this.day && this.day < this._today);
-    }
-
-    chooseDay(event) {
-        const value = event.target.value;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) this.goTo(value);
     }
 
     chooseArea(event) {
@@ -134,17 +147,22 @@ export default class KvellHistory extends LightningElement {
         return Boolean(this.current?.more);
     }
 
+    /**
+     * Each change as a short bold line, what was done ("Added a cover"), with the rest of its label
+     * (whom, where, when) on a quiet line under it; the time and who made it in the left column (U10).
+     */
     get rows() {
         const me = this.current?.me;
         const clock = clockFormat(this.data?.center?.timeZone);
-        const areaName = Object.fromEntries(AREAS.map(([key, label]) => [key, label(this.words)]));
         return (this.current?.entries ?? []).map((e) => {
-            const who = e.byId && e.byId === me ? 'You' : e.by || 'Someone';
+            const label = e.label || 'A change';
+            const cut = label.indexOf(', ');
             return {
                 id: e.id,
                 time: e.at ? clock.format(new Date(e.at)) : '',
-                label: e.label || 'A change',
-                facts: [who, areaName[e.area]].filter(Boolean).join(' · '),
+                who: e.byId && e.byId === me ? 'You' : e.by || 'Someone',
+                head: cut > 0 ? label.slice(0, cut) : label,
+                detail: cut > 0 ? label.slice(cut + 2) : '',
                 tag: e.undone ? 'Undone' : ''
             };
         });
@@ -164,10 +182,11 @@ export default class KvellHistory extends LightningElement {
         return `No changes to ${label.toLowerCase()} on this day.`;
     }
 
+    /** "Monday, December 7"; the year only when it isn't this year's. Today is shown by Today, chosen (U10). */
     get dayLabel() {
         if (!this.day) return 'History';
-        const name = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${this.day}T00:00:00Z`));
-        return this.day === this._today ? `Today, ${name}` : name;
+        const year = this.day.slice(0, 4) !== this._today?.slice(0, 4) ? { year: 'numeric' } : {};
+        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', ...year }).format(new Date(`${this.day}T00:00:00Z`));
     }
 
     /** "3 changes", once they are in. */

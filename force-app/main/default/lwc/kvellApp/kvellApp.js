@@ -306,8 +306,9 @@ export default class KvellApp extends LightningElement {
         return `Assign ${word('cover', this.words)}, ${this.roomName(this.state.request.roomId)}`;
     }
 
+    /** The way to the messages waiting: checking them is "check" everywhere (U19). */
     get toSendLabel() {
-        return 'Review in To send';
+        return 'Check in To send';
     }
 
     /** After a cover saved: the link that opens the next room under, while one is (U12). */
@@ -601,15 +602,16 @@ export default class KvellApp extends LightningElement {
         const drafts = (this.state.data?.messages ?? []).filter((m) => m.status === 'draft').length;
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         return [
-            { key: 'home', label: 'Today', ...badge(counts.needs, 'to look at') },
+            // Today's count holds rooms and setup needs, so it is said as what Today asks: "3 to check" (U19).
+            { key: 'home', label: 'Today', ...badge(counts.needs, 'to check') },
             { key: 'day', label: 'Coverage', hint: 'day to month' },
             { key: 'calendar', label: 'Calendar', hint: 'school year' },
             { key: 'sep1', separator: true },
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
             { key: 'leave', label: 'Time off', ...badge(counts.requestsWaiting, 'new') },
-            // Drafts waiting for the admin to review and send (R18, MSG-10).
-            { key: 'tosend', label: 'To send', ...badge(drafts, 'to review') },
+            // Drafts waiting for the admin to check and send (R18, MSG-10): "check", as Today and To send say it (U19).
+            { key: 'tosend', label: 'To send', ...badge(drafts, 'to check') },
             // Every change, who made it and when (R16).
             { key: 'history', label: 'History' },
             { key: 'sep2', separator: true },
@@ -659,7 +661,11 @@ export default class KvellApp extends LightningElement {
         return longDate(date, true);
     }
 
-    /** The day, week or month shown holds today: Today is shown chosen (pressed, shaded with a full outline, D73), never faded. */
+    /**
+     * The day, week or month shown holds today: Today is shown chosen (shaded with a full outline,
+     * D73), never faded. It is an action that goes to a date, not an on/off switch, so it is never
+     * "pressed": a screen reader hears it as the current date instead (U11, SHOW-34).
+     */
     get todayInView() {
         const { date, today } = this.state;
         const unit = this.coverageView.unit;
@@ -668,8 +674,8 @@ export default class KvellApp extends LightningElement {
         return date === today;
     }
 
-    get todayShown() {
-        return String(this.todayInView);
+    get todayCurrent() {
+        return this.todayInView ? 'date' : null;
     }
 
     get todayClass() {

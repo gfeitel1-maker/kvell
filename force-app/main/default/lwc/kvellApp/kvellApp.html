@@ -31,7 +31,7 @@
                 </div>
                 <span class="day-nav" role="group" aria-label={navLabel}>
                     <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
-                    <button class={todayClass} data-nav="today" aria-pressed={todayShown} onclick={backToToday}>Today</button>
+                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
                     <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
                 </span>
             </div>

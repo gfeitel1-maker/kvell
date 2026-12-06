@@ -9,7 +9,7 @@ describe('list of screens', () => {
     test('SHOW-21 each screen is a button with what waits beside it; the current one is marked; choosing one asks to go there', () => {
         const el = createElement('c-kvell-nav', { is: KvellNav });
         el.items = [
-            { key: 'home', label: 'Today', badge: '3', badgeWords: ', 3 to look at', current: true },
+            { key: 'home', label: 'Today', badge: '3', badgeWords: ', 3 to check', current: true },
             { key: 'day', label: 'Coverage', hint: 'day to month' },
             { key: 'sep', separator: true },
             { key: 'rooms', label: 'Rooms' }
@@ -23,8 +23,8 @@ describe('list of screens', () => {
         ]);
         expect([buttons[0].querySelector('.badge').textContent, buttons[1].querySelector('.kv-label').textContent, buttons[2].children.length]).toEqual(['3', 'day to month', 1]);
         // The count is for the eye; a screen reader hears what it means as the button's name ("Today, 3 to
-        // look at"), with no stray space before the comma that hidden words in the flex row would bring.
-        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].getAttribute('aria-label'), buttons[1].getAttribute('aria-label')]).toEqual(['true', 'Today, 3 to look at', null]);
+        // check"), with no stray space before the comma that hidden words in the flex row would bring.
+        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].getAttribute('aria-label'), buttons[1].getAttribute('aria-label')]).toEqual(['true', 'Today, 3 to check', null]);
         expect(el.shadowRoot.querySelector('nav').className).toBe('nav kv-card kv-surface');
         expect(el.shadowRoot.querySelectorAll('[role="separator"]')).toHaveLength(1);
         const handler = jest.fn();

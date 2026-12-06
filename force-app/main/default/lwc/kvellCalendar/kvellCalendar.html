@@ -1,14 +1,20 @@
 <template>
     <div class="calendar kv-enter" lwc:if={hasData}>
         <div lwc:if={isWeek} class="kv-card kv-surface group" data-card="week" role="group" aria-label={weekName}>
-            <div class="week">
-                <template for:each={view.week} for:item="day">
-                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
-                        <span class="day-name">{day.name} {day.number}<span lwc:if={day.today} class="kv-today">Today</span></span>
-                        <span class="day-facts kv-on-mark">
+            <!-- One Tab stop for the week, as for the month; the arrow keys move between its days (U18). -->
+            <div class="week" onkeydown={moveInWeek}>
+                <template for:each={weekDays} for:item="day">
+                    <button key={day.key} class={day.className} aria-label={day.label} title={day.label} tabindex={day.tabIndex} data-date={day.date} onclick={openDay}>
+                        <!-- Everything the day says on one white backing, never a strip per line over the stripes (U18). -->
+                        <span class="day-body kv-on-mark">
+                            <span class="day-head"><span class="day-name">{day.name} {day.number}</span><span lwc:if={day.today} class="kv-today">Today</span></span>
                             <template for:each={day.facts} for:item="fact">
                                 <span key={fact.key} class="day-fact kv-label">{fact.text}</span>
                             </template>
+                            <template for:each={day.under} for:item="room">
+                                <span key={room.key} class="day-room"><span class="day-room-name">{room.name}</span><span class="kv-label">{room.time}</span></span>
+                            </template>
+                            <span lwc:if={day.more} class="day-more kv-label">{day.more}</span>
                             <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
                         </span>
                     </button>
@@ -23,8 +29,11 @@
                 </template>
                 <template for:each={monthDays} for:item="cell">
                     <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} tabindex={cell.tabIndex} data-date={cell.date} onclick={openDay}>
-                        <span class="cell-head"><span class="cell-number kv-on-mark">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
-                        <span class="cell-facts kv-on-mark"><template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template></span>
+                        <!-- The date and the facts on one white backing (U18). -->
+                        <span class="cell-body kv-on-mark">
+                            <span class="cell-head"><span class="cell-number">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
+                            <template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template>
+                        </span>
                     </button>
                 </template>
             </div>

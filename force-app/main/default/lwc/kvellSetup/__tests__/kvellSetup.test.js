@@ -1491,7 +1491,7 @@ describe('setup after the round 1 review', () => {
         await open(el, 'words');
         const reset = $(el, '[data-action="default-words"]');
         // A card action, so the regular size, in the section's header beside its title (U7, U22).
-        expect([reset.className, reset.closest('.kv-panel-head') !== null, reset.closest('.kv-actions')]).toEqual(['kv-button kv-button_secondary kv-focus', true, null]);
+        expect([reset.className, reset.closest('.kv-list-head') !== null, reset.closest('.kv-actions')]).toEqual(['kv-button kv-button_secondary kv-focus', true, null]);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
@@ -1554,7 +1554,7 @@ describe('setup after the round 2 review', () => {
         expect(sent()).toEqual([]);
     });
 
-    test('SETUP-11 required fields say so in their label and to screen readers; Remove is a quiet text button, and every Add has no article', async () => {
+    test('SETUP-1 SETUP-11 U16 required fields say so in their label and to screen readers; Remove is a quiet text button, and every Add has no article', async () => {
         const el = render();
         expect($$(el, '[aria-required="true"]').map((i) => i.dataset.field)).toEqual(['name', 'openTime', 'closeTime', 'timeZone']);
         expect($(el, 'legend').textContent).toBe('Open on (required)');
@@ -1565,8 +1565,8 @@ describe('setup after the round 2 review', () => {
         expect($(el, '.add-special').textContent).toBe('Add special day');
         await click(el, '.add-special');
         expect($$(el, '.editor [aria-required="true"]').map((i) => i.dataset.special)).toEqual(['date', 'label']);
-        // Each section is headed like a side panel: its name at the panel-title size.
-        expect($(el, '.kv-panel-head h2').className).toBe('kv-panel-title');
+        // U16: each section is headed as every card is, its name at the card-title size, under the page title.
+        expect([$(el, '.kv-list-head h2').className, el.shadowRoot.querySelector('.kv-panel-title')]).toEqual(['kv-title', null]);
     });
 
     test('SETUP-1 below 1180px the form takes the full width, the sections a row of navigation above it; long inputs stop at 28rem', () => {

@@ -465,7 +465,8 @@ describe('home', () => {
         expect(handler).toHaveBeenCalledTimes(1);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\n\.kv-link \{[^}]*color: var\(--kv-blue\);/);
-        expect(shared).toMatch(/\.kv-link:focus-visible \{\s*outline: 2px solid var\(--kv-blue\);/);
+        // A link takes the shared focus halo (U1).
+        expect(shared).toMatch(/\.kv-link:focus-visible,[^{]*\{\s*outline: 2px solid transparent;\s*outline-offset: 2px;\s*box-shadow: var\(--kv-focus-ring\);/);
         expect(shared).toMatch(/\.kv-link_forward::after \{\s*content: '\\203A';/);
     });
 

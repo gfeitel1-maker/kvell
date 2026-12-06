@@ -93,6 +93,15 @@
     margin: 0;
 }
 
+/*
+ * Each section is headed as every card is (U16): the shared card head, its title at the card-title
+ * size under the page title, never the side panel's larger title. The form's own padding frames it.
+ */
+.form > .kv-list-head,
+.import-section > .kv-list-head {
+    padding: 0;
+}
+
 .intro {
     font-size: var(--kv-text-sm);
     max-width: 60ch;

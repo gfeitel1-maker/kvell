@@ -428,3 +428,39 @@ describe('the side panel holds its content (U1)', () => {
         expect(overflowAt(markup, 1024, 768)).toEqual({ width: 380, out: [] });
     }, 90000);
 });
+
+/*
+ * Round 4 of the UI review: keyboard focus has a look of its own (U1), and the narrow-window drawer
+ * dims what it covers (U25). Both are in the shared file only, so every screen has them.
+ */
+describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
+    const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+    const rules = [...shared.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+    const body = (selector) => rules.find(([s]) => s.split(/,\s*/).includes(selector))?.[1] ?? '';
+    const shadow = (selector) => /box-shadow:\s*([^;]+);/.exec(body(selector))?.[1] ?? '';
+
+    test('SHOW-93 U1 keyboard focus never looks like chosen: a deep blue halo with a white gap, off the edge where a chosen outline sits', () => {
+        const ring = /--kv-focus-ring:\s*([^;]+);/.exec(shared)[1];
+        expect(ring).toBe('0 0 0 2px var(--kv-white), 0 0 0 5px var(--kv-blue-deep)');
+        // Every control takes the halo, not a blue line; the outline stays only as a transparent one for high-contrast mode.
+        for (const selector of ['.kv-focus:focus-visible', '.kv-button:focus-visible', '.kv-link:focus-visible', '.kv-tab:focus-visible', '.kv-chip:focus-visible']) {
+            expect([selector, shadow(selector), /outline: 2px solid transparent;/.test(body(selector))]).toEqual([selector, 'var(--kv-focus-ring)', true]);
+        }
+        expect(shadow('.kv-row:focus-visible')).toBe('var(--kv-focus-ring-inside)');
+        // Chosen is the blue tint and a blue line inset on the edge; focus is never that, and chosen keeps it when focused.
+        expect([shadow('.kv-selected'), shadow('.kv-focus:focus-visible') === shadow('.kv-selected')]).toEqual(['inset 0 0 0 2px var(--kv-blue)', false]);
+        expect(shadow('.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring)');
+        expect(shadow('.kv-row.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep)');
+        // No screen draws a focus look of its own.
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /:focus-visible[^{]*\{[^}]*(outline|box-shadow)\s*:/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('SHOW-94 U25 below 1180px the open drawer dims what it covers, on the overlay plane', () => {
+        const narrow = shared.slice(shared.indexOf('@media (max-width: 1179.98px)'));
+        const open = /\.kv-panel\.kv-panel-open \{([^}]*)\}/.exec(narrow)[1];
+        expect(/box-shadow: var\(--kv-shadow-overlay\), 0 0 0 100vmax var\(--kv-scrim\);/.test(open)).toBe(true);
+        expect(/--kv-scrim: rgba\(43, 42, 39, 0\.32\);/.test(shared)).toBe(true);
+    });
+});
