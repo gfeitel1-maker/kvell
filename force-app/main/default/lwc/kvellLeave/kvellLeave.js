@@ -124,6 +124,32 @@ export default class KvellLeave extends LightningElement {
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
     _saved;
+    _teacherId = null;
+    wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
+    focusDate = false;
+
+    @api
+    get teacherId() {
+        return this._teacherId;
+    }
+    set teacherId(value) {
+        this._teacherId = value || null;
+        this.wantedTeacherId = this._teacherId;
+        this.takeWantedTeacher();
+    }
+
+    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field, and the list filtered to them. */
+    takeWantedTeacher() {
+        const id = this.wantedTeacherId;
+        if (!id || !this._data) return;
+        this.wantedTeacherId = null;
+        this.section = 'absences';
+        this.note = null;
+        if (!this.activeTeachers.some((t) => t.id === id)) return;
+        this.form = { ...this.form, teacherId: id, search: '' };
+        this.teacherFilter = id;
+        this.focusDate = true;
+    }
 
     @api
     get data() {
@@ -143,6 +169,7 @@ export default class KvellLeave extends LightningElement {
         this.knownIds = requests.map((r) => r.id);
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
+        this.takeWantedTeacher();
     }
 
     /**
@@ -174,18 +201,6 @@ export default class KvellLeave extends LightningElement {
     set today(value) {
         this._today = value;
         if (!this.form.date) this.form = { ...this.form, date: value ?? '' };
-    }
-
-    /** A teacher to record an absence for: the absences open with them chosen in the form and the list. */
-    @api
-    get teacherId() {
-        return this.form.teacherId || null;
-    }
-    set teacherId(value) {
-        if (!value) return;
-        this.section = 'absences';
-        this.form = { ...this.form, teacherId: value };
-        this.teacherFilter = value;
     }
 
     emptyForm() {
@@ -892,6 +907,10 @@ export default class KvellLeave extends LightningElement {
             this.focusRow = null;
             const row = [...this.template.querySelectorAll('tr[data-id]')].find((tr) => tr.dataset.id === id);
             row?.querySelector(`[data-action="${action}"]`)?.focus();
+        }
+        if (this.focusDate) {
+            this.focusDate = false;
+            this.template.querySelector('[data-panel="record"] [data-field="date"]')?.focus();
         }
     }
 

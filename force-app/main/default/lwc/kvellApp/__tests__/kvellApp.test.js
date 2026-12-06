@@ -239,6 +239,17 @@ describe('Kvell app shell, home', () => {
         expect([plain.teacherId, Boolean(plain.shadowRoot.querySelector('[data-section="requests"].split'))]).toEqual([null, true]);
     });
 
+    test('TEACH-16 a teacher\'s week asking for days not held is passed on to whatever holds the records', async () => {
+        const el = render({ ...smallCenter(), range: { from: '2026-11-30', to: '2026-12-13' } });
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        go(el, 'teacher', { teacherId: 't-ana' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-nav="next"]').click();
+        await flush();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14' }]);
+    });
+
     test('SHOW-21 a change from any screen is passed on to whatever holds the records', async () => {
         const el = render();
         const saved = jest.fn();

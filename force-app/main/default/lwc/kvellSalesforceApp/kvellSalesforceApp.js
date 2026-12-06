@@ -104,8 +104,9 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * Covers go through Kvell's Apex (its refusals in their own words); every other record through
      * Salesforce's record service, which applies each admin's access and the validation rules.
-     * Several records (saveRecords: the leave screen's Accept) save in order, each only after the
-     * one before. Then the records are loaded again, refused or not, so every screen shows what
+     * Several records (saveRecords: the leave screen's Accept, or a teacher's usual schedule changed
+     * in one action, which may also remove blocks) save in order, each only after the one before,
+     * stopping at the first refusal. Then the records are loaded again, refused or not, so every screen shows what
      * Salesforce now holds: a refusal leaves the records as they were, and a save done only in part
      * shows as what was made. The refusal outlasts the reload, which would otherwise clear it.
      */
@@ -118,7 +119,10 @@ export default class KvellSalesforceApp extends LightningElement {
                 const { teacherId, roomId, date, start, end } = change.cover;
                 await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
             } else if (change.type === 'saveRecords') {
-                for (const c of change.changes) await this.saveRecord(c.kind, c.record);
+                for (const c of change.changes) {
+                    if (c.type === 'removeRecord') await deleteRecord(c.id);
+                    else await this.saveRecord(c.kind, c.record);
+                }
             } else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
             else await deleteRecord(change.id);
         } catch (e) {

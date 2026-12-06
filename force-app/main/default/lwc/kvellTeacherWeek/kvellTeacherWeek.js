@@ -14,14 +14,18 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * a room, covering, on a break, in planning time, on shift, absent (never the reason, D25) or
  * double-booked, each in words, never by colour alone. A day's problems for this teacher (a usual
  * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
- * day says why. Previous and next week. Actions: Record an absence, Change usual schedule, and Make
+ * day says why. Previous and next week, and back to all teachers. Actions: Record absence, Change usual schedule, and Make
  * inactive (asked first). Assign as cover and their messages come later (TEACH planned rows).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
- * `today`, `teacherId`. A date outside the range says it isn't loaded rather than showing a plan
- * made without its absences and covers.
+ * `today`, `teacherId`. A date outside the range says "Not loaded yet" rather than showing a plan
+ * made without its absences and covers, and the first such day of the week shown is asked for, as
+ * on one room's week (ROOMS-11), so a holder that loads only dates outside what it holds still
+ * loads the whole week.
  * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
- * heading is chosen; `save` { change: { type: 'saveRecord', kind: 'teacher', record: { id, active: false } } }.
+ * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
+ * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
+ * 'teacher', record: { id, active: false } } }.
  */
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
@@ -29,8 +33,14 @@ export default class KvellTeacherWeek extends LightningElement {
     asking = false; // the Make inactive question is open
     status = '';
     focusNext = null; // where focus goes after the next render
+    asked = null; // the last date asked for, so each is asked for once
 
     renderedCallback() {
+        const date = this.view.firstUnloaded;
+        if (date && date !== this.asked) {
+            this.asked = date;
+            this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
+        }
         if (this.focusNext) {
             const target = this.template.querySelector(this.focusNext);
             this.focusNext = null;
@@ -110,8 +120,10 @@ export default class KvellTeacherWeek extends LightningElement {
         this.status = `Making ${this.view.name} inactive.`;
     }
 
+    /** Back to the Teachers screen, with this teacher chosen when they are on the list. */
     backToTeachers() {
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        const detail = this.view.unknown ? { screen: 'teachers' } : { screen: 'teachers', teacherId: this.input.teacherId };
+        this.dispatchEvent(new CustomEvent('navigate', { detail }));
     }
 
     openDay(event) {
@@ -131,12 +143,6 @@ function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
 
-/** The center's word with "a" or "an" before it, so a renamed term still reads ("an educator"). */
-function aWord(key, words) {
-    const w = word(key, words);
-    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
-}
-
 function format(date, options) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
 }
@@ -154,7 +160,7 @@ function placeOf(seg, words, roomsById) {
         case 'planning':
             return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-away' };
         case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, not in ${aWord('room', words)}`, mark: 'kv-mark-empty' };
+            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-empty' };
         case 'absent':
             return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
         default: {
@@ -172,7 +178,7 @@ function problemText(p, data, words, roomsById) {
     const record = (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId);
     const room = roomsById.get(record.roomId);
     const what = p.recordKind === 'cover' ? word('cover', words) : schedule;
-    if (!room) return `Their ${what} names ${aWord('room', words)} that isn't on the list, so it doesn't count.`;
+    if (!room) return `The ${word('room', words)} their ${what} names isn't on the list, so it doesn't count.`;
     return `${nameOf(room)} is inactive, so their ${what} there doesn't count.`;
 }
 
@@ -187,7 +193,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             unknown: true,
             weekAria: `One ${word('teacher', words)}'s week`,
             unknownText: `This ${word('teacher', words)} isn't on the list. They may have been removed from the records, or the link is out of date.`,
-            backLabel: `Back to ${word('teachers', words)}`
+            backLabel: `‹ All ${word('teachers', words)}`
         };
     }
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
@@ -242,7 +248,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             number: format(day.date, { month: 'short', day: 'numeric' }),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
-            headClass: `day-head kv-focus${isToday ? ' day-head_today' : ''}`,
+            headClass: 'day-head kv-focus',
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
             headHint: `, ${fullDate}: open this day on the grid`,
             listLabel: fullDate,
@@ -255,7 +261,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             column.segments.push({ key: `${day.date}-${kind}`, className: `seg seg_whole kv-mark-${kind === 'notLoaded' ? 'unknown' : 'closed'}`, style: at(range.start, range.end), label: text, said: `${fullDate}: ${text}` });
         };
         if (day.state === 'closed') whole('closed', `${Word('closedDay', words)}`);
-        else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet. Open the day to load it.');
+        else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
         else if (day.state === 'unworkable') whole('unworkable', "Can't be worked out: check the center's opening hours in Setup.");
         else {
             for (const s of day.segments) {
@@ -289,6 +295,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
         ready: true,
         unknown: false,
         name: nameOf(teacher),
+        backLabel: `‹ All ${word('teachers', words)}`,
+        firstUnloaded: days.find((day) => day.state === 'notLoaded')?.date,
         weekAria: named ? `${named}'s week` : `One ${word('teacher', words)}'s week`,
         actionsLabel: `Actions for ${nameOf(teacher)}`,
         scheduleLabel: `Change ${word('usualSchedule', words)}`,
@@ -300,7 +308,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
         weekLabel: `${format(weekStart, { month: 'long', day: 'numeric' })} to ${format(lastDate, { month: 'long', day: 'numeric', year: 'numeric' })}`,
         isThisWeek: offset === 0,
-        absenceLabel: `Record ${aWord('absence', words)}`,
+        absenceLabel: `Record ${word('absence', words)}`,
         columns,
         hourLabels: marks.labels,
         hourLines: marks.lines,

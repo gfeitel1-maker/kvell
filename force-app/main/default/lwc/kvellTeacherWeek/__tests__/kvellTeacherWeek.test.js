@@ -41,7 +41,10 @@ describe('one teacher\'s week', () => {
         expect($$(el, '.line_half').length).toBe(11);
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
-        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.today-tag').textContent]).toEqual(['date', 'day-head kv-focus day-head_today', 'Today']);
+        // Today has one look on every week: the shared pill, in words (not a blue day name).
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-focus', 'Today']);
+        expect($$(el, '.kv-today').length).toBe(1);
+        expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
         expect(today.getAttribute('aria-label')).toBeNull();
         expect(today.textContent).toBe('WedDec 9Today, Wednesday, December 9: open this day on the grid');
@@ -117,7 +120,7 @@ describe('one teacher\'s week', () => {
         const el = render(awkwardCenter(), 'e');
         expect(shown(el, MONDAY)).toEqual(['On shift', 'Covering One lead', 'On shift']);
         expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover', 'seg seg_onShift kv-mark-empty']);
-        expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, not in a room.');
+        expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, in no room.');
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
         const d = render(awkwardCenter(), 'd');
         expect(shown(d, MONDAY)).toEqual(['No age group', 'Double-booked: One lead and Two leads', 'No age group']);
@@ -143,10 +146,10 @@ describe('one teacher\'s week', () => {
         const el = render(data, 't-x');
         expect(shown(el, MONDAY)).toEqual(['(no name)', '', 'On shift', 'Prep', 'Subbing in Pre-K', 'Out']);
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 9:00 AM to 9:10 AM: on rest.');
-        expect(said(el, MONDAY)[2]).toBe('Monday, December 7, 9:10 AM to 10:00 AM: on shift, not in a classroom.');
+        expect(said(el, MONDAY)[2]).toBe('Monday, December 7, 9:10 AM to 10:00 AM: on shift, in no classroom.');
         expect($(el, '.facts').textContent).toBe('Aide · qualified as head teacher');
-        expect($(el, '[data-action="absence"]').textContent).toBe('Record an absence');
-        expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record a time off');
+        expect($(el, '[data-action="absence"]').textContent).toBe('Record absence');
+        expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record time off');
     });
 
     test('TEACH-14 the week is named by the teacher, or by the center\'s word for a teacher', () => {
@@ -188,7 +191,7 @@ describe('one teacher\'s week', () => {
         expect(shown(el, TUESDAY)).toEqual(['Closed day']);
         expect(segs(el, TUESDAY)[0].className).toBe('seg seg_whole kv-mark-closed');
         expect(said(el, TUESDAY)).toEqual(['Tuesday, December 8: Closed day']);
-        expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet. Open the day to load it.']);
+        expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet']);
         expect(segs(el, '2026-12-10')[0].className).toBe('seg seg_whole kv-mark-unknown');
         const broken = render(smallCenter({ center: { ...smallCenter().center, openTime: 'early' } }), 't-ana');
         expect(shown(broken, MONDAY)).toEqual(["Can't be worked out: check the center's opening hours in Setup."]);
@@ -203,7 +206,7 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="back"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers' });
         const none = render({ ...smallCenter(), teachers: undefined, words: { teachers: 'staff', teacher: 'staff member' } }, undefined);
-        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('Back to staff');
+        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('‹ All staff');
     });
 
     test('TEACH-16 nothing shows until there is data and a date', () => {
@@ -232,8 +235,78 @@ describe('one teacher\'s week', () => {
         const el = render(data, 't-ana');
         expect($$(el, '.hour')[0].textContent).toBe('7 AM');
         expect($$(el, '.hour').pop().textContent).toBe('5 PM');
-        expect(shown(el, '2026-12-12')).toEqual(['Not loaded yet. Open the day to load it.']);
+        expect(shown(el, '2026-12-12')).toEqual(['Not loaded yet']);
         expect(column(el, '2026-12-12').querySelector('.note')).toBeNull();
+    });
+
+    test('TEACH-16 days the records don\'t cover are asked for, the first such day of the week, once each (as ROOMS-11)', async () => {
+        const data = smallCenter({ range: { from: '2026-11-30', to: WEDNESDAY } });
+        const el = render(data, 't-ana');
+        const asked = listen(el, 'needdata');
+        await flush();
+        // (This week's Thursday was asked for on the first render, before this listener; see the next test.)
+        expect(asked).not.toHaveBeenCalled();
+        $(el, '[data-nav="next"]').click();
+        await flush();
+        // Next week past the range: its Monday is asked for.
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14' }]);
+        expect(shown(el, '2026-12-14')).toEqual(['Not loaded yet']);
+        // The records arriving for that week: nothing more is asked for.
+        el.data = { ...data, range: { from: '2026-12-07', to: '2027-01-14' } };
+        await flush();
+        expect(asked).toHaveBeenCalledTimes(1);
+        expect(shown(el, '2026-12-14')).toEqual(['Toddlers']);
+        // Previous week outside the records: its first day not held is asked for, once.
+        $(el, '[data-nav="previous"]').click();
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14' }, { date: '2026-11-30' }]);
+        el.data = { ...el.data };
+        await flush();
+        expect(asked).toHaveBeenCalledTimes(2);
+    });
+
+    test('TEACH-16 the week the screen opens on asks for its first day not held, mid-week when only its end is missing', async () => {
+        const asked = [];
+        const el = createElement('c-kvell-teacher-week', { is: KvellTeacherWeek });
+        el.addEventListener('needdata', (e) => asked.push(e.detail.date));
+        el.data = smallCenter({ range: { from: '2026-11-30', to: WEDNESDAY } });
+        el.today = MONDAY;
+        el.teacherId = 't-ana';
+        document.body.appendChild(el);
+        await flush();
+        expect(asked).toEqual(['2026-12-10']);
+        // A fully held week asks for nothing.
+        const held = listen(render(smallCenter(), 't-ana'), 'needdata');
+        await flush();
+        expect(held).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-13 the bar starts with the way back to all teachers, keeping this teacher chosen', () => {
+        const el = render(smallCenter({ words: { teachers: 'educators' } }), 't-ben');
+        const moved = listen(el, 'navigate');
+        const back = $(el, '.bar > button');
+        expect([back.dataset.action, back.textContent]).toEqual(['back', '‹ All educators']);
+        back.click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
+    });
+
+    test('TEACH-24 no "a" or "an" is guessed before the center\'s words: a word that breaks the guess never reads wrong', () => {
+        // "unit" takes "a" though it starts with a vowel; "hour off" takes "an" though it starts with h.
+        const words = { room: 'unit', absence: 'hour off', teacher: 'educator' };
+        const data = smallCenter({
+            words,
+            usualBlocks: [
+                { id: '1', teacherId: 't-ana', kind: 'onShift', weekday: 1, start: '09:00', end: '10:00' },
+                { id: '2', teacherId: 't-ana', kind: 'room', roomId: 'r-gone', weekday: 2, start: '09:00', end: '10:00' }
+            ]
+        });
+        const el = render(data, 't-ana');
+        const text = el.shadowRoot.textContent;
+        expect(text).toContain('in no unit');
+        expect(text).toContain("The unit their usual schedule names isn't on the list");
+        expect($(el, '[data-action="absence"]').textContent).toBe('Record hour off');
+        expect(text).not.toMatch(/\b(a|an) (unit|hour off|educator)\b/i);
     });
 
     test('TEACH-17 "Record an absence" sends navigate to Leave with this teacher', () => {
@@ -300,9 +373,9 @@ describe('one teacher\'s week', () => {
         const problems = (date) => [...$(el, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
         expect($(el, '.problems-gutter').textContent).toBe('Issues');
         expect(problems(MONDAY)).toEqual(["Pre-K is inactive, so their regular week there doesn't count."]);
-        expect(problems(TUESDAY)).toEqual(["Their regular week names a classroom that isn't on the list, so it doesn't count."]);
+        expect(problems(TUESDAY)).toEqual(["The classroom their regular week names isn't on the list, so it doesn't count."]);
         expect(problems('2026-12-09')).toEqual(["Pre-K is inactive, so their sub there doesn't count."]);
-        expect(problems('2026-12-10')).toEqual(["Their sub names a classroom that isn't on the list, so it doesn't count."]);
+        expect(problems('2026-12-10')).toEqual(["The classroom their sub names isn't on the list, so it doesn't count."]);
         expect(problems('2026-12-11')).toEqual([]);
         expect($(el, `.day-problems[data-date="${MONDAY}"]`).getAttribute('aria-label')).toBe('Monday, December 7: issues');
         expect(column(el, MONDAY).querySelector('.note')).toBeNull(); // the problem says why the day is blank

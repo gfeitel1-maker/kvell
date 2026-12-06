@@ -1334,3 +1334,42 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         }
     });
 });
+
+describe('opened from a teacher\'s week', () => {
+    const chosen = (record) => [...record.querySelector('[data-field="teacherId"]').options].find((o) => o.selected).value;
+
+    test('TEACH-23 Leave opens on Record absence with the teacher sent already chosen, on its Date field', async () => {
+        const el = createElement('c-kvell-leave', { is: KvellLeave });
+        el.today = MONDAY;
+        el.teacherId = 't-dov'; // before the records arrive: chosen once they do
+        document.body.appendChild(el);
+        el.data = center();
+        await flush();
+        const record = panel(el, 'record');
+        expect(el.teacherId).toBe('t-dov');
+        expect($(el, '[data-section="absences"]').getAttribute('aria-pressed')).toBe('true');
+        expect(chosen(record)).toBe('t-dov');
+        expect(el.shadowRoot.activeElement).toBe(record.querySelector('[data-field="date"]'));
+        // Records arriving later don't choose them again over the admin's own choice.
+        await setField(record, '[data-field="teacherId"]', 't-ana');
+        el.data = center();
+        await flush();
+        expect(chosen(panel(el, 'record'))).toBe('t-ana');
+    });
+
+    test('TEACH-23 an inactive or unknown teacher sent here opens Record absence with nobody chosen', async () => {
+        for (const id of ['t-gone', 't-eve']) {
+            const el = createElement('c-kvell-leave', { is: KvellLeave });
+            el.data = center({ teachers: [...center().teachers, { id: 't-eve', name: 'Eve Former', role: 'assistant', active: false }] });
+            el.today = MONDAY;
+            el.teacherId = id;
+            document.body.appendChild(el);
+            await flush();
+            expect([id, chosen(panel(el, 'record'))]).toEqual([id, '']);
+        }
+        const none = render();
+        none.teacherId = null;
+        await flush();
+        expect($(none, '[data-section="requests"]').getAttribute('aria-pressed')).toBe('true');
+    });
+});

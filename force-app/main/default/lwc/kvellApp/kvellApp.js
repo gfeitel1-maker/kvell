@@ -20,11 +20,12 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
  *         { type: 'removeRecord', kind, id },
- *         { type: 'saveRecords', changes, token } (several saveRecord changes saved in order, each
- *           only after the one before it has saved; the leave screen's Accept). A change with a
+ *         { type: 'saveRecords', changes, token? } (several saveRecord or removeRecord changes
+ *           saved in order, each only after the one before it has saved, with one reload; the
+ *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
  * Every screen may send `save`, `navigate` { screen, roomId?, teacherId? } and `openday`; the
- * leave screen also `needdata` { date, to? }, to check days outside the records held (`to`: the
+ * leave screen and one teacher's week also `needdata` { date, to? }, to check days outside the records held (`to`: the
  * last day that must be held with `date`).
  */
 export default class KvellApp extends LightningElement {
