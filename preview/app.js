@@ -3,6 +3,7 @@
 // kvellApp's events. Changes live only until the page is reloaded.
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
+import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { demoCenter, DEMO_DATE } from './syntheticCenter';
 import { saveChange } from './applyChange';
 
@@ -28,7 +29,18 @@ app.addEventListener('save', (e) => {
         if (token) app.saved = { token, ok: false, error: error.message };
     }
 });
-document.getElementById('app').appendChild(app);
+// ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
+// sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
+if (new URLSearchParams(location.search).has('form')) {
+    document.querySelector('header p').textContent = "The teacher's time-off form, as a teacher sees it from the link. Nothing is sent.";
+    const form = createElement('c-kvell-time-off-form', { is: KvellTimeOffForm });
+    form.today = DEMO_DATE;
+    form.sendRequest = (request) =>
+        new Promise((resolve) => setTimeout(() => resolve({ outcome: request.email === 'busy@example.invalid' ? 'tooMany' : 'sent', errors: {} }), 300));
+    document.getElementById('app').appendChild(form);
+} else {
+    document.getElementById('app').appendChild(app);
+}
 
 function describe(change) {
     if (change.type === 'addCover') {

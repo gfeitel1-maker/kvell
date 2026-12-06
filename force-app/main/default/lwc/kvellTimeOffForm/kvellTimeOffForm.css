@@ -92,13 +92,20 @@
     gap: var(--kv-space-2);
 }
 
-/* The hidden field against bots (FORM-7): off the page, not display: none, which some bots skip. */
+/* The error summary and the "not sent" line sit in the card's own rhythm, without a paragraph's margins. */
+.sheet > .kv-error,
+.fields > .kv-warning {
+    margin: 0;
+}
+
+/*
+ * The hidden field against bots (FORM-7): moved off the page rather than display: none, which some
+ * bots skip. Nothing clips it, so nothing on the page is cut off.
+ */
 .trap {
     position: absolute;
     left: -10000px;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+    top: 0;
 }
 
 /* On a phone the two dates and the two times stack (WCAG 1.4.10 reflow). */

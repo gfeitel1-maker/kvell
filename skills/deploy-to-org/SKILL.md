@@ -33,6 +33,38 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 6. **Report** what deployed, the test count, and anything not checked (for example, the screens
    were not opened by a person).
 
+7. **Turn on the teacher's time-off form (only when Greg says so).** The form (D65) is a public
+   page, so it ships turned off: a normal deploy adds its page, Apex and the Kvell Time Off Form
+   permission set, but no site, so nothing is online (FORM-11). Read `docs/SECURITY.md` first.
+   Never do these steps on your own: putting a public page online is Greg's decision (D88), and for
+   a center, that center's.
+   1. *Agent: create the site, inactive.* Make a folder in your scratchpad holding
+      `sites/Kvell_Time_Off.site` (a copy of `skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml`
+      with both `REPLACE_WITH_ADMIN_USERNAME` set to the admin's username from
+      `sf org display --target-org kvell`) and a `package.xml` listing `Kvell_Time_Off` as a
+      `CustomSite` (version 62.0). Never commit the username: the repository is public (D87). Run
+      `sf project deploy start --target-org kvell --metadata-dir <that folder> --dry-run --wait 20`,
+      then the same without `--dry-run`. The site exists but is not active.
+   2. *Greg: give the site's guest user the form's permission set.* In Salesforce, Setup (the gear,
+      top right), type **Sites** in Quick Find and open **Sites**. Click the label **Kvell Time Off**.
+      Click **Public Access Settings**, then **View Users**, then the one user listed (its name ends in
+      "Site Guest User"). Scroll to **Permission Set Assignments**, click **Edit Assignments**, move
+      **Kvell Time Off Form** to the right-hand list and click **Save**. That list should now show
+      only Kvell Time Off Form.
+   3. *Greg: check where new requests go.* Back on the Kvell Time Off site page, the **Guest Record
+      Default Owner** should be your own name. Requests sent by the form belong to that person, so
+      the guest can't read them back.
+   4. *Greg: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
+      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). Share it
+      with staff only.
+   5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
+      and nothing about the center. Send a request with an invented address such as
+      `test@example.invalid`; it should say "Thanks, your request was sent." In Kvell, Time off
+      should show a new request marked as from the teacher form, with no teacher matched.
+   6. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
+   Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
+   opened the form through an active site, so step 5 is its first real test. Report what it showed.
+
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 
 Things an org refused that local checks missed, now guarded by `scripts/metadata.test.js`:
