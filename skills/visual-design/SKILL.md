@@ -44,7 +44,8 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    (it is at http://localhost:5310 when started from `.claude/launch.json`), then run
    `AX=1 node skills/visual-design/shoot.mjs <out-folder> 1440 900` (and again at 1024 768). It drives a
    throwaway headless Chrome, saves one PNG per screen state, and with `AX=1` also writes what a
-   screen reader is told and the first 60 Tab-key stops (`<screen>.ax.txt`). `ONLY=05,10` limits it to
+   screen reader is told, the first 60 Tab-key stops and anything cut off (`<screen>.ax.txt`); a
+   line `CUT OFF on <screen>` in its output is a defect to fix before showing anyone. `ONLY=05,10` limits it to
    some screens.
 8. **Run the review checklist and the anti-pattern list** at the end of this file. Fix, re-shoot, check again. Do at least two rounds before showing Greg (D77).
 9. **Learn from it (double loop).** After a review, ask two questions:

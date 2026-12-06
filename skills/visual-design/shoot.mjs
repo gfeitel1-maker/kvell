@@ -51,7 +51,11 @@ async function ax(name) {
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
     tabs.push(await js(`let e=document.activeElement; while(e&&e.shadowRoot&&e.shadowRoot.activeElement) e=e.shadowRoot.activeElement; if(!e) return '(none)'; const r=e.getBoundingClientRect(); const cs=getComputedStyle(e); return (e.tagName.toLowerCase())+' "'+((e.getAttribute('aria-label')||e.textContent||e.value||'').replace(/\\s+/g,' ').trim().slice(0,60))+'" outline='+(cs.outlineStyle!=='none'||cs.boxShadow!=='none'?'yes':'NO')+(r.width===0?' INVISIBLE':'')`));
   }
-  writeFileSync(join(out, `${name}.ax.txt`), `# Screen reader view\n${lines.join('\n')}\n\n# Tab order (first 60)\n${tabs.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n`);
+  // Anything cut off or pushed sideways: a box whose content is wider than it (the cut-off teacher panel, round 3).
+  // Screen-reader-only text and the time grids (which scroll sideways on purpose) are left out.
+  const cut = await js(`const out=[]; for (const e of deep(document,'*')) { const cs=getComputedStyle(e); if (!['hidden','clip','auto'].includes(cs.overflowX) || e.clientWidth===0 || e.classList.contains('sr') || e.closest('.kv-grid, .scroller, .kv-tabs, table')) continue; if (e.scrollWidth > e.clientWidth + 1) out.push((e.tagName.toLowerCase()+'.'+[...e.classList].join('.')+' "'+(e.textContent||'').replace(/\\s+/g,' ').trim().slice(0,50)+'" by '+(e.scrollWidth-e.clientWidth)+'px')); } return out.slice(0,30);`);
+  if (cut.length) console.log(`CUT OFF on ${name}: ${cut.join('; ')}`);
+  writeFileSync(join(out, `${name}.ax.txt`), `# Screen reader view\n${lines.join('\n')}\n\n# Tab order (first 60)\n${tabs.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\n# Cut off (content wider than its box, hidden)\n${cut.length ? cut.join('\n') : 'none'}\n`);
 }
 const STEPS = [
   ['01-today', `nav('Today')`],
