@@ -202,6 +202,28 @@ private class KvellControllerTest {
         Assert.isTrue(linkedAbsence, 'an absence says which request recorded it');
     }
 
+    // ACT-63
+    @IsTest
+    static void loadsTheRoomsMarkedFineInRangeWithWhoMarkedThem() {
+        User kvellAdmin = admin();
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            insert new List<Kvell_Override__c>{
+                new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(9, 0), End_Time__c = at(10, 15), Note__c = 'Field trip'),
+                new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY.addDays(7), Start_Time__c = at(9, 0), End_Time__c = at(10, 0))
+            };
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Assert.areEqual(1, result.get('overrides').size(), 'a mark on a date out of range is left out');
+        Kvell_Override__c mark = (Kvell_Override__c) result.get('overrides')[0];
+        Assert.areEqual(room.Id, mark.Room__c);
+        Assert.areEqual(at(10, 15), mark.End_Time__c);
+        Assert.areEqual('Field trip', mark.Note__c);
+        Assert.areEqual(kvellAdmin.Id, mark.CreatedById);
+        Assert.areEqual('Example', mark.CreatedBy.Name, 'who marked it travels with it');
+    }
+
     // SETUP-13
     @IsTest
     static void loadsEverySpecialDayFromTheFirstDateOnwardWithItsRooms() {

@@ -17,7 +17,8 @@ const LISTS = {
     absence: 'absences',
     cover: 'covers',
     request: 'requests',
-    message: 'messages'
+    message: 'messages',
+    override: 'overrides'
 };
 
 export function applyChange(data, change, newId, now) {
@@ -31,6 +32,8 @@ export function applyChange(data, change, newId, now) {
         const key = LISTS[kind];
         if (!key) throw new Error(`Not a kind the preview saves: ${kind}`);
         const added = kind === 'request' && now && !record.id ? { added: now } : {};
+        // Who marked a room fine is Salesforce's to record (its creator); in the preview it is you.
+        if (kind === 'override' && !record.id) Object.assign(added, { by: 'you', at: now ?? null });
         return { ...data, [key]: upsert(data[key] ?? [], { ...record, ...added }, newId) };
     }
     if (change.type === 'removeRecord') {

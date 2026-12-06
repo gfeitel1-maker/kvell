@@ -19,6 +19,15 @@ describe('preview saves', () => {
         expect(kept.absences[0].id).toBe('a-given');
     });
 
+    test('a room marked fine (D92) is held as Salesforce would hold it, with who marked it, and can be removed', () => {
+        const data = smallCenter();
+        const record = { roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:15', note: '' };
+        const marked = applyChange(data, { type: 'saveRecord', kind: 'override', record }, 'o1', '2026-12-07T14:00:00.000Z');
+        expect(marked.overrides).toEqual([{ id: 'o1', ...record, by: 'you', at: '2026-12-07T14:00:00.000Z' }]);
+        expect(applyChange(marked, { type: 'removeRecord', kind: 'override', id: 'o1' }, 'x').overrides).toEqual([]);
+        expect(applyChange(data, { type: 'saveRecord', kind: 'override', record }, 'o2').overrides[0].at).toBeNull();
+    });
+
     test('the center and its special days, words included; removing records', () => {
         const data = smallCenter();
         const settings = applyChange(data, { type: 'saveRecord', kind: 'center', record: { openTime: '08:00', words: { room: 'class' } } }, 'x');

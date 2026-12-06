@@ -140,7 +140,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
+        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -152,6 +152,20 @@ describe('Salesforce files', () => {
         expect(text(perms.find((x) => text(x, 'object') === 'Kvell_Cover__c'), 'allowDelete')).toBe('true');
     });
 
+    test('ACCESS-33 any admin may mark a room fine and remove a mark whoever made it: an override belongs to its room, and holds no child', () => {
+        const o = objects.find((x) => x.api === 'Kvell_Override__c');
+        const room = o.fields.find((f) => f.file === 'Room__c.field-meta.xml');
+        expect([text(room.doc, 'type'), text(room.doc, 'referenceTo')]).toEqual(['MasterDetail', 'Kvell_Room__c']);
+        expect(o.fields.map((f) => f.file).sort()).toEqual(['Date__c', 'End_Time__c', 'Note__c', 'Room__c', 'Start_Time__c'].map((f) => `${f}.field-meta.xml`));
+        expect(o.rules.map((r) => r.file).sort()).toEqual(['End_After_Start.validationRule-meta.xml', 'On_Five_Minutes.validationRule-meta.xml']);
+        const p = [...permissionSet.getElementsByTagName('objectPermissions')].find((x) => text(x, 'object') === 'Kvell_Override__c');
+        const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g));
+        expect(grants).toEqual(['true', 'true', 'true', 'true', 'false', 'false']);
+        expect(text(o.fields.find((f) => f.file === 'Note__c.field-meta.xml').doc, 'inlineHelpText')).toMatch(/Don't write children's names/);
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Override__c');
+    });
+
     test('ACCESS-6 no field for weekly hours, pay or HR records (D5)', () => {
         const banned = /salary|wage|pay|hours|weekly|ssn|birth|address|emergency|payroll|review/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
@@ -160,7 +174,7 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(23); // 14 in the loader (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        expect(queries.length).toBe(24); // 15 in the loader (overrides among them) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);

@@ -100,7 +100,7 @@ describe('assign cover panel', () => {
         const none = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
         none.options = null;
         document.body.appendChild(none);
-        expect(none.shadowRoot.querySelector('.body p.kv-muted').textContent).toBe('No active teachers.');
+        expect(none.shadowRoot.querySelector('.body p.kv-empty').textContent).toBe('No active teachers.');
     });
 });
 
@@ -206,11 +206,11 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         expect(el.shadowRoot.querySelector('[data-find], [data-summary]')).toBeNull();
         expect(el.shadowRoot.querySelector('h3')).toBeNull();
         expect(all(el, '.option[data-teacher-id]').length).toBe(0);
-        expect(el.shadowRoot.querySelector('p.kv-muted')).toBeNull();
+        expect(el.shadowRoot.querySelector('p.kv-empty')).toBeNull();
         el.covers = [];
         return flush()
             .then(() => {
-                expect(el.shadowRoot.querySelector('p.kv-muted').textContent).toBe('Nobody is subbing here now.');
+                expect(el.shadowRoot.querySelector('p.kv-empty').textContent).toBe('Nobody is subbing here now.');
                 el.covers = undefined;
                 el.options = undefined;
                 el.request = undefined;

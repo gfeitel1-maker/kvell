@@ -12,6 +12,50 @@
         </header>
         <div class="body" onscroll={measure}>
             <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>
+            <!-- A stretch the admin marked fine (D92): who, until when and why, with Remove the mark, asked first (ACT-61). -->
+            <div lwc:if={fine} class="fine" data-fine>
+                <p class="fine-words">
+                    <svg class="fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    <span>{fineText}</span>
+                </p>
+                <p lwc:if={fineNote} class="fine-note kv-label">{fineNote}</p>
+                <div class="fine-actions">
+                    <template lwc:if={askingFine}>
+                        <span class="kv-label">{askFineQuestion}</span>
+                        <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
+                    </template>
+                    <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={handleAskRemoveFine}>Remove the mark</button>
+                </div>
+            </div>
+            <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
+            <template lwc:elseif={canMarkFine}>
+                <form lwc:if={marking} class="fine" data-fine-form onsubmit={handleSaveFine} novalidate>
+                    <p class="fine-title">{markTitle}</p>
+                    <p class="fine-hint kv-label">This day only. After the time it is marked fine until, Kvell judges the room again.</p>
+                    <div class="pair">
+                        <label class="kv-field">
+                            <span>From</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="start" value={fineDraft.start} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={handleFineInput} />
+                        </label>
+                        <label class="kv-field">
+                            <span>Until</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="end" value={fineDraft.end} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={handleFineInput} />
+                        </label>
+                    </div>
+                    <span lwc:if={fineErrorShown} id="fine-error" class="kv-error" data-fine-error role="alert">{fineError}</span>
+                    <label class="kv-field">
+                        <span>Note (optional)</span>
+                        <input class="kv-input" type="text" maxlength="255" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
+                        <span id="fine-note-hint" class="kv-label" data-fine-note-hint>Why it's fine, such as a field trip. Don't write children's names.</span>
+                    </label>
+                    <div class="fine-actions">
+                        <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
+                        <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={handleCancelFine}>Cancel</button>
+                    </div>
+                </form>
+                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={handleMarkFine}>It's fine: fewer children</button>
+            </template>
             <template lwc:if={hasCovers}>
                 <h3 lwc:if={isAssign} class="section-head kv-label">{coversHeading}</h3>
                 <ul class="options">
@@ -29,13 +73,13 @@
                                     <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
                                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
                                 </template>
-                                <button lwc:else class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
+                                <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
                             </div>
                         </li>
                     </template>
                 </ul>
             </template>
-            <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
+            <p lwc:if={isEmpty} class="kv-empty">{emptyText}</p>
             <template lwc:if={isAssign}>
                 <template lwc:if={hasOptions}>
                     <h3 lwc:if={hasCovers} class="section-head kv-label">{chooseHeading}</h3>
