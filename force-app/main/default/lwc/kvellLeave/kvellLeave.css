@@ -1,7 +1,8 @@
 @import 'c/kvellStyles';
 
 /* Beside the app's list of screens: a switch between the two sections, then a list on the left
-   and its details or form on the right (D68, D72). */
+   and its details or form on the right (D68, D72). The switch and filter toggles are the shared
+   small button, chosen with kv-selected (D73). */
 .screen {
     display: grid;
     gap: var(--kv-space-4);
@@ -16,41 +17,8 @@
     gap: var(--kv-space-2);
 }
 
-.switch,
-.chip {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: 6px var(--kv-space-3);
-    background: var(--kv-white);
-    border: 1px solid var(--kv-line);
-    border-radius: 999px;
-    font: inherit;
-    font-size: var(--kv-text-sm);
-    font-weight: 500;
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
-}
-
-.switch {
-    font-size: var(--kv-text-md);
-    padding: var(--kv-space-2) var(--kv-space-4);
-}
-
-.switch:hover,
-.chip:hover {
-    background-color: var(--kv-grey);
-}
-
-/* Chosen: shaded with a full outline (D73), and a heavier word so it isn't colour alone. */
-.switch.kv-selected,
-.chip.kv-selected {
-    background-color: var(--kv-blue-tint);
-    font-weight: 700;
-}
-
 .count {
+    margin-left: var(--kv-space-2);
     padding: 0 var(--kv-space-2);
     border: 1px solid var(--kv-line);
     border-radius: 999px;
