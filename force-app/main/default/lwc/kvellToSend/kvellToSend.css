@@ -137,3 +137,8 @@
     min-height: 14rem;
     line-height: var(--kv-leading);
 }
+
+/* U2: the list's own tag leads the note, at its own width. */
+.since-tag {
+    justify-self: start;
+}

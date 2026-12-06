@@ -89,7 +89,9 @@
                             </fieldset>
 
                             <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">
-                                <p class="kv-warning note">{panel.changedNote}</p>
+                                <!-- U2: led by the list's own tag; the sentence is ordinary text, so the teacher's name stays the loudest line. -->
+                                <span class="kv-tag kv-tag_problem since-tag">{panel.changedTag}</span>
+                                <p class="note">{panel.changedNote}</p>
                                 <div class="kvell-text">
                                     <span class="kv-label">Kvell's new text</span>
                                     <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>
@@ -114,16 +116,17 @@
                             <div class="footer" data-panel="footer">
                                 <div class="kv-actions">
                                     <template lwc:if={panel.isEmail}>
-                                        <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} onclick={sendOne}>{panel.sendLabel}</button>
-                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendDisabled} onclick={sendAndNext}>{panel.nextLabel}</button>
+                                        <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>
+                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
                                     </template>
                                     <template lwc:else>
                                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
-                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} onclick={markSent}>Mark as sent</button>
-                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.busy} onclick={sendAndNext}>{panel.nextLabel}</button>
+                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={markSent}>Mark as sent</button>
+                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.busy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
                                     </template>
                                     <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
                                 </div>
+                                <p lwc:if={panel.chooseFirst} id="choose-text-hint" class="kv-label" data-note="choose-first">{chooseFirstText}</p>
                                 <p lwc:if={panel.problem} class="kv-label" data-note="problem">{panel.problem}</p>
                                 <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
                                 <div lwc:if={panel.askingDiscard} class="kv-ask confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>

@@ -125,9 +125,9 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         const data = { ...standard(), words: { message: 'note', messages: 'notes', teacher: 'educator' } };
         render(data);
         await flush();
-        expect(text($('[data-action="send-all"]'))).toBe('Email 2 notes');
+        expect(text($('[data-action="send-all"]'))).toBe('Email 1 note');
         expect(text($('[data-panel="none"]'))).toBe('Choose a note to read or change it.');
-        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it. 2 to copy yourself.');
+        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it. 2 to copy yourself. 1 to choose a text for first.');
     });
 });
 
@@ -381,7 +381,8 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
 
 describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks first', () => {
     test('it counts what can go, asks, keeps them on Not yet or Escape, then sends those', async () => {
-        const el = render();
+        const fresh = standard();
+        const el = render({ ...fresh, messages: fresh.messages.map((m) => (m.id === 'm4' ? { ...m, changedSinceEdit: false } : m)) });
         const sent = saves(el);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
@@ -422,6 +423,64 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         const all = render(centerWith([msg('m1', 't-ana')]));
         await flush();
         expect(text(all.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it.');
+    });
+});
+
+describe('MSG-32 a message changed since it was edited waits for the admin to choose its text (U2)', () => {
+    test('Send and Send and open next are unavailable, described by the hint, and send nothing until a text is chosen', async () => {
+        const data = standard();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'm4');
+        // The note is led by the list's own tag, and its sentence is ordinary text, not the warning look.
+        expect(text($('[data-note="changed-since-edit"] .kv-tag_problem'))).toBe('Changed since you edited it');
+        expect($('[data-note="changed-since-edit"] .note').className).toBe('note');
+        expect(text($('[data-note="changed-since-edit"] .note'))).toBe('Here is what Kvell would say now. The edited text is below.');
+        const hint = $('[data-note="choose-first"]');
+        expect(text(hint)).toBe("Choose Use Kvell's text or Keep mine first.");
+        for (const action of ['send', 'send-next']) {
+            const button = $(`[data-action="${action}"]`);
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.getAttribute('aria-describedby')).toBe(hint.id);
+            await click(el, `[data-action="${action}"]`);
+        }
+        expect(sent()).toEqual([]);
+        expect(text($('.status'))).toBe("Choose Use Kvell's text or Keep mine first.");
+        // Once a text is chosen (the reload brings it back without the mark), Send works again.
+        el.data = { ...data, messages: data.messages.map((m) => (m.id === 'm4' ? { ...m, changedSinceEdit: false } : m)) };
+        await flush();
+        expect($('[data-action="send"]').getAttribute('aria-disabled')).toBeNull();
+        expect($('[data-action="send"]').getAttribute('aria-describedby')).toBeNull();
+        expect($('[data-note="choose-first"]')).toBeNull();
+        await click(el, '[data-action="send"]');
+        expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m4'], token: expect.any(String) }]);
+    });
+
+    test('Mark as sent waits too; Retry on the line opens it instead; "Email 2 messages" leaves it out and says so', async () => {
+        const el = render(centerWith([
+            msg('m1', 't-ana'),
+            msg('m3', 't-cara', { channel: 'copy', changedSinceEdit: true, edited: true, kvellText: 'Kvell words' }),
+            msg('m4', 't-dov', { changedSinceEdit: true, edited: true, kvellText: 'Kvell words' }),
+            msg('m6', 't-dov', { status: 'failed', changedSinceEdit: true, edited: true, date: TUESDAY, sentAt: '2026-12-06T22:00:00.000Z' })
+        ]));
+        const sent = saves(el);
+        await flush();
+        expect(text($('[data-action="send-all"]'))).toBe('Email 1 message');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
+        await choose(el, 'm3');
+        expect($('[data-action="mark-sent"]').getAttribute('aria-disabled')).toBe('true');
+        await click(el, '[data-action="mark-sent"]');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-section="history"]');
+        await click(el, '.retry');
+        expect(sent()).toEqual([]);
+        expect(text($('.kv-panel-title'))).toBe('Dov Test');
+        expect(text($('.status'))).toBe("Choose Use Kvell's text or Keep mine first.");
+        // Every one able to go by email waits for its text: nothing is ready, and it says why, not "none can go".
+        const none = render(centerWith([msg('m4', 't-dov', { changedSinceEdit: true }), msg('m3', 't-cara', { channel: 'copy' })]));
+        await flush();
+        expect(none.shadowRoot.querySelector('[data-action="send-all"]').disabled).toBe(true);
+        expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
     });
 });
 

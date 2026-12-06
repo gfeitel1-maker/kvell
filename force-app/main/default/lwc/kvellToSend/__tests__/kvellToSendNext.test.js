@@ -118,7 +118,7 @@ describe('MSG-31 the changed-since tag names who edited when two admins work', (
         const mine = render(centerWith([edited({ editedBy: 'u-me', editedByName: 'Robin' })], { me: 'u-me' }));
         expect(text($(mine, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since you edited it');
         await click(mine, '.kv-row[data-id="m4"]');
-        expect(text($(mine, '[data-note="changed-since-edit"] .note'))).toBe('The day changed since you edited it. Here is what Kvell would say now; the edited text is below.');
+        expect(text($(mine, '[data-note="changed-since-edit"] .kv-tag_problem'))).toBe('Changed since you edited it');
         const theirs = render(centerWith([edited({ editedBy: 'u-dana', editedByName: 'Dana' })], { me: 'u-me' }));
         expect(text($(theirs, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since Dana edited it');
         const nameless = render(centerWith([edited({ editedBy: 'u-x' })], { me: 'u-me' }));
