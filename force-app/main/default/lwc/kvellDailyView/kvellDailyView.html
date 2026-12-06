@@ -1,27 +1,17 @@
 <template>
-    <div class="view" lwc:if={hasPlan}>
+    <div class="view kv-enter" lwc:if={hasPlan}>
         <template lwc:if={isClosed}>
             <p class="closed kv-card">{closedText}</p>
         </template>
         <template lwc:else>
             <p lwc:if={hasNoRooms} class="closed kv-card">{noRoomsText}</p>
-            <div lwc:else class="scroller">
+            <div lwc:else class="scroller kv-card">
                 <div class="head" style={layout.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={layout.columns} for:item="column">
                         <div key={column.id} class="room-head" data-room-id={column.id}>
-                            <span class="room-title">
-                                <span class="room-name">{column.name}</span>
-                                <span class="room-needs kv-muted">{column.needs}</span>
-                            </span>
-                            <div class="lane-names" style={column.laneStyle}>
-                                <template for:each={column.laneNames} for:item="lane">
-                                    <span key={lane.key} class="lane-name" data-teacher-id={lane.key}>
-                                        <span class="lane-person">{lane.name}</span>
-                                        <span class="lane-role kv-muted">{lane.role}</span>
-                                    </span>
-                                </template>
-                            </div>
+                            <span class="room-name">{column.name}</span>
+                            <span class="room-needs kv-label">{column.needs}</span>
                         </div>
                     </template>
                 </div>
@@ -33,39 +23,27 @@
                     </div>
                     <div class="gutter">
                         <template for:each={layout.hourLabels} for:item="hour">
-                            <span key={hour.key} class="hour kv-muted" style={hour.style}>{hour.label}</span>
+                            <span key={hour.key} class="hour kv-label" style={hour.style}>{hour.label}</span>
                         </template>
                     </div>
                     <template for:each={layout.columns} for:item="column">
                         <div key={column.id} class="column" data-room-id={column.id}>
-                            <template for:each={column.items} for:item="item">
-                                <span
-                                    key={item.key}
-                                    class={item.className}
-                                    style={item.style}
-                                    role="note"
-                                    aria-label={item.ariaLabel}
-                                    title={item.title}
-                                    data-teacher-id={item.teacherId}
-                                >{item.label}</span>
-                            </template>
-                            <template for:each={column.bands} for:item="band">
-                                <template lwc:if={band.actionable}>
-                                    <span key={band.key} class={band.className} style={band.style} aria-hidden="true"></span>
+                            <template for:each={column.segments} for:item="seg">
+                                <template lwc:if={seg.actionable}>
                                     <button
-                                        key={band.key}
-                                        class={band.handleClassName}
-                                        style={band.handleStyle}
-                                        aria-label={band.ariaLabel}
-                                        title={band.title}
+                                        key={seg.key}
+                                        class={seg.className}
+                                        style={seg.style}
+                                        aria-label={seg.ariaLabel}
+                                        title={seg.title}
                                         data-room-id={column.id}
-                                        data-start={band.start}
-                                        data-end={band.end}
-                                        onclick={handleBand}
-                                    ></button>
+                                        data-start={seg.start}
+                                        data-end={seg.end}
+                                        onclick={handleStretch}
+                                    >{seg.label}</button>
                                 </template>
                                 <template lwc:else>
-                                    <span key={band.key} class={band.className} style={band.style} role="note" aria-label={band.ariaLabel} title={band.title}></span>
+                                    <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>{seg.label}</span>
                                 </template>
                             </template>
                         </div>

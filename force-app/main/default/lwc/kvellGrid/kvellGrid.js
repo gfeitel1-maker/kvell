@@ -1,26 +1,23 @@
 import { toMinutes } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { word } from 'c/kvellWords';
 
 /**
- * Laying out one room's day as a column, like a spreadsheet, showing only what a decision needs
- * (D61): who is in the room, and when it is short. Each of the room's own teachers keeps their own
- * lane all day: white while in the room, grey shading while away (break, planning time, absent,
- * elsewhere; D63), with the why on hover and for screen readers, never an absence reason (D25).
- * Teachers covering in show while they are here, tinted blue. Problems are bands of blue shade with
- * a pattern across the room (D62): under, no lead, or a need that can't be worked out, in words only
- * on the band's edge handle and for screen readers. The band lets the pointer through to the teachers
- * under it; its handle opens Assign cover for under and no lead.
+ * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
+ * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
+ * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
+ * when closed. Each stretch shows its count ("2 of 2") where it fits (D70), with the rest on hover
+ * and for screen readers; an under or no-lead stretch opens Assign cover.
  *
- * Plain functions over the rules' plan, no Salesforce code. The daily view draws one column per
- * room; the room and teacher views reuse them. Also the shared way time is shown and read aloud.
+ * Plain functions over the rules' plan, no Salesforce code. Also shared with the home: problem
+ * stretches and their words, the day's counts, and how time is shown and read aloud.
  */
 
 export const PX_PER_MINUTE = 1.5;
 export const NO_NAME = '(no name)';
-export const LANE_MIN_PX = 96; // a lane wide enough for a two-line name
+export const COLUMN_PX = 104; // a room's column: wide enough for its name on two lines
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
-const SHORT_ITEM_PX = 24; // shorter than this, an item's name is left to hover and screen readers
+const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its count to hover
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -74,21 +71,84 @@ export function needsAttention(planned) {
 }
 
 /**
- * One room's column for the day.
- * plan: from planDay; planned: that room's entry in plan.rooms; room: its record; roomsById and
- * teachersById: Maps of records; range: from timeRange(plan).
- * Returns { lanes, needs, laneNames, items, bands }, ready for a template.
+ * One room's column for the day: what it needs, and its coverage as stretches of the same staffing.
+ * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan).
+ * Returns { needs, segments }, ready for a template.
  */
-export function roomColumn({ plan, planned, room, roomsById, teachersById, range, words }) {
-    const roomName = nameOf(room);
-    const members = membersOf(plan, planned.roomId, teachersById);
-    return {
-        lanes: Math.max(1, members.length),
-        needs: needsOf(planned, words),
-        laneNames: members.map((m) => ({ key: m.teacherId, name: nameOf(teachersById.get(m.teacherId)), role: roleOf(teachersById.get(m.teacherId), words) })),
-        items: itemsOf(members, planned, roomsById, teachersById, range, words),
-        bands: bandsOf(planned, roomName, range, words)
+export function coverageColumn({ planned, roomName, range, words }) {
+    const w = (k) => word(k, words);
+    const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
+    const segments = [];
+    const add = (from, to, kinds, said, actionable, count = '') => {
+        const start = toClock(from);
+        const end = toClock(to);
+        const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
+        segments.push({
+            key: `seg-${start}`,
+            start,
+            end,
+            actionable,
+            label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? count : '',
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable ? ' kv-target kv-focus' : ''}`,
+            style: at(from, to),
+            title,
+            ariaLabel: actionable ? `${title} Assign ${w('cover')}.` : title
+        });
     };
+    if (!planned.hours) {
+        add(range.start, range.end, ['closed'], 'closed today', false);
+        return { needs: needsOf(planned, words), segments };
+    }
+    const open = Math.max(toMinutes(planned.hours.open), range.start);
+    const close = Math.min(toMinutes(planned.hours.close), range.end);
+    if (open > range.start) add(range.start, open, ['closed'], 'not open yet', false);
+
+    // Each five minutes: need, teachers present, and whether a lead is there.
+    const slots = Math.max(0, (close - open) / STEP);
+    const need = Array(slots).fill(0);
+    const have = Array(slots).fill(0);
+    const noLead = Array(slots).fill(false);
+    const mark = (list, fn) => {
+        for (const s of list) {
+            const from = Math.max(0, (toMinutes(s.start) - open) / STEP);
+            const to = Math.min(slots, (toMinutes(s.end) - open) / STEP);
+            for (let i = from; i < to; i++) fn(i, s);
+        }
+    };
+    mark(planned.staffing, (i, s) => {
+        need[i] = s.need;
+        have[i] = s.have;
+    });
+    mark(planned.noLead, (i) => (noLead[i] = true));
+    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}`;
+    for (let i = 0; i < slots; ) {
+        let j = i;
+        while (j < slots && key(j) === key(i)) j++;
+        const n = need[i];
+        const h = have[i];
+        const kinds = [];
+        const parts = [];
+        if (n === null) {
+            kinds.push('unknown');
+            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+        } else {
+            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} of ${n} ${w(n === 1 ? 'teacher' : 'teachers')}`);
+            if (h < n) {
+                kinds.push('under');
+                parts.push(`${n - h} ${w('under')}`);
+            }
+            if (noLead[i]) {
+                kinds.push('nolead');
+                parts.push(`no ${w('lead')}`);
+            }
+            if (!kinds.length) kinds.push(n === 0 && h === 0 ? 'empty' : 'ok');
+        }
+        const count = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
+        add(open + i * STEP, open + j * STEP, kinds, parts.join(', '), kinds.includes('under') || kinds.includes('nolead'), count);
+        i = j;
+    }
+    if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
+    return { needs: needsOf(planned, words), segments };
 }
 
 /** What the room needs, as a decision needs it: "Needs 2", "Needs 1 to 2", "Needs ?", or closed. */
@@ -102,87 +162,15 @@ function needsOf(planned, words) {
     return min === max ? `Needs ${max}` : `Needs ${min} to ${max}`;
 }
 
-// ---------- the lanes ----------
-
-/** The room's own teachers (home room here), lead first, then by name; then anyone else placed here. */
-function membersOf(plan, roomId, teachersById) {
-    const here = (s) => (s.place === 'room' && s.roomId === roomId) || (s.place === 'conflict' && s.roomIds?.includes(roomId));
-    const members = plan.teachers
-        .filter((t) => t.homeRoomId === roomId || t.segments.some(here))
-        .map((t) => ({ ...t, home: t.homeRoomId === roomId, first: Math.min(...t.segments.filter(here).map((s) => toMinutes(s.start))), here }));
-    const name = (m) => nameOf(teachersById.get(m.teacherId));
-    const lead = (m) => (teachersById.get(m.teacherId)?.role === 'lead' ? 0 : 1);
-    return members.sort((a, b) =>
-        Number(b.home) - Number(a.home) || (a.home ? lead(a) - lead(b) : a.first - b.first) || name(a).localeCompare(name(b)) || a.teacherId.localeCompare(b.teacherId)
-    );
-}
-
-function itemsOf(members, planned, roomsById, teachersById, range, words) {
-    const items = [];
-    // Within the room's open hours, a room teacher's time with no stretch at all is "not scheduled".
-    const open = planned.hours ? Math.max(toMinutes(planned.hours.open), range.start) : range.end;
-    const close = planned.hours ? Math.min(toMinutes(planned.hours.close), range.end) : range.end;
-    members.forEach((m, lane) => {
-        const teacher = teachersById.get(m.teacherId);
-        const name = nameOf(teacher);
-        const add = (key, from, to, what) => {
-            const height = (to - from) * PX_PER_MINUTE;
-            const ariaLabel = `${name}: ${what.spoken}, ${spoken(toClock(from), toClock(to))}`;
-            const named = ['here', 'cover', 'conflict'].includes(what.kind) && height >= SHORT_ITEM_PX;
-            items.push({
-                key,
-                teacherId: m.teacherId,
-                label: named ? name : '',
-                ariaLabel,
-                title: ariaLabel,
-                className: `item item_${what.kind}`,
-                style: `top:${(from - range.start) * PX_PER_MINUTE}px;height:${height}px;left:${(lane * 100) / members.length}%;width:${100 / members.length}%`
-            });
-        };
-        const off = { kind: 'away', spoken: 'not scheduled' };
-        let covered = open;
-        for (const s of m.segments) {
-            const isHere = m.here(s);
-            if (!isHere && !m.home) continue;
-            const from = Math.max(toMinutes(s.start), range.start);
-            const to = Math.min(toMinutes(s.end), range.end);
-            if (to <= from) continue;
-            if (m.home && Math.min(from, close) > covered) add(`${m.teacherId}-off-${covered}`, covered, Math.min(from, close), off);
-            covered = Math.max(covered, to);
-            add(`${m.teacherId}-${s.start}-${s.place}`, from, to, describe(s, isHere, roomsById, teacher, words));
-        }
-        if (m.home && covered < close) add(`${m.teacherId}-off-${covered}`, covered, close, off);
-    });
-    return items;
-}
-
-/** What one stretch of a teacher's day is, in the center's words, for hover and screen readers. */
-function describe(s, isHere, roomsById, teacher, words) {
-    const role = roleOf(teacher, words);
-    const roomName = (id) => nameOf(roomsById.get(id));
-    if (s.place === 'conflict') {
-        return { kind: isHere ? 'conflict' : 'away', spoken: `double-booked in ${s.roomIds.map(roomName).join(' and ')}, counted in neither` };
-    }
-    if (isHere) {
-        if (s.coverId) return { kind: 'cover', spoken: `${word('covering', words)} here` };
-        return { kind: 'here', spoken: role ? `${role.toLowerCase()}, here` : 'here' };
-    }
-    if (s.place === 'break') return { kind: 'away', spoken: `on ${word('break', words)}` };
-    if (s.place === 'planning') return { kind: 'away', spoken: word('planning', words) };
-    if (s.place === 'absent') return { kind: 'away', spoken: word('absent', words) };
-    if (s.place === 'onShift') return { kind: 'away', spoken: `on shift, not in a ${word('room', words)}` };
-    return { kind: 'away', spoken: `${s.coverId ? word('covering', words) : 'in'} ${roomName(s.roomId)}` };
-}
-
 // ---------- problem bands ----------
 
 /**
- * One band per unbroken stretch of the same kinds of problem, drawn at its own times. Its words
- * ("1 under", "up to 2 under" when the number changes within it, "No lead", "Need unknown") are
- * for hover and screen readers. A band with under or no lead opens Assign cover for that stretch.
+ * A room's problems as unbroken stretches of the same kinds of problem, within `range` (minutes):
+ * [{ start, end, short, uniform, noLead, unknown }], where short is the most under in the stretch
+ * and uniform says whether it stays that number throughout. Shared by the grid's bands and the
+ * home's tracks, so both split and word problems the same way.
  */
-function bandsOf(planned, roomName, range, words) {
-    const w = (k) => word(k, words);
+export function problemStretches(planned, range) {
     const slots = Math.max(0, (range.end - range.start) / STEP);
     const short = Array(slots).fill(0);
     const noLead = Array(slots).fill(false);
@@ -198,8 +186,7 @@ function bandsOf(planned, roomName, range, words) {
     mark(planned.noLead, (i) => (noLead[i] = true));
     mark(planned.required.filter((r) => r.need === null), (i) => (unknown[i] = true));
     const kinds = (k) => `${short[k] > 0}|${noLead[k]}|${unknown[k]}`;
-
-    const bands = [];
+    const stretches = [];
     for (let i = 0; i < slots; ) {
         if (!short[i] && !noLead[i] && !unknown[i]) {
             i++;
@@ -208,46 +195,31 @@ function bandsOf(planned, roomName, range, words) {
         let j = i;
         while (j < slots && kinds(j) === kinds(i)) j++;
         const values = short.slice(i, j);
-        const parts = [];
-        if (unknown[i]) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
-        if (short[i]) {
-            const max = Math.max(...values);
-            parts.push(values.every((v) => v === max) ? `${max} ${w('under')}` : `up to ${max} ${w('under')}`);
-        }
-        if (noLead[i]) parts.push(`No ${w('lead')}`);
-        const start = toClock(range.start + i * STEP);
-        const end = toClock(range.start + j * STEP);
-        const actionable = short[i] > 0 || noLead[i];
-        const kind = [short[i] ? 'band_under' : '', noLead[i] ? 'band_nolead' : '', !actionable ? 'band_unknown' : ''].filter(Boolean).join(' ');
-        const words_ = `${roomName}: ${parts.join(', ')}, ${spoken(start, end)}.`;
-        bands.push({
-            key: `band-${start}`,
-            start,
-            end,
-            actionable,
-            ariaLabel: actionable ? `${words_} Assign ${w('cover')}.` : words_,
-            title: words_,
-            className: `band ${kind}`,
-            handleClassName: `band-handle kv-focus ${kind}`,
-            style: `top:${i * STEP * PX_PER_MINUTE}px;height:${(j - i) * STEP * PX_PER_MINUTE}px`,
-            // The handle at the band's edge is what's chosen, at least 24px tall to be easy to hit.
-            handleStyle: `top:${i * STEP * PX_PER_MINUTE}px;height:${Math.max((j - i) * STEP * PX_PER_MINUTE, 24)}px`
+        const max = Math.max(...values);
+        stretches.push({
+            start: toClock(range.start + i * STEP),
+            end: toClock(range.start + j * STEP),
+            short: max,
+            uniform: values.every((v) => v === max),
+            noLead: noLead[i],
+            unknown: unknown[i]
         });
         i = j;
     }
-    return bands;
+    return stretches;
+}
+
+/** A problem stretch in words: "1 under", "up to 2 under", "no lead", "Need unknown: …". */
+export function problemWords(stretch, planned, words) {
+    const w = (k) => word(k, words);
+    const parts = [];
+    if (stretch.unknown) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+    if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
+    if (stretch.noLead) parts.push(`no ${w('lead')}`);
+    return parts.join(', ');
 }
 
 // ---------- names and time ----------
-
-function nameOf(record) {
-    return record?.name?.trim() || NO_NAME;
-}
-
-function roleOf(teacher, words) {
-    const role = teacher?.role;
-    return ['lead', 'assistant', 'float'].includes(role) ? Word(role, words) : '';
-}
 
 function toClock(minutes) {
     return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;

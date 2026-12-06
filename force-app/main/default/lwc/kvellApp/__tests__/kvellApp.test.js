@@ -151,4 +151,17 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect([view(el).plan.date, view(el).focusRoom, el.shadowRoot.querySelector('c-kvell-cover-panel')]).toEqual([TUESDAY, null, null]);
     });
+
+    test('SHOW-16 coming back to the home returns to today and asks for its records', async () => {
+        const el = await renderDay();
+        const needed = jest.fn();
+        el.addEventListener('needdata', needed);
+        nav(el, 'next').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-view="home"]').click();
+        await flush();
+        expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
+        expect(needed.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY });
+        expect(el.shadowRoot.querySelector('c-kvell-home').today).toBe(MONDAY);
+    });
 });

@@ -1,31 +1,41 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, needsAttention, daySummary, spoken } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const NOT_BUILT = 'Not built yet';
+
+// Plans already worked out, per data set and date: switching to the home again, or a new day in
+// the calendar, doesn't plan a day twice. A new data set (after a load or a save) starts afresh.
+const plansByData = new WeakMap();
 
 /**
- * The round-up home (D64), like Shoresh's Roots: the screen Kvell opens on. A calm table of cards,
- * each a glimpse of the center's own data in the grid's own marks (D61, D62): striped blue for
- * under, light blue for no lead, grey for time away or closed. Words only name things; the counts
- * and times are on hover and for screen readers. Choosing a room or a day opens that day.
+ * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
+ * jewel. Three columns, like an inbox:
+ * - left, the screens: Today, Grid, Calendar, Classes, Teachers, Leave requests, Setup;
+ * - middle, what needs attention today, grouped (coverage, leave requests, setup), with quiet
+ *   updates (who's out, who's covering);
+ * - right, the chosen item's actions, and today's plan.
+ * The chosen item is shaded with a full outline (D73). Calendar shows this week and this month
+ * (D58). No time grid here (D71): times live on the grid.
  *
- * Inputs: `data` (the rules input with its `range`, as kvellApp gets it), `today`, `words`.
- * Event: `openday` { date, roomId?, start?, end? }; with a start and end, the admin chose a problem
- * stretch, so the day opens with Assign cover for it.
+ * Inputs: `data` (the rules input with its `range`, as kvellApp gets it), `today`.
+ * Event: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
+ * Assign cover for that stretch.
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
-    input = { data: undefined, today: undefined };
+    input = { data: undefined, today: undefined, section: 'today', chosen: null };
+    copied = '';
 
     @api
     get data() {
         return this.input.data;
     }
     set data(value) {
-        this.change('data', value);
+        this.change({ data: value });
     }
 
     @api
@@ -33,11 +43,11 @@ export default class KvellHome extends LightningElement {
         return this.input.today;
     }
     set today(value) {
-        this.change('today', value);
+        this.change({ today: value });
     }
 
-    change(key, value) {
-        this.input = { ...this.input, [key]: value };
+    change(changes) {
+        this.input = { ...this.input, ...changes };
         this.view = roundUp(this.input);
     }
 
@@ -45,206 +55,311 @@ export default class KvellHome extends LightningElement {
         return Boolean(this.input.data && this.input.today);
     }
 
+    get isToday() {
+        return this.input.section === 'today';
+    }
+
+    get isCalendar() {
+        return this.input.section === 'calendar';
+    }
+
+    showSection(event) {
+        const { section } = event.currentTarget.dataset;
+        if (section === 'grid') {
+            this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.input.today } }));
+            return;
+        }
+        this.change({ section });
+    }
+
+    choose(event) {
+        this.copied = '';
+        this.change({ chosen: event.currentTarget.dataset.id });
+    }
+
+    /** An action on the chosen item, or a day in the calendar: open the day (with Assign cover for a stretch). */
     openDay(event) {
         const { date, roomId, start, end } = event.currentTarget.dataset;
-        const detail = { date };
+        const detail = { date: date || this.input.today };
         if (roomId) detail.roomId = roomId;
         if (start) Object.assign(detail, { start, end });
         this.dispatchEvent(new CustomEvent('openday', { detail }));
     }
+
+    /** Copy the day's summary (D43): covers and rooms under, no absence reasons. */
+    async copySummary() {
+        try {
+            await navigator.clipboard.writeText(this.view.summaryText);
+            this.copied = 'Copied.';
+        } catch {
+            this.copied = "Couldn't copy here. Select the text and copy it instead.";
+        }
+    }
 }
 
 function emptyView() {
-    return { closedToday: false, closedText: '', titles: {}, look: [], scale: [], allClear: false, out: [], covers: [], week: [], month: { label: '', weekdays: [], days: [] }, rooms: [], teachers: [] };
-}
-
-/** Everything the cards draw, worked out once whenever the data or today changes. */
-function roundUp({ data, today }) {
-    if (!data || !today) return emptyView();
-    const words = data.words;
-    const w = (k) => word(k, words);
-    const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
-    const plans = new Map();
-    const planOf = (date) => {
-        if (!held(date)) return null;
-        if (!plans.has(date)) plans.set(date, planDay(data, date));
-        return plans.get(date);
-    };
-    const plan = planOf(today);
-    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
-    const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
-    const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
-    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
-    const day = plan?.hours ? { open: toMinutes(plan.hours.open), close: toMinutes(plan.hours.close) } : { open: 420, close: 1080 };
-    const bar = (start, end, className, label) => {
-        const from = Math.max(toMinutes(start), day.open);
-        const to = Math.min(toMinutes(end), day.close);
-        const span = day.close - day.open;
-        return { key: `${className}-${start}`, className, label, start, end, style: `left:${((from - day.open) * 100) / span}%;width:${((to - from) * 100) / span}%` };
-    };
-    const ordered = (plan?.rooms ?? [])
-        .map((r) => ({ planned: r, room: roomsById.get(r.roomId) }))
-        .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(roomName(a.planned.roomId), roomName(b.planned.roomId)));
-
-    // Needs a look: each room with a problem today, its day as a track with the grid's marks. Each
-    // under or no-lead mark is the decision itself: choosing it opens Assign cover for that stretch.
-    // Rooms under come first, then those whose need can't be worked out, then no lead only.
-    const weight = (p) => (p.under.length ? 0 : p.required.some((q) => q.need === null) ? 1 : 2);
-    const look = ordered.filter(({ planned }) => needsAttention(planned)).sort((a, b) => weight(a.planned) - weight(b.planned)).map(({ planned }) => {
-        const name = roomName(planned.roomId);
-        const unknown = planned.required.filter((q) => q.need === null).map((q) => bar(q.start, q.end, 'mark mark_unknown', `${name}: need unknown, ${spoken(q.start, q.end)}`));
-        const action = (s, className, what) => ({
-            ...bar(s.start, s.end, `mark ${className} kv-focus`, `${name}: ${what}, ${spoken(s.start, s.end)}. Assign ${w('cover')}.`),
-            actionable: true
-        });
-        const bands = [
-            ...unknown,
-            ...planned.noLead.map((s) => action(s, 'mark_nolead', `no ${w('lead')}`)),
-            ...planned.under.map((s) => action(s, 'mark_under', `${s.short} ${w('under')}`))
-        ];
-        return { key: planned.roomId, roomId: planned.roomId, name, bands, label: `${name}: open the day` };
-    });
-
-    // Out and covering today: names with their stretch of the day.
-    const out = [];
-    const covers = [];
-    for (const t of plan?.teachers ?? []) {
-        const absent = t.segments.filter((s) => s.place === 'absent');
-        if (t.scheduled && absent.length) {
-            out.push({ key: t.teacherId, name: teacherName(t.teacherId), bars: absent.map((s) => bar(s.start, s.end, 'mark mark_away', '')),
-                label: `${teacherName(t.teacherId)}: ${w('absent')}, ${absent.map((s) => spoken(toClock(Math.max(toMinutes(s.start), day.open)), toClock(Math.min(toMinutes(s.end), day.close)))).join(', ')}` });
-        }
-        const covering = t.segments.filter((s) => s.coverId);
-        if (covering.length) {
-            const where = [...new Set(covering.map((s) => roomName(s.roomId)))].join(', ');
-            covers.push({ key: t.teacherId, name: teacherName(t.teacherId), where, bars: covering.map((s) => bar(s.start, s.end, 'mark mark_cover', '')),
-                label: `${teacherName(t.teacherId)} ${w('covering')} ${where}, ${covering.map((s) => spoken(s.start, s.end)).join(', ')}` });
-        }
-    }
-    out.sort((a, b) => byName(a.name, b.name));
-    covers.sort((a, b) => byName(a.name, b.name));
-
-    // The week, Monday to Sunday around today: each day a strip of its rooms.
-    const monday = addDays(today, 1 - weekdayOf(today));
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), today, roomsById, words));
-
-    // The month around today, as a calendar from the Monday on or before its first day.
-    const first = `${today.slice(0, 8)}01`;
-    const start = addDays(first, 1 - weekdayOf(first));
-    const monthDays = [];
-    for (let date = start; date.slice(0, 7) <= today.slice(0, 7) || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        monthDays.push(monthCell(date, date.slice(0, 7) === today.slice(0, 7) ? planOf(date) : undefined, today, words));
-    }
-
-    const rooms = ordered.map(({ planned }) => {
-        const status = statusOf(planned, words);
-        const name = roomName(planned.roomId);
-        return { key: planned.roomId, roomId: planned.roomId, name, className: status.className, label: `${name}: ${status.label}. Open the day.` };
-    });
-    const teachers = (plan?.teachers ?? [])
-        .filter((t) => t.scheduled)
-        .map((t) => {
-            const isOut = t.segments.some((s) => s.place === 'absent');
-            const isCovering = t.segments.some((s) => s.coverId);
-            // A usual schedule that applies today but places them nowhere (their room is closed): not working.
-            const idle = !isOut && !isCovering && t.segments.length === 0;
-            const status = isOut ? w('absent') : isCovering ? w('covering') : idle ? 'not working today' : 'working';
-            const className = `dot${isOut ? ' dot_away' : isCovering ? ' dot_cover' : idle ? ' dot_idle' : ''}`;
-            return { key: t.teacherId, name: teacherName(t.teacherId), className, label: `${teacherName(t.teacherId)}: ${status}` };
-        })
-        .sort((a, b) => byName(a.name, b.name));
-
-    return {
-        closedToday: !plan || plan.closed,
-        closedText: plan ? `${Word('closedDay', words)} today.` : 'Loading…',
-        titles: {
-            look: 'Needs a look today',
-            out: `${Word('absent', words)} today`,
-            covers: `${Word('covering', words)} today`,
-            week: 'This week',
-            month: 'This month',
-            rooms: Word('rooms', words),
-            teachers: Word('teachers', words)
-        },
-        look,
-        scale: scaleOf(day),
-        allClear: Boolean(plan && !plan.closed && look.length === 0),
-        out,
-        covers,
-        week,
-        month: {
-            label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),
-            weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
-            days: monthDays
-        },
-        rooms,
-        teachers
-    };
-}
-
-/** Hour marks above the tracks, every two hours, so a mark's time can be read off. */
-function scaleOf(day) {
-    const marks = [];
-    for (let m = Math.ceil(day.open / 120) * 120; m < day.close; m += 120) {
-        const h = Math.floor(m / 60);
-        marks.push({ key: `s${m}`, label: `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'AM' : 'PM'}`, style: `left:${((m - day.open) * 100) / (day.close - day.open)}%` });
-    }
-    return marks;
-}
-
-function toClock(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
-/** A room's look today for the small tiles: under, no lead, unknown, closed, or fine. */
-function statusOf(planned, words) {
-    const w = (k) => word(k, words);
-    if (!planned.hours) return { className: 'tile tile_closed', label: 'closed today' };
-    if (planned.under.length) return { className: 'tile tile_under', label: `${w('under')} at some point` };
-    if (planned.noLead.length) return { className: 'tile tile_nolead', label: `no ${w('lead')} at some point` };
-    if (planned.required.some((q) => q.need === null)) return { className: 'tile tile_unknown', label: 'need unknown' };
-    return { className: 'tile', label: 'fully staffed' };
+    return { nav: [], needs: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
 }
 
 function dateLabel(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** One day of the week: its name and date, and a tile for each room in the grid's marks. */
-function dayTile(date, plan, today, roomsById, words) {
-    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), today: date === today };
-    const className = `day${date === today ? ' day_today' : ''}`;
-    if (!plan) return { ...base, className: `${className} day_unknown`, tiles: [], label: `${dateLabel(date)}: not loaded yet` };
-    if (plan.closed) return { ...base, className: `${className} day_closed`, tiles: [], label: `${dateLabel(date)}: ${word('closedDay', words)}` };
-    // planDay only lists rooms from the data, so every room has its record.
-    const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
-    const tiles = rooms.map((r) => ({ key: r.roomId, ...statusOf(r, words) }));
-    const counts = daySummary(plan);
-    return { ...base, className, tiles, label: `${dateLabel(date)}: ${counts.roomsUnder} ${word(counts.roomsUnder === 1 ? 'room' : 'rooms', words)} ${word('under', words)}, ${counts.roomsNoLead} with no ${word('lead', words)}` };
+function toClock(minutes) {
+    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/** One day of the month: its date, shaded by how many rooms run under (D58). */
-function monthCell(date, plan, today, words) {
-    const inMonth = plan !== undefined;
-    const base = { key: date, date, number: String(Number(date.slice(8))), inMonth };
-    let className = 'cell';
+/** Everything the three columns draw, worked out once whenever the data, today or a choice changes. */
+function roundUp({ data, today, section, chosen }) {
+    if (!data || !today) return emptyView();
+    const words = data.words;
+    const w = (k) => word(k, words);
+    if (!plansByData.has(data)) plansByData.set(data, new Map());
+    const plans = plansByData.get(data);
+    const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
+    const planOf = (date) => {
+        if (!held(date)) return null;
+        if (!plans.has(date)) plans.set(date, planDay(data, date));
+        return plans.get(date);
+    };
+    const plan = planOf(today);
+    const open = Boolean(plan && !plan.closed);
+    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
+    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+    const day = open ? { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) } : { start: 0, end: 0 };
+    const clip = (s) => spoken(toClock(Math.max(toMinutes(s.start), day.start)), toClock(Math.min(toMinutes(s.end), day.end)));
+    const ordered = (open ? plan.rooms : [])
+        .map((r) => ({ planned: r, room: roomsById.get(r.roomId) }))
+        .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(roomName(a.planned.roomId), roomName(b.planned.roomId)));
+
+    // Coverage today: one item per stretch a room is under; no lead alone is one item for all rooms.
+    const coverage = [];
+    const noLeadRooms = [];
+    const setup = [];
+    for (const { planned } of ordered) {
+        const name = roomName(planned.roomId);
+        const stretches = problemStretches(planned, day);
+        for (const p of stretches.filter((s) => s.short > 0)) {
+            coverage.push({
+                id: `under-${planned.roomId}-${p.start}`,
+                mark: 'kv-mark-under',
+                title: name,
+                detail: `${problemWords(p, planned, words)}, ${spoken(p.start, p.end)}`,
+                tag: Word('under', words),
+                actions: [
+                    { key: 'assign', label: `Assign ${w('cover')}`, primary: true, roomId: planned.roomId, start: p.start, end: p.end },
+                    { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
+                ]
+            });
+        }
+        if (stretches.some((s) => s.noLead) && !stretches.some((s) => s.short > 0)) noLeadRooms.push(name);
+        if (stretches.some((s) => s.unknown)) {
+            setup.push({
+                id: `unknown-${planned.roomId}`,
+                mark: 'kv-mark-unknown',
+                title: name,
+                detail: `Its need can't be worked out: ${planned.children === null ? 'the child count' : `the ${w('ratio')}`} needs fixing`,
+                tag: 'Setup',
+                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+            });
+        }
+    }
+    if (noLeadRooms.length) {
+        const shown = noLeadRooms.slice(0, 3).join(', ');
+        coverage.push({
+            id: 'nolead',
+            mark: 'kv-mark-nolead',
+            title: `No ${w('lead')} at times`,
+            detail: `${noLeadRooms.length} ${w(noLeadRooms.length === 1 ? 'room' : 'rooms')}: ${noLeadRooms.length > 3 ? `${shown} and ${noLeadRooms.length - 3} more` : shown}`,
+            tag: `No ${w('lead')}`,
+            actions: [{ key: 'grid', label: 'Open in the grid' }]
+        });
+    }
+
+    // Setup needs from the records themselves: a room with no lead on its usual schedule today, and
+    // an age group whose ratio can't be used.
+    const leadsHome = new Set(plan ? plan.teachers.filter((t) => teachersById.get(t.teacherId)?.role === 'lead').map((t) => t.homeRoomId) : []);
+    for (const { planned } of ordered) {
+        if (!leadsHome.has(planned.roomId) && planned.required.some((q) => q.need > 0)) {
+            setup.push({
+                id: `nolead-home-${planned.roomId}`,
+                mark: 'kv-mark-unknown',
+                title: roomName(planned.roomId),
+                detail: `No ${w('lead')} on its ${w('usualSchedule')} today`,
+                tag: 'Setup',
+                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+            });
+        }
+    }
+    for (const g of data.ageGroups ?? []) {
+        if (!(typeof g.childrenPerTeacher === 'number' && g.childrenPerTeacher >= 1)) {
+            setup.push({
+                id: `ratio-${g.id}`,
+                mark: 'kv-mark-unknown',
+                title: g.name?.trim() || NO_NAME,
+                detail: `Its ${w('ratio')} isn't usable: children per ${w('teacher')} must be 1 or more`,
+                tag: 'Setup',
+                actions: [{ key: 'setup', label: 'Fix it in Setup', disabled: true }]
+            });
+        }
+    }
+
+    // Updates: who's out and who's covering today, as one line each.
+    const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
+    const covering = (open ? plan.teachers : []).filter((t) => t.segments.some((s) => s.coverId));
+    const updates = [];
+    if (out.length) {
+        updates.push({
+            key: 'out',
+            title: `${out.length} ${w(out.length === 1 ? 'teacher' : 'teachers')} ${w('absent')} today`,
+            detail: out.map((t) => teacherName(t.teacherId)).sort(byName).join(', ')
+        });
+    }
+    if (covering.length) {
+        updates.push({
+            key: 'covering',
+            title: `${covering.length} ${w(covering.length === 1 ? 'teacher' : 'teachers')} ${w('covering')} today`,
+            detail: covering
+                .map((t) => `${teacherName(t.teacherId)} in ${[...new Set(t.segments.filter((s) => s.coverId).map((s) => roomName(s.roomId)))].join(', ')}`)
+                .sort(byName)
+                .join('; ')
+        });
+    }
+
+    const items = [...coverage, ...setup];
+    const chosenItem = items.find((i) => i.id === chosen) ?? items[0] ?? null;
+    const asRow = (i) => ({
+        ...i,
+        className: `row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
+        pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
+        markClass: `mark ${i.mark}`
+    });
+    const groups = !plan
+        ? []
+        : [
+              { key: 'coverage', title: 'Coverage today', count: coverage.length, rows: coverage.map(asRow), empty: open ? `✓ Every ${w('room')} is fully staffed today.` : '' },
+              { key: 'requests', title: 'Leave requests', count: 0, rows: [], empty: 'No requests yet. Forwarded emails, pasted requests and the teacher form will land here.' },
+              { key: 'setup', title: 'Setup needs', count: setup.length, rows: setup.map(asRow), empty: 'Nothing missing.' }
+          ].map((g) => ({ ...g, hasRows: g.rows.length > 0 }));
+
+    const needs = items.length;
+    const nav = [
+        { key: 'today', label: 'Today', badge: needs ? String(needs) : '', section: 'today' },
+        { key: 'grid', label: 'Grid', hint: 'day by room', section: 'grid' },
+        { key: 'calendar', label: 'Calendar', hint: 'week, month', section: 'calendar' },
+        { key: 'sep1', separator: true },
+        { key: 'rooms', label: Word('rooms', words), hint: String((data.rooms ?? []).filter((r) => r.active !== false).length), disabled: true },
+        { key: 'teachers', label: Word('teachers', words), hint: String((data.teachers ?? []).filter((t) => t.active !== false).length), disabled: true },
+        { key: 'requests', label: 'Leave requests', disabled: true },
+        { key: 'sep2', separator: true },
+        { key: 'setup', label: 'Setup', badge: setup.length ? String(setup.length) : '', disabled: true }
+    ].map((n) => ({
+        ...n,
+        className: `nav-item kv-focus${n.section && n.section === section ? ' kv-selected' : ''}`,
+        current: n.section && n.section === section ? 'page' : null,
+        title: n.disabled ? NOT_BUILT : null
+    }));
+
+    const chosenView = chosenItem && {
+        ...chosenItem,
+        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide`, title: a.disabled ? NOT_BUILT : null }))
+    };
+
+    // Today's plan: the day summary (D43) to copy; emailing and printing aren't built yet.
+    const summaryText = !open
+        ? ''
+        : [
+              dateLabel(today),
+              ...coverage.filter((i) => i.id !== 'nolead').map((i) => `${i.title}: ${i.detail}`),
+              ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
+          ].join('\n');
+    const dayPlan = [
+        { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: 'You review each message before it sends', disabled: true, title: NOT_BUILT },
+        { key: 'print', label: 'Print the daily plan', note: 'One page per room, no absence reasons', disabled: true, title: NOT_BUILT },
+        { key: 'copy', label: 'Copy a day summary', note: 'Covers and rooms under, for a message or the front desk', disabled: !open, title: null }
+    ];
+
+    // Calendar: the week, Monday to Sunday around today, and the month (D58).
+    const monday = addDays(today, 1 - weekdayOf(today));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), today, roomsById, words));
+    const month = today.slice(0, 7);
+    const first = `${month}-01`;
+    const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
+    const days = [];
+    for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '' });
+    }
+
+    return {
+        nav,
+        needs,
+        todayNote: !plan ? 'Loading…' : plan.closed ? `${Word('closedDay', words)} today.` : '',
+        groups,
+        updates,
+        hasUpdates: updates.length > 0,
+        chosen: chosenView,
+        plan: dayPlan,
+        summaryText,
+        week,
+        month: {
+            label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),
+            weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
+            days
+        }
+    };
+}
+
+/** A room's look for the small tiles: under, no lead, unknown, closed, or fine. */
+function statusOf(planned) {
+    if (!planned.hours) return 'tile kv-mark-closed';
+    if (planned.under.length) return 'tile kv-mark-under';
+    if (planned.noLead.length) return 'tile kv-mark-nolead';
+    if (planned.required.some((q) => q.need === null)) return 'tile kv-mark-unknown';
+    return 'tile kv-mark-ok';
+}
+
+/** One day of the week: its name and date, and a tile for each room in the shared marks. */
+function dayTile(date, plan, today, roomsById, words) {
+    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))) };
+    const className = `day kv-target kv-focus${date === today ? ' day_today' : ''}`;
+    if (!plan) return { ...base, className: `${className} day_dashed`, tiles: [], label: `${dateLabel(date)}: not loaded yet` };
+    if (plan.closed) return { ...base, className: `${className} kv-mark-closed day_dashed`, tiles: [], label: `${dateLabel(date)}: ${word('closedDay', words)}` };
+    // planDay only lists rooms from the data, so every room has its record.
+    const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
+    return { ...base, className, tiles: rooms.map((r) => ({ key: r.roomId, className: statusOf(r) })), label: `${dateLabel(date)}: ${countsLabel(daySummary(plan), words)}` };
+}
+
+function countsLabel(counts, words) {
+    const w = (k) => word(k, words);
+    const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+    return `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')}, ${counts.roomsNoLead} with no ${w('lead')}, ${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`;
+}
+
+/** One day of the month (D58), in the shared marks by its problems, with a special day's corner. */
+function monthCell(date, plan, special, today, words) {
+    const base = { key: date, date, number: String(Number(date.slice(8))), count: '' };
+    let className = 'cell kv-target kv-focus';
     let label = dateLabel(date);
-    let count = '';
-    if (!inMonth) className += ' cell_outside';
-    else if (!plan) {
-        className += ' cell_unknown';
+    if (!plan) {
+        className += ' cell_dashed';
         label += ': not loaded yet';
     } else if (plan.closed) {
-        className += ' cell_closed';
+        className += ' kv-mark-closed cell_dashed';
         label += `: ${word('closedDay', words)}`;
     } else {
         const counts = daySummary(plan);
         if (counts.roomsUnder) {
-            className += counts.roomsUnder > 2 ? ' cell_under cell_heavy' : ' cell_under';
-            count = String(counts.roomsUnder);
-        }
-        label += `: ${counts.roomsUnder} ${word(counts.roomsUnder === 1 ? 'room' : 'rooms', words)} ${word('under', words)}`;
+            className += counts.roomsUnder > 2 ? ' kv-mark-under cell_heavy' : ' kv-mark-under';
+            base.count = String(counts.roomsUnder);
+        } else if (counts.roomsNoLead) className += ' kv-mark-nolead';
+        label += `: ${countsLabel(counts, words)}`;
+    }
+    if (special) {
+        className += ' cell_special';
+        label += `. ${special.label?.trim() || 'Special day'}`;
     }
     if (date === today) className += ' cell_today';
-    return { ...base, className, label, count };
+    return { ...base, className, label };
 }

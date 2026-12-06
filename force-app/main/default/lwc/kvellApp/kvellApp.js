@@ -42,10 +42,6 @@ export default class KvellApp extends LightningElement {
         return this.state.data?.rooms ?? [];
     }
 
-    get teachers() {
-        return this.state.data?.teachers ?? [];
-    }
-
     get dateLabel() {
         const date = this.state.date;
         if (!date) return '';
@@ -69,12 +65,14 @@ export default class KvellApp extends LightningElement {
         return this.state.focusRoom;
     }
 
+    /** The home is always about today: coming back to it returns to today and its records. */
     showHome() {
-        this.update({ view: 'home', request: null });
+        this.update({ view: 'home', request: null, focusRoom: null });
+        if (this.state.date !== this.state.today) this.goTo(this.state.today);
     }
 
     showDay() {
-        this.update({ view: 'day' });
+        this.update({ view: 'day', focusRoom: null });
     }
 
     /** From the home: open a day, the room chosen there, and Assign cover if a stretch was chosen. */

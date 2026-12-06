@@ -1,22 +1,8 @@
-import { timeRange, hourMarks, roomColumn, daySummary, needsAttention, clock, spoken } from 'c/kvellGrid';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, clock, spoken } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
-const byId = (list) => new Map(list.map((x) => [x.id, x]));
 const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
-
-function columnFor(data, roomId, words) {
-    const plan = planDay(data, MONDAY);
-    return roomColumn({
-        plan,
-        planned: plan.rooms.find((r) => r.roomId === roomId),
-        room: data.rooms.find((r) => r.id === roomId),
-        roomsById: byId(data.rooms),
-        teachersById: byId(data.teachers),
-        range: timeRange(plan),
-        words
-    });
-}
 
 describe('room column layout', () => {
     test('SHOW-10 time is shown and read the American way', () => {
@@ -50,36 +36,26 @@ describe('room column layout', () => {
         expect(plan.rooms.map((r) => [r.roomId, needsAttention(r)])).toEqual([['r-pre', true], ['r-tod', false]]);
     });
 
-    test('a room\'s needs read as a decision needs them: none, one figure, a range, unknown or closed', () => {
-        const none = smallCenter();
-        none.rooms = none.rooms.map((r) => ({ ...r, childCount: 0 }));
-        expect(columnFor(none, 'r-pre').needs).toBe('Needs no teachers');
-        expect(columnFor(smallCenter(), 'r-tod').needs).toBe('Needs 1 to 2');
-        expect(columnFor(smallCenter(), 'r-pre').needs).toBe('Needs 1');
+    test('problem stretches split where the kind of problem changes, and read in words', () => {
+        const data = smallCenter({ absences: [
+            { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' },
+            { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '09:30' }
+        ], dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] });
+        const planned = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'r-tod');
+        const stretches = problemStretches(planned, { start: 420, end: 1080 });
+        expect(stretches.slice(0, 3)).toEqual([
+            { start: '07:00', end: '09:00', short: 1, uniform: true, noLead: false, unknown: false },
+            { start: '09:00', end: '09:30', short: 3, uniform: true, noLead: true, unknown: false },
+            { start: '09:30', end: '12:30', short: 2, uniform: false, noLead: false, unknown: false }
+        ]);
+        expect(stretches.slice(0, 3).map((p) => problemWords(p, planned))).toEqual(['1 under', '3 under, no lead', 'up to 2 under']);
         const unknown = smallCenter();
-        unknown.rooms = unknown.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
-        expect(columnFor(unknown, 'r-pre').needs).toBe('Needs ?');
-    });
-
-    test('lanes: a float covering in has their role, a teacher with no known role has none', () => {
-        const data = smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] });
-        data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, role: 'principal' } : t));
-        const column = columnFor(data, 'r-pre');
-        expect(column.laneNames.map((l) => [l.name, l.role])).toEqual([['Dov Test', ''], ['Cara Float', 'Float']]);
-        expect(column.items.find((i) => i.teacherId === 't-dov').ariaLabel).toBe('Dov Test: here, 7:00 AM to 6:00 PM');
-        expect(column.lanes).toBe(2);
-    });
-
-    test('a room with nobody in it still has one lane', () => {
-        const data = smallCenter();
-        data.rooms = [...data.rooms, { id: 'r-new', name: 'New room', displayOrder: 3, active: true, childCount: 0, ageGroupIds: ['inf'] }];
-        const column = columnFor(data, 'r-new');
-        expect([column.lanes, column.items, column.bands]).toEqual([1, [], []]);
-    });
-
-    test('nothing is drawn past the end of the drawn day', () => {
-        const plan = planDay(smallCenter(), MONDAY);
-        const empty = roomColumn({ plan, planned: plan.rooms[0], room: undefined, roomsById: new Map(), teachersById: new Map(), range: { start: 600, end: 600 } });
-        expect([empty.bands, empty.items]).toEqual([[], []]);
+        unknown.rooms = unknown.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
+        const bad = planDay(unknown, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
+        expect(problemStretches(bad, { start: 420, end: 1080 }).map((p) => problemWords(p, bad))).toEqual(["Need unknown: the child count can't be worked out"]);
+        const noGroup = smallCenter();
+        noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
+        const ratio = planDay(noGroup, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
+        expect(problemWords(problemStretches(ratio, { start: 420, end: 1080 })[0], ratio, { ratio: 'rule' })).toBe("Need unknown: the rule can't be worked out");
     });
 });

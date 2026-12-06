@@ -1,112 +1,103 @@
 <template>
-    <div class="home" lwc:if={hasData}>
-        <p lwc:if={view.closedToday} class="card kv-card closed">{view.closedText}</p>
-        <div lwc:else class="table">
-            <section class="card kv-card wide" data-card="look">
-                <h2>{view.titles.look}</h2>
-                <p lwc:if={view.allClear} class="clear kv-muted">✓</p>
-                <div lwc:else class="row scale-row" aria-hidden="true">
-                    <span></span>
-                    <span class="scale">
-                        <template for:each={view.scale} for:item="mark">
-                            <span key={mark.key} class="scale-mark kv-muted" style={mark.style}>{mark.label}</span>
+    <div class="home kv-enter" lwc:if={hasData}>
+        <nav class="nav kv-card" aria-label="Screens">
+            <template for:each={view.nav} for:item="item">
+                <template lwc:if={item.separator}>
+                    <span key={item.key} class="sep" role="separator"></span>
+                </template>
+                <template lwc:else>
+                    <button key={item.key} class={item.className} aria-current={item.current} disabled={item.disabled} title={item.title} data-section={item.section} onclick={showSection}>
+                        <span>{item.label}</span>
+                        <span lwc:if={item.badge} class="badge">{item.badge}</span>
+                        <span lwc:else class="kv-label">{item.hint}</span>
+                    </button>
+                </template>
+            </template>
+        </nav>
+
+        <section class="middle" aria-label="Needs attention">
+            <template lwc:if={isToday}>
+                <p lwc:if={view.todayNote} class="kv-card note">{view.todayNote}</p>
+                <template for:each={view.groups} for:item="group">
+                    <div key={group.key} class="kv-card group" data-group={group.key}>
+                        <div class="group-head">
+                            <h2 class="kv-title">{group.title}</h2>
+                            <span class="kv-label">{group.count}</span>
+                        </div>
+                        <template lwc:if={group.hasRows}>
+                            <template for:each={group.rows} for:item="row">
+                                <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
+                                    <span class={row.markClass} aria-hidden="true"></span>
+                                    <span class="what"><b>{row.title}</b><span>{row.detail}</span></span>
+                                    <span class="tag">{row.tag}</span>
+                                </button>
+                            </template>
                         </template>
-                    </span>
+                        <p lwc:else class="empty kv-label">{group.empty}</p>
+                    </div>
+                </template>
+                <div lwc:if={view.hasUpdates} class="kv-card group" data-group="updates">
+                    <div class="group-head"><h2 class="kv-title">Updates</h2></div>
+                    <template for:each={view.updates} for:item="update">
+                        <div key={update.key} class="row row_still">
+                            <span class="mark kv-mark-away" aria-hidden="true"></span>
+                            <span class="what"><b>{update.title}</b><span>{update.detail}</span></span>
+                        </div>
+                    </template>
                 </div>
-                <ul class="rows">
-                    <template for:each={view.look} for:item="row">
-                        <li key={row.key} class="row">
-                            <button class="row-name link kv-focus" aria-label={row.label} data-date={today} data-room-id={row.roomId} onclick={openDay}>{row.name}</button>
-                            <span class="track">
-                                <template for:each={row.bands} for:item="band">
-                                    <template lwc:if={band.actionable}>
-                                        <button key={band.key} class={band.className} style={band.style} aria-label={band.label} title={band.label}
-                                            data-date={today} data-room-id={row.roomId} data-start={band.start} data-end={band.end} onclick={openDay}></button>
+            </template>
+            <template lwc:if={isCalendar}>
+                <div class="kv-card group" data-card="week">
+                    <div class="group-head"><h2 class="kv-title">This week</h2></div>
+                    <div class="week">
+                        <template for:each={view.week} for:item="day">
+                            <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
+                                <span class="day-name">{day.name} {day.number}</span>
+                                <span class="tiles" aria-hidden="true">
+                                    <template for:each={day.tiles} for:item="tile">
+                                        <span key={tile.key} class={tile.className}></span>
                                     </template>
-                                    <template lwc:else>
-                                        <span key={band.key} class={band.className} style={band.style} role="note" aria-label={band.label} title={band.label}></span>
-                                    </template>
-                                </template>
-                            </span>
-                        </li>
-                    </template>
-                </ul>
-            </section>
-            <section class="card kv-card" data-card="out">
-                <h2>{view.titles.out}</h2>
-                <ul class="rows">
-                    <template for:each={view.out} for:item="row">
-                        <li key={row.key} class="row" role="note" aria-label={row.label} title={row.label}>
-                            <span class="row-name">{row.name}</span>
-                            <span class="track">
-                                <template for:each={row.bars} for:item="bar">
-                                    <span key={bar.key} class={bar.className} style={bar.style}></span>
-                                </template>
-                            </span>
-                        </li>
-                    </template>
-                </ul>
-            </section>
-            <section class="card kv-card" data-card="covers">
-                <h2>{view.titles.covers}</h2>
-                <ul class="rows">
-                    <template for:each={view.covers} for:item="row">
-                        <li key={row.key} class="row" role="note" aria-label={row.label} title={row.label}>
-                            <span class="row-name">{row.name}<span class="row-where kv-muted">{row.where}</span></span>
-                            <span class="track">
-                                <template for:each={row.bars} for:item="bar">
-                                    <span key={bar.key} class={bar.className} style={bar.style}></span>
-                                </template>
-                            </span>
-                        </li>
-                    </template>
-                </ul>
-            </section>
-            <section class="card kv-card wide" data-card="week">
-                <h2>{view.titles.week}</h2>
-                <div class="week">
-                    <template for:each={view.week} for:item="day">
-                        <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
-                            <span class="day-name">{day.name} {day.number}</span>
-                            <span class="tiles">
-                                <template for:each={day.tiles} for:item="tile">
-                                    <span key={tile.key} class={tile.className}></span>
-                                </template>
-                            </span>
-                        </button>
-                    </template>
+                                </span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
-            </section>
-            <section class="card kv-card" data-card="month">
-                <h2>{view.titles.month} <span class="kv-muted month-label">{view.month.label}</span></h2>
-                <div class="month">
-                    <template for:each={view.month.weekdays} for:item="weekday">
-                        <span key={weekday.key} class="weekday kv-muted">{weekday.name}</span>
-                    </template>
-                    <template for:each={view.month.days} for:item="cell">
-                        <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
-                            <span class="cell-number">{cell.number}</span>
-                            <span class="cell-count">{cell.count}</span>
-                        </button>
-                    </template>
+                <div class="kv-card group" data-card="month">
+                    <div class="group-head"><h2 class="kv-title">This month</h2><span class="kv-label">{view.month.label}</span></div>
+                    <div class="month">
+                        <template for:each={view.month.weekdays} for:item="weekday">
+                            <span key={weekday.key} class="weekday kv-label">{weekday.name}</span>
+                        </template>
+                        <template for:each={view.month.days} for:item="cell">
+                            <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
+                                <span class="cell-number">{cell.number}</span>
+                                <span class="cell-count">{cell.count}</span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
-            </section>
-            <section class="card kv-card" data-card="rooms">
-                <h2>{view.titles.rooms}</h2>
-                <div class="room-tiles">
-                    <template for:each={view.rooms} for:item="room">
-                        <button key={room.key} class={room.className} aria-label={room.label} title={room.label} data-date={today} data-room-id={room.roomId} onclick={openDay}>{room.name}</button>
-                    </template>
-                </div>
-            </section>
-            <section class="card kv-card" data-card="teachers">
-                <h2>{view.titles.teachers}</h2>
-                <div class="dots">
-                    <template for:each={view.teachers} for:item="teacher">
-                        <span key={teacher.key} class={teacher.className} role="note" aria-label={teacher.label} title={teacher.label}></span>
-                    </template>
-                </div>
-            </section>
-        </div>
+            </template>
+        </section>
+
+        <aside class="right" aria-label="Actions">
+            <div lwc:if={view.chosen} class="kv-card panel" data-panel="chosen">
+                <div class="group-head"><h2 class="kv-title">{view.chosen.title}</h2><span class="tag">{view.chosen.tag}</span></div>
+                <p class="kv-label detail">{view.chosen.detail}</p>
+                <template for:each={view.chosen.actions} for:item="action">
+                    <button key={action.key} class={action.className} disabled={action.disabled} title={action.title} data-action={action.key}
+                        data-room-id={action.roomId} data-start={action.start} data-end={action.end} onclick={openDay}>{action.label}</button>
+                </template>
+            </div>
+            <div class="kv-card panel" data-panel="plan">
+                <div class="group-head"><h2 class="kv-title">Today's plan</h2></div>
+                <template for:each={view.plan} for:item="action">
+                    <div key={action.key} class="plan-action">
+                        <button class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={copySummary}>{action.label}</button>
+                        <span class="kv-label">{action.note}</span>
+                    </div>
+                </template>
+                <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
+            </div>
+        </aside>
     </div>
 </template>
