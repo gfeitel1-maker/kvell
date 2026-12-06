@@ -9,7 +9,7 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
  */
 export default class KvellCalendar extends LightningElement {
     view = emptyView();
-    input = { data: undefined, today: undefined };
+    input = { data: undefined, today: undefined, calendar: true };
 
     @api
     get data() {

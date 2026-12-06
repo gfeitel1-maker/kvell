@@ -9,10 +9,6 @@ const NOT_BUILT = 'Not built yet';
 const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const DONE = ['setAside', 'accepted'];
 
-// Plans already worked out, per data set and date: switching screens, or a new day in the
-// calendar, doesn't plan a day twice. A new data set (after a load or a save) starts afresh.
-const plansByData = new WeakMap();
-
 export function emptyView() {
     return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
 }
@@ -53,21 +49,17 @@ function toClock(minutes) {
  * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
  * list: what needs attention (coverage, leave requests, setup), updates, today's plan, and the
  * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
- * Plain JavaScript over the rules' plan; plans are kept per data set and date, so asking again is
- * cheap. `chosen` is the id of the item being worked on.
+ * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
+ * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
+ * worked out only with `calendar` (the Calendar screen): they plan every day of the month, which
+ * the home and the counts beside the screens don't show (S4).
  */
-export function roundUp({ data, today, chosen }) {
+export function roundUp({ data, today, chosen, calendar = false }) {
     if (!data || !today) return emptyView();
     const words = data.words;
     const w = (k) => word(k, words);
-    if (!plansByData.has(data)) plansByData.set(data, new Map());
-    const plans = plansByData.get(data);
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
-    const planOf = (date) => {
-        if (!held(date)) return null;
-        if (!plans.has(date)) plans.set(date, planDay(data, date));
-        return plans.get(date);
-    };
+    const planOf = (date) => (held(date) ? planDay(data, date) : null);
     const plan = planOf(today);
     const open = Boolean(plan && !plan.closed);
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
@@ -91,7 +83,7 @@ export function roundUp({ data, today, chosen }) {
     const unknownWhy = (planned) => {
         if (planned.children === null) return 'the child count needs fixing';
         const hasGroup = (roomsById.get(planned.roomId).ageGroupIds ?? []).some((id) => groupsById.has(id));
-        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; give it ${aWord('ageGroup', words)}`;
+        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}`;
     };
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
@@ -120,6 +112,20 @@ export function roundUp({ data, today, chosen }) {
                 actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
             });
         }
+    }
+    // A cover during its teacher's absence fills nothing (R3): said, so a room still short isn't a puzzle.
+    const coversById = new Map((data.covers ?? []).map((c) => [c.id, c]));
+    const absentCovers = new Set(open ? plan.problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => p.coverId) : []);
+    for (const coverId of absentCovers) {
+        const cover = coversById.get(coverId);
+        coverage.push({
+            id: `absent-cover-${coverId}`,
+            mark: 'kv-mark-cover',
+            title: teacherName(cover.teacherId),
+            detail: `${Word('covering', words)} ${roomName(cover.roomId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
+            tag: Word('absent', words),
+            actions: [{ key: 'grid', label: 'Open in the grid', roomId: cover.roomId }]
+        });
     }
     if (noLeadRooms.length) {
         const shown = noLeadRooms.slice(0, 3).join(', ');
@@ -206,6 +212,9 @@ export function roundUp({ data, today, chosen }) {
         ...i,
         className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
         pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
+        // In a narrow window the chosen item's actions sit right under it (kvellHome).
+        isChosen: Boolean(chosenItem && i.id === chosenItem.id),
+        actionsKey: `${i.id}-actions`,
         markClass: `mark ${i.mark}`
     });
     // On a closed day, or while today isn't loaded, only today's coverage gives way to one line:
@@ -228,7 +237,7 @@ export function roundUp({ data, today, chosen }) {
         ? ''
         : [
               dateLabel(today),
-              ...coverage.filter((i) => i.id !== 'nolead').map((i) => `${i.title}: ${i.detail}`),
+              ...coverage.filter((i) => i.mark === 'kv-mark-under').map((i) => `${i.title}: ${i.detail}`),
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
@@ -236,17 +245,6 @@ export function roundUp({ data, today, chosen }) {
         { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`, disabled: !open, title: null },
         { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
     ];
-
-    // Calendar: the week, Monday to Sunday around today, and the month (D58).
-    const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
-    const monday = addDays(today, 1 - weekdayOf(today));
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
-    const month = today.slice(0, 7);
-    const first = `${month}-01`;
-    const days = [];
-    for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
-    }
 
     return {
         needs: items.length,
@@ -260,6 +258,27 @@ export function roundUp({ data, today, chosen }) {
         chosen: chosenView,
         plan: dayPlan,
         summaryText,
+        ...(calendar ? calendarOf(data, today, planOf, roomsById) : { week: [], month: emptyView().month })
+    };
+}
+
+/**
+ * Calendar: the week, Monday to Sunday around today, and the month (D58). Every special day on a
+ * date is named, not only the last one listed.
+ */
+function calendarOf(data, today, planOf, roomsById) {
+    const words = data.words;
+    const specials = new Map();
+    for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
+    const monday = addDays(today, 1 - weekdayOf(today));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
+    const month = today.slice(0, 7);
+    const first = `${month}-01`;
+    const days = [];
+    for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
+    }
+    return {
         week,
         month: {
             label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),
@@ -278,9 +297,9 @@ function statusOf(planned) {
     return 'tile kv-mark-ok';
 }
 
-/** A special day's name, as the week and the month say it. */
-function specialName(special) {
-    return special.label?.trim() || 'Special day';
+/** The names of a date's special days, as the week and the month say them. */
+function specialName(specials) {
+    return specials.map((d) => d.label?.trim() || 'Special day').join(', ');
 }
 
 /**

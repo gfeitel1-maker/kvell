@@ -1,0 +1,92 @@
+import { createElement } from 'lwc';
+import KvellApp from 'c/kvellApp';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Every plan asked for, with the data set it was asked from and the plan given back.
+const asked = [];
+jest.mock('c/coverageRules', () => {
+    const actual = jest.requireActual('c/coverageRules');
+    return {
+        ...actual,
+        planDay: (data, date) => {
+            const plan = actual.planDay(data, date);
+            asked.push({ data, date, plan });
+            return plan;
+        }
+    };
+});
+
+const RANGE = { from: '2026-12-01', to: '2027-01-07' };
+const flush = async () => {
+    for (let i = 0; i < 4; i++) await Promise.resolve();
+};
+
+async function onScreen(screen) {
+    const el = createElement('c-kvell-app', { is: KvellApp });
+    el.data = { ...smallCenter(), range: RANGE };
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
+    await flush();
+    return el;
+}
+
+/** A reload as the holder sends it: today, then a new data set. Returns what it asked to plan. */
+async function reload(el) {
+    asked.length = 0;
+    el.today = MONDAY;
+    el.data = { ...smallCenter(), range: RANGE };
+    await flush();
+    return [...asked];
+}
+
+/** Each day of one data set has one plan, however many screens asked for it. */
+function plannedOnce(calls) {
+    const plans = new Map();
+    for (const { data, date, plan } of calls) {
+        if (!plans.has(data)) plans.set(data, new Map());
+        const byDate = plans.get(data);
+        if (byDate.has(date) && byDate.get(date) !== plan) return false;
+        byDate.set(date, plan);
+    }
+    return true;
+}
+
+const dates = (calls) => [...new Set(calls.map((c) => c.date))].sort();
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('ACT-15 a reload plans each day at most once, and only the days shown', () => {
+    test('the home and the counts beside the screens plan only today, and share its plan', async () => {
+        const calls = await reload(await onScreen('home'));
+        expect(dates(calls)).toEqual([MONDAY]);
+        expect(new Set(calls.map((c) => c.data)).size).toBe(1);
+        expect(plannedOnce(calls)).toBe(true);
+    });
+
+    test('the grid plans its day once, shared with the counts', async () => {
+        const calls = await reload(await onScreen('day'));
+        expect(dates(calls)).toEqual([MONDAY]);
+        expect(new Set(calls.map((c) => c.data)).size).toBe(1);
+        expect(plannedOnce(calls)).toBe(true);
+    });
+
+    test('the calendar plans the days of its week and month once each', async () => {
+        const calls = await reload(await onScreen('calendar'));
+        expect(dates(calls)).toEqual(Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`));
+        expect(new Set(calls.map((c) => c.data)).size).toBe(1);
+        expect(plannedOnce(calls)).toBe(true);
+    });
+
+    test('the answer to a save plans nothing again', async () => {
+        const el = await onScreen('rooms');
+        await reload(el);
+        asked.length = 0;
+        el.saved = { token: 't1', ok: true, error: null };
+        await flush();
+        expect(plannedOnce(asked)).toBe(true);
+        expect(dates(asked).filter((d) => d !== MONDAY)).toEqual([]);
+    });
+});

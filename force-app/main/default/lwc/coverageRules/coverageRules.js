@@ -47,12 +47,18 @@ const SLOTS = (24 * 60) / SLOT_MINUTES;
 
 // ---------- small helpers ----------
 
+// Times already read: a day's plan reads the same few times thousands of times. At most 1,441 entries.
+const MINUTES = new Map();
+
 /** "HH:MM" to minutes after midnight. Throws on anything else. "24:00" is allowed as an end. */
 export function toMinutes(time) {
+    const known = MINUTES.get(time);
+    if (known !== undefined) return known;
     const match = /^(\d{2}):(\d{2})$/.exec(time ?? '');
     if (!match) throw new Error(`Not a time: ${time}`);
     const minutes = Number(match[1]) * 60 + Number(match[2]);
     if (Number(match[2]) > 59 || minutes > 24 * 60) throw new Error(`Not a time: ${time}`);
+    MINUTES.set(time, minutes);
     return minutes;
 }
 
@@ -163,9 +169,36 @@ const BREAKISH = new Set(['break', 'planning']);
  * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }, as
  * described in docs/data.md ("Rules input").
  * Absence reasons are never read here, so they can't reach any result (D25).
+ * Asking again for the same data set and date gives the same plan, worked out once.
  */
 export function planDay(data, date) {
-    return analyse(data, date).plan;
+    const kept = keptFor(data);
+    if (!kept.plans.has(date)) kept.plans.set(date, analyse(kept.plain, date).plan);
+    return kept.plans.get(date);
+}
+
+// Per data set: a plain copy of it, and the plans already worked out from it. Every screen that
+// shows a day shares its one plan, so a reload (a new data set) plans each day at most once.
+// Records are never changed in place (a change makes a new data set), and nobody changes a plan,
+// so what is kept stays right.
+const keptByData = new WeakMap();
+
+function keptFor(data) {
+    if (!keptByData.has(data)) keptByData.set(data, { plain: plainCopy(data), plans: new Map() });
+    return keptByData.get(data);
+}
+
+/**
+ * The data copied once into plain objects and lists. A screen's data arrives wrapped so it can't
+ * be changed (and in Salesforce, watched by its security layer), which makes every read slow; a
+ * day's plan reads each record many times. Values are kept exactly as they are (NaN included).
+ */
+function plainCopy(value) {
+    if (Array.isArray(value)) return value.map(plainCopy);
+    if (value === null || typeof value !== 'object') return value;
+    const out = {};
+    for (const key of Object.keys(value)) out[key] = plainCopy(value[key]);
+    return out;
 }
 
 /** The day plan plus the slot-by-slot working behind it (for coverOptions). */
@@ -173,7 +206,8 @@ function analyse(data, date) {
     const ctx = prepare(data, date);
     const locations = new Map();
     for (const teacher of ctx.teachers) locations.set(teacher.id, locateTeacher(ctx, teacher));
-    const rooms = ctx.rooms.filter((r) => r.active).map((room) => assessRoom(ctx, room, locations));
+    const tally = tallyRooms(ctx, locations);
+    const rooms = ctx.rooms.filter((r) => r.active).map((room) => assessRoom(ctx, room, tally.get(room.id)));
     notNeededCovers(ctx, rooms, locations);
     const plan = {
         date,
@@ -182,7 +216,9 @@ function analyse(data, date) {
         rooms: rooms.map((r) => publicRoom(r, ctx)),
         teachers: ctx.teachers.map((t) => ({
             teacherId: t.id,
-            scheduled: !ctx.closed && t.active && ctx.usualBlocks.some((b) => b.teacherId === t.id && blockApplies(b, ctx)),
+            // Scheduled only when the usual plan really places them today: not when every room
+            // they'd be in is closed or inactive (R2a), so they aren't counted as absent from nothing.
+            scheduled: ctx.scheduled.has(t.id),
             homeRoomId: homeRoomOf(ctx, t),
             segments: segmentsOf(locations.get(t.id))
         })),
@@ -225,12 +261,19 @@ function prepare(data, date) {
         // Sorted by id so the result never depends on the order records arrive in. A weekday sent
         // as text ("1", as a picklist may send it) is read as the number.
         usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
+        blocksByTeacher: new Map(),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
         covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
         problems,
         slotProblems: [],
+        scheduled: new Set(),
         seen
     };
+    // Each teacher's usual blocks, still in id order, so a teacher's day doesn't search every block.
+    for (const b of ctx.usualBlocks) {
+        if (!ctx.blocksByTeacher.has(b.teacherId)) ctx.blocksByTeacher.set(b.teacherId, []);
+        ctx.blocksByTeacher.get(b.teacherId).push(b);
+    }
     checkDailyCounts(ctx, data.dailyCounts ?? []);
     checkUsualBlocks(ctx);
     checkTeacherLinks(ctx);
@@ -345,17 +388,26 @@ function applySpecialDays(ctx, specialDays) {
             close: d.closeTime ? Math.min(hours.close, toMinutes(d.closeTime)) : hours.close
         };
     };
-    let day = { closed: ctx.closed, open: ctx.open, close: ctx.close };
-    for (const d of usable.filter((x) => !(x.roomIds ?? []).length)) day = narrow(day, d);
-    if (day.close <= day.open) day.closed = true;
+    // Special days that are each fine alone can together leave no hours: the day (or room) closes,
+    // and the special day that emptied it is shown, so the closing never goes unexplained.
+    const narrowAll = (start, days, roomId) => {
+        let hours = start;
+        for (const d of days) {
+            const next = narrow(hours, d);
+            if (!next.closed && next.close <= next.open) {
+                next.closed = true;
+                problem(ctx, { rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: d.id, ...(roomId ? { roomId } : {}) });
+            }
+            hours = next;
+        }
+        return hours;
+    };
+    const day = narrowAll({ closed: ctx.closed, open: ctx.open, close: ctx.close }, usable.filter((x) => !(x.roomIds ?? []).length));
     ctx.closed = day.closed;
     ctx.open = day.open;
     ctx.close = day.close;
     for (const room of ctx.rooms) {
-        let hours = { ...day };
-        for (const d of usable.filter((x) => (x.roomIds ?? []).includes(room.id))) hours = narrow(hours, d);
-        if (hours.close <= hours.open) hours.closed = true;
-        ctx.roomHours.set(room.id, hours);
+        ctx.roomHours.set(room.id, narrowAll({ ...day }, usable.filter((x) => (x.roomIds ?? []).includes(room.id)), room.id));
     }
 }
 
@@ -380,7 +432,8 @@ function specialTimesRefused(d, ctx) {
 /**
  * The hours a teacher works on a special day: those of the rooms their usual schedule puts them in
  * that day, so their breaks and planning end when their room closes. A teacher with no room that
- * day (a float) keeps the center's hours.
+ * day (a float) keeps the center's hours. On-shift (float) time isn't tied to any room, so it keeps
+ * the center's hours itself (see shrinkHours), without widening the teacher's own.
  */
 function teacherHours(ctx, blocks) {
     const rooms = [...new Set(blocks.filter((b) => b.kind === 'room').map((b) => b.roomId))]
@@ -390,6 +443,18 @@ function teacherHours(ctx, blocks) {
     const open = rooms.filter((h) => !h.closed);
     if (open.length === 0) return { closed: true, open: ctx.open, close: ctx.close };
     return { closed: false, open: Math.min(...open.map((h) => h.open)), close: Math.max(...open.map((h) => h.close)) };
+}
+
+/**
+ * The hours a usual block shrinks to on a special day (R2a): a room block to its room's, on-shift
+ * time to the center's, and a break or planning to the teacher's own (their rooms'), unless it
+ * falls in their on-shift time, which keeps the center's hours.
+ */
+function shrinkHours(ctx, block, blocks, ownHours) {
+    if (block.kind === 'room') return hoursFor(ctx, block.roomId);
+    const inOnShift = (b) => b.kind === 'onShift' && !checkTimes(b.start, b.end) && toMinutes(b.start) < toMinutes(block.end) && toMinutes(block.start) < toMinutes(b.end);
+    if (block.kind === 'onShift' || blocks.some(inOnShift)) return hoursFor(ctx);
+    return ownHours;
 }
 
 function hoursFor(ctx, roomId) {
@@ -442,16 +507,19 @@ function blockApplies(block, ctx) {
 /**
  * The room a teacher's usual plan puts them in for longest today, whatever absences or covers do to
  * it: the room whose column shows their day, breaks and time out included. Ties go to the first room
- * by id. A room closed for the day doesn't count. Null on a closed day, for an inactive teacher, or
+ * by id. Each room counts only its hours left after special days (R2a), and a room closed for the
+ * day doesn't count. Null on a closed day, for an inactive teacher, or
  * with no usual room block in an open room today.
  */
 function homeRoomOf(ctx, teacher) {
     if (ctx.closed || !teacher.active) return null;
     const minutes = new Map();
-    for (const b of ctx.usualBlocks) {
-        if (b.teacherId !== teacher.id || b.kind !== 'room' || !blockApplies(b, ctx) || checkTimes(b.start, b.end)) continue;
-        if (!ctx.roomsById.get(b.roomId)?.active || hoursFor(ctx, b.roomId).closed) continue;
-        minutes.set(b.roomId, (minutes.get(b.roomId) ?? 0) + toMinutes(b.end) - toMinutes(b.start));
+    for (const b of ctx.blocksByTeacher.get(teacher.id) ?? []) {
+        if (b.kind !== 'room' || !blockApplies(b, ctx) || checkTimes(b.start, b.end)) continue;
+        if (!ctx.roomsById.get(b.roomId)?.active) continue;
+        const range = clipToSpecialHours(ctx, b, hoursFor(ctx, b.roomId));
+        if (!range) continue;
+        minutes.set(b.roomId, (minutes.get(b.roomId) ?? 0) + (range[1] - range[0]) * SLOT_MINUTES);
     }
     let home = null;
     for (const [roomId, m] of [...minutes].sort((a, b) => byKey(a[0], b[0]))) if (home === null || m > minutes.get(home)) home = roomId;
@@ -465,7 +533,7 @@ function homeRoomOf(ctx, teacher) {
  * know who is usually in a room at a time, not just each teacher's longest room.
  */
 export function usualRoomBlocks(data, date) {
-    const ctx = prepare(data, date);
+    const ctx = prepare(keptFor(data).plain, date);
     if (ctx.closed) return [];
     return ctx.usualBlocks
         .filter((b) => b.kind === 'room' && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
@@ -488,11 +556,11 @@ function locateTeacher(ctx, teacher) {
     }
 
     // R1 and R5: usual blocks, ignored for an inactive teacher.
-    const blocks = ctx.usualBlocks.filter((b) => b.teacherId === teacher.id && blockApplies(b, ctx));
+    const blocks = (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
     if (!teacher.active && blocks.length > 0) {
         problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', teacherId: teacher.id });
     }
-    const usual = Array.from({ length: SLOTS }, () => []);
+    const usual = new Array(SLOTS); // the blocks in each slot, made only where there are any
     const ownHours = teacherHours(ctx, blocks);
     if (teacher.active) {
         for (const block of blocks) {
@@ -505,15 +573,16 @@ function locateTeacher(ctx, teacher) {
                 }
             }
             // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
-            const range = clipToSpecialHours(ctx, block, block.kind === 'room' ? hoursFor(ctx, block.roomId) : ownHours);
+            const range = clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
             if (!range) continue;
-            for (let i = range[0]; i < range[1]; i++) usual[i].push(block);
+            for (let i = range[0]; i < range[1]; i++) (usual[i] ??= []).push(block);
+            ctx.scheduled.add(teacher.id);
         }
     }
-    for (let i = 0; i < SLOTS; i++) slots[i] = usualPlace(ctx, teacher, usual[i], i);
+    for (let i = 0; i < SLOTS; i++) slots[i] = usualPlace(ctx, teacher, usual[i] ?? [], i);
 
     // R4: a cover moves its teacher. R5: an inactive teacher's covers count for nothing.
-    const coverSlots = Array.from({ length: SLOTS }, () => []);
+    const coverSlots = new Array(SLOTS); // the covers in each slot, made only where there are any
     for (const cover of covers) {
         const room = ctx.roomsById.get(cover.roomId);
         if (checkTimes(cover.start, cover.end)) {
@@ -535,11 +604,11 @@ function locateTeacher(ctx, teacher) {
         }
         validRecord(ctx, cover, 'cover', hoursFor(ctx, cover.roomId));
         const [from, to] = slotRange(cover.start, cover.end);
-        for (let i = from; i < to; i++) coverSlots[i].push(cover);
+        for (let i = from; i < to; i++) (coverSlots[i] ??= []).push(cover);
     }
     for (let i = 0; i < SLOTS; i++) {
         const here = coverSlots[i];
-        if (here.length === 0) continue;
+        if (!here) continue;
         if (BREAKISH.has(slots[i].type)) {
             // R4, R10: covering over a break or planning time loses it.
             problem(ctx, { rule: 'R10', kind: 'coverOverBreak', teacherId: teacher.id, coverId: here[0].id, slot: i });
@@ -592,6 +661,7 @@ function placeFromCovers(ctx, teacher, covers, slot, usual) {
  * The same room twice counts once and is flagged as a duplicate.
  */
 function roomPlace(ctx, teacher, records, slot, recordKind) {
+    if (records.length === 1) return { type: 'room', roomId: records[0].roomId }; // the usual case, kept quick
     const roomIds = [...new Set(records.map((r) => r.roomId))];
     const ids = records.map((r) => r.id).sort(byKey);
     if (roomIds.length > 1) {
@@ -673,7 +743,23 @@ export function requiredTeachers(room, ageGroups, children, minute) {
     );
 }
 
-function assessRoom(ctx, room, locations) {
+/** How many teachers, and how many leads, each room has in every slot: one pass over everyone's day. */
+function tallyRooms(ctx, locations) {
+    const tally = new Map(ctx.rooms.map((r) => [r.id, { present: Array(SLOTS).fill(0), leads: Array(SLOTS).fill(0) }]));
+    for (const teacher of ctx.teachers) {
+        const slots = locations.get(teacher.id);
+        for (let i = 0; i < SLOTS; i++) {
+            const place = slots[i];
+            const counted = place.type === 'room' && tally.get(place.roomId);
+            if (!counted) continue;
+            counted.present[i]++;
+            if (teacher.role === 'lead') counted.leads[i]++;
+        }
+    }
+    return tally;
+}
+
+function assessRoom(ctx, room, { present, leads }) {
     const ageGroupIds = room.ageGroupIds ?? [];
     const groups = ageGroupIds.map((id) => ctx.ageGroups.get(id));
     if (groups.some((g) => g && !(Number.isFinite(g.childrenPerTeacher) && g.childrenPerTeacher >= 1))) {
@@ -687,8 +773,6 @@ function assessRoom(ctx, room, locations) {
     const hours = hoursFor(ctx, room.id);
     const children = hours.closed ? 0 : childrenIn(ctx, room);
     const required = [];
-    const present = [];
-    const leads = [];
     let noAgeGroup = false;
     for (let i = 0; i < SLOTS; i++) {
         const minute = i * SLOT_MINUTES;
@@ -698,17 +782,6 @@ function assessRoom(ctx, room, locations) {
         // A count that can't be judged leaves the need unknown ("?"), never "needs nobody".
         const need = isOpen && children === null ? null : rule;
         required.push(need);
-        let count = 0;
-        let lead = 0;
-        for (const teacher of ctx.teachers) {
-            const place = locations.get(teacher.id)[i];
-            if (place.type === 'room' && place.roomId === room.id) {
-                count++;
-                if (teacher.role === 'lead') lead++;
-            }
-        }
-        present.push(count);
-        leads.push(lead); // how many leads are present
     }
     // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
     if (noAgeGroup) problem(ctx, { rule: 'R12', kind: 'noAgeGroup', roomId: room.id });
@@ -871,7 +944,7 @@ const COLLATOR = new Intl.Collator('en', { sensitivity: 'base' });
 export function coverOptions(data, date, roomId, start, end) {
     const refused = checkTimes(start, end);
     if (refused) throw new Error(`Refused: ${refused}`);
-    const work = analyse(data, date);
+    const work = analyse(keptFor(data).plain, date);
     if (!work.ctx.roomsById.get(roomId)?.active) throw new Error('Refused: noSuchRoom');
     const teachers = work.ctx.teachers
         .filter((t) => t.active)

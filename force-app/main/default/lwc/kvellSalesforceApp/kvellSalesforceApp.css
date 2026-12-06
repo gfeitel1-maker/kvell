@@ -5,9 +5,14 @@
     padding: 12px 16px;
 }
 
+.again {
+    margin: 0 16px 16px;
+}
+
 /* Salesforce's message is for the screen, not the printed plan. */
 @media print {
-    .error {
+    .error,
+    .again {
         display: none;
     }
 }

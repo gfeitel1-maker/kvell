@@ -3,7 +3,7 @@ import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 import { toCenterData, toRecordFields, linkChanges } from 'c/kvellRecords';
-import { addDays, todayIn } from 'c/coverageRules';
+import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
 
 const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
 const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
@@ -23,6 +23,7 @@ export default class KvellSalesforceApp extends LightningElement {
     saved; // the answer to the last change sent with a token: { token, ok, error }
     queue = Promise.resolve(); // changes are saved one at a time, each with its reload
     newest = null; // the newest load's promise, so a save can wait for whichever load ends last
+    failed = null; // the dates the newest finished load asked for, when it failed
 
     connectedCallback() {
         this.openOnToday();
@@ -31,14 +32,24 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * The first load centres on UTC's date, because the center's time zone arrives with its records.
      * On the last evening of a month in the Americas UTC is already on the 1st, so the center's month
-     * (D58) isn't whole: then load once more around the center's today.
+     * (D58) isn't whole; ahead of UTC (Auckland on the 1st) the 31st day after the center's today
+     * isn't held. Either way, load once more around the center's today.
      */
     async openOnToday() {
         const utc = todayIn(undefined, Date.now());
         await this.load(utc);
         // Only when what is held is still this load's (a screen may have asked for other dates meanwhile).
         const held = this.data?.range;
-        if (held && this.centeredOn() === utc && `${this.today.slice(0, 7)}-01` < held.from) await this.load(this.today);
+        if (held && this.centeredOn() === utc && (`${this.today.slice(0, 7)}-01` < held.from || addDays(this.today, AFTER) > held.to)) await this.load(this.today);
+    }
+
+    /** Nothing could be loaded as Kvell opened: offered as Try again, since no screen can ask until something is held. */
+    get canTryAgain() {
+        return Boolean(this.error) && !this.data && !this.loading;
+    }
+
+    tryAgain() {
+        this.openOnToday();
     }
 
     load(date) {
@@ -66,8 +77,12 @@ export default class KvellSalesforceApp extends LightningElement {
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
             this.data = { ...data, range: { from, to } };
+            this.failed = null;
         } catch (e) {
-            if (ticket === this.latest) this.error = messageOf(e);
+            if (ticket === this.latest) {
+                this.error = messageOf(e);
+                this.failed = { from, to };
+            }
         } finally {
             if (ticket === this.latest) this.loading = null;
         }
@@ -88,9 +103,37 @@ export default class KvellSalesforceApp extends LightningElement {
      * with it) is held or loading.
      */
     handleNeedData(event) {
+        this.refreshToday();
         const { date, from = date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
         if (!held || from < held.from || to > held.to) this.load(date);
+    }
+
+    /** A screen was chosen: today is worked out again. */
+    handleShown() {
+        this.refreshToday();
+    }
+
+    /**
+     * Today worked out again (cheap), when a screen asks for records or another screen is chosen,
+     * so after midnight Kvell moves on to the new today without waiting for a load (B42). The new
+     * today's week, month and the 31 days after it are loaded when they aren't held. A time zone
+     * that can't be used was already said at the load; it isn't said again here.
+     */
+    refreshToday() {
+        if (!this.data) return;
+        let now;
+        try {
+            now = todayIn(this.data.center.timeZone, Date.now());
+        } catch {
+            now = todayIn(undefined, Date.now());
+        }
+        if (now === this.today) return;
+        this.today = now;
+        const monday = addDays(now, 1 - weekdayOf(now));
+        const monthStart = `${now.slice(0, 7)}-01`;
+        const held = this.loading ?? this.data.range;
+        if ((monthStart < monday ? monthStart : monday) < held.from || addDays(now, AFTER) > held.to) this.load(now);
     }
 
     /**
@@ -131,11 +174,20 @@ export default class KvellSalesforceApp extends LightningElement {
         } catch (e) {
             failed = { error: e };
         }
-        const around = change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
+        // A load under way was asked for by a screen (other dates) and may have read before this
+        // change: reload those dates, or they would never arrive. Otherwise keep the window held.
+        const around = this.loading
+            ? this.centeredOn(this.loading)
+            : change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
         await this.load(around);
         // A load asked for meanwhile (a screen that needs other dates) supersedes this one; wait for
         // it too, so the answer and the next change see records read after this change.
         await this.settled();
+        // If the newest load failed, the records held may be from before this change: try once more.
+        if (this.failed) {
+            await this.load(this.centeredOn(this.failed));
+            await this.settled();
+        }
         if (failed) this.error = messageOf(failed.error);
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
     }
@@ -147,7 +199,12 @@ export default class KvellSalesforceApp extends LightningElement {
         const id = values.Id ? (await updateRecord({ fields: values }), values.Id) : (await createRecord({ apiName, fields: values })).id;
         const links = kind === 'room' && ageGroupIds ? ['roomAgeGroups', ageGroupIds] : kind === 'specialDay' && roomIds ? ['specialDayRooms', roomIds] : null;
         if (!links) return;
-        const { add, remove } = linkChanges(links[0], id, links[1], this.data?.links);
+        // Worked out from the links Salesforce holds now, not those held on screen, which may be out
+        // of date (a reload that failed, another admin's change), so no link is made twice.
+        // A new record has no links yet.
+        const dayDate = kind === 'specialDay' ? record.date ?? this.data?.center?.specialDays?.find((d) => d.id === id)?.date : undefined;
+        const held = values.Id ? await this.currentLinks(dayDate) : undefined;
+        const { add, remove } = linkChanges(links[0], id, links[1], held);
         try {
             for (const link of add) await createRecord(link);
         } catch (e) {
@@ -163,9 +220,19 @@ export default class KvellSalesforceApp extends LightningElement {
         for (const linkId of remove) await deleteRecord(linkId);
     }
 
-    /** The date the records held are centred on, so a reload keeps the same window. Only once records are held. */
-    centeredOn() {
-        return addDays(this.data.range.to, -AFTER);
+    /**
+     * The links Salesforce holds now. A room's age group links come whole with any load; a special
+     * day's rooms come with special days from the load's first date on, so load around its date.
+     */
+    async currentLinks(date) {
+        const around = date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
+        const { from, to } = windowAround(around);
+        return toCenterData(await loadCenter({ fromDate: from, toDate: to })).links;
+    }
+
+    /** The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window. */
+    centeredOn(range = this.data.range) {
+        return addDays(range.to, -AFTER);
     }
 }
 
@@ -183,15 +250,17 @@ function windowAround(date) {
  */
 function messageOf(error) {
     const body = error?.body;
+    // An entry may be { message } or the words alone; the record service may send a list as the body.
+    const words = (e) => (typeof e === 'string' ? e : e?.message);
     const fieldErrors = Object.values(body?.fieldErrors ?? {}).flat();
     const outputFieldErrors = Object.values(body?.output?.fieldErrors ?? {}).flat();
     const found = [
-        ...outputFieldErrors.map((e) => e.message),
-        ...(body?.output?.errors ?? []).map((e) => e.message),
-        body?.message,
-        ...(body?.pageErrors ?? []).map((e) => e.message),
-        ...fieldErrors.map((e) => e.message),
-        error?.message
+        ...outputFieldErrors.map(words),
+        ...(body?.output?.errors ?? []).map(words),
+        ...(Array.isArray(body) ? body.map(words) : [words(body)]),
+        ...(body?.pageErrors ?? []).map(words),
+        ...fieldErrors.map(words),
+        words(error)
     ].find(Boolean);
     return found ?? 'Something went wrong. Please try again.';
 }

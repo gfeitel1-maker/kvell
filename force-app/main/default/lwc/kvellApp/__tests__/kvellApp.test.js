@@ -89,9 +89,116 @@ describe('Kvell app shell', () => {
         panel.dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
         await flush();
         expect(saved.mock.calls[0][0].detail).toEqual({
-            change: { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } }
+            change: { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }, token: expect.any(String) }
         });
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
+    });
+
+    test('ACT-17 choosing a screen tells whatever holds the records, so it can work out today again', async () => {
+        const el = render();
+        const shown = jest.fn();
+        el.addEventListener('shown', shown);
+        go(el, 'calendar');
+        go(el, 'nowhere');
+        await flush();
+        expect(shown.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'calendar' }]);
+    });
+
+    test('ACT-16 once a cover is answered, the grid says who now covers which room and when, in the center\'s words; a refusal in its own words', async () => {
+        const data = smallCenter({ words: { covering: 'subbing in' }, rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, name: ' Pre-K 2 ' } : r)) });
+        const el = await renderDay(data);
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const status = () => el.shadowRoot.querySelector('.day-status');
+        const choose = async (teacherId, start = '09:00', end = '10:00') => {
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start, end } }));
+            await flush();
+            el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+            await flush();
+            return sent.at(-1).token;
+        };
+        const token = await choose('t-cara', '10:45', '11:15');
+        expect(status().getAttribute('role')).toBe('status');
+        // Nothing is said until the save is answered: new records alone don't say it saved.
+        el.data = { ...data };
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token: 'someone-else', ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('Cara Float is now subbing in Pre-K 2, 10:45 AM to 11:15 AM.');
+        // A second answer to the same token says nothing new; opening Assign cover again clears it.
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(status().textContent).toBe('');
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        // Refused: the refusal's own words.
+        const refused = await choose('t-dov');
+        el.saved = { token: refused, ok: false, error: 'This teacher is already covering then.' };
+        await flush();
+        expect(status().textContent).toBe("Cover for Dov Test in Pre-K 2 wasn't saved: This teacher is already covering then.");
+        // Moving to another day clears it; a refusal with no words still says it wasn't saved.
+        nav(el, 'next').click();
+        await flush();
+        expect(status().textContent).toBe('');
+        nav(el, 'previous').click();
+        await flush();
+        const silent = await choose('t-ana');
+        el.saved = { token: silent, ok: false };
+        await flush();
+        expect(status().textContent).toBe("Cover for Ana Example in Pre-K 2 wasn't saved: it could not be saved.");
+        // A teacher or room gone from the records reads "(no name)"; another screen clears the line.
+        const gone = await choose('t-gone');
+        el.saved = { token: gone, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe('(no name) is now subbing in Pre-K 2, 9:00 AM to 10:00 AM.');
+        go(el, 'home');
+        await flush();
+        go(el, 'day');
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = null;
+        await flush();
+        expect(el.saved).toBeNull();
+    });
+
+    test('ACT-16 every cover waited for is answered, each by its own token; one for a day no longer shown names its day', async () => {
+        const el = await renderDay();
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const status = () => el.shadowRoot.querySelector('.day-status');
+        const choose = async (teacherId) => {
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+            await flush();
+            el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+            await flush();
+            return sent.at(-1).token;
+        };
+        // Two covers chosen before either is answered: the first refused, the second saved. Both are said.
+        const first = await choose('t-dov');
+        const second = await choose('t-cara');
+        el.saved = { token: first, ok: false, error: 'This teacher is already covering then.' };
+        el.saved = { token: second, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe("Cover for Dov Test in Pre-K wasn't saved: This teacher is already covering then. Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.");
+        // An answer arriving after the admin moved to another day names the cover's own day.
+        const late = await choose('t-ana');
+        nav(el, 'next').click();
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token: late, ok: false, error: 'Refused.' };
+        await flush();
+        expect(status().textContent).toBe("Cover for Ana Example in Pre-K on Monday, December 7 wasn't saved: Refused.");
+        // An answer arriving while another screen is shown isn't said, and isn't waiting on the grid either.
+        const away = await choose('t-ben');
+        go(el, 'calendar');
+        el.saved = { token: away, ok: true, error: null };
+        go(el, 'day');
+        await flush();
+        expect(status().textContent).toBe('');
     });
 
     test('ACT-5 SHOW-15 closing the panel, or moving to another day, puts it away', async () => {
@@ -109,6 +216,25 @@ describe('Kvell app shell', () => {
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
         expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('ACT-5 SHOW-26 records reloading with Assign cover\'s room made inactive, or gone, close it and keep the frame working', async () => {
+        for (const change of [(rooms) => rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r)), (rooms) => rooms.filter((r) => r.id !== 'r-pre')]) {
+            const el = await renderDay();
+            const saved = jest.fn();
+            el.addEventListener('save', saved);
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '07:00', end: '18:00' } }));
+            await flush();
+            expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).not.toBeNull();
+            const data = smallCenter();
+            el.data = { ...data, rooms: change(data.rooms) };
+            await flush();
+            expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
+            expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('.title'));
+            expect(view(el).plan.date).toBe(MONDAY);
+            expect(saved).not.toHaveBeenCalled();
+            document.body.removeChild(el);
+        }
     });
 
     test('new data replans the same day; before any data, nothing is planned', async () => {
@@ -158,6 +284,46 @@ describe('Kvell app shell, home', () => {
         go(el, 'home');
         await flush();
         expect(view(el)).toBeNull();
+    });
+
+    test('SHOW-16 after midnight, Grid from the home opens the new today; a day chosen on the grid stays', async () => {
+        const el = render();
+        await flush();
+        el.today = TUESDAY;
+        await flush();
+        go(el, 'day');
+        await flush();
+        expect(view(el).plan.date).toBe(TUESDAY);
+        // The new today may arrive after the grid already shows (the holder answers Grid's own
+        // choice): a grid still on the old today moves with it.
+        el.today = '2026-12-09';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-09');
+        // A day the admin moved to stays, even when it is today.
+        nav(el, 'previous').click();
+        nav(el, 'next').click();
+        await flush();
+        el.today = '2026-12-10';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-09');
+        // Today on the grid follows today again; so does a day opened from another screen once the home is chosen.
+        nav(el, 'today').click();
+        await flush();
+        el.today = '2026-12-11';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-11');
+        go(el, 'home');
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-11' } }));
+        await flush();
+        el.today = '2026-12-12';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-11');
+        go(el, 'home');
+        go(el, 'day');
+        el.today = '2026-12-13';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-13');
     });
 
     test('SHOW-17 choosing a stretch on the home opens its day with Assign cover; choosing a room opens its day at that room', async () => {
@@ -296,6 +462,12 @@ describe('Kvell app shell, home', () => {
             await flush();
             expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
+        // A teacher's week settles Make inactive on the answer too (TEACH-20).
+        go(el, 'teacher', { teacherId: 't-ana' });
+        await flush();
+        el.saved = { token: 'teacher-1', ok: true, error: null };
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teacher-week').saved).toEqual({ token: 'teacher-1', ok: true, error: null });
         go(el, 'calendar');
         await flush();
         el.shadowRoot.querySelector('c-kvell-calendar').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));

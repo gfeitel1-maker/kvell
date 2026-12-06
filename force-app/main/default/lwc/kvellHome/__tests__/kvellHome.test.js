@@ -146,8 +146,8 @@ describe('home', () => {
         const el = render(data);
         const rows = rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent]);
         expect(rows.filter(([, d]) => /worked out/.test(d))).toEqual([
-            ['Toddlers', "Its need can't be worked out: it has no age band; give it an age band"],
-            ['Pre-K', "Its need can't be worked out: it has no age band; give it an age band"]
+            ['Toddlers', "Its need can't be worked out: it has no age band; choose its age band"],
+            ['Pre-K', "Its need can't be worked out: it has no age band; choose its age band"]
         ]);
         rowsOf(el, 'setup')[0].click();
         await flush();
@@ -163,6 +163,55 @@ describe('home', () => {
         leadRow.click();
         await flush();
         expect(panel(badEl, 'chosen').querySelector('[data-action="teachers"]').textContent).toBe('Change an agreed week in Teachers');
+    });
+
+    test('SHOW-2 SHOW-17 a renamed age group is never given an "a" or "an" guessed from its spelling', () => {
+        const data = smallCenter({ words: { ageGroup: 'hour group' } });
+        data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
+        const el = render(data);
+        expect(el.shadowRoot.textContent).toMatch(/it has no hour group; choose its hour group/);
+        expect(el.shadowRoot.textContent).not.toMatch(/a hour group/);
+    });
+
+    test('SHOW-17 a cover during its teacher\'s absence is listed under coverage today: it fills nothing (R3)', async () => {
+        const data = smallCenter({
+            absences: [absent('t-cara', '09:00', '11:00', { reason: 'PRIVATE-REASON' })],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const el = render(data);
+        const row = rowsOf(el, 'coverage').find((r) => r.querySelector('b').textContent === 'Cara Float');
+        expect([row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag').textContent, row.querySelector('.mark').className])
+            .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, while absent: it fills nothing', 'Absent', 'mark kv-mark-cover']);
+        row.click();
+        await flush();
+        expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in the grid']);
+        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
+        // The day summary keeps to rooms under and covers.
+        const writeText = jest.fn().mockResolvedValue();
+        Object.assign(navigator, { clipboard: { writeText } });
+        panel(el, 'plan').querySelector('[data-action="copy"]').click();
+        await flush();
+        expect(writeText.mock.calls[0][0]).not.toMatch(/fills nothing/);
+        const renamed = render({ ...data, words: { covering: 'filling in', absent: 'out' } });
+        expect(renamed.shadowRoot.textContent).toContain('Filling in Pre-K, 9:00 AM to 10:00 AM, while out: it fills nothing');
+    });
+
+    test('SHOW-25 the chosen item\'s actions stay in sight: a narrower column beside the list, then right under the chosen row', async () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
+        expect(css).toMatch(/@media \(max-width: 1180px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\) 260px;/);
+        expect(css).toMatch(/\.inline-actions \{\s*display: none;/);
+        expect(css).toMatch(/@media \(max-width: 900px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.inline-actions \{\s*display: grid;[\s\S]*?\[data-panel='chosen'\] \{\s*display: none;/);
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ana', startDate: TUESDAY, kind: 'sick', status: 'new' }] }));
+        const inline = () => [...el.shadowRoot.querySelectorAll('[data-panel="chosen-inline"]')];
+        // Only the chosen row has its actions under it, the same as the column beside the list.
+        expect(inline().map((d) => [d.previousElementSibling.dataset.id, d.getAttribute('aria-label'), [...d.querySelectorAll('button')].map((b) => b.textContent)]))
+            .toEqual([[rowsOf(el, 'coverage')[0].dataset.id, 'Toddlers', ['Assign cover', 'Open in the grid']]]);
+        const days = opened(el);
+        inline()[0].querySelector('[data-action="assign"]').click();
+        expect(days.mock.calls[0][0].detail).toEqual({ date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' });
+        rowsOf(el, 'requests')[0].click();
+        await flush();
+        expect(inline().map((d) => d.previousElementSibling.dataset.id)).toEqual(['request-q1']);
     });
 
     test('SHOW-17 with nothing to attend to, each group says so', () => {

@@ -251,6 +251,12 @@ describe("one room's week", () => {
         expect($(render(renamed, { roomId: 'r-pre' }), '.fact dt').textContent).toBe('Age band');
     });
 
+    test('ROOMS-12 a center that renames only the singular gets a plural made from it, not Kvell\'s default', () => {
+        const data = smallCenter();
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['tod', 'pre'] } : r));
+        expect($(render({ ...data, words: { ageGroup: 'class' } }), '.fact dt').textContent).toBe('Classes');
+    });
+
     test('ROOMS-13 a day\'s name hovers with the shared kv-target, as a teacher\'s week does, with no hover of its own', () => {
         expect(all(render(), '.day-name').every((b) => b.classList.contains('kv-target'))).toBe(true);
     });
@@ -403,10 +409,9 @@ describe("one room's week", () => {
         data.center = { ...data.center, openTime: '08:00', closeTime: '17:00' };
         data.usualBlocks = data.usualBlocks.map((b) => ({ ...b, start: '08:00', end: '17:00' }));
         expect(hours(render(data))).toEqual(['8 AM', '4 PM']);
-        data.center = { ...data.center, openWeekdays: [] };
-        expect(hours(render(data))).toEqual(['8 AM', '4 PM']);
-        data.center = { openWeekdays: [] };
-        expect(hours(render(data))).toEqual(['7 AM', '5 PM']);
+        // Each change is a new data set, as in Kvell (the rules keep plans per data set).
+        expect(hours(render({ ...data, center: { ...data.center, openWeekdays: [] } }))).toEqual(['8 AM', '4 PM']);
+        expect(hours(render({ ...data, center: { openWeekdays: [] } }))).toEqual(['7 AM', '5 PM']);
     });
 
     test('ROOMS-8 nothing is drawn before the data and today arrive', () => {

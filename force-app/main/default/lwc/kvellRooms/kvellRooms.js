@@ -6,6 +6,7 @@ import {
 } from 'c/kvellRoomFacts';
 
 let tokens = 0; // each save's own token, so only the answer to it settles that save
+const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 
 /**
  * Rooms and age groups (D22, D28, D33, D40, D60, D76). On the left, every room (active and
@@ -60,7 +61,28 @@ export default class KvellRooms extends LightningElement {
     }
     set data(value) {
         this.records = value;
+        this.refresh();
         this.chooseWanted();
+    }
+
+    /**
+     * The open room or age group as the records now have it (as TEACH-4 does for teachers): fields
+     * not typed in follow the records, so Save never quietly writes back old values; fields typed
+     * in stay, and a change made elsewhere is said in words. While a save waits, its answer settles it.
+     */
+    refresh() {
+        if (!this.chosen?.id || !this.draft || this.pending) return;
+        const room = this.chosen.kind === 'room';
+        const record = room ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id);
+        if (!record) return;
+        const stored = room ? roomDraft(record) : ageGroupDraft(record);
+        if (sameDraft(stored, this.baseline)) return;
+        const typed = !sameDraft(this.draft, this.baseline);
+        this.draft = Object.fromEntries(Object.keys(stored).map((k) => [k, sameField(this.draft[k], this.baseline[k]) ? stored[k] : this.draft[k]]));
+        this.baseline = stored;
+        if (!typed) return;
+        const who = record.name?.trim() || `This ${word(room ? 'room' : 'ageGroup', this.words)}`;
+        this.status = `${who} was changed elsewhere; check before saving.`;
     }
 
     /**
@@ -396,7 +418,8 @@ export default class KvellRooms extends LightningElement {
 
     addRoom() {
         const orders = this.roomList.map((r) => r.displayOrder).filter(Number.isInteger);
-        const next = orders.length ? Math.max(...orders) + 1 : 1;
+        // One after the last, but never past the highest display order Salesforce takes (ROOMS-5).
+        const next = orders.length ? Math.min(Math.max(...orders) + 1, 9999) : 1;
         this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }), '[data-action="add-room"]');
     }
 
@@ -433,6 +456,16 @@ export default class KvellRooms extends LightningElement {
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
         this.draft = { ...this.draft, [field]: value };
         this.leaving = false;
+        this.clearError(field);
+    }
+
+    /**
+     * A field changed: its error goes, so a corrected field isn't still marked wrong (S5); Save
+     * checks everything again. The two nap times share their errors, so changing one clears both.
+     */
+    clearError(field) {
+        const gone = NAP_TIMES.includes(field) ? NAP_TIMES : [field];
+        if (gone.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !gone.includes(key)));
     }
 
     toggleAgeGroup(event) {
@@ -495,6 +528,11 @@ const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;
 function sameDraft(a, b) {
     const norm = (d) => JSON.stringify({ ...d, ageGroupIds: d.ageGroupIds ? [...d.ageGroupIds].sort() : undefined });
     return norm(a) === norm(b);
+}
+
+/** One field holds the same value in two drafts (a room's age groups in any order). */
+function sameField(a, b) {
+    return Array.isArray(a) ? sameDraft({ ageGroupIds: a }, { ageGroupIds: b }) : a === b;
 }
 
 const text = (v) => (v === null || v === undefined ? '' : String(v));

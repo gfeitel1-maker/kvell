@@ -16,6 +16,7 @@
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
+                <p lwc:if={isDay} class="kv-status kv-label day-status" role="status">{coverStatus}</p>
                 <div lwc:if={isDay} class="body">
                     <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
                     <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} words={words} focus-room={focusRoom} onassigncover={openCover}></c-kvell-daily-view>
@@ -37,7 +38,7 @@
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
+                <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
         </main>
     </div>

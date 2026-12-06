@@ -30,13 +30,16 @@ export default class KvellCoverPanel extends LightningElement {
     get rows() {
         return (this.options ?? []).map((o) => {
             const name = o.name?.trim() || NO_NAME;
+            const effects = o.effects.map((e, i) => ({ key: `e${i}`, text: this.effectText(e) }));
+            // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
+            if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}` });
             return {
                 teacherId: o.teacherId,
                 name,
                 chooseLabel: `Choose ${name}`,
                 facts: o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` })),
-                effects: o.effects.map((e, i) => ({ key: `e${i}`, text: this.effectText(e) })),
-                hasEffects: o.effects.length > 0
+                effects,
+                hasEffects: effects.length > 0
             };
         });
     }

@@ -116,6 +116,18 @@ describe('calendar', () => {
         expect(days[0].querySelector('.day-out').textContent).toBe('1 away');
     });
 
+    test('SHOW-19 two special days on one date are both named, in the week and the month', () => {
+        const data = smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [
+            { id: 's1', date: '2026-12-09', closed: true, roomIds: ['r-tod'], label: 'Toddler trip' },
+            { id: 's2', date: '2026-12-09', closed: true, roomIds: ['r-pre'], label: 'Pre-K painting' }
+        ] } });
+        const el = render(data);
+        const day = el.shadowRoot.querySelector('.week [data-date="2026-12-09"]');
+        expect(day.querySelector('.day-special').textContent).toBe('Toddler trip, Pre-K painting');
+        expect(day.getAttribute('aria-label')).toMatch(/\. Toddler trip, Pre-K painting$/);
+        expect(el.shadowRoot.querySelector('.month [data-date="2026-12-09"]').getAttribute('aria-label')).toMatch(/\. Toddler trip, Pre-K painting$/);
+    });
+
     test('nothing shows without data, and a room closed for the day shows in the week', () => {
         const empty = createElement('c-kvell-calendar', { is: KvellCalendar });
         document.body.appendChild(empty);

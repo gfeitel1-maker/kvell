@@ -46,6 +46,13 @@ describe('assign cover panel', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
+    test('SHOW-27 a teacher absent for the stretch is flagged: choosing them fills nothing, in the center\'s word', () => {
+        const effectsOf = (el) => all(el, '.option[data-teacher-id="t-dov"] .effects li').map((li) => li.textContent);
+        expect(effectsOf(render(data, request))).toEqual(['⚠ Choosing them fills nothing while they are absent']);
+        expect(effectsOf(render(data, request, { absent: 'out' }))).toEqual(['⚠ Choosing them fills nothing while they are out']);
+        expect(all(render(data, request), '.option[data-teacher-id="t-cara"] .effects li')).toEqual([]);
+    });
+
     test('SHOW-2 every fact reads in the center\'s words', () => {
         const busy = smallCenter({
             usualBlocks: [

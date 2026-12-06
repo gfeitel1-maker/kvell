@@ -168,4 +168,10 @@ describe('rules input back to Salesforce records', () => {
         ]);
         expect(linkChanges('roomAgeGroups', 'r9', [], {}).remove).toEqual([]);
     });
+
+    test('DATA-6 a link held twice is removed down to one, and never made again', () => {
+        const links = { roomAgeGroups: [{ id: 'l1', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l2', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l3', roomId: 'r1', ageGroupId: 'g2' }] };
+        expect(linkChanges('roomAgeGroups', 'r1', ['g1', 'g2'], links)).toEqual({ add: [], remove: ['l2'] });
+        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({ add: [], remove: ['l1', 'l2'] });
+    });
 });

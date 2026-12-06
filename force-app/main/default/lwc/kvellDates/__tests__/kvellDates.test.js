@@ -301,6 +301,182 @@ describe('LEAVE-6 the readable part of an email file', () => {
     });
 });
 
+describe('LEAVE-1 LEAVE-2 header lines count only where an email has them', () => {
+    test('B10: a teacher\'s own "From:", "To:" and "Date:" lines are the request, not headers', () => {
+        const form = read('Time off request\nFrom: Dec 21\nTo: Dec 23\nReason: family trip');
+        expect([form.startDate, form.endDate, form.from]).toEqual(['2026-12-21', '2026-12-23', null]);
+        expect(dates('From: ana.example@center.test\n\nName: Ana\nDate: Friday Dec 11\nReason: sick')).toEqual(['2026-12-11', null]);
+        expect(read('From: Dec 21\nTo: Dec 23')).toMatchObject({ from: null, startDate: '2026-12-21', endDate: '2026-12-23' });
+        // A From line that is not a date starts an email's headers anywhere (Outlook, pasted).
+        expect(dates('Please see below\n\nFrom: Ana Example\nSent: Tuesday, December 1, 2026 7:00 AM\nTo: Office\nSubject: out\n\nOut tomorrow')).toEqual(['2026-12-02', null]);
+        expect(read('See below\n\nFrom: Ben <ben@center.test>\nDate: Fri, 4 Dec 2026 10:00\nTo: office@center.test\n\nOut tomorrow')).toMatchObject({ teacherId: 't-ben', startDate: '2026-12-05' });
+    });
+
+    test('B12: in a forwarded email, "tomorrow" counts from the teacher\'s own email', () => {
+        const g = read('From: director@center.test\nDate: Fri, 4 Dec 2026 10:00:00 -0500\n\nFYI\n\n---------- Forwarded message ---------\nFrom: Ana <ana.example@center.test>\nDate: Tue, 1 Dec 2026 07:00:00 -0500\nSubject: out\n\nI will be out tomorrow');
+        expect([g.teacherId, g.startDate]).toEqual(['t-ana', '2026-12-02']);
+        const outlook = read('From: office@center.test\nDate: Fri, 4 Dec 2026 10:00\n\n________________________________\nFrom: Ben <ben@center.test>\nSent: Tuesday, December 1, 2026 7:00 AM\n\nOut tomorrow');
+        expect([outlook.teacherId, outlook.startDate]).toEqual(['t-ben', '2026-12-02']);
+        // No date with the teacher's From line: the first one given.
+        expect(read('From: office@center.test\nDate: Fri, 4 Dec 2026 10:00\n\n-----Original Message-----\nFrom: Ben <ben@center.test>\n\nOut tomorrow').startDate).toBe('2026-12-05');
+    });
+});
+
+describe('LEAVE-2 more ways days are written', () => {
+    test('S3: a date written out in the message beats "tomorrow" or a weekday in the subject', () => {
+        const sunday = 'From: Ben <ben@center.test>\nDate: Sun, 6 Dec 2026 19:02:00 -0500\nSubject: sick tomorrow\n\n';
+        expect(dates(`${sunday}Sorry, I won't be in on Tuesday Dec 8.`)).toEqual(['2026-12-08', null]);
+        expect(dates('Subject: out Monday\n\nI need Dec 9-10 off')).toEqual(['2026-12-09', '2026-12-10']);
+        // With no date written out in the message, the subject's word still counts.
+        expect(dates(`${sunday}Sorry, I won't be in.`)).toEqual(['2026-12-07', null]);
+        expect(dates(`${sunday}I won't be in Tuesday either.`)).toEqual(['2026-12-07', null]);
+        // A date written out in the subject is still the first day.
+        expect(dates('Subject: out Dec 9\n\nback on Dec 14, out tomorrow too')).toEqual(['2026-12-09', null]);
+        // Inside a forwarded email, its own subject counts the same way.
+        expect(dates('From: Office <office@center.test>\nSubject: Fwd: sick today\n\n---------- Forwarded message ---------\nFrom: Ben <ben@center.test>\nSubject: sick today\n\nOut 12/10')).toEqual(['2026-12-10', null]);
+    });
+
+    test('B5: a reply\'s "On ... wrote:" line is not a day off', () => {
+        expect(dates('From: ana.example@center.test\n\nSee below, same as I said.\n\nOn Mon, Dec 7, 2026 at 8:14 AM Ana <ana.example@center.test> wrote:\n> I need Dec 18 off')).toEqual(['2026-12-18', null]);
+        expect(dates('See below.\n\nOn Dec 4, 2026, at 9:02 AM, Ana <ana.example@center.test> wrote:\n> Out Friday')).toEqual(['2026-12-11', null]);
+        // Wrapped onto two lines, as Gmail does with a long name.
+        expect(dates('See below.\n\nOn Fri, Dec 4, 2026 at 9:02 AM Ana Example <\nana.example@center.test> wrote:\n> Out Dec 18')).toEqual(['2026-12-18', null]);
+        expect(dates('On Friday I will be out')).toEqual(['2026-12-11', null]);
+    });
+
+    test('B6: a weekday with its date written in numbers is that date', () => {
+        expect(dates('I will be out Mon 12/14')).toEqual(['2026-12-14', null]);
+        expect(dates('Out Mon 12/14 - Wed 12/16')).toEqual(['2026-12-14', '2026-12-16']);
+        expect(dates('Out Monday, 12/14/27')).toEqual(['2027-12-14', null]);
+    });
+
+    test('B8: weekdays listed in a row are a range', () => {
+        expect(dates("I'll be out Thursday and Friday")).toEqual(['2026-12-10', '2026-12-11']);
+        expect(dates('Out Wednesday, Thursday and Friday')).toEqual(['2026-12-09', '2026-12-11']);
+        expect(dates('Out today and tomorrow')).toEqual([TODAY, '2026-12-08']);
+        expect(dates('Out Mon, Dec 14 and Tue, Dec 15')).toEqual(['2026-12-14', '2026-12-15']);
+        expect(dates('Out Dec 9 and Dec 10')).toEqual(['2026-12-09', '2026-12-10']);
+    });
+
+    test('B9: "between" one date "and" another is a range', () => {
+        expect(dates('Away between Dec 21 and Dec 23')).toEqual(['2026-12-21', '2026-12-23']);
+        expect(dates('Away between Dec 21 and 23')).toEqual(['2026-12-21', '2026-12-23']);
+        expect(dates('Away between Monday and Wednesday')).toEqual([TODAY, '2026-12-09']);
+        expect(dates('Away between Dec 21 and 9am')).toEqual(['2026-12-21', null]);
+    });
+
+    test('B11: "back to work" and "return to work" give the day they return, not a day off', () => {
+        expect(read('I have the flu. I will be back to work on Thursday.').startDate).toBeNull();
+        expect(read('Surgery recovery, I return to work Dec 14').startDate).toBeNull();
+        expect(dates('Out tomorrow, returning to work on Thursday')).toEqual(['2026-12-08', null]);
+    });
+
+    test('LEAVE-2 "won\'t be back until Thursday" gives the day they return, so the last day off is the day before', () => {
+        expect(dates("I won't be back to work until Thursday")).toEqual([null, '2026-12-09']);
+        expect(dates('Not back until Dec 14, sorry')).toEqual([null, '2026-12-13']);
+        expect(dates('I am not returning till the 10th')).toEqual([null, '2026-12-09']);
+        // "Out until" names the last day off (LEAVE-2), weekday or date.
+        expect(dates('Out until Thursday')).toEqual([null, '2026-12-10']);
+    });
+
+    test('B19: a range\'s last day number smaller than its first is in the next month', () => {
+        expect(dates('Out Dec 30-2', '2026-12-28')).toEqual(['2026-12-30', '2027-01-02']);
+    });
+
+    test('Outlook\'s "Sent:" line with its year is the date the email was sent', () => {
+        expect(dates('Sent: Friday, December 4, 2026 8:14 AM\nTo: office@center.test\n\nOut tomorrow')).toEqual(['2026-12-05', null]);
+    });
+});
+
+describe('LEAVE-5 listed days that are not in a row say so', () => {
+    test('B7: days listed with their month repeated', () => {
+        expect(read('Out Dec 9 and Dec 11')).toMatchObject({ startDate: '2026-12-09', endDate: null, scattered: true });
+        expect(read('Out 12/9 and 12/11')).toMatchObject({ startDate: '2026-12-09', endDate: null, scattered: true });
+        expect(read('Out Dec 9, 10 and Dec 14')).toMatchObject({ endDate: null, scattered: true });
+        expect(read('Out Dec 9 and Feb 30')).toMatchObject({ endDate: null, scattered: true });
+        expect(read('Days off:\nDec 9\nDec 11')).toMatchObject({ startDate: '2026-12-09', scattered: true });
+        expect(read('Days off:\n• Dec 9\n• Dec 10')).toMatchObject({ startDate: '2026-12-09', endDate: '2026-12-10', scattered: false });
+    });
+
+    test('B8: weekdays listed that are not in a row', () => {
+        expect(read('Out Monday and Wednesday')).toMatchObject({ startDate: TODAY, endDate: null, scattered: true });
+        // A different kind of date after it is not part of a list.
+        expect(read('Out Dec 9, Thursday is fine too')).toMatchObject({ endDate: null, scattered: false });
+        expect(read('Out Thursday and sun burned')).toMatchObject({ endDate: null, scattered: false });
+    });
+});
+
+describe('LEAVE-3 a time "to close" ends at the center\'s closing time', () => {
+    test('H3: "from 1 to close" is 1 PM to closing when the closing time is known', () => {
+        const at = (text, closes) => {
+            const r = readRequest(text, TODAY, TEACHERS, closes);
+            return [r.start, r.end];
+        };
+        expect(at('out Thursday afternoon from 1 to close', '18:00')).toEqual(['13:00', '18:00']);
+        expect(at('out from 2:30pm until closing', '17:30')).toEqual(['14:30', '17:30']);
+        expect(at('leaving at 3 to end of day', '18:00')).toEqual(['15:00', '18:00']);
+        // Not known, or not after the start: no times (a whole day, for the admin to check).
+        expect(at('out from 1 to close')).toEqual([null, null]);
+        expect(at('out from 1 to close', 'soon')).toEqual([null, null]);
+        expect(at('out from 7pm to close', '18:00')).toEqual([null, null]);
+        // A written range still comes first.
+        expect(at('out 9-11am, then from 1 to close', '18:00')).toEqual(['09:00', '11:00']);
+    });
+});
+
+describe('LEAVE-6 more email files', () => {
+    test('B13: a file saved with a "From - " line first is still decoded', () => {
+        const raw = 'From - Mon Dec 07 08:14:00 2026\nX-Mozilla-Status: 0001\nFrom: Ana <ana.example@center.test>\nDate: Mon, 7 Dec 2026 08:14:00 -0500\nSubject: =?UTF-8?B?T3V0IERlYyAxOA==?=\nContent-Type: text/plain\nContent-Transfer-Encoding: base64\n\nT3V0IERlYyAxOCBmb3IgYSB3ZWRkaW5n\n';
+        expect(readableText(raw)).toBe('From: Ana <ana.example@center.test>\nDate: Mon, 7 Dec 2026 08:14:00 -0500\nSubject: Out Dec 18\n\nOut Dec 18 for a wedding');
+        expect(read(readableText(raw)).startDate).toBe('2026-12-18');
+        // A note that only starts like one is kept as it is.
+        expect(readableText('From Monday to Wednesday I am out')).toBe('From Monday to Wednesday I am out');
+    });
+
+    test('B14: encoded From and Subject lines are decoded', () => {
+        const raw = 'From: =?UTF-8?Q?Ana_Ex=C3=A1mple?= <ana.example@center.test>\nDate: Mon, 7 Dec 2026 08:14:00 -0500\nSubject: =?UTF-8?B?T3V0IERlYyAxOA==?=\n\nSee subject.';
+        expect(readableText(raw)).toContain('Subject: Out Dec 18');
+        expect(readableText(raw)).toContain('From: Ana Exámple <ana.example@center.test>');
+        expect(readableText('From: a@center.test\nSubject: =?utf-8?q?Out_Dec?= =?utf-8?q?_18?=\n\nx')).toContain('Subject: Out Dec 18');
+        expect(readableText('From: a@center.test\nSubject: =?iso-8859-1?q?caf=E9?=\n\nx')).toContain('Subject: café');
+        expect(readableText('From: a@center.test\nSubject: =?utf-8?b?***?=\n\nx')).toContain('Subject: =?utf-8?b?***?=');
+    });
+
+    test('B15: the message is shown, not a text file attached to it', () => {
+        const raw = ['From: ana.example@center.test', 'Content-Type: multipart/mixed; boundary="MIX"', '', '--MIX', 'Content-Type: multipart/alternative; boundary="ALT"', '', '--ALT', 'Content-Type: text/plain', '', 'Out Dec 18 please', '--ALT', 'Content-Type: text/html', '', '<p>Out Dec 18 please</p>', '--ALT--', '--MIX', 'Content-Type: text/plain; name="lesson-plan.txt"', 'Content-Disposition: attachment; filename="lesson-plan.txt"', '', 'Lesson plan for Jan 5 to Jan 9', '--MIX--', ''].join('\n');
+        expect(readableText(raw)).toBe('From: ana.example@center.test\n\nOut Dec 18 please');
+        const htmlOnly = ['From: a@center.test', 'Content-Type: multipart/mixed; boundary="M"', '', '--M', 'Content-Type: text/plain; name="notes.txt"', '', 'Notes for Jan 5', '--M', 'Content-Type: text/html', '', '<p>Out Dec 18</p>', '--M--'].join('\n');
+        expect(readableText(htmlOnly)).toBe('From: a@center.test\n\nOut Dec 18');
+        const onlyAttached = ['From: a@center.test', 'Content-Type: multipart/mixed; boundary="M"', '', '--M', 'Content-Disposition: attachment', '', 'Notes', '--M--'].join('\n');
+        expect(readableText(onlyAttached)).toBe('From: a@center.test');
+    });
+
+    test('B16: HTML entities are decoded and list items are lines of their own', () => {
+        const raw = 'From: ana.example@center.test\nContent-Type: text/html\n\n<p>Away Dec 21&ndash;23</p>';
+        expect(dates(readableText(raw))).toEqual(['2026-12-21', '2026-12-23']);
+        expect(readableText('From: a@center.test\nContent-Type: text/html\n\nAway Dec 21&#8211;23 &#x2014; caf&eacute; &mdash; &rsquo;&hellip; &bogus; &#9999999;')).toBe('From: a@center.test\n\nAway Dec 21–23 — café — ’… &bogus; &#9999999;');
+        const list = 'From: a@center.test\nContent-Type: text/html\n\n<p>Days off:</p><ul><li>Dec 9</li><li>Dec 11</li></ul>';
+        expect(read(readableText(list))).toMatchObject({ startDate: '2026-12-09', scattered: true });
+    });
+
+    test('B17: a quoted-printable body keeps characters written as they are', () => {
+        const raw = 'From: ana.example@center.test\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quoted-printable\n\nAway Dec 21—23 caf=C3=A9';
+        expect(readableText(raw)).toBe('From: ana.example@center.test\n\nAway Dec 21—23 café');
+        expect(readableText('From: a@center.test\nContent-Transfer-Encoding: quoted-printable\n\nhi \uD800 there 🙂')).toBe('From: a@center.test\n\nhi � there 🙂');
+    });
+});
+
+describe('LEAVE-6 LEAVE-13 a large broken file is read quickly', () => {
+    test('B20: HTML with no closing ">" or unclosed style blocks does not stall the screen', () => {
+        const t0 = Date.now();
+        readableText(`From: a@b.test\nContent-Type: text/html\n\n${'<'.repeat(200000)}`);
+        readableText(`From: a@b.test\nContent-Type: text/html\n\n${'<style'.repeat(150000)}`);
+        expect(Date.now() - t0).toBeLessThan(1000);
+        expect(readableText('From: a@b.test\nContent-Type: text/html\n\n<p>a</p><style>p{}</style><p>b</p><script>x()')).toBe('From: a@b.test\n\na\nb');
+        expect(readableText('From: a@b.test\nContent-Type: text/html\n\n<p>a</p><style>p{}</style')).toBe('From: a@b.test\n\na');
+    });
+});
+
 describe('ROOMS-8 TEACH-13 a week is named by its dates the same way on both week views', () => {
     test('one month says it once; across months both months; across years both years', () => {
         expect(weekLabel('2026-12-07', '2026-12-13')).toBe('December 7 to 13, 2026');

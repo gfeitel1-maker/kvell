@@ -2,6 +2,9 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
+import { NO_NAME, spoken } from 'c/kvellGrid';
+
+let tokens = 0; // each cover's own token, so only the answer to it says whether it saved
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup', 'room', 'teacher'];
 
@@ -20,7 +23,8 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *         (its week, its month and the 31 days after it) on every other screen but a room's week,
  *         which asks for its own dates, as the leave screen does;
  *         `save` { change } when the admin makes a change:
- *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } },
+ *         { type: 'addCover', cover: { teacherId, roomId, date, start, end }, token } (Assign cover;
+ *           the grid says it saved, or why not, once `saved` answers its token),
  *         { type: 'saveRecord', kind, record } (a record in the rules' shape; no id creates it; a
  *           room's ageGroupIds and a special day's roomIds set its links),
  *         { type: 'removeRecord', kind, id },
@@ -28,6 +32,8 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *           saved in order, each only after the one before it has saved, with one reload; the
  *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
+ *         `shown` { screen } whenever a screen is chosen, so the holder can work out today again
+ *           (after midnight, B42).
  * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
  * `openday`; the leave screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
@@ -38,8 +44,39 @@ export default class KvellApp extends LightningElement {
     options = [];
     focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
     returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
-    /** The answer to the last change sent with a token: { token, ok, error } (the leave screen's Accept). */
-    @api saved;
+    dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
+    pendingCovers = new Map(); // covers sent and not yet answered, by token: { teacher, room, date, start, end }
+    coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
+    _saved;
+
+    /**
+     * The answer to the last change sent with a token: { token, ok, error } (the leave screen's
+     * Accept, a cover). Each cover waited for is answered on the grid, in the center's words: that it
+     * saved, or why it didn't, added to what the grid already says, so two covers chosen quickly are
+     * both answered. A cover for a day other than the one shown names its day; an answer arriving
+     * while another screen is shown is not said (the line clears there anyway).
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const pending = value && this.pendingCovers.get(value.token);
+        if (!pending) return;
+        this.pendingCovers.delete(value.token);
+        if (this.screen !== 'day') return;
+        const words = this.words;
+        const on = pending.date === this.state.date ? '' : ` on ${longDate(pending.date)}`;
+        let said;
+        if (value.ok) {
+            said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
+        } else {
+            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+            said = `${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on} wasn't saved: ${why}.`;
+        }
+        this.coverStatus = this.coverStatus ? `${this.coverStatus} ${said}` : said;
+    }
 
     @api
     get data() {
@@ -53,8 +90,15 @@ export default class KvellApp extends LightningElement {
     get today() {
         return this.state.today;
     }
+    /**
+     * A new today (after midnight) moves the chosen day with it while that day was today, unless the
+     * admin chose the day themselves (a day moved to on the grid, or opened from another screen). So
+     * Grid opens the new today even when the new today arrives after the grid is already showing
+     * (SHOW-16).
+     */
     set today(value) {
-        this.update({ today: value, date: this.state.date ?? value });
+        const { date, today } = this.state;
+        this.update({ today: value, date: date === undefined || (date === today && !this.dayChosen) ? value : date });
     }
 
     get words() {
@@ -179,8 +223,7 @@ export default class KvellApp extends LightningElement {
     get dateLabel() {
         const date = this.isHome ? this.state.today : this.state.date;
         if (!date || !(this.isHome || this.isDay)) return '';
-        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-            .format(new Date(`${date}T00:00:00Z`));
+        return longDate(date, true);
     }
 
     /** Today is already shown: Today can't be used, but keeps focus (aria-disabled, not disabled). */
@@ -217,8 +260,11 @@ export default class KvellApp extends LightningElement {
      */
     show({ screen, roomId, ageGroupId, teacherId, requestId }, fromScreen) {
         if (!SCREENS.includes(screen)) return;
+        this.coverStatus = '';
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = fromScreen;
+        if (screen === 'home') this.dayChosen = false;
+        this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;
         if (!data || !today) return;
         if (screen === 'home' && date !== today) this.update({ date: today });
@@ -265,6 +311,8 @@ export default class KvellApp extends LightningElement {
     /**
      * The day is planned only for the grid (other screens plan their own days), and only again when
      * the data, the date or the screen changes; Assign cover's options only when its request does.
+     * When new records leave Assign cover's room inactive or gone, Assign cover closes and focus goes
+     * to the screen's title, so the frame keeps working (SHOW-26).
      */
     update(changes) {
         const before = this.state;
@@ -273,10 +321,20 @@ export default class KvellApp extends LightningElement {
         const held = data && date && screen === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
-        this.options = held && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
+        this.options = [];
+        if (!held || !request) return;
+        try {
+            this.options = coverOptions(data, date, request.roomId, request.start, request.end);
+        } catch (e) {
+            if (!String(e?.message).startsWith('Refused:')) throw e;
+            this.state = { ...this.state, request: null };
+            this.focusTitle = true;
+        }
     }
 
     goTo(date) {
+        this.dayChosen = true;
+        this.coverStatus = '';
         this.update({ date, request: null });
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
@@ -289,11 +347,14 @@ export default class KvellApp extends LightningElement {
         this.goTo(addDays(this.state.date, 1));
     }
 
+    /** Today chosen on the grid: the grid follows today again, as it does from the home. */
     backToToday() {
         if (this.state.date !== this.state.today) this.goTo(this.state.today);
+        this.dayChosen = false;
     }
 
     openCover(event) {
+        this.coverStatus = '';
         this.update({ request: { ...event.detail } });
     }
 
@@ -304,13 +365,26 @@ export default class KvellApp extends LightningElement {
         this.update({ request: null });
     }
 
-    /** A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. */
+    /**
+     * A teacher chosen: the stretch will change once the cover saves, so focus goes to its room. The
+     * cover goes with a token, so the grid says it saved only once its answer comes back (S1).
+     */
     chooseCover(event) {
         const { roomId, start, end } = this.state.request;
+        const { data } = this.state;
         const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
+        const token = `cover-${++tokens}`;
+        this.pendingCovers.set(token, {
+            teacher: data.teachers?.find((t) => t.id === cover.teacherId)?.name?.trim() || NO_NAME,
+            room: data.rooms?.find((r) => r.id === roomId)?.name?.trim() || NO_NAME,
+            date: cover.date,
+            start,
+            end
+        });
+        this.coverStatus = '';
         this.returnFocus = { roomId };
         this.update({ request: null });
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover } } }));
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover, token } } }));
     }
 
     renderedCallback() {
@@ -324,4 +398,10 @@ export default class KvellApp extends LightningElement {
             this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
         }
     }
+}
+
+/** "2026-12-08" as "Tuesday, December 8", with ", 2026" when `withYear`. */
+function longDate(date, withYear = false) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) })
+        .format(new Date(`${date}T00:00:00Z`));
 }

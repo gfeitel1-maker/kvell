@@ -49,10 +49,15 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Records are sorted by id first**, so the result never depends on the order they arrive in.
 - **On a special day, usual schedules shrink to the day's or the room's hours.** A teacher whose
   room closes early shows as not scheduled after that, breaks and planning included; a float keeps
-  the center's hours. Usual blocks are judged against the usual hours, so a special day doesn't
-  flag every weekly schedule.
+  the center's hours, and so does on-shift (float) time of a teacher whose room closed, with any
+  break or planning in it; a break or planning outside that on-shift time still ends when the
+  teacher's room closes. A teacher whose rooms are all closed for the day isn't scheduled, so an
+  absence that day isn't counted. The home room counts only the hours each room has left. Usual
+  blocks are judged against the usual hours, so a special day doesn't flag every weekly schedule
+  (break round, 2026-12-06).
 - **A special day only narrows the hours.** One that would widen them, or names a missing room, is
-  flagged.
+  flagged. Special days that are each fine alone but together leave no hours close the day (or the
+  room), and the one that emptied it is flagged as leaving no hours, so the closing is explained.
 - **A cover that provides the room's only lead is still needed**, when the center has the lead check
   on (R13 with R13a, D74); with it off, the ratio alone decides. A cover into the teacher's own usual
   room is never needed.
