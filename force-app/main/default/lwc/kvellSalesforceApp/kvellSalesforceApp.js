@@ -67,26 +67,28 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * A change from any screen. Covers go through Kvell's Apex (its refusals in their own words);
      * every other record through Salesforce's record service, which applies each admin's access
-     * and the validation rules. Then the records are loaded again, so every screen shows what
-     * Salesforce now holds.
+     * and the validation rules. Then the records are loaded again, refused or not, so every screen
+     * shows what Salesforce now holds: a refusal leaves the records as they were, and a save done
+     * only in part (a special day made, one of its rooms refused) shows as what was made.
      */
     async handleSave(event) {
         const { change } = event.detail;
+        if (!['addCover', 'saveRecord', 'removeRecord'].includes(change.type)) return;
+        let refused;
+        this.error = undefined;
         try {
-            this.error = undefined;
             if (change.type === 'addCover') {
                 const { teacherId, roomId, date, start, end } = change.cover;
                 await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
-                await this.load(date);
-                return;
-            }
-            if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
-            else if (change.type === 'removeRecord') await deleteRecord(change.id);
-            else return;
-            await this.load(this.data?.range ? this.centeredOn() : this.today);
+            } else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
+            else await deleteRecord(change.id);
         } catch (e) {
-            this.error = messageOf(e);
+            refused = messageOf(e);
         }
+        const around = change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
+        await this.load(around);
+        // The refusal outlasts the reload, which would otherwise clear it.
+        if (refused) this.error = refused;
     }
 
     /** Create or update one record; a room's age groups and a special day's rooms are links. */

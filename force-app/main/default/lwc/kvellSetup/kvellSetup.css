@@ -135,20 +135,6 @@
     padding-top: var(--kv-space-2);
 }
 
-.kv-button[disabled] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
-    cursor: default;
-    transform: none;
-    box-shadow: none;
-}
-
-.small {
-    padding: var(--kv-space-1) var(--kv-space-2);
-    font-size: var(--kv-text-sm);
-}
-
 /* Absence reasons: one row each, its name to edit and its moves. */
 .reasons {
     display: grid;

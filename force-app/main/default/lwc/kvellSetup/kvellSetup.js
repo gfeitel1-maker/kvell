@@ -45,6 +45,9 @@ function openWeekdaysOf(center) {
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (list) => [...list].sort();
 
+/** What a special day's editor holds, to tell whether anything was changed since it opened. */
+const snapshot = (d) => JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, sorted(d.roomIds)]);
+
 function isDate(value) {
     try {
         weekdayOf(value);
@@ -97,6 +100,7 @@ export default class KvellSetup extends LightningElement {
     status = '';
     special = null; // the special day being added or edited: a draft, with id when it exists
     removing = null; // the special day asking "Remove?"
+    specialStart = null; // what the editor held when it opened (Escape closes it only unchanged)
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
@@ -131,14 +135,19 @@ export default class KvellSetup extends LightningElement {
     /**
      * Records arrived while saves were waiting: a save whose values are now in the records is
      * saved; any other is not (Salesforce may have refused it), and its draft stays to try again.
+     * It stays waiting, in case later records hold it, but counts as answered, so its Save works again.
      */
     settlePending(value) {
         const waiting = Object.entries(this.pending);
         if (!waiting.length) return;
         const left = {};
+        const records = value ?? {};
         for (const [key, p] of waiting) {
-            if (p.matches(value ?? {})) p.done();
-            else left[key] = p;
+            if (p.matches(records)) p.done(records);
+            else {
+                p.failed?.(records);
+                left[key] = { ...p, answered: true };
+            }
         }
         this.pending = left;
         this.status = Object.keys(left).length
@@ -261,7 +270,8 @@ export default class KvellSetup extends LightningElement {
         if (!typed) errors.timeZone = "Enter the center's time zone, such as America/New_York.";
         else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.`;
         // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
-        else if (!typed.includes('/') && timeZone !== 'UTC') errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.`;
+        // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
+        else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.`;
         if (this.refuse(errors)) return;
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
@@ -363,7 +373,10 @@ export default class KvellSetup extends LightningElement {
 
     editNewReason(event) {
         this.newReason = event.target.value;
-        if (this.newReason.trim()) this.markDirty('reasons');
+        // Typed and cleared again changes nothing, so the list isn't marked unsaved for it.
+        const loaded = this.source?.center?.absenceReasons ?? [];
+        const changed = Boolean(this.newReason.trim()) || !sameList(this.reasonsDraft.map((r) => r.text), loaded);
+        this.dirty = { ...this.dirty, reasons: changed };
     }
 
     newReasonKey(event) {
@@ -506,11 +519,43 @@ export default class KvellSetup extends LightningElement {
             .map((r) => r.id);
         // A room no longer in use (or no longer there) stays listed while chosen, so it can be unticked.
         const others = [...chosen].filter((id) => !active.includes(id));
-        return [...active, ...others].map((id) => ({
+        // The group's error marks its first box, so focus lands there and the error is read with it.
+        const problem = this.errors.rooms;
+        return [...active, ...others].map((id, i) => ({
             id,
             name: active.includes(id) ? this.roomName(id) : `${this.roomName(id)} (not in use)`,
-            checked: chosen.has(id)
+            checked: chosen.has(id),
+            invalid: problem && i === 0 ? 'true' : null,
+            describedBy: problem && i === 0 ? 'special-rooms-error' : null
         }));
+    }
+
+    /** The chosen rooms that are no longer in use, or no longer there. */
+    unusableRooms(d) {
+        const rooms = this.roomsById;
+        return d.roomIds.filter((id) => !rooms.has(id) || rooms.get(id).active === false);
+    }
+
+    /** A special day's Save is waiting for the records, and no reload has answered it yet. */
+    get savingSpecial() {
+        return this.isSaving(`special:${this.special?.token}`);
+    }
+
+    get savingCenter() {
+        return this.isSaving('center');
+    }
+
+    get savingWords() {
+        return this.isSaving('words');
+    }
+
+    get savingReasons() {
+        return this.isSaving('reasons');
+    }
+
+    isSaving(key) {
+        const p = this.pending[key];
+        return p && !p.answered ? 'true' : null;
     }
 
     get roomsLegend() {
@@ -526,7 +571,13 @@ export default class KvellSetup extends LightningElement {
     }
 
     addSpecial() {
-        this.special = { date: '', label: '', closed: true, openTime: '', closeTime: '', roomIds: [] };
+        this.openEditor({ date: '', label: '', closed: true, openTime: '', closeTime: '', roomIds: [] });
+    }
+
+    /** Open the editor on a draft; its token stays with it through every change. */
+    openEditor(draft) {
+        this.special = { ...draft, token: this.nextKey++ };
+        this.specialStart = snapshot(this.special);
         this.removing = null;
         this.errors = {};
         this.status = '';
@@ -535,7 +586,7 @@ export default class KvellSetup extends LightningElement {
 
     editSpecial(event) {
         const d = this.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
-        this.special = {
+        this.openEditor({
             id: d.id,
             original: d.label?.trim() || 'Special day',
             date: d.date ?? '',
@@ -544,11 +595,7 @@ export default class KvellSetup extends LightningElement {
             openTime: d.openTime ?? '',
             closeTime: d.closeTime ?? '',
             roomIds: [...(d.roomIds ?? [])]
-        };
-        this.removing = null;
-        this.errors = {};
-        this.status = '';
-        this.focusAfter = '[data-special="date"]';
+        });
     }
 
     editSpecialField(event) {
@@ -566,8 +613,12 @@ export default class KvellSetup extends LightningElement {
         this.special = { ...this.special, roomIds: event.target.checked ? [...rooms, id] : rooms };
     }
 
+    /**
+     * Escape closes an editor with nothing changed. Once something is typed it does nothing (Escape
+     * also closes a browser's suggestions or date picker), and Cancel is there to throw it away.
+     */
     editorKey(event) {
-        if (event.key === 'Escape') this.cancelSpecial();
+        if (event.key === 'Escape' && snapshot(this.special) === this.specialStart) this.cancelSpecial();
     }
 
     cancelSpecial() {
@@ -585,6 +636,10 @@ export default class KvellSetup extends LightningElement {
         if (!label) errors.label = 'Give it a name, such as Staff training.';
         else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
         if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
+        // The rules treat a special day for a room no longer in use as a problem (R12), so it isn't saved.
+        const unusable = this.unusableRooms(d).map((id) => this.roomName(id));
+        if (unusable.length === 1) errors.rooms = `${unusable[0]} is no longer in use: untick it to save.`;
+        else if (unusable.length) errors.rooms = `${unusable.join(', ')} are no longer in use: untick them to save.`;
         if (this.refuse(errors)) return;
         const record = {
             date: d.date,
@@ -597,18 +652,28 @@ export default class KvellSetup extends LightningElement {
         if (d.id) record.id = d.id;
         // The editor stays open until the special day is in the records, so a refused save loses nothing.
         const before = new Set(this.specialDays.map((x) => x.id));
-        const matches = (data) => (data.center?.specialDays ?? []).some((x) =>
-            (d.id ? x.id === d.id : !before.has(x.id))
-            && x.date === record.date
-            && (x.label ?? '').trim() === label
+        const isNew = (x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.date === record.date && (x.label ?? '').trim() === label;
+        const found = (data) => (data.center?.specialDays ?? []).find((x) => isNew(x)
             && Boolean(x.closed) === record.closed
             && (x.openTime ?? null) === record.openTime
             && (x.closeTime ?? null) === record.closeTime
             && sameList(sorted(x.roomIds ?? []), sorted(record.roomIds)));
-        this.send('special', { type: 'saveRecord', kind: 'specialDay', record }, matches, () => {
-            if (this.special !== d) return;
-            this.special = null;
-            this.focusAfter = '.add-special';
+        // A new day, once made, is edited from then on: another Save changes it rather than making a second.
+        const takeId = (x) => {
+            this.special = { ...this.special, id: x.id, original: label };
+        };
+        const sameEditor = () => this.special?.token === d.token;
+        this.send(`special:${d.token}`, { type: 'saveRecord', kind: 'specialDay', record }, (data) => Boolean(found(data)), (data) => {
+            if (!sameEditor()) return;
+            if (this.special === d) {
+                this.special = null;
+                this.focusAfter = '.add-special';
+            } else if (!this.special.id) takeId(found(data));
+        }, (data) => {
+            if (!sameEditor() || this.special.id) return;
+            // Saved in part (the day made, one of its rooms refused): the day made is the one to fix.
+            const made = (data.center?.specialDays ?? []).find(isNew);
+            if (made) takeId(made);
         });
     }
 
@@ -618,18 +683,25 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * D51: a special day must change something, so not one on a day the center is already closed:
-     * a weekday it never opens, or a date another special day already closes for these rooms.
+     * a weekday it never opens, or a date the other special days, between them, already close for
+     * these rooms (for the whole center: one that closes the whole center).
      */
     alreadyClosed(d) {
         const day = weekdayOf(d.date);
         if (!openWeekdaysOf(this.source.center).includes(day)) {
             return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
         }
-        const other = this.specialDays.find((x) => x.id !== d.id && x.closed && x.date === d.date
-            && (!(x.roomIds ?? []).length || (d.roomIds.length > 0 && d.roomIds.every((r) => x.roomIds.includes(r)))));
-        if (!other) return null;
-        const what = (other.roomIds ?? []).length ? `those ${word('rooms', this.words)}` : 'the center';
-        return `${other.label?.trim() || 'Another special day'} already closes ${what} that day: a special day must change something.`;
+        const others = this.specialDays.filter((x) => x.id !== d.id && x.closed && x.date === d.date);
+        const named = (x) => x.label?.trim() || 'another special day';
+        const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
+        const whole = others.find((x) => !(x.roomIds ?? []).length);
+        if (whole) return sentence(`${named(whole)} already closes the center that day`);
+        if (!d.roomIds.length) return null;
+        const closing = others.filter((x) => x.roomIds.some((r) => d.roomIds.includes(r)));
+        if (!d.roomIds.every((r) => closing.some((x) => x.roomIds.includes(r)))) return null;
+        const names = closing.map(named);
+        const who = names.length === 1 ? `${names[0]} already closes` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} already close`;
+        return sentence(`${who} those ${word('rooms', this.words)} that day`);
     }
 
     /**
@@ -747,14 +819,20 @@ export default class KvellSetup extends LightningElement {
     /**
      * Ask the app to save. The section stays marked unsaved, its draft kept, until records arrive
      * that `matches`; then `done` runs (by default: the mark clears, unless the draft changed since).
+     * Records that don't hold it run `failed`, if given. While a save waits for its first reload, the
+     * same Save sends nothing more, so a second press can't make a second record.
      */
-    send(key, change, matches, done) {
+    send(key, change, matches, done, failed) {
+        if (this.isSaving(key)) {
+            this.status = 'Still saving…';
+            return;
+        }
         const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft' };
         const draft = this[drafts[key]];
         const finish = done ?? (() => {
             if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
         });
-        this.pending = { ...this.pending, [key]: { matches, done: finish } };
+        this.pending = { ...this.pending, [key]: { matches, done: finish, failed } };
         this.errors = {};
         this.status = 'Saving…';
         this.dispatchEvent(new CustomEvent('save', { detail: { change } }));

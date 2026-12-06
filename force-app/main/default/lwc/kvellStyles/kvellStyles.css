@@ -67,6 +67,21 @@
     transform: translateY(-1px);
     box-shadow: var(--kv-lift-shadow);
 }
+/* A button that can't be used now (off, or a save under way): grey, and it doesn't lift. */
+.kv-button[disabled],
+.kv-button[aria-disabled='true'] {
+    border-color: var(--kv-line);
+    background: var(--kv-grey);
+    color: var(--kv-muted);
+    cursor: default;
+    transform: none;
+    box-shadow: none;
+}
+/* A small button for actions inside a row or list. */
+.kv-button_small {
+    padding: var(--kv-space-1) var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+}
 .kv-button:focus-visible,
 .kv-focus:focus-visible {
     outline: 2px solid var(--kv-blue);
@@ -226,6 +241,24 @@
 }
 .kv-table tbody tr.kv-selected {
     background-color: var(--kv-blue-tint);
+    box-shadow: none;
+}
+/*
+ * Some browsers (Safari) don't draw a shadow on a table row, so a chosen row's full outline (D73)
+ * is drawn on its cells: top and bottom on each, the left on the first, the right on the last,
+ * so together they make one outline, never a single edge.
+ */
+.kv-table tbody tr.kv-selected > * {
+    box-shadow: inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue);
+}
+.kv-table tbody tr.kv-selected > :first-child {
+    box-shadow: inset 2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue);
+}
+.kv-table tbody tr.kv-selected > :last-child {
+    box-shadow: inset -2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue);
+}
+.kv-table tbody tr.kv-selected > :only-child {
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 /* A card that is a working surface (a list, a form) doesn't lift on hover. */
 .kv-surface:hover {

@@ -165,15 +165,25 @@ describe('setup', () => {
         expect(field(el, 'name').getAttribute('aria-invalid')).toBeNull();
     });
 
-    test('SETUP-2 a short time zone such as EST is refused in words, since it can get daylight saving wrong', async () => {
+    test('SETUP-2 a short time zone such as EST, or a fixed offset such as Etc/GMT+5, is refused in words, since it can get daylight saving wrong', async () => {
         const el = render();
         const sent = saves(el);
         await type(field(el, 'timeZone'), 'EST');
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', '"EST" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.']);
-        await type(field(el, 'timeZone'), 'utc');
+        // A fixed offset has a slash but no daylight saving either.
+        await type(field(el, 'timeZone'), 'Etc/GMT+5');
+        await click(el, '[data-save="center"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.']);
+        expect(sent()).toEqual([]);
+        await type(field(el, 'timeZone'), 'Etc/UTC');
         await click(el, '[data-save="center"]');
         expect(sent()[0].record.timeZone).toBe('UTC');
+        el.data = center({ timeZone: 'UTC' });
+        await flush();
+        await type(field(el, 'timeZone'), 'utc');
+        await click(el, '[data-save="center"]');
+        expect(sent()[1].record.timeZone).toBe('UTC');
     });
 
     test('SETUP-2 a weekday the records hold that Kvell cannot read is shown as such and dropped on saving', async () => {
@@ -356,7 +366,7 @@ describe('setup', () => {
         expect(sent()).toEqual([]);
     });
 
-    test('SETUP-5 special days are listed newest first: date, name, what changes, rooms (blank = whole center), past ones marked', async () => {
+    test('SETUP-5 special days are listed latest date first: date, name, what changes, rooms (blank = whole center), past ones marked', async () => {
         const el = render();
         await open(el, 'special');
         const rows = $$(el, '.days tbody tr');
@@ -366,6 +376,7 @@ describe('setup', () => {
             ['Thu, Nov 26, 2026 (past)', 'Thanksgiving', 'Closed day (closed all day)', 'Whole center']
         ]);
         expect($$(el, '.days thead th').map((th) => th.textContent)).toEqual(['Date', 'Name', 'What changes', 'Rooms', 'Actions']);
+        expect($(el, '.days caption').textContent).toBe('Special days, latest date first');
         expect($(el, '[data-edit="s-new"]').getAttribute('aria-label')).toBe('Edit Staff training');
     });
 
@@ -632,6 +643,7 @@ describe('setup', () => {
         };
         await type(field(el, 'name'), 'Maple Street');
         await click(el, '[data-save="center"]');
+        // As in Salesforce: a refusal is shown, then the records reload unchanged (kvellSalesforceApp, ACT-12).
         el.data = unchanged();
         await flush();
         expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
@@ -810,5 +822,240 @@ describe('setup', () => {
         await click(el, '[data-edit="x2"]');
         expect([special(el, 'date').value, special(el, 'label').value]).toEqual(['', '']);
         expect($(el, '.editor h3').textContent).toBe('Edit Special day');
+    });
+});
+
+describe('setup, saving once and what the rules would refuse', () => {
+    const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+    const status = (el) => $(el, '[role="status"]').textContent;
+
+    test('SETUP-6 a special day naming a room no longer in use is refused in words, on the rooms, until it is unticked', async () => {
+        const data = center();
+        data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
+        data.center.specialDays[1].roomIds = ['r-pre', 'r-old', 'r-gone'];
+        const el = render(data);
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Old room, (no name) are no longer in use: untick them to save.']);
+        const boxes = $$(el, '.editor [data-id]');
+        expect(boxes.map((b) => b.getAttribute('aria-invalid'))).toEqual(['true', null, null, null]);
+        expect($(el, `[id="${boxes[0].getAttribute('aria-describedby')}"]`).textContent).toBe('Old room, (no name) are no longer in use: untick them to save.');
+        expect(el.shadowRoot.activeElement).toBe(boxes[0]);
+        await tick($(el, '.editor [data-id="r-gone"]'), false);
+        await click(el, '[data-save="special"]');
+        expect(errors(el).slice(1)).toEqual(['Old room is no longer in use: untick it to save.']);
+        expect(sent()).toEqual([]);
+        await tick($(el, '.editor [data-id="r-old"]'), false);
+        await click(el, '[data-save="special"]');
+        expect(sent()[0].record.roomIds).toEqual(['r-pre']);
+        expect($(el, '.editor [data-id="r-tod"]').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    test('SETUP-6 rooms closed by two other special days between them are already closed; a room neither closes is not', async () => {
+        const data = center();
+        data.center.specialDays.push({ id: 's-a', date: '2027-01-11', label: 'Painting', closed: true, roomIds: ['r-tod'] });
+        data.center.specialDays.push({ id: 's-b', date: '2027-01-11', label: 'Floors', closed: true, roomIds: ['r-pre'] });
+        data.center.specialDays.push({ id: 's-c', date: '2027-01-12', label: 'Painting', closed: true, roomIds: ['r-tod'] });
+        const el = render(data);
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-11');
+        await type(special(el, 'label'), 'Both rooms');
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        await tick($(el, '.editor [data-id="r-pre"]'), true);
+        await click(el, '[data-save="special"]');
+        expect(errors(el).slice(1)).toEqual(['Painting and Floors already close those rooms that day: a special day must change something.']);
+        await tick($(el, '.editor [data-id="r-pre"]'), false);
+        await click(el, '[data-save="special"]');
+        expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day: a special day must change something.']);
+        // The next day only Toddlers is closed, so closing both still changes something.
+        await type(special(el, 'date'), '2027-01-12');
+        await tick($(el, '.editor [data-id="r-pre"]'), true);
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+        expect(sent()[0].record).toMatchObject({ date: '2027-01-12', roomIds: ['r-tod', 'r-pre'] });
+    });
+
+    test('SETUP-7 pressing Save twice sends one save: a new center is made once, and its Save says it is unavailable until the records answer', async () => {
+        const el = render({ rooms: [] });
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Hill House');
+        await type(field(el, 'openTime'), '08:00');
+        await type(field(el, 'closeTime'), '17:00');
+        await type(field(el, 'timeZone'), 'America/Denver');
+        const save = $(el, '[data-save="center"]');
+        save.click();
+        save.click();
+        await flush();
+        expect(sent()).toHaveLength(1);
+        expect(save.getAttribute('aria-disabled')).toBe('true');
+        expect(status(el)).toBe('Still saving…');
+        await click(el, '[data-save="center"]');
+        expect(sent()).toHaveLength(1);
+        // Refused: the records come back without it, and Save works again.
+        el.data = { rooms: [] };
+        await flush();
+        expect(status(el)).toBe(NOT_YET);
+        expect($(el, '[data-save="center"]').getAttribute('aria-disabled')).toBeNull();
+        await click(el, '[data-save="center"]');
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).not.toHaveProperty('id');
+        // The other sections' Saves are not held up by the center's.
+        expect($(el, '[data-save="center"]').getAttribute('aria-disabled')).toBe('true');
+        await open(el, 'words');
+        expect($(el, '[data-save="words"]').getAttribute('aria-disabled')).toBeNull();
+        await open(el, 'reasons');
+        expect($(el, '[data-save="reasons"]').getAttribute('aria-disabled')).toBeNull();
+    });
+
+    test('SETUP-7 a new special day saved twice is sent once; typed in while saving, it becomes the saved day, so the next Save changes it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-04');
+        await type(special(el, 'label'), 'Snow');
+        await tick($(el, '.editor input[value="hours"]'), true);
+        await type(special(el, 'closeTime'), '12:00');
+        $(el, '[data-save="special"]').click();
+        $(el, '[data-save="special"]').click();
+        await flush();
+        expect(sent()).toHaveLength(1);
+        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
+        await type(special(el, 'label'), 'Snow day');
+        const saved = center();
+        saved.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
+        el.data = saved;
+        await flush();
+        expect(status(el)).toBe('Saved.');
+        expect($(el, '.editor h3').textContent).toBe('Edit Snow');
+        expect(special(el, 'label').value).toBe('Snow day');
+        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBeNull();
+        await click(el, '[data-save="special"]');
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'specialDay', record: {
+            id: 's-snow', date: '2027-01-04', label: 'Snow day', closed: false, openTime: null, closeTime: '12:00', roomIds: [] } });
+        // An existing day typed in while it saves keeps its own id.
+        await type(special(el, 'closeTime'), '11:00');
+        const again = center();
+        again.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow day', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
+        el.data = again;
+        await flush();
+        expect($(el, '.editor h3').textContent).toBe('Edit Snow');
+        await click(el, '[data-save="special"]');
+        expect(sent()[2].record).toMatchObject({ id: 's-snow', closeTime: '11:00' });
+    });
+
+    test('SETUP-7 a special day made but one of its rooms refused: the editor takes on the day made, so trying again fixes it, not doubles it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-04');
+        await type(special(el, 'label'), 'Trip');
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        await click(el, '[data-save="special"]');
+        // Salesforce made the day but refused its room: the records hold a whole-center closing.
+        const part = center();
+        part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: [] });
+        el.data = part;
+        await flush();
+        expect(status(el)).toBe(NOT_YET);
+        expect($(el, '.editor h3').textContent).toBe('Edit Trip');
+        expect($(el, 'tr[data-id="s-trip"]').className).toBe('kv-selected');
+        await click(el, '[data-save="special"]');
+        expect(sent()[1].record).toEqual({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] });
+    });
+
+    test('SETUP-7 a refused save of an existing day, or of an editor since closed, changes no editor', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'closeTime'), '12:00');
+        await click(el, '[data-save="special"]');
+        el.data = center();
+        await flush();
+        expect($(el, '.editor h3').textContent).toBe('Edit Staff training');
+        expect(special(el, 'closeTime').value).toBe('12:00');
+        await click(el, '[data-action="cancel"]');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-04');
+        await type(special(el, 'label'), 'Trip');
+        await click(el, '[data-save="special"]');
+        await click(el, '[data-action="cancel"]');
+        await click(el, '.add-special');
+        const part = center();
+        part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: ['r-tod'] });
+        el.data = part;
+        await flush();
+        expect($(el, '.editor h3').textContent).toBe('Add a special day');
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-7 Escape closes the special day editor only while nothing in it has changed', async () => {
+        const el = render();
+        await open(el, 'special');
+        await click(el, '.add-special');
+        const escape = () => special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await type(special(el, 'label'), 'Staff');
+        escape();
+        await flush();
+        expect(special(el, 'label').value).toBe('Staff');
+        // Typed back to how it opened, Escape closes it again.
+        await type(special(el, 'label'), '');
+        escape();
+        await flush();
+        expect($(el, '.editor')).toBeNull();
+        await click(el, '[data-edit="s-new"]');
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        escape();
+        await flush();
+        expect($(el, '.editor')).not.toBeNull();
+    });
+
+    test('SETUP-7 a new reason typed and cleared again leaves the list saved; a changed list stays not saved', async () => {
+        const el = render();
+        await open(el, 'reasons');
+        await type($(el, '.new-reason'), 'Jury duty');
+        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
+        await type($(el, '.new-reason'), '');
+        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
+        await type($$(el, '.reason-input')[0], 'Unwell');
+        await type($(el, '.new-reason'), 'x');
+        await type($(el, '.new-reason'), '');
+        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
+        const blank = render({ rooms: [] });
+        await open(blank, 'reasons');
+        await type($(blank, '.new-reason'), 'a');
+        await type($(blank, '.new-reason'), '');
+        expect($(blank, '[data-section="reasons"] .unsaved')).toBeNull();
+    });
+
+    test('SETUP-11 moving a reason keeps focus on that reason and says where it went', async () => {
+        const el = render();
+        await open(el, 'reasons');
+        const key = $$(el, '.reason-input')[2].dataset.key;
+        await click(el, `[data-key="${key}"][data-by="-1"]`);
+        expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
+        expect([el.shadowRoot.activeElement.dataset.key, el.shadowRoot.activeElement.dataset.by]).toEqual([key, '-1']);
+        // At the top its Move up turns off, so focus goes to its name.
+        await click(el, `[data-key="${key}"][data-by="-1"]`);
+        expect($(el, '[role="status"]').textContent).toBe('Training is now number 1 of 3.');
+        expect(el.shadowRoot.activeElement).toBe($(el, `.reason-input[data-key="${key}"]`));
+        await click(el, `[data-key="${key}"][data-by="1"]`);
+        expect([el.shadowRoot.activeElement.dataset.key, el.shadowRoot.activeElement.dataset.by]).toEqual([key, '1']);
+    });
+
+    test('SETUP-1 SETUP-5 a chosen table row has a full outline drawn on its cells, never one edge, and Setup draws no buttons of its own', () => {
+        const read = (...p) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', ...p), 'utf8');
+        const shared = read('kvellStyles', 'kvellStyles.css');
+        const edge = (which) => new RegExp(`tr\\.kv-selected > :${which} \\{\\s*box-shadow: ([^;]+);`).exec(shared)[1];
+        expect(edge('first-child')).toBe('inset 2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue)');
+        expect(edge('last-child')).toBe('inset -2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue)');
+        expect(shared).toMatch(/tr\.kv-selected > \* \{\s*box-shadow: inset 0 2px 0 var\(--kv-blue\), inset 0 -2px 0 var\(--kv-blue\);/);
+        expect(read('kvellSetup', 'kvellSetup.css')).not.toMatch(/\.kv-button\[|\.small\b/);
     });
 });

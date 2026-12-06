@@ -59,7 +59,7 @@
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
                     </div>
                 </div>
-                <div class="actions"><button class="kv-button kv-focus" data-save="center" onclick={saveCenter}>Save the center</button></div>
+                <div class="actions"><button class="kv-button kv-focus" data-save="center" aria-disabled={savingCenter} onclick={saveCenter}>Save the center</button></div>
             </template>
 
             <template lwc:if={isWords}>
@@ -78,7 +78,7 @@
                     </template>
                 </div>
                 <div class="actions">
-                    <button class="kv-button kv-focus" data-save="words" onclick={saveWords}>Save the words</button>
+                    <button class="kv-button kv-focus" data-save="words" aria-disabled={savingWords} onclick={saveWords}>Save the words</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="default-words" onclick={defaultWords}>Back to Kvell's words</button>
                 </div>
             </template>
@@ -97,9 +97,9 @@
                                 <span lwc:if={r.error} id={r.errorId} class="kv-error">{r.error}</span>
                             </div>
                             <span class="reason-actions">
-                                <button class="kv-button kv-button_secondary kv-focus small" data-key={r.key} data-by="-1" disabled={r.first} aria-label={r.upLabel} title={r.upLabel} onclick={moveReason}>↑</button>
-                                <button class="kv-button kv-button_secondary kv-focus small" data-key={r.key} data-by="1" disabled={r.last} aria-label={r.downLabel} title={r.downLabel} onclick={moveReason}>↓</button>
-                                <button class="kv-button kv-button_secondary kv-focus small" data-key={r.key} data-remove-reason aria-label={r.removeLabel} title={r.removeLabel} onclick={removeReason}>Remove</button>
+                                <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-key={r.key} data-by="-1" disabled={r.first} aria-label={r.upLabel} title={r.upLabel} onclick={moveReason}>↑</button>
+                                <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-key={r.key} data-by="1" disabled={r.last} aria-label={r.downLabel} title={r.downLabel} onclick={moveReason}>↓</button>
+                                <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-key={r.key} data-remove-reason aria-label={r.removeLabel} title={r.removeLabel} onclick={removeReason}>Remove</button>
                             </span>
                         </li>
                     </template>
@@ -115,7 +115,7 @@
                     </div>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-reason" onclick={addReason}>{addReasonLabel}</button>
                 </div>
-                <div class="actions"><button class="kv-button kv-focus" data-save="reasons" onclick={saveReasons}>Save the list</button></div>
+                <div class="actions"><button class="kv-button kv-focus" data-save="reasons" aria-disabled={savingReasons} onclick={saveReasons}>Save the list</button></div>
             </template>
 
             <template lwc:if={isSpecial}>
@@ -172,21 +172,22 @@
                         <fieldset class="group wide">
                             <legend class="kv-field"><span>{roomsLegend}</span></legend>
                             <p class="kv-label">{roomsHint}</p>
+                            <span lwc:if={errors.rooms} id="special-rooms-error" class="kv-error">{errors.rooms}</span>
                             <div class="checks">
                                 <template for:each={specialRooms} for:item="room">
-                                    <label key={room.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={room.id} checked={room.checked} onchange={toggleSpecialRoom} />{room.name}</label>
+                                    <label key={room.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={room.id} checked={room.checked} aria-invalid={room.invalid} aria-describedby={room.describedBy} onchange={toggleSpecialRoom} />{room.name}</label>
                                 </template>
                             </div>
                         </fieldset>
                     </div>
                     <div class="actions">
-                        <button class="kv-button kv-focus" data-save="special" onclick={saveSpecial}>Save the special day</button>
+                        <button class="kv-button kv-focus" data-save="special" aria-disabled={savingSpecial} onclick={saveSpecial}>Save the special day</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelSpecial}>Cancel</button>
                     </div>
                 </div>
 
                 <table lwc:if={hasSpecialDays} class="kv-table days">
-                    <caption class="sr">Special days, newest first</caption>
+                    <caption class="sr">Special days, latest date first</caption>
                     <thead>
                         <tr><th scope="col">Date</th><th scope="col">Name</th><th scope="col">What changes</th><th scope="col">{roomsLegend}</th><th scope="col"><span class="sr">Actions</span></th></tr>
                     </thead>
@@ -200,12 +201,12 @@
                                 <td class="row-actions">
                                     <template lwc:if={d.asking}>
                                         <span class="kv-label">Remove it?</span>
-                                        <button class="kv-button kv-focus small" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
-                                        <button class="kv-button kv-button_secondary kv-focus small" data-keep={d.id} onclick={keepSpecial}>Keep it</button>
+                                        <button class="kv-button kv-focus kv-button_small" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
+                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-keep={d.id} onclick={keepSpecial}>Keep it</button>
                                     </template>
                                     <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-focus small" data-edit={d.id} data-id={d.id} aria-label={d.editLabel} onclick={editSpecial}>Edit</button>
-                                        <button class="kv-button kv-button_secondary kv-focus small" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
+                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-edit={d.id} data-id={d.id} aria-label={d.editLabel} onclick={editSpecial}>Edit</button>
+                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
                                     </template>
                                 </td>
                             </tr>
