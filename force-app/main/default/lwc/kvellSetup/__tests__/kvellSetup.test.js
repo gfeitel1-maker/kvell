@@ -93,7 +93,8 @@ describe('setup', () => {
             ['center', 'The center', 'Maple Street Early Learning'],
             ['words', 'Words', "Kvell's words"],
             ['reasons', 'Absence reason list', '3 on the list'],
-            ['special', 'Special days', '3 on the calendar']
+            ['special', 'Special days', '3 on the calendar'],
+            ['channels', 'Messages', 'None set up']
         ]);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
@@ -109,7 +110,7 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections .kv-label').map((s) => s.textContent)).toEqual(['Name, hours, time zone', "Kvell's words", 'None yet', 'None yet']);
+        expect($$(el, '.sections .kv-label').map((s) => s.textContent)).toEqual(['Name, hours, time zone', "Kvell's words", 'None yet', 'None yet', 'None set up']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
@@ -244,15 +245,15 @@ describe('setup', () => {
 
     test('SETUP-3 every one of Kvell\'s words, the center\'s own in an input, blank meaning Kvell\'s, named under the box; only changed words are saved', async () => {
         const data = center();
-        // "message" waits for the messaging work: no screen uses it, so it isn't listed or counted, but is kept.
+        // Every word is used now, "message" among them since messages were built (D86).
         data.words = { rooms: 'classrooms', room: 'classroom', under: '  ', message: 'note' };
         const el = render(data);
         const sent = saves(el);
-        expect($(el, '[data-section="words"] .kv-label').textContent).toBe("2 of the center's own");
+        expect($(el, '[data-section="words"] .kv-label').textContent).toBe("3 of the center's own");
         await open(el, 'words');
         const inputs = $$(el, '.words input');
-        const shown = Object.keys(DEFAULT_WORDS).filter((k) => k !== 'message');
-        expect(Object.keys(DEFAULT_WORDS)).toContain('message');
+        const shown = Object.keys(DEFAULT_WORDS);
+        expect(shown.slice(-2)).toEqual(['message', 'messages']);
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
         // No placeholder that could pass for a typed word (U17): Kvell's word is named under every box.
         expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));
@@ -1562,5 +1563,63 @@ describe('setup after the round 2 review', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\.sections \{[^}]*grid-auto-flow: column;/);
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: 28rem;/);
+    });
+
+    test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
+        const el = render(center({ channels: ['email'], defaultChannel: 'email' }));
+        const sent = saves(el);
+        expect($(el, '[data-section="channels"] .kv-label').textContent).toBe('Email');
+        await open(el, 'channels');
+        expect($(el, '.form h2').textContent).toBe('How messages go to teachers');
+        const boxes = () => $$(el, '[data-channel]');
+        expect(boxes().map((b) => [b.dataset.channel, b.checked, b.disabled])).toEqual([
+            ['email', true, false], ['copy', false, false], ['outlook', false, true], ['vonage', false, true], ['teams', false, true]
+        ]);
+        expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet. It can be connected when the center has it in Salesforce.');
+        expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
+        await tick(boxes()[1], true);
+        expect($(el, '[data-section="channels"] .unsaved').textContent).toBe('Not saved yet');
+        const select = field(el, 'defaultChannel');
+        select.value = 'copy';
+        select.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await click(el, '[data-save="channels"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy' } }]);
+        // Saved only once the records hold it.
+        await answer(el, center({ channels: ['email', 'copy'], defaultChannel: 'copy' }));
+        expect([$(el, '[role="status"]').textContent, $(el, '[data-section="channels"] .kv-label').textContent]).toEqual(['Saved.', 'Email, Copy']);
+    });
+
+    test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {
+        const el = render(center({ channels: ['email', 'copy'], defaultChannel: 'email', words: undefined }));
+        const sent = saves(el);
+        await open(el, 'channels');
+        const boxes = () => $$(el, '[data-channel]');
+        await tick(boxes()[0], false);
+        expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.selected])).toEqual([['copy', true]]);
+        await tick(boxes()[1], false);
+        expect($$(el, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose a way above first']);
+        await click(el, '[data-save="channels"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages. Copy needs nothing set up.']);
+        expect($(el, 'fieldset.channels').getAttribute('aria-describedby')).toMatch(/^channels-error/);
+        await tick(boxes()[0], true);
+        expect(errors(el)).toEqual([]);
+        await click(el, '[data-action="cancel-section"]');
+        expect(boxes().map((b) => b.checked)).toEqual([true, true, false, false, false]);
+        expect(sent()).toEqual([]);
+        const unset = render(center({ channels: ['email', 'copy'], defaultChannel: null }));
+        const unsetSent = saves(unset);
+        await open(unset, 'channels');
+        expect($$(unset, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose one', 'Email', 'Copy']);
+        await click(unset, '[data-save="channels"]');
+        expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose the default from the ways ticked above.']);
+        expect(unsetSent()).toEqual([]);
+        const none = render({ rooms: [] });
+        const noneSent = saves(none);
+        await open(none, 'channels');
+        await tick(none.shadowRoot.querySelector('[data-channel="copy"]'), true);
+        await click(none, '[data-save="channels"]');
+        expect(noneSent()).toEqual([]);
+        expect(none.shadowRoot.querySelector('.focus-error').textContent).toBe("Save the center's details first (under The center).");
     });
 });

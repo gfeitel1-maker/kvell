@@ -16,6 +16,10 @@ const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
 const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
 const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced' };
+// Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
+const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
+const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
+const MESSAGE_KINDS = { New: 'new', Update: 'update' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
@@ -38,6 +42,9 @@ export function toCenterData(raw = {}) {
             closeTime: wallClock(center.Close_Time__c),
             openWeekdays: center.Open_Weekdays__c ? center.Open_Weekdays__c.split(';').map(weekdayNumber) : undefined,
             timeZone: center.Time_Zone__c,
+            // How the center sends messages to teachers (D29, R19), and the one used when a teacher's own isn't set up.
+            channels: center.Channels__c ? center.Channels__c.split(';').map((c) => CHANNELS[c] ?? c) : [],
+            defaultChannel: CHANNELS[center.Default_Channel__c] ?? center.Default_Channel__c ?? null,
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -73,7 +80,8 @@ export function toCenterData(raw = {}) {
             active: t.Active__c,
             qualifiedLead: Boolean(t.Qualified_As_Lead__c),
             email: t.Email__c,
-            mobile: t.Mobile__c
+            mobile: t.Mobile__c,
+            preferredChannel: CHANNELS[t.Preferred_Channel__c] ?? t.Preferred_Channel__c ?? null
         })),
         usualBlocks: list('usualBlocks').map((b) => ({
             id: b.Id,
@@ -126,6 +134,24 @@ export function toCenterData(raw = {}) {
             // When it was added (a date and time), to say which came first.
             added: r.CreatedDate
         })),
+        // Messages to teachers (R18): drafts, and those sent or failed lately. Their text never holds an absence reason (D25).
+        messages: list('messages').map((m) => ({
+            id: m.Id,
+            teacherId: m.Teacher__c,
+            date: m.Date__c,
+            subject: m.Subject__c ?? '',
+            body: m.Body__c ?? '',
+            kvellText: m.Kvell_Text__c ?? '',
+            before: m.Before__c ?? '',
+            status: MESSAGE_STATUSES[m.Status__c] ?? m.Status__c,
+            channel: CHANNELS[m.Channel__c] ?? m.Channel__c ?? null,
+            kind: MESSAGE_KINDS[m.Kind__c] ?? m.Kind__c ?? 'new',
+            edited: m.Edited__c === true,
+            changedSinceEdit: m.Changed_Since_Edit__c === true,
+            sentAt: m.Sent_At__c ?? null,
+            sentBy: m.Sent_By__r?.Name ?? null,
+            result: m.Result__c ?? ''
+        })),
         // The link records' own ids, so a change to a room's age groups or a special day's rooms can
         // add and remove exactly the links that changed.
         links: {
@@ -167,6 +193,7 @@ const API_NAMES = {
     cover: 'Kvell_Cover__c',
     specialDay: 'Kvell_Special_Day__c',
     request: 'Kvell_Request__c',
+    message: 'Kvell_Message__c',
     roomAgeGroup: 'Kvell_Room_Age_Group__c',
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
@@ -178,6 +205,10 @@ const ROLE_NAMES = invert(ROLES);
 const SOURCE_NAMES = invert(SOURCES);
 const REQUEST_KIND_NAMES = invert(REQUEST_KINDS);
 const STATUS_NAMES = invert(STATUSES);
+const CHANNEL_NAMES = invert(CHANNELS);
+const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
+const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
+const channelName = (c) => CHANNEL_NAMES[c] ?? c;
 
 /** "HH:MM" as a Salesforce Time value; blank clears it. */
 function toTime(value) {
@@ -190,7 +221,8 @@ const FIELDS = {
         name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
         openWeekdays: ['Open_Weekdays__c', (days) => days.map((d) => WEEKDAY_NAMES[d] ?? d).join(';')],
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
-        absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null
+        absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
+        channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
@@ -199,7 +231,7 @@ const FIELDS = {
     },
     teacher: {
         name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'],
-        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c']
+        qualifiedLead: ['Qualified_As_Lead__c'], email: ['Email__c'], mobile: ['Mobile__c'], preferredChannel: ['Preferred_Channel__c', channelName]
     },
     usualBlock: {
         teacherId: ['Teacher__c'], kind: ['Kind__c', (k) => KIND_NAMES[k] ?? k], roomId: ['Room__c'],
@@ -219,6 +251,12 @@ const FIELDS = {
         status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
+    },
+    // Who sent it and when are Salesforce's to record (KvellController.sendMessages), never written here.
+    message: {
+        teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
+        status: ['Status__c', (s) => MESSAGE_STATUS_NAMES[s] ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => MESSAGE_KIND_NAMES[k] ?? k],
+        edited: ['Edited__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
     }
 };
 

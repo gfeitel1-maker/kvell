@@ -236,3 +236,14 @@
 .row-actions .kv-label + .kv-button {
     margin-left: var(--kv-space-1);
 }
+
+/* Messages: each way to send on its own line with what it means under it. */
+.channels {
+    display: grid;
+    gap: var(--kv-space-3);
+    margin-bottom: var(--kv-space-5);
+}
+
+.channel {
+    gap: 2px;
+}

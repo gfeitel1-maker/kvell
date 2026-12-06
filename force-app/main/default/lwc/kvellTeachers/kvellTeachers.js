@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { addDays, checkTimes } from 'c/coverageRules';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 
 /** Salesforce's own words for what went wrong, without their closing full stop. */
 function whyOf(answer) {
@@ -265,7 +266,7 @@ export default class KvellTeachers extends LightningElement {
 
     addTeacher() {
         const status = this.unsavedNote();
-        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
+        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', preferredChannel: '', active: true };
         this.pendingNew = null;
         this.pendingEdit = null;
         this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
@@ -326,6 +327,8 @@ export default class KvellTeachers extends LightningElement {
             return;
         }
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
+        if (draft.preferredChannel || this.state.baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
@@ -584,7 +587,7 @@ export default class KvellTeachers extends LightningElement {
 // ---------- what the template shows ----------
 
 function draftOf(t) {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', active: t.active !== false };
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', preferredChannel: t.preferredChannel ?? '', active: t.active !== false };
 }
 
 function sameBlockForm(a, b) {
@@ -592,7 +595,7 @@ function sameBlockForm(a, b) {
 }
 
 function sameDraft(a, b) {
-    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim())
+    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim()) && (a.preferredChannel ?? '') === (b.preferredChannel ?? '')
         && Boolean(a.qualifiedLead) === Boolean(b.qualifiedLead) && Boolean(a.active) === Boolean(b.active);
 }
 
@@ -741,16 +744,16 @@ export function buildView(state) {
         groups,
         hasGroups: groups.length > 0,
         emptyText: teachers.length ? `No ${word('teacher', words)} has a name with "${query.trim()}".` : `No ${word('teachers', words)} yet. Add the first one.`,
-        editor: editorView(state, words),
+        editor: editorView(state, words, data?.center),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
         status: state.status,
         // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
         panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
-        panelLabel: draft ? editorView(state, words).title : 'Details'
+        panelLabel: draft ? editorView(state, words, data?.center).title : 'Details'
     };
 }
 
-function editorView(state, words) {
+function editorView(state, words, center) {
     const { draft, errors } = state;
     if (!draft) return null;
     const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
@@ -777,7 +780,30 @@ function editorView(state, words) {
         roleInvalid: errors.role ? 'true' : 'false',
         emailInvalid: errors.email ? 'true' : 'false',
         mobileInvalid: errors.mobile ? 'true' : 'false',
-        weekLabel: 'Open their week'
+        weekLabel: 'Open their week',
+        ...channelView(draft, center, words)
+    };
+}
+
+/**
+ * TEACH-25: how this teacher gets messages (R19): the center's default, or one of the channels the
+ * center has set up that Kvell can send by. One saved that isn't set up any more is shown as it is,
+ * marked, so it is never quietly swapped (Kvell then uses the default, MSG-4).
+ */
+function channelView(draft, center, words) {
+    const set = (center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
+    const fallback = set.includes(center?.defaultChannel) ? center.defaultChannel : 'copy';
+    const chosen = draft.preferredChannel ?? '';
+    const channels = [
+        { key: 'default', value: '', label: `The center's default (${CHANNEL_NAMES[fallback]})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: CHANNEL_NAMES[c] ?? c, selected: chosen === c }))
+    ];
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${CHANNEL_NAMES[chosen] ?? chosen} (not set up)`, selected: true });
+    const name = draft.name.trim() || `this ${word('teacher', words)}`;
+    return {
+        channels,
+        channelLabel: `How they get ${word('messages', words)}`,
+        channelHint: `How ${name} gets ${word('messages', words)} about changes. Email needs an email address; without one, Kvell offers the text to copy.`
     };
 }
 

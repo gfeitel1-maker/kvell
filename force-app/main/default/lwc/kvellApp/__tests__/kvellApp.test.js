@@ -381,7 +381,7 @@ describe('Kvell app shell, home', () => {
     test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'sep2', 'setup']);
+        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'sep2', 'setup']);
         expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to look at' });
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home']);
         const screens = [
@@ -389,6 +389,7 @@ describe('Kvell app shell, home', () => {
             ['rooms', 'c-kvell-rooms', 'Rooms'],
             ['teachers', 'c-kvell-teachers', 'Teachers'],
             ['leave', 'c-kvell-leave', 'Leave requests'],
+            ['tosend', 'c-kvell-to-send', 'To send'],
             ['setup', 'c-kvell-setup', 'Setup']
         ];
         for (const [screen, tag, title] of screens) {
@@ -412,6 +413,24 @@ describe('Kvell app shell, home', () => {
         go(el, 'payroll');
         await flush();
         expect(el.shadowRoot.querySelector('.title').textContent).toBe('Teacher');
+    });
+
+    test('MSG-10 To send is in the list of screens with the drafts waiting beside it; its changes reach the holder; Today opens it', async () => {
+        const draft = (id, status = 'draft') => ({ id, teacherId: 't-ana', date: MONDAY, status, channel: 'copy', body: 'Hi', kind: 'new' });
+        const el = render(smallCenter({ messages: [draft('m1'), draft('m2'), draft('m3', 'sent')] }));
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to review' });
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
+        await flush();
+        const screen = el.shadowRoot.querySelector('c-kvell-to-send');
+        expect([Boolean(screen), el.shadowRoot.querySelector('.title').textContent]).toEqual([true, 'To send']);
+        screen.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'sendMessages', ids: ['m1'], token: 't' } } }));
+        expect(saved.mock.calls[0][0].detail.change).toEqual({ type: 'sendMessages', ids: ['m1'], token: 't' });
+        el.data = smallCenter();
+        await flush();
+        expect(nav().items.find((i) => i.key === 'tosend').badge).toBeUndefined();
     });
 
     test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {

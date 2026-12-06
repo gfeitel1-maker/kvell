@@ -352,4 +352,150 @@ private class KvellControllerTest {
             refusalOf(outsider, ana.Id, room.Id, MONDAY, '09:00', '10:00'), 'a user without Kvell Admin must not save a cover, and is told why');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
+
+    // ---------- messages to teachers (docs/protocol/messages.md) ----------
+
+    /** A message to a teacher, saved as the admin. Ana (from the setup) has no email address. */
+    private static Kvell_Message__c draft(Id teacherId, String channel) {
+        return new Kvell_Message__c(
+            Teacher__c = teacherId, Date__c = MONDAY, Status__c = 'Draft', Channel__c = channel, Kind__c = 'New',
+            Subject__c = 'A change to your day on Monday, December 7', Body__c = 'Hi,\n\nThere\'s a change to your day.\n\nThank you,\nTest Center'
+        );
+    }
+
+    /** A teacher with an (unreachable) email address. */
+    private static Kvell_Teacher__c bea() {
+        return new Kvell_Teacher__c(Name = 'Bea Example', Role__c = 'Assistant', Active__c = true, Email__c = 'bea@example.invalid');
+    }
+
+    /** What sendMessages refused with, as the admin sees it; null if it ran. */
+    private static String sendRefusal(User u, List<Id> ids) {
+        try {
+            System.runAs(u) {
+                KvellController.sendMessages(ids);
+            }
+        } catch (AuraHandledException e) {
+            return e.getMessage();
+        }
+        return null;
+    }
+
+    // MSG-11
+    @IsTest
+    static void loadsEveryDraftAndTheLastMonthsSentAndFailedMessages() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            Kvell_Message__c later = draft(ana.Id, 'Copy');
+            later.Date__c = MONDAY.addDays(90); // a draft far beyond the dates asked for still loads
+            Kvell_Message__c sent = draft(ana.Id, 'Copy');
+            sent.Status__c = 'Sent';
+            sent.Sent_At__c = Datetime.now().addDays(-2);
+            Kvell_Message__c old = draft(ana.Id, 'Copy');
+            old.Status__c = 'Sent';
+            old.Sent_At__c = Datetime.now().addDays(-40);
+            Kvell_Message__c discarded = draft(ana.Id, 'Copy');
+            discarded.Status__c = 'Discarded';
+            insert new List<Kvell_Message__c>{ draft(ana.Id, 'Copy'), later, sent, old, discarded };
+            result = KvellController.loadCenter(MONDAY, MONDAY);
+        }
+        Map<String, Integer> byStatus = new Map<String, Integer>();
+        for (SObject m : result.get('messages')) {
+            String status = (String) m.get('Status__c');
+            byStatus.put(status, (byStatus.containsKey(status) ? byStatus.get(status) : 0) + 1);
+        }
+        Assert.areEqual(new Map<String, Integer>{ 'Draft' => 2, 'Sent' => 1 }, byStatus,
+            'drafts whatever their date, sent in the last 30 days; not older ones, not discarded ones');
+    }
+
+    // MSG-12 MSG-14 R19
+    @IsTest
+    static void sendsAnEmailMessageAndMarksACopiedOneSentRecordingWhoAndWhen() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Teacher__c b = bea();
+        Kvell_Message__c byEmail;
+        Kvell_Message__c copied;
+        System.runAs(kvellAdmin) {
+            insert b;
+            byEmail = draft(b.Id, 'Salesforce Email');
+            copied = draft(ana.Id, 'Copy');
+            insert new List<Kvell_Message__c>{ byEmail, copied };
+        }
+        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ byEmail.Id, copied.Id }));
+        Map<Id, Kvell_Message__c> now = new Map<Id, Kvell_Message__c>([
+            SELECT Id, Status__c, Result__c, Sent_At__c, Sent_By__c FROM Kvell_Message__c
+        ]);
+        Assert.areEqual('Sent', now.get(copied.Id).Status__c, 'a copied message is marked sent once the admin says it went');
+        Assert.areEqual(kvellAdmin.Id, now.get(copied.Id).Sent_By__c);
+        Assert.isNotNull(now.get(copied.Id).Sent_At__c);
+        // Salesforce never really sends from a test. If the org's email deliverability is off, the
+        // send is refused, and the message must say so rather than claim it went.
+        Kvell_Message__c emailed = now.get(byEmail.Id);
+        Assert.isTrue(emailed.Status__c == 'Sent' || emailed.Result__c.startsWith('Salesforce couldn\'t send email from this org'),
+            'sent by email, or failed saying why: ' + emailed.Status__c + ' ' + emailed.Result__c);
+        Assert.areEqual(kvellAdmin.Id, emailed.Sent_By__c);
+        Assert.isNotNull(emailed.Sent_At__c);
+        // Sending again sends nothing twice and changes nothing already sent.
+        Datetime first = now.get(copied.Id).Sent_At__c;
+        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ copied.Id }));
+        Kvell_Message__c again = [SELECT Status__c, Sent_At__c FROM Kvell_Message__c WHERE Id = :copied.Id];
+        Assert.areEqual('Sent', again.Status__c);
+        Assert.areEqual(first, again.Sent_At__c, 'a message already sent is left as it was');
+    }
+
+    // MSG-9 MSG-14
+    @IsTest
+    static void aTeacherWithNoEmailAddressFailsInWordsAndNothingIsSent() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Message__c m;
+        System.runAs(kvellAdmin) {
+            m = draft(ana.Id, 'Salesforce Email');
+            insert m;
+        }
+        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ m.Id }));
+        Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
+        Assert.areEqual('Failed', now.Status__c);
+        Assert.areEqual('No email address for this teacher. Add one on Teachers, or copy the message.', now.Result__c);
+        Assert.areEqual(0, Limits.getEmailInvocations(), 'no email was attempted');
+    }
+
+    // MSG-13
+    @IsTest
+    static void theDailyEmailLimitFailsEachMessageInPlainWordsAndSendsNone() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c b = bea();
+        Kvell_Message__c m;
+        System.runAs(kvellAdmin) {
+            insert b;
+            m = draft(b.Id, 'Salesforce Email');
+            insert m;
+        }
+        KvellController.dailyLimitReachedInTest = true;
+        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ m.Id }));
+        Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
+        Assert.areEqual('Failed', now.Status__c);
+        Assert.isTrue(now.Result__c.startsWith('Salesforce\'s daily email limit for this org is used up'), now.Result__c);
+        Assert.areEqual(0, Limits.getEmailInvocations(), 'nothing was sent');
+    }
+
+    // ACCESS-5 MSG-12
+    @IsTest
+    static void someoneWithoutKvellAdminCannotSendAndNoChoiceIsRefusedInWords() {
+        User kvellAdmin = admin();
+        User outsider = standardUser();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Message__c m;
+        System.runAs(kvellAdmin) {
+            m = draft(ana.Id, 'Copy');
+            insert m;
+        }
+        Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.',
+            sendRefusal(outsider, new List<Id>{ m.Id }));
+        Assert.areEqual('Draft', [SELECT Status__c FROM Kvell_Message__c WHERE Id = :m.Id].Status__c, 'nothing changed');
+        Assert.areEqual('Choose a message to send.', sendRefusal(kvellAdmin, new List<Id>()));
+        Assert.areEqual('Choose a message to send.', sendRefusal(kvellAdmin, null));
+    }
 }

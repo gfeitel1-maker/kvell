@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, toMinutes, weekdayOf } from 'c/coverageRules';
-import { DEFAULT_WORDS, word, Word } from 'c/kvellWords';
+import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, clock } from 'c/kvellGrid';
+import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -9,8 +10,8 @@ const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
-// Words no screen uses yet (messages wait for the messaging work), so Setup doesn't offer them.
-const UNUSED_WORDS = ['message'];
+// Words no screen uses yet, so Setup doesn't offer them (none now: messages are built, D86).
+const UNUSED_WORDS = [];
 const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
 let tokens = 0; // each save's own token, so only the answer to it settles it
 const TIMES = ['openTime', 'closeTime']; // judged together, so changing one clears both their errors
@@ -25,6 +26,8 @@ const WORD_HINTS = {
     covering: 'as in "Ana covering Pre-K"',
     under: 'as in "1 under"',
     closedDay: 'a day the center is closed',
+    message: 'what Kvell drafts for a teacher about a change',
+    messages: 'more than one',
     problem: 'something to look at'
 };
 
@@ -137,8 +140,9 @@ export default class KvellSetup extends LightningElement {
     centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '' };
     wordsDraft = {};
     reasonsDraft = [];
+    channelsDraft = { channels: [], defaultChannel: '' };
     newReason = '';
-    dirty = { center: false, words: false, reasons: false };
+    dirty = { center: false, words: false, reasons: false, channels: false };
     errors = {};
     status = '';
     special = null; // the special day being added or edited: a draft, with id when it exists
@@ -181,6 +185,7 @@ export default class KvellSetup extends LightningElement {
         }
         if (!this.dirty.words) this.wordsDraft = { ...(value?.words ?? {}) };
         if (!this.dirty.reasons) this.reasonsDraft = (center.absenceReasons ?? []).map((text) => this.row(text));
+        if (!this.dirty.channels) this.channelsDraft = { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '' };
     }
 
     /**
@@ -251,7 +256,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'center', label: 'The center', hint: this.source?.center?.name?.trim() || 'Name, hours, time zone' },
             { key: 'words', label: 'Words', hint: changed ? `${changed} of the center's own` : "Kvell's words" },
             { key: 'reasons', label: this.reasonsTitle, hint: reasons ? `${reasons} on the list` : 'None yet' },
-            { key: 'special', label: 'Special days', hint: days ? `${days} on the calendar` : 'None yet' }
+            { key: 'special', label: 'Special days', hint: days ? `${days} on the calendar` : 'None yet' },
+            { key: 'channels', label: Word('messages', this.words), hint: this.channelsHint }
         ].map((s) => {
             const current = s.key === this.section;
             return {
@@ -277,6 +283,10 @@ export default class KvellSetup extends LightningElement {
 
     get isReasons() {
         return this.section === 'reasons';
+    }
+
+    get isChannels() {
+        return this.section === 'channels';
     }
 
     get isSpecial() {
@@ -581,6 +591,83 @@ export default class KvellSetup extends LightningElement {
         const absenceReasons = this.reasonsDraft.map((r) => r.text.trim());
         this.send('reasons', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, absenceReasons } }, (data) =>
             sameList(data.center?.absenceReasons ?? [], absenceReasons));
+    }
+
+    // ---------- messages: the center's channels (SETUP-12, R19, D29) ----------
+
+    get channelsHint() {
+        const on = (this.source?.center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
+        return on.length ? on.map((c) => CHANNEL_NAMES[c]).join(', ') : 'None set up';
+    }
+
+    get channelsTitle() {
+        return `How ${word('messages', this.words)} go to ${word('teachers', this.words)}`;
+    }
+
+    get channelsNote() {
+        return `Kvell drafts a ${word('message', this.words)} when a change moves ${aWord('teacher', this.words)}; you check it and send it (To send). Choose the ways this center sends them, and the one used when ${aWord('teacher', this.words)} has no way of their own.`;
+    }
+
+    /** Each channel: Email and Copy can be chosen; Outlook, Vonage and Teams are listed as not set up yet (integrations). */
+    get channelRows() {
+        const on = new Set(this.channelsDraft.channels);
+        return ALL_CHANNELS.map((key) => {
+            const built = BUILT_CHANNELS.includes(key);
+            return {
+                key,
+                label: CHANNEL_NAMES[key],
+                checked: built && on.has(key),
+                disabled: !built,
+                hintId: `channel-${key}-hint`,
+                hint: key === 'email'
+                    ? "Salesforce email to each teacher's address, from this Salesforce. Salesforce limits how many emails it sends a day."
+                    : key === 'copy'
+                        ? 'You copy the text and send it your own way, then mark it sent. Always available.'
+                        : 'Not set up yet. It can be connected when the center has it in Salesforce.'
+            };
+        });
+    }
+
+    get defaultChannelChoices() {
+        const on = BUILT_CHANNELS.filter((c) => this.channelsDraft.channels.includes(c));
+        const at = this.channelsDraft.defaultChannel;
+        const choices = on.map((c) => ({ value: c, label: CHANNEL_NAMES[c], selected: c === at }));
+        if (!choices.some((c) => c.selected)) choices.unshift({ value: '', label: on.length ? 'Choose one' : 'Choose a way above first', selected: true });
+        return choices;
+    }
+
+    get savingChannels() {
+        return this.isSaving('channels');
+    }
+
+    toggleChannel(event) {
+        const key = event.target.dataset.channel;
+        const on = new Set(this.channelsDraft.channels);
+        if (event.target.checked) on.add(key);
+        else on.delete(key);
+        const channels = ALL_CHANNELS.filter((c) => on.has(c));
+        // A default no longer chosen is cleared, so the list never shows one that can't be used.
+        const defaultChannel = channels.includes(this.channelsDraft.defaultChannel) ? this.channelsDraft.defaultChannel : channels.length === 1 ? channels[0] : '';
+        this.channelsDraft = { channels, defaultChannel };
+        this.markDirty('channels');
+        this.clearErrors(['channels', 'defaultChannel']);
+    }
+
+    chooseDefaultChannel(event) {
+        this.channelsDraft = { ...this.channelsDraft, defaultChannel: event.target.value };
+        this.markDirty('channels');
+        this.clearErrors(['defaultChannel']);
+    }
+
+    saveChannels() {
+        if (this.needsCenter()) return;
+        const { channels, defaultChannel } = this.channelsDraft;
+        const errors = {};
+        if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}. Copy needs nothing set up.`;
+        else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose the default from the ways ticked above.';
+        if (this.refuse(errors)) return;
+        this.send('channels', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, channels, defaultChannel } }, (data) =>
+            sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel);
     }
 
     // ---------- special days ----------
@@ -977,7 +1064,7 @@ export default class KvellSetup extends LightningElement {
     get described() {
         const at = this.isSpecial ? 'special-' : '';
         const hinted = this.isSpecial ? ['openTime', 'closeTime'] : ['timeZone'];
-        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'newReason', 'date', 'label', 'change'];
+        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'newReason', 'date', 'label', 'change', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {
             const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
             return [k, ids.join(' ') || null];
@@ -1039,7 +1126,7 @@ export default class KvellSetup extends LightningElement {
             this.status = 'Still saving…';
             return;
         }
-        const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft' };
+        const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft', channels: 'channelsDraft' };
         const draft = this[drafts[key]];
         const finish = done ?? (() => {
             if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };

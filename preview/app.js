@@ -4,7 +4,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { demoCenter, DEMO_DATE } from './syntheticCenter';
-import { applyChange } from './applyChange';
+import { saveChange } from './applyChange';
 
 let data = demoCenter();
 let next = 1;
@@ -19,7 +19,7 @@ app.addEventListener('needdata', (e) => {
 app.addEventListener('save', (e) => {
     const { token } = e.detail.change;
     try {
-        data = applyChange(data, e.detail.change, `new-${next++}`, new Date().toISOString());
+        data = saveChange(data, e.detail.change, `new-${next++}`, new Date().toISOString(), DEMO_DATE);
         app.data = data;
         status.textContent = `Saved (until reload): ${describe(e.detail.change)}.`;
         if (token) app.saved = { token, ok: true, error: null };
@@ -37,5 +37,6 @@ function describe(change) {
         return `${teacher.name} covers ${room.name}, ${change.cover.start} to ${change.cover.end}`;
     }
     if (change.type === 'saveRecords') return change.changes.map(describe).join('; ');
+    if (change.type === 'sendMessages') return `${change.ids.length} message(s) marked sent; the preview never really sends`;
     return change.type === 'removeRecord' ? `removed a ${change.kind}` : `${change.kind} ${change.record.name ?? change.record.label ?? ''}`.trim();
 }

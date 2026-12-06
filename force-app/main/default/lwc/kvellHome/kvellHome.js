@@ -12,7 +12,7 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a leave request opens on the
  * leave screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
- * for the one to fix, or Teachers).
+ * for the one to fix, or Teachers); "Email changes to …" opens To send.
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
@@ -84,9 +84,14 @@ export default class KvellHome extends LightningElement {
         window.removeEventListener('afterprint', this.afterPrint);
     }
 
-    /** One of today's plan actions: copy the summary, or print the daily plan. */
+    /**
+     * One of today's plan actions: open To send with the messages to teachers waiting (MSG-10),
+     * print the daily plan, or copy the summary.
+     */
     planAction(event) {
-        if (event.currentTarget.dataset.action === 'print') this.printPlan();
+        const action = event.currentTarget.dataset.action;
+        if (action === 'email') this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
+        else if (action === 'print') this.printPlan();
         else this.copySummary();
     }
 

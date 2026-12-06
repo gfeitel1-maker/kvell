@@ -2,10 +2,12 @@ import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
+import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.addCover', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.sendMessages', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('lightning/uiRecordApi', () => ({ createRecord: jest.fn(), updateRecord: jest.fn(), deleteRecord: jest.fn() }), { virtual: true });
 
 // The record service's real refusal: a generic wrapper in `message`, the rule's own words in `output`.
@@ -42,6 +44,7 @@ afterEach(() => {
     jest.restoreAllMocks();
     loadCenter.mockReset();
     addCover.mockReset();
+    sendMessages.mockReset();
     createRecord.mockReset();
     updateRecord.mockReset();
     deleteRecord.mockReset();
@@ -741,3 +744,81 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         });
     });
 });
+
+describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
+    const COVER = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
+    const covered = { ...RECORDS, covers: [{ Id: 'v1', Teacher__c: 't1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' }] };
+
+    test('a saved cover drafts its teacher\'s message through the record service, then the records load again; nothing is sent', async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        addCover.mockImplementation(() => {
+            held = covered;
+            return Promise.resolve('v1');
+        });
+        const el = render();
+        await flush();
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: COVER, token: 'k1' } } }));
+        await flush();
+        await flush();
+        const drafts = createRecord.mock.calls.map((c) => c[0]).filter((r) => r.apiName === 'Kvell_Message__c');
+        expect(drafts).toHaveLength(1);
+        expect(drafts[0].fields).toMatchObject({ Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Copy', Edited__c: false });
+        expect(drafts[0].fields.Body__c).toContain('now covering Toddlers 1, instead of not on the plan');
+        expect(loadCenter).toHaveBeenCalledTimes(3); // opening, after the cover, after the draft
+        expect(sendMessages).not.toHaveBeenCalled();
+        expect(app(el).saved).toEqual({ token: 'k1', ok: true, error: null });
+    });
+
+    test('a draft that can\'t be saved is said, after the change itself, which still counts as saved', async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        addCover.mockImplementation(() => {
+            held = covered;
+            return Promise.resolve('v1');
+        });
+        createRecord.mockRejectedValue(refusal({ errors: [{ message: 'Insufficient access' }] }));
+        const el = render();
+        await flush();
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: COVER, token: 'k2' } } }));
+        await flush();
+        await flush();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("The change is saved, but a message to a teacher couldn't be drafted: Insufficient access.");
+        expect(app(el).saved).toEqual({ token: 'k2', ok: true, error: null });
+    });
+
+    test('a refused change and its own drafting problem are both said', async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        updateRecord.mockRejectedValue(refusal({ errors: [{ message: 'Not this one' }] }));
+        createRecord.mockRejectedValue(refusal({ errors: [{ message: 'No drafts' }] }));
+        const el = render();
+        await flush();
+        // The usual block is refused, yet the records now hold a cover (saved by someone else): what really changed is told.
+        updateRecord.mockImplementation(() => {
+            held = covered;
+            return Promise.reject(refusal({ errors: [{ message: 'Not this one' }] }));
+        });
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'cover', record: { id: 'v1', ...COVER }, token: 'k3' } } }));
+        await flush();
+        await flush();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one The change is saved, but a message to a teacher couldn't be drafted: No drafts.");
+    });
+
+    test('Send asks Kvell\'s Apex to send those messages, then loads again and answers the token; a refusal is said', async () => {
+        sendMessages.mockResolvedValue([]);
+        const el = render();
+        await flush();
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'sendMessages', ids: ['m1', 'm2'], token: 's1' } } }));
+        await flush();
+        expect(sendMessages).toHaveBeenCalledWith({ messageIds: ['m1', 'm2'] });
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).saved).toEqual({ token: 's1', ok: true, error: null });
+        sendMessages.mockRejectedValue({ body: { message: "You don't have access to Kvell." } });
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'sendMessages', ids: ['m1'], token: 's2' } } }));
+        await flush();
+        expect(app(el).saved).toEqual({ token: 's2', ok: false, error: "You don't have access to Kvell." });
+        expect(createRecord).not.toHaveBeenCalled();
+    });
+});
+

@@ -30,8 +30,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R15 | Undo, one step at a time | later (screens) |
 | R16 | Every change recorded in history | later (server) |
 | R17 | Removing an absence never removes a cover | later (server) |
-| R18 | Messages are drafted, never sent automatically | later (server) |
-| R19 | Messages go by each teacher's channel; failures shown | later (server) |
+| R18 | Messages are drafted, never sent automatically | built |
+| R19 | Messages go by each teacher's channel; failures shown | built |
 
 ## Decided by Greg while building
 

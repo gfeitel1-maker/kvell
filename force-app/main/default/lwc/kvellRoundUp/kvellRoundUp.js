@@ -6,7 +6,6 @@ import { weekLabel } from 'c/kvellDates';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const NOT_BUILT = 'Not built yet';
 const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const DONE = ['setAside', 'accepted', 'replaced'];
 
@@ -235,7 +234,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide` }))
     };
 
-    // Today's plan: the day summary (D43) to copy, and the daily plan to print; emailing isn't built yet.
+    // Today's plan: the messages to teachers waiting in To send (R18), the day summary (D43) to copy, and the daily plan to print.
     const summaryText = !open
         ? ''
         : [
@@ -244,7 +243,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
-        { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: `${NOT_BUILT}. You'll review each message before it sends.`, disabled: true, title: NOT_BUILT },
+        emailAction(data, w),
         { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`, disabled: !open, title: null },
         { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
     ];
@@ -263,6 +262,16 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         summaryText,
         ...(calendar ? calendarOf(data, today, planOf, weeks, months) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
+}
+
+/**
+ * MSG-10: "Email changes to 3 teachers", counting the teachers with a draft waiting, which opens To
+ * send; nothing goes from here (D30). With none waiting it can't be used, and says why.
+ */
+function emailAction(data, w) {
+    const teachers = new Set((data.messages ?? []).filter((m) => m.status === 'draft').map((m) => m.teacherId)).size;
+    if (!teachers) return { key: 'email', label: `Email changes to ${w('teachers')}`, note: `Nothing to send. Kvell drafts a ${w('message')} when a change moves ${aWord('teacher', data.words)}.`, disabled: true, title: null };
+    return { key: 'email', label: `Email changes to ${teachers} ${teachers === 1 ? w('teacher') : w('teachers')}`, note: `Opens To send, where you check each ${w('message')} before it goes`, disabled: false, title: null };
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */

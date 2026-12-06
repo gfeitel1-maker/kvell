@@ -1,0 +1,428 @@
+import { createElement } from 'lwc';
+import KvellToSend from 'c/kvellToSend';
+import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+
+// Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
+const msg = (id, teacherId, extra = {}) => ({
+    id, teacherId, date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'A change', body: `Hi ${teacherId}`, kvellText: `Hi ${teacherId}`,
+    before: '[]', edited: false, changedSinceEdit: false, sentAt: null, sentBy: null, result: '', ...extra
+});
+function centerWith(messages, centerExtra = {}) {
+    const data = smallCenter();
+    return {
+        ...data,
+        center: { ...data.center, name: 'Sample Center', channels: ['email', 'copy'], defaultChannel: 'email', timeZone: 'America/New_York', ...centerExtra },
+        teachers: data.teachers.map((t) => ({ ...t, email: t.id === 't-ben' ? undefined : `${t.id}@example.invalid` })),
+        messages
+    };
+}
+const standard = () => centerWith([
+    msg('m1', 't-ana'),
+    msg('m2', 't-ben', { channel: 'email' }),
+    msg('m3', 't-cara', { channel: 'copy', date: TUESDAY }),
+    msg('m4', 't-dov', { kind: 'update', edited: true, changedSinceEdit: true, body: 'My words', kvellText: 'Kvell words' }),
+    msg('m5', 't-ana', { status: 'sent', sentAt: '2026-12-06T21:05:00.000Z', sentBy: 'Robin Admin', date: '2026-12-04' }),
+    msg('m6', 't-dov', { status: 'failed', sentAt: '2026-12-06T22:00:00.000Z', result: 'Salesforce didn\'t send it: bounced.' }),
+    msg('m7', 't-cara', { status: 'discarded' })
+]);
+
+let current; // the element rendered last, for $ and $$ given only a selector
+function render(data = standard()) {
+    const el = createElement('c-kvell-to-send', { is: KvellToSend });
+    current = el;
+    el.data = data;
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    return el;
+}
+const $ = (el, sel) => (typeof el === 'string' ? current.shadowRoot.querySelector(el) : el.shadowRoot.querySelector(sel));
+const $$ = (el, sel) => [...(typeof el === 'string' ? current : el).shadowRoot.querySelectorAll(typeof el === 'string' ? el : sel)];
+const text = (node) => node?.textContent.replace(/\s+/g, ' ').trim();
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const saves = (el) => {
+    const handler = jest.fn();
+    el.addEventListener('save', handler);
+    return () => handler.mock.calls.map((c) => c[0].detail.change);
+};
+const choose = async (el, id) => {
+    $(el, `.kv-row[data-id="${id}"]`).click();
+    await flush();
+};
+const click = async (el, sel) => {
+    $(el, sel).click();
+    await flush();
+};
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    jest.restoreAllMocks();
+});
+
+describe('MSG-10 To send lists the drafts by date, and opens one in the panel', () => {
+    test('drafts grouped by date, each with its teacher, how it goes and its tag; sent, failed and discarded aren\'t here', async () => {
+        const el = render();
+        await flush();
+        expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, TUESDAY]);
+        expect($$(el, '[data-list="drafts"] .kv-row').map((r) => [r.dataset.id, text(r.querySelector('b')), text(r.querySelector('.kv-row-what span'))])).toEqual([
+            ['m1', 'Ana Example', 'By email to t-ana@example.invalid'],
+            ['m2', 'Ben Sample', 'Can\'t go by email'],
+            ['m4', 'Dov Test', 'By email to t-dov@example.invalid'],
+            ['m3', 'Cara Float', 'Copy it and send it yourself']
+        ]);
+        expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since you edited');
+        expect($('[data-id="m4"] .kv-tag').className).toContain('kv-tag_problem');
+        expect(text($$(el, '.tab')[0])).toBe('To send4, 4 to review');
+        expect(text($('h2.kv-title'))).toBe('Messages to check');
+    });
+
+    test('choosing one opens it: its channel, its text, and Send; Escape and Close return to its row', async () => {
+        const el = render();
+        await choose(el, 'm1');
+        expect($('.kv-row[data-id="m1"]').getAttribute('aria-pressed')).toBe('true');
+        expect(text($('[data-panel-title]'))).toBe('Ana Example');
+        expect(text($('.kv-panel-kind'))).toBe('Message for Monday, December 7');
+        expect($$(el, 'input[name="channel"]').map((i) => [i.value, i.checked, i.disabled])).toEqual([['email', true, false], ['copy', false, false]]);
+        expect($('textarea[data-field="body"]').value).toBe('Hi t-ana');
+        expect($('[data-action="send"]').disabled).toBe(false);
+        expect($('[data-action="send"]').getAttribute('aria-label')).toBe('Send the message to Ana Example');
+        $('aside').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($('[data-panel="message"]')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($('.kv-row[data-id="m1"]'));
+        await choose(el, 'm1');
+        await click(el, '[data-action="close"]');
+        expect($('[data-panel="message"]')).toBeNull();
+    });
+
+    test('nothing to send says what will appear; the panel shuts when its message leaves the list', async () => {
+        render(centerWith([]));
+        await flush();
+        expect(text($('.empty'))).toBe('Nothing to send. When a change moves a teacher on a day, Kvell drafts a message here for you to check and send.');
+        expect($('[data-action="send-all"]')).toBeNull();
+        const full = render();
+        await choose(full, 'm1');
+        full.data = centerWith([]);
+        await flush();
+        expect($(full, '[data-panel="message"]')).toBeNull();
+    });
+
+    test('words are the center\'s', async () => {
+        const data = { ...standard(), words: { message: 'note', messages: 'notes', teacher: 'educator' } };
+        render(data);
+        await flush();
+        expect(text($('h2.kv-title'))).toBe('Notes to check');
+        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it.');
+    });
+});
+
+describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the admin\'s', () => {
+    test('changing and saving the text marks it edited; Cancel drops it; an empty text is refused', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        const area = $('textarea[data-field="body"]');
+        area.value = 'Hi Ana, new words';
+        area.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="cancel-text"]');
+        expect(text($('.status'))).toBe('Your changes to the text were dropped.');
+        area.value = '   ';
+        area.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="save-text"]');
+        expect(text($('.status'))).toBe("A message can't be empty. Write something, or use Kvell's text.");
+        area.value = 'Hi Ana, new words ';
+        area.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="save-text"]');
+        const [change] = sent();
+        expect(change).toMatchObject({ type: 'saveRecord', kind: 'message', record: { id: 'm1', body: 'Hi Ana, new words', edited: true, changedSinceEdit: false } });
+        await click(el, '[data-action="send"]');
+        expect(sent()).toHaveLength(1); // still saving: nothing more is sent
+        el.saved = { token: 'someone-else', ok: true };
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe('Saved.');
+    });
+
+    test('changed since edited shows both texts; Use Kvell\'s text and Keep mine save the choice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm4');
+        expect(text($('[data-note="changed-since-edit"] .text-block'))).toBe('Kvell words');
+        expect($('textarea[data-field="body"]').value).toBe('My words');
+        expect(text($('.kv-panel-kind'))).toBe('Message for Monday, December 7, an update');
+        await click(el, '[data-action="use-kvell"]');
+        el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce said no' };
+        await flush();
+        expect(text($('.status'))).toBe('Not saved: Salesforce said no');
+        await click(el, '[data-action="keep-mine"]');
+        expect(sent().map((c) => c.record)).toEqual([
+            { id: 'm4', body: 'Kvell words', edited: false, changedSinceEdit: false },
+            { id: 'm4', changedSinceEdit: false }
+        ]);
+    });
+
+    test('a changed text must be saved before it is sent or marked sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        const area = $('textarea[data-field="body"]');
+        area.value = 'Other words';
+        area.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="send"]');
+        expect(text($('.status'))).toBe('Save the text first, or cancel your changes, so the teacher gets what you see.');
+        await choose(el, 'm3');
+        const copyArea = $('textarea[data-field="body"]');
+        copyArea.value = 'Other words';
+        copyArea.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="mark-sent"]');
+        expect(text($('.status'))).toBe('Save the text first, or cancel your changes, so the record matches what you sent.');
+        expect(sent()).toEqual([]);
+    });
+});
+
+describe('MSG-4 R19 the channel can be changed in the panel', () => {
+    test('choosing Copy saves it; choosing the one it has sends nothing', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        const [email, copy] = $$(el, 'input[name="channel"]');
+        email.dispatchEvent(new CustomEvent('change'));
+        copy.checked = true;
+        copy.dispatchEvent(new CustomEvent('change'));
+        expect(sent().map((c) => c.record)).toEqual([{ id: 'm1', channel: 'copy' }]);
+    });
+});
+
+describe('MSG-9 a message that can\'t go by email', () => {
+    test('no address: Email can\'t be chosen, Send is unavailable, it says why and links to the teacher', async () => {
+        const el = render();
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        await choose(el, 'm2');
+        expect($$(el, 'input[name="channel"]').map((i) => i.disabled)).toEqual([true, false]);
+        expect(text($('[id^="channel-hint"]'))).toBe('Ben Sample has no email address, so this one can only be copied.');
+        expect(text($('[data-note="problem"]'))).toBe('Ben Sample has no email address. Add one on teachers, or copy the message.');
+        expect($('[data-action="send"]').disabled).toBe(true);
+        await click(el, '[data-action="add-email"]');
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
+    });
+
+    test('Email not set up for the center: only Copy, said so', async () => {
+        const el = render(centerWith([msg('m1', 't-ana')], { channels: ['copy'] }));
+        await choose(el, 'm1');
+        expect(text($('[id^="channel-hint"]'))).toBe("Email isn't set up for the center (Setup, Messages), so this one can only be copied.");
+        expect($('[data-action="add-email"]')).toBeNull();
+    });
+
+    test('Copy: copy the text, then mark it sent; a browser that can\'t copy says so', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm3');
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: jest.fn().mockResolvedValue() }, configurable: true });
+        await click(el, '[data-action="copy"]');
+        await flush();
+        expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Hi t-cara');
+        expect(text($('[data-panel="message"] [role="status"]'))).toBe('Copied. Send it your own way, then mark it as sent.');
+        navigator.clipboard.writeText = jest.fn().mockRejectedValue(new Error('no'));
+        await click(el, '[data-action="copy"]');
+        await flush();
+        expect(text($('[data-panel="message"] [role="status"]'))).toBe("Couldn't copy here. Select the text above and copy it.");
+        await click(el, '[data-action="mark-sent"]');
+        expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m3'], token: expect.any(String) }]);
+        expect(text($('.status'))).toBe('Marking it as sent…');
+    });
+});
+
+describe('MSG-12 MSG-14 sending one, and what came of it', () => {
+    test('Send asks the holder to send it; the answer counts what was sent from the records', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await click(el, '[data-action="send"]');
+        const [change] = sent();
+        expect(change).toEqual({ type: 'sendMessages', ids: ['m1'], token: expect.any(String) });
+        expect(text($('.status'))).toBe('Sending the message to Ana Example…');
+        const data = standard();
+        el.data = { ...data, messages: data.messages.map((m) => (m.id === 'm1' ? { ...m, status: 'sent' } : m)) };
+        el.saved = { token: change.token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe('1 sent.');
+        expect($('[data-panel="message"]')).toBeNull();
+    });
+
+    test('a failure is counted and pointed to; a refusal is said; nothing back says nothing went', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await click(el, '[data-action="send"]');
+        const data = standard();
+        el.data = { ...data, messages: data.messages.map((m) => (m.id === 'm1' ? { ...m, status: 'failed' } : m)) };
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe("1 didn't send; see Sent and failed for why.");
+        el.data = standard();
+        await flush();
+        await choose(el, 'm1');
+        await click(el, '[data-action="send"]');
+        el.saved = { token: sent()[1].token, ok: false, error: '' };
+        await flush();
+        expect(text($('.status'))).toBe('Nothing was sent: Salesforce said no.');
+        await click(el, '[data-action="send"]');
+        el.saved = { token: sent()[2].token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe('Nothing was sent.');
+    });
+});
+
+describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and Retry', () => {
+    test('newest first; a failed one with its reason, a problem tag and Retry; Retry sends it again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        expect($$(el, '.history-row').map((r) => [text(r.querySelector('b')), text(r.querySelector('.kv-tag')), Boolean(r.querySelector('.retry'))])).toEqual([
+            ['Dov Test', 'Failed', true],
+            ['Ana Example', 'Sent', false]
+        ]);
+        expect(text($('.history-row .result'))).toBe('Salesforce didn\'t send it: bounced.');
+        expect(text($$(el, '.history-row')[1].querySelector('.kv-row-what span'))).toBe('For Friday, December 4 · By email Dec 6, 4:05 PM by Robin Admin');
+        expect(text($$(el, '.tab')[1])).toBe('Sent and failed1, 1 failed');
+        await click(el, '.retry');
+        expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m6'], token: expect.any(String) }]);
+    });
+
+    test('a sent one opens read only; a failed one opens to fix, with Retry; Retry that would fail again opens it instead', async () => {
+        const data = standard();
+        data.messages.push(msg('m8', 't-ben', { status: 'failed', sentAt: '2026-12-05T10:00:00.000Z', result: '' }));
+        data.messages.push(msg('m9', 't-cara', { status: 'sent', channel: 'copy', sentAt: 'not a date' }));
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-section="history"]');
+        await choose(el, 'm5');
+        expect(text($('[data-field="sent-text"]'))).toBe('Hi t-ana');
+        expect(text($('[data-note="sent"]'))).toBe('Sent Dec 6, 4:05 PM by Robin Admin, by email.');
+        expect($('.history-row.kv-selected .kv-row').dataset.id).toBe('m5');
+        await choose(el, 'm9');
+        expect(text($('[data-note="sent"]'))).toBe('Sent, copied.');
+        await choose(el, 'm6');
+        expect(text($('[data-note="failed"]'))).toBe("It didn't send: Salesforce didn't send it: bounced.");
+        expect(text($('[data-action="send"]'))).toBe('Retry');
+        const ben = $$(el, '.history-row').find((r) => r.querySelector('[data-id="m8"]'));
+        expect(text(ben.querySelector('.result'))).toBe("It didn't send.");
+        ben.querySelector('.retry').click();
+        await flush();
+        expect(sent()).toEqual([]);
+        expect(text($('[data-panel-title]'))).toBe('Ben Sample');
+        await click(el, '[data-section="drafts"]');
+        expect($('[data-panel="message"]')).toBeNull();
+    });
+
+    test('a time zone the browser doesn\'t know still shows when; what was given can be read back', async () => {
+        const data = centerWith([msg('m5', 't-ana', { status: 'sent', sentAt: '2026-12-06T21:05:00.000Z' })], { timeZone: 'Nowhere/Else' });
+        const el = render(data);
+        el.saved = { token: 'x', ok: true };
+        expect([el.data, el.saved]).toEqual([data, { token: 'x', ok: true }]);
+        await click(el, '[data-section="history"]');
+        expect(text($('.history-row .kv-row-what span'))).toMatch(/^For Friday|^For Monday, December 7 · By email Dec 6, \d+:05 PM$/);
+    });
+
+    test('nothing lately says so', async () => {
+        const el = render(centerWith([]));
+        await click(el, '[data-section="history"]');
+        expect(text($('.empty'))).toBe('No messages sent in the last 30 days.');
+    });
+
+    test('arrow keys, Home and End move between the tabs; other keys do nothing', async () => {
+        const el = render();
+        await flush();
+        const tabs = $('.tabs');
+        $$(el, '.tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        await flush();
+        expect($('[data-list="history"]')).not.toBeNull();
+        expect($('[role="tabpanel"]').getAttribute('aria-labelledby')).toMatch(/^tab-history/);
+        $$(el, '.tab')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+        await flush();
+        expect($('[data-list="drafts"]')).not.toBeNull();
+        $$(el, '.tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        await flush();
+        expect($('[data-list="history"]')).not.toBeNull();
+        tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+        await flush();
+        expect($('[data-list="history"]')).not.toBeNull();
+    });
+});
+
+describe('MSG-15 Send all by email sends only what can go by email, and asks first', () => {
+    test('it counts what can go, asks, keeps them on Not yet or Escape, then sends those', async () => {
+        const el = render();
+        const sent = saves(el);
+        await flush();
+        expect(text($('[data-action="send-all"]'))).toBe('Send all by email (2)');
+        expect(text($('[id^="send-all-hint"]'))).toBe('2 messages to copy stay here.');
+        await click(el, '[data-action="send-all"]');
+        expect(text($('.confirm .kv-title'))).toBe('Send 2 messages?');
+        expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));
+        await click(el, '[data-action="send-all-no"]');
+        expect($('.confirm')).toBeNull();
+        await click(el, '[data-action="send-all"]');
+        $('.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($('.confirm')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all"]'));
+        await click(el, '[data-action="send-all"]');
+        $('.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await click(el, '[data-action="send-all-yes"]');
+        expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m1', 'm4'], token: expect.any(String) }]);
+        expect(text($('.status'))).toBe('Sending 2 messages…');
+        expect($('[data-action="send-all"]').disabled).toBe(true);
+        const data = standard();
+        el.data = { ...data, messages: data.messages.map((m) => (m.id === 'm1' ? { ...m, status: 'sent' } : m.id === 'm4' ? { ...m, status: 'failed' } : m)) };
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe("1 sent. 1 didn't send; see Sent and failed for why.");
+    });
+
+    test('none can go by email: Send all is unavailable and says to copy each; one left reads in the singular', async () => {
+        render(centerWith([msg('m2', 't-ben'), msg('m3', 't-cara', { channel: 'copy' })]));
+        await flush();
+        expect($('[data-action="send-all"]').disabled).toBe(true);
+        expect(text($('[data-action="send-all"]'))).toBe('Send all by email');
+        expect(text($('[id^="send-all-hint"]'))).toBe('None of these can go by email. Open each one to copy it.');
+        const one = render(centerWith([msg('m1', 't-ana'), msg('m3', 't-cara', { channel: 'copy' })]));
+        await flush();
+        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 message to copy stays here.');
+        const all = render(centerWith([msg('m1', 't-ana')]));
+        await flush();
+        expect(all.shadowRoot.querySelector('[id^="send-all-hint"]')).toBeNull();
+    });
+});
+
+describe('MSG-16 Don\'t send asks first and marks the message discarded', () => {
+    test('Keep it or Escape keeps it; Don\'t send it saves it as discarded and closes the panel', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await click(el, '[data-action="discard"]');
+        expect(text($('.confirm .kv-title'))).toBe("Don't send this message? It stays in Salesforce, marked as not sent.");
+        await click(el, '[data-action="discard-no"]');
+        expect(el.shadowRoot.activeElement).toBe($('[data-action="discard"]'));
+        await click(el, '[data-action="discard"]');
+        $('.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($('.confirm')).toBeNull();
+        await click(el, '[data-action="discard"]');
+        await click(el, '[data-action="discard-yes"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'message', record: { id: 'm1', status: 'discarded' }, token: expect.any(String) }]);
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe("The message won't be sent.");
+        expect($('[data-panel="message"]')).toBeNull();
+        await choose(el, 'm1');
+        await click(el, '[data-action="discard"]');
+        await click(el, '[data-action="close"]');
+        expect($('.confirm')).toBeNull();
+    });
+});

@@ -6,7 +6,7 @@ import { NO_NAME, spoken, coverRemovedText } from 'c/kvellGrid';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
-const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup', 'room', 'teacher'];
+const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup', 'room', 'teacher'];
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
@@ -166,6 +166,10 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'leave';
     }
 
+    get isToSend() {
+        return this.screen === 'tosend';
+    }
+
     get isSetup() {
         return this.screen === 'setup';
     }
@@ -186,6 +190,7 @@ export default class KvellApp extends LightningElement {
         const words = this.words;
         const counts = this.state.data && this.state.today ? roundUp({ data: this.state.data, today: this.state.today }) : {};
         const at = (key) => this.screen === key || (key === 'rooms' && this.screen === 'room') || (key === 'teachers' && this.screen === 'teacher');
+        const drafts = (this.state.data?.messages ?? []).filter((m) => m.status === 'draft').length;
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         return [
             { key: 'home', label: 'Today', ...badge(counts.needs, 'to look at') },
@@ -195,6 +200,8 @@ export default class KvellApp extends LightningElement {
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
             { key: 'leave', label: 'Leave requests', ...badge(counts.requestsWaiting, 'new') },
+            // Drafts waiting for the admin to review and send (R18, MSG-10).
+            { key: 'tosend', label: 'To send', ...badge(drafts, 'to review') },
             { key: 'sep2', separator: true },
             { key: 'setup', label: 'Setup' }
         ].map((i) => ({ ...i, current: at(i.key) }));
@@ -214,6 +221,8 @@ export default class KvellApp extends LightningElement {
                 return Word('teachers', words);
             case 'leave':
                 return 'Leave requests';
+            case 'tosend':
+                return 'To send';
             case 'setup':
                 return 'Setup';
             case 'room':

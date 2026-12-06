@@ -33,7 +33,8 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
+            SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c, Preferred_Channel__c
+            FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
@@ -87,6 +88,17 @@ public with sharing class KvellController {
             ]);
         }
         result.put('requests', requests);
+        // Messages to teachers (R18, MSG-11): every draft, whatever its date, so none waits unseen;
+        // and those sent or failed in the last 30 days, for the history and to tell a new message
+        // from a further one. Discarded ones stay in Salesforce only.
+        Datetime monthAgo = Datetime.now().addDays(-30);
+        result.put('messages', [
+            SELECT Id, Teacher__c, Date__c, Subject__c, Body__c, Kvell_Text__c, Before__c, Status__c, Channel__c, Kind__c,
+                Edited__c, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c
+            FROM Kvell_Message__c
+            WHERE Status__c = 'Draft' OR (Status__c IN ('Sent', 'Failed') AND Sent_At__c >= :monthAgo)
+            WITH USER_MODE ORDER BY Date__c, Id LIMIT 2000
+        ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
             WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id
@@ -130,6 +142,117 @@ public with sharing class KvellController {
             throw refusal(NO_ACCESS); // user mode refused the object or a field
         }
         return cover.Id;
+    }
+
+    @TestVisible
+    private static Boolean dailyLimitReachedInTest = false; // lets a test meet the daily email limit without sending 5,000 emails
+
+    private static final String DAILY_LIMIT =
+        'Salesforce\'s daily email limit for this org is used up, so nothing was sent. Try again tomorrow, or copy the message and send it yourself.';
+
+    /**
+     * Sends messages the admin reviewed (R18, R19; never on its own, D30). Email goes by Salesforce
+     * email to the teacher's address, from the org; a Copy message was sent by the admin their own
+     * way, so it is only marked sent. Each result is recorded on its message: Sent, or Failed with a
+     * reason an admin can act on. A message already sent is never sent again. Returns the messages
+     * as they now are. Salesforce limits how many emails an org sends a day (an edition's own
+     * figure); when the batch wouldn't fit, none is sent and each says so (MSG-13).
+     */
+    @AuraEnabled
+    public static List<Kvell_Message__c> sendMessages(List<Id> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) throw refusal('Choose a message to send.');
+        if (!Schema.SObjectType.Kvell_Message__c.isUpdateable() || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()) {
+            throw refusal(NO_ACCESS);
+        }
+        List<Kvell_Message__c> messages = [
+            SELECT Id, Teacher__c, Status__c, Channel__c, Subject__c, Body__c FROM Kvell_Message__c
+            WHERE Id IN :messageIds WITH USER_MODE ORDER BY Id
+        ];
+        Set<Id> teacherIds = new Set<Id>();
+        for (Kvell_Message__c m : messages) teacherIds.add(m.Teacher__c);
+        Map<Id, Kvell_Teacher__c> teachers = new Map<Id, Kvell_Teacher__c>([
+            SELECT Id, Email__c FROM Kvell_Teacher__c WHERE Id IN :teacherIds WITH USER_MODE ORDER BY Id
+        ]);
+        List<Kvell_Center__c> centers = [SELECT Id, Name FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
+        String sender = centers.isEmpty() ? 'Kvell' : centers[0].Name;
+        Datetime now = Datetime.now();
+        Id me = UserInfo.getUserId();
+        List<Kvell_Message__c> changed = new List<Kvell_Message__c>();
+        List<Kvell_Message__c> emailed = new List<Kvell_Message__c>();
+        List<Messaging.SingleEmailMessage> emails = new List<Messaging.SingleEmailMessage>();
+        for (Kvell_Message__c m : messages) {
+            if (m.Status__c != 'Draft' && m.Status__c != 'Failed') continue; // sent or discarded: never sent (again)
+            m.Sent_At__c = now;
+            m.Sent_By__c = me;
+            changed.add(m);
+            if (m.Channel__c == 'Copy') {
+                m.Status__c = 'Sent';
+                m.Result__c = 'Copied and sent by the admin.';
+                continue;
+            }
+            Kvell_Teacher__c teacher = teachers.get(m.Teacher__c);
+            if (teacher == null || String.isBlank(teacher.Email__c)) {
+                failed(m, 'No email address for this teacher. Add one on Teachers, or copy the message.');
+                continue;
+            }
+            if (String.isBlank(m.Body__c)) {
+                failed(m, 'The message is empty. Write something, or let Kvell write it again.');
+                continue;
+            }
+            Messaging.SingleEmailMessage email = new Messaging.SingleEmailMessage();
+            email.setToAddresses(new List<String>{ teacher.Email__c });
+            email.setSubject(String.isBlank(m.Subject__c) ? 'A change to your day' : m.Subject__c);
+            email.setPlainTextBody(m.Body__c);
+            email.setSenderDisplayName(sender);
+            email.setSaveAsActivity(false);
+            emails.add(email);
+            emailed.add(m);
+        }
+        if (!emails.isEmpty()) {
+            if (!capacityFor(emails.size())) {
+                for (Kvell_Message__c m : emailed) failed(m, DAILY_LIMIT);
+            } else {
+                try {
+                    List<Messaging.SendEmailResult> results = Messaging.sendEmail(emails, false);
+                    for (Integer i = 0; i < emailed.size(); i++) {
+                        if (results[i].isSuccess()) {
+                            emailed[i].Status__c = 'Sent';
+                            emailed[i].Result__c = 'Sent by email.';
+                        } else {
+                            failed(emailed[i], 'Salesforce didn\'t send it: ' + results[i].getErrors()[0].getMessage());
+                        }
+                    }
+                } catch (EmailException e) {
+                    // Email turned off for the org (Setup, Deliverability), or not allowed for this user.
+                    for (Kvell_Message__c m : emailed) failed(m, 'Salesforce couldn\'t send email from this org: ' + e.getMessage()
+                        + ' Ask your Salesforce administrator to check email deliverability, or copy the message.');
+                }
+            }
+        }
+        try {
+            update as user changed;
+        } catch (DmlException e) {
+            throw refusal(e.getDmlMessage(0));
+        } catch (SecurityException e) {
+            throw refusal(NO_ACCESS);
+        }
+        return changed;
+    }
+
+    /** Whether Salesforce's daily email limit leaves room for `count` more emails today. */
+    private static Boolean capacityFor(Integer count) {
+        if (Test.isRunningTest() && dailyLimitReachedInTest) return false;
+        try {
+            Messaging.reserveSingleEmailCapacity(count);
+            return true;
+        } catch (Exception e) {
+            return false; // HandledException: the daily limit would be exceeded
+        }
+    }
+
+    private static void failed(Kvell_Message__c m, String why) {
+        m.Status__c = 'Failed';
+        m.Result__c = why.abbreviate(255);
     }
 
     private static final String NO_ACCESS =
