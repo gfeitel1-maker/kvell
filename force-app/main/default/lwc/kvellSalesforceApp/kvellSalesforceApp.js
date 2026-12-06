@@ -3,7 +3,7 @@ import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 import { toCenterData, toRecordFields, linkChanges } from 'c/kvellRecords';
-import { addDays, todayIn } from 'c/coverageRules';
+import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
 
 const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
 const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
@@ -103,9 +103,37 @@ export default class KvellSalesforceApp extends LightningElement {
      * with it) is held or loading.
      */
     handleNeedData(event) {
+        this.refreshToday();
         const { date, from = date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
         if (!held || from < held.from || to > held.to) this.load(date);
+    }
+
+    /** A screen was chosen: today is worked out again. */
+    handleShown() {
+        this.refreshToday();
+    }
+
+    /**
+     * Today worked out again (cheap), when a screen asks for records or another screen is chosen,
+     * so after midnight Kvell moves on to the new today without waiting for a load (B42). The new
+     * today's week, month and the 31 days after it are loaded when they aren't held. A time zone
+     * that can't be used was already said at the load; it isn't said again here.
+     */
+    refreshToday() {
+        if (!this.data) return;
+        let now;
+        try {
+            now = todayIn(this.data.center.timeZone, Date.now());
+        } catch {
+            now = todayIn(undefined, Date.now());
+        }
+        if (now === this.today) return;
+        this.today = now;
+        const monday = addDays(now, 1 - weekdayOf(now));
+        const monthStart = `${now.slice(0, 7)}-01`;
+        const held = this.loading ?? this.data.range;
+        if ((monthStart < monday ? monthStart : monday) < held.from || addDays(now, AFTER) > held.to) this.load(now);
     }
 
     /**

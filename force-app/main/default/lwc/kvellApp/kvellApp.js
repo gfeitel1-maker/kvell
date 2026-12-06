@@ -32,6 +32,8 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *           saved in order, each only after the one before it has saved, with one reload; the
  *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
+ *         `shown` { screen } whenever a screen is chosen, so the holder can work out today again
+ *           (after midnight, B42).
  * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
  * `openday`; the leave screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
@@ -253,6 +255,7 @@ export default class KvellApp extends LightningElement {
         this.coverStatus = '';
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = fromScreen;
+        this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;
         if (!data || !today) return;
         if (screen === 'home' && date !== today) this.update({ date: today });

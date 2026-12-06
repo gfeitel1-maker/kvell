@@ -94,6 +94,16 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
     });
 
+    test('ACT-17 choosing a screen tells whatever holds the records, so it can work out today again', async () => {
+        const el = render();
+        const shown = jest.fn();
+        el.addEventListener('shown', shown);
+        go(el, 'calendar');
+        go(el, 'nowhere');
+        await flush();
+        expect(shown.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'calendar' }]);
+    });
+
     test('ACT-16 once a cover is answered, the grid says who now covers which room and when, in the center\'s words; a refusal in its own words', async () => {
         const data = smallCenter({ words: { covering: 'subbing in' }, rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, name: ' Pre-K 2 ' } : r)) });
         const el = await renderDay(data);

@@ -171,6 +171,49 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(app(el).today).toBe('2026-12-08');
     });
 
+    test('ACT-17 after midnight, today moves on when a screen is chosen or asks for records, loading what it needs', async () => {
+        const el = render();
+        await flush();
+        expect(app(el).today).toBe('2026-12-07');
+        expect(loadCenter).toHaveBeenCalledTimes(1);
+        // Nothing changes while it is still the same day.
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
+        await flush();
+        expect(app(el).today).toBe('2026-12-07');
+        // 1 AM Tuesday in New York: choosing a screen moves today on; its month and 31 days after are held.
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 8, 6, 0));
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'calendar' } }));
+        await flush();
+        expect(app(el).today).toBe('2026-12-08');
+        expect(loadCenter).toHaveBeenCalledTimes(1);
+        // 1 AM Wednesday: a screen asking for records moves today on, and the 31st day after it isn't held yet.
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 9, 6, 0));
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-10' } }));
+        await flush();
+        expect(app(el).today).toBe('2026-12-09');
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-09' });
+    });
+
+    test("ACT-17 with a time zone that isn't real, today still moves on (by UTC) and the warning isn't said twice", async () => {
+        loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
+        const el = render();
+        await flush();
+        expect(app(el).today).toBe('2026-12-08');
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 9, 1, 0));
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
+        await flush();
+        expect(app(el).today).toBe('2026-12-09');
+        expect(el.shadowRoot.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    });
+
+    test('ACT-17 before anything is loaded, choosing a screen does nothing', () => {
+        loadCenter.mockReturnValue(new Promise(() => {}));
+        const el = render();
+        app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
+        expect(app(el).today).toBeUndefined();
+    });
+
     test("ACT-7 a validation rule's or field's own words reach the admin", async () => {
         const el = render();
         await flush();
