@@ -94,11 +94,18 @@
 
 .option {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: var(--kv-space-3);
+    gap: var(--kv-space-1) var(--kv-space-3);
     padding: var(--kv-space-2) 0;
     border-top: 1px solid var(--kv-line-faint);
+}
+
+/* The name and facts take what the Assign button leaves, so the button keeps its place at the right. */
+.option-text {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 .option-name {
@@ -139,19 +146,28 @@
     font-size: var(--kv-text-xs);
 }
 
-/* How to reach them (SHOW-85): email and mobile as links, wrapping anywhere in a long address. */
-.contact {
+/* How to reach them (SHOW-85) and "Asked, waiting" (ACT-66), on one line across the whole row under
+   the facts; a long address wraps anywhere, and the tick goes under it
+   when the line is full. */
+.reach {
+    flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
-    column-gap: var(--kv-space-3);
-    margin: var(--kv-space-1) 0 0;
+    align-items: center;
+    gap: 0 var(--kv-space-3);
     font-size: var(--kv-text-xs);
+}
+
+.contact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: var(--kv-space-3);
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
-/* "Asked, waiting": the admin's own tick for this window (ACT-66). */
+/* The admin's own tick: quiet, so the names and facts stay the first thing read. */
 .asked {
-    margin-top: var(--kv-space-1);
     font-size: var(--kv-text-xs);
     color: var(--kv-muted);
 }
