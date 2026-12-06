@@ -34,12 +34,13 @@
                     <button class="kv-link kv-focus" data-nav="month-next" onclick={nextMonth}>Next month ›</button>
                 </span>
             </div>
-            <div class="month">
+            <!-- One Tab stop for the month; arrow keys move between its days (U18). -->
+            <div class="month" onkeydown={moveInMonth}>
                 <template for:each={view.month.weekdays} for:item="weekday">
                     <span key={weekday.key} class="weekday kv-label">{weekday.name}</span>
                 </template>
-                <template for:each={view.month.days} for:item="cell">
-                    <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
+                <template for:each={monthDays} for:item="cell">
+                    <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} tabindex={cell.tabIndex} data-date={cell.date} onclick={openDay}>
                         <span class="cell-head"><span class="cell-number kv-on-mark">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
                         <span class="cell-facts kv-on-mark"><template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template></span>
                     </button>

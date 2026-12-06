@@ -73,8 +73,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         .map((r) => ({ planned: r, room: roomsById.get(r.roomId) }))
         .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(roomName(a.planned.roomId), roomName(b.planned.roomId)));
 
-    // Coverage today: one item per stretch a room is under, listed room by room; no lead alone is one
-    // item for all rooms. Counted by room (D83): a room short twice in a day counts once.
+    // Coverage today: one item per room under, its stretches on its line, so the rows match the count
+    // (D83, U7: a room short twice in a day is one row and counts once); choosing it opens its first
+    // stretch. No lead alone is one item for all rooms.
     const coverage = [];
     const coverageRooms = new Set();
     const noLeadRooms = [];
@@ -91,17 +92,19 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
-        for (const p of stretches.filter((s) => s.short > 0)) {
+        const under = stretches.filter((s) => s.short > 0);
+        if (under.length) {
             coverageRooms.add(planned.roomId);
+            const [first] = under;
             coverage.push({
-                id: `under-${planned.roomId}-${p.start}`,
+                id: `under-${planned.roomId}`,
                 mark: 'kv-mark-under',
                 title: name,
-                detail: `${problemWords(p, planned, words)}, ${spoken(p.start, p.end)}`,
+                detail: underLine(under, planned, words),
                 // No tag: the line already says it is under, and the mark shows it (U24).
                 tag: '',
                 actions: [
-                    { key: 'assign', label: `Assign ${w('cover')}`, primary: true, roomId: planned.roomId, start: p.start, end: p.end },
+                    { key: 'assign', label: `Assign ${w('cover')}`, primary: true, roomId: planned.roomId, start: first.start, end: first.end },
                     { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
                 ]
             });
@@ -260,8 +263,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     ];
 
     return {
-        // The day's problems count rooms (D83); each request and setup need counts once.
-        needs: coverageRooms.size + requests.length + setup.length,
+        // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
+        // requests are counted once, beside Time off, where they are dealt with.
+        needs: coverageRooms.size + setup.length,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,
@@ -277,13 +281,29 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
 }
 
 /**
- * MSG-10: "Email changes to 3 teachers", counting the teachers with a draft waiting, which opens To
- * send; nothing goes from here (D30). With none waiting it can't be used, and says why.
+ * MSG-10: "Check 2 messages in To send", counting the drafts waiting, a link to To send (it only goes
+ * there; nothing goes from here, D30). With none waiting there is no link, only a line saying why.
  */
 function emailAction(data, w) {
-    const teachers = new Set((data.messages ?? []).filter((m) => m.status === 'draft').map((m) => m.teacherId)).size;
-    if (!teachers) return { key: 'email', label: `Email changes to ${w('teachers')}`, note: `Nothing to send. Kvell drafts a ${w('message')} when a change moves ${aWord('teacher', data.words)}.`, disabled: true, title: null };
-    return { key: 'email', label: `Email changes to ${teachers} ${teachers === 1 ? w('teacher') : w('teachers')}`, note: `Opens To send, where you check each ${w('message')} before it goes`, disabled: false, title: null };
+    const n = (data.messages ?? []).filter((m) => m.status === 'draft').length;
+    if (!n) return { key: 'email', link: false, label: '', note: `No ${w('messages')} to check. Kvell drafts one when a change moves ${aWord('teacher', data.words)}.`, disabled: true, title: null };
+    return { key: 'email', link: true, label: `Check ${n} ${n === 1 ? w('message') : w('messages')} in To send`, note: '', disabled: false, title: null };
+}
+
+/**
+ * A room's stretches under, on one line (U7): each count once, with its times after it, in time
+ * order ("1 of 2 (1 under), 10:30 AM to 11:00 AM and 12:30 PM to 1:00 PM").
+ */
+function underLine(under, planned, words) {
+    const parts = [];
+    for (const s of under) {
+        const what = problemWords(s, planned, words);
+        const last = parts[parts.length - 1];
+        if (last && last.what === what) last.times.push(spoken(s.start, s.end));
+        else parts.push({ what, times: [spoken(s.start, s.end)] });
+    }
+    const list = (times) => (times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}` : times[0]);
+    return parts.map((p) => `${p.what}, ${list(p.times)}`).join('; ');
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */
@@ -361,7 +381,8 @@ function dayTile(date, plan, special, today, words) {
     } else {
         const counts = daySummary(plan);
         className += markOf(counts, 'day_heavy');
-        facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words)]);
+        // The same short words as the month ("3 under", U18); the full words are in its label and title.
+        facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words, true)]);
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) label += `. ${base.special}`;
@@ -371,13 +392,14 @@ function dayTile(date, plan, special, today, words) {
 /**
  * What a day's rooms need, in words, counted by room (D83): how many are under (or how many rooms'
  * need is unknown), any with no lead (said only when a room has none; the lead check is off by
- * default, D74), and "All covered" only when none of these is so.
+ * default, D74), and "All covered" only when none of these is so. `short` drops "rooms" from the
+ * count under ("3 under"), as a calendar day shows it.
  */
-function roomFacts(counts, words) {
+function roomFacts(counts, words, short = false) {
     const w = (k) => word(k, words);
     const n = (count) => `${count} ${w(count === 1 ? 'room' : 'rooms')}`;
     const facts = [];
-    if (counts.roomsUnder) facts.push(`${n(counts.roomsUnder)} ${w('under')}`);
+    if (counts.roomsUnder) facts.push(`${short ? counts.roomsUnder : n(counts.roomsUnder)} ${w('under')}`);
     else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown)}`);
     if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
     return facts.length ? facts : ['All covered'];
@@ -398,8 +420,8 @@ function monthCell(date, plan, special, today, words) {
     const base = { key: date, date, number: String(Number(date.slice(8))), today: date === today };
     let className = 'cell kv-target kv-focus';
     const facts = [];
-    // The label starts with the words shown in the cell, Today included (WCAG 2.5.3).
-    let label = `${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
+    // The date said once ("Tuesday, December 1: All covered", U18); it holds the number shown, and Today.
+    let label = `${dateLabel(date)}${base.today ? ', Today' : ''}`;
     if (!plan) {
         label += ': not loaded yet';
     } else if (plan.closed) {

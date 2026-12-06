@@ -45,7 +45,7 @@ function render(data = center(), today = MONDAY) {
 }
 
 const flush = () => Promise.resolve();
-const TOGGLE = 'kv-button kv-button_secondary kv-focus kv-button_small';
+const CHIP = 'kv-chip kv-focus chip';
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
@@ -144,14 +144,28 @@ describe('LEAVE-7 the requests list', () => {
         });
     });
 
-    test('filter chips for kind and status say which is on, shaded with a full outline and a check mark', async () => {
+    test('filter chips for kind and status say which is on: the shared chip, its tick drawn (never in its name), Status with All (U17)', async () => {
         const el = render();
         const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-checked'), c.className]);
         expect(chips('kind')).toEqual([
-            ['✓All', 'true', `${TOGGLE} chip kv-selected`], ['Sick', 'false', `${TOGGLE} chip`], ['Vacation', 'false', `${TOGGLE} chip`], ['Other', 'false', `${TOGGLE} chip`]
+            ['All', 'true', CHIP], ['Sick', 'false', CHIP], ['Vacation', 'false', CHIP], ['Other', 'false', CHIP]
         ]);
-        expect($(el, '[data-filter="kind"] .tick').getAttribute('aria-hidden')).toBe('true');
-        expect(chips('status').map((c) => c[0])).toEqual(['✓New', 'Set aside', 'Accepted', 'Replaced']);
+        expect($(el, '[data-filter="kind"] .tick')).toBeNull();
+        expect(chips('status').map((c) => [c[0], c[1]])).toEqual([['All', 'false'], ['New', 'true'], ['Set aside', 'false'], ['Accepted', 'false'], ['Replaced', 'false']]);
+        // The shared chip: ink words on a grey line, the chosen one blue-50 with a blue outline and the drawn tick (kvellStyles).
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        const rule = (sel) => shared.match(new RegExp(`\\n${sel.replace(/[.[\]'=]/g, '\\$&')}[^{]*\\{([^}]*)\\}`))[1];
+        expect([/border: 1px solid var\(--kv-line\)/.test(rule('.kv-chip')), /color: var\(--kv-ink\)/.test(rule('.kv-chip')), /--kv-blue\b/.test(rule('.kv-chip'))]).toEqual([true, true, false]);
+        expect([/var\(--kv-blue-50\)/.test(rule(".kv-chip[aria-pressed='true']")), /mask: var\(--kv-icon-tick\)/.test(rule(".kv-chip[aria-pressed='true']::before"))]).toEqual([true, true]);
+        // All shows every request, of every status, and says so plainly; with none it says "No requests."
+        await click(el, '[data-filter="status"][data-key="all"]');
+        expect([rows(el).length, text($(el, '.list-count'))]).toEqual([5, '5 requests']);
+        el.data = { ...center(), requests: [] };
+        await flush();
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No requests.');
+        el.data = center();
+        await flush();
+        await click(el, '[data-filter="status"][data-key="new"]');
         await click(el, '[data-filter="kind"][data-key="vacation"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-2']);
         await click(el, '[data-filter="status"][data-key="accepted"]');
@@ -162,7 +176,7 @@ describe('LEAVE-7 the requests list', () => {
         await click(el, '[data-filter="kind"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
-        expect(chips('status')[1]).toEqual(['✓Set aside', 'true', `${TOGGLE} chip kv-selected`]);
+        expect(chips('status')[2]).toEqual(['Set aside', 'true', CHIP]);
     });
 
     test('each filter row has its label in view and is a radio group; only the chosen filter is in the Tab order, arrows move the choice', async () => {

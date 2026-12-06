@@ -1,5 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
+import { addDays } from 'c/coverageRules';
+
+const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 /**
  * Calendar (D58): a week and a month, each day in the shared marks by its problems and in words (how
@@ -13,6 +16,8 @@ export default class KvellCalendar extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, calendar: true, weeks: 0, months: 0 };
     asked = '';
+    focusDate = null; // the month's one Tab stop (roving), once the admin has moved it
+    focusAfter = false;
 
     @api
     get data() {
@@ -40,6 +45,10 @@ export default class KvellCalendar extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.focusAfter) {
+            this.focusAfter = false;
+            this.template.querySelector(`.month button[tabindex="0"]`)?.focus();
+        }
         const shown = this.view.shown;
         const range = this.input.data?.range;
         if (!shown || !range || (shown.from >= range.from && shown.to <= range.to)) return;
@@ -90,15 +99,41 @@ export default class KvellCalendar extends LightningElement {
     }
 
     previousMonth() {
+        this.focusDate = null;
         this.change({ months: this.input.months - 1 });
     }
 
     thisMonth() {
+        this.focusDate = null;
         this.change({ months: 0 });
     }
 
     nextMonth() {
+        this.focusDate = null;
         this.change({ months: this.input.months + 1 });
+    }
+
+    /** The month's days: only one is a Tab stop, the one moved to, else today, else the first (U18). */
+    get monthDays() {
+        const days = this.view.month.days.filter((d) => d.number);
+        const stop = days.find((d) => d.date === this.focusDate) ?? days.find((d) => d.today) ?? days[0];
+        return this.view.month.days.map((d) => ({ ...d, tabIndex: stop && d.date === stop.date ? '0' : '-1' }));
+    }
+
+    /** Arrow keys move a day or a week within the month, Home and End to its first and last day. */
+    moveInMonth(event) {
+        const days = this.view.month.days.filter((d) => d.number).map((d) => d.date);
+        const at = event.target.dataset?.date;
+        if (!days.includes(at)) return;
+        let next;
+        if (MOVES[event.key]) next = addDays(at, MOVES[event.key]);
+        else if (event.key === 'Home') next = days[0];
+        else if (event.key === 'End') next = days[days.length - 1];
+        else return;
+        event.preventDefault();
+        if (!days.includes(next)) return;
+        this.focusDate = next;
+        this.focusAfter = true;
     }
 
     openDay(event) {

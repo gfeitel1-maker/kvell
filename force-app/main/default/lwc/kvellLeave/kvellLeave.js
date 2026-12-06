@@ -31,10 +31,8 @@ const HOLD_BEFORE = 7;
 const HOLD_AFTER = 31;
 let tokens = 0; // each Accept's and Save changes' own token, so only the answer to it settles it
 
-/** A filter is the shared small button, shaded with a full outline when chosen (D73); `hook` only names it. */
-const toggleClass = (hook, on) => `kv-button kv-button_secondary kv-focus kv-button_small ${hook}${on ? ' kv-selected' : ''}`;
-/** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"). */
-const STATUS_COUNT = { new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
+/** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"; All: "5 requests"). */
+const STATUS_COUNT = { all: ['', ''], new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
 const kindLabel = (key) => KINDS.find((k) => k.key === key)?.label ?? 'Other';
 const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';
 
@@ -365,13 +363,14 @@ export default class KvellLeave extends LightningElement {
         return [{ key: 'all', label: 'All' }, ...KINDS].map((k) => this.chip(k, this.kindFilter === k.key));
     }
 
+    /** Status has All too, so every request can be seen at once (U17); New stays the first shown. */
     get statusChips() {
-        return STATUSES.map((s) => this.chip(s, this.statusFilter === s.key));
+        return [{ key: 'all', label: 'All' }, ...STATUSES].map((s) => this.chip(s, this.statusFilter === s.key));
     }
 
-    /** A filter in its row (a radio group): chosen says so, with a check mark and a shade (D73), and only it is in the Tab order. */
+    /** A filter in its row (a radio group): the shared filter chip (kv-chip), its tick drawn when chosen (D73), and only it is in the Tab order. */
     chip(item, on) {
-        return { ...item, checked: String(on), on, tabIndex: on ? '0' : '-1', className: toggleClass('chip', on) };
+        return { ...item, checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus chip' };
     }
 
     filterKind(event) {
@@ -394,7 +393,7 @@ export default class KvellLeave extends LightningElement {
     /** The requests shown: undated first (they need reading), then by first day. */
     get requestRows() {
         return this.requests
-            .filter((r) => (this.statusFilter === 'new' ? isNew(r) : r.status === this.statusFilter))
+            .filter((r) => this.statusFilter === 'all' || (this.statusFilter === 'new' ? isNew(r) : r.status === this.statusFilter))
             .filter((r) => this.kindFilter === 'all' || (KINDS.some((k) => k.key === r.kind) ? r.kind : 'other') === this.kindFilter)
             .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
             .map((r) => {
@@ -425,8 +424,9 @@ export default class KvellLeave extends LightningElement {
     }
 
     get requestsEmpty() {
-        const status = statusLabel(this.statusFilter).toLowerCase();
-        return this.kindFilter === 'all' ? `No ${status} requests.` : `No ${status} ${kindLabel(this.kindFilter).toLowerCase()} requests.`;
+        const status = this.statusFilter === 'all' ? '' : statusLabel(this.statusFilter).toLowerCase();
+        const kind = this.kindFilter === 'all' ? '' : kindLabel(this.kindFilter).toLowerCase();
+        return `No ${[status, kind, 'requests'].filter(Boolean).join(' ')}.`;
     }
 
     get notBuilt() {

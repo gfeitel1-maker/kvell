@@ -141,6 +141,34 @@ describe('SHOW-1 one visual system', () => {
         }
     });
 
+    test('U4 checkboxes and radios are Kvell\'s blue, set once in the shared file, never the browser\'s own (D15, D20)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        expect(/input\[type='checkbox'\],\s*input\[type='radio'\]\s*\{\s*accent-color: var\(--kv-blue\);/.test(shared)).toBe(true);
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /accent-color/.test(fs.readFileSync(file, 'utf8'))]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('U5 every tab list is the shared segmented control (kv-tabs, kv-tab), never a look of its own', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html'))) {
+                const html = fs.readFileSync(path.join(lwc, dir, file), 'utf8');
+                for (const tag of html.match(/<[^>]*role="tablist"[^>]*>/g) ?? []) expect([file, /class="[^"]*\bkv-tabs\b/.test(tag)]).toEqual([file, true]);
+            }
+        }
+    });
+
+    test('U6 U17 icons are drawn, never a text symbol each system draws its own way (the skill\'s anti-patterns)', () => {
+        const glyph = /[\u26A0\u2713\u2714\u2716\u2717]|\\26A0|\\2713|\\2714/;
+        for (const dir of fs.readdirSync(lwc)) {
+            for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|css)$/.test(f))) {
+                expect([file, glyph.test(fs.readFileSync(path.join(lwc, dir, file), 'utf8'))]).toEqual([file, false]);
+            }
+        }
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        expect([/--kv-icon-warning: url\("data:image\/svg\+xml,/.test(shared), /--kv-icon-tick: url\("data:image\/svg\+xml,/.test(shared)]).toEqual([true, true]);
+    });
+
     test('every screen imports the shared style file', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').includes("@import 'c/kvellStyles';")]).toEqual([path.basename(file), true]);

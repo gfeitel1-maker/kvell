@@ -71,8 +71,19 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         ]);
         expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since you edited');
         expect($('[data-id="m4"] .kv-tag').className).toContain('kv-tag_problem');
-        expect(text($$(el, '.tab')[0])).toBe('To send4, 4 to review');
-        expect(text($('h2.kv-title'))).toBe('Messages to check');
+        // U8: one name, read once as shown, never repeating the page title; the count beside the date.
+        expect($$(el, '[role="tab"]').map((t) => [text(t), t.className, t.getAttribute('aria-label')])).toEqual([
+            ['To check · 4', 'kv-tab', null], ['Sent and failed · 1 failed', 'kv-tab', null]
+        ]);
+        expect($('[role="tablist"]').className).toBe('kv-tabs');
+        expect(text($('h2.kv-title'))).toBe('To check · 4');
+        expect($$(el, '.group-head h3').map((h) => [text(h), h.getAttribute('aria-label')])).toEqual([
+            ['Monday, December 7 · 3', 'Monday, December 7, 3 messages'], ['Tuesday, December 8 · 1', 'Tuesday, December 8, 1 message']
+        ]);
+        // With nothing chosen the panel says what it is for; the shared drawer hides it below 1180px.
+        expect(text($('[data-panel="none"]'))).toBe('Choose a message to read or change it.');
+        await choose(el, 'm1');
+        expect($('[data-panel="none"]')).toBeNull();
     });
 
     test('choosing one opens it: its channel, its text, and Send; Escape and Close return to its row', async () => {
@@ -85,6 +96,10 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($('textarea[data-field="body"]').value).toBe('Hi t-ana');
         expect($('[data-action="send"]').disabled).toBe(false);
         expect($('[data-action="send"]').getAttribute('aria-label')).toBe('Send the message to Ana Example');
+        // U9: the actions sit in the panel's footer, which sticks to the bottom of the panel's own scroll.
+        expect($('[data-panel="footer"] .send [data-action="send"]')).not.toBeNull();
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellToSend.css'), 'utf8');
+        expect(css).toMatch(/\.footer \{\s*position: sticky;\s*bottom: 0;/);
         $('aside').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($('[data-panel="message"]')).toBeNull();
@@ -110,8 +125,9 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         const data = { ...standard(), words: { message: 'note', messages: 'notes', teacher: 'educator' } };
         render(data);
         await flush();
-        expect(text($('h2.kv-title'))).toBe('Notes to check');
-        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it.');
+        expect(text($('[data-action="send-all"]'))).toBe('Email 2 notes');
+        expect(text($('[data-panel="none"]'))).toBe('Choose a note to read or change it.');
+        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it. 2 to copy yourself.');
     });
 });
 
@@ -150,6 +166,14 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         const sent = saves(el);
         await choose(el, 'm4');
         expect(text($('[data-note="changed-since-edit"] .text-block'))).toBe('Kvell words');
+        // U9: Kvell's text shows its first lines until asked for in full; Send stays in the panel's footer.
+        const kvell = () => [$('[data-field="kvell-text"]').className, $('[data-action="show-kvell"]').getAttribute('aria-expanded'), text($('[data-action="show-kvell"]'))];
+        expect(kvell()).toEqual(['text-block text-block_short', 'false', "Show Kvell's text"]);
+        await click(el, '[data-action="show-kvell"]');
+        expect(kvell()).toEqual(['text-block', 'true', 'Show less']);
+        expect($('[data-panel="footer"] [data-action="send"]')).not.toBeNull();
+        await choose(el, 'm4');
+        expect(kvell()[1]).toBe('false');
         expect($('textarea[data-field="body"]').value).toBe('My words');
         expect(text($('.kv-panel-kind'))).toBe('Message for Monday, December 7, an update');
         await click(el, '[data-action="use-kvell"]');
@@ -289,7 +313,7 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
         ]);
         expect(text($('.history-row .result'))).toBe('Salesforce didn\'t send it: bounced.');
         expect(text($$(el, '.history-row')[1].querySelector('.kv-row-what span'))).toBe('For Friday, December 4 · By email Dec 6, 4:05 PM by Robin Admin');
-        expect(text($$(el, '.tab')[1])).toBe('Sent and failed1, 1 failed');
+        expect(text($$(el, '[role="tab"]')[1])).toBe('Sent and failed · 1 failed');
         await click(el, '.retry');
         expect(sent()).toEqual([{ type: 'sendMessages', ids: ['m6'], token: expect.any(String) }]);
     });
@@ -338,15 +362,15 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
     test('arrow keys, Home and End move between the tabs; other keys do nothing', async () => {
         const el = render();
         await flush();
-        const tabs = $('.tabs');
-        $$(el, '.tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+        const tabs = $('.kv-tabs');
+        $$(el, '.kv-tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
         await flush();
         expect($('[data-list="history"]')).not.toBeNull();
         expect($('[role="tabpanel"]').getAttribute('aria-labelledby')).toMatch(/^tab-history/);
-        $$(el, '.tab')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+        $$(el, '.kv-tab')[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
         await flush();
         expect($('[data-list="drafts"]')).not.toBeNull();
-        $$(el, '.tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+        $$(el, '.kv-tab')[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
         await flush();
         expect($('[data-list="history"]')).not.toBeNull();
         tabs.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
@@ -355,13 +379,13 @@ describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and
     });
 });
 
-describe('MSG-15 Send all by email sends only what can go by email, and asks first', () => {
+describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks first', () => {
     test('it counts what can go, asks, keeps them on Not yet or Escape, then sends those', async () => {
         const el = render();
         const sent = saves(el);
         await flush();
-        expect(text($('[data-action="send-all"]'))).toBe('Send all by email (2)');
-        expect(text($('[id^="send-all-hint"]'))).toBe('2 messages to copy stay here.');
+        expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 2 to copy yourself.');
         await click(el, '[data-action="send-all"]');
         expect(text($('.confirm .kv-title'))).toBe('Send 2 messages?');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));
@@ -389,14 +413,15 @@ describe('MSG-15 Send all by email sends only what can go by email, and asks fir
         render(centerWith([msg('m2', 't-ben'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect($('[data-action="send-all"]').disabled).toBe(true);
-        expect(text($('[data-action="send-all"]'))).toBe('Send all by email');
-        expect(text($('[id^="send-all-hint"]'))).toBe('None of these can go by email. Open each one to copy it.');
+        expect(text($('[data-action="send-all"]'))).toBe('Email messages');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. None of these can go by email. Open each one to copy it.');
         const one = render(centerWith([msg('m1', 't-ana'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
-        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('1 message to copy stays here.');
+        expect(text(one.shadowRoot.querySelector('[data-action="send-all"]'))).toBe('Email 1 message');
+        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself.');
         const all = render(centerWith([msg('m1', 't-ana')]));
         await flush();
-        expect(all.shadowRoot.querySelector('[id^="send-all-hint"]')).toBeNull();
+        expect(text(all.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it.');
     });
 });
 

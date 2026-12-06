@@ -41,7 +41,7 @@
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    padding: var(--kv-space-1) var(--kv-space-4) var(--kv-space-4);
 }
 
 .day {
@@ -56,15 +56,27 @@
     text-align: left;
 }
 
-/* Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. */
-.day-name .kv-today,
+/*
+ * Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. It
+ * never wraps the date line (U18): in the week it sits on the tile's top edge at the right, so it
+ * takes no width from a narrow tile; in the month it follows the date's number.
+ */
 .cell-number + .kv-today {
     margin-left: var(--kv-space-1);
+    line-height: 1.2;
+}
+
+.day-name .kv-today {
+    position: absolute;
+    top: 0;
+    right: var(--kv-space-2);
+    transform: translateY(-50%);
 }
 
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
+    white-space: nowrap;
 }
 
 /*
@@ -87,11 +99,17 @@
 }
 
 /*
- * A closed day is solid-edged on the sunken well: dashes read as draft and are kept for no lead.
+ * A closed day is solid-edged on the sunken well: dashes read as draft and are kept for no lead. Its
+ * words sit straight on the well, with no white backing, which is only for words on stripes (U18).
  */
 .day.kv-mark-closed,
 .cell.kv-mark-closed {
     background: var(--kv-well);
+}
+
+.kv-mark-closed .day-facts,
+.kv-mark-closed .cell-number {
+    background: none;
 }
 
 .day.kv-mark-nolead {
@@ -140,6 +158,13 @@
 .cell-head {
     display: flex;
     align-items: baseline;
+    white-space: nowrap;
+}
+
+/* Set tight, so the date line and three facts fit the cell's one height without being cut (U18). */
+.cell-head,
+.cell-facts {
+    line-height: 1.2;
 }
 
 /* How many are out, how many rooms under, a special day's name: one line each on one backing, cut short with the rest on hover. */

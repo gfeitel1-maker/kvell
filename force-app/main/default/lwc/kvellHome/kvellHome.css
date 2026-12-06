@@ -137,6 +137,16 @@
     margin-bottom: var(--kv-space-2);
 }
 
+/* "Check 2 messages in To send ›": in a narrow column its words wrap with the arrow after the last one. */
+.plan-action .kv-link {
+    display: block;
+    justify-self: start;
+}
+
+.plan-action .kv-link::after {
+    margin-left: var(--kv-space-1);
+}
+
 /* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */
 @media screen {
     .print-plan {

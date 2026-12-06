@@ -12,7 +12,7 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a time-off request opens on the
  * Time off screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
- * for the one to fix, or Teachers); "Email changes to …" opens To send.
+ * for the one to fix, or Teachers); "Check 2 messages in To send" opens To send.
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
@@ -85,7 +85,7 @@ export default class KvellHome extends LightningElement {
     }
 
     /**
-     * One of today's plan actions: open To send with the messages to teachers waiting (MSG-10),
+     * One of today's plan actions: go to To send, where the messages to teachers wait (MSG-10),
      * print the daily plan, or copy the summary.
      */
     planAction(event) {

@@ -8,11 +8,12 @@ const NO_NAME = '(no name)';
 /**
  * To send (R18, R19, D27, D29, D30; docs/protocol/messages.md): the messages Kvell drafted for
  * teachers whose day a change moved, for the admin to review, change and send. Nothing goes until
- * the admin presses Send (D30). Two tabs: To send (drafts, by date) and Sent and failed (the last
+ * the admin presses Send (D30). Two tabs: To check (drafts, by date) and Sent and failed (the last
  * 30 days, with why a message failed and Retry). Choosing a message opens it in the right-hand
  * panel, as every list does (the skill's one rule): its channel, its text to change, Kvell's newer
  * text when the day changed since the admin edited it, and Send (or, for Copy, Copy the text and
- * Mark as sent). "Send all" sends every draft that can go by email, and asks first.
+ * Mark as sent), in a footer that stays in view. "Email 2 messages" sends every draft that can go
+ * by email, and asks first. One noun throughout: messages (U8).
  *
  * Inputs: `data` (the rules input with `messages`), `today`, `saved` { token, ok, error }.
  * Events: `save` { change } with { type: 'sendMessages', ids, token } or { type: 'saveRecord',
@@ -29,6 +30,7 @@ export default class KvellToSend extends LightningElement {
     status = '';
     copied = '';
     focusAfter = null;
+    kvellTextOpen = false; // Kvell's newer text shown in full, not only its first lines (U9)
     source;
     _saved;
 
@@ -117,19 +119,21 @@ export default class KvellToSend extends LightningElement {
 
     // ---------- tabs ----------
 
+    /** "To check · 2": the count is part of the words shown, so it is read once, as shown (U8). */
     get draftsTab() {
         const n = this.drafts.length;
-        return { ...this.tab('drafts'), count: n ? String(n) : '', countWords: n ? `, ${n} to review` : '' };
+        return { ...this.tab('drafts'), label: n ? `To check · ${n}` : 'To check' };
     }
 
     get historyTab() {
         const n = this.history.filter((m) => m.status === 'failed').length;
-        return { ...this.tab('history'), count: n ? String(n) : '', countWords: n ? `, ${n} failed` : '' };
+        return { ...this.tab('history'), label: n ? `Sent and failed · ${n} failed` : 'Sent and failed' };
     }
 
+    /** The shared segmented control's tab (kv-tab, U5): the chosen one is marked by aria-selected. */
     tab(key) {
         const on = this.section === key;
-        return { selected: String(on), tabIndex: on ? '0' : '-1', className: `tab kv-focus${on ? ' kv-selected' : ''}` };
+        return { selected: String(on), tabIndex: on ? '0' : '-1', className: 'kv-tab' };
     }
 
     get tabLabelledBy() {
@@ -194,11 +198,12 @@ export default class KvellToSend extends LightningElement {
             if (!byDate.has(m.date)) byDate.set(m.date, []);
             byDate.get(m.date).push(m);
         }
+        // The count beside the date ("Monday, December 7 · 2"), said in words in the heading's name.
         return [...byDate.entries()].map(([date, list]) => ({
             key: date,
             title: longDate(date),
-            count: String(list.length),
-            countWords: `, ${this.count(list.length)}`,
+            count: ` · ${list.length}`,
+            name: `${longDate(date)}, ${this.count(list.length)}`,
             rows: list.map((m) => this.row(m))
         }));
     }
@@ -207,16 +212,21 @@ export default class KvellToSend extends LightningElement {
         return this.drafts.length > 0;
     }
 
+    /** The card's title, with the count beside it: "To check · 2". */
     get listTitle() {
-        return `${Word('messages', this.words)} to check`;
+        const n = this.drafts.length;
+        return n ? `To check · ${n}` : 'To check';
     }
 
     get emptyText() {
         return `Nothing to send. When a change moves ${aWord('teacher', this.words)} on a day, Kvell drafts a ${word('message', this.words)} here for you to check and send.`;
     }
 
+    /** What the list is, and how many can't go by email, as one muted line under the card's head (U8). */
     get introText() {
-        return `Kvell drafts these when a change moves ${aWord('teacher', this.words)}. Nothing goes until you send it.`;
+        const intro = `Kvell drafts these when a change moves ${aWord('teacher', this.words)}. Nothing goes until you send it.`;
+        const hint = this.sendAllHint;
+        return hint ? `${intro} ${hint}` : intro;
     }
 
     get historyRows() {
@@ -256,9 +266,10 @@ export default class KvellToSend extends LightningElement {
         return this.drafts.filter((m) => this.route(m).canEmail);
     }
 
+    /** "Email 2 messages": what pressing it does, with how many (U8). */
     get sendAllLabel() {
         const n = this.ready.length;
-        return n ? `Send all by email (${n})` : 'Send all by email';
+        return n ? `Email ${this.count(n)}` : `Email ${word('messages', this.words)}`;
     }
 
     get sendAllDisabled() {
@@ -269,7 +280,7 @@ export default class KvellToSend extends LightningElement {
         const left = this.drafts.length - this.ready.length;
         if (!this.drafts.length) return '';
         if (!this.ready.length) return `None of these can go by email. Open each one to copy it.`;
-        return left ? `${this.count(left)} to copy stay${left === 1 ? 's' : ''} here.` : '';
+        return left ? `${left} to copy yourself.` : '';
     }
 
     get showSendAll() {
@@ -322,6 +333,7 @@ export default class KvellToSend extends LightningElement {
         const id = event.currentTarget.dataset.id;
         this.chosenId = id;
         this.draftText = null;
+        this.kvellTextOpen = false;
         this.asking = null;
         this.copied = '';
         this.status = '';
@@ -349,6 +361,20 @@ export default class KvellToSend extends LightningElement {
         return `side kv-panel${this.chosen ? ' kv-panel-open' : ''}`;
     }
 
+    /** With nothing chosen, the panel says what it is for, as every list screen's does (U8). */
+    get showPlaceholder() {
+        return !this.chosen && (this.isDrafts ? this.hasDrafts : this.hasHistory);
+    }
+
+    get placeholder() {
+        return `Choose a ${word('message', this.words)} to read or change it.`;
+    }
+
+    /** Kvell's newer text shows its first lines until the admin asks for all of it (U9). */
+    toggleKvellText() {
+        this.kvellTextOpen = !this.kvellTextOpen;
+    }
+
     get panel() {
         const m = this.chosen;
         if (!m) return null;
@@ -374,6 +400,9 @@ export default class KvellToSend extends LightningElement {
             changed: open && this.draftText !== null && this.draftText !== m.body,
             changedSinceEdit: open && m.changedSinceEdit,
             kvellText: m.kvellText,
+            kvellTextOpen: String(this.kvellTextOpen),
+            kvellTextClass: `text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
+            kvellTextToggle: this.kvellTextOpen ? 'Show less' : 'Show Kvell\'s text',
             channels: [
                 { key: 'email', label: hasEmail ? `Email to ${teacher.email.trim()}` : 'Email', checked: m.channel === 'email', disabled: !emailSetUp || !hasEmail },
                 { key: 'copy', label: 'Copy it and send it yourself', checked: m.channel !== 'email', disabled: false }

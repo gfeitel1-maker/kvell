@@ -27,13 +27,13 @@
                     <h2 class="kv-title">Requests · {requestRows.length}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={startAdding}>Add request</button>
                 </div>
-                <!-- Each filter row has its label in view and is one choice (a radio group), the chosen one shaded and ticked (U5, D73). -->
+                <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
                 <div class="filters">
                     <div class="filter-row">
                         <span id="filter-kind" class="filter-label">Kind</span>
                         <div class="chips" role="radiogroup" aria-labelledby="filter-kind" onkeydown={moveChoice}>
                             <template for:each={kindChips} for:item="c">
-                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="kind" onclick={filterKind}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
+                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="kind" onclick={filterKind}>{c.label}</button>
                             </template>
                         </div>
                     </div>
@@ -41,7 +41,7 @@
                         <span id="filter-status" class="filter-label">Status</span>
                         <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
                             <template for:each={statusChips} for:item="c">
-                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
+                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}>{c.label}</button>
                             </template>
                         </div>
                     </div>

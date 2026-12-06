@@ -99,10 +99,6 @@
     font-weight: 600;
 }
 
-.tick {
-    margin-right: var(--kv-space-1);
-}
-
 /* What the list is showing, just above it ("2 new requests"). */
 .list-count {
     margin: 0;
