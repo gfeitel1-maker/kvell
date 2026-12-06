@@ -7,7 +7,7 @@ accounts (D8).
 | ID | Statement | Status |
 | --- | --- | --- |
 | ACCESS-1 | Kvell MUST give access through one permission set, Kvell Admin, and MUST NOT grant anything to any profile or other permission set. | in force |
-| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
+| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object but the history and the support log (ACCESS-20, ACCESS-21), and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
 | ACCESS-3 | Kvell Admin MUST NOT be able to delete teachers, rooms, age groups or the center; teachers and rooms are made inactive instead, so the history of past days survives. | in force |
 | ACCESS-4 | The Kvell tab MUST be shown only to people with Kvell Admin. | in force |
 | ACCESS-5 | Kvell's Apex MUST read and save as the signed-in person (user mode, with sharing), so someone without Kvell Admin can neither load nor save Kvell records. | in force |
@@ -17,3 +17,6 @@ accounts (D8).
 | ACCESS-9 | Kvell Admin MAY delete only what a screen removes: absences, covers (ACT-18), usual blocks, special days, and the links between rooms and age groups and between special days and rooms. It MUST NOT be able to delete daily counts, requests or messages to teachers, which no screen removes (a message not sent is marked discarded, MSG-16). | in force |
 | ACCESS-10 | Admins MUST reach Kvell through its own Salesforce app, Kvell, in the App Launcher: standard navigation, Kvell blue, and the Kvell tab as its only tab. | in force |
 | ACCESS-11 | The Kvell app MUST be shown only to people with Kvell Admin, and Kvell MUST NOT make it anyone's default app. | in force |
+| ACCESS-20 | Kvell Admin MUST be able only to read and create history entries (R16, HIST-6), never edit or delete them, so the history can't be changed after the fact. | in force |
+| ACCESS-21 | Kvell Admin MUST be able only to read and create support logs (HIST-10), never edit or delete them. | in force |
+| ACCESS-22 | Kvell's door MUST refuse any change, and the history MUST NOT be read, by someone who can't keep the history (without Kvell Admin), in plain words, with nothing saved (ACCESS-5). | in force |

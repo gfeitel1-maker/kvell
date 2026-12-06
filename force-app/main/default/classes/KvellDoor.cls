@@ -1,0 +1,647 @@
+/**
+ * Kvell's one door for changes (docs/protocol/history.md, HIST). Every save a screen makes comes
+ * here as one change: its steps run in order, all or nothing, under a savepoint, as the signed-in
+ * admin (user mode, with sharing), and the history entry is written in the same save (R16). A
+ * change carries when the admin's records were read (`seen`); a record someone saved after that is
+ * never overwritten: the change is refused, naming who and when, with nothing saved (D93). Undo
+ * applies the opposite of an entry through the same door (R15).
+ *
+ * Every answer is a map the screen reads: { ok: true, entryId, ids, said? } or { ok: false, kind,
+ * message }, where kind is 'refused' (plain words, nothing saved), 'changed' (someone saved since,
+ * nothing saved) or 'problem' (something Kvell can't explain, logged under a support code that the
+ * message ends with). Nothing is thrown, so the support log survives the rollback.
+ */
+public with sharing class KvellDoor {
+    /** A refusal in plain words: nothing is saved. */
+    public class RefusalException extends Exception {}
+    /** Someone saved a record after the admin read it (D93): nothing is saved. */
+    public class ChangedSinceException extends Exception {}
+
+    /** The objects a change may write. History and the support log are written only by the door itself. */
+    private static final Set<String> OBJECTS = new Set<String>{
+        'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Daily_Count__c',
+        'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
+        'Kvell_Special_Day_Room__c', 'Kvell_Request__c', 'Kvell_Message__c'
+    };
+    private static final Set<String> AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };
+    private static final Set<String> ACTIONS = new Set<String>{ 'Added', 'Changed', 'Removed', 'Sent', 'Undone' };
+    // Characters that can't be mistaken for one another: no 0/O, 1/I/L, 2/Z, 5/S, 8/B.
+    private static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
+    private static final Integer LOGS_PER_HOUR = 50;
+    private static final Integer RECORDS_LENGTH = 131072;
+
+    @TestVisible
+    private static Boolean failInTest = false; // lets a test meet a problem Kvell can't explain
+
+    private static Map<String, Object> words = new Map<String, Object>();
+    private static String timeZoneId;
+
+    /** One change from a screen, as JSON: { label, area, action, group, seen, words, steps } or { undo, words }. */
+    public static Map<String, Object> apply(String changeJson) {
+        Map<String, Object> change;
+        try {
+            change = (Map<String, Object>) JSON.deserializeUntyped(changeJson);
+        } catch (Exception e) {
+            return answer('refused', 'Kvell couldn\'t read that change. Reload the page and try again.');
+        }
+        words = change.get('words') instanceof Map<String, Object> ? (Map<String, Object>) change.get('words') : new Map<String, Object>();
+        String label = String.isBlank((String) change.get('label')) ? 'A change' : (String) change.get('label');
+        // Every change is kept in the history, so someone who can't write it can't change anything (ACCESS-5).
+        if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', NO_ACCESS);
+        Savepoint sp = Database.setSavepoint();
+        try {
+            if (Test.isRunningTest() && failInTest) throw new NullPointerException();
+            Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo')) : run(change, label);
+            result.put('ok', true);
+            return result;
+        } catch (RefusalException e) {
+            Database.rollback(sp);
+            return answer('refused', e.getMessage());
+        } catch (ChangedSinceException e) {
+            Database.rollback(sp);
+            return answer('changed', e.getMessage());
+        } catch (DmlException e) {
+            Database.rollback(sp);
+            return answer('refused', e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
+        } catch (AuraHandledException e) {
+            Database.rollback(sp);
+            return answer('refused', e.getMessage());
+        } catch (Exception e) {
+            Database.rollback(sp);
+            if (isAccess(e)) return answer('refused', NO_ACCESS);
+            String code = supportCode(label, e);
+            return answer('problem', 'Something went wrong, and nothing was saved. Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.');
+        }
+    }
+
+    private static Boolean isAccess(Exception e) {
+        return e instanceof SecurityException || (e instanceof QueryException && e.getMessage().containsIgnoreCase('access'))
+            || (e instanceof System.NoAccessException);
+    }
+
+    private static Map<String, Object> answer(String kind, String message) {
+        return new Map<String, Object>{ 'ok' => false, 'kind' => kind, 'message' => message };
+    }
+
+    private static final String NO_ACCESS =
+        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
+
+    // ---------- a change ----------
+
+    private static Map<String, Object> run(Map<String, Object> change, String label) {
+        Datetime seen = parseSeen(change.get('seen'));
+        List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
+        if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
+        List<Map<String, Object>> touched = new List<Map<String, Object>>();
+        Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
+        for (Object raw : steps) {
+            Map<String, Object> step = (Map<String, Object>) raw;
+            String op = (String) step.get('op');
+            if (op == 'cover') touched.add(cover(step, seen, made));
+            else if (op == 'create') touched.add(create(step, made));
+            else if (op == 'update') touched.add(changeRecord(step, seen, made));
+            else if (op == 'delete') touched.addAll(remove(step, seen, made));
+            else if (op == 'links') touched.addAll(links(step, seen, made));
+            else throw new RefusalException('Kvell doesn\'t know how to make that change.');
+        }
+        Id entryId = log(label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null);
+        Map<String, Object> ids = new Map<String, Object>();
+        for (String ref : made.keySet()) ids.put(ref, made.get(ref));
+        return new Map<String, Object>{ 'entryId' => entryId, 'ids' => ids };
+    }
+
+    private static Datetime parseSeen(Object value) {
+        if (value == null || String.isBlank(String.valueOf(value))) {
+            throw new RefusalException('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+        }
+        try {
+            Datetime at = (Datetime) JSON.deserialize('"' + String.valueOf(value) + '"', Datetime.class);
+            return Datetime.newInstanceGmt(at.dateGmt(), Time.newInstance(at.hourGmt(), at.minuteGmt(), at.secondGmt(), 0));
+        } catch (Exception e) {
+            throw new RefusalException('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+        }
+    }
+
+    /**
+     * A cover chosen in Assign cover: the same plain refusals as addCover (ACT-7), then a fresh look
+     * at what changed since the admin's records were read: another cover for this teacher or in this
+     * room then, the teacher's usual schedule or an absence, or the room itself (D93, HIST).
+     */
+    private static Map<String, Object> cover(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        Kvell_Cover__c c = KvellController.coverFor(
+            (Id) step.get('teacherId'), (Id) step.get('roomId'), step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
+            (String) step.get('start'), (String) step.get('end')
+        );
+        Kvell_Teacher__c teacher = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :c.Teacher__c WITH USER_MODE FOR UPDATE];
+        Kvell_Room__c room = [
+            SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Room__c WHERE Id = :c.Room__c WITH USER_MODE FOR UPDATE
+        ];
+        if (room.LastModifiedDate > seen) throw new ChangedSinceException(changedText(room, room.Name, 'Nothing was saved.'));
+        String spokenTimes = spoken(c.Start_Time__c, c.End_Time__c);
+        for (Kvell_Cover__c other : [
+            SELECT Id, Teacher__c, Teacher__r.Name, Room__c, Room__r.Name, Start_Time__c, End_Time__c,
+                LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Cover__c
+            WHERE Date__c = :c.Date__c AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
+                AND (Teacher__c = :c.Teacher__c OR Room__c = :c.Room__c)
+            WITH USER_MODE
+        ]) {
+            if (other.LastModifiedDate <= seen) continue;
+            if (other.Teacher__c == c.Teacher__c) {
+                throw new ChangedSinceException(teacher.Name + ' is already ' + word('covering', 'covering') + ' ' + other.Room__r.Name + ', '
+                    + spoken(other.Start_Time__c, other.End_Time__c) + ': ' + who(other) + ' placed that ' + word('cover', 'cover') + ' '
+                    + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
+            }
+            throw new ChangedSinceException(who(other) + ' placed ' + other.Teacher__r.Name + ' in ' + room.Name + ', '
+                + spoken(other.Start_Time__c, other.End_Time__c) + ', ' + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
+        }
+        String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
+        for (Kvell_Usual_Block__c b : [
+            SELECT Id, Room__r.Name, Kind__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Usual_Block__c
+            WHERE Teacher__c = :c.Teacher__c AND Weekday__c = :weekday AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
+                AND (Effective_From__c = null OR Effective_From__c <= :c.Date__c) AND (Effective_Until__c = null OR Effective_Until__c >= :c.Date__c)
+            WITH USER_MODE
+        ]) {
+            if (b.LastModifiedDate <= seen) continue;
+            String place = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
+            throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
+                + ' since you opened it: they are now ' + place + ' then. Nothing was saved.');
+        }
+        for (Kvell_Absence__c a : [
+            SELECT Id, Start_Time__c, End_Time__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Absence__c WHERE Teacher__c = :c.Teacher__c AND Date__c = :c.Date__c WITH USER_MODE
+        ]) {
+            Boolean overlaps = a.Start_Time__c == null || (a.Start_Time__c < c.End_Time__c && a.End_Time__c > c.Start_Time__c);
+            if (!overlaps || a.LastModifiedDate <= seen) continue;
+            // Never the reason (D25).
+            throw new ChangedSinceException(who(a) + ' recorded ' + teacher.Name + ' as ' + word('absent', 'absent') + ' then, ' + when(a.LastModifiedDate)
+                + ', since you opened it. Nothing was saved.');
+        }
+        insert as user c;
+        made.put(step.get('ref') == null ? 'cover' : (String) step.get('ref'), c.Id);
+        Map<String, Object> after = new Map<String, Object>{
+            'Teacher__c' => c.Teacher__c, 'Room__c' => c.Room__c, 'Date__c' => plain(c.Date__c),
+            'Start_Time__c' => plain(c.Start_Time__c), 'End_Time__c' => plain(c.End_Time__c)
+        };
+        return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + room.Name + ', ' + spokenTimes), null, after);
+    }
+
+    /** A new record. A field's value "@ref" is the id of a record an earlier step made. */
+    private static Map<String, Object> create(Map<String, Object> step, Map<String, Id> made) {
+        String o = objectOf(step);
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        SObject record = Schema.getGlobalDescribe().get(o).newSObject();
+        Map<String, Object> after = new Map<String, Object>();
+        Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+        for (String field : given.keySet()) {
+            if (field == 'Id') continue;
+            Object value = resolve(given.get(field), made);
+            record.put(field, typed(describe(fieldMap, o, field), value));
+            after.put(field, plain(record.get(field)));
+        }
+        insert as user record;
+        if (step.get('ref') != null) made.put((String) step.get('ref'), record.Id);
+        return entry(o, record.Id, 'create', name(step, o), null, after);
+    }
+
+    /** A record changed: locked, compared with when the admin read it (D93), then saved. */
+    private static Map<String, Object> changeRecord(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        String o = objectOf(step);
+        Id id = idOf(step);
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+        List<String> names = new List<String>();
+        for (String field : given.keySet()) {
+            if (field == 'Id') continue;
+            describe(fieldMap, o, field);
+            names.add(field);
+        }
+        SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
+        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+            throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
+        }
+        SObject record = Schema.getGlobalDescribe().get(o).newSObject(id);
+        Map<String, Object> before = new Map<String, Object>();
+        Map<String, Object> after = new Map<String, Object>();
+        for (String field : names) {
+            before.put(field, plain(current.get(field)));
+            record.put(field, typed(describe(fieldMap, o, field), resolve(given.get(field), made)));
+            after.put(field, plain(record.get(field)));
+        }
+        if (!names.isEmpty()) update as user record;
+        return entry(o, id, 'update', name(step, o), before, after);
+    }
+
+    /**
+     * A record removed: locked and compared first. A special day's rooms go with it, each in the
+     * history, so undoing it puts the day back with its rooms (never as the whole center closed).
+     */
+    private static List<Map<String, Object>> remove(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        String o = objectOf(step);
+        Id id = idOf(step);
+        List<String> names = storedFields(o);
+        SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
+        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+            throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
+        }
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        if (o == 'Kvell_Special_Day__c') {
+            List<Kvell_Special_Day_Room__c> rooms = [
+                SELECT Id, Special_Day__c, Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :id WITH USER_MODE
+            ];
+            for (Kvell_Special_Day_Room__c l : rooms) {
+                out.add(entry('Kvell_Special_Day_Room__c', l.Id, 'delete', name(step, o), linkFields(l), null));
+            }
+            if (!rooms.isEmpty()) delete as user rooms;
+        }
+        Map<String, Object> before = new Map<String, Object>();
+        for (String field : names) before.put(field, plain(current.get(field)));
+        SObject gone = Schema.getGlobalDescribe().get(o).newSObject(id);
+        delete as user gone;
+        out.add(entry(o, id, 'delete', name(step, o), before, null));
+        return out;
+    }
+
+    /**
+     * A room's age groups or a special day's rooms become exactly `wanted`, worked out from the links
+     * Salesforce holds now (DATA-6); a link held twice comes down to one. Each new link carries its
+     * key (DATA-8); one refused as a copy was just made by another admin, so it exists: done.
+     */
+    private static List<Map<String, Object>> links(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        String kind = (String) step.get('kind');
+        Boolean rooms = kind == 'specialDayRooms';
+        if (kind != 'roomAgeGroups' && !rooms) throw new RefusalException('Kvell doesn\'t know how to make that change.');
+        Id parent = (Id) resolve(step.get('parent'), made);
+        Set<String> wanted = new Set<String>();
+        for (Object w : step.get('wanted') instanceof List<Object> ? (List<Object>) step.get('wanted') : new List<Object>()) wanted.add(String.valueOf(w));
+        List<SObject> held = rooms
+            ? (List<SObject>) [
+                SELECT Id, Special_Day__c, Room__c, Unique_Key__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :parent WITH USER_MODE FOR UPDATE
+            ]
+            : (List<SObject>) [
+                SELECT Id, Room__c, Age_Group__c, Unique_Key__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Room_Age_Group__c WHERE Room__c = :parent WITH USER_MODE FOR UPDATE
+            ];
+        String o = rooms ? 'Kvell_Special_Day_Room__c' : 'Kvell_Room_Age_Group__c';
+        String parentField = rooms ? 'Special_Day__c' : 'Room__c';
+        String childField = rooms ? 'Room__c' : 'Age_Group__c';
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        List<SObject> gone = new List<SObject>();
+        Set<String> kept = new Set<String>();
+        for (SObject l : held) {
+            if (seen != null && (Datetime) l.get('LastModifiedDate') > seen) {
+                throw new ChangedSinceException(changedText(l, name(step, o), 'Nothing was saved.'));
+            }
+            String child = String.valueOf(l.get(childField));
+            if (wanted.contains(child) && !kept.contains(child)) {
+                kept.add(child);
+                continue;
+            }
+            gone.add(l);
+            out.add(entry(o, l.Id, 'delete', name(step, o), linkFields(l), null));
+        }
+        List<SObject> add = new List<SObject>();
+        for (String child : wanted) {
+            if (kept.contains(child)) continue;
+            SObject l = Schema.getGlobalDescribe().get(o).newSObject();
+            l.put(parentField, parent);
+            l.put(childField, (Id) child);
+            l.put('Unique_Key__c', parent + ':' + child);
+            add.add(l);
+        }
+        if (!add.isEmpty()) {
+            List<Database.SaveResult> results = Database.insert(add, false, AccessLevel.USER_MODE);
+            for (Integer i = 0; i < results.size(); i++) {
+                if (results[i].isSuccess()) {
+                    out.add(entry(o, results[i].getId(), 'create', name(step, o), null, linkFields(add[i])));
+                    continue;
+                }
+                Database.Error error = results[i].getErrors()[0];
+                if (error.getStatusCode() == StatusCode.DUPLICATE_VALUE) continue; // DATA-8: it exists
+                throw new RefusalException(error.getMessage());
+            }
+        }
+        if (!gone.isEmpty()) delete as user gone;
+        return out;
+    }
+
+    private static Map<String, Object> linkFields(SObject l) {
+        Map<String, Object> fields = new Map<String, Object>();
+        for (String f : new List<String>{ 'Special_Day__c', 'Room__c', 'Age_Group__c', 'Unique_Key__c' }) {
+            if (l.getSObjectType().getDescribe().fields.getMap().containsKey(f)) fields.put(f, l.get(f));
+        }
+        return fields;
+    }
+
+    // ---------- undo (R15) ----------
+
+    /**
+     * Undoes one of the admin's own changes: what it made is removed, what it changed is put back,
+     * what it removed is made again (in the opposite order). A record someone changed after it is
+     * never written over: the undo is refused, naming who and when, with nothing undone.
+     */
+    private static Map<String, Object> undo(String doneId) {
+        List<Kvell_Change__c> found = [
+            SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c
+            FROM Kvell_Change__c WHERE Id = :doneId WITH USER_MODE
+        ];
+        if (found.isEmpty()) throw new RefusalException('That change isn\'t in the history any more, so it can\'t be undone.');
+        Kvell_Change__c done = found[0];
+        if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
+        if (done.Action__c == 'Sent') throw new RefusalException('Sent ' + word('messages', 'messages') + ' can\'t be taken back.');
+        if (done.Undoes__c != null) throw new RefusalException('That was already an undo.');
+        if (![SELECT Id FROM Kvell_Change__c WHERE Undoes__c = :done.Id WITH USER_MODE LIMIT 1].isEmpty()) {
+            throw new RefusalException('That change was already undone.');
+        }
+        List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
+        Datetime since = done.CreatedDate;
+        Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it
+        List<Map<String, Object>> touched = new List<Map<String, Object>>();
+        for (Integer i = records.size() - 1; i >= 0; i--) {
+            Map<String, Object> r = (Map<String, Object>) records[i];
+            String o = (String) r.get('o');
+            if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t know how to undo that change.');
+            Id id = (Id) r.get('id');
+            String label = (String) r.get('name');
+            String op = (String) r.get('op');
+            Map<String, Object> before = (Map<String, Object>) r.get('before');
+            Map<String, Object> after = (Map<String, Object>) r.get('after');
+            Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+            if (op == 'create') {
+                SObject current = locked(o, id, new List<String>(), label, 'Nothing was undone.');
+                if ((Datetime) current.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(current, label, 'Nothing was undone.'));
+                Map<String, Object> was = new Map<String, Object>();
+                if (after != null) was.putAll(after);
+                delete as user Schema.getGlobalDescribe().get(o).newSObject(id);
+                touched.add(entry(o, id, 'delete', label, was, null));
+            } else if (op == 'update') {
+                List<String> names = new List<String>(before == null ? new Set<String>() : before.keySet());
+                SObject current = locked(o, id, names, label, 'Nothing was undone.');
+                if ((Datetime) current.get('LastModifiedDate') > since) throw new ChangedSinceException(changedText(current, label, 'Nothing was undone.'));
+                SObject record = Schema.getGlobalDescribe().get(o).newSObject(id);
+                Map<String, Object> now = new Map<String, Object>();
+                for (String field : names) {
+                    now.put(field, plain(current.get(field)));
+                    record.put(field, typed(describe(fieldMap, o, field), remapped(before.get(field), remade)));
+                }
+                if (!names.isEmpty()) update as user record;
+                touched.add(entry(o, id, 'update', label, now, before));
+            } else if (op == 'delete') {
+                SObject record = Schema.getGlobalDescribe().get(o).newSObject();
+                Map<String, Object> made = new Map<String, Object>();
+                for (String field : before.keySet()) {
+                    Schema.DescribeFieldResult f = describe(fieldMap, o, field);
+                    if (!f.isCreateable()) continue;
+                    record.put(field, typed(f, remapped(before.get(field), remade)));
+                }
+                // A link made again carries the key of the records it now joins (DATA-8).
+                if (fieldMap.containsKey('Unique_Key__c')) {
+                    Boolean dayRoom = o == 'Kvell_Special_Day_Room__c';
+                    record.put('Unique_Key__c', record.get(dayRoom ? 'Special_Day__c' : 'Room__c') + ':' + record.get(dayRoom ? 'Room__c' : 'Age_Group__c'));
+                }
+                for (String field : before.keySet()) if (record.isSet(field)) made.put(field, plain(record.get(field)));
+                insert as user record;
+                remade.put(id, record.Id);
+                touched.add(entry(o, record.Id, 'create', label, null, made));
+            }
+        }
+        Id entryId = log(('Undid: ' + lowerFirst(done.Label__c)), done.Area__c, 'Undone', done.Group__c, touched, done.Id);
+        return new Map<String, Object>{ 'entryId' => entryId, 'said' => 'Undone: ' + lowerFirst(done.Label__c) + '.', 'touched' => touched };
+    }
+
+    /** A value naming a record removed earlier in this undo now names the record made again for it. */
+    private static Object remapped(Object value, Map<String, Id> remade) {
+        if (value instanceof String && remade.containsKey((String) value)) return remade.get((String) value);
+        return value;
+    }
+
+    // ---------- history (R16) ----------
+
+    /**
+     * Writes one history entry for a change, in the same save as the change: never edited or deleted
+     * afterwards (ACCESS-20). Also used by sending messages, which can't be undone.
+     */
+    public static Id log(String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes) {
+        String records = JSON.serialize(touched);
+        if (records.length() > RECORDS_LENGTH) throw new RefusalException('That change is too big to keep in the history in one go. Make it in smaller parts.');
+        Kvell_Change__c entry = new Kvell_Change__c(
+            Label__c = (String.isBlank(label) ? 'A change' : label).abbreviate(255),
+            Area__c = AREAS.contains(area) ? area : 'Setup',
+            Action__c = ACTIONS.contains(action) ? action : 'Changed',
+            Group__c = groupId == null ? null : groupId.left(40),
+            Records__c = records,
+            Undoes__c = undoes
+        );
+        insert as user entry;
+        return entry.Id;
+    }
+
+    private static Map<String, Object> entry(String o, Id id, String op, String label, Map<String, Object> before, Map<String, Object> after) {
+        return new Map<String, Object>{ 'o' => o, 'id' => id, 'op' => op, 'name' => label, 'before' => before, 'after' => after };
+    }
+
+    // ---------- support codes ----------
+
+    /**
+     * A problem Kvell can't explain: kept under a short code, after the change was rolled back so the
+     * log stays (at most 50 a person an hour, so a loop can't fill the org). The code is returned
+     * even when the log couldn't be kept, so the admin always has something to pass on.
+     */
+    @TestVisible
+    private static String supportCode(String doing, Exception problem) {
+        String code = '';
+        for (Integer i = 0; i < 6; i++) {
+            Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), CODE_CHARACTERS.length()) + CODE_CHARACTERS.length(), CODE_CHARACTERS.length());
+            code += CODE_CHARACTERS.substring(at, at + 1) + (i == 2 ? '-' : '');
+        }
+        try {
+            Datetime hourAgo = Datetime.now().addHours(-1);
+            Id me = UserInfo.getUserId();
+            Integer lately = [SELECT COUNT() FROM Kvell_Support_Log__c WHERE CreatedById = :me AND CreatedDate >= :hourAgo WITH USER_MODE];
+            if (lately < LOGS_PER_HOUR) {
+                insert as user new Kvell_Support_Log__c(
+                    Code__c = code, Where__c = doing.abbreviate(255),
+                    Detail__c = (problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString()).abbreviate(32768)
+                );
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getMessage());
+        }
+        return code;
+    }
+
+    // ---------- reading records ----------
+
+    private static String objectOf(Map<String, Object> step) {
+        String o = (String) step.get('o');
+        if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t save that kind of record.');
+        return o;
+    }
+
+    private static Id idOf(Map<String, Object> step) {
+        try {
+            return (Id) String.valueOf(step.get('id'));
+        } catch (Exception e) {
+            throw new RefusalException('Kvell couldn\'t tell which record to change. Reload the page and try again.');
+        }
+    }
+
+    private static Map<String, Schema.SObjectField> fieldsOf(String o) {
+        return Schema.getGlobalDescribe().get(o).getDescribe().fields.getMap();
+    }
+
+    private static Schema.DescribeFieldResult describe(Map<String, Schema.SObjectField> fieldMap, String o, String field) {
+        Schema.SObjectField f = fieldMap.get(field);
+        if (f == null) throw new RefusalException('Kvell doesn\'t know the field ' + field + '.');
+        return f.getDescribe();
+    }
+
+    /** The fields a removed record keeps in the history, so undo can make it again. */
+    private static List<String> storedFields(String o) {
+        List<String> names = new List<String>();
+        for (Schema.SObjectField f : fieldsOf(o).values()) {
+            Schema.DescribeFieldResult d = f.getDescribe();
+            if (d.isCreateable() && (d.isCustom() || d.getName() == 'Name')) names.add(d.getName());
+        }
+        names.sort();
+        return names;
+    }
+
+    /** One record, held until the save ends, with who changed it last; refused when it is gone. */
+    private static SObject locked(String o, Id id, List<String> names, String label, String nothing) {
+        Set<String> fields = new Set<String>{ 'Id', 'LastModifiedDate', 'LastModifiedById', 'LastModifiedBy.FirstName', 'LastModifiedBy.Name' };
+        fields.addAll(names);
+        List<SObject> found = Database.queryWithBinds(
+            'SELECT ' + String.join(new List<String>(fields), ', ') + ' FROM ' + o + ' WHERE Id = :id FOR UPDATE',
+            new Map<String, Object>{ 'id' => id }, AccessLevel.USER_MODE
+        );
+        if (found.isEmpty()) throw new ChangedSinceException(label + ' was removed by someone else. ' + nothing);
+        return found[0];
+    }
+
+    // ---------- words ----------
+
+    /** "Jordan changed Infants 3 at 9:12 AM since you opened it. Nothing was saved." */
+    private static String changedText(SObject record, String label, String nothing) {
+        String tail = nothing == 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. ';
+        return who(record) + ' changed ' + label + ' ' + when((Datetime) record.get('LastModifiedDate')) + tail + nothing;
+    }
+
+    private static String who(SObject record) {
+        if (record.get('LastModifiedById') == UserInfo.getUserId()) return 'You';
+        SObject editor = record.getSObject('LastModifiedBy');
+        if (editor == null) return 'Someone';
+        String first = (String) editor.get('FirstName');
+        return String.isBlank(first) ? (String) editor.get('Name') : first;
+    }
+
+    /** "at 9:12 AM" today on the center's clock, otherwise "on Tuesday, December 8 at 9:12 AM". */
+    @TestVisible
+    private static String when(Datetime at) {
+        String zone = centerTimeZone();
+        String day = at.format('yyyy-MM-dd', zone);
+        String clock = at.format('h:mm a', zone);
+        return day == Datetime.now().format('yyyy-MM-dd', zone) ? 'at ' + clock : 'on ' + at.format('EEEE, MMMM d', zone) + ' at ' + clock;
+    }
+
+    private static String centerTimeZone() {
+        if (timeZoneId == null) {
+            List<Kvell_Center__c> centers = [SELECT Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
+            String zone = centers.isEmpty() ? null : centers[0].Time_Zone__c;
+            timeZoneId = String.isBlank(zone) || TimeZone.getTimeZone(zone).getID() == 'GMT' && zone != 'GMT' ? UserInfo.getTimeZone().getID() : zone;
+        }
+        return timeZoneId;
+    }
+
+    private static String word(String key, String fallback) {
+        Object custom = words.get(key);
+        return custom instanceof String && String.isNotBlank((String) custom) ? ((String) custom).trim() : fallback;
+    }
+
+    private static String name(Map<String, Object> step, String fallback) {
+        String given = (String) step.get('name');
+        return String.isBlank(given) ? fallback : given;
+    }
+
+    private static String lowerFirst(String s) {
+        return String.isBlank(s) ? 'a change' : s.left(1).toLowerCase() + s.substring(1);
+    }
+
+    /** "10:45 AM to 11:15 AM". */
+    @TestVisible
+    private static String spoken(Time startAt, Time endAt) {
+        return clock(startAt) + ' to ' + clock(endAt);
+    }
+
+    private static String clock(Time t) {
+        if (t == null) return '';
+        Integer h = t.hour();
+        String suffix = h < 12 ? 'AM' : 'PM';
+        Integer twelve = Math.mod(h, 12) == 0 ? 12 : Math.mod(h, 12);
+        return twelve + ':' + String.valueOf(t.minute()).leftPad(2, '0') + ' ' + suffix;
+    }
+
+    // ---------- values ----------
+
+    private static Object resolve(Object value, Map<String, Id> made) {
+        if (value instanceof String && ((String) value).startsWith('@')) {
+            String ref = ((String) value).substring(1);
+            if (!made.containsKey(ref)) throw new RefusalException('Kvell couldn\'t put that change together. Reload the page and try again.');
+            return made.get(ref);
+        }
+        return value;
+    }
+
+    /** A value from a screen (JSON) as the field's own type. */
+    @TestVisible
+    private static Object typed(Schema.DescribeFieldResult f, Object value) {
+        if (value == null || (value instanceof String && String.isBlank((String) value) && f.getType() != Schema.DisplayType.STRING
+            && f.getType() != Schema.DisplayType.TEXTAREA)) return null;
+        String text = String.valueOf(value);
+        try {
+            switch on f.getType() {
+                when DATE {
+                    return Date.valueOf(text);
+                }
+                when TIME {
+                    if (!Pattern.matches('([01]\\d|2[0-3]):[0-5]\\d(:00(\\.0{1,3})?Z?)?', text)) throw new RefusalException('"' + text + '" isn\'t a time. Use hours and minutes, like 09:30.');
+                    return Time.newInstance(Integer.valueOf(text.left(2)), Integer.valueOf(text.substring(3, 5)), 0, 0);
+                }
+                when DATETIME {
+                    return (Datetime) JSON.deserialize('"' + text + '"', Datetime.class);
+                }
+                when BOOLEAN {
+                    return value instanceof Boolean ? value : Boolean.valueOf(text);
+                }
+                when DOUBLE, CURRENCY, PERCENT {
+                    return Decimal.valueOf(text);
+                }
+                when INTEGER {
+                    return Integer.valueOf(text);
+                }
+                when else {
+                    return text;
+                }
+            }
+        } catch (RefusalException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RefusalException('"' + text + '" isn\'t a value ' + f.getLabel() + ' can hold.');
+        }
+    }
+
+    /** A field's value as plain data for the history: a date as 2026-12-08, a time as 10:45:00.000Z. */
+    @TestVisible
+    private static Object plain(Object value) {
+        if (value instanceof Date) return String.valueOf((Date) value);
+        if (value instanceof Time) {
+            Time t = (Time) value;
+            return String.valueOf(t.hour()).leftPad(2, '0') + ':' + String.valueOf(t.minute()).leftPad(2, '0') + ':00.000Z';
+        }
+        if (value instanceof Datetime) return ((Datetime) value).formatGmt('yyyy-MM-dd\'T\'HH:mm:ss.SSS\'Z\'');
+        return value;
+    }
+}

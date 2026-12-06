@@ -113,6 +113,22 @@ public with sharing class KvellController {
      */
     @AuraEnabled
     public static Id addCover(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        Kvell_Cover__c cover = coverFor(teacherId, roomId, coverDate, startTime, endTime);
+        try {
+            insert as user cover;
+        } catch (DmlException e) {
+            throw refusal(e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
+        } catch (SecurityException e) {
+            throw refusal(NO_ACCESS); // user mode refused the object or a field
+        }
+        return cover.Id;
+    }
+
+    /**
+     * A cover checked as addCover checks it (ACT-7), not yet saved: the door (KvellDoor) saves it
+     * with its history entry, after looking at what changed since the admin's records were read.
+     */
+    public static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
         if (teacherId == null) throw refusal('Choose a teacher.');
         if (roomId == null) throw refusal('Choose a room.');
         if (coverDate == null) throw refusal('Choose a date.');
@@ -131,17 +147,111 @@ public with sharing class KvellController {
         if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
             throw refusal('That room isn\'t in Kvell any more.');
         }
-        Kvell_Cover__c cover = new Kvell_Cover__c(
+        return new Kvell_Cover__c(
             Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
         );
-        try {
-            insert as user cover;
-        } catch (DmlException e) {
-            throw refusal(e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
-        } catch (SecurityException e) {
-            throw refusal(NO_ACCESS); // user mode refused the object or a field
+    }
+
+    /**
+     * Kvell's one door for every change a screen makes (HIST): addCover, saveRecord(s) and
+     * removeRecord, as steps run all or nothing with their history entry, refused with nothing saved
+     * when someone saved a record since `seen`; and Undo (R15). Answers in plain words, never throws.
+     */
+    @AuraEnabled
+    public static Map<String, Object> applyChange(String change) {
+        return KvellDoor.apply(change);
+    }
+
+    /**
+     * What changed since `since` (an ISO date and time from an earlier answer), newest first, at most
+     * 50, and the server's time now, which a screen hands back as `seen` with its next change and as
+     * `since` with its next ask (D93, HIST). Cheap: one query. With no `since`, only the time now.
+     */
+    @AuraEnabled
+    public static Map<String, Object> changesSince(String since) {
+        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(NO_ACCESS);
+        Datetime now = Datetime.now();
+        List<Map<String, Object>> entries = new List<Map<String, Object>>();
+        if (String.isNotBlank(since)) {
+            Datetime after = whenGiven(since);
+            // Whole seconds, as Salesforce keeps them, so an entry made in the same second is never
+            // missed (the screen skips the ones it has already seen).
+            Datetime fromAt = Datetime.newInstanceGmt(after.dateGmt(), Time.newInstance(after.hourGmt(), after.minuteGmt(), after.secondGmt(), 0));
+            for (Kvell_Change__c c : [
+                SELECT Id, Label__c, Area__c, Action__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
+                FROM Kvell_Change__c WHERE CreatedDate >= :fromAt WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 50
+            ]) {
+                entries.add(historyEntry(c, null));
+            }
         }
-        return cover.Id;
+        return new Map<String, Object>{ 'now' => now, 'me' => UserInfo.getUserId(), 'entries' => entries };
+    }
+
+    private static final Set<String> HISTORY_AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };
+    private static final Integer HISTORY_LIMIT = 200;
+
+    /**
+     * The history of one day on the center's clock (R16), newest first, of one area or all, at most
+     * 200 (`more` says when older ones weren't shown). Labels only: what each change touched stays
+     * in Salesforce, so no absence reason ever reaches a screen from here (D25).
+     */
+    @AuraEnabled
+    public static Map<String, Object> loadHistory(String day, String area) {
+        Date onDay;
+        try {
+            onDay = Date.valueOf(day);
+        } catch (Exception e) {
+            throw refusal('Choose a day.');
+        }
+        if (onDay == null) throw refusal('Choose a day.');
+        if (String.isNotBlank(area) && !HISTORY_AREAS.contains(area)) throw refusal('Choose what to show.');
+        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(NO_ACCESS);
+        List<Kvell_Center__c> centers = [SELECT Id, Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
+        String zoneId = centers.isEmpty() || String.isBlank(centers[0].Time_Zone__c) ? UserInfo.getTimeZone().getID() : centers[0].Time_Zone__c;
+        TimeZone zone = TimeZone.getTimeZone(zoneId);
+        Datetime startAt = midnightIn(zone, onDay);
+        Datetime endAt = midnightIn(zone, onDay.addDays(1));
+        Set<String> areas = String.isBlank(area) ? HISTORY_AREAS : new Set<String>{ area };
+        List<Kvell_Change__c> found = [
+            SELECT Id, Label__c, Area__c, Action__c, Undoes__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
+            FROM Kvell_Change__c
+            WHERE CreatedDate >= :startAt AND CreatedDate < :endAt AND Area__c IN :areas
+            WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 201
+        ];
+        Boolean more = found.size() > HISTORY_LIMIT;
+        if (more) found.remove(HISTORY_LIMIT);
+        Set<Id> undone = new Set<Id>();
+        for (Kvell_Change__c c : [SELECT Id, Undoes__c FROM Kvell_Change__c WHERE Undoes__c IN :found WITH USER_MODE]) undone.add(c.Undoes__c);
+        List<Map<String, Object>> entries = new List<Map<String, Object>>();
+        for (Kvell_Change__c c : found) entries.add(historyEntry(c, undone.contains(c.Id)));
+        return new Map<String, Object>{ 'entries' => entries, 'more' => more, 'me' => UserInfo.getUserId() };
+    }
+
+    private static Map<String, Object> historyEntry(Kvell_Change__c c, Boolean undone) {
+        String first = c.CreatedBy?.FirstName;
+        Map<String, Object> entry = new Map<String, Object>{
+            'id' => c.Id, 'label' => c.Label__c, 'area' => c.Area__c, 'action' => c.Action__c, 'at' => c.CreatedDate,
+            'byId' => c.CreatedById, 'by' => String.isBlank(first) ? c.CreatedBy?.Name : first, 'byName' => c.CreatedBy?.Name
+        };
+        if (undone != null) {
+            entry.put('undone', undone);
+            entry.put('isUndo', c.Undoes__c != null);
+        }
+        return entry;
+    }
+
+    /** Midnight starting `day` in `zone`, as a moment. */
+    private static Datetime midnightIn(TimeZone zone, Date day) {
+        Datetime noonGmt = Datetime.newInstanceGmt(day, Time.newInstance(12, 0, 0, 0));
+        return Datetime.newInstanceGmt(day, Time.newInstance(0, 0, 0, 0)).addSeconds(-zone.getOffset(noonGmt) / 1000);
+    }
+
+    private static Datetime whenGiven(String iso) {
+        try {
+            return (Datetime) JSON.deserialize('"' + iso + '"', Datetime.class);
+        } catch (Exception e) {
+            throw refusal('Kvell couldn\'t read that time.');
+        }
     }
 
     @TestVisible
@@ -159,7 +269,7 @@ public with sharing class KvellController {
      * figure); when the batch wouldn't fit, none is sent and each says so (MSG-13).
      */
     @AuraEnabled
-    public static List<Kvell_Message__c> sendMessages(List<Id> messageIds) {
+    public static List<Kvell_Message__c> sendMessages(List<Id> messageIds, String label) {
         if (messageIds == null || messageIds.isEmpty()) throw refusal('Choose a message to send.');
         if (!Schema.SObjectType.Kvell_Message__c.isUpdateable() || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()) {
             throw refusal(NO_ACCESS);
@@ -238,12 +348,28 @@ public with sharing class KvellController {
         }
         try {
             update as user results;
+            // The send is kept in the history (HIST); it can't be undone.
+            if (!results.isEmpty()) KvellDoor.log(label, 'Messages', 'Sent', null, sentRecords(messages, results), null);
         } catch (DmlException e) {
             throw refusal(e.getDmlMessage(0));
         } catch (SecurityException e) {
             throw refusal(NO_ACCESS);
         }
         return changed;
+    }
+
+    /** Each message sent, with its status before and after, for the history. */
+    private static List<Map<String, Object>> sentRecords(List<Kvell_Message__c> messages, List<Kvell_Message__c> results) {
+        Map<Id, Kvell_Message__c> was = new Map<Id, Kvell_Message__c>(messages);
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (Kvell_Message__c r : results) {
+            out.add(new Map<String, Object>{
+                'o' => 'Kvell_Message__c', 'id' => r.Id, 'op' => 'update', 'name' => 'message',
+                'before' => new Map<String, Object>{ 'Status__c' => was.get(r.Id)?.Status__c },
+                'after' => new Map<String, Object>{ 'Status__c' => r.Status__c }
+            });
+        }
+        return out;
     }
 
     /** Whether Salesforce's daily email limit leaves room for `count` more emails today. */

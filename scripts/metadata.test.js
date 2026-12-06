@@ -30,6 +30,8 @@ const objects = fs.readdirSync(objectsDir).map((api) => {
     return { api, doc: parse(path.join(dir, `${api}.object-meta.xml`)), fields, rules };
 });
 const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'));
+// The history and the support log are written once and never changed (ACCESS-20, ACCESS-21).
+const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 
 describe('Salesforce files', () => {
     test('every file is well-formed XML', () => {
@@ -87,6 +89,7 @@ describe('Salesforce files', () => {
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
         expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
+            if (READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue; // ACCESS-20, ACCESS-21
             const grants = ['allowRead', 'allowCreate', 'allowEdit'].map((g) => text(p, g));
             expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
         }
@@ -157,14 +160,14 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(19); // 14 in the loader (requests twice: those in view, then the earlier ones they change), addCover's checks that the teacher and room exist, and sendMessages' messages, teachers and center
+        expect(queries.length).toBe(23); // 14 in the loader (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
             // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name).
             const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').map((f) => f.file.replace('__c.field-meta.xml', '__r.Name'));
-            const known = new Set(['Id', 'Name', 'CreatedDate', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
+            const known = new Set(['Id', 'Name', 'CreatedDate', 'CreatedById', 'CreatedBy.FirstName', 'CreatedBy.Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
             }
@@ -174,6 +177,35 @@ describe('Salesforce files', () => {
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true], ['update', true]]);
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
+    });
+
+    test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        for (const api of READ_AND_CREATE_ONLY) {
+            const p = perms.find((x) => text(x, 'object') === api);
+            const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g));
+            expect([api, grants]).toEqual([api, ['true', 'true', 'false', 'false', 'false', 'false']]);
+        }
+    });
+
+    test('ACCESS-5 HIST-1 Kvell\'s door reads and saves only as the signed-in person, with sharing, and writes only Kvell\'s objects', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(apex).toMatch(/public with sharing class KvellDoor/);
+        const queries = [...apex.matchAll(/\[\s*SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
+        expect(queries.length).toBeGreaterThan(5);
+        for (const [, , objectApi, rest] of queries) {
+            expect([objectApi, /WITH USER_MODE/.test(rest), objects.some((o) => o.api === objectApi)]).toEqual([objectApi, true, true]);
+        }
+        // Built queries run with the person's access; every save is "as user", or in user mode.
+        for (const m of apex.matchAll(/Database\.(\w+)\(([^;]*);/g)) {
+            if (['setSavepoint', 'rollback', 'SaveResult', 'Error'].includes(m[1])) continue;
+            expect([m[1], /AccessLevel\.USER_MODE/.test(m[2])]).toEqual([m[1], true]);
+        }
+        for (const m of apex.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*);/gm)) expect([m[0].trim(), /^\s+as user\b/.test(m[2])]).toEqual([m[0].trim(), true]);
+        expect(apex).not.toMatch(/without sharing|Database\.query\(/);
+        // History and the support log are written only by the door itself, never as a step a screen sends.
+        const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(apex)[1];
+        for (const api of READ_AND_CREATE_ONLY) expect(allowed).not.toContain(api);
     });
 
     test('DATA-5 the loader only reads', () => {
