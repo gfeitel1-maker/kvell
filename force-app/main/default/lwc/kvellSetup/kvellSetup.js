@@ -40,6 +40,26 @@ function canonicalTimeZone(timeZone) {
     }
 }
 
+// The time zones a center is most likely in, by plain names; each stores its full name (SETUP-2).
+const PLAIN_TIME_ZONES = [
+    ['America/New_York', 'Eastern (New York)'],
+    ['America/Chicago', 'Central (Chicago)'],
+    ['America/Denver', 'Mountain (Denver)'],
+    ['America/Phoenix', 'Mountain, no daylight saving (Phoenix)'],
+    ['America/Los_Angeles', 'Pacific (Los Angeles)'],
+    ['America/Anchorage', 'Alaska (Anchorage)'],
+    ['Pacific/Honolulu', 'Hawaii (Honolulu)'],
+    ['America/Halifax', 'Atlantic (Halifax)'],
+    ['UTC', 'UTC (no daylight saving)']
+];
+
+/** Every other time zone the browser knows, by its full name; none when the browser can't list them. */
+function otherTimeZones() {
+    const plain = new Set(PLAIN_TIME_ZONES.map(([value]) => value));
+    const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+    return all.filter((zone) => !plain.has(zone));
+}
+
 const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 
@@ -123,6 +143,7 @@ export default class KvellSetup extends LightningElement {
     status = '';
     special = null; // the special day being added or edited: a draft, with id when it exists
     removing = null; // the special day asking "Remove?"
+    askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
     specialStart = null; // what the editor held when it opened (Escape closes it only unchanged)
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
@@ -313,11 +334,12 @@ export default class KvellSetup extends LightningElement {
         if (closeProblem) errors.closeTime = closeProblem;
         if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
         if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
-        if (!typed) errors.timeZone = "Enter the center's time zone, such as America/New_York.";
-        else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.`;
+        // Chosen from a list, so only a value the records already held can be wrong.
+        if (!typed) errors.timeZone = "Choose the center's time zone.";
+        else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Choose the center's time zone from the list.`;
         // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
-        else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.`;
+        else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Choose the center's time zone from the list.`;
         if (this.refuse(errors)) return;
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
@@ -329,21 +351,60 @@ export default class KvellSetup extends LightningElement {
         });
     }
 
+    /**
+     * The time zone list: plain names first, then every other zone by its full name. A value the
+     * records hold that is on neither list (blank, or one Kvell would refuse) is shown as it is, so
+     * the list never quietly shows another zone than the one saved.
+     */
+    get timeZoneChoices() {
+        const held = this.centerDraft.timeZone;
+        const at = canonicalTimeZone(held.trim()) ?? held;
+        const choice = ([value, label]) => ({ value, label, selected: value === at });
+        const first = PLAIN_TIME_ZONES.map(choice);
+        const other = otherTimeZones().map((zone) => choice([zone, zone.replace(/_/g, ' ')]));
+        const known = [...first, ...other].find((z) => z.selected);
+        if (!known) first.unshift({ value: held, label: held.trim() ? `${held} (as saved)` : 'Choose a time zone', selected: true });
+        return { first, other, value: known ? known.value : held };
+    }
+
     // ---------- words ----------
 
     get wordRows() {
-        return SHOWN_WORDS.map((key) => ({
-            key,
-            label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
-            hint: WORD_HINTS[key] ?? '',
-            hintId: `${key}-hint`,
-            errorId: `${key}-error`,
-            describedBy: [WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
-            value: this.wordsDraft[key] ?? '',
-            placeholder: DEFAULT_WORDS[key],
-            error: this.errors[key] ?? '',
-            invalid: this.errors[key] ? 'true' : null
-        }));
+        return SHOWN_WORDS.map((key) => {
+            const value = this.wordsDraft[key] ?? '';
+            // Marked when the center's word is in use, so the admin sees at a glance what differs from Kvell's.
+            const changed = Boolean(value.trim()) && value.trim() !== DEFAULT_WORDS[key];
+            return {
+                key,
+                label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
+                hint: WORD_HINTS[key] ?? '',
+                hintId: `${key}-hint`,
+                changed,
+                changedId: `${key}-changed`,
+                errorId: `${key}-error`,
+                describedBy: [changed ? `${key}-changed` : null, WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
+                value,
+                placeholder: DEFAULT_WORDS[key],
+                error: this.errors[key] ?? '',
+                invalid: this.errors[key] ? 'true' : null
+            };
+        });
+    }
+
+    /** "Back to Kvell's words" asks first, since it empties every box the center filled in. */
+    askDefaultWords() {
+        this.askingDefaults = true;
+        this.focusAfter = '[data-action="defaults-yes"]';
+    }
+
+    keepWords() {
+        this.askingDefaults = false;
+        this.focusAfter = '[data-action="default-words"]';
+    }
+
+    /** Escape on the question keeps the words, as "Keep these" does. */
+    defaultsKey(event) {
+        if (event.key === 'Escape') this.keepWords();
     }
 
     editWord(event) {
@@ -353,6 +414,8 @@ export default class KvellSetup extends LightningElement {
     }
 
     defaultWords() {
+        this.askingDefaults = false;
+        this.focusAfter = '[data-action="default-words"]';
         this.wordsDraft = {};
         this.errors = {};
         this.markDirty('words');
@@ -397,6 +460,10 @@ export default class KvellSetup extends LightningElement {
 
     get hasReasons() {
         return this.reasonsDraft.length > 0;
+    }
+
+    get saveReasonsLabel() {
+        return `Save the ${this.reasonsTitle.toLowerCase()}`;
     }
 
     get newReasonLabel() {
@@ -964,6 +1031,9 @@ export default class KvellSetup extends LightningElement {
     }
 
     renderedCallback() {
+        // The time zone list shows the value being edited, however the options were drawn.
+        const zone = this.template.querySelector('select[data-field="timeZone"]');
+        if (zone && zone.value !== zone.dataset.value) zone.value = zone.dataset.value;
         if (!this.focusAfter) return;
         const target = this.template.querySelector(this.focusAfter);
         this.focusAfter = null;
