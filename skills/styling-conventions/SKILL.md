@@ -80,8 +80,8 @@ Font weights in use: 600 for every emphasis (titles, buttons, labels in fields, 
 
 Line heights: body is the browser default. Titles use `--kv-leading-tight` and long message text `--kv-leading`.
 
-### Widths and breakpoints (written raw; CSS can't use tokens in media queries)
-- The side panel and drawer are **380px** wide.
+### Widths and breakpoints (breakpoints written raw; CSS can't use tokens in media queries)
+- The side panel and drawer are **380px** wide: `--kv-panel-width` (D72), the one width token. Use it wherever that width is written (`kv-split`, the drawer, the frame keeping a note clear of the drawer).
 - The frame's screens list is **220px**, Setup's sections **240px**, and the home's actions column **320px** (260px below 1180px).
 - **1180px** is the main break. At 1180px and wider the panel sits beside the list. Write the narrow side as `@media (max-width: 1179.98px)`, the same as the shared `kv-panel`.
 - **900px**: the home drops to one column. **720px** (`max-width: 720px`, or `min-width: 721px` for the side above): the frame stacks the screens list over the screen (WCAG 1.4.10 reflow).
@@ -452,7 +452,7 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 ## Not to copy (drift being fixed)
 Delete each line here once it is fixed.
 - Whole-screen messages copied locally (`kvellDailyView .closed`, `kvellApp .loading`): use `kv-notice`.
-- Raw values in the frame (`kvellApp`, still on the styles test's PENDING list) and the grid's raw 4px corners.
+- The grid's raw 4px corners.
 
 ## Before you add a style
 1. **Name the job** in one sentence ("a quiet action in a row", "a count beside a tab name").

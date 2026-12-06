@@ -162,10 +162,10 @@
     padding: var(--kv-space-5);
 }
 
-/* Below 1180px an editor opens as a drawer over the right side (380px): the note stays clear of it. */
+/* Below 1180px an editor opens as a drawer over the right side (the panel's width): the note stays clear of it. */
 @media (min-width: 721px) and (max-width: 1179.98px) {
     .leave-status {
-        margin-right: calc(380px + var(--kv-space-4));
+        margin-right: calc(var(--kv-panel-width) + var(--kv-space-4));
     }
 }
 

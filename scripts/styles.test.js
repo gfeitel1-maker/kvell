@@ -185,8 +185,8 @@ describe('SHOW-1 one visual system', () => {
  * calendar are being fixed apart). Take a file off its list when it is fixed; never add a new one.
  */
 const PENDING = {
-    rawValues: ['kvellApp.css'],
-    breakpoints: ['kvellApp.css'],
+    rawValues: [],
+    breakpoints: [],
     listResets: [],
     copies: [],
     bareCards: []

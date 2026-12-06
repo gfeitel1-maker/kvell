@@ -38,6 +38,8 @@
     /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
     --kv-leading-tight: 1.25;
     --kv-leading: 1.45;
+    /* The side panel's one width (D72, the side-panel rule): beside the list, and as the drawer below 1180px. */
+    --kv-panel-width: 380px;
 
     /*
      * Blue tints and the deep problem blue, mixed from the one blue (D20, D59, D62): never a fourth
@@ -1035,7 +1037,7 @@ input[type='radio'] {
 /* A list beside its side panel (the side-panel rule): the 380px panel beside it at 1180px and wider. */
 .kv-split {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
     gap: var(--kv-space-5);
     align-items: start;
 }
@@ -1180,7 +1182,7 @@ input[type='radio'] {
         bottom: 0;
         z-index: 100;
         box-sizing: border-box;
-        width: min(380px, 100%);
+        width: min(var(--kv-panel-width), 100%);
         max-height: none;
         align-content: start;
         gap: 0;

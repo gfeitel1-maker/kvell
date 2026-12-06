@@ -208,7 +208,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 **Choosing a thing opens its details in the right-hand panel. A quick question about one line is asked on that line. Going somewhere else is a link.**
 
 - **The right-hand panel:**
-  - One width (380px), sticky, with its own scroll.
+  - One width (380px, `--kv-panel-width`), sticky, with its own scroll.
   - Its title names the chosen thing, and Close sits top right.
   - The list or grid beside it stays put, with the chosen item shaded and outlined.
   - Escape closes the panel and returns focus to the item.
