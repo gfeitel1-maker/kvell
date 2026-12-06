@@ -1,0 +1,10 @@
+<template>
+    <div class="kv-field">
+        <label for={inputId}>{label}</label>
+        <input id={inputId} class="kv-input time" type="text" inputmode="text" autocomplete="off" spellcheck="false"
+            value={text} disabled={disabled} aria-required={ariaRequired} aria-invalid={ariaInvalid} aria-describedby={describedBy}
+            oninput={typing} onchange={commit} onkeydown={key} />
+        <span lwc:if={hint} id={hintId} class="kv-label">{hint}</span>
+        <span lwc:if={shownError} id={errorId} class="kv-error">{shownError}</span>
+    </div>
+</template>

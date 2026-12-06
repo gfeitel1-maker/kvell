@@ -45,11 +45,21 @@ async function key(target, k) {
     target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
     await flush();
 }
+// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
 async function type(input, value, kind = 'input') {
-    input.value = value;
-    input.dispatchEvent(new CustomEvent(kind));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent(kind));
+    }
     await flush();
 }
+/** Inside one of Kvell's time or date fields: its box, or what it says. */
+const inField = (node, s = 'input') => node.shadowRoot.querySelector(s);
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
@@ -85,7 +95,7 @@ const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
     kind: tr.querySelector('.guess-kind').value,
     said: tr.querySelector('.said').textContent,
     time: tr.querySelector('.guess-time')?.value ?? null,
-    problem: tr.querySelector('.kv-error')?.textContent ?? null
+    problem: tr.querySelector('.guess-time')?.shadowRoot.querySelector('.kv-error')?.textContent ?? null
 }));
 
 afterEach(() => {
@@ -132,6 +142,16 @@ describe('SETUP-40 the school year', () => {
         expect(day(el, '2026-12-08').className).toBe('day kv-focus');
     });
 
+    test('SETUP-40 days are plain numbers: closed in the sunken grey, other special days light blue with a dot, today the Today pill\'s blue (U13)', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
+        expect(css).toMatch(/\n\.day \{[^}]*border: 0;[^}]*background: transparent;/);
+        expect(css).toMatch(/\.day_closed \{\s*background: var\(--kv-well\);/);
+        expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
+        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: 999px;[^}]*background: var\(--kv-blue\);/);
+        expect(css).toMatch(/\.day_today \{\s*background: var\(--kv-blue\);\s*color: var\(--kv-white\);/);
+        expect(css).not.toMatch(/linear-gradient/);
+    });
+
     test('SETUP-40 every mark is said in words on hover and to screen readers, today included', () => {
         const el = render();
         expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: Thanksgiving, closed day (closed all day)');
@@ -142,17 +162,27 @@ describe('SETUP-40 the school year', () => {
         expect(day(el, MONDAY).classList).toContain('day_today');
     });
 
-    test('SETUP-40 each month says its special days under it, a run of open days with the same one on one line', () => {
+    test('SETUP-40 the year\'s special days are listed in the side panel (under the year below 1180px), a run of open days with the same one on one line (U13)', () => {
         const data = center();
         const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
         data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'), brk('2026-12-30', 'b3'), brk('2026-12-31', 'b4'), brk('2027-01-01', 'b5'), brk('2027-01-04', 'b6'));
         data.words = { closedDay: 'no-school day' };
         const el = render(data);
-        const notes = (month) => [...$(el, `[data-month="${month}"]`).querySelectorAll('.note')].map((n) => n.textContent);
-        expect(notes('2026-12-01')).toEqual(['Dec 18 Pre-K trip · No-school day, Pre-K', 'Dec 24 Early close · Closes 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
+        const all = [...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent);
+        const notes = (prefix) => all.filter((n) => n.startsWith(prefix));
+        expect(notes('Dec')).toEqual(['Dec 18 Pre-K trip · No-school day, Pre-K', 'Dec 24 Early close · Closes 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
         // Over the weekend, Friday and Monday are one run.
-        expect(notes('2027-01-01')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens 9:30 AM']);
-        expect($(el, '[data-month="2026-10-01"] .notes')).toBeNull();
+        expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens 9:30 AM']);
+        expect(notes('Oct')).toEqual([]);
+        expect(text(el, 'aside .year-notes-card h2')).toBe('Special days, 2026 to 2027');
+        // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
+        expect($$(el, '.month .note')).toHaveLength(0);
+        expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
+        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 1179\.98px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
+        // A year with none says so.
+        const empty = render(center({ specialDays: [] }));
+        expect([$(empty, 'aside .year-notes'), text(empty, 'aside .year-notes-none')]).toEqual([null, 'No special days in this school year yet.']);
     });
 
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
@@ -213,7 +243,7 @@ describe('SETUP-40 the school year', () => {
 describe('SETUP-41 a day\'s details in the side panel', () => {
     test('SETUP-41 choosing a day opens its details beside the year, with the day chosen and focus on the title', async () => {
         const el = render();
-        expect(text(el, '.kv-empty')).toMatch(/Choose a day/);
+        expect(text(el, 'aside .year-notes-hint')).toMatch(/Choose a day/);
         await click(el, '.day[data-date="2026-11-26"]');
         expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
         expect($(el, 'aside').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: details');
@@ -314,13 +344,15 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Choose closed all day, or an opening or closing time: a special day must change something.');
         await type($(el, '[data-special="closeTime"]'), '19:00');
         await click(el, '[data-save="special"]');
-        expect(text(el, '[id^="special-closeTime-error"]')).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
-        expect($(el, '[data-special="closeTime"]').getAttribute('aria-describedby')).toMatch(/^special-closeTime-hint\S* special-closeTime-error/);
+        const close = () => $(el, '[data-special="closeTime"]');
+        expect(inField(close(), '.kv-error').textContent).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
+        // Its hint, then its error, describe the box (inside Kvell's time field, SETUP-77).
+        expect(inField(close()).getAttribute('aria-describedby')).toBe(`${inField(close(), '.kv-label').id} ${inField(close(), '.kv-error').id}`);
         await type($(el, '[data-special="closeTime"]'), '12:02');
         await click(el, '[data-save="special"]');
-        expect(text(el, '[id^="special-closeTime-error"]')).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
         await type($(el, '[data-special="label"]'), 'Snow day');
-        expect(text(el, '[id^="special-closeTime-error"]')).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
     });
 
     test('SETUP-41 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
@@ -410,7 +442,7 @@ describe('SETUP-41 the checks the Calendar shares with Setup (SETUP-6, SETUP-13)
         const data = center({ openWeekdays: [] });
         data.center.specialDays.push({ id: 's-fri', date: '2026-11-27', label: 'Thanksgiving', closed: true, roomIds: [] });
         const el = render(data);
-        expect([...$(el, '[data-month="2026-11-01"]').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(['Nov 26 Thanksgiving · Closed day', 'Nov 27 Thanksgiving · Closed day']);
+        expect([...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent).filter((n) => n.startsWith('Nov'))).toEqual(['Nov 26 Thanksgiving · Closed day', 'Nov 27 Thanksgiving · Closed day']);
         el.saved = { token: 'nothing', ok: true };
         expect(el.saved).toEqual({ token: 'nothing', ok: true });
     });
@@ -623,7 +655,7 @@ describe('SETUP-46 the guesses, marked as not checked', () => {
         expect(rows(el)[1]).toMatchObject({ kind: 'late', said: 'Changed by you', problem: 'Choose the time it opens.' });
         await type($(el, 'tr[data-key="ev-1"] .guess-time'), '09:30');
         expect(rows(el)[1]).toMatchObject({ time: '09:30', problem: null });
-        expect(text(el, 'tr[data-key="ev-1"] .time-label')).toBe('Opens at');
+        expect(inField($(el, 'tr[data-key="ev-1"] .guess-time'), 'label').textContent).toBe('Opens at');
         await type($(el, 'tr[data-key="ev-0"] .guess-kind'), 'none', 'change');
         expect(rows(el)[0]).toMatchObject({ kind: 'none', facts: '1 day' });
     });
@@ -651,8 +683,9 @@ describe('SETUP-47 which days are added', () => {
         const time = () => $(el, 'tr[data-key="ev-5"] .guess-time');
         await type(time(), '12:03');
         expect(rows(el)[5].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
-        expect(time().getAttribute('aria-invalid')).toBe('true');
-        expect(time().getAttribute('aria-describedby')).toMatch(/^ev-5-said\S* ev-5-problem/);
+        // The problem is said under the box and describes it (inside Kvell's time field, SETUP-77).
+        expect(inField(time()).getAttribute('aria-invalid')).toBe('true');
+        expect(inField(time()).getAttribute('aria-describedby')).toBe(inField(time(), '.kv-error').id);
         await type(time(), '06:30');
         expect(rows(el)[5].problem).toBe('Choose a time inside the usual hours (7:00 AM to 6:00 PM).');
         await type(time(), '13:00');

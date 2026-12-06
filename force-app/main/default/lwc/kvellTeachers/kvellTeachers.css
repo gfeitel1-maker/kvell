@@ -53,10 +53,6 @@
     overflow-wrap: anywhere;
 }
 
-.save-note {
-    margin: 0;
-}
-
 /* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
 .fields {
     display: grid;
@@ -94,16 +90,15 @@
 }
 
 /*
- * A block on two lines (U1): what it is (in bold) over its times, with Change and a quiet Remove at
- * the right; its note, when it has one, under them. Every block has the same shape, and what it is
- * wraps inside its column, so a long room name never pushes the buttons out of the 380px panel.
- * Being changed: shaded with a full outline.
+ * A block on one line (U7): what it is (in bold) and its times, with one quiet Change at the right;
+ * its note, when it has one, under them. What it is wraps inside its column, so a long room name
+ * never pushes Change out of the 380px panel (U1). Being changed: shaded, its form open just under it.
  */
 .block {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--kv-space-1) var(--kv-space-2);
+    gap: 0 var(--kv-space-2);
     padding: var(--kv-space-1) var(--kv-space-2);
     border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
@@ -119,7 +114,10 @@
 }
 
 .block-main {
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--kv-space-2);
     min-width: 0;
 }
 
@@ -134,49 +132,50 @@
 }
 
 .block-note {
-    grid-column: 1;
+    grid-column: 1 / -1;
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
-.block-note:empty {
-    display: none;
+.block-change {
+    grid-column: 3;
 }
 
-.block-actions {
-    grid-row: 1;
+/* Just saved (U7): a quiet "Saved" with the drawn tick, beside Change, until the next thing is opened. */
+.block-saved {
     grid-column: 2;
-    display: flex;
-    justify-content: flex-end;
+    display: inline-flex;
     align-items: center;
     gap: var(--kv-space-1);
 }
-
-/* Asking "Remove it?": the question and its answers take a line of their own under the block. */
-.block_asking .block-actions {
-    grid-row: auto;
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
+.block-saved::before {
+    content: '';
+    width: 0.85rem;
+    height: 0.85rem;
+    background: currentColor;
+    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
+    mask: var(--kv-icon-tick) center / contain no-repeat;
 }
 
 /*
- * Move… and Copy… (TEACH-44): quiet text buttons under Change and Remove, at the right, so the
- * block's two lines keep their width in the 380px panel. Asking "Remove it?" hides them.
+ * Under the open Change form (U7): Move to… and Copy to… (TEACH-44) as quiet text buttons, and,
+ * set apart at the far end, Remove, which asks first on the same line.
  */
-.block-moves {
-    grid-row: 2;
-    grid-column: 2;
+.block-more {
     display: flex;
-    justify-content: flex-end;
-    gap: var(--kv-space-1);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    padding-top: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
-.block_movable .block-note {
-    grid-row: 2;
-}
-
-.block_asking .block-moves {
-    display: none;
+.block-remove {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    margin-left: auto;
 }
 
 /* A block that can be dragged to another day shows the grab hand; the one being dragged fades where it was. */
@@ -204,7 +203,7 @@
     justify-self: start;
 }
 
-/* Adding or changing a block: an inner box (kv-box) under its day. */
+/* Adding or changing a block: an inner box (kv-box), under the block's row or at the end of its day (U7). */
 .block-form {
     display: grid;
     gap: var(--kv-space-3);
@@ -218,4 +217,9 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: var(--kv-space-3);
+}
+
+/* Start and End always side by side, on a row of their own (U7). */
+.block-times {
+    grid-column: 1 / -1;
 }

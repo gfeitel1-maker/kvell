@@ -36,9 +36,17 @@ async function click(el, selector) {
     $(el, selector).click();
     await flush();
 }
+// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
 async function type(input, value) {
-    input.value = value;
-    input.dispatchEvent(new CustomEvent('input'));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent('input'));
+    }
     await flush();
 }
 async function tick(input, checked) {
@@ -46,7 +54,9 @@ async function tick(input, checked) {
     input.dispatchEvent(new CustomEvent('change'));
     await flush();
 }
-const errorOf = (el, field) => special(el, field).closest('.kv-field').querySelector('.kv-error')?.textContent ?? '';
+// The box and its error: inside Kvell's date and time fields (U5), or beside the control.
+const boxOf = (node) => node.shadowRoot?.querySelector('input') ?? node;
+const errorOf = (el, field) => { const node = special(el, field); return (node.shadowRoot ?? node.closest('.kv-field')).querySelector('.kv-error')?.textContent ?? ''; };
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
@@ -65,10 +75,10 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
         await tick($(el, '.editor input[value="hours"]'), true);
         await type(special(el, 'closeTime'), '15:30');
         await tick(special(el, 'repeats'), true);
-        expect(special(el, 'repeatUntil').getAttribute('aria-required')).toBe('true');
+        expect(boxOf(special(el, 'repeatUntil')).getAttribute('aria-required')).toBe('true');
         await click(el, '[data-save="special"]');
         expect(errorOf(el, 'repeatUntil')).toBe('Choose the last day it repeats.');
-        expect(special(el, 'repeatUntil').getAttribute('aria-invalid')).toBe('true');
+        expect(boxOf(special(el, 'repeatUntil')).getAttribute('aria-invalid')).toBe('true');
         expect(sent()).toEqual([]);
         await type(special(el, 'repeatUntil'), '2027-06-18');
         expect(errorOf(el, 'repeatUntil')).toBe('');

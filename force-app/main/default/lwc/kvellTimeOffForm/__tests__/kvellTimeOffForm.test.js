@@ -24,6 +24,13 @@ function type(el, field, value) {
     input.dispatchEvent(new CustomEvent('change'));
 }
 
+/** What a field's error says: beside it, or inside Kvell's date and time fields (U5, SETUP-77). */
+const errorOf = (el, key) => {
+    const field = { firstDay: 'firstDay', lastDay: 'lastDay', times: 'end' }[key];
+    const host = field && $(el, `[data-field="${field}"]`);
+    return host ? host.shadowRoot.querySelector('.kv-error') : $(el, `[data-error=${key}]`);
+};
+
 function chooseKind(el, kind) {
     const radio = $(el, `input[name="kind"][value="${kind}"]`);
     radio.checked = true;
@@ -59,14 +66,16 @@ describe('FORM-1 the form asks only what a request needs', () => {
         const el = render();
         await flush();
         expect($(el, 'h1').textContent).toBe('Ask for time off');
-        const visible = $$(el, 'input, textarea, select').filter((i) => !i.closest('.trap')).map((i) => i.dataset.field ?? `kind:${i.value}`);
+        const visible = $$(el, 'input, textarea, select, c-kvell-date-field, c-kvell-time-field').filter((i) => !i.closest('.trap')).map((i) => i.dataset.field ?? `kind:${i.value}`);
         expect(visible).toEqual(['email', 'kind:sick', 'kind:vacation', 'kind:other', 'firstDay', 'lastDay', 'wholeDay', 'note']);
+        // The days are Kvell's own date fields, one box each (SETUP-77).
+        expect(['firstDay', 'lastDay'].map((f) => $(el, `[data-field="${f}"]`).tagName)).toEqual(['C-KVELL-DATE-FIELD', 'C-KVELL-DATE-FIELD']);
         expect($(el, '[data-field="wholeDay"]').checked).toBe(true);
         type(el, 'wholeDay', false);
         await flush();
-        expect($(el, '[data-field="start"]').step).toBe('300');
-        expect($(el, '[data-field="end"]')).not.toBeNull();
-        expect($$(el, '.kv-field > span:first-child').map((s) => s.textContent)).toEqual([
+        expect([$(el, '[data-field="start"]').tagName, $(el, '[data-field="end"]').tagName]).toEqual(['C-KVELL-TIME-FIELD', 'C-KVELL-TIME-FIELD']);
+        const labels = $$(el, '.kv-field > span:first-child, c-kvell-date-field, c-kvell-time-field').map((n) => (n.shadowRoot ? n.shadowRoot.querySelector('label') : n).textContent);
+        expect(labels).toEqual([
             'Your email (required)', 'First day (required)', 'Last day', 'From', 'To', 'Note for the office'
         ]);
         expect($(el, 'legend').textContent).toBe('What kind (required)');
@@ -120,7 +129,7 @@ describe('FORM-4 the page checks each field and shows what to fix', () => {
         expect($(el, 'p.kv-error[role=alert]').textContent).toBe('Check the fields marked below.');
         expect($(el, '[data-error=email]').textContent).toBe('Enter your email address.');
         expect($(el, '[data-error=kind]').textContent).toBe('Choose sick, vacation or other.');
-        expect($(el, '[data-error=firstDay]').textContent).toBe('Enter the first day off.');
+        expect(errorOf(el, 'firstDay').textContent).toBe('Enter the first day off.');
         expect($(el, '[data-field="email"]').getAttribute('aria-invalid')).toBe('true');
         await flush();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="email"]'));
@@ -139,7 +148,7 @@ describe('FORM-4 the page checks each field and shows what to fix', () => {
         await fillIn(el);
         now += 5000;
         await send(el);
-        expect($(el, '[data-error=lastDay]').textContent).toBe('Ask for up to 60 days at a time.');
+        expect(errorOf(el, 'lastDay').textContent).toBe('Ask for up to 60 days at a time.');
         expect($(el, 'h1').textContent).toBe('Ask for time off');
     });
 

@@ -1,28 +1,6 @@
 <template>
     <div class="rooms kv-split kv-enter" lwc:if={hasData}>
         <div class="lists">
-            <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
-                <div class="kv-list-head">
-                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
-                </div>
-                <div class="find">
-                    <label class="kv-field">
-                        <span>Find by name</span>
-                        <input class="kv-input" type="search" data-search value={query} oninput={search} />
-                    </label>
-                </div>
-                <template lwc:if={hasRooms}>
-                    <template for:each={rooms} for:item="room">
-                        <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
-                            <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
-                            <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
-                        </button>
-                    </template>
-                </template>
-                <p lwc:else class="kv-empty" role="status">{noRoomsText}</p>
-            </section>
-
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
@@ -36,6 +14,35 @@
                     </template>
                 </template>
                 <p lwc:else class="kv-empty">{noAgeGroupsText}</p>
+            </section>
+
+            <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
+                <div class="kv-list-head">
+                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
+                </div>
+                <div class="find">
+                    <label class="kv-field">
+                        <span>Find by name</span>
+                        <input class="kv-input" type="search" data-search value={query} oninput={search} />
+                    </label>
+                </div>
+                <template lwc:if={hasRooms}>
+                    <template for:each={roomGroups} for:item="group">
+                        <div key={group.key} class="room-group" role="group" aria-labelledby={group.headingId}>
+                            <div class="kv-group-head">
+                                <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.name} · {group.count}</h3>
+                            </div>
+                            <template for:each={group.rooms} for:item="room">
+                                <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
+                                    <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
+                                    <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+                </template>
+                <p lwc:else class="kv-empty" role="status">{noRoomsText}</p>
             </section>
         </div>
 
@@ -77,37 +84,17 @@
                         </div>
                     </div>
                     <div class="kv-pair">
-                        <div class="kv-field">
-                            <label for="field-openTime">{fields.openTime.label}</label>
-                            <input id="field-openTime" class="kv-input" type="time" step="300" data-field="openTime" value={fields.openTime.value}
-                                aria-invalid={fields.openTime.invalid} aria-describedby={fields.openTime.describedBy} oninput={edit} />
-                            <span class="kv-label" id={fields.openTime.hintId}>{fields.openTime.hint}</span>
-                            <span lwc:if={fields.openTime.error} class="kv-error" id={fields.openTime.errorId}>{fields.openTime.error}</span>
-                        </div>
-                        <div class="kv-field">
-                            <label for="field-closeTime">{fields.closeTime.label}</label>
-                            <input id="field-closeTime" class="kv-input" type="time" step="300" data-field="closeTime" value={fields.closeTime.value}
-                                aria-invalid={fields.closeTime.invalid} aria-describedby={fields.closeTime.describedBy} oninput={edit} />
-                            <span class="kv-label" id={fields.closeTime.hintId}>{fields.closeTime.hint}</span>
-                            <span lwc:if={fields.closeTime.error} class="kv-error" id={fields.closeTime.errorId}>{fields.closeTime.error}</span>
-                        </div>
+                        <c-kvell-time-field data-field="openTime" label={fields.openTime.label} hint={fields.openTime.hint} value={fields.openTime.value}
+                            error={fields.openTime.error} data-invalid={fields.openTime.invalid} onchange={edit}></c-kvell-time-field>
+                        <c-kvell-time-field data-field="closeTime" label={fields.closeTime.label} hint={fields.closeTime.hint} value={fields.closeTime.value}
+                            error={fields.closeTime.error} data-invalid={fields.closeTime.invalid} onchange={edit}></c-kvell-time-field>
                     </div>
                     <p class="kv-label note" data-note="hours">{hoursNote}</p>
                     <div class="kv-pair">
-                        <div class="kv-field">
-                            <label for="field-napStart">{fields.napStart.label}</label>
-                            <input id="field-napStart" class="kv-input" type="time" step="300" data-field="napStart" value={fields.napStart.value}
-                                aria-invalid={fields.napStart.invalid} aria-describedby={fields.napStart.describedBy} oninput={edit} />
-                            <span lwc:if={fields.napStart.error} class="kv-error" id={fields.napStart.errorId}>{fields.napStart.error}</span>
-                            <span lwc:if={fields.napStart.hint} class="kv-label" id={fields.napStart.hintId}>{fields.napStart.hint}</span>
-                        </div>
-                        <div class="kv-field">
-                            <label for="field-napEnd">{fields.napEnd.label}</label>
-                            <input id="field-napEnd" class="kv-input" type="time" step="300" data-field="napEnd" value={fields.napEnd.value}
-                                aria-invalid={fields.napEnd.invalid} aria-describedby={fields.napEnd.describedBy} oninput={edit} />
-                            <span lwc:if={fields.napEnd.error} class="kv-error" id={fields.napEnd.errorId}>{fields.napEnd.error}</span>
-                            <span lwc:if={fields.napEnd.hint} class="kv-label" id={fields.napEnd.hintId}>{fields.napEnd.hint}</span>
-                        </div>
+                        <c-kvell-time-field data-field="napStart" label={fields.napStart.label} hint={fields.napStart.hint} value={fields.napStart.value}
+                            error={fields.napStart.error} data-invalid={fields.napStart.invalid} onchange={edit}></c-kvell-time-field>
+                        <c-kvell-time-field data-field="napEnd" label={fields.napEnd.label} hint={fields.napEnd.hint} value={fields.napEnd.value}
+                            error={fields.napEnd.error} data-invalid={fields.napEnd.invalid} onchange={edit}></c-kvell-time-field>
                     </div>
                     <fieldset class="kv-fieldset">
                         <legend>{ageGroupLegend}</legend>

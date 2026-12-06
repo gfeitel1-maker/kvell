@@ -44,10 +44,18 @@ const answer = async (el, handler, call, ok = true, error = null) => {
     await flush();
     await flush();
 };
+// Kvell's time fields (U5) are typed into as a person does: the box, then leaving it.
 const type = async (el, field, value) => {
     const input = $(el, `[data-field="${field}"]`);
-    input.value = value;
-    input.dispatchEvent(new CustomEvent('input'));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent('input'));
+    }
     await flush();
 };
 const tick = async (input, checked) => {
@@ -67,9 +75,11 @@ const chooseGroup = async (el, id) => {
     $(el, `[data-list="ageGroups"] button.kv-row[data-id="${id}"]`).click();
     await flush();
 };
+// A field's box and error: inside Kvell's time fields (U5), or beside the box.
 const errorOf = (el, field) => {
-    const input = $(el, `[data-field="${field}"]`);
-    return [input.getAttribute('aria-invalid'), input.closest('.kv-field').querySelector('.kv-error')?.textContent ?? ''];
+    const node = $(el, `[data-field="${field}"]`);
+    const input = node.shadowRoot?.querySelector('input') ?? node;
+    return [input.getAttribute('aria-invalid'), (node.shadowRoot ?? node.closest('.kv-field')).querySelector('.kv-error')?.textContent ?? ''];
 };
 
 afterEach(() => {
@@ -80,16 +90,23 @@ describe('rooms list', () => {
     test('ROOMS-1 every room, active and inactive, in display order then name, with age groups, ratios, nap figures, child count, nap and active', () => {
         const el = render();
         expect(rows(el, 'rooms').map(cells)).toEqual([
-            ['Old room', 'No age group · 1 child · no nap', 'Inactive'],
-            ['Toddlers', 'Toddlers · 8 children · nap 12:30 to 2:30 PM', ''],
-            ['Mixed', 'Toddlers, Pre-K · 6 children · nap 1:00 to 2:00 PM', ''],
-            ['Pre-K', 'Pre-K · 10 children · no nap', '']
+            ['Old room', '1 child · no nap', 'Inactive'],
+            ['Toddlers', '8 children · nap 12:30 to 2:30 PM', ''],
+            ['Mixed', '6 children · nap 1:00 to 2:00 PM', ''],
+            ['Pre-K', '10 children · no nap', '']
         ]);
+        // U12: the rooms are gathered under their age groups, each heading with its count, read as ", 1".
+        expect(all(el, '[data-list="rooms"] .room-group h3').map(heading)).toEqual([
+            ['No age group · 1', 'No age group, 1'], ['Toddlers · 1', 'Toddlers, 1'], ['Toddlers, Pre-K · 1', 'Toddlers, Pre-K, 1'], ['Pre-K · 1', 'Pre-K, 1']
+        ]);
+        const group = $(el, '[data-list="rooms"] .room-group');
+        expect([group.getAttribute('role'), $(el, `[id="${group.getAttribute('aria-labelledby')}"]`).tagName]).toEqual(['group', 'H3']);
         // The same list as Teachers and Leave (D68): a row button each, its name in bold, never a table.
         expect(all(el, 'table')).toHaveLength(0);
         expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'kv-row kv-focus']));
         // Each list card says what it holds and how many (U21), as every list card does.
-        expect(all(el, 'h2').map(heading)).toEqual([['Rooms · 4', 'Rooms, 4'], ['Age groups · 3', 'Age groups, 3']]);
+        // U12: the short age groups list comes first, so a chosen age group is never far from its editor.
+        expect(all(el, 'h2').map(heading)).toEqual([['Age groups · 3', 'Age groups, 3'], ['Rooms · 4', 'Rooms, 4']]);
     });
 
     test('ROOMS-1 odd values are shown as they are, never as a broken row', async () => {
@@ -101,9 +118,10 @@ describe('rooms list', () => {
             ageGroups: [{ id: 'odd', name: 'Odd group', childrenPerTeacher: 0, napChildrenPerTeacher: 2.5 }]
         }));
         expect(rows(el, 'rooms').map(cells)).toEqual([
-            ['Bad nap', 'No age group · Child count not set · nap times not usable', ''],
-            ['Odd', 'Odd group, (missing age group) · Child count not set · nap times not usable', '']
+            ['Bad nap', 'Child count not set · nap times not usable', ''],
+            ['Odd', 'Child count not set · nap times not usable', '']
         ]);
+        expect(all(el, '[data-list="rooms"] h3').map((h) => h.textContent)).toEqual(['No age group · 1', 'Odd group, (missing age group) · 1']);
         expect(rows(el, 'ageGroups').map(cells)).toEqual([['Odd group', '1 to ?, nap 1 to ? · used by 1 room', '']]);
         await chooseGroup(el, 'odd');
         expect($(el, '[data-note="use"]').textContent).toBe('Used by Odd.');
@@ -122,8 +140,8 @@ describe('rooms list', () => {
     test('ROOMS-1 ROOMS-6 with nothing set up, each list says what to do', () => {
         const el = render({ center: {}, rooms: [], ageGroups: [] });
         expect(all(el, '[data-list] .kv-empty').map((p) => p.textContent)).toEqual([
-            'No rooms set up yet. Add one to start.',
-            'No age groups yet. Add one, then give each room its age groups.'
+            'No age groups yet. Add one, then give each room its age groups.',
+            'No rooms set up yet. Add one to start.'
         ]);
         expect(all(el, 'button.kv-row')).toHaveLength(0);
     });
@@ -740,8 +758,9 @@ describe('words and access', () => {
         expect(heading($(el, '[data-list="ageGroups"] h2'))[0]).toBe('Age bands · 3');
         expect($(el, '[data-action="add-room"]').textContent).toBe('Add class');
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add age band');
-        expect(cells(rows(el, 'rooms')[0])).toEqual(['(no name)', 'No age band · 2 children · no rest', '']);
-        expect(cells(rows(el, 'rooms')[1])[1]).toBe('Toddlers · 8 children · rest 12:30 to 2:30 PM');
+        expect(cells(rows(el, 'rooms')[0])).toEqual(['(no name)', '2 children · no rest', '']);
+        expect(cells(rows(el, 'rooms')[1])[1]).toBe('8 children · rest 12:30 to 2:30 PM');
+        expect(all(el, '[data-list="rooms"] h3').map((h) => h.textContent)).toEqual(['No age band · 1', 'Toddlers · 1', 'Pre-K · 1']);
         expect(rows(el, 'ageGroups').map((r) => cells(r)[1])).toEqual([
             '1 to 4, rest 1 to 8 · used by 1 class', '1 to 10, rest same · used by 1 class', '1 to 3, rest 1 to 3 · used by 0 classes'
         ]);
@@ -750,7 +769,9 @@ describe('words and access', () => {
         expect($(el, '[data-action="open-week"]').getAttribute('aria-label')).toBe('Open its week: (no name)');
         expect($(el, 'form').textContent).toContain("With no age band, Kvell can't work out what this class needs.");
         expect($(el, 'form').textContent).toContain('Classes are never deleted.');
-        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Opens', 'Closes', 'Rest start', 'Rest end']);
+        // Labels, those inside Kvell's time fields (U5) included, in the form's order.
+        const labels = all(el, 'form .kv-field > label, form c-kvell-time-field').map((n) => (n.shadowRoot ? n.shadowRoot.querySelector('label') : n).textContent);
+        expect(labels).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Opens', 'Closes', 'Rest start', 'Rest end']);
         await type(el, 'napStart', '12:00');
         await submit(el);
         expect(errorOf(el, 'napEnd')[1]).toBe('Enter both rest times, or neither.');

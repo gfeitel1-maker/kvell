@@ -129,9 +129,8 @@ export default class KvellTimeOffForm extends LightningElement {
 
     get emailInvalid() { return String(Boolean(this.errors.email)); }
     get kindInvalid() { return String(Boolean(this.errors.kind)); }
-    get firstDayInvalid() { return String(Boolean(this.errors.firstDay)); }
-    get lastDayInvalid() { return String(Boolean(this.errors.lastDay)); }
-    get timesInvalid() { return String(Boolean(this.errors.times)); }
+    // The days and times are Kvell's own fields (U5), which mark themselves wrong from their error.
+    get timesWrong() { return Boolean(this.errors.times); }
     get noteInvalid() { return String(Boolean(this.errors.note)); }
 
     renderedCallback() {

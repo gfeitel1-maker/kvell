@@ -38,19 +38,10 @@
                     </fieldset>
 
                     <div class="pair">
-                        <label class="kv-field">
-                            <span>First day (required)</span>
-                            <input class="kv-input" type="date" data-field="firstDay" data-error-for="firstDay" value={form.firstDay}
-                                aria-required="true" aria-invalid={firstDayInvalid} aria-describedby="first-day-error" onchange={edit} />
-                            <span lwc:if={errors.firstDay} id="first-day-error" data-error="firstDay" class="kv-error">{errors.firstDay}</span>
-                        </label>
-                        <label class="kv-field">
-                            <span>Last day</span>
-                            <input class="kv-input" type="date" data-field="lastDay" data-error-for="lastDay" value={form.lastDay}
-                                aria-invalid={lastDayInvalid} aria-describedby="last-day-hint last-day-error" onchange={edit} />
-                            <span id="last-day-hint" class="kv-label">If more than one day</span>
-                            <span lwc:if={errors.lastDay} id="last-day-error" data-error="lastDay" class="kv-error">{errors.lastDay}</span>
-                        </label>
+                        <c-kvell-date-field data-field="firstDay" data-error-for="firstDay" label="First day (required)" required value={form.firstDay}
+                            today={todayValue} error={errors.firstDay} onchange={edit}></c-kvell-date-field>
+                        <c-kvell-date-field data-field="lastDay" data-error-for="lastDay" label="Last day" hint="If more than one day" value={form.lastDay}
+                            today={todayValue} error={errors.lastDay} onchange={edit}></c-kvell-date-field>
                     </div>
 
                     <label class="kv-check">
@@ -58,19 +49,11 @@
                         <span>Whole day</span>
                     </label>
                     <template lwc:if={showTimes}>
+                        <!-- One error for both times, said under To and marking From too (SETUP-77's fields). -->
                         <div class="pair">
-                            <label class="kv-field">
-                                <span>From</span>
-                                <input class="kv-input" type="time" step="300" data-field="start" data-error-for="times" value={form.start}
-                                    aria-invalid={timesInvalid} aria-describedby="times-error" onchange={edit} />
-                            </label>
-                            <label class="kv-field">
-                                <span>To</span>
-                                <input class="kv-input" type="time" step="300" data-field="end" value={form.end}
-                                    aria-invalid={timesInvalid} aria-describedby="times-error" onchange={edit} />
-                            </label>
+                            <c-kvell-time-field data-field="start" data-error-for="times" label="From" value={form.start} invalid={timesWrong} onchange={edit}></c-kvell-time-field>
+                            <c-kvell-time-field data-field="end" label="To" value={form.end} error={errors.times} onchange={edit}></c-kvell-time-field>
                         </div>
-                        <span lwc:if={errors.times} id="times-error" data-error="times" class="kv-error">{errors.times}</span>
                     </template>
 
                     <label class="kv-field">

@@ -1,0 +1,143 @@
+@import 'c/kvellStyles';
+
+/*
+ * Kvell's one date field (U5): the shared label over the shared box, the calendar button inside the
+ * box's right end, its hint and error under it. The calendar floats on the overlay plane (the shared
+ * kv-popover) at a place worked out when it opens, so a panel's own scroll never clips it.
+ */
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.date {
+    position: relative;
+}
+
+.box {
+    position: relative;
+    max-width: 14rem;
+}
+
+.box .kv-input {
+    padding-right: calc(var(--kv-space-3) + var(--kv-space-5));
+    font-variant-numeric: tabular-nums;
+}
+
+/* The calendar button: a drawn calendar (a frame with a heavier top), at least 24px to press, inside the box's padding. */
+.open {
+    position: absolute;
+    top: 50%;
+    right: var(--kv-space-1);
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    background: none;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transform: translateY(-50%);
+    transition: color var(--kv-motion), background-color var(--kv-motion);
+}
+.open:hover {
+    background: var(--kv-grey);
+    color: var(--kv-blue);
+}
+.open:disabled {
+    cursor: default;
+}
+.icon {
+    box-sizing: border-box;
+    width: 0.9rem;
+    height: 0.85rem;
+    border: 1.5px solid currentColor;
+    border-top-width: 4px;
+    border-radius: 2px;
+}
+
+.calendar {
+    position: fixed;
+    z-index: 200;
+    box-sizing: border-box;
+    width: 18rem;
+    padding: var(--kv-space-3);
+}
+
+.month-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    margin-bottom: var(--kv-space-2);
+}
+.month {
+    margin: 0;
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+}
+/* The month arrows: the shared link's own arrow (kv-link_back, kv-link_forward), on a 32px target. */
+.step {
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    font-size: var(--kv-text-lg);
+}
+
+.days {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-variant-numeric: tabular-nums;
+}
+.days th {
+    padding: 0 0 var(--kv-space-1);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    color: var(--kv-muted);
+    text-align: center;
+}
+.days td {
+    padding: 1px;
+    text-align: center;
+}
+
+/* A day: a plain number; today in the shared Today pill's blue words; chosen shaded with a full outline (D73). */
+.day {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-ink);
+    cursor: pointer;
+    transition: background-color var(--kv-motion);
+}
+.day:hover {
+    background: var(--kv-blue-tint);
+}
+.day.is-today {
+    font-weight: 600;
+    color: var(--kv-blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.day.chosen {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    font-weight: 600;
+}
+.day:disabled {
+    color: var(--kv-line);
+    cursor: default;
+    background: none;
+}
+.day:focus-visible {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: -2px;
+}

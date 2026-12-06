@@ -19,10 +19,18 @@ const saved = (el) => {
     el.addEventListener('save', handler);
     return handler;
 };
+// Kvell's time fields (U5) are typed into as a person does: the box, then leaving it.
 const type = async (el, field, value) => {
     const input = $(el, `[data-field="${field}"]`);
-    input.value = value;
-    input.dispatchEvent(new CustomEvent('input'));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent('input'));
+    }
     await flush();
 };
 const submit = async (el) => {
@@ -33,11 +41,10 @@ const choose = async (el, id) => {
     $(el, `[data-list="rooms"] button.kv-row[data-id="${id}"]`).click();
     await flush();
 };
-const part = (el, field, selector) => $(el, `[data-field="${field}"]`).closest('.kv-field').querySelector(selector).textContent;
-const errorOf = (el, field) => {
-    const input = $(el, `[data-field="${field}"]`);
-    return [input.getAttribute('aria-invalid'), input.closest('.kv-field').querySelector('.kv-error')?.textContent ?? ''];
-};
+// Inside Kvell's time field (U5): its own label, hint, box and error.
+const inField = (el, field) => $(el, `[data-field="${field}"]`).shadowRoot;
+const part = (el, field, selector) => inField(el, field).querySelector(selector).textContent;
+const errorOf = (el, field) => [inField(el, field).querySelector('input').getAttribute('aria-invalid'), inField(el, field).querySelector('.kv-error')?.textContent ?? ''];
 const withRooms = (changes) => {
     const data = smallCenter();
     return { ...data, rooms: data.rooms.map((r) => ({ ...r, ...(changes[r.id] ?? {}) })) };
@@ -52,11 +59,12 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
         const el = render();
         await choose(el, 'r-tod');
         expect($(el, '[data-field="openTime"]').value).toBe('');
-        expect($(el, '[data-field="openTime"]').type).toBe('time');
+        // Kvell's own time field, one box with its hint read with it (U5, SETUP-77).
+        expect($(el, '[data-field="openTime"]').tagName).toBe('C-KVELL-TIME-FIELD');
         expect([part(el, 'openTime', 'label'), part(el, 'closeTime', 'label')]).toEqual(['Opens', 'Closes']);
         expect(part(el, 'openTime', '.kv-label')).toBe("Blank: the center's 7:00 AM");
         expect(part(el, 'closeTime', '.kv-label')).toBe("Blank: the center's 6:00 PM");
-        expect($(el, '[data-field="openTime"]').getAttribute('aria-describedby')).toBeTruthy();
+        expect(inField(el, 'openTime').querySelector('input').getAttribute('aria-describedby')).toBe(inField(el, 'openTime').querySelector('.kv-label').id);
         expect($(el, '[data-note="hours"]').textContent).toBe("Kvell judges this room's ratio only while it is open.");
         // A center with no hours set says so plainly.
         const bare = smallCenter();
@@ -106,7 +114,7 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
 describe('ROOMS-41 the rooms list says a room\'s own hours', () => {
     test('a room with its own hours says them; one on the center\'s says nothing; hours that can\'t be used say so', () => {
         const el = render(withRooms({ 'r-tod': { openTime: '06:30' }, 'r-pre': { openTime: '18:30', closeTime: '07:00' } }));
-        expect(rowFacts(el, 'r-tod')).toBe('Toddlers · 8 children · nap 12:30 to 2:30 PM · open 6:30 AM to 6:00 PM');
+        expect(rowFacts(el, 'r-tod')).toBe('8 children · nap 12:30 to 2:30 PM · open 6:30 AM to 6:00 PM');
         expect(rowFacts(el, 'r-pre')).toContain('hours not usable');
         const plain = render();
         expect(rowFacts(plain, 'r-tod')).not.toContain('open');

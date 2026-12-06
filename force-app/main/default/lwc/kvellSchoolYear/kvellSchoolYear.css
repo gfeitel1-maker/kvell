@@ -143,10 +143,6 @@
     width: auto;
 }
 
-.time-label {
-    white-space: nowrap;
-}
-
 .said,
 .guess .kv-error {
     display: block;
@@ -200,23 +196,27 @@
 
 .slot {
     display: flex;
+    justify-content: center;
     min-width: 0;
 }
 
 /*
- * A day: a small square with its number. A day the center opens is a button; one it never opens is
- * a quiet number. Words for every mark are on hover and for screen readers, and under the month.
+ * A day (U13): a plain number with no box, so the year reads at a glance rather than as a
+ * checkerboard. A day the center opens is a button; one it never opens is a quieter number. Words
+ * for every mark are on hover and for screen readers, and in the year's list of special days.
  */
 .day {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
+    max-width: 2rem;
     min-height: 28px;
     padding: 0;
-    border: 1px solid var(--kv-line-faint);
+    border: 0;
     border-radius: var(--kv-radius-mark);
-    background: var(--kv-white);
+    background: transparent;
     font: inherit;
     font-size: var(--kv-text-xs);
     color: var(--kv-ink);
@@ -228,61 +228,87 @@ button.day {
     transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
 }
 
-/* Hover: a tint and a blue ring, never a lift (the admin moves across many days). */
+/* Hover: a tint, never a lift or a move (the admin runs across many days). */
 button.day:hover {
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    background: var(--kv-blue-tint);
 }
 
 .day_off {
-    border-color: transparent;
-    background: transparent;
     color: var(--kv-muted);
 }
 
-/* Closed: the line grey of closed time in a room's day strip, filling the day, so closures hold at a squint. */
+/* Closed for the whole center: the sunken grey of closed time, filling the day. */
 .day_closed {
-    background: var(--kv-line);
-    border-color: var(--kv-line);
+    background: var(--kv-well);
+    color: var(--kv-muted);
 }
 
-/* Closed for some rooms: the grey of closed time as a frame, the middle still open. */
-.day_rooms {
-    box-shadow: inset 0 0 0 3px var(--kv-line);
-    border-color: var(--kv-line);
-}
-
-/* Closes early: the afternoon is closed, so the lower half is grey. Opens late: the upper half. */
-.day_early {
-    background: linear-gradient(to bottom, var(--kv-white) 50%, var(--kv-line) 50%);
-    border-color: var(--kv-line);
-}
-
+/*
+ * Any other special day (closed for some rooms, closing early, opening late): the light blue of a
+ * marked day with a blue dot under its number, so the special days stand out at a squint.
+ */
+.day_rooms,
+.day_early,
 .day_late {
-    background: linear-gradient(to bottom, var(--kv-line) 50%, var(--kv-white) 50%);
-    border-color: var(--kv-line);
+    background: var(--kv-blue-50);
+}
+.day_rooms::after,
+.day_early::after,
+.day_late::after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 999px;
+    background: var(--kv-blue);
 }
 
-/* Today: its number in bold blue, said in words on hover and to screen readers. */
+/* Today: the Today pill's look (kv-today), blue with white words, said in words on hover and to screen readers. */
 .day_today {
-    color: var(--kv-blue);
+    background: var(--kv-blue);
+    color: var(--kv-white);
     font-weight: 600;
+}
+.day_today::after {
+    background: var(--kv-white);
+}
+button.day_today:hover {
+    background: var(--kv-blue-deep);
 }
 
 /* The day chosen: shaded with a full outline (D73), over any mark. */
 button.day.kv-selected {
     background: var(--kv-blue-50);
+    color: var(--kv-ink);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
 }
 
-/* Each month's special days in words, so no legend is needed (D55). */
-.notes {
+/* The year's special days in words, so no legend is needed (D55): in the panel, or under the year below 1180px. */
+.year-notes-card {
+    align-content: start;
+}
+
+.year-notes {
     display: grid;
-    gap: 2px;
+    gap: var(--kv-space-2);
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: var(--kv-text-xs);
+    font-size: var(--kv-text-sm);
     line-height: var(--kv-leading-tight);
+}
+
+.year-notes-narrow .year-notes,
+.year-notes-narrow .year-notes-none {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.year-notes-none,
+.year-notes-hint {
+    margin: 0;
 }
 
 .note-date {
@@ -292,6 +318,17 @@ button.day.kv-selected {
 
 .note-text {
     color: var(--kv-muted);
+}
+
+/* At 1180px and wider the panel lists them; below, the panel is a closed drawer, so the card under the year does. */
+.year-notes-narrow {
+    display: none;
+}
+
+@media (max-width: 1179.98px) {
+    .year-notes-narrow {
+        display: grid;
+    }
 }
 
 /* ---------- the day's panel ---------- */

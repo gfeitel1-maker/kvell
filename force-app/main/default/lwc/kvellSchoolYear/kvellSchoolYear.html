@@ -43,13 +43,10 @@
                                                             <option key={k.value} value={k.value} selected={k.selected}>{k.label}</option>
                                                         </template>
                                                     </select>
-                                                    <template lwc:if={r.hasTime}>
-                                                        <label class="kv-label time-label" for={r.timeId}>{r.timeLabel}</label>
-                                                        <input id={r.timeId} class="kv-input guess-time" type="time" step="300" data-key={r.key} value={r.time} aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={editTime} />
-                                                    </template>
+                                                    <c-kvell-time-field lwc:if={r.hasTime} class="guess-time" data-key={r.key} label={r.timeLabel} value={r.time}
+                                                        error={r.problem} onchange={editTime}></c-kvell-time-field>
                                                 </div>
                                                 <span id={r.saidId} class="kv-label said">{r.said}</span>
-                                                <span lwc:if={r.problem} id={r.problemId} class="kv-error">{r.problem}</span>
                                             </td>
                                         </tr>
                                     </template>
@@ -101,14 +98,20 @@
                                         </span>
                                     </template>
                                 </div>
-                                <ul lwc:if={m.hasNotes} class="notes" aria-label={m.title}>
-                                    <template for:each={m.notes} for:item="n">
-                                        <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
-                                    </template>
-                                </ul>
                             </div>
                         </template>
                     </div>
+                </section>
+
+                <!-- Below 1180px the panel is a drawer, closed until a day is chosen: the year's special days are listed here instead (U13). -->
+                <section class="kv-card kv-surface year-notes-card year-notes-narrow" aria-labelledby="year-notes-narrow-title">
+                    <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
+                    <ul lwc:if={hasYearNotes} class="year-notes">
+                        <template for:each={yearNotes} for:item="n">
+                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
                 </section>
             </div>
 
@@ -166,28 +169,14 @@
                                 <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={editorOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
                             </div>
                             <div lwc:if={editorOpen} class="kv-pair">
-                                <div class="kv-field">
-                                    <label for="special-openTime-field">Opens at</label>
-                                    <input id="special-openTime-field" class="kv-input" type="time" step="300" data-special="openTime" value={editor.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editField} />
-                                    <span id="special-openTime-hint" class="kv-label">Blank: the usual time</span>
-                                    <span lwc:if={errors.openTime} id="special-openTime-error" class="kv-error">{errors.openTime}</span>
-                                </div>
-                                <div class="kv-field">
-                                    <label for="special-closeTime-field">Closes at</label>
-                                    <input id="special-closeTime-field" class="kv-input" type="time" step="300" data-special="closeTime" value={editor.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editField} />
-                                    <span id="special-closeTime-hint" class="kv-label">Blank: the usual time</span>
-                                    <span lwc:if={errors.closeTime} id="special-closeTime-error" class="kv-error">{errors.closeTime}</span>
-                                </div>
+                                <c-kvell-time-field data-special="openTime" label="Opens at" hint="Blank: the usual time" value={editor.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={editField}></c-kvell-time-field>
+                                <c-kvell-time-field data-special="closeTime" label="Closes at" hint="Blank: the usual time" value={editor.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={editField}></c-kvell-time-field>
                             </div>
                         </fieldset>
                         <div class="repeat">
                             <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={editor.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
-                            <div lwc:if={editor.repeats} class="kv-field">
-                                <label for="special-repeatUntil-field">Until (required)</label>
-                                <input id="special-repeatUntil-field" class="kv-input" type="date" data-special="repeatUntil" aria-required="true" value={editor.repeatUntil} aria-invalid={invalid.repeatUntil} aria-describedby={described.repeatUntil} oninput={editField} />
-                                <span id="special-repeatUntil-hint" class="kv-label">The last day it repeats, such as the last day of school.</span>
-                                <span lwc:if={errors.repeatUntil} id="special-repeatUntil-error" class="kv-error">{errors.repeatUntil}</span>
-                            </div>
+                            <c-kvell-date-field lwc:if={editor.repeats} data-special="repeatUntil" label="Until (required)" required hint="The last day it repeats, such as the last day of school."
+                                value={editor.repeatUntil} today={today} error={errors.repeatUntil} data-invalid={invalid.repeatUntil} onchange={editField}></c-kvell-date-field>
                             <p lwc:if={repeatNote} class="kv-label repeat-note">{repeatNote}</p>
                         </div>
                         <fieldset class="kv-fieldset">
@@ -210,7 +199,17 @@
                         <button class="kv-link kv-link_forward kv-focus" data-action="setup" onclick={goToSetup}>The usual hours are in Setup</button>
                     </div>
                 </section>
-                <p lwc:else class="kv-card kv-surface kv-empty">Choose a day to see its special days, or to add one.</p>
+                <!-- U13: with no day chosen, the panel lists the year's special days, so every month keeps the same height. -->
+                <section lwc:else class="kv-card kv-surface panel year-notes-card" aria-labelledby="year-notes-title">
+                    <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
+                    <ul lwc:if={hasYearNotes} class="year-notes">
+                        <template for:each={yearNotes} for:item="n">
+                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
+                    <p class="kv-label year-notes-hint">Choose a day to see its special days, or to add one.</p>
+                </section>
             </aside>
         </div>
     </div>

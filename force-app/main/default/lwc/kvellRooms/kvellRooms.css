@@ -35,3 +35,8 @@
 .note {
     margin: 0;
 }
+
+/* A room group (U12): its heading (the shared kv-group-head) over its rooms. */
+.room-group {
+    min-width: 0;
+}

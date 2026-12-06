@@ -3,8 +3,9 @@
         <nav class="sections kv-card kv-surface" aria-label="Setup sections">
             <template for:each={sections} for:item="s">
                 <button key={s.key} class={s.className} aria-current={s.current} data-section={s.key} onclick={chooseSection}>
-                    <span class="section-name">{s.label}</span>
-                    <span lwc:if={s.unsaved} class="kv-label unsaved">{s.unsaved}</span>
+                    <span class={s.nameClass}>{s.label}</span>
+                    <span lwc:if={s.short} class="section-short">{s.short}</span>
+                    <span lwc:if={s.unsaved} class="kv-label unsaved" title={s.unsaved}>{s.unsaved}</span>
                 </button>
             </template>
         </nav>
@@ -23,16 +24,8 @@
                         <input id="center-name" class="kv-input" data-field="name" aria-required="true" value={centerDraft.name} maxlength="80" aria-invalid={invalid.name} aria-describedby={described.name} oninput={editCenter} />
                         <span lwc:if={errors.name} id="name-error" class="kv-error">{errors.name}</span>
                     </div>
-                    <div class="kv-field">
-                        <label for="center-openTime">Opens at (required)</label>
-                        <input id="center-openTime" class="kv-input" type="time" step="300" data-field="openTime" aria-required="true" value={centerDraft.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editCenter} />
-                        <span lwc:if={errors.openTime} id="openTime-error" class="kv-error">{errors.openTime}</span>
-                    </div>
-                    <div class="kv-field">
-                        <label for="center-closeTime">Closes at (required)</label>
-                        <input id="center-closeTime" class="kv-input" type="time" step="300" data-field="closeTime" aria-required="true" value={centerDraft.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editCenter} />
-                        <span lwc:if={errors.closeTime} id="closeTime-error" class="kv-error">{errors.closeTime}</span>
-                    </div>
+                    <c-kvell-time-field data-field="openTime" label="Opens at (required)" required value={centerDraft.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={editCenter}></c-kvell-time-field>
+                    <c-kvell-time-field data-field="closeTime" label="Closes at (required)" required value={centerDraft.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={editCenter}></c-kvell-time-field>
                     <fieldset class="kv-fieldset wide">
                         <legend>Open on (required)</legend>
                         <span lwc:if={errors.openWeekdays} id="openWeekdays-error" class="kv-error">{errors.openWeekdays}</span>
@@ -75,15 +68,7 @@
             </template>
 
             <template lwc:if={isWords}>
-                <div class="kv-list-head">
-                    <h2 class="kv-title">Words</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="default-words" onclick={askDefaultWords}>Back to Kvell's words</button>
-                </div>
-                <div lwc:if={askingDefaults} class="kv-ask confirm" role="group" aria-label="Back to Kvell's words" onkeydown={defaultsKey}>
-                    <p>Put Kvell's own word back in every box? Nothing is saved until you press Save.</p>
-                    <button class="kv-button kv-button_small kv-focus" data-action="defaults-yes" onclick={defaultWords}>Put them back</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="defaults-keep" onclick={keepWords}>Keep these</button>
-                </div>
+                <div class="kv-list-head"><h2 class="kv-title">Words</h2></div>
                 <p class="kv-label intro">Kvell's words on every screen. Type the center's own word in a box to use it instead, or leave the box blank to keep Kvell's word, named under it. A word the center has changed is tagged Changed.</p>
                 <div class="fields words">
                     <template for:each={wordRows} for:item="row">
@@ -102,6 +87,13 @@
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">Not saved yet</span>
                     </template>
+                    <button lwc:if={canPutWordsBack} class="kv-button kv-button_text kv-focus" data-action="default-words" aria-expanded={askingDefaultsExpanded} onclick={askDefaultWords}>Back to Kvell's words</button>
+                    <button lwc:if={wordsBefore} class="kv-button kv-button_text kv-focus" data-action="undo-defaults" onclick={undoDefaultWords}>Undo</button>
+                </div>
+                <div lwc:if={askingDefaults} class="kv-ask confirm" role="group" aria-label="Back to Kvell's words" onkeydown={defaultsKey}>
+                    <p>{defaultsQuestion}</p>
+                    <button class="kv-button kv-button_small kv-focus" data-action="defaults-yes" onclick={defaultWords}>Put Kvell's words back</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="defaults-keep" onclick={keepWords}>Keep these</button>
                 </div>
             </template>
 
@@ -188,11 +180,7 @@
                 <div lwc:if={editing} class="kv-box editor" role="group" aria-label={specialHeading} onkeydown={editorKey}>
                     <h3 class="kv-title">{specialHeading}</h3>
                     <div class="fields">
-                        <div class="kv-field">
-                            <label for="special-date">Date (required)</label>
-                            <input id="special-date" class="kv-input" type="date" data-special="date" aria-required="true" value={special.date} aria-invalid={invalid.date} aria-describedby={described.date} oninput={editSpecialField} />
-                            <span lwc:if={errors.date} id="special-date-error" class="kv-error">{errors.date}</span>
-                        </div>
+                        <c-kvell-date-field data-special="date" label="Date (required)" required value={special.date} today={today} error={errors.date} data-invalid={invalid.date} onchange={editSpecialField}></c-kvell-date-field>
                         <div class="kv-field">
                             <label for="special-label">Name (required)</label>
                             <input id="special-label" class="kv-input" data-special="label" aria-required="true" value={special.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editSpecialField} />
@@ -206,28 +194,13 @@
                                 <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={specialOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
                             </div>
                             <div lwc:if={specialOpen} class="times">
-                                <div class="kv-field">
-                                    <label for="special-openTime">Opens at</label>
-                                    <input id="special-openTime" class="kv-input" type="time" step="300" data-special="openTime" value={special.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editSpecialField} />
-                                    <span id="special-openTime-hint" class="kv-label">Blank: the usual time</span>
-                                    <span lwc:if={errors.openTime} id="special-openTime-error" class="kv-error">{errors.openTime}</span>
-                                </div>
-                                <div class="kv-field">
-                                    <label for="special-closeTime">Closes at</label>
-                                    <input id="special-closeTime" class="kv-input" type="time" step="300" data-special="closeTime" value={special.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editSpecialField} />
-                                    <span id="special-closeTime-hint" class="kv-label">Blank: the usual time</span>
-                                    <span lwc:if={errors.closeTime} id="special-closeTime-error" class="kv-error">{errors.closeTime}</span>
-                                </div>
+                                <c-kvell-time-field data-special="openTime" label="Opens at" hint="Blank: the usual time" value={special.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={editSpecialField}></c-kvell-time-field>
+                                <c-kvell-time-field data-special="closeTime" label="Closes at" hint="Blank: the usual time" value={special.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={editSpecialField}></c-kvell-time-field>
                             </div>
                         </fieldset>
                         <div class="repeat wide">
                             <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={special.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
-                            <div lwc:if={special.repeats} class="kv-field">
-                                <label for="special-repeatUntil">Until (required)</label>
-                                <input id="special-repeatUntil" class="kv-input" type="date" data-special="repeatUntil" aria-required="true" value={special.repeatUntil} aria-invalid={invalid.repeatUntil} aria-describedby={described.repeatUntil} oninput={editSpecialField} />
-                                <span id="special-repeatUntil-hint" class="kv-label">The last day it repeats, such as the last day of school.</span>
-                                <span lwc:if={errors.repeatUntil} id="special-repeatUntil-error" class="kv-error">{errors.repeatUntil}</span>
-                            </div>
+                            <c-kvell-date-field lwc:if={special.repeats} data-special="repeatUntil" label="Until (required)" required hint="The last day it repeats, such as the last day of school." value={special.repeatUntil} today={today} error={errors.repeatUntil} data-invalid={invalid.repeatUntil} onchange={editSpecialField}></c-kvell-date-field>
                         </div>
                         <fieldset class="kv-fieldset wide">
                             <legend>{roomsLegend}</legend>
