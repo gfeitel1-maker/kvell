@@ -1,4 +1,5 @@
 // Drives a throwaway headless Chrome through every Kvell preview screen and saves full-size screenshots.
+/* global process, setTimeout, fetch, Buffer, console, WebSocket */
 // Usage: node shoot.mjs <outDir> [width] [height]
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
@@ -15,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ws, id = 0; const waiting = new Map();
 async function connect() {
   for (let i = 0; i < 50; i++) {
-    try { const list = await (await fetch('http://127.0.0.1:9333/json')).json(); const page = list.find((t) => t.type === 'page'); if (page) return page.webSocketDebuggerUrl; } catch {}
+    try { const list = await (await fetch('http://127.0.0.1:9333/json')).json(); const page = list.find((t) => t.type === 'page'); if (page) return page.webSocketDebuggerUrl; } catch { /* not up yet */ }
     await sleep(200);
   }
   throw new Error('Chrome did not start');
