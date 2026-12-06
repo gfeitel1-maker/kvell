@@ -440,7 +440,7 @@ describe('Kvell app shell, home', () => {
         expect(leave.teacherId).toBe('t-ben');
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
         expect([leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'), record.querySelector('[data-field="teacherId"]').dataset.chosen]).toEqual(['true', 't-ben']);
-        expect(leave.shadowRoot.querySelector('select[data-filter="teacher"]').value).toBe('t-ben');
+        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]').dataset.chosen).toBe('t-ben');
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen and it opens on the requests
@@ -629,10 +629,10 @@ describe('Kvell app shell, home', () => {
             const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
             return [rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form h2').textContent, el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')];
         };
-        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Change room: Pre-K', true]);
+        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Pre-K', true]);
         go(el, 'home');
         await flush();
-        expect(await fix('Mixed')).toEqual([null, 'bad', 'Change age group: Mixed', true]);
+        expect(await fix('Mixed')).toEqual([null, 'bad', 'Mixed', true]);
         go(el, 'home');
         await flush();
         go(el, 'rooms');
@@ -719,7 +719,7 @@ describe('Kvell app shell, home', () => {
         const rule = (selector) => rules.find(([s]) => s === selector)[1];
         expect([rule('.kv-mark-closed'), rule('.kv-mark-away')].map((b) => b.trim())).toEqual(['background: var(--kv-grey);', 'background: var(--kv-line-faint);']);
         const disabled = rule(".kv-button[disabled],\n.kv-button[aria-disabled='true']");
-        expect([/opacity: 0\.5;/.test(disabled), /background|border-color|color:/.test(disabled)]).toEqual([true, false]);
+        expect([/opacity/.test(disabled), /background: var\(--kv-white\);/.test(disabled), /border-color: var\(--kv-line\);/.test(disabled), /color: var\(--kv-muted\);/.test(disabled)]).toEqual([false, true, true, true]);
         // The ring stands off an item (offset 2px) and floats inside a row (offset -5px), never on the edge a chosen outline uses.
         expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible')).toMatch(/outline: 2px solid var\(--kv-blue\);\s*outline-offset: 2px;/);
         expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;/);
