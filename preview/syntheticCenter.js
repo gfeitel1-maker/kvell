@@ -16,9 +16,9 @@ const AGE_GROUPS = [
     { id: 'ag-pre', name: 'Pre-K', childrenPerTeacher: 12, napChildrenPerTeacher: 24, rooms: 7, children: 24, nap: ['13:00', '14:30'] }
 ];
 
-const FIRST = ['Avery', 'Blair', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan',
+export const FIRST = ['Avery', 'Blair', 'Casey', 'Dana', 'Eden', 'Finley', 'Gray', 'Harper', 'Indy', 'Jules', 'Kai', 'Lane', 'Morgan',
     'Noa', 'Oakley', 'Parker', 'Quinn', 'Reese', 'Sage', 'Tatum', 'Uri', 'Vale', 'Wren', 'Xan', 'Yael', 'Zion'];
-const LAST = ['Brookfield', 'Cedarline', 'Dovetail', 'Elmstead', 'Fernwood', 'Glenmoor', 'Hollowell', 'Ivybank', 'Juniper',
+export const LAST = ['Brookfield', 'Cedarline', 'Dovetail', 'Elmstead', 'Fernwood', 'Glenmoor', 'Hollowell', 'Ivybank', 'Juniper',
     'Kestrel', 'Larkspur', 'Meadowell', 'Northbrook', 'Oakhurst', 'Pinecrest', 'Quillfeather', 'Riverstone', 'Stillwater'];
 
 const WEEKDAYS = [1, 2, 3, 4, 5];

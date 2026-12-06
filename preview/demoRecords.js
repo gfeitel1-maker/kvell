@@ -51,7 +51,7 @@ function time(value) {
  * Returns the import files in order, parents first: [{ sobject, name, records }], each at most
  * RECORDS_PER_FILE records. Lookups are written "@ref" and resolved by the import.
  */
-export function demoTreeFiles(data, { date = DEMO_DATE, centerName = 'Demo Center (synthetic)', timeZone = 'America/New_York' } = {}) {
+export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center.name ?? 'Demo Center (synthetic)', timeZone = data.center.timeZone ?? 'America/New_York' } = {}) {
     const on = (d) => (d === DEMO_DATE ? date : d);
     const rec = (type, id, fields) => ({ attributes: { type, referenceId: refOf(id) }, ...fields });
     const at = (id) => `@${refOf(id)}`;
@@ -79,14 +79,24 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = 'Demo Cente
         }))],
         ['Kvell_Room_Age_Group__c', data.rooms.flatMap((r) => r.ageGroupIds.map((g) =>
             rec('Kvell_Room_Age_Group__c', `rag-${r.id}-${g}`, { Room__c: at(r.id), Age_Group__c: at(g) })))],
-        ['Kvell_Teacher__c', data.teachers.map((t) => rec('Kvell_Teacher__c', t.id, { Name: t.name, Role__c: ROLES[t.role], Active__c: t.active }))],
+        // An email, a qualified-as-lead flag or an effective date travels only when the center has one,
+        // so a center with missing emails or a teacher leaving loads as it is (DATA-20).
+        ['Kvell_Teacher__c', data.teachers.map((t) => rec('Kvell_Teacher__c', t.id, {
+            Name: t.name,
+            Role__c: ROLES[t.role],
+            Active__c: t.active,
+            ...(t.qualifiedLead ? { Qualified_As_Lead__c: true } : {}),
+            ...(t.email ? { Email__c: t.email } : {})
+        }))],
         ['Kvell_Usual_Block__c', data.usualBlocks.map((b) => rec('Kvell_Usual_Block__c', b.id, {
             Teacher__c: at(b.teacherId),
             Kind__c: KINDS[b.kind],
             ...(b.roomId ? { Room__c: at(b.roomId) } : {}),
             Weekday__c: WEEKDAYS[b.weekday],
             Start_Time__c: time(b.start),
-            End_Time__c: time(b.end)
+            End_Time__c: time(b.end),
+            ...(b.effectiveFrom ? { Effective_From__c: on(b.effectiveFrom) } : {}),
+            ...(b.effectiveUntil ? { Effective_Until__c: on(b.effectiveUntil) } : {})
         }))],
         ['Kvell_Daily_Count__c', data.dailyCounts.map((d, i) => rec('Kvell_Daily_Count__c', `dc-${i + 1}`, {
             Room__c: at(d.roomId), Date__c: on(d.date), Count__c: d.count, Source__c: d.source

@@ -1,22 +1,24 @@
-// Local preview: Kvell's screens with the synthetic center (preview/syntheticCenter.js), no
-// Salesforce. It plays the part kvellSalesforceApp plays there: holds the records and answers
-// kvellApp's events, keeps the history (R16) and takes changes back with Undo (R15). Changes live
-// only until the page is reloaded.
+// Local preview: Kvell's screens with an example center (preview/centers, D95), no Salesforce.
+// ?center=small (or split, large, messy, empty) picks one; the demo center is the default; empty
+// opens on the first setup (SETUP-60), and the example files in preview/examples load it. It plays
+// the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events, keeps
+// the history (R16) and takes changes back with Undo (R15). Changes live only until the page is
+// reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
-// preview/examples holds a school calendar to drop in.
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { describeChange, noticeOf } from 'c/kvellRecords';
-import { demoCenter, DEMO_DATE } from './syntheticCenter';
+import { DEMO_DATE } from './syntheticCenter';
+import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { saveChange, historyEntry, undoChange } from './applyChange';
 
 const ME = 'preview-you';
-// ?center=empty: a center whose details are saved but that has no age groups, rooms or teachers yet,
-// so Kvell opens on the first setup (SETUP-60); the example files in preview/examples load it.
-const empty = new URLSearchParams(window.location.search).get('center') === 'empty';
-let data = empty ? emptyCenter() : demoCenter();
+const key = centerKey(new URLSearchParams(window.location.search).get('center'));
+showPicker(key);
+const started = performance.now();
+let data = exampleCenter(key);
 let next = 1;
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
 const history = earlierToday(data); // newest first
@@ -69,10 +71,32 @@ app.addEventListener('save', (e) => {
     }
 });
 document.getElementById('app').appendChild(app);
+// How long the chosen center took to build and show, for checking the large one (D95).
+requestAnimationFrame(() => {
+    window.kvellPreviewLoadMs = Math.round(performance.now() - started);
+});
 
-function emptyCenter() {
-    const { center, words } = demoCenter();
-    return { center: { ...center, specialDays: [] }, words, ageGroups: [], rooms: [], dailyCounts: [], teachers: [], usualBlocks: [], absences: [], covers: [], requests: [], messages: [] };
+/** The banner's line about the center, and a picker that reloads the preview with another one. */
+function showPicker(chosen) {
+    const header = document.querySelector('header');
+    header.querySelector('p').textContent = `${EXAMPLE_CENTERS[chosen].about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
+    const style = document.createElement('style');
+    style.textContent = `.picker { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+.picker select { font: inherit; padding: 4px 8px; border: 1px solid #dcd9d2; border-radius: 8px; background: #ffffff; color: #2b2a27; }
+.picker select:focus-visible { outline: 2px solid #2f5d8a; outline-offset: 2px; }`;
+    document.head.appendChild(style);
+    const label = document.createElement('label');
+    label.className = 'picker';
+    label.append('Example center');
+    const select = document.createElement('select');
+    for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen));
+    select.addEventListener('change', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('center', select.value);
+        window.location.assign(url);
+    });
+    label.append(select);
+    header.append(label);
 }
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the

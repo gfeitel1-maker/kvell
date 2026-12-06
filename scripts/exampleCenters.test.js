@@ -1,0 +1,297 @@
+/**
+ * The example centers (D95): each is invented, each has the unevenness it was made for, each loads
+ * by the same path a real org does, and the coverage rules run over every day of its week with the
+ * results a center admin would expect. Also the scale test: the large center over a month.
+ */
+const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('../preview/centers/index');
+const { FIRST_NAMES, SURNAMES, personName } = require('../preview/centers/people');
+const { FIRST, LAST, DEMO_DATE, demoCenter } = require('../preview/syntheticCenter');
+const { demoTreeFiles, refOf } = require('../preview/demoRecords');
+const { toCenterData } = require('../force-app/main/default/lwc/kvellRecords/kvellRecords');
+const { planDay, coverOptions, addDays } = require('../force-app/main/default/lwc/coverageRules/coverageRules');
+
+const KEYS = Object.keys(EXAMPLE_CENTERS);
+const WEEK = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(DEMO_DATE, n)); // Monday to Sunday
+const [MON, TUE, WED, THU, FRI] = WEEK;
+
+const roomByName = (data, name) => data.rooms.find((r) => r.name === name).id;
+/** Each room under that day, by name, as "start-end xshort" stretches. */
+function underOn(data, date) {
+    const out = {};
+    for (const r of planDay(data, date).rooms) {
+        if (r.under.length) out[data.rooms.find((x) => x.id === r.roomId).name] = r.under.map((u) => `${u.start}-${u.end} x${u.short}`);
+    }
+    return out;
+}
+const kindsOn = (data, date) => [...new Set(planDay(data, date).problems.map((p) => p.kind))].sort();
+const blocksOf = (data, teacherId) => data.usualBlocks.filter((b) => b.teacherId === teacherId);
+
+describe('the example centers', () => {
+    test('there are six, demo is the default, and an unknown key falls back to it', () => {
+        expect(KEYS).toEqual(['demo', 'small', 'split', 'large', 'messy', 'empty']);
+        expect(DEFAULT_CENTER).toBe('demo');
+        expect(centerKey('large')).toBe('large');
+        expect(centerKey('nope')).toBe('demo');
+        expect(centerKey(undefined)).toBe('demo');
+        expect(centerKey('toString')).toBe('demo');
+        expect(exampleCenter('demo')).toEqual(demoCenter());
+        expect(exampleCenter()).toEqual(demoCenter());
+        for (const key of KEYS) expect(EXAMPLE_CENTERS[key].label && EXAMPLE_CENTERS[key].about).toBeTruthy();
+    });
+
+    test.each(KEYS)('DATA-20 %s is invented: made-up names, unreachable addresses, marked synthetic', (key) => {
+        const data = exampleCenter(key);
+        const firsts = new Set([...FIRST_NAMES, ...FIRST]);
+        const lasts = new Set([...SURNAMES, ...LAST]);
+        for (const t of data.teachers) {
+            const [first, last, ...rest] = t.name.split(' ');
+            expect([t.name, firsts.has(first), lasts.has(last), rest]).toEqual([t.name, true, true, []]);
+            if (t.email) expect(t.email).toMatch(/@example\.invalid$/);
+        }
+        expect(new Set(data.teachers.map((t) => t.name)).size).toBe(data.teachers.length);
+        if (key !== 'empty') expect(data.center.name).toMatch(/\(synthetic\)$/);
+        // The invented surnames aren't the demo center's, so the centers don't share people by accident.
+        expect(SURNAMES.filter((s) => LAST.includes(s))).toEqual([]);
+        expect(personName(0)).toBe('Ari Acornvale');
+    });
+
+    test('the same input gives the same center', () => {
+        for (const key of KEYS) expect(exampleCenter(key)).toEqual(exampleCenter(key));
+    });
+});
+
+describe('each center has the unevenness it was made for (D95)', () => {
+    test('small: 6 rooms, 14 teachers, part-timers on mornings three days a week, a float covering lunches', () => {
+        const data = exampleCenter('small');
+        expect([data.rooms.length, data.teachers.length]).toEqual([6, 14]);
+        const threeMornings = data.teachers.filter((t) => {
+            const blocks = blocksOf(data, t.id);
+            return blocks.length === 3 && blocks.every((b) => b.kind === 'room' && b.end <= '12:30');
+        });
+        expect(threeMornings.length).toBeGreaterThanOrEqual(2);
+        const floats = data.teachers.filter((t) => t.role === 'float');
+        expect(floats).toHaveLength(1);
+        const lunchRooms = blocksOf(data, floats[0].id).filter((b) => b.kind === 'room' && b.start >= '11:00' && b.end <= '13:30');
+        expect(new Set(lunchRooms.map((b) => b.roomId)).size).toBeGreaterThanOrEqual(2);
+    });
+
+    test('split: split shifts with a gap, a teacher in two rooms in a day, a mixed-age room, a 6:30 opening and a 6:30 PM close', () => {
+        const data = exampleCenter('split');
+        const monday = (t) => blocksOf(data, t.id).filter((b) => b.weekday === 1 && b.kind === 'room').sort((a, b) => (a.start < b.start ? -1 : 1));
+        const split = data.teachers.filter((t) => {
+            const b = monday(t);
+            return b.length === 2 && b[0].end === '11:00' && b[1].start === '14:00';
+        });
+        expect(split.length).toBeGreaterThanOrEqual(2);
+        expect(split.some((t) => new Set(monday(t).map((b) => b.roomId)).size === 2)).toBe(true);
+        expect(data.rooms.find((r) => r.name === 'Twos and Threes').ageGroupIds).toEqual(['ag-two', 'ag-thr']);
+        expect(data.usualBlocks.some((b) => b.roomId === roomByName(data, 'Early Room') && b.start === '06:30')).toBe(true);
+        expect(data.usualBlocks.some((b) => b.roomId === roomByName(data, 'Late Room') && b.end === '18:30')).toBe(true);
+    });
+
+    test('large: 60 rooms in two buildings, 140 teachers, 10 substitutes with no usual week, short Fridays, a room shut Wednesday afternoons', () => {
+        const data = exampleCenter('large');
+        expect(data.rooms).toHaveLength(60);
+        expect(data.rooms.filter((r) => r.name.startsWith('North ')).length).toBe(30);
+        expect(data.rooms.filter((r) => r.name.startsWith('South ')).length).toBe(30);
+        expect(data.teachers).toHaveLength(140);
+        const noWeek = data.teachers.filter((t) => blocksOf(data, t.id).length === 0);
+        expect(noWeek).toHaveLength(10);
+        expect(noWeek.every((t) => t.role === 'float')).toBe(true);
+        expect(planDay(data, FRI).hours).toEqual({ open: '07:30', close: '15:30' });
+        expect(planDay(data, addDays(FRI, 28)).hours).toEqual({ open: '07:30', close: '15:30' });
+        const shut = roomByName(data, 'South Pre-K 7');
+        const wednesday = planDay(data, WED).rooms.find((r) => r.roomId === shut);
+        expect(wednesday.hours).toEqual({ open: '07:30', close: '12:30' });
+        expect(planDay(data, TUE).rooms.find((r) => r.roomId === shut).hours).toEqual({ open: '07:30', close: '17:30' });
+    });
+
+    test('messy: missing emails, a teacher with no week, an inactive room still used, an age group with no rooms, overlaps, one leaving, one starting', () => {
+        const data = exampleCenter('messy');
+        expect(data.teachers.filter((t) => !t.email).length).toBeGreaterThanOrEqual(3);
+        expect(data.teachers.some((t) => t.active && blocksOf(data, t.id).length === 0)).toBe(true);
+        const annex = data.rooms.find((r) => !r.active);
+        expect(data.usualBlocks.some((b) => b.roomId === annex.id)).toBe(true);
+        const used = new Set(data.rooms.flatMap((r) => r.ageGroupIds));
+        expect(data.ageGroups.filter((g) => !used.has(g.id)).map((g) => g.name)).toEqual(['School-age']);
+        expect(data.usualBlocks.some((b) => b.effectiveUntil && b.effectiveUntil > addDays(DEMO_DATE, 25) && b.effectiveUntil < addDays(DEMO_DATE, 60))).toBe(true);
+        expect(data.usualBlocks.some((b) => b.effectiveFrom === addDays(DEMO_DATE, 7))).toBe(true);
+    });
+
+    test('DATA-21 the empty center is exactly what an org with no Kvell records gives', () => {
+        expect(exampleCenter('empty')).toEqual(toCenterData({}));
+    });
+
+    test('a center built around another day keeps its shape there', () => {
+        const day = '2027-01-06'; // a Wednesday
+        const messy = exampleCenter('messy', day);
+        expect(messy.usualBlocks.some((b) => b.effectiveFrom === '2027-01-11')).toBe(true);
+        const large = exampleCenter('large', day);
+        expect(planDay(large, '2027-01-08').hours.close).toBe('15:30');
+        expect(exampleCenter('small', day).absences[0].date).toBe(day);
+    });
+});
+
+/** Example records as the Apex loader would return them once Salesforce saved them: the reference is the Id. */
+function asLoaded(files) {
+    const lists = { Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
+        Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Daily_Count__c: 'dailyCounts', Kvell_Absence__c: 'absences',
+        Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms' };
+    const raw = {};
+    for (const f of files) {
+        for (const { attributes, ...fields } of f.records) {
+            const record = { Id: attributes.referenceId };
+            for (const [k, v] of Object.entries(fields)) {
+                if (v !== null) record[k] = typeof v === 'string' && v.startsWith('@') ? v.slice(1) : v;
+            }
+            (raw[lists[f.sobject]] ??= []).push(record);
+        }
+    }
+    return raw;
+}
+
+/** A center with its ids written the way the import writes references. */
+function withRefIds(data) {
+    const ids = (list, keys) => list.map((x) => {
+        const out = { ...x };
+        for (const k of keys) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
+        return out;
+    });
+    return {
+        ...data,
+        center: { ...data.center, specialDays: ids(data.center.specialDays, ['id', 'roomIds']) },
+        ageGroups: ids(data.ageGroups, ['id']),
+        rooms: ids(data.rooms, ['id', 'ageGroupIds']),
+        teachers: ids(data.teachers, ['id']),
+        usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
+        dailyCounts: ids(data.dailyCounts, ['roomId']),
+        absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
+        covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
+    };
+}
+
+describe('DATA-21 every example center loads by the same path as a real org', () => {
+    test.each(KEYS.filter((k) => k !== 'empty'))('%s, written as records and read back, plans its week as it does itself', (key) => {
+        const data = exampleCenter(key);
+        const loaded = toCenterData(asLoaded(demoTreeFiles(data)));
+        const expected = withRefIds(data);
+        for (const date of WEEK) expect(planDay(loaded, date)).toEqual(planDay(expected, date));
+        expect(loaded.center.name).toBe(data.center.name);
+        // Emails, qualified-as-lead marks and effective dates arrive as they were (missing stays missing).
+        const byRef = new Map(loaded.teachers.map((t) => [t.id, t]));
+        for (const t of data.teachers) {
+            const back = byRef.get(refOf(t.id));
+            expect([t.name, back.email ?? null, back.qualifiedLead]).toEqual([t.name, t.email ?? null, Boolean(t.qualifiedLead)]);
+        }
+        const dated = (list) => list.filter((b) => b.effectiveFrom || b.effectiveUntil).map((b) => [refOf(b.id), b.effectiveFrom ?? null, b.effectiveUntil ?? null]);
+        expect(dated(loaded.usualBlocks)).toEqual(dated(data.usualBlocks));
+    });
+
+    test('the messy center\'s leaving and starting dates reach the records', () => {
+        const blocks = demoTreeFiles(exampleCenter('messy')).filter((f) => f.sobject === 'Kvell_Usual_Block__c').flatMap((f) => f.records);
+        expect(blocks.some((b) => b.Effective_From__c === '2026-12-14')).toBe(true);
+        expect(blocks.some((b) => b.Effective_Until__c === '2027-01-15')).toBe(true);
+    });
+});
+
+describe('DATA-22 the coverage rules run over every day of the week for every example center', () => {
+    test.each(KEYS)('%s plans Monday to Sunday without failing, closed at the weekend', (key) => {
+        const data = exampleCenter(key);
+        for (const date of WEEK) {
+            const plan = planDay(data, date);
+            expect(plan.rooms).toHaveLength(data.rooms.filter((r) => r.active).length);
+            expect(plan.closed).toBe(date >= addDays(DEMO_DATE, 5));
+        }
+        for (const date of WEEK.slice(5)) expect(underOn(data, date)).toEqual({});
+    });
+
+    test('small: the Toddlers 2 assistant\'s morning out on the demo day, and Preschool 1 short on Tuesday and Thursday mornings', () => {
+        const data = exampleCenter('small');
+        expect(underOn(data, MON)).toEqual({ 'Toddlers 2': ['07:30-12:00 x1'] });
+        expect(underOn(data, TUE)).toEqual({ 'Preschool 1': ['07:30-12:30 x1'] });
+        expect(underOn(data, WED)).toEqual({});
+        expect(underOn(data, THU)).toEqual({ 'Preschool 1': ['07:30-12:30 x1'] });
+        expect(underOn(data, FRI)).toEqual({});
+        for (const date of WEEK) expect(kindsOn(data, date)).toEqual([]);
+    });
+
+    test('split: the early and late rooms are outside opening hours, never under; the demo day leaves Pre-K short', () => {
+        const data = exampleCenter('split');
+        for (const date of [TUE, WED, THU, FRI]) {
+            expect(underOn(data, date)).toEqual({});
+            const outside = planDay(data, date).problems.filter((p) => p.kind === 'outsideOpeningHours');
+            expect(kindsOn(data, date)).toEqual(['outsideOpeningHours']);
+            const blocks = outside.map((p) => data.usualBlocks.find((b) => b.id === p.recordId));
+            expect(blocks.map((b) => `${b.start}-${b.end}`).sort()).toEqual(['06:30-15:00', '10:00-18:30']);
+        }
+        // The Pre-K closer is out; the float covers 12:30 to 5:00, so the room is short either side.
+        expect(underOn(data, MON)).toEqual({ 'Pre-K': ['10:30-12:30 x1', '17:00-18:00 x1'] });
+        // A teacher in two rooms on one day is not double-booked.
+        expect(kindsOn(data, MON)).not.toContain('doubleBooked');
+    });
+
+    test('large: an ordinary week has nothing under; the demo day is short only where nobody was called in', () => {
+        const data = exampleCenter('large');
+        for (const date of [TUE, WED, THU, FRI]) {
+            expect(underOn(data, date)).toEqual({});
+            expect(kindsOn(data, date)).toEqual([]);
+        }
+        // Four out: two covered by substitutes, two not (one all day, one for the afternoon).
+        expect(Object.keys(underOn(data, MON)).sort()).toEqual(['South Threes 5', 'South Toddlers 5']);
+        expect(kindsOn(data, MON)).toEqual(['coverNotNeeded']);
+    });
+
+    test('messy: Preschool A short until the new teacher starts, Preschool B short once its assistant leaves, and the record problems on Mondays', () => {
+        const data = exampleCenter('messy');
+        for (const date of [MON, TUE, WED, THU, FRI]) {
+            expect(underOn(data, date)).toEqual({ 'Preschool A': ['07:30-13:30 x1', '14:30-17:30 x1'] });
+        }
+        expect(kindsOn(data, MON)).toEqual(['doubleBooked', 'inactiveRoom']);
+        expect(kindsOn(data, TUE)).toEqual([]);
+        const nextMonday = addDays(MON, 7);
+        expect(underOn(data, nextMonday)).toEqual({});
+        expect(underOn(data, '2027-01-15')).toEqual({});
+        expect(Object.keys(underOn(data, '2027-01-18'))).toEqual(['Preschool B']);
+        // Nothing is planned in the inactive room, and the double-booked float counts in neither room.
+        expect(planDay(data, MON).rooms.map((r) => r.roomId)).not.toContain(data.rooms.find((r) => !r.active).id);
+    });
+
+    test('empty: no rooms, nothing under, no problems', () => {
+        const data = exampleCenter('empty');
+        for (const date of WEEK) {
+            expect(planDay(data, date).rooms).toEqual([]);
+            expect(planDay(data, date).problems).toEqual([]);
+        }
+    });
+});
+
+describe('the large center at scale', () => {
+    test('building it, loading it back and planning a whole month stay fast', () => {
+        const timings = {};
+        let start = performance.now();
+        const data = exampleCenter('large');
+        timings.build = performance.now() - start;
+
+        start = performance.now();
+        const loaded = toCenterData(asLoaded(demoTreeFiles(data)));
+        timings.recordsAndBack = performance.now() - start;
+
+        start = performance.now();
+        let openRooms = 0;
+        for (let n = 0; n < 31; n++) {
+            const plan = planDay(loaded, addDays('2026-12-01', n));
+            if (!plan.closed) openRooms += plan.rooms.length;
+        }
+        timings.month = performance.now() - start;
+        expect(openRooms).toBe(60 * 23); // 23 weekdays in December 2026
+
+        start = performance.now();
+        expect(coverOptions(loaded, DEMO_DATE, refOf(roomByName(data, 'South Threes 5')), '07:30', '17:30')).toHaveLength(140);
+        timings.coverOptions = performance.now() - start;
+
+        // Generous so a slow CI machine can't fail it; the report gives the real figures.
+        expect(timings.month).toBeLessThan(15000);
+        expect(timings.coverOptions).toBeLessThan(3000);
+        console.log(`large center timings (ms): ${Object.entries(timings).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')}`);
+    });
+});
