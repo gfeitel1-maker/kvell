@@ -124,7 +124,7 @@
                             <div lwc:if={section.formHere} class="block-form" data-form>
                                 <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
                                 <div class="form-fields">
-                                    <label class="kv-field">
+                                    <label lwc:if={view.schedule.form.showDay} class="kv-field">
                                         <span>Day</span>
                                         <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} aria-invalid={view.schedule.form.weekdayInvalid}
                                             aria-describedby={view.schedule.form.weekdayErrorId} onchange={editBlock}>

@@ -157,6 +157,24 @@ describe('the teachers list', () => {
         expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Assistant · qualified as lead · Toddlers, Pre-K (inactive)');
     });
 
+    test('TEACH-2 a room block on a day the center is closed, or on no real day, places nobody', async () => {
+        const data = center({
+            usualBlocks: [
+                block('1', 't-ana', 'room', 9, '07:00', '18:00', { roomId: 'r-tod' }),
+                block('2', 't-ben', 'room', 6, '07:00', '18:00', { roomId: 'r-tod' }),
+                block('3', 't-dov', 'room', '1', '07:00', '18:00', { roomId: 'r-pre' })
+            ]
+        });
+        const el = render(data);
+        expect(namesIn(el, 'placed')).toEqual(['Dov Test']);
+        expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
+        expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Assistant · qualified as lead · no room');
+        // With no open days set, every day is open (as the schedule shows), so Saturday places Ben.
+        el.data = { ...data, center: { ...data.center, openWeekdays: [] } };
+        await flush();
+        expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
+    });
+
     test('TEACH-3 the list filters by name as the admin types, and says when nobody matches', async () => {
         const el = render(center());
         const search = $(el, '[data-search]');
@@ -341,6 +359,141 @@ describe('a teacher\'s details', () => {
         expect($(unnamed, '.status').textContent).toBe("Your changes to (no name) weren't saved.");
     });
 
+    test('TEACH-4 a change made elsewhere to the open teacher shows in the form when nothing was typed, and Save sends it', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        const withEmail = (email, extra = {}) => ({ ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email, ...extra } : t)) });
+        el.data = withEmail('ana@example.invalid');
+        await flush();
+        expect($(el, '[data-field="email"]').value).toBe('ana@example.invalid');
+        expect($(el, '.status').textContent).toBe('');
+        await type(el, '[data-field="qualifiedLead"]', true);
+        $(el, '[data-action="save"]').click();
+        expect(changes(saved)[0].record).toEqual({ id: 't-ana', name: 'Ana Example', role: 'lead', qualifiedLead: true, email: 'ana@example.invalid', mobile: null, active: true });
+    });
+
+    test('TEACH-4 a change made elsewhere while the admin has typed changes keeps their typing and says so in words, once', async () => {
+        const data = center();
+        const el = render(data);
+        await choose(el, 't-ana');
+        await type(el, '[data-field="mobile"]', '555-0101');
+        const changed = { ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, email: 'ana@example.invalid' } : t)) };
+        el.data = changed;
+        await flush();
+        expect([$(el, '[data-field="email"]').value, $(el, '[data-field="mobile"]').value]).toEqual(['', '555-0101']);
+        expect($(el, '.status').textContent).toBe('Ana Example was changed elsewhere; check before saving.');
+        await choose(el, 't-ben');
+        expect($(el, '.status').textContent).toBe("Your changes to Ana Example weren't saved.");
+        await choose(el, 't-ana');
+        await type(el, '[data-field="mobile"]', '555-0101');
+        el.data = changed; // the same records again: nothing new to say
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        const unnamed = render(center({ teachers: [{ id: 't-n', role: 'lead' }] }));
+        await choose(unnamed, 't-n');
+        await type(unnamed, '[data-field="mobile"]', '555-0102');
+        unnamed.data = center({ teachers: [{ id: 't-n', role: 'lead', email: 'n@example.invalid' }] });
+        await flush();
+        expect($(unnamed, '.status').textContent).toBe('This teacher was changed elsewhere; check before saving.');
+    });
+
+    test('TEACH-4 an open block form that is dropped unsaved is said in words: another day, another block, Copy, Remove or another teacher', async () => {
+        const data = center({ usualBlocks: [
+            block('m1', 't-ana', 'room', 1, '07:00', '18:00', { roomId: 'r-tod' }),
+            block('m2', 't-ana', 'break', 1, '12:00', '12:30'),
+            block('odd', 't-ana', 'break', 'x', '10:00', '10:15'),
+            block('t1', 't-ana', 'room', 2, '07:00', '18:00', { roomId: 'r-tod' })
+        ] });
+        const el = render(data);
+        const saved = listen(el, 'save');
+        const status = () => $(el, '.status').textContent;
+        await choose(el, 't-ana');
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        daySection(el, 3).querySelector('[data-action="add-block"]').click(); // nothing typed: nothing to say
+        await flush();
+        expect(status()).toBe('');
+        await type(el, '[data-field="start"]', '09:00', $(el, '[data-form]'));
+        daySection(el, 4).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect(status()).toBe("The new block wasn't added.");
+        expect(daySection(el, 4).querySelector('[data-form]')).not.toBeNull();
+        daySection(el, 1).querySelectorAll('[data-action="change"]')[0].click();
+        await flush();
+        expect(status()).toBe('');
+        await type(el, '[data-field="end"]', '17:00', $(el, '[data-form]'));
+        daySection(el, 1).querySelectorAll('[data-action="change"]')[1].click();
+        await flush();
+        expect(status()).toBe("Your change to the block on Monday wasn't saved.");
+        await type(el, '[data-field="end"]', '12:45', $(el, '[data-form]'));
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        expect(status()).toBe("Your change to the block on Monday wasn't saved.");
+        expect($(el, '.confirm')).not.toBeNull();
+        $(el, '[data-action="copy-no"]').click();
+        await flush();
+        daySection(el, '').querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-field="end"]', '10:30', $(el, '[data-form]'));
+        daySection(el, 2).querySelector('[data-action="remove"]').click();
+        await flush();
+        expect(status()).toBe("Removing it from today on. Your change to the block that isn't on a weekday wasn't saved.");
+        daySection(el, 1).querySelectorAll('[data-action="change"]')[1].click();
+        await flush();
+        await type(el, '[data-field="end"]', '12:45', $(el, '[data-form]'));
+        daySection(el, 1).querySelectorAll('[data-action="remove"]')[1].click(); // the block being changed: removing it is the answer
+        await flush();
+        expect(status()).toBe('Removing it from today on.');
+        daySection(el, 1).querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-field="kind"]', 'onShift', $(el, '[data-form]'));
+        await type(el, '[data-field="mobile"]', '555-0101');
+        await choose(el, 't-ben');
+        expect(status()).toBe("Your changes to Ana Example weren't saved. Your change to the block on Monday wasn't saved.");
+        expect(changes(saved).map((c) => c.record)).toEqual([{ id: 't1', effectiveUntil: YESTERDAY }, { id: 'm2', effectiveUntil: YESTERDAY }]);
+    });
+
+    test('TEACH-4 Copy refused while a block form had typed changes says both', async () => {
+        const el = render(center({ center: { ...smallCenter().center, openWeekdays: [2, 3] } }));
+        await choose(el, 't-dov'); // Dov has only a Monday block
+        daySection(el, 3).querySelector('[data-action="add-block"]').click();
+        await flush();
+        await type(el, '[data-field="start"]', '09:00', $(el, '[data-form]'));
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        expect($(el, '.status').textContent).toBe("The new block wasn't added. Add a block to Tuesday first.");
+    });
+
+    test('TEACH-4 "Open their week" with typed changes says so and stays; choosing it again leaves without them', async () => {
+        const el = render(center());
+        const moved = listen(el, 'navigate');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="mobile"]', '555-0101');
+        $(el, '[data-action="week"]').click();
+        await flush();
+        expect(moved).not.toHaveBeenCalled();
+        expect($(el, '.status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Open their week again to leave without them.");
+        expect($(el, '[data-field="mobile"]').value).toBe('555-0101');
+        await type(el, '[data-field="mobile"]', '555-0102'); // anything done meanwhile asks again
+        $(el, '[data-action="week"]').click();
+        await flush();
+        expect(moved).not.toHaveBeenCalled();
+        $(el, '[data-action="week"]').click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teacher', teacherId: 't-ana' });
+        const blockOnly = render(center());
+        const left = listen(blockOnly, 'navigate');
+        await choose(blockOnly, 't-ana');
+        daySection(blockOnly, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        await type(blockOnly, '[data-field="start"]', '09:00', $(blockOnly, '[data-form]'));
+        $(blockOnly, '[data-action="week"]').click();
+        await flush();
+        expect(left).not.toHaveBeenCalled();
+        expect($(blockOnly, '[data-form]')).not.toBeNull();
+    });
+
     test('TEACH-5 a teacher is made inactive, never deleted (ACCESS-3)', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
@@ -396,6 +549,58 @@ describe('a teacher\'s details', () => {
             expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('false');
             expect($(el, '[data-field="mobile"]').value).toBe('555-0111');
         }
+    });
+
+    test('TEACH-6 only the teacher the admin sent is chosen when they arrive; another new teacher arriving leaves the draft alone', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', ' Gil New ');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        const hana = { id: 't-hana', name: 'Hana Other', role: 'float', active: true };
+        el.data = { ...data, teachers: [...data.teachers, hana] };
+        await flush();
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('New teacher');
+        expect(rowOf(el, 't-hana').getAttribute('aria-pressed')).toBe('false');
+        expect($(el, '[data-field="name"]').value).toBe('Gil New');
+        el.data = { ...data, teachers: [hana, ...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        await flush();
+        expect(rowOf(el, 't-gil').getAttribute('aria-pressed')).toBe('true');
+        // Typed after sending: the typing stays, now aimed at the teacher who arrived, so Save changes them rather than adding another.
+        const again = render(data);
+        const sent = listen(again, 'save');
+        $(again, '[data-action="add"]').click();
+        await flush();
+        await type(again, '[data-field="name"]', 'Gil New');
+        $(again, '[data-action="save"]').click();
+        await flush();
+        await type(again, '[data-field="mobile"]', '555-0111');
+        again.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        await flush();
+        expect([rowOf(again, 't-gil').getAttribute('aria-pressed'), $(again, '[data-field="mobile"]').value]).toEqual(['true', '555-0111']);
+        $(again, '[data-action="save"]').click();
+        expect(changes(sent)[1].record).toMatchObject({ id: 't-gil', mobile: '555-0111' });
+        expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    test('TEACH-6 email addresses Salesforce would refuse are refused in words; ordinary ones pass', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        const email = () => $(el, '[data-field="email"]');
+        for (const bad of ['ana,lee@example.org', 'ana(x)@example.org', 'ana@example.org.', 'ana..lee@example.org', '.ana@example.org', 'ana.@example.org', 'ana@-example.org', 'ana@example.o', 'ana@example']) {
+            await type(el, '[data-field="email"]', bad);
+            $(el, '[data-action="save"]').click();
+            await flush();
+            expect([bad, email().getAttribute('aria-invalid')]).toEqual([bad, 'true']);
+        }
+        expect(saved).not.toHaveBeenCalled();
+        await type(el, '[data-field="email"]', "o'brien+tag@mail.example-school.org");
+        $(el, '[data-action="save"]').click();
+        expect(changes(saved)[0].record.email).toBe("o'brien+tag@mail.example-school.org");
     });
 
     test('TEACH-6 a name is needed and a malformed email is refused, in words tied to their field', async () => {
@@ -536,7 +741,7 @@ describe('the usual schedule', () => {
         const form = daySection(el, 2).querySelector('[data-form]');
         expect(form.querySelector('h4').textContent).toBe('Add to Tuesday');
         expect(daySection(el, 2).querySelector('[data-action="add-block"]')).toBeNull();
-        expect(form.querySelector('[data-field="weekday"]').value).toBe('2');
+        expect(form.querySelector('[data-field="weekday"]')).toBeNull(); // the day is the one it opened on
         await type(el, '[data-field="roomId"]', 'r-pre', form);
         await type(el, '[data-field="kind"]', 'break', form);
         expect(form.querySelector('[data-field="roomId"]')).toBeNull();
@@ -561,11 +766,10 @@ describe('the usual schedule', () => {
         const form = $(el, '[data-form]');
         expect([...form.querySelector('[data-field="roomId"]').options].map((o) => o.textContent)).toEqual(['Choose a room', 'Annex', 'Barn', 'Infants', 'Toddlers', 'Pre-K']);
         await type(el, '[data-field="roomId"]', 'r-pre', form);
-        await type(el, '[data-field="weekday"]', '4', form);
         await type(el, '[data-field="start"]', '13:00', form);
         await type(el, '[data-field="end"]', '15:00', form);
         form.querySelector('[data-action="save-block"]').click();
-        expect(changes(saved)[0].record).toEqual({ teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 4, start: '13:00', end: '15:00', effectiveFrom: MONDAY });
+        expect(changes(saved)[0].record).toEqual({ teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '13:00', end: '15:00', effectiveFrom: MONDAY });
     });
 
     test('TEACH-8 a block is refused in words: no times, end not after start, off the 5-minute marks, a room block with no room', async () => {
@@ -815,6 +1019,26 @@ describe('the usual schedule', () => {
         ];
         for (const [bad, said] of cases) {
             const data = center({ usualBlocks: [block('ok', 't-ana', 'room', 1, '07:00', '18:00', { roomId: 'r-tod' }), bad, block('t1', 't-ana', 'room', 2, '07:00', '18:00', { roomId: 'r-tod' })] });
+            const el = render(data);
+            const saved = listen(el, 'save');
+            await choose(el, 't-ana');
+            $(el, '[data-action="copy"]').click();
+            await flush();
+            expect([$(el, '.confirm'), $(el, '.status').textContent]).toEqual([null, said]);
+            expect(saved).not.toHaveBeenCalled();
+        }
+    });
+
+    test('TEACH-11 a first day with a block in an inactive room, or a room not on the list, is not copied: it says so and sends nothing', async () => {
+        const cases = [
+            [block('i', 't-ana', 'room', 1, '07:00', '12:00', { roomId: 'r-pre' }), 'Monday has a block in Pre-K, which is inactive: change it first.'],
+            [block('g', 't-ana', 'room', 1, '07:00', '12:00', { roomId: 'r-gone' }), "Monday has a block in a room that isn't on the list: change it first."]
+        ];
+        for (const [bad, said] of cases) {
+            const data = center({
+                rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r)),
+                usualBlocks: [block('ok', 't-ana', 'room', 1, '13:00', '18:00', { roomId: 'r-tod' }), bad, block('t1', 't-ana', 'room', 2, '07:00', '18:00', { roomId: 'r-tod' })]
+            });
             const el = render(data);
             const saved = listen(el, 'save');
             await choose(el, 't-ana');

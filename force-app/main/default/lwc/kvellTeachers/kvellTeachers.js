@@ -7,7 +7,12 @@ const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).c
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
+// with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
+// top-level domain of two or more letters.
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
+const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
 
@@ -32,9 +37,9 @@ export const LIMITS = { name: 80, email: 80, mobile: 40 };
  * { type: 'removeRecord', kind: 'usualBlock', id }; `navigate` { screen: 'teacher', teacherId }.
  */
 export default class KvellTeachers extends LightningElement {
-    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockErrors: {}, copying: false, status: '' };
+    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, status: '' };
     view = buildView(this.state);
-    pendingNew = null; // the ids known when a new teacher was sent, so the new one is chosen when it arrives
+    pendingNew = null; // { known, name }: the ids known and the name sent when a new teacher was sent, so that one is chosen when it arrives
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
 
@@ -45,20 +50,47 @@ export default class KvellTeachers extends LightningElement {
     set data(value) {
         const changes = { data: value };
         const teachers = value?.teachers ?? [];
-        const arrived = this.pendingNew && teachers.find((t) => !this.pendingNew.has(t.id));
+        const arrived = this.newArrival(teachers);
         if (arrived) {
             this.pendingNew = null;
-            Object.assign(changes, { chosenId: arrived.id, draft: draftOf(arrived), baseline: draftOf(arrived), errors: {}, block: null, blockErrors: {} });
+            // Typed changes made since the add was sent stay, now aimed at the teacher who arrived.
+            const draft = sameDraft(this.state.draft, this.state.baseline) ? draftOf(arrived) : { ...this.state.draft, id: arrived.id };
+            Object.assign(changes, { chosenId: arrived.id, draft, baseline: draftOf(arrived), errors: {}, block: null, blockBase: null, blockErrors: {} });
         }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
-        if (!arrived && chosen && !teachers.some((t) => t.id === chosen)) {
-            Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
-        } else if (this.state.block?.id && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
-            Object.assign(changes, { block: null, blockErrors: {}, status: 'That block was changed elsewhere, so nothing was saved. Look again and change it if needed.' });
+        const record = chosen && teachers.find((t) => t.id === chosen);
+        if (!arrived && chosen && !record) {
+            Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockBase: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
+        } else {
+            if (record) Object.assign(changes, this.refreshed(record, value?.words));
+            if (this.state.block?.id && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
+                Object.assign(changes, { block: null, blockBase: null, blockErrors: {}, status: 'That block was changed elsewhere, so nothing was saved. Look again and change it if needed.' });
+            }
         }
         this.update(changes);
         this.chooseWanted();
+    }
+
+    /** The teacher the admin just added, once the records bring them back: new since the add was sent, with the name sent. */
+    newArrival(teachers) {
+        if (!this.pendingNew) return null;
+        const { known, name } = this.pendingNew;
+        return teachers.find((t) => !known.has(t.id) && nameOf(t) === name);
+    }
+
+    /**
+     * The chosen teacher as the records now have them. With no typed changes the form follows the
+     * records; with typed changes the form is kept, and a change made elsewhere is said in words so
+     * saving doesn't quietly undo it.
+     */
+    refreshed(record, words) {
+        const { draft, baseline } = this.state;
+        const stored = draftOf(record);
+        if (sameDraft(stored, baseline)) return {};
+        if (sameDraft(draft, baseline)) return { draft: stored, baseline: stored };
+        const who = nameOf(record) === NO_NAME ? `This ${word('teacher', words)}` : nameOf(record);
+        return { baseline: stored, status: `${who} was changed elsewhere; check before saving.` };
     }
 
     @api
@@ -76,7 +108,7 @@ export default class KvellTeachers extends LightningElement {
         if (!teacher) return;
         this.wantedId = null;
         this.pendingNew = null;
-        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockErrors: {}, copying: false, status: '' });
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status: '' });
     }
 
     @api
@@ -88,7 +120,8 @@ export default class KvellTeachers extends LightningElement {
     }
 
     update(changes) {
-        this.state = { ...this.state, ...changes };
+        // "Open their week" with unsaved changes asks again; anything done meanwhile resets that.
+        this.state = { ...this.state, leaving: false, ...changes };
         this.view = buildView(this.state);
     }
 
@@ -123,23 +156,36 @@ export default class KvellTeachers extends LightningElement {
         const teacher = this.teachers().find((t) => t.id === event.currentTarget.dataset.id);
         const status = this.unsavedNote();
         this.pendingNew = null;
-        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockErrors: {}, copying: false, status });
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
     }
 
     addTeacher() {
         const status = this.unsavedNote();
         const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
         this.pendingNew = null;
-        this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockErrors: {}, copying: false, status });
+        this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
         this.focusNext = '[data-field="name"]';
     }
 
     /** Moving away drops typed changes that weren't saved; say so rather than lose them silently. */
     unsavedNote() {
+        return [this.detailsNote(), this.blockNote()].filter(Boolean).join(' ');
+    }
+
+    detailsNote() {
         const { draft, baseline } = this.state;
         if (!draft || sameDraft(draft, baseline)) return '';
         if (!draft.id) return `The new ${word('teacher', this.words)} wasn't added.`;
         return `Your changes to ${baseline.name.trim() || NO_NAME} weren't saved.`;
+    }
+
+    /** The open block form's typed changes, said in words when the form is closed without saving. */
+    blockNote() {
+        const { block, blockBase } = this.state;
+        if (!block || sameBlockForm(block, blockBase)) return '';
+        if (!block.id) return "The new block wasn't added.";
+        const day = DAY_NAMES[weekdayNumber(blockBase.weekday)];
+        return `Your change to the block ${day ? `on ${day}` : "that isn't on a weekday"} wasn't saved.`;
     }
 
     teachers() {
@@ -177,13 +223,18 @@ export default class KvellTeachers extends LightningElement {
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
         if (draft.id) record.id = draft.id;
-        else this.pendingNew = new Set(this.teachers().map((t) => t.id));
+        else this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name };
         this.send({ type: 'saveRecord', kind: 'teacher', record });
         const sent = { ...draft, name, email, mobile };
         this.update({ errors: {}, draft: sent, baseline: sent, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
     }
 
+    /** Leaving with typed changes says so first and stays; choosing it again leaves without them. */
     openWeek() {
+        if (!this.state.leaving && this.unsavedNote()) {
+            this.update({ leaving: true, status: "Some changes here aren't saved. Save them first, or choose Open their week again to leave without them." });
+            return;
+        }
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teacher', teacherId: this.state.chosenId } }));
     }
 
@@ -191,19 +242,18 @@ export default class KvellTeachers extends LightningElement {
 
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
+        const status = this.blockNote();
+        const block = { id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' };
         this.focusNext = '[data-form] [data-field="kind"]';
-        this.update({ block: { id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' }, blockErrors: {}, copying: false, status: '' });
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
     }
 
     changeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
+        const status = this.blockNote();
+        const block = { id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' };
         this.focusNext = '[data-form] [data-field="kind"]';
-        this.update({
-            block: { id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' },
-            blockErrors: {},
-            copying: false,
-            status: ''
-        });
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
     }
 
     editBlock(event) {
@@ -218,7 +268,7 @@ export default class KvellTeachers extends LightningElement {
     /** Close the block form, back on its day's add button (a block on no real day has none). */
     closeBlock(status) {
         this.focusNext = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`;
-        this.update({ block: null, blockErrors: {}, status });
+        this.update({ block: null, blockBase: null, blockErrors: {}, status });
     }
 
     saveBlock() {
@@ -249,8 +299,9 @@ export default class KvellTeachers extends LightningElement {
 
     removeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
+        const note = b.id === this.state.block?.id ? '' : this.blockNote();
         this.retire(b);
-        this.update({ block: null, blockErrors: {}, status: 'Removing it from today on.' });
+        this.update({ block: null, blockBase: null, blockErrors: {}, status: ['Removing it from today on.', note].filter(Boolean).join(' ') });
     }
 
     /** Take a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
@@ -264,12 +315,13 @@ export default class KvellTeachers extends LightningElement {
 
     askCopy() {
         const refused = this.view.schedule.copy.refused;
+        const note = this.blockNote();
         if (refused) {
-            this.update({ copying: false, block: null, blockErrors: {}, status: refused });
+            this.update({ copying: false, block: null, blockBase: null, blockErrors: {}, status: [note, refused].filter(Boolean).join(' ') });
             return;
         }
         this.focusNext = '[data-action="copy-yes"]';
-        this.update({ copying: true, block: null, blockErrors: {}, status: '' });
+        this.update({ copying: true, block: null, blockBase: null, blockErrors: {}, status: note });
     }
 
     cancelCopy() {
@@ -317,6 +369,10 @@ function draftOf(t) {
     return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', active: t.active !== false };
 }
 
+function sameBlockForm(a, b) {
+    return ['weekday', 'kind', 'roomId', 'start', 'end'].every((k) => a[k] === b[k]);
+}
+
 function sameDraft(a, b) {
     return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim())
         && Boolean(a.qualifiedLead) === Boolean(b.qualifiedLead) && Boolean(a.active) === Boolean(b.active);
@@ -328,6 +384,12 @@ function weekdayNumber(value) {
 
 function isWeekday(n) {
     return Number.isInteger(n) && n >= 1 && n <= 7;
+}
+
+/** The center's open weekdays; with none listed, every day, as on a teacher's week, so a schedule can still be entered. */
+function openDays(data) {
+    const listed = [...new Set((data?.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
+    return listed.length ? listed : [1, 2, 3, 4, 5, 6, 7];
 }
 
 /** Blocks still on the schedule today or later (the rest are history and stay as they were). */
@@ -415,9 +477,12 @@ export function buildView(state) {
     const rooms = data?.rooms ?? [];
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
     const roomOrder = (a, b) => byRoomOrder(roomsById.get(a), roomsById.get(b));
-    // Only an active room on the list places a teacher: the coverage rules skip a block in any other
-    // room, so they are in no room at all. An inactive room is still named, marked inactive.
-    const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter((b) => b.kind === 'room' && roomsById.has(b.roomId)).map((b) => b.roomId))].sort(roomOrder);
+    // Only a block in an active room on the list, on a day the center is open, places a teacher: the
+    // coverage rules never apply any other, so they are in no room at all. An inactive room is still
+    // named, marked inactive.
+    const open = openDays(data);
+    const counts = (b) => b.kind === 'room' && roomsById.has(b.roomId) && open.includes(weekdayNumber(b.weekday));
+    const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter(counts).map((b) => b.roomId))].sort(roomOrder);
     const isActiveRoom = (id) => roomsById.get(id).active !== false;
 
     const wanted = query.trim().toLowerCase();
@@ -498,9 +563,7 @@ function editorView(state, words) {
 
 function scheduleView(state, words, rooms, roomsById) {
     const { data, today, chosenId, block, blockErrors: errors, copying } = state;
-    const listed = [...new Set((data.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
-    // No open day listed: every day, as on a teacher's week, so a schedule can still be entered.
-    const open = listed.length ? listed : [1, 2, 3, 4, 5, 6, 7];
+    const open = openDays(data);
     const mine = currentBlocks(data, chosenId, today);
     const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
     const rowOf = (b) => {
@@ -546,9 +609,14 @@ function scheduleView(state, words, rooms, roomsById) {
     const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
     // Copying a block Salesforce would refuse would leave the other days emptied and half copied.
     const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
+    // A block in a room the coverage rules skip would spread that problem to every other day.
+    const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(b.roomId) || roomsById.get(b.roomId).active === false));
     let refused = '';
     if (!from.length) refused = `Add a block to ${DAY_NAMES[source]} first.`;
     else if (broken) refused = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
+    else if (skipped) refused = roomsById.has(skipped.roomId)
+        ? `${DAY_NAMES[source]} has a block in ${nameOf(roomsById.get(skipped.roomId))}, which is inactive: change it first.`
+        : `${DAY_NAMES[source]} has a block in ${aWord('room', words)} that isn't on the list: change it first.`;
     return {
         title: Word('usualSchedule', words),
         sections,
@@ -580,6 +648,8 @@ function blockForm(block, errors, words, rooms, roomsById) {
     return {
         title: block.id ? 'Change block' : `Add to ${DAY_NAMES[block.day]}`,
         block,
+        // A new block's day is the one whose "Add to" opened it; only a block being changed can move.
+        showDay: Boolean(block.id),
         kinds,
         isRoom: block.kind === 'room',
         roomLabel: Word('room', words),
