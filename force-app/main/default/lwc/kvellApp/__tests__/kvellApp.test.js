@@ -165,6 +165,42 @@ describe('Kvell app shell', () => {
         expect(el.saved).toBeNull();
     });
 
+    test('ACT-16 every cover waited for is answered, each by its own token; one for a day no longer shown names its day', async () => {
+        const el = await renderDay();
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const status = () => el.shadowRoot.querySelector('.day-status');
+        const choose = async (teacherId) => {
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+            await flush();
+            el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+            await flush();
+            return sent.at(-1).token;
+        };
+        // Two covers chosen before either is answered: the first refused, the second saved. Both are said.
+        const first = await choose('t-dov');
+        const second = await choose('t-cara');
+        el.saved = { token: first, ok: false, error: 'This teacher is already covering then.' };
+        el.saved = { token: second, ok: true, error: null };
+        await flush();
+        expect(status().textContent).toBe("Cover for Dov Test in Pre-K wasn't saved: This teacher is already covering then. Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.");
+        // An answer arriving after the admin moved to another day names the cover's own day.
+        const late = await choose('t-ana');
+        nav(el, 'next').click();
+        await flush();
+        expect(status().textContent).toBe('');
+        el.saved = { token: late, ok: false, error: 'Refused.' };
+        await flush();
+        expect(status().textContent).toBe("Cover for Ana Example in Pre-K on Monday, December 7 wasn't saved: Refused.");
+        // An answer arriving while another screen is shown isn't said, and isn't waiting on the grid either.
+        const away = await choose('t-ben');
+        go(el, 'calendar');
+        el.saved = { token: away, ok: true, error: null };
+        go(el, 'day');
+        await flush();
+        expect(status().textContent).toBe('');
+    });
+
     test('ACT-5 SHOW-15 closing the panel, or moving to another day, puts it away', async () => {
         const el = await renderDay();
         const saved = jest.fn();
@@ -258,10 +294,36 @@ describe('Kvell app shell, home', () => {
         go(el, 'day');
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        // On the grid, a day the admin is looking at isn't moved by a new today.
+        // The new today may arrive after the grid already shows (the holder answers Grid's own
+        // choice): a grid still on the old today moves with it.
         el.today = '2026-12-09';
         await flush();
-        expect(view(el).plan.date).toBe(TUESDAY);
+        expect(view(el).plan.date).toBe('2026-12-09');
+        // A day the admin moved to stays, even when it is today.
+        nav(el, 'previous').click();
+        nav(el, 'next').click();
+        await flush();
+        el.today = '2026-12-10';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-09');
+        // Today on the grid follows today again; so does a day opened from another screen once the home is chosen.
+        nav(el, 'today').click();
+        await flush();
+        el.today = '2026-12-11';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-11');
+        go(el, 'home');
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-11' } }));
+        await flush();
+        el.today = '2026-12-12';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-11');
+        go(el, 'home');
+        go(el, 'day');
+        el.today = '2026-12-13';
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-13');
     });
 
     test('SHOW-17 choosing a stretch on the home opens its day with Assign cover; choosing a room opens its day at that room', async () => {

@@ -195,6 +195,19 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-09' });
     });
 
+    test('ACT-17 SHOW-16 left open on the home overnight, Grid the next morning opens the new today', async () => {
+        const el = render();
+        await flush();
+        expect(app(el).today).toBe('2026-12-07');
+        // 7 AM Tuesday in New York: the admin chooses Grid from the list of screens.
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 8, 12, 0));
+        app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
+        await flush();
+        expect(app(el).today).toBe('2026-12-08');
+        expect(app(el).shadowRoot.querySelector('.date').textContent).toBe('Tuesday, December 8, 2026');
+        expect(app(el).shadowRoot.querySelector('c-kvell-daily-view').plan.date).toBe('2026-12-08');
+    });
+
     test("ACT-17 with a time zone that isn't real, today still moves on (by UTC) and the warning isn't said twice", async () => {
         loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
         const el = render();
