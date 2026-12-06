@@ -53,8 +53,8 @@ describe('one teacher\'s week', () => {
         expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
         expect(today.getAttribute('aria-label')).toBeNull();
-        expect(today.textContent).toBe('Wed, Dec 9Today, Wednesday, December 9: open this day on the grid');
-        expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day on the grid');
+        expect(today.textContent).toBe('Wed, Dec 9Today, Wednesday, December 9: open this day in Coverage');
+        expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day in Coverage');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 

@@ -622,7 +622,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             // A link to that day on the grid, as on a room's week (U13).
             headClass: 'day-head kv-link kv-focus',
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
-            headHint: `, ${fullDate}: open this day on the grid`,
+            headHint: `, ${fullDate}: open this day in Coverage`,
             listLabel: fullDate,
             // What a drop there meets (TEACH-41).
             state: day.state,
