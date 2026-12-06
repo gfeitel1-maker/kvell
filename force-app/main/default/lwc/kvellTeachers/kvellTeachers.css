@@ -209,7 +209,7 @@
 }
 
 .small {
-    padding: 4px 10px;
+    padding: var(--kv-space-1) var(--kv-space-2);
     font-size: var(--kv-text-sm);
 }
 
@@ -233,15 +233,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: var(--kv-space-3);
-}
-
-.kv-button[disabled] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
-    cursor: default;
-    transform: none;
-    box-shadow: none;
 }
 
 .sr {

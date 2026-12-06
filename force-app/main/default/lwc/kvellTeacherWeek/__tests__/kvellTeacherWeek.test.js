@@ -42,7 +42,10 @@ describe('one teacher\'s week', () => {
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         expect([today.getAttribute('aria-current'), today.className, today.querySelector('.today-tag').textContent]).toEqual(['date', 'day-head kv-focus day-head_today', 'Today']);
-        expect(today.getAttribute('aria-label')).toBe('Wednesday, December 9, today: open this day on the grid');
+        // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
+        expect(today.getAttribute('aria-label')).toBeNull();
+        expect(today.textContent).toBe('WedDec 9Today, Wednesday, December 9: open this day on the grid');
+        expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day on the grid');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 
@@ -146,6 +149,14 @@ describe('one teacher\'s week', () => {
         expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record a time off');
     });
 
+    test('TEACH-14 the week is named by the teacher, or by the center\'s word for a teacher', () => {
+        const words = { teacher: 'educator' };
+        const data = smallCenter({ words, teachers: [{ id: 't-x', name: ' Xan ', role: 'lead' }, { id: 't-n', name: '  ', role: 'lead' }] });
+        expect(render(data, 't-x').shadowRoot.querySelector('.week').getAttribute('aria-label')).toBe("Xan's week");
+        expect(render(data, 't-n').shadowRoot.querySelector('.week').getAttribute('aria-label')).toBe("One educator's week");
+        expect(render(data, 't-gone').shadowRoot.querySelector('.week').getAttribute('aria-label')).toBe("One educator's week");
+    });
+
     test('TEACH-14 time outside opening hours stretches the grid; a whole-day absence doesn\'t', () => {
         const data = smallCenter({
             usualBlocks: [{ id: '1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '06:30', end: '18:00' }],
@@ -225,11 +236,86 @@ describe('one teacher\'s week', () => {
         expect(column(el, '2026-12-12').querySelector('.note')).toBeNull();
     });
 
-    test('TEACH-17 "Record an absence" opens Leave for this teacher', () => {
+    test('TEACH-17 "Record an absence" sends navigate to Leave with this teacher', () => {
         const el = render(smallCenter(), 't-ben');
         const moved = listen(el, 'navigate');
         $(el, '[data-action="absence"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'leave', teacherId: 't-ben' });
+    });
+
+    test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {
+        const el = render(smallCenter({ words: { usualSchedule: 'regular week' } }), 't-ben');
+        const moved = listen(el, 'navigate');
+        const button = $(el, '[data-action="schedule"]');
+        expect(button.textContent).toBe('Change regular week');
+        expect($(el, '.actions').getAttribute('aria-label')).toBe('Actions for Ben Sample');
+        button.click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
+    });
+
+    test('TEACH-20 "Make inactive" asks first, then sends only active set to false; never a deletion', async () => {
+        const el = render(smallCenter(), 't-ben');
+        const saved = listen(el, 'save');
+        const focused = () => el.shadowRoot.activeElement;
+        $(el, '[data-action="inactive"]').click();
+        await flush();
+        expect(saved).not.toHaveBeenCalled();
+        expect($(el, '.confirm p').textContent).toBe('Make Ben Sample inactive? Their usual schedule stops counting; their past days are kept and nobody is deleted.');
+        expect(focused().dataset.action).toBe('inactive-yes');
+        $(el, '[data-action="inactive-no"]').click();
+        await flush();
+        expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'inactive']);
+        $(el, '[data-action="inactive"]').click();
+        await flush();
+        $(el, '[data-action="inactive-yes"]').click();
+        await flush();
+        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false } }]);
+        expect([$(el, '.confirm'), $(el, '.status').textContent, focused().dataset.action]).toEqual([null, 'Making Ben Sample inactive.', 'schedule']);
+        el.teacherId = 't-ana';
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        el.data = smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] });
+        await flush();
+        expect($(el, '[data-action="inactive"]')).toBeNull();
+        expect($(el, '[data-action="schedule"]')).not.toBeNull();
+    });
+
+    test('TEACH-16 a day\'s problems for this teacher are said under its heading: an inactive room, a room not on the list, an inactive teacher', () => {
+        const rooms = smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r));
+        const data = smallCenter({
+            rooms,
+            words: { usualSchedule: 'regular week', cover: 'sub', problem: 'issue', room: 'classroom' },
+            usualBlocks: [
+                { id: '1', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' },
+                { id: '2', teacherId: 't-ana', kind: 'room', roomId: 'r-gone', weekday: 2, start: '07:00', end: '18:00' },
+                { id: '3', teacherId: 't-ana', kind: 'break', weekday: 2, start: '12:00', end: '12:30' },
+                { id: '4', teacherId: 't-ben', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' }
+            ],
+            covers: [
+                { id: 'c1', teacherId: 't-ana', roomId: 'r-pre', date: '2026-12-09', start: '09:00', end: '10:00' },
+                { id: 'c2', teacherId: 't-ana', roomId: 'r-gone', date: '2026-12-10', start: '09:00', end: '10:00' }
+            ]
+        });
+        const el = render(data, 't-ana');
+        const problems = (date) => [...$(el, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
+        expect($(el, '.problems-gutter').textContent).toBe('Issues');
+        expect(problems(MONDAY)).toEqual(["Pre-K is inactive, so their regular week there doesn't count."]);
+        expect(problems(TUESDAY)).toEqual(["Their regular week names a classroom that isn't on the list, so it doesn't count."]);
+        expect(problems('2026-12-09')).toEqual(["Pre-K is inactive, so their sub there doesn't count."]);
+        expect(problems('2026-12-10')).toEqual(["Their sub names a classroom that isn't on the list, so it doesn't count."]);
+        expect(problems('2026-12-11')).toEqual([]);
+        expect($(el, `.day-problems[data-date="${MONDAY}"]`).getAttribute('aria-label')).toBe('Monday, December 7: issues');
+        expect(column(el, MONDAY).querySelector('.note')).toBeNull(); // the problem says why the day is blank
+        expect(column(el, '2026-12-11').querySelector('.note').textContent).toBe('Not scheduled');
+        const inactive = render(smallCenter({
+            teachers: [{ id: 't-i', name: 'Ida', role: 'lead', active: false }],
+            usualBlocks: [{ id: '1', teacherId: 't-i', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' }],
+            covers: [{ id: 'c', teacherId: 't-i', roomId: 'r-tod', date: TUESDAY, start: '09:00', end: '10:00' }]
+        }), 't-i');
+        const said = (date) => [...$(inactive, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
+        expect(said(MONDAY)).toEqual(["Inactive, so their usual schedule doesn't count."]);
+        expect(said(TUESDAY)).toEqual(["Inactive, so their cover doesn't count."]);
+        expect(render(smallCenter(), 't-ana').shadowRoot.querySelector('.day-problems')).toBeNull();
     });
 
     test('TEACH-18 every control is a real button with a name, and focus shows', () => {

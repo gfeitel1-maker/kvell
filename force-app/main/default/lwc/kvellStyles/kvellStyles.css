@@ -67,6 +67,15 @@
     transform: translateY(-1px);
     box-shadow: var(--kv-lift-shadow);
 }
+/* A button that can't be used right now: flat grey, so it doesn't look pressable. */
+.kv-button[disabled] {
+    border-color: var(--kv-line);
+    background: var(--kv-grey);
+    color: var(--kv-muted);
+    cursor: default;
+    transform: none;
+    box-shadow: none;
+}
 .kv-button:focus-visible,
 .kv-focus:focus-visible {
     outline: 2px solid var(--kv-blue);

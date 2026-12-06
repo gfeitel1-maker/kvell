@@ -8,6 +8,8 @@ const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', '
 const ROLES = ['lead', 'assistant', 'float'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
+export const LIMITS = { name: 80, email: 80, mobile: 40 };
 
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
@@ -21,15 +23,20 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * what they were. Teachers are never deleted, only made inactive (ACCESS-3). Nothing is suggested
  * (D23): the list is in name order.
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`.
+ * The usual schedule is an editing list by weekday, not a time-down-the-left week (D69): it is where
+ * blocks are added and changed. The week with time down the left is "Open their week".
+ *
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `teacherId` (optional: that teacher is
+ * chosen when the screen opens, as when a teacher's week sends the admin here).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record } or
  * { type: 'removeRecord', kind: 'usualBlock', id }; `navigate` { screen: 'teacher', teacherId }.
  */
 export default class KvellTeachers extends LightningElement {
-    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, errors: {}, block: null, blockErrors: {}, copying: false, status: '' };
+    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockErrors: {}, copying: false, status: '' };
     view = buildView(this.state);
     pendingNew = null; // the ids known when a new teacher was sent, so the new one is chosen when it arrives
     focusNext = null; // where focus goes after the next render
+    wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
 
     @api
     get data() {
@@ -41,16 +48,35 @@ export default class KvellTeachers extends LightningElement {
         const arrived = this.pendingNew && teachers.find((t) => !this.pendingNew.has(t.id));
         if (arrived) {
             this.pendingNew = null;
-            Object.assign(changes, { chosenId: arrived.id, draft: draftOf(arrived), errors: {}, block: null, blockErrors: {} });
+            Object.assign(changes, { chosenId: arrived.id, draft: draftOf(arrived), baseline: draftOf(arrived), errors: {}, block: null, blockErrors: {} });
         }
         // A teacher or block that is no longer in the records can't be edited any more; say so rather than keep a stale form.
         const chosen = this.state.chosenId;
         if (!arrived && chosen && !teachers.some((t) => t.id === chosen)) {
-            Object.assign(changes, { chosenId: null, draft: null, block: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
+            Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
         } else if (this.state.block?.id && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
             Object.assign(changes, { block: null, blockErrors: {}, status: 'That block was changed elsewhere, so nothing was saved. Look again and change it if needed.' });
         }
         this.update(changes);
+        this.chooseWanted();
+    }
+
+    @api
+    get teacherId() {
+        return this.wantedId ?? this.state.chosenId;
+    }
+    set teacherId(value) {
+        this.wantedId = value || null;
+        this.chooseWanted();
+    }
+
+    /** Choose the teacher asked for by `teacherId` as soon as they are in the records. */
+    chooseWanted() {
+        const teacher = this.wantedId && this.teachers().find((t) => t.id === this.wantedId);
+        if (!teacher) return;
+        this.wantedId = null;
+        this.pendingNew = null;
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockErrors: {}, copying: false, status: '' });
     }
 
     @api
@@ -95,20 +121,25 @@ export default class KvellTeachers extends LightningElement {
 
     choose(event) {
         const teacher = this.teachers().find((t) => t.id === event.currentTarget.dataset.id);
-        this.update({ chosenId: teacher.id, draft: draftOf(teacher), errors: {}, block: null, blockErrors: {}, copying: false, status: '' });
+        const status = this.unsavedNote();
+        this.pendingNew = null;
+        this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockErrors: {}, copying: false, status });
     }
 
     addTeacher() {
-        this.update({
-            chosenId: null,
-            draft: { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true },
-            errors: {},
-            block: null,
-            blockErrors: {},
-            copying: false,
-            status: ''
-        });
+        const status = this.unsavedNote();
+        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
+        this.pendingNew = null;
+        this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockErrors: {}, copying: false, status });
         this.focusNext = '[data-field="name"]';
+    }
+
+    /** Moving away drops typed changes that weren't saved; say so rather than lose them silently. */
+    unsavedNote() {
+        const { draft, baseline } = this.state;
+        if (!draft || sameDraft(draft, baseline)) return '';
+        if (!draft.id) return `The new ${word('teacher', this.words)} wasn't added.`;
+        return `Your changes to ${baseline.name.trim() || NO_NAME} weren't saved.`;
     }
 
     teachers() {
@@ -130,17 +161,26 @@ export default class KvellTeachers extends LightningElement {
         const mobile = draft.mobile.trim();
         const errors = {};
         if (!name) errors.name = `Give the ${word('teacher', this.words)} a name.`;
-        if (email && !EMAIL.test(email)) errors.email = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
-        if (errors.name || errors.email) {
+        else if (name.length > LIMITS.name) errors.name = `Keep the name to ${LIMITS.name} characters.`;
+        // Salesforce needs a role; a blank one would be refused.
+        if (!draft.role) errors.role = 'Choose a role.';
+        if (email.length > LIMITS.email) errors.email = `Keep the email address to ${LIMITS.email} characters.`;
+        else if (email && !EMAIL.test(email)) errors.email = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+        if (mobile.length > LIMITS.mobile) errors.mobile = `Keep the mobile number to ${LIMITS.mobile} characters.`;
+        if (Object.keys(errors).length) {
             this.focusNext = '[data-panel="details"] [aria-invalid="true"]';
             this.update({ errors, status: '' });
             return;
         }
-        const record = { name, role: draft.role, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
+        // takes its own roles, so the stored one is left as it is.
+        if (ROLES.includes(draft.role)) record.role = draft.role;
         if (draft.id) record.id = draft.id;
         else this.pendingNew = new Set(this.teachers().map((t) => t.id));
         this.send({ type: 'saveRecord', kind: 'teacher', record });
-        this.update({ errors: {}, draft: { ...draft, name, email, mobile }, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
+        const sent = { ...draft, name, email, mobile };
+        this.update({ errors: {}, draft: sent, baseline: sent, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
     }
 
     openWeek() {
@@ -223,6 +263,11 @@ export default class KvellTeachers extends LightningElement {
     }
 
     askCopy() {
+        const refused = this.view.schedule.copy.refused;
+        if (refused) {
+            this.update({ copying: false, block: null, blockErrors: {}, status: refused });
+            return;
+        }
         this.focusNext = '[data-action="copy-yes"]';
         this.update({ copying: true, block: null, blockErrors: {}, status: '' });
     }
@@ -234,7 +279,14 @@ export default class KvellTeachers extends LightningElement {
 
     /** The first open weekday's blocks replace every other open weekday's, from today on. */
     copyFirstDay() {
-        const { source, targets } = this.view.schedule.copy;
+        const { source, targets, refused } = this.view.schedule.copy;
+        // The records may have changed since the question was asked: check again, and send nothing
+        // rather than empty the other days and then have Salesforce refuse the copies.
+        if (refused) {
+            this.focusNext = '[data-action="copy"]';
+            this.update({ copying: false, status: refused });
+            return;
+        }
         const today = this.state.today;
         const mine = currentBlocks(this.state.data, this.state.chosenId, today);
         const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
@@ -263,6 +315,11 @@ export default class KvellTeachers extends LightningElement {
 
 function draftOf(t) {
     return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', active: t.active !== false };
+}
+
+function sameDraft(a, b) {
+    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim())
+        && Boolean(a.qualifiedLead) === Boolean(b.qualifiedLead) && Boolean(a.active) === Boolean(b.active);
 }
 
 function weekdayNumber(value) {
@@ -358,7 +415,10 @@ export function buildView(state) {
     const rooms = data?.rooms ?? [];
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
     const roomOrder = (a, b) => byRoomOrder(roomsById.get(a), roomsById.get(b));
-    const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter((b) => b.kind === 'room' && b.roomId).map((b) => b.roomId))].sort(roomOrder);
+    // Only an active room on the list places a teacher: the coverage rules skip a block in any other
+    // room, so they are in no room at all. An inactive room is still named, marked inactive.
+    const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter((b) => b.kind === 'room' && roomsById.has(b.roomId)).map((b) => b.roomId))].sort(roomOrder);
+    const isActiveRoom = (id) => roomsById.get(id).active !== false;
 
     const wanted = query.trim().toLowerCase();
     const rows = teachers
@@ -366,9 +426,12 @@ export function buildView(state) {
         .sort((a, b) => byName(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
         .map((t) => {
             const roomIds = roomsOf(t.id);
+            const placed = roomIds.some(isActiveRoom);
             const facts = [roleLabel(t.role, words)];
             if (t.qualifiedLead) facts.push(`qualified as ${word('lead', words)}`);
-            facts.push(roomIds.length ? roomIds.map((id) => nameOf(roomsById.get(id))).join(', ') : `no ${word('room', words)}`);
+            const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
+                .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
+            facts.push(roomNames.length ? roomNames.join(', ') : `no ${word('room', words)}`);
             const contact = [t.email, t.mobile].filter((x) => x && String(x).trim()).join(' · ') || 'No email or mobile';
             const chosen = t.id === chosenId;
             return {
@@ -377,7 +440,7 @@ export function buildView(state) {
                 facts: facts.join(' · '),
                 contact,
                 active: t.active !== false,
-                placed: roomIds.length > 0,
+                placed,
                 pressed: String(chosen),
                 className: `row kv-focus${chosen ? ' kv-selected' : ''}`
             };
@@ -385,7 +448,7 @@ export function buildView(state) {
     const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
     const groups = [
         group('placed', `In ${aWord('room', words)}`, rows.filter((r) => r.active && r.placed)),
-        group('unplaced', `Not placed in ${aWord('room', words)}`, rows.filter((r) => r.active && !r.placed), `No ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        group('unplaced', `Not placed in ${aWord('room', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
         group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
     ].filter((g) => g.rows.length);
 
@@ -419,10 +482,15 @@ function editorView(state, words) {
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
         qualifiedHint: `Separate from their role: ${aWord('assistant', words)} may be qualified as ${word('lead', words)}.`,
         activeHint: `An inactive ${word('teacher', words)} is kept with their past days; nobody is deleted.`,
+        limits: LIMITS,
         nameError: errors.name ?? '',
+        roleError: errors.role ?? '',
         emailError: errors.email ?? '',
+        mobileError: errors.mobile ?? '',
         nameInvalid: errors.name ? 'true' : 'false',
+        roleInvalid: errors.role ? 'true' : 'false',
         emailInvalid: errors.email ? 'true' : 'false',
+        mobileInvalid: errors.mobile ? 'true' : 'false',
         saveLabel: draft.id ? 'Save' : `Add ${word('teacher', words)}`,
         weekLabel: 'Open their week'
     };
@@ -475,7 +543,12 @@ function scheduleView(state, words, rooms, roomsById) {
     }
     const source = open[0];
     const targets = open.slice(1);
-    const hasSource = mine.some((b) => weekdayNumber(b.weekday) === source);
+    const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
+    // Copying a block Salesforce would refuse would leave the other days emptied and half copied.
+    const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
+    let refused = '';
+    if (!from.length) refused = `Add a block to ${DAY_NAMES[source]} first.`;
+    else if (broken) refused = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
     return {
         title: Word('usualSchedule', words),
         sections,
@@ -485,7 +558,7 @@ function scheduleView(state, words, rooms, roomsById) {
             targets,
             shown: targets.length > 0,
             label: `Copy ${DAY_NAMES[source]} to the other weekdays`,
-            disabled: !hasSource,
+            refused,
             asking: copying,
             question: `This replaces ${targets.map((d) => DAY_NAMES[d]).join(', ')} with ${DAY_NAMES[source]}'s blocks, from today on. Past days stay as they were.`
         }

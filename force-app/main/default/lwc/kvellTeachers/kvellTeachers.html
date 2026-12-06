@@ -42,17 +42,19 @@
                     <div class="fields">
                         <label class="kv-field wide">
                             <span>Name</span>
-                            <input class="kv-input" data-field="name" value={view.editor.draft.name} aria-invalid={view.editor.nameInvalid}
+                            <input class="kv-input" data-field="name" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.nameInvalid}
                                 aria-describedby="name-error" onchange={editField} />
                             <span id="name-error" class="kv-error">{view.editor.nameError}</span>
                         </label>
                         <label class="kv-field">
                             <span>Role</span>
-                            <select class="kv-select" data-field="role" data-value={view.editor.draft.role} onchange={editField}>
+                            <select class="kv-select" data-field="role" data-value={view.editor.draft.role} aria-invalid={view.editor.roleInvalid}
+                                aria-describedby="role-error" onchange={editField}>
                                 <template for:each={view.editor.roles} for:item="role">
                                     <option key={role.key} value={role.value} selected={role.selected}>{role.label}</option>
                                 </template>
                             </select>
+                            <span id="role-error" class="kv-error">{view.editor.roleError}</span>
                         </label>
                         <div class="kv-field">
                             <label class="kv-check">
@@ -64,13 +66,15 @@
                         </div>
                         <label class="kv-field">
                             <span>Email</span>
-                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} aria-invalid={view.editor.emailInvalid}
+                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} maxlength={view.editor.limits.email} aria-invalid={view.editor.emailInvalid}
                                 aria-describedby="email-error" onchange={editField} />
                             <span id="email-error" class="kv-error">{view.editor.emailError}</span>
                         </label>
                         <label class="kv-field">
                             <span>Mobile</span>
-                            <input class="kv-input" type="tel" data-field="mobile" value={view.editor.draft.mobile} onchange={editField} />
+                            <input class="kv-input" type="tel" data-field="mobile" value={view.editor.draft.mobile} maxlength={view.editor.limits.mobile}
+                                aria-invalid={view.editor.mobileInvalid} aria-describedby="mobile-error" onchange={editField} />
+                            <span id="mobile-error" class="kv-error">{view.editor.mobileError}</span>
                         </label>
                         <div class="kv-field wide">
                             <label class="kv-check">
@@ -90,7 +94,7 @@
                     <div class="panel-head">
                         <h2 class="kv-title">{view.schedule.title}</h2>
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
-                            disabled={view.schedule.copy.disabled} onclick={askCopy}>{view.schedule.copy.label}</button>
+                            onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
                     <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label}>
                         <p>{view.schedule.copy.question}</p>
