@@ -446,3 +446,19 @@ export function readableText(raw) {
         .map((h) => `${h.charAt(0).toUpperCase()}${h.slice(1)}: ${headers[h]}`);
     return [...top, '', bodyText(headers, body).trim()].join('\n').trim();
 }
+
+const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+
+/**
+ * A week's dates as both week views name them (one room's, one teacher's): "December 7 to 13,
+ * 2026"; across months "November 30 to December 6, 2026"; across years both years. Dates are
+ * ISO strings (YYYY-MM-DD).
+ */
+export function weekLabel(first, last) {
+    const [y1, m1] = first.split('-');
+    const [y2, m2] = last.split('-');
+    const said = (date) => monthDay.format(new Date(`${date}T00:00:00Z`));
+    if (y1 !== y2) return `${said(first)}, ${y1} to ${said(last)}, ${y2}`;
+    if (m1 !== m2) return `${said(first)} to ${said(last)}, ${y2}`;
+    return `${said(first)} to ${Number(last.slice(8))}, ${y2}`;
+}

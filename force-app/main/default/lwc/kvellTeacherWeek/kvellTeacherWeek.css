@@ -99,7 +99,10 @@
  * time down the left and days across the top (D69); only what is the week's own is here.
  */
 
-/* A day's heading opens that day on the grid. Today is named in words and marked aria-current, not shaded as chosen (D73). */
+/*
+ * A day's heading opens that day on the grid, with the shared hover (kv-target), as on a room's week.
+ * Today is named in words and marked aria-current, not shaded as chosen (D73).
+ */
 .day-head {
     display: flex;
     flex-direction: column;
@@ -114,12 +117,6 @@
     font-size: var(--kv-text-sm);
     text-align: left;
     color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
-}
-
-.day-head:hover {
-    background-color: var(--kv-grey);
 }
 
 .day-name {
@@ -140,6 +137,11 @@
 /* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
 .seg.seg_onShift {
     border: 1px solid var(--kv-line);
+}
+
+/* Double-booked: counted in no room, so the plain mark with a full outline all round (never one edge, D73). */
+.seg.seg_conflict {
+    border: 2px solid var(--kv-ink);
 }
 
 /* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */

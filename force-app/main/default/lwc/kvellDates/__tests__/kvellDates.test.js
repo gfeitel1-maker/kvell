@@ -1,4 +1,4 @@
-import { readRequest, readableText } from 'c/kvellDates';
+import { readRequest, readableText, weekLabel } from 'c/kvellDates';
 
 // Monday, December 7, 2026. Every address and name here is invented.
 const TODAY = '2026-12-07';
@@ -298,5 +298,13 @@ describe('LEAVE-6 the readable part of an email file', () => {
         const bare = ['From: a@center.test', 'Content-Type: multipart/mixed; boundary=x', '', '--x', '', 'A part with no headers', '--x--'].join('\n');
         expect(readableText(bare)).toBe('From: a@center.test\n\nA part with no headers');
         expect(readableText('From: a@center.test\nSubject: s')).toBe('From: a@center.test\nSubject: s');
+    });
+});
+
+describe('ROOMS-8 TEACH-13 a week is named by its dates the same way on both week views', () => {
+    test('one month says it once; across months both months; across years both years', () => {
+        expect(weekLabel('2026-12-07', '2026-12-13')).toBe('December 7 to 13, 2026');
+        expect(weekLabel('2026-11-30', '2026-12-06')).toBe('November 30 to December 6, 2026');
+        expect(weekLabel('2026-12-28', '2027-01-03')).toBe('December 28, 2026 to January 3, 2027');
     });
 });
