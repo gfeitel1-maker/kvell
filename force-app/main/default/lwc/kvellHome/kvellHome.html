@@ -15,6 +15,12 @@
                                 <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
                                 <span class="kv-tag">{row.tag}</span>
                             </button>
+                            <div lwc:if={row.isChosen} key={row.actionsKey} class="inline-actions" data-panel="chosen-inline" role="group" aria-label={view.chosen.title}>
+                                <template for:each={view.chosen.actions} for:item="action">
+                                    <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
+                                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                </template>
+                            </div>
                         </template>
                     </template>
                     <p lwc:else class="empty kv-label">{group.empty}</p>

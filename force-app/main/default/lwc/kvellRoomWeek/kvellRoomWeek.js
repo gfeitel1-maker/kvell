@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
-import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
+import { nameOf, ageGroupsOf, childText, napText, AgeGroupsWord } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
@@ -116,7 +116,7 @@ function layOut({ data, today, roomId, weeks }) {
         children: childText(room.childCount),
         nap: napText(room, words),
         // The center's own plural when the room has more than one (ROOMS-12).
-        ageGroupsLabel: Word(ageGroups.length > 1 ? 'ageGroups' : 'ageGroup', words),
+        ageGroupsLabel: ageGroups.length > 1 ? AgeGroupsWord(words) : Word('ageGroup', words),
         napLabel: `${Word('nap', words)} window`
     };
     const base = { ready: true, backLabel, header, monday, weekLabel: weekLabel(dates[0], dates[6]) };

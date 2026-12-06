@@ -9,9 +9,38 @@
     padding: var(--kv-space-4);
 }
 
+/*
+ * Narrower, the actions column narrows but stays beside the list, so the chosen item's actions stay
+ * in sight; narrower still (below 900px), one column, with those actions right under the chosen row.
+ */
 @media (max-width: 1180px) {
     .home {
+        grid-template-columns: minmax(0, 1fr) 260px;
+        gap: var(--kv-space-4);
+    }
+}
+
+.inline-actions {
+    display: none;
+}
+
+@media (max-width: 900px) {
+    .home {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .right {
+        position: static;
+    }
+
+    .inline-actions {
+        display: grid;
+        gap: var(--kv-space-2);
+        padding: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
+    }
+
+    [data-panel='chosen'] {
+        display: none;
     }
 }
 

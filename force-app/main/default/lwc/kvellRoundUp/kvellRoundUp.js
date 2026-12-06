@@ -91,7 +91,7 @@ export function roundUp({ data, today, chosen }) {
     const unknownWhy = (planned) => {
         if (planned.children === null) return 'the child count needs fixing';
         const hasGroup = (roomsById.get(planned.roomId).ageGroupIds ?? []).some((id) => groupsById.has(id));
-        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; give it ${aWord('ageGroup', words)}`;
+        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}`;
     };
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
@@ -120,6 +120,20 @@ export function roundUp({ data, today, chosen }) {
                 actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
             });
         }
+    }
+    // A cover during its teacher's absence fills nothing (R3): said, so a room still short isn't a puzzle.
+    const coversById = new Map((data.covers ?? []).map((c) => [c.id, c]));
+    const absentCovers = new Set(open ? plan.problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => p.coverId) : []);
+    for (const coverId of absentCovers) {
+        const cover = coversById.get(coverId);
+        coverage.push({
+            id: `absent-cover-${coverId}`,
+            mark: 'kv-mark-cover',
+            title: teacherName(cover.teacherId),
+            detail: `${Word('covering', words)} ${roomName(cover.roomId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
+            tag: Word('absent', words),
+            actions: [{ key: 'grid', label: 'Open in the grid', roomId: cover.roomId }]
+        });
     }
     if (noLeadRooms.length) {
         const shown = noLeadRooms.slice(0, 3).join(', ');
@@ -206,6 +220,9 @@ export function roundUp({ data, today, chosen }) {
         ...i,
         className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
         pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
+        // In a narrow window the chosen item's actions sit right under it (kvellHome).
+        isChosen: Boolean(chosenItem && i.id === chosenItem.id),
+        actionsKey: `${i.id}-actions`,
         markClass: `mark ${i.mark}`
     });
     // On a closed day, or while today isn't loaded, only today's coverage gives way to one line:
@@ -228,7 +245,7 @@ export function roundUp({ data, today, chosen }) {
         ? ''
         : [
               dateLabel(today),
-              ...coverage.filter((i) => i.id !== 'nolead').map((i) => `${i.title}: ${i.detail}`),
+              ...coverage.filter((i) => i.mark === 'kv-mark-under').map((i) => `${i.title}: ${i.detail}`),
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
@@ -238,7 +255,9 @@ export function roundUp({ data, today, chosen }) {
     ];
 
     // Calendar: the week, Monday to Sunday around today, and the month (D58).
-    const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
+    // Every special day on a date is named, not only the last one listed.
+    const specials = new Map();
+    for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
     const monday = addDays(today, 1 - weekdayOf(today));
     const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
     const month = today.slice(0, 7);
@@ -278,9 +297,9 @@ function statusOf(planned) {
     return 'tile kv-mark-ok';
 }
 
-/** A special day's name, as the week and the month say it. */
-function specialName(special) {
-    return special.label?.trim() || 'Special day';
+/** The names of a date's special days, as the week and the month say them. */
+function specialName(specials) {
+    return specials.map((d) => d.label?.trim() || 'Special day').join(', ');
 }
 
 /**

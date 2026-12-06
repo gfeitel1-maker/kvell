@@ -111,6 +111,25 @@ describe('Kvell app shell', () => {
         expect(saved).not.toHaveBeenCalled();
     });
 
+    test('SHOW-26 records reloading with Assign cover\'s room made inactive, or gone, close it and keep the frame working', async () => {
+        for (const change of [(rooms) => rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r)), (rooms) => rooms.filter((r) => r.id !== 'r-pre')]) {
+            const el = await renderDay();
+            const saved = jest.fn();
+            el.addEventListener('save', saved);
+            view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '07:00', end: '18:00' } }));
+            await flush();
+            expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).not.toBeNull();
+            const data = smallCenter();
+            el.data = { ...data, rooms: change(data.rooms) };
+            await flush();
+            expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
+            expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('.title'));
+            expect(view(el).plan.date).toBe(MONDAY);
+            expect(saved).not.toHaveBeenCalled();
+            document.body.removeChild(el);
+        }
+    });
+
     test('new data replans the same day; before any data, nothing is planned', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         document.body.appendChild(el);
@@ -158,6 +177,20 @@ describe('Kvell app shell, home', () => {
         go(el, 'home');
         await flush();
         expect(view(el)).toBeNull();
+    });
+
+    test('SHOW-16 after midnight, Grid from the home opens the new today; a day chosen on the grid stays', async () => {
+        const el = render();
+        await flush();
+        el.today = TUESDAY;
+        await flush();
+        go(el, 'day');
+        await flush();
+        expect(view(el).plan.date).toBe(TUESDAY);
+        // On the grid, a day the admin is looking at isn't moved by a new today.
+        el.today = '2026-12-09';
+        await flush();
+        expect(view(el).plan.date).toBe(TUESDAY);
     });
 
     test('SHOW-17 choosing a stretch on the home opens its day with Assign cover; choosing a room opens its day at that room', async () => {
