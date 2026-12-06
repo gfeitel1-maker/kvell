@@ -1,39 +1,36 @@
 <template>
-    <div class="view" lwc:if={hasPlan} onkeydown={handleKeydown}>
+    <div class="view" lwc:if={hasPlan}>
         <template lwc:if={isClosed}>
             <p class="closed kv-card">{closedText}</p>
         </template>
         <template lwc:else>
-            <div class="toolbar">
-                <button
-                    class="kv-button kv-button_secondary"
-                    aria-expanded={legendExpanded}
-                    aria-controls="legend"
-                    data-legend-toggle
-                    onclick={toggleLegend}
-                >
-                    {legendLabel}
-                </button>
-                <template lwc:if={showLegend}>
-                    <ul id="legend" class="legend kv-card" aria-label="Legend">
-                        <template for:each={legendItems} for:item="item">
-                            <li key={item.key} data-key={item.key}><span class="legend-symbol">{item.symbol}</span>{item.text}</li>
-                        </template>
-                    </ul>
-                </template>
-            </div>
             <p lwc:if={hasNoRooms} class="closed kv-card">{noRoomsText}</p>
             <div lwc:else class="scroller">
                 <div class="head" style={layout.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={layout.columns} for:item="column">
                         <div key={column.id} class="room-head" data-room-id={column.id}>
-                            <span class="room-name">{column.name}</span>
-                            <span class="room-needs kv-muted">{column.needs}</span>
+                            <span class="room-title">
+                                <span class="room-name">{column.name}</span>
+                                <span class="room-needs kv-muted">{column.needs}</span>
+                            </span>
+                            <div class="lane-names" style={column.laneStyle}>
+                                <template for:each={column.laneNames} for:item="lane">
+                                    <span key={lane.key} class="lane-name" data-teacher-id={lane.key}>
+                                        <span class="lane-person">{lane.name}</span>
+                                        <span class="lane-role kv-muted">{lane.role}</span>
+                                    </span>
+                                </template>
+                            </div>
                         </div>
                     </template>
                 </div>
                 <div class="body" style={layout.bodyStyle}>
+                    <div class="lines" aria-hidden="true">
+                        <template for:each={layout.hourLines} for:item="line">
+                            <span key={line.key} class={line.className} style={line.style}></span>
+                        </template>
+                    </div>
                     <div class="gutter">
                         <template for:each={layout.hourLabels} for:item="hour">
                             <span key={hour.key} class="hour kv-muted" style={hour.style}>{hour.label}</span>
@@ -41,48 +38,36 @@
                     </div>
                     <template for:each={layout.columns} for:item="column">
                         <div key={column.id} class="column" data-room-id={column.id}>
-                            <div class="lanes">
-                                <template for:each={column.blocks} for:item="block">
+                            <template for:each={column.items} for:item="item">
+                                <span
+                                    key={item.key}
+                                    class={item.className}
+                                    style={item.style}
+                                    role="note"
+                                    aria-label={item.ariaLabel}
+                                    title={item.title}
+                                    data-teacher-id={item.teacherId}
+                                >{item.label}</span>
+                            </template>
+                            <template for:each={column.bands} for:item="band">
+                                <template lwc:if={band.actionable}>
+                                    <span key={band.key} class={band.className} style={band.style} aria-hidden="true"></span>
                                     <button
-                                        key={block.key}
-                                        class={block.className}
-                                        style={block.style}
-                                        title={block.title}
-                                        aria-label={block.ariaLabel}
-                                        data-teacher-id={block.teacherId}
-                                        onclick={handleTeacher}
-                                    >
-                                        {block.label}
-                                    </button>
+                                        key={band.key}
+                                        class={band.handleClassName}
+                                        style={band.handleStyle}
+                                        aria-label={band.ariaLabel}
+                                        title={band.title}
+                                        data-room-id={column.id}
+                                        data-start={band.start}
+                                        data-end={band.end}
+                                        onclick={handleBand}
+                                    ></button>
                                 </template>
-                            </div>
-                            <div class="staffing">
-                                <template for:each={column.staffing} for:item="cell">
-                                    <template lwc:if={cell.under}>
-                                        <button
-                                            key={cell.key}
-                                            class={cell.className}
-                                            style={cell.style}
-                                            aria-label={cell.ariaLabel}
-                                            data-kind="under"
-                                            data-room-id={column.id}
-                                            data-start={cell.start}
-                                            data-end={cell.end}
-                                            onclick={handleAlert}
-                                        >
-                                            {cell.label}
-                                        </button>
-                                    </template>
-                                    <template lwc:else>
-                                        <span key={cell.key} class={cell.className} style={cell.style} role="note" aria-label={cell.ariaLabel} data-kind="staffing">{cell.label}</span>
-                                    </template>
+                                <template lwc:else>
+                                    <span key={band.key} class={band.className} style={band.style} role="note" aria-label={band.ariaLabel} title={band.title}></span>
                                 </template>
-                            </div>
-                            <div class="leads">
-                                <template for:each={column.leadMarks} for:item="mark">
-                                    <span key={mark.key} class="lead-mark kv-alert" style={mark.style} role="note" aria-label={mark.label} data-kind="noLead">◇</span>
-                                </template>
-                            </div>
+                            </template>
                         </div>
                     </template>
                 </div>
