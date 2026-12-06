@@ -50,14 +50,14 @@ export default class KvellApp extends LightningElement {
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     pendingCovers = new Map(); // covers sent (added or removed) and not yet answered, by token: { removing?, teacher, room, date, start, end }
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
-    minute = 0; // the time now (ms), moved on every 30 seconds, for the grid's now line
+    minute = 0; // the minute now, moved on only while today's grid shows, so the now line follows the clock
     clockTimer = null;
 
     connectedCallback() {
-        this.minute = Date.now();
         this.clockTimer = setInterval(() => {
-            this.minute = Date.now();
-        }, 30000);
+            const minute = Math.floor(Date.now() / 60000);
+            if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
+        }, 15000);
     }
 
     disconnectedCallback() {
@@ -253,10 +253,13 @@ export default class KvellApp extends LightningElement {
         return `kv-button kv-button_secondary kv-button_small kv-focus${this.state.date === this.state.today ? ' kv-selected' : ''}`;
     }
 
-    /** The center's clock now, for the grid's now line, only while the day shown is today. */
+    /**
+     * The center's clock now, for the grid's now line, only while the day shown is today. Read
+     * fresh each time the frame draws; the minute (moved on by the timer) only makes it draw again.
+     */
     get nowClock() {
         const { date, today, data } = this.state;
-        return this.minute && date && date === today ? clockIn(data?.center?.timeZone, this.minute) : null;
+        return this.minute >= 0 && date && date === today ? clockIn(data?.center?.timeZone, Date.now()) : null;
     }
 
     get isLoading() {
