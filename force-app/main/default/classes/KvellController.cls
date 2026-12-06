@@ -61,13 +61,14 @@ public with sharing class KvellController {
         ];
         result.put('specialDays', specialDays);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
-        // aside can always be found and moved back; accepted ones only in the range (D65).
+        // aside can always be found and moved back; accepted ones only in the range (D65). Newest
+        // first, so if there are ever more than 2000 the oldest are the ones left out.
         result.put('requests', [
             SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
                 Start_Time__c, End_Time__c, Checked__c
             FROM Kvell_Request__c
             WHERE Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
-            WITH USER_MODE ORDER BY Id LIMIT 2000
+            WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 2000
         ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c

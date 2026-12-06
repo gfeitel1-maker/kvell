@@ -44,6 +44,8 @@ export default class KvellTeachers extends LightningElement {
     pendingNew = null; // { known, name }: the ids known and the name sent when a new teacher was sent, so that one is chosen when it arrives
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
+    /** The answer to this screen's last change sent with a token: { token, ok, error }. Not used yet. */
+    @api saved;
 
     @api
     get data() {

@@ -291,6 +291,10 @@ describe('Kvell app shell, home', () => {
             const change = { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', name: screen } };
             el.shadowRoot.querySelector(tag).dispatchEvent(new CustomEvent('save', { detail: { change } }));
             expect(saved.mock.calls.at(-1)[0].detail).toEqual({ change });
+            // The answer to a change sent with a token comes back to the screen that sent it.
+            el.saved = { token: `${screen}-1`, ok: true, error: null };
+            await flush();
+            expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
         go(el, 'calendar');
         await flush();

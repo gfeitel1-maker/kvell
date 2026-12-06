@@ -148,7 +148,14 @@ export default class KvellSalesforceApp extends LightningElement {
         const links = kind === 'room' && ageGroupIds ? ['roomAgeGroups', ageGroupIds] : kind === 'specialDay' && roomIds ? ['specialDayRooms', roomIds] : null;
         if (!links) return;
         const { add, remove } = linkChanges(links[0], id, links[1], this.data?.links);
-        for (const link of add) await createRecord(link);
+        try {
+            for (const link of add) await createRecord(link);
+        } catch (e) {
+            // A new special day whose rooms weren't all linked is taken away again (its links go
+            // with it), because a closed day with no rooms reads as the whole center closed.
+            if (kind === 'specialDay' && !values.Id) await deleteRecord(id).catch(() => {});
+            throw e;
+        }
         for (const linkId of remove) await deleteRecord(linkId);
     }
 
@@ -165,15 +172,21 @@ function windowAround(date) {
     return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
 }
 
-/** Salesforce's own words for what went wrong: a refusal, a validation rule, or a field error. */
+/**
+ * Salesforce's own words for what went wrong: a refusal, a validation rule, or a field error. The
+ * record service puts a generic wrapper in `message` and the rule's own words in `output`, so
+ * those come first.
+ */
 function messageOf(error) {
     const body = error?.body;
     const fieldErrors = Object.values(body?.fieldErrors ?? {}).flat();
+    const outputFieldErrors = Object.values(body?.output?.fieldErrors ?? {}).flat();
     const found = [
+        ...outputFieldErrors.map((e) => e.message),
+        ...(body?.output?.errors ?? []).map((e) => e.message),
         body?.message,
         ...(body?.pageErrors ?? []).map((e) => e.message),
         ...fieldErrors.map((e) => e.message),
-        ...(body?.output?.errors ?? []).map((e) => e.message),
         error?.message
     ].find(Boolean);
     return found ?? 'Something went wrong. Please try again.';

@@ -32,6 +32,8 @@ import {
  */
 export default class KvellRooms extends LightningElement {
     @api today;
+    /** The answer to this screen's last change sent with a token: { token, ok, error }. Not used yet. */
+    @api saved;
 
     records;
     chosen = null; // { kind: 'room' | 'ageGroup', id } (id null = new)

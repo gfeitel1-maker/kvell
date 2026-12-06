@@ -8,6 +8,10 @@ jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.
 jest.mock('@salesforce/apex/KvellController.addCover', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('lightning/uiRecordApi', () => ({ createRecord: jest.fn(), updateRecord: jest.fn(), deleteRecord: jest.fn() }), { virtual: true });
 
+// The record service's real refusal: a generic wrapper in `message`, the rule's own words in `output`.
+const WRAPPER = 'An error occurred while trying to update the record. Please try again.';
+const refusal = (output) => ({ body: { message: WRAPPER, statusCode: 400, output: { errors: [], fieldErrors: {}, ...output } } });
+
 // Made-up records, shaped as the Apex loader returns them.
 const RECORDS = {
     centers: [{ Id: 'c1', Open_Time__c: '07:00:00.000Z', Close_Time__c: '18:00:00.000Z', Open_Weekdays__c: 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c: 'America/New_York' }],
@@ -179,10 +183,20 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save();
         await flush();
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Use a 5-minute mark.');
-        addCover.mockRejectedValueOnce({ body: { output: { errors: [{ message: 'Room is required.' }] } } });
+        addCover.mockRejectedValueOnce(refusal({ errors: [{ message: 'Room is required.' }] }));
         save();
         await flush();
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Room is required.');
+        // A field's rule, in the record service's shape: the rule's words win over the wrapper.
+        addCover.mockRejectedValueOnce(refusal({ fieldErrors: { Start_Time__c: [{ message: 'Use a 5-minute mark.' }], End_Time__c: [{ message: 'Use a 15-minute mark.' }] } }));
+        save();
+        await flush();
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Use a 5-minute mark.');
+        // Only the wrapper: it is shown rather than nothing.
+        addCover.mockRejectedValueOnce(refusal({}));
+        save();
+        await flush();
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe(WRAPPER);
     });
 
     test('ACT-12 a record saved on any screen goes through Salesforce\'s record service, links included, then reloads', async () => {
@@ -213,7 +227,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     test('ACT-12 a refused save is shown in Salesforce\'s own words, and the records reload so every screen sees what Salesforce holds', async () => {
         const el = render();
         await flush();
-        updateRecord.mockRejectedValue({ body: { output: { errors: [{ message: 'Child count must be zero or more.' }] } } });
+        updateRecord.mockRejectedValue(refusal({ fieldErrors: { Child_Count__c: [{ message: 'Child count must be zero or more.' }] } }));
         app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: -1 } } } }));
         await flush();
         // The refusal stays on screen after the reload that follows it.
@@ -222,18 +236,66 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
     });
 
-    test('ACT-12 a special day made but one of its rooms refused: the reload shows what was made, with the refusal', async () => {
-        const el = render();
-        await flush();
-        createRecord.mockImplementation(({ apiName }) => (apiName === 'Kvell_Special_Day_Room__c'
-            ? Promise.reject({ body: { message: 'Insufficient access to the room.' } })
-            : Promise.resolve({ id: 'sd1' })));
-        loadCenter.mockResolvedValueOnce({ ...RECORDS, specialDays: [{ Id: 'sd1', Name: 'Trip', Date__c: '2026-12-09', Closed__c: true }] });
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } } } }));
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
-        expect(loadCenter).toHaveBeenCalledTimes(2);
-        expect(app(el).data.center.specialDays).toEqual([expect.objectContaining({ id: 'sd1', label: 'Trip', roomIds: [] })]);
+    describe('ACT-12 a new special day whose rooms are refused is taken away again, so it never reads as the whole center closed', () => {
+        const trip = { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1', 'r2'] } };
+        const roomRefused = (failOn) => {
+            let n = 0;
+            createRecord.mockImplementation(({ apiName }) => {
+                if (apiName !== 'Kvell_Special_Day_Room__c') return Promise.resolve({ id: 'sd1' });
+                n += 1;
+                return n === failOn ? Promise.reject(refusal({ errors: [{ message: 'Insufficient access to the room.' }] })) : Promise.resolve({ id: `l${n}` });
+            });
+        };
+
+        test('a room link refused: the new day is removed, the refusal shown, and the reload holds no half-made day', async () => {
+            const el = render();
+            await flush();
+            roomRefused(2);
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-1' } } }));
+            await flush();
+            expect(createRecord.mock.calls.map((c) => c[0].apiName)).toEqual(['Kvell_Special_Day__c', 'Kvell_Special_Day_Room__c', 'Kvell_Special_Day_Room__c']);
+            expect(deleteRecord).toHaveBeenCalledWith('sd1');
+            expect(createRecord.mock.invocationCallOrder.at(-1)).toBeLessThan(deleteRecord.mock.invocationCallOrder[0]);
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
+            expect(app(el).saved).toEqual({ token: 'sd-1', ok: false, error: 'Insufficient access to the room.' });
+            expect(loadCenter).toHaveBeenCalledTimes(2);
+            expect(app(el).data.center.specialDays).toEqual([]);
+        });
+
+        test('every room linked: the day stays, nothing is removed', async () => {
+            const el = render();
+            await flush();
+            roomRefused(0);
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-2' } } }));
+            await flush();
+            expect(createRecord).toHaveBeenCalledTimes(3);
+            expect(deleteRecord).not.toHaveBeenCalled();
+            expect(app(el).saved).toEqual({ token: 'sd-2', ok: true, error: null });
+        });
+
+        test('removing the day refused too: the room refusal is still the one shown', async () => {
+            const el = render();
+            await flush();
+            roomRefused(1);
+            deleteRecord.mockRejectedValueOnce(new Error('Insufficient access to delete.'));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: trip } }));
+            await flush();
+            expect(deleteRecord).toHaveBeenCalledWith('sd1');
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
+        });
+
+        test('an existing special day whose new room is refused is kept as it was, not removed', async () => {
+            loadCenter.mockResolvedValue({ ...RECORDS, specialDays: [{ Id: 'sd1', Name: 'Trip', Date__c: '2026-12-09', Closed__c: true }], specialDayRooms: [{ Id: 'l0', Special_Day__c: 'sd1', Room__c: 'r1' }] });
+            const el = render();
+            await flush();
+            roomRefused(1);
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, record: { ...trip.record, id: 'sd1' } } } }));
+            await flush();
+            expect(updateRecord).toHaveBeenCalledWith({ fields: expect.objectContaining({ Id: 'sd1' }) });
+            expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'sd1', Room__c: 'r2' } });
+            expect(deleteRecord).not.toHaveBeenCalled();
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
+        });
     });
 
     test('ACT-12 a refused save before anything has loaded still reloads, around today', async () => {

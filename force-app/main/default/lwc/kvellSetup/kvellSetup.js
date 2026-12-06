@@ -90,6 +90,8 @@ function timeProblem(time) {
  */
 export default class KvellSetup extends LightningElement {
     @api today;
+    /** The answer to this screen's last change sent with a token: { token, ok, error }. Not used yet. */
+    @api saved;
     section = 'center';
     centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '' };
     wordsDraft = {};
