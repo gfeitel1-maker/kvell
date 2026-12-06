@@ -83,9 +83,20 @@
     margin: 0;
 }
 
+/* Nobody matches Find: the shared empty state (SHOW-80), wrapping a long renamed word. */
 .no-match {
-    margin: var(--kv-space-3) 0 0;
-    font-size: var(--kv-text-sm);
+    overflow-wrap: anywhere;
+}
+
+/* A group of teachers by the facts for the stretch (D98, SHOW-100): the shared group head, its line
+   running the panel's full width (out past the body's side padding) so the groups read apart, the
+   rows' own faint lines inside it. */
+.group {
+    min-width: 0;
+}
+
+.group > .kv-group-head {
+    margin: var(--kv-space-3) calc(-1 * var(--kv-space-4)) 0;
 }
 
 .options,

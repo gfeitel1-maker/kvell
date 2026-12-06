@@ -26,11 +26,11 @@ describe('assign cover panel', () => {
     });
     const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
 
-    test('R14 everyone active, alphabetically, nobody ranked or picked', () => {
+    test('R14 SHOW-100 everyone active, grouped by the facts, alphabetically within each group, nobody ranked or picked', () => {
         const el = render(data, request);
         expect(el.shadowRoot.querySelector('h2.kv-panel-title').textContent).toBe('Pre-K');
         expect(el.shadowRoot.querySelector('.kv-panel-kind').textContent).toBe('Assign cover · 9:00 AM to 10:00 AM');
-        expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Cara Float', 'Ana Example', 'Ben Sample', 'Dov Test']);
         expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Assign', 'Assign', 'Assign', 'Assign']);
     });
 
@@ -65,15 +65,15 @@ describe('assign cover panel', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '09:30' }]
         });
         const el = render(busy, request, { room: 'classroom', break: 'rest', covering: 'filling in', planning: 'prep' });
-        expect(factsOf(el, 't-ben')).toEqual(['On rest, 9:00 AM to 9:30 AM', 'In Toddlers, 9:30 AM to 10:00 AM']);
-        expect(factsOf(el, 't-ana')[0]).toBe('Prep, 9:00 AM to 9:30 AM');
-        expect(factsOf(el, 't-cara')).toEqual(['Filling in Toddlers, 9:00 AM to 9:30 AM', 'On shift, not in a classroom, 9:30 AM to 10:00 AM']);
+        expect(factsOf(el, 't-ben')).toEqual(['On rest 9:00 AM to 9:30 AM, then in Toddlers']);
+        expect(factsOf(el, 't-ana')[0]).toBe('Prep 9:00 AM to 9:30 AM, then in Toddlers');
+        expect(factsOf(el, 't-cara')).toEqual(['Filling in Toddlers 9:00 AM to 9:30 AM, then free']);
         expect(factsOf(el, 't-dov')).toEqual(['Double-booked, 9:00 AM to 10:00 AM']);
         // A word starting with a vowel takes "an".
-        const area = render(busy, request, { room: 'area' });
-        expect(factsOf(area, 't-cara')[1]).toBe('On shift, not in an area, 9:30 AM to 10:00 AM');
+        const area = render(smallCenter(), request, { room: 'area' });
+        expect(factsOf(area, 't-cara')[0]).toBe('On shift, not in an area, 9:00 AM to 10:00 AM');
         const here = render(smallCenter(), { roomId: 'r-tod', start: '06:00', end: '07:30' });
-        expect(factsOf(here, 't-ana')).toEqual(['Not scheduled, 6:00 AM to 7:00 AM', 'Already in this room, 7:00 AM to 7:30 AM']);
+        expect(factsOf(here, 't-ana')).toEqual(['Not scheduled 6:00 AM to 7:00 AM, then already in this room']);
     });
 
     test('ACT-5 SHOW-15 choosing a teacher, closing, or pressing Escape tells the screen around it', () => {
@@ -188,7 +188,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         el.covers = covers;
         return flush().then(() => {
             // Find a teacher is the teachers' only label, set apart from who is covering (U4).
-            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here']);
+            expect(all(el, 'h3.section-head').map((h) => h.textContent)).toEqual(['Already covering here']);
             expect([el.shadowRoot.querySelector('.find').className, el.shadowRoot.querySelector('.find > span').textContent]).toEqual(['find kv-field find_after', 'Find a teacher']);
             const coverRows = all(el, '.option[data-cover-id]');
             expect(coverRows.map((r) => r.querySelector('.option-name').textContent)).toEqual(['Cara Float', '(no name)']);
@@ -305,7 +305,7 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
             });
     });
 
-    test('Find narrows the teachers by name as the admin types, keeps them alphabetical and says how many are shown', () => {
+    test('Find narrows the teachers by name as the admin types, across every group, and says how many are shown', () => {
         const el = render(data, request);
         const find = el.shadowRoot.querySelector('[data-find]');
         const names = () => all(el, '.option-name').map((n) => n.textContent);
@@ -316,7 +316,7 @@ describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
         find.dispatchEvent(new CustomEvent('input'));
         return flush()
             .then(() => {
-                expect([names(), shown()]).toEqual([['Ana Example', 'Ben Sample', 'Cara Float'], '3 teachers shown']);
+                expect([names(), shown()]).toEqual([['Cara Float', 'Ana Example', 'Ben Sample'], '3 teachers shown']);
                 find.value = 'DOV';
                 find.dispatchEvent(new CustomEvent('input'));
                 return flush();
