@@ -8,7 +8,10 @@ import { word, Word } from 'c/kvellWords';
  * when closed. Each stretch shows its count ("2 of 2", D70), set tight on a short stretch and shown
  * when pointed at or focused on one too short to hold it, with the rest on hover and for screen
  * readers, where the count is said plainly ("1 teacher, needs 2, 1 under"); an under or no-lead stretch opens Assign cover, and a stretch with a cover
- * in it opens who is covering there, to remove one (ACT-18). Stretches before opening and after
+ * in it opens who is covering there, to remove one (ACT-18). A stretch the admin marked fine (D92,
+ * R20) is calm, never said as covered: its count stays, with a small drawn mark, and on hover and
+ * for screen readers "Marked fine by Dana until 11:15 AM: fewer children" (SHOW-60); it opens Assign
+ * cover with the mark, to remove it (ACT-61). Stretches before opening and after
  * closing are drawn but left out of what a screen reader says (hidden).
  *
  * Plain functions over the rules' plan, no Salesforce code. Also shared with the home: problem
@@ -91,14 +94,15 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
     const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
     const segments = [];
-    const add = (from, to, kinds, said, actionable, count = '') => {
+    const add = (from, to, kinds, said, actionable, count = '', fine = null) => {
         const start = toClock(from);
         const end = toClock(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
         const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
         const see = `see who is ${w('covering')}`;
         let ariaLabel = title;
-        if (actionable && hasCovers) ariaLabel = `${title} Assign ${w('cover')}, or ${see}.`;
+        if (fine) ariaLabel = `${title} Remove the mark, or assign ${w('cover')}.`;
+        else if (actionable && hasCovers) ariaLabel = `${title} Assign ${w('cover')}, or ${see}.`;
         else if (actionable) ariaLabel = `${title} Assign ${w('cover')}.`;
         else if (hasCovers) ariaLabel = `${title} ${see.charAt(0).toUpperCase()}${see.slice(1)}.`;
         segments.push({
@@ -107,7 +111,9 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             end,
             actionable,
             hasCovers,
-            button: actionable || hasCovers,
+            button: actionable || hasCovers || Boolean(fine),
+            // The override that marks it fine (R21), for Assign cover to show and remove (ACT-61).
+            fine,
             // Not open yet, closed: drawn, but left out of what a screen reader goes through.
             hidden: kinds.includes('closed'),
             assign: String(actionable),
@@ -117,7 +123,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             closed: kinds.includes('closed'),
             from,
             to,
-            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers ? ' kv-target kv-focus' : ''}`,
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${fine ? ' seg_fine' : ''}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers || fine ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
             ariaLabel
@@ -136,6 +142,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     const need = Array(slots).fill(0);
     const have = Array(slots).fill(0);
     const noLead = Array(slots).fill(false);
+    const fineId = Array(slots).fill('');
     const mark = (list, fn) => {
         for (const s of list) {
             const from = Math.max(0, (toMinutes(s.start) - open) / STEP);
@@ -146,9 +153,11 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     mark(planned.staffing, (i, s) => {
         need[i] = s.need;
         have[i] = s.have;
+        fineId[i] = s.overrideId ?? '';
     });
     mark(planned.noLead, (i) => (noLead[i] = true));
-    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}`;
+    const overrides = new Map((planned.overrides ?? []).map((o) => [o.overrideId, o]));
+    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${fineId[i]}`;
     for (let i = 0; i < slots; ) {
         let j = i;
         while (j < slots && key(j) === key(i)) j++;
@@ -156,13 +165,14 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const h = have[i];
         const kinds = [];
         const parts = [];
+        const fine = overrides.get(fineId[i]) ?? null;
         if (n === null) {
             kinds.push('unknown');
             parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
         } else {
             // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
             parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
-            if (h < n) {
+            if (h < n && !fine) {
                 kinds.push('under');
                 parts.push(`${n - h} ${w('under')}`);
             }
@@ -173,11 +183,19 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             if (!kinds.length) kinds.push(n === 0 && h === 0 ? 'empty' : 'ok');
         }
         const count = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
-        add(open + i * STEP, open + j * STEP, kinds, parts.join(', '), kinds.includes('under') || kinds.includes('nolead'), count);
+        // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
+        const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
+        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), count, fine);
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
     return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
+}
+
+/** SHOW-60: "Marked fine by Dana until 11:15 AM: fewer children" ("Marked fine until …" when nobody is named). */
+export function fineWords(fine) {
+    const by = fine.by?.trim() ? ` by ${fine.by.trim()}` : '';
+    return `Marked fine${by} until ${clock(fine.until)}: fewer children`;
 }
 
 /** " seg_short" or " seg_tiny" for a stretch too short for its count at the usual spacing. */
@@ -204,11 +222,19 @@ export function dayStrip(segments, range, words) {
     const pct = (m) => `${Math.round(((m - range.start) / span) * 1000) / 10}%`;
     const parts = runs.map((r) => ({ key: `${r.kind}-${r.from}`, className: `kv-strip-${r.kind}`, style: `left:${pct(r.from)};width:${pct(r.to - r.from + range.start)}` }));
     const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toClock(r.from), toClock(r.to)));
+    // Stretches marked fine (R20) aren't under, and aren't said as covered either (SHOW-60).
+    const fines = [];
+    for (const s of segments.filter((x) => x.fine)) {
+        const last = fines.at(-1);
+        if (last && last.to === s.from) last.to = s.to;
+        else fines.push({ from: s.from, to: s.to });
+    }
+    const fine = fines.length ? ` Marked fine ${fines.map((f) => spoken(toClock(f.from), toClock(f.to))).join(' and ')}.` : '';
     let said;
     if (runs.length === 1 && runs[0].kind === 'closed' && runs[0].from === range.start && runs[0].to === range.end) said = 'Closed today.';
-    else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.`;
-    else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = 'Need unknown.';
-    else said = 'Covered all day.';
+    else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.${fine}`;
+    else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = `Need unknown.${fine}`;
+    else said = fine ? fine.trim() : 'Covered all day.';
     return { parts, words: said };
 }
 

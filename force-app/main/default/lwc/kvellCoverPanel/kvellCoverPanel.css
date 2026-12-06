@@ -140,3 +140,62 @@
     align-items: center;
     gap: var(--kv-space-2);
 }
+
+/* Marking the room fine (D92): an inner box (not a card) under the summary, white with a line, so
+   it reads as a quiet fact beside the teachers, never as the hatched "under" mark. The drawn tick is
+   the grid's own mark for "marked fine" (SHOW-60). */
+.fine {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0 0 var(--kv-space-3);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font-size: var(--kv-text-sm);
+}
+
+.fine-words {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kv-space-2);
+    margin: 0;
+}
+
+.fine-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--kv-blue);
+}
+
+.fine-title {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.fine-note,
+.fine-hint {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.fine-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* From and Until side by side. */
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+
+.mark-fine {
+    margin: 0 0 var(--kv-space-3);
+}

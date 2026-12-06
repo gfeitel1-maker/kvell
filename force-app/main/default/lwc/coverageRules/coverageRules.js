@@ -166,8 +166,9 @@ const BREAKISH = new Set(['break', 'planning']);
  * Work out one date: where each teacher is, what each room needs, which rooms are under, and the
  * problems a person should see. Returns plain data; never changes its input.
  *
- * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }, as
- * described in docs/data.md ("Rules input").
+ * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers, overrides },
+ * as described in docs/data.md ("Rules input"). An override ({ id, roomId, date, start, end, by,
+ * note }) is the admin marking a room fine for a time on its date (R20 to R22, D92).
  * Absence reasons are never read here, so they can't reach any result (D25).
  * Asking again for the same data set and date gives the same plan, worked out once.
  */
@@ -264,6 +265,8 @@ function prepare(data, date) {
         blocksByTeacher: new Map(),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
         covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
+        overrides: sortRecords((data.overrides ?? []).filter((o) => o.date === date)),
+        overridesByRoom: new Map(),
         problems,
         slotProblems: [],
         scheduled: new Set(),
@@ -280,7 +283,29 @@ function prepare(data, date) {
     const hoursRefused = checkTimes(center.openTime ?? '00:00', center.closeTime ?? '24:00');
     if (hoursRefused) problem(ctx, { rule: 'R11', kind: hoursRefused, recordKind: 'center' });
     applySpecialDays(ctx, center.specialDays ?? []);
+    checkOverrides(ctx);
     return ctx;
+}
+
+/**
+ * R22: an override is used only when its times are usable (on 5-minute marks, end after start) and
+ * its room is active; otherwise it changes nothing and is shown. Only those of the date planned
+ * reach here, so one can never reach past its date.
+ */
+function checkOverrides(ctx) {
+    for (const o of ctx.overrides) {
+        const refused = checkTimes(o.start, o.end);
+        if (refused) {
+            problem(ctx, { rule: 'R22', kind: refused, recordKind: 'override', recordId: o.id });
+            continue;
+        }
+        if (!ctx.roomsById.get(o.roomId)?.active) {
+            problem(ctx, { rule: 'R22', kind: 'inactiveRoom', recordKind: 'override', recordId: o.id, roomId: o.roomId });
+            continue;
+        }
+        if (!ctx.overridesByRoom.has(o.roomId)) ctx.overridesByRoom.set(o.roomId, []);
+        ctx.overridesByRoom.get(o.roomId).push(o);
+    }
 }
 
 /** Records sorted by id, keeping the first of any repeated id and flagging the repeat (R12). */
@@ -831,9 +856,28 @@ function notNeededCovers(ctx, rooms, locations) {
     }
 }
 
+/**
+ * R20: which override, if any, marks each slot of a room fine, within the room's open hours. Where
+ * two overlap, the one that lasts longer is said ("fine until" its end), then the first by id.
+ */
+function fineSlots(ctx, room, hours) {
+    const fine = Array(SLOTS).fill(null);
+    if (hours.closed) return fine;
+    for (const o of ctx.overridesByRoom.get(room.id) ?? []) {
+        const [from, to] = slotRange(o.start, o.end);
+        for (let i = Math.max(from, hours.open / SLOT_MINUTES); i < Math.min(to, hours.close / SLOT_MINUTES); i++) {
+            if (!fine[i] || toMinutes(o.end) > toMinutes(fine[i].end)) fine[i] = o;
+        }
+    }
+    return fine;
+}
+
 function publicRoom({ room, children, required, present, leads }, ctx) {
-    const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] > 0 }));
     const hours = hoursFor(ctx, room.id);
+    const fine = fineSlots(ctx, room, hours);
+    // A slot is marked fine only where the room would otherwise be under: elsewhere it is judged as usual.
+    const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] > 0, fine: need !== null && present[i] < need ? fine[i]?.id ?? null : null }));
+    const ownEnd = new Map((ctx.overridesByRoom.get(room.id) ?? []).map((o) => [o.id, o.end]));
     return {
         roomId: room.id,
         hours: hours.closed ? null : { open: toTime(hours.open), close: toTime(hours.close) },
@@ -845,17 +889,29 @@ function publicRoom({ room, children, required, present, leads }, ctx) {
             end: s.end
         })),
         // R7, R8: teachers present against required, through the open part of the day.
+        // R20: a stretch the admin marked fine (where it would be under) names its override (overrideId); its counts stay as they are.
         staffing: stretches(
             slots,
-            (s) => `${s.need}|${s.have}`,
-            (s) => s.need !== 0 || s.have > 0
-        ).map((s) => ({ need: s.need, have: s.have, start: s.start, end: s.end })),
+            (s) => `${s.need}|${s.have}|${s.fine ?? ''}`,
+            (s) => s.need !== 0 || s.have > 0 || s.fine !== null
+        ).map((s) => ({ need: s.need, have: s.have, start: s.start, end: s.end, ...(s.fine !== null ? { overrideId: s.fine } : {}) })),
         // R8: under when fewer present than required; consecutive equal shortfalls are one stretch.
+        // R20: never while the admin has marked the room fine; after the override ends it is judged again.
         under: stretches(
             slots,
             (s) => String(s.need - s.have),
-            (s) => s.need !== null && s.have < s.need
+            (s) => s.need !== null && s.have < s.need && s.fine === null
         ).map((s) => ({ short: s.need - s.have, start: s.start, end: s.end })),
+        // R21: the room's overrides as they apply today (within its open hours), with who marked it and why.
+        overrides: stretches(fine, (o) => o.id, (o) => o !== null).map((s) => ({
+            overrideId: s.id,
+            start: s.start,
+            end: s.end,
+            // Fine until the override ends, or the room closes if that comes first.
+            until: toTime(Math.min(toMinutes(ownEnd.get(s.id)), hours.close)),
+            by: typeof s.by === 'string' ? s.by : '',
+            note: typeof s.note === 'string' ? s.note : ''
+        })),
         // R13a: needs a teacher but no lead is present, only when the center asks (D74).
         noLead: stretches(slots, () => 1, (s) => ctx.leadRequired && s.need !== null && s.need >= 1 && !s.lead).map((s) => ({
             start: s.start,
@@ -887,7 +943,7 @@ function sortProblems(problems) {
 
 // ---------- what a problem is about ----------
 
-const RECORD_LISTS = { usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers' };
+const RECORD_LISTS = { usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', override: 'overrides' };
 
 /**
  * The teachers and rooms a problem is about, whatever fields it names them by: a teacher, a room,
@@ -903,7 +959,8 @@ export function problemSubjects(problem, data) {
         switch (recordKind) {
             case 'usualBlock':
             case 'absence':
-            case 'cover': {
+            case 'cover':
+            case 'override': {
                 const record = find(RECORD_LISTS[recordKind], id);
                 if (record?.teacherId) teacherIds.add(record.teacherId);
                 if (record?.roomId) roomIds.add(record.roomId);

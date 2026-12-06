@@ -33,7 +33,14 @@ const GAP_PX = 8;
  * with a cover in it can be chosen to see who is covering and remove one, ACT-18), `chosen`
  * { roomId, start, end } (the stretch whose details are open) and `now` ("10:20", the center's clock,
  * only when the day shown is today).
- * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen;
+ * A stretch the admin marked fine (D92) is calm with a small drawn mark; choosing it opens Assign
+ * cover with the mark (`assigncover` with `fine`, the override), so it can be removed (ACT-61).
+ * Marking a room fine or removing a mark in the details beside the grid (the panel's bubbling
+ * `markfine` and `removefine`) is saved from here, with the day's date, as one change through Kvell's
+ * door (a `save` that bubbles out of the frame, as every screen's save reaches whatever holds the
+ * records), and the details collapse (ACT-60, ACT-61).
+ *
+ * Events: `assigncover` { roomId, start, end, fine? } when an under, no-lead or marked-fine stretch is chosen;
  * `openroom` { roomId } when a room's name is chosen (its week, U14);
  * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen;
  * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid.
@@ -46,6 +53,8 @@ export default class KvellDailyView extends LightningElement {
     moreRight = false; // more rooms lie to the right, out of view
     scrolledToChosen = null; // the chosen stretch last scrolled into view
     onResize = () => this.measure();
+    onMarkFine = (event) => this.markFine(event);
+    onRemoveFine = (event) => this.removeFine(event);
 
     @api
     get plan() {
@@ -113,10 +122,33 @@ export default class KvellDailyView extends LightningElement {
 
     connectedCallback() {
         window.addEventListener('resize', this.onResize);
+        // The details beside the chosen stretch are slotted in, so their events reach this host.
+        this.addEventListener('markfine', this.onMarkFine);
+        this.addEventListener('removefine', this.onRemoveFine);
     }
 
     disconnectedCallback() {
         window.removeEventListener('resize', this.onResize);
+        this.removeEventListener('markfine', this.onMarkFine);
+        this.removeEventListener('removefine', this.onRemoveFine);
+    }
+
+    /** ACT-60: a room marked fine for a time on the day shown, saved as one Kvell Override. */
+    markFine(event) {
+        event.stopPropagation();
+        const { roomId, start, end, note } = event.detail;
+        this.save({ type: 'saveRecord', kind: 'override', record: { roomId, date: this.plan.date, start, end, note } });
+    }
+
+    /** ACT-61: a mark removed, after Remove the mark was asked and answered. */
+    removeFine(event) {
+        event.stopPropagation();
+        this.save({ type: 'removeRecord', kind: 'override', id: event.detail.overrideId });
+    }
+
+    save(change) {
+        this.dispatchEvent(new CustomEvent('save', { bubbles: true, composed: true, detail: { change } }));
+        this.dispatchEvent(new CustomEvent('collapse'));
     }
 
     renderedCallback() {
@@ -251,9 +283,15 @@ export default class KvellDailyView extends LightningElement {
 
     /** A stretch chosen: its details open in place, or, chosen again, they collapse. */
     handleStretch(event) {
-        const { roomId, start, end, assign, expanded } = event.currentTarget.dataset;
+        const { roomId, start, end, assign, expanded, fine } = event.currentTarget.dataset;
         if (expanded === 'true') {
             this.dispatchEvent(new CustomEvent('collapse'));
+            return;
+        }
+        if (fine === 'true') {
+            // Marked fine: Assign cover, with the mark to see and remove (ACT-61).
+            const seg = this.layout.columns.find((c) => c.id === roomId).segments.find((s) => s.start === start && s.end === end);
+            this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end, fine: { ...seg.fine } } }));
             return;
         }
         this.dispatchEvent(new CustomEvent(assign === 'true' ? 'assigncover' : 'showcovers', { detail: { roomId, start, end } }));
@@ -310,7 +348,7 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
             // The details follow the first chosen stretch's button (U20).
             const open = on && !opened;
             opened = opened || on;
-            return { ...seg, open, className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
+            return { ...seg, open, isFine: String(Boolean(seg.fine)), className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
         });
         // The chosen room widens even when no stretch matches the time chosen exactly, so its details always show.
         const wide = Boolean(chosen) && chosen.roomId === record.id;

@@ -32,9 +32,15 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R17 | Removing an absence never removes a cover | later (server) |
 | R18 | Messages are drafted, never sent automatically | built |
 | R19 | Messages go by each teacher's channel; failures shown | built |
+| R20 | An override (the admin marking a room fine for a time on one date, D92) takes that room out of "under" for those times, within its open hours; its counts stay as they are; after the override ends the room is judged again, and nothing else (a cover, a changed schedule) removes it | built |
+| R21 | Each override is listed on its room with who marked it, its note and the time it is fine until (its end, or the room's closing if earlier); where two overlap, the one lasting longer is said; Assign cover's facts and effects are unchanged by it | built |
+| R22 | An override with unusable times, or for a room that is inactive or gone, changes nothing and is flagged; one on another date or a closed day marks nothing | built |
 
 ## Decided by Greg while building
 
+- **A room marked fine stays judged by its set child count** (D28, D92): the override doesn't
+  change the count, the need or who is counted; it only stops those times being called under, so
+  they aren't counted on Today, the screens list or the calendar. The admin says it, never Kvell.
 - **Ratios are checked during opening hours only** (D49). Blocks outside them are flagged as
   outside hours, and a cover there is never called "not needed".
 - **Usual schedules on a closed day are not problems** (D50); only covers placed on it are.
@@ -94,15 +100,15 @@ fields it uses.
 | coverOverBreak | R10 | teacher, cover, times | A cover over the teacher's own break or planning time, so it's lost |
 | doubleBooked | R10 | teacher, records, times | In two rooms at once, so counted in neither |
 | duplicate | R10, R12 | records, or a repeated record | The same thing entered twice; it counts once |
-| endNotAfterStart | R11 | record | An end that isn't after its start, or a special day that would leave no hours |
-| inactiveRoom | R12 | record, room | A record uses a room that's inactive or doesn't exist |
+| endNotAfterStart | R11, R22 | record | An end that isn't after its start, or a special day that would leave no hours |
+| inactiveRoom | R12, R22 | record, room | A record uses a room that's inactive or doesn't exist |
 | inactiveTeacher | R5, R12 | teacher | An inactive teacher still has usual blocks or covers |
 | invalidRatio | R12 | room | An age group's children per teacher is below one, so it can't be used |
 | missingAgeGroup | R12 | room | A room names an age group that doesn't exist |
 | noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
 | notADate | R1 | usual block | A usual block's effective date isn't a real date, so it never applies |
-| notATime | R11 | record | A time that isn't a time |
-| notOnFiveMinutes | R11 | record | A time that isn't on a 5-minute mark |
+| notATime | R11, R22 | record | A time that isn't a time |
+| notOnFiveMinutes | R11, R22 | record | A time that isn't on a 5-minute mark |
 | nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |
 | outsideOpeningHours | R11 | record | Allowed, but outside opening hours (D39) |
 | unknownTeacher | R12 | record | A record names a teacher who isn't on the list |

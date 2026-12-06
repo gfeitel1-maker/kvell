@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
-import { spoken, NO_NAME } from 'c/kvellGrid';
+import { checkTimes } from 'c/coverageRules';
+import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
 
@@ -20,10 +21,18 @@ const focused = new WeakSet(); // panels that have taken focus once (not a field
  * saying how many are shown; what choosing a teacher would do as a problem tag with the drawn icon;
  * and a fade at the bottom while more of the list lies below.
  *
- * Inputs: `request` { roomId, start, end, assign? }, `options` from coverageRules.coverOptions,
+ * When the room is under there, "It's fine: fewer children" (D92) asks, in place, for which times on
+ * this day (the stretch to begin with, any times on the same day) and an optional note, then sends
+ * `markfine`; a stretch already marked fine shows who marked it, until when and the note, with
+ * Remove the mark, which asks first and sends `removefine` (ACT-60, ACT-61). Both bubble, so the
+ * grid around the panel saves them through Kvell's door with the day's date.
+ *
+ * Inputs: `request` { roomId, start, end, assign?, fine? } (fine: the override marking the stretch,
+ * as the plan lists it), `options` from coverageRules.coverOptions,
  * `covers` [{ id, name, start, end }] (the room's covers in the stretch), `rooms`, `words`,
  * `staffing` { have, need } (the stretch's teachers present and needed, for the summary line).
- * Events: `choose` { teacherId }, `remove` { coverId } and `close`.
+ * Events: `choose` { teacherId }, `remove` { coverId }, `close`, and, bubbling, `markfine`
+ * { roomId, start, end, note } and `removefine` { overrideId }.
  */
 export default class KvellCoverPanel extends LightningElement {
     @api request;
@@ -36,6 +45,10 @@ export default class KvellCoverPanel extends LightningElement {
     more = false; // more of the list lies below what shows
     confirming = null; // the cover whose Remove is being asked about
     focusNext = null; // where focus goes after the next render
+    marking = false; // "It's fine: fewer children" is open, asking for which times
+    fineDraft = { start: '', end: '', note: '' }; // what is typed there
+    fineError = ''; // why those times can't be used
+    askingFine = false; // Remove the mark is being asked about
 
     get isAssign() {
         return this.request?.assign !== false;
@@ -102,6 +115,100 @@ export default class KvellCoverPanel extends LightningElement {
     /** The panel, with the fade over its bottom edge while more of the list lies below. */
     get panelClass() {
         return this.more ? 'panel kv-card kv-surface panel_more' : 'panel kv-card kv-surface';
+    }
+
+    // ---------- marking the room fine (D92, ACT-60, ACT-61) ----------
+
+    /** The override marking this stretch fine, as the plan lists it, or null. */
+    get fine() {
+        return this.isAssign ? this.request?.fine ?? null : null;
+    }
+
+    /** "Marked fine by Dana until 10:15 AM: fewer children." */
+    get fineText() {
+        return `${fineWords(this.fine)}.`;
+    }
+
+    get fineNote() {
+        return this.fine?.note?.trim() ? `Note: ${this.fine.note.trim()}` : '';
+    }
+
+    /** Offered only in Assign cover, on a stretch that is under and not marked already. */
+    get canMarkFine() {
+        const { have, need } = this.staffing ?? {};
+        return this.isAssign && !this.fine && Number.isInteger(have) && Number.isInteger(need) && have < need;
+    }
+
+    /** "Mark Infants 3 fine: fewer children", heading the times asked for. */
+    get markTitle() {
+        return `Mark ${this.roomTitle} fine: fewer children`;
+    }
+
+    get askFineQuestion() {
+        return `Remove the mark? ${this.roomTitle} shows ${word('under', this.words)} again.`;
+    }
+
+    get fineErrorShown() {
+        return Boolean(this.fineError);
+    }
+
+    get fineInvalid() {
+        return this.fineError ? 'true' : 'false';
+    }
+
+    handleMarkFine() {
+        const { start, end } = this.request ?? {};
+        this.fineDraft = { start: start ?? '', end: end ?? '', note: '' };
+        this.fineError = '';
+        this.marking = true;
+        this.focusNext = '[data-fine-field="start"]';
+    }
+
+    handleFineInput(event) {
+        this.fineDraft = { ...this.fineDraft, [event.target.dataset.fineField]: event.target.value };
+    }
+
+    /** Cancel sends nothing and puts focus back on "It's fine: fewer children". */
+    handleCancelFine() {
+        this.marking = false;
+        this.fineError = '';
+        this.focusNext = '[data-action="mark-fine"]';
+    }
+
+    /** Times are checked here first, in plain words (ACT-62); the door checks them again. */
+    handleSaveFine(event) {
+        event.preventDefault();
+        const start = (this.fineDraft.start ?? '').slice(0, 5);
+        const end = (this.fineDraft.end ?? '').slice(0, 5);
+        const refused = checkTimes(start, end);
+        if (refused) {
+            this.fineError = {
+                notATime: 'Enter a time for From and Until, such as 9:00 AM.',
+                notOnFiveMinutes: 'Use times on 5-minute marks, such as 9:05 AM.',
+                endNotAfterStart: 'Until must be after From.'
+            }[refused];
+            this.focusNext = '[data-fine-field="start"]';
+            return;
+        }
+        this.marking = false;
+        this.fineError = '';
+        const note = (this.fineDraft.note ?? '').trim().slice(0, 255);
+        this.dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: this.request.roomId, start, end, note } }));
+    }
+
+    handleAskRemoveFine() {
+        this.askingFine = true;
+        this.focusNext = '[data-action="remove-fine"]';
+    }
+
+    handleKeepFine() {
+        this.askingFine = false;
+        this.focusNext = '[data-action="ask-remove-fine"]';
+    }
+
+    handleRemoveFine() {
+        this.askingFine = false;
+        this.dispatchEvent(new CustomEvent('removefine', { bubbles: true, detail: { overrideId: this.fine.overrideId } }));
     }
 
     handleFind(event) {
@@ -255,10 +362,12 @@ export default class KvellCoverPanel extends LightningElement {
         this.dispatchEvent(new CustomEvent('close'));
     }
 
-    /** Escape answers Keep while Remove is being asked about, and closes the panel otherwise. */
+    /** Escape answers Keep while Remove is being asked about, cancels marking fine, and closes the panel otherwise. */
     handleKeydown(event) {
         if (event.key !== 'Escape') return;
         if (this.confirming) this.handleKeep();
+        else if (this.askingFine) this.handleKeepFine();
+        else if (this.marking) this.handleCancelFine();
         else this.handleClose();
     }
 }

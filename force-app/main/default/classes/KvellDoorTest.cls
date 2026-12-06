@@ -354,6 +354,65 @@ private class KvellDoorTest {
         Assert.areEqual(14, room('Toddlers 1').Child_Count__c);
     }
 
+    private static Map<String, Object> overrideChange(Id roomId, String seen) {
+        return new Map<String, Object>{
+            'label' => 'Marked Toddlers 1 fine on Monday, December 7, 9:00 AM to 10:15 AM', 'area' => 'Rooms', 'action' => 'Added', 'seen' => seen,
+            'steps' => new List<Object>{ new Map<String, Object>{
+                'op' => 'create', 'o' => 'Kvell_Override__c', 'ref' => 'r0', 'name' => 'Toddlers 1 marked fine',
+                'fields' => new Map<String, Object>{
+                    'Room__c' => roomId, 'Date__c' => '2026-12-07', 'Start_Time__c' => '09:00:00.000Z', 'End_Time__c' => '10:15:00.000Z', 'Note__c' => 'Field trip'
+                }
+            } }
+        };
+    }
+
+    // ACT-60 ACT-61 ACCESS-33 HIST-1 HIST-6
+    @IsTest
+    static void aRoomMarkedFineGoesThroughTheDoorAndAnyAdminCanRemoveItOrUndoIt() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        Map<String, Object> made;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            made = send(overrideChange(toddlers.Id, fresh()));
+            undone = send(new Map<String, Object>{ 'undo' => made.get('entryId') });
+        }
+        Assert.areEqual(true, made.get('ok'), String.valueOf(made));
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Override__c], 'undo takes the mark away');
+        Map<String, Object> again;
+        System.runAs(dana) {
+            again = send(overrideChange(toddlers.Id, fresh()));
+        }
+        Kvell_Override__c mark = [SELECT Id, Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedById FROM Kvell_Override__c];
+        Assert.areEqual(Time.newInstance(10, 15, 0, 0), mark.End_Time__c);
+        Assert.areEqual(dana.Id, mark.CreatedById, 'who marked it is Salesforce\'s to record');
+        Kvell_Change__c entry = [SELECT Area__c, Action__c, Records__c FROM Kvell_Change__c WHERE Id = :(Id) again.get('entryId')];
+        Assert.areEqual('Rooms', entry.Area__c);
+        Assert.areEqual('Added', entry.Action__c);
+        // Another admin removes Dana's mark (two admins, D93): through the door, kept in the history.
+        Map<String, Object> removed;
+        System.runAs(jordan) {
+            removed = send(new Map<String, Object>{
+                'label' => 'Removed the mark on Toddlers 1', 'area' => 'Rooms', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Override__c', 'id' => mark.Id, 'name' => 'Toddlers 1 marked fine' } }
+            });
+        }
+        Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Override__c]);
+        // Times a mark can't have are refused by the same rules as a cover's, with nothing saved.
+        Map<String, Object> backwards = overrideChange(toddlers.Id, fresh());
+        Map<String, Object> step = (Map<String, Object>) ((List<Object>) backwards.get('steps'))[0];
+        ((Map<String, Object>) step.get('fields')).put('End_Time__c', '08:00:00.000Z');
+        Map<String, Object> refused;
+        System.runAs(dana) {
+            refused = send(backwards);
+        }
+        Assert.areEqual('refused', refused.get('kind'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Override__c]);
+    }
+
     // HIST-5 DATA-6
     @IsTest
     static void linksBecomeExactlyWhatIsWantedWorkedOutFromWhatIsHeldNow() {

@@ -25,8 +25,8 @@ const MESSAGE_KINDS = { New: 'new', Update: 'update' };
 /**
  * raw: the record lists as the Apex loader returns them:
  * { centers, ageGroups, rooms, roomAgeGroups, dailyCounts, teachers, usualBlocks, absences, covers,
- *   specialDays, specialDayRooms }. Any list may be missing.
- * Returns { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers, words }.
+ *   specialDays, specialDayRooms, overrides }. Any list may be missing.
+ * Returns { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers, overrides, words }.
  * With more than one center record, the first by id is used (docs/data.md).
  */
 export function toCenterData(raw = {}) {
@@ -114,6 +114,19 @@ export function toCenterData(raw = {}) {
             start: wallClock(c.Start_Time__c),
             end: wallClock(c.End_Time__c)
         })),
+        // Rooms the admin marked fine for a time (D92, R20): who marked it is Salesforce's own record of
+        // who made it, by first name as Kvell names people elsewhere ("Marked fine by Dana").
+        overrides: list('overrides').map((o) => ({
+            id: o.Id,
+            roomId: o.Room__c,
+            date: o.Date__c,
+            start: wallClock(o.Start_Time__c),
+            end: wallClock(o.End_Time__c),
+            note: o.Note__c ?? '',
+            by: o.CreatedBy?.FirstName || o.CreatedBy?.Name || '',
+            byId: o.CreatedById ?? null,
+            at: o.CreatedDate ?? null
+        })),
         // Time-off requests to process (D65). Their text, like an absence reason, is for the requests screen only.
         requests: list('requests').map((r) => ({
             id: r.Id,
@@ -195,6 +208,7 @@ const API_NAMES = {
     specialDay: 'Kvell_Special_Day__c',
     request: 'Kvell_Request__c',
     message: 'Kvell_Message__c',
+    override: 'Kvell_Override__c',
     roomAgeGroup: 'Kvell_Room_Age_Group__c',
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
@@ -253,6 +267,8 @@ const FIELDS = {
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']
     },
+    // Who marked it fine and when are Salesforce's to record (CreatedBy, CreatedDate), never written here.
+    override: { roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], note: ['Note__c'] },
     // Who sent it and when are Salesforce's to record (KvellController.sendMessages), never written here.
     message: {
         teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
@@ -288,9 +304,9 @@ export function apiNameOf(kind) {
 
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
-    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages'
+    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms'
 };
-const HELD = { ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests', message: 'messages', dailyCount: 'dailyCounts' };
+const HELD = { ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests', message: 'messages', dailyCount: 'dailyCounts', override: 'overrides' };
 const LINK_KINDS = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomIds', 'specialDayRooms'] };
 
 /** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
@@ -341,6 +357,8 @@ export function recordName(part, data) {
             return `the ${word('message', words)} to ${teacher}`;
         case 'specialDay':
             return r.label?.trim() || 'the special day';
+        case 'override':
+            return `the fine mark on ${nameOf(data?.rooms, r.roomId)}`;
         case 'center':
             return "the center's settings";
         default:
@@ -365,6 +383,12 @@ function partLabel(part, data) {
             return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
         case 'center':
             return "Changed the center's settings";
+        case 'override': {
+            // ACT-60, ACT-61: "Marked Infants 3 fine on Tuesday, December 8, 9:00 AM to 10:15 AM: fewer children".
+            const room = nameOf(data?.rooms, r.roomId);
+            if (verb === 'Added') return `Marked ${room} fine${onDay(r.date)}${atTimes(r.start, r.end)}: fewer children`;
+            return `${verb} the fine mark on ${room}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        }
         case 'request':
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
             return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;

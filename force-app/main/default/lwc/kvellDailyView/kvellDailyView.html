@@ -56,10 +56,11 @@
                                                 data-start={seg.start}
                                                 data-end={seg.end}
                                                 data-assign={seg.assign}
+                                                data-fine={seg.isFine}
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><svg lwc:if={seg.fine} class="seg-icon seg-fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
@@ -86,10 +87,11 @@
                                                 data-start={seg.start}
                                                 data-end={seg.end}
                                                 data-assign={seg.assign}
+                                                data-fine={seg.isFine}
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><svg lwc:if={seg.fine} class="seg-icon seg-fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
@@ -115,10 +117,11 @@
                                                 data-start={seg.start}
                                                 data-end={seg.end}
                                                 data-assign={seg.assign}
+                                                data-fine={seg.isFine}
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><svg lwc:if={seg.fine} class="seg-icon seg-fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
@@ -145,10 +148,11 @@
                                                 data-start={seg.start}
                                                 data-end={seg.end}
                                                 data-assign={seg.assign}
+                                                data-fine={seg.isFine}
                                                 data-expanded={seg.expanded}
                                                 onclick={handleStretch}
                                             >
-                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
+                                                <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg><svg lwc:if={seg.fine} class="seg-icon seg-fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>{seg.label}</span>
                                             </button>
                                         </li>
                                         <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">

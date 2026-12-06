@@ -1,0 +1,157 @@
+import { createElement } from 'lwc';
+import KvellCoverPanel from 'c/kvellCoverPanel';
+import { coverOptions } from 'c/coverageRules';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Toddlers is 1 of 2 from 9 to 11 (Ben is out); all invented.
+const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+const flush = () => Promise.resolve().then(() => Promise.resolve());
+
+function render(request, staffing = { have: 1, need: 2 }) {
+    const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
+    el.request = request;
+    el.options = request.assign === false ? [] : coverOptions(data, MONDAY, request.roomId, request.start, request.end);
+    el.rooms = data.rooms;
+    el.staffing = staffing;
+    document.body.appendChild(el);
+    return el;
+}
+
+const q = (el, s) => el.shadowRoot.querySelector(s);
+const type = (input, value) => {
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+};
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('ACT-60 marking a room fine from Assign cover', () => {
+    test('ACT-60 under here: "It\'s fine: fewer children" asks for which times, the stretch to begin with, and a note', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const offer = q(el, '[data-action="mark-fine"]');
+        expect([offer.textContent, offer.className]).toEqual(["It's fine: fewer children", 'mark-fine kv-button kv-button_secondary kv-button_small kv-focus']);
+        offer.click();
+        await flush();
+        const [from, until] = [q(el, '[data-fine-field="start"]'), q(el, '[data-fine-field="end"]')];
+        expect([from.value, until.value, from.type, from.step]).toEqual(['09:00', '11:00', 'time', '300']);
+        expect(el.shadowRoot.activeElement).toBe(from);
+        expect(q(el, '[data-fine-form] .fine-title').textContent).toBe('Mark Toddlers fine: fewer children');
+        expect(q(el, '[data-fine-form] .fine-hint').textContent).toBe('This day only. After the time it is marked fine until, Kvell judges the room again.');
+        expect(q(el, '[data-fine-note-hint]').textContent).toBe("Why it's fine, such as a field trip. Don't write children's names.");
+        expect(q(el, '[data-fine-field="note"]').maxLength).toBe(255);
+        expect(q(el, '[data-action="save-fine"]').textContent).toBe('Mark it fine');
+    });
+
+    test('ACT-60 Mark it fine sends the room, the times chosen (widened on the same day) and the note, bubbling to the grid', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const marked = jest.fn();
+        document.body.addEventListener('markfine', marked);
+        q(el, '[data-action="mark-fine"]').click();
+        await flush();
+        type(q(el, '[data-fine-field="start"]'), '08:30');
+        type(q(el, '[data-fine-field="end"]'), '11:15');
+        type(q(el, '[data-fine-field="note"]'), '  Field trip  ');
+        q(el, '[data-action="save-fine"]').click();
+        await flush();
+        document.body.removeEventListener('markfine', marked);
+        expect(marked).toHaveBeenCalledTimes(1);
+        expect(marked.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '08:30', end: '11:15', note: 'Field trip' });
+        expect(q(el, '[data-fine-form]')).toBeNull();
+    });
+
+    test('ACT-62 times that can\'t be used are refused in plain words, next to the times, and nothing is sent', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const marked = jest.fn();
+        el.addEventListener('markfine', marked);
+        q(el, '[data-action="mark-fine"]').click();
+        await flush();
+        const refusal = async (start, end) => {
+            type(q(el, '[data-fine-field="start"]'), start);
+            type(q(el, '[data-fine-field="end"]'), end);
+            q(el, '[data-action="save-fine"]').click();
+            await flush();
+            return q(el, '[data-fine-error]')?.textContent;
+        };
+        expect(await refusal('11:00', '09:00')).toBe('Until must be after From.');
+        expect(q(el, '[data-fine-field="start"]').getAttribute('aria-invalid')).toBe('true');
+        expect(el.shadowRoot.activeElement).toBe(q(el, '[data-fine-field="start"]'));
+        expect(await refusal('09:02', '10:00')).toBe('Use times on 5-minute marks, such as 9:05 AM.');
+        expect(await refusal('', '10:00')).toBe('Enter a time for From and Until, such as 9:00 AM.');
+        expect(marked).not.toHaveBeenCalled();
+        // Seconds from a time picker are dropped, never refused.
+        expect(await refusal('09:00:00', '10:00:00')).toBeUndefined();
+        expect(marked.mock.calls[0][0].detail).toMatchObject({ start: '09:00', end: '10:00', note: '' });
+    });
+
+    test('ACT-60 Cancel and Escape send nothing and put focus back on the offer; the offer is only where the room is under', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const marked = jest.fn();
+        const closed = jest.fn();
+        el.addEventListener('markfine', marked);
+        el.addEventListener('close', closed);
+        q(el, '[data-action="mark-fine"]').click();
+        await flush();
+        q(el, '[data-action="cancel-fine"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(q(el, '[data-action="mark-fine"]'));
+        q(el, '[data-action="mark-fine"]').click();
+        await flush();
+        q(el, 'section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect(q(el, '[data-fine-form]')).toBeNull();
+        expect([marked.mock.calls.length, closed.mock.calls.length]).toEqual([0, 0]);
+        expect(q(render({ roomId: 'r-tod', start: '07:00', end: '09:00' }, { have: 2, need: 2 }), '[data-action="mark-fine"]')).toBeNull();
+        expect(q(render({ roomId: 'r-tod', start: '09:00', end: '11:00', assign: false }), '[data-action="mark-fine"]')).toBeNull();
+        expect(q(render({ roomId: 'r-tod', start: '09:00', end: '11:00' }, null), '[data-action="mark-fine"]')).toBeNull();
+    });
+});
+
+describe('ACT-61 SHOW-62 a stretch marked fine shows the mark in Assign cover, to remove it', () => {
+    const fine = { overrideId: 'o1', start: '09:00', end: '10:15', until: '10:15', by: 'Dana', note: 'Field trip' };
+
+    test('SHOW-62 who marked it, until when and the note, with the drawn mark; the teachers are still there to choose', () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine });
+        expect(q(el, '.fine-words').textContent).toBe('Marked fine by Dana until 10:15 AM: fewer children.');
+        expect(q(el, '.fine-words svg').getAttribute('aria-hidden')).toBe('true');
+        expect(q(el, '.fine-note').textContent).toBe('Note: Field trip');
+        expect(q(el, '[data-action="mark-fine"]')).toBeNull();
+        expect(el.shadowRoot.querySelectorAll('.option[data-teacher-id]').length).toBe(4);
+        expect(q(render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine: { ...fine, note: ' ' } }), '.fine-note')).toBeNull();
+    });
+
+    test('ACT-61 Remove the mark asks first; Keep and Escape send nothing; Remove the mark sends the override', async () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine });
+        const removed = jest.fn();
+        const closed = jest.fn();
+        document.body.addEventListener('removefine', removed);
+        el.addEventListener('close', closed);
+        const ask = q(el, '[data-action="ask-remove-fine"]');
+        expect([ask.textContent, ask.className]).toEqual(['Remove the mark', 'kv-button kv-button_text kv-focus']);
+        ask.click();
+        await flush();
+        expect(q(el, '.fine-actions .kv-label').textContent).toBe('Remove the mark? Toddlers shows under again.');
+        expect(el.shadowRoot.activeElement).toBe(q(el, '[data-action="remove-fine"]'));
+        q(el, '[data-action="keep-fine"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(q(el, '[data-action="ask-remove-fine"]'));
+        q(el, '[data-action="ask-remove-fine"]').click();
+        await flush();
+        q(el, 'section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect([removed.mock.calls.length, closed.mock.calls.length]).toEqual([0, 0]);
+        q(el, '[data-action="ask-remove-fine"]').click();
+        await flush();
+        q(el, '[data-action="remove-fine"]').click();
+        await flush();
+        document.body.removeEventListener('removefine', removed);
+        expect(removed.mock.calls.map((c) => c[0].detail)).toEqual([{ overrideId: 'o1' }]);
+    });
+
+    test('SHOW-62 nobody named and no note: the mark still reads; who is covering alone shows no mark', () => {
+        const el = render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine: { ...fine, by: '', note: '' } });
+        expect(q(el, '.fine-words').textContent).toBe('Marked fine until 10:15 AM: fewer children.');
+        expect(q(render({ roomId: 'r-tod', start: '09:00', end: '10:15', fine, assign: false }), '[data-fine]')).toBeNull();
+    });
+});

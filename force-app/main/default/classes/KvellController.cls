@@ -56,6 +56,12 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Room__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
+        // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.
+        result.put('overrides', [
+            SELECT Id, Room__c, Date__c, Start_Time__c, End_Time__c, Note__c, CreatedDate, CreatedById, CreatedBy.FirstName, CreatedBy.Name
+            FROM Kvell_Override__c
+            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+        ]);
         List<Kvell_Special_Day__c> specialDays = [
             SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c FROM Kvell_Special_Day__c
             WHERE Date__c >= :fromDate WITH USER_MODE ORDER BY Id

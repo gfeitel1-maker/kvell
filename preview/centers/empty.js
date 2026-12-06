@@ -14,6 +14,7 @@ export function emptyExampleCenter() {
         usualBlocks: [],
         absences: [],
         covers: [],
+        overrides: [],
         requests: [],
         messages: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
