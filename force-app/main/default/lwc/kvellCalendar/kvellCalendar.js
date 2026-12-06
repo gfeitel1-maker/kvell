@@ -57,13 +57,24 @@ export default class KvellCalendar extends LightningElement {
         return this.input.months === 0 ? 'This month' : 'Month';
     }
 
-    /** Already showing today's week or month: "This week" / "This month" can't be used, but keep focus. */
-    get thisWeekDisabled() {
+    /**
+     * Already showing today's week or month: "This week" / "This month" is chosen (pressed, shaded
+     * with a full outline, D73), the "you are here" look, never a faded button that reads as broken.
+     */
+    get thisWeekShown() {
         return String(this.input.weeks === 0);
     }
 
-    get thisMonthDisabled() {
+    get thisMonthShown() {
         return String(this.input.months === 0);
+    }
+
+    get thisWeekClass() {
+        return thisClass(this.input.weeks === 0);
+    }
+
+    get thisMonthClass() {
+        return thisClass(this.input.months === 0);
     }
 
     previousWeek() {
@@ -93,4 +104,9 @@ export default class KvellCalendar extends LightningElement {
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
+}
+
+/** "This week" / "This month": the small outlined button, chosen while today's shows. */
+function thisClass(shown) {
+    return `kv-button kv-button_secondary kv-button_small kv-focus${shown ? ' kv-selected' : ''}`;
 }

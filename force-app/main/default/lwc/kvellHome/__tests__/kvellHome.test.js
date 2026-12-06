@@ -406,4 +406,49 @@ describe('home', () => {
         expect(rowsOf(el, 'setup')).toHaveLength(0);
         expect(group(el, 'setup').querySelector('.empty').textContent).toBe('Nothing missing.');
     });
+
+    test('SHOW-17 only Coverage rows start with a mark; requests, setup needs and updates start with their words (U6)', () => {
+        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
+        data.requests = [{ id: 'q1', teacherId: 't-ben', status: 'new', kind: 'sick', startDate: TUESDAY, endDate: TUESDAY }];
+        data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
+        const el = render(data);
+        const marks = (key) => rowsOf(el, key).map((r) => Boolean(r.querySelector('.mark')));
+        expect(marks('coverage').length).toBeGreaterThan(0);
+        expect(marks('coverage').every(Boolean)).toBe(true);
+        expect([marks('requests'), marks('setup').some(Boolean), marks('updates').some(Boolean)]).toEqual([[false], false, false]);
+        expect(group(el, 'updates').querySelectorAll('.kv-row').length).toBeGreaterThan(0);
+    });
+
+    test('SHOW-17 an action that only goes to another screen or the grid is a link; the main action stays a button (U21)', async () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
+        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus wide'], ['Open in the grid', 'kv-link kv-link_forward kv-focus']]);
+        const handler = opened(el);
+        panel(el, 'chosen').querySelector('[data-action="grid"]').click();
+        expect(handler).toHaveBeenCalledTimes(1);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\n\.kv-link \{[^}]*color: var\(--kv-blue\);/);
+        expect(shared).toMatch(/\.kv-link:focus-visible \{\s*outline: 2px solid var\(--kv-blue\);/);
+        expect(shared).toMatch(/\.kv-link_forward::after \{\s*content: '\\203A';/);
+    });
+
+    test('SHOW-28 a button that can\'t be used is white with a grey border and muted words, never faded; a date or time field keeps its ring on its picker', () => {
+        const el = render(smallCenter());
+        const email = panel(el, 'plan').querySelector('[data-action="email"]');
+        expect([email.disabled, email.className]).toEqual([true, 'kv-button kv-button_secondary kv-focus wide']);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        const disabled = shared.match(/\.kv-button\[disabled\],\s*\.kv-button\[aria-disabled='true'\] \{([^}]*)\}/)[1];
+        expect([/opacity/.test(disabled), /background: var\(--kv-white\);/.test(disabled), /border-color: var\(--kv-line\);/.test(disabled), /color: var\(--kv-muted\);/.test(disabled)])
+            .toEqual([false, true, true, true]);
+        expect(shared).toMatch(/\.kv-input:focus,\s*\.kv-input:focus-within,/);
+    });
+
+    test('LEAVE-7 the shared tabs are a segmented control unlike the filters: a well with no border, the chosen tab raised white without a blue outline (U20)', () => {
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        const tabs = shared.match(/\n\.kv-tabs \{([^}]*)\}/)[1];
+        const chosen = shared.match(/\.kv-tab\[aria-selected='true'\] \{([^}]*)\}/)[1];
+        expect([/background: var\(--kv-well\);/.test(tabs), /border:/.test(tabs)]).toEqual([true, false]);
+        expect([/background: var\(--kv-white\);/.test(chosen), /box-shadow: var\(--kv-lift-shadow\);/.test(chosen), /--kv-blue/.test(chosen)]).toEqual([true, true, false]);
+    });
+
 });

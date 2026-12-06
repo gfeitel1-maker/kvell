@@ -125,6 +125,12 @@
     width: 100%;
 }
 
+/* A link to another screen sits at the start of the column, never stretched like a button. */
+.panel .kv-link,
+.inline-actions .kv-link {
+    justify-self: start;
+}
+
 .plan-action {
     display: grid;
     gap: 2px;

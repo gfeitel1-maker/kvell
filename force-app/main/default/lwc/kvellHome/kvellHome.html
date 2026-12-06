@@ -15,7 +15,7 @@
                     <template lwc:if={group.hasRows}>
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
-                                <span class={row.markClass} aria-hidden="true"></span>
+                                <span lwc:if={row.hasMark} class={row.markClass} aria-hidden="true"></span>
                                 <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
                                 <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
                             </button>
@@ -33,7 +33,6 @@
                 <div class="group-head"><h2 class="kv-title">Updates</h2></div>
                 <template for:each={view.updates} for:item="update">
                     <div key={update.key} class="kv-row kv-row_still">
-                        <span class="mark kv-mark-away" aria-hidden="true"></span>
                         <span class="kv-row-what"><b>{update.title}</b><span>{update.detail}</span></span>
                     </div>
                 </template>

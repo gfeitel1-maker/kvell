@@ -43,7 +43,7 @@ export default class KvellHome extends LightningElement {
 
     change(changes) {
         this.input = { ...this.input, ...changes };
-        this.view = roundUp(this.input);
+        this.view = homeView(roundUp(this.input));
     }
 
     get hasData() {
@@ -120,4 +120,22 @@ export default class KvellHome extends LightningElement {
             this.fallback = this.view.summaryText;
         }
     }
+}
+
+/**
+ * The round-up as the home draws it: a mark only on Coverage rows, where it means under or covered
+ * (D55, D62), never an empty square on a request or setup line; and an action that only goes to
+ * another screen or the grid is a link, the main action staying a button (buttons do things, links
+ * go places).
+ */
+function homeView(view) {
+    const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
+    return {
+        ...view,
+        groups: view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage' })) })),
+        chosen: view.chosen && {
+            ...view.chosen,
+            actions: view.chosen.actions.map((a) => (link(a) ? { ...a, className: 'kv-link kv-link_forward kv-focus' } : a))
+        }
+    };
 }

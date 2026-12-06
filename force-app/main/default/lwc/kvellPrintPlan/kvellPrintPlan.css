@@ -7,14 +7,22 @@
     font-size: 11pt;
 }
 
-.room {
-    break-after: page;
-    page-break-after: always;
+/* US Letter with half-inch margins, so nothing touches the paper's edge. */
+@page {
+    size: letter;
+    margin: 0.5in;
 }
 
-.room:last-child {
-    break-after: auto;
-    page-break-after: auto;
+/* Each room starts a new page; on screen (a preview) the rooms are spaced apart instead. */
+.room + .room {
+    break-before: page;
+    page-break-before: always;
+}
+
+@media screen {
+    .room + .room {
+        margin-top: 24pt;
+    }
 }
 
 .page-head {
@@ -35,9 +43,19 @@
     overflow-wrap: anywhere;
 }
 
+/* Every room's table has the same columns, so the pages line up when posted side by side. */
 .stretches {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
+}
+
+.col-time {
+    width: 12.5em;
+}
+
+.col-count {
+    width: 10em;
 }
 
 .stretches th,
@@ -57,6 +75,10 @@
     font-weight: 400;
 }
 
+.stretches td {
+    overflow-wrap: break-word;
+}
+
 /* A stretch to act on is bold and says so in words, never told by colour alone. */
 .problem td {
     font-weight: 700;
@@ -64,6 +86,10 @@
 
 .stretches tr {
     break-inside: avoid;
+}
+
+.covers {
+    margin-bottom: 12pt;
 }
 
 .covers-head {

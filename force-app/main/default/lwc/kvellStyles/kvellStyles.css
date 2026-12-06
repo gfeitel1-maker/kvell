@@ -17,6 +17,8 @@
     --kv-radius: 12px;
     --kv-radius-small: 8px;
     --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
+    /* The sunken well (a segmented control's track, a closed day): the grey a step darker, mixed from the line. */
+    --kv-well: color-mix(in srgb, var(--kv-line) 25%, var(--kv-grey));
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
@@ -68,12 +70,15 @@
     box-shadow: var(--kv-lift-shadow);
 }
 /*
- * A button that can't be used now (already showing, nothing to save, a save under way): its own
- * look, faded, and it doesn't lift. Never a grey fill, which reads as broken.
+ * A button that can't be used now (not built yet, nothing to save, a save under way): white with a
+ * grey border and muted text (AA on white), never faded and never a grey fill, and it doesn't lift.
+ * Its reason goes in a hint or its title. "You are here" (This week, Today) is chosen, not this.
  */
 .kv-button[disabled],
 .kv-button[aria-disabled='true'] {
-    opacity: 0.5;
+    background: var(--kv-white);
+    border-color: var(--kv-line);
+    color: var(--kv-muted);
     cursor: default;
     transform: none;
     box-shadow: none;
@@ -96,6 +101,83 @@
     outline: 2px solid var(--kv-blue);
     outline-offset: 2px;
 }
+/*
+ * Going to another screen or another week is a link, never a button (buttons do things, links go
+ * places): blue words with an arrow, underlined on hover, the same focus ring. It may stay a button
+ * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹.
+ */
+.kv-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    min-height: 24px;
+    padding: 2px 0;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--kv-blue);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.kv-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.kv-link:focus-visible {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: 2px;
+}
+.kv-link_forward::after {
+    content: '\203A';
+    content: '\203A' / '';
+}
+.kv-link_back::before {
+    content: '\2039';
+    content: '\2039' / '';
+}
+
+/*
+ * Tabs switch the whole view: a segmented control on the sunken well, no border; the chosen tab is
+ * raised white with ink words, never a blue outline, so it never looks like a chosen filter chip.
+ */
+.kv-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-1);
+    border-radius: var(--kv-radius);
+    background: var(--kv-well);
+}
+.kv-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+.kv-tab:hover {
+    color: var(--kv-ink);
+}
+.kv-tab[aria-selected='true'] {
+    background: var(--kv-white);
+    color: var(--kv-ink);
+    box-shadow: var(--kv-lift-shadow);
+}
+.kv-tab:focus-visible {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: 2px;
+}
+
 /*
  * A heading that takes focus when a screen or an editor opens is not a control: it shows no ring,
  * and focus never scrolls it up against the window's top edge.
@@ -260,7 +342,12 @@ h3[tabindex='-1']:focus-visible {
     color: var(--kv-ink);
     transition: border-color var(--kv-motion), box-shadow var(--kv-motion);
 }
+/*
+ * A date or time field's picker button (the clock or calendar at its end) is its own Tab stop, and
+ * the field itself isn't :focus then; :focus-within is, so the field keeps its ring there too.
+ */
 .kv-input:focus,
+.kv-input:focus-within,
 .kv-select:focus,
 .kv-textarea:focus {
     outline: none;

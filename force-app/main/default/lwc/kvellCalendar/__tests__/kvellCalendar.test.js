@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe('calendar', () => {
-    test('SHOW-19 Calendar: this week, today marked, closed days dashed; choosing a day opens it', async () => {
+    test('SHOW-19 Calendar: this week, today marked, closed days said so; choosing a day opens it', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const days = all(el, '.week .day');
         expect(days.map((d) => d.querySelector('.day-name').textContent)).toEqual(['Mon 7Today', 'Tue 8', 'Wed 9', 'Thu 10', 'Fri 11', 'Sat 12', 'Sun 13']);
@@ -42,7 +42,7 @@ describe('calendar', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
     });
 
-    test('SHOW-19 Calendar: this month (D58), rooms under, no lead, special days; days not loaded dashed', async () => {
+    test('SHOW-19 Calendar: this month (D58), rooms under, no lead, special days; days not loaded said so', async () => {
         const data = { ...leadCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), range: { from: '2026-12-02', to: '2026-12-09' } };
         data.center = { ...data.center, specialDays: [{ id: 's1', date: TUESDAY, label: 'Pajama day', openTime: '08:00' }, { id: 's2', date: '2026-12-09', closeTime: '17:00' }] };
         // Tuesday has everyone's usual week; Wednesday the same with a lead's break, so no lead only.
@@ -100,9 +100,12 @@ describe('calendar', () => {
     test('SHOW-25 words on a day\'s stripes or hatching sit on a white backing; the cards are working surfaces', () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const cell = all(el, '.month .cell').find((c) => c.dataset.date === MONDAY);
-        expect([cell.querySelector('.cell-number'), ...cell.querySelectorAll('.cell-fact')].map((n) => n.classList.contains('kv-on-mark'))).toEqual([true, true, true]);
+        // U18: one white backing behind all of a day's facts, never a strip per line over the stripes.
+        expect([cell.querySelector('.cell-number'), ...cell.querySelectorAll('.cell-facts')].map((n) => n.classList.contains('kv-on-mark'))).toEqual([true, true]);
+        expect([...cell.querySelectorAll('.cell-facts .cell-fact')].map((n) => n.classList.contains('kv-on-mark'))).toEqual([false, false]);
         const monday = all(el, '.week .day')[0];
-        expect([...monday.querySelectorAll('.day-fact')].every((n) => n.classList.contains('kv-on-mark'))).toBe(true);
+        expect([...monday.querySelectorAll('.day-facts')].map((n) => [n.classList.contains('kv-on-mark'), n.querySelectorAll('.day-fact').length])).toEqual([[true, 2]]);
+        expect([...monday.querySelectorAll('.day-fact')].some((n) => n.classList.contains('kv-on-mark'))).toBe(false);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-on-mark \{\s*padding: 0 3px;\s*border-radius: 3px;\s*background: var\(--kv-white\);/);
         expect(all(el, '[data-card]').map((c) => c.className)).toEqual(['kv-card kv-surface group', 'kv-card kv-surface group']);
@@ -155,19 +158,21 @@ describe('calendar', () => {
         expect(facts(all(render(data), '.week .day')[0], '.day-fact')).toEqual(['Needs ? in 1 room']);
     });
 
-    test('SHOW-19 Previous, This and Next move the week and the month; "This" can\'t be used while today\'s shows, yet keeps focus', async () => {
+    test('SHOW-19 Previous and Next are links that move the week and the month; "This" is shown chosen while today\'s shows, never faded', async () => {
         const el = render(smallCenter());
         const nav = (which) => el.shadowRoot.querySelector(`[data-nav="${which}"]`);
         const heads = () => all(el, '.group-head').map((h) => `${h.querySelector('h2').textContent} | ${h.querySelector('.kv-label').textContent}`);
         expect(heads()).toEqual(['This week | December 7 to 13, 2026', 'This month | December 2026']);
-        expect([nav('week-this').getAttribute('aria-disabled'), nav('month-this').getAttribute('aria-disabled')]).toEqual(['true', 'true']);
+        const chosen = () => ['week-this', 'month-this'].map((n) => [nav(n).getAttribute('aria-pressed'), nav(n).classList.contains('kv-selected'), nav(n).hasAttribute('aria-disabled')]);
+        expect(chosen()).toEqual([['true', true, false], ['true', true, false]]);
+        expect(['week-previous', 'week-next', 'month-previous', 'month-next'].map((n) => nav(n).className)).toEqual(Array(4).fill('kv-link kv-focus'));
         nav('week-next').click();
         nav('month-next').click();
         await Promise.resolve();
         expect(heads()).toEqual(['Week | December 14 to 20, 2026', 'Month | January 2027']);
         expect(all(el, '.week .day')[0].dataset.date).toBe('2026-12-14');
         expect(all(el, '.month .cell').find((c) => c.dataset.date === '2027-01-01')).toBeTruthy();
-        expect([nav('week-this').getAttribute('aria-disabled'), nav('month-this').getAttribute('aria-disabled')]).toEqual(['false', 'false']);
+        expect(chosen()).toEqual([['false', false, false], ['false', false, false]]);
         nav('week-previous').click();
         nav('week-previous').click();
         nav('month-previous').click();
@@ -178,6 +183,17 @@ describe('calendar', () => {
         nav('month-this').click();
         await Promise.resolve();
         expect(heads()).toEqual(['This week | December 7 to 13, 2026', 'This month | December 2026']);
+        expect(chosen()).toEqual([['true', true, false], ['true', true, false]]);
+    });
+
+    test('SHOW-19 closed days have a solid edge on the sunken well, never dashes; month cells are one height', () => {
+        const own = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(own).not.toMatch(/border-style: dashed|_dashed/);
+        expect(own).toMatch(/\.day\.kv-mark-closed,\s*\.cell\.kv-mark-closed \{\s*background: var\(--kv-well\);/);
+        expect(own).toMatch(/\.cell \{[^}]*\sheight: 72px;[^}]*overflow: hidden;/);
+        const el = render(smallCenter());
+        const sat = all(el, '.month .cell').find((c) => c.dataset.date === '2026-12-12');
+        expect([sat.classList.contains('kv-mark-closed'), sat.getAttribute('title')]).toEqual([true, '12, Saturday, December 12: closed day']);
     });
 
     test('SHOW-19 dates shown that the records don\'t hold are asked for, once, through the frame', async () => {

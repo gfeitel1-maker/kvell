@@ -15,8 +15,9 @@
                     <p class="needs">{room.needs}<template lwc:if={room.hours}>, {room.hours}</template></p>
                 </header>
                 <table lwc:if={room.hasRows} class="stretches">
+                    <colgroup><col class="col-time" /><col class="col-count" /><col /></colgroup>
                     <thead>
-                        <tr><th scope="col">Time</th><th scope="col">Staffing</th><th scope="col">{whoHead}</th></tr>
+                        <tr><th scope="col">Time</th><th scope="col">Count</th><th scope="col">{whoHead}</th></tr>
                     </thead>
                     <tbody>
                         <template for:each={room.rows} for:item="row">

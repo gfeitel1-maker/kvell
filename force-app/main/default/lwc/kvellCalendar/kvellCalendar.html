@@ -5,19 +5,21 @@
                 <h2 class="kv-title">{weekTitle}</h2>
                 <span class="kv-label" data-label="week">{view.weekLabel}</span>
                 <span class="nav" role="group" aria-label="Choose a week">
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-this" aria-disabled={thisWeekDisabled} onclick={thisWeek}>This week</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-next" onclick={nextWeek}>Next week ›</button>
+                    <button class="kv-link kv-focus" data-nav="week-previous" onclick={previousWeek}>‹ Previous week</button>
+                    <button class={thisWeekClass} data-nav="week-this" aria-pressed={thisWeekShown} onclick={thisWeek}>This week</button>
+                    <button class="kv-link kv-focus" data-nav="week-next" onclick={nextWeek}>Next week ›</button>
                 </span>
             </div>
             <div class="week">
                 <template for:each={view.week} for:item="day">
                     <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
                         <span class="day-name">{day.name} {day.number}<span lwc:if={day.today} class="kv-today">Today</span></span>
-                        <template for:each={day.facts} for:item="fact">
-                            <span key={fact.key} class="day-fact kv-label kv-on-mark">{fact.text}</span>
-                        </template>
-                        <span lwc:if={day.special} class="day-special kv-label kv-on-mark">{day.special}</span>
+                        <span class="day-facts kv-on-mark">
+                            <template for:each={day.facts} for:item="fact">
+                                <span key={fact.key} class="day-fact kv-label">{fact.text}</span>
+                            </template>
+                            <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
+                        </span>
                     </button>
                 </template>
             </div>
@@ -27,9 +29,9 @@
                 <h2 class="kv-title">{monthTitle}</h2>
                 <span class="kv-label" data-label="month">{view.month.label}</span>
                 <span class="nav" role="group" aria-label="Choose a month">
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-previous" onclick={previousMonth}>‹ Previous month</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-this" aria-disabled={thisMonthDisabled} onclick={thisMonth}>This month</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-next" onclick={nextMonth}>Next month ›</button>
+                    <button class="kv-link kv-focus" data-nav="month-previous" onclick={previousMonth}>‹ Previous month</button>
+                    <button class={thisMonthClass} data-nav="month-this" aria-pressed={thisMonthShown} onclick={thisMonth}>This month</button>
+                    <button class="kv-link kv-focus" data-nav="month-next" onclick={nextMonth}>Next month ›</button>
                 </span>
             </div>
             <div class="month">
@@ -39,9 +41,7 @@
                 <template for:each={view.month.days} for:item="cell">
                     <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
                         <span class="cell-head"><span class="cell-number kv-on-mark">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
-                        <template for:each={cell.facts} for:item="fact">
-                            <span key={fact.key} class="cell-fact kv-on-mark">{fact.text}</span>
-                        </template>
+                        <span class="cell-facts kv-on-mark"><template for:each={cell.facts} for:item="fact"><span key={fact.key} class="cell-fact">{fact.text}</span></template></span>
                     </button>
                 </template>
             </div>

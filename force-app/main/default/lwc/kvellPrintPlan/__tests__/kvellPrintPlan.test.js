@@ -34,7 +34,7 @@ describe('printed daily plan', () => {
         expect(text(tod, 'h2')).toBe('Toddlers');
         expect(text(tod, '.needs')).toBe('Needs 2, 1 at nap, open 7:00 AM to 6:00 PM');
         expect([...tod.querySelectorAll('thead th')].map((th) => [th.textContent, th.getAttribute('scope')])).toEqual([
-            ['Time', 'col'], ['Staffing', 'col'], ['Teachers', 'col']
+            ['Time', 'col'], ['Count', 'col'], ['Teachers', 'col']
         ]);
         expect(rows(tod)).toEqual([
             ['7:00 AM to 9:00 AM', '2 of 2', 'Ana Example, Ben Sample'],
@@ -51,7 +51,11 @@ describe('printed daily plan', () => {
         expect(rows(pre)).toEqual([['7:00 AM to 6:00 PM', '1 of 1', 'Dov Test']]);
         expect(pre.querySelector('.covers')).toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellPrintPlan.css'), 'utf8');
-        expect(css).toMatch(/\.room \{\s*break-after: page;/);
+        // U15: Letter pages with margins, each room after the first on a new page, the same columns in every room.
+        expect(css).toMatch(/@page \{\s*size: letter;\s*margin: 0\.5in;/);
+        expect(css).toMatch(/\.room \+ \.room \{\s*break-before: page;/);
+        expect(css).toMatch(/\.stretches \{[^}]*table-layout: fixed;/);
+        expect([...tod.querySelectorAll('col')].map((c) => c.className)).toEqual(['col-time', 'col-count', '']);
     });
 
     test('SETUP-10 never an absence reason or a request\'s text', () => {

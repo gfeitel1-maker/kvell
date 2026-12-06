@@ -18,12 +18,17 @@
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
 }
 
-/* Previous / This / Next, at the right of each card's head. */
+/* Previous / This / Next, at the right of each card's head: the two moves are links, This a small button. */
 .nav {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--kv-space-1);
+    align-items: center;
+    gap: var(--kv-space-3);
     margin-left: auto;
+}
+
+.nav .kv-link {
+    font-size: var(--kv-text-sm);
 }
 
 /* Calendar: the week and the month in the shared marks (D58). */
@@ -57,20 +62,36 @@
     margin-left: var(--kv-space-1);
 }
 
-.day_dashed {
-    border-style: dashed;
-}
-
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
 }
 
-/* A day's facts in words and a special day's name, each on its own line, its backing hugging the words. */
+/*
+ * A day's facts in words and a special day's name, each on its own line, all on one white backing
+ * (never a strip per line over the stripes). The tile grows to fit them; words wrap between words.
+ */
+.day-facts {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    gap: 2px;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 2px var(--kv-space-1);
+}
+
 .day-fact,
 .day-special {
-    align-self: flex-start;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+}
+
+/*
+ * A closed day is solid-edged on the sunken well: dashes read as draft and are kept for no lead.
+ */
+.day.kv-mark-closed,
+.cell.kv-mark-closed {
+    background: var(--kv-well);
 }
 
 .day.kv-mark-nolead {
@@ -98,8 +119,11 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
+    box-sizing: border-box;
     min-width: 0;
-    min-height: 52px;
+    /* Every cell one height; what doesn't fit is cut short, and the whole day is on hover. */
+    height: 72px;
+    overflow: hidden;
     padding: 3px var(--kv-space-1);
     border: 1px solid var(--kv-line);
     border-radius: 4px;
@@ -118,7 +142,14 @@
     align-items: baseline;
 }
 
-/* How many are out, how many rooms under, a special day's name: one line each, cut short with the rest on hover. */
+/* How many are out, how many rooms under, a special day's name: one line each on one backing, cut short with the rest on hover. */
+.cell-facts {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
+    min-width: 0;
+}
+
 .cell-fact {
     max-width: 100%;
     overflow: hidden;
@@ -128,10 +159,6 @@
 
 .cell_heavy {
     box-shadow: inset 0 0 0 2px var(--kv-blue);
-}
-
-.cell_dashed {
-    border-style: dashed;
 }
 
 .cell_outside {
