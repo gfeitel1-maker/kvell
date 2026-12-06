@@ -39,6 +39,8 @@ const AND_JOIN = /\s+and\s+(?:the\s+)?/y;
 const RETURN = /\b(?:back|return|returns|returning)(?:\s+(?:to|at)\s+work)?(?:\s+(?:on|by))?\s*$/;
 // "out until Dec 10" with no day before it: the last day off, the first one not said.
 const UNTIL = /\b(?:until|till|til|through|thru)\s*(?:the\s+)?$/;
+// "won't be back to work until Thursday": Thursday is the day they return, so the day before is the last day off.
+const BACK_UNTIL = /\b(?:back|return|returns|returning)(?:\s+(?:to|at)\s+work)?\s+(?:until|till|til)\s*(?:the\s+)?$/;
 // "Dec 9, 10 and 11": more days of the same month listed after the first.
 // "9-11 Dec": a day number before a joint, ending where a date with its month begins.
 const BARE_BEFORE = /(?<![\d/:.,])(\d{1,2})\s*(?:-|–|—|to|through|thru|until|till)\s*$/;
@@ -267,11 +269,12 @@ function findDates(text, base, original) {
         const before = text.slice(Math.max(0, index - 30), index);
         const returning = RETURN.test(before);
         const until = !last && UNTIL.test(before);
+        const backUntil = until && BACK_UNTIL.test(before);
         const first = resolve(start, base);
         if (!first) continue;
         // "Friday to Monday": the Monday after that Friday.
         const through = last ? resolve(lastWeekday ? partsOf(lastWeekday, first) : last, first) : null;
-        found.push({ index, end, returning, until, scattered, kind: dateKind(g), startDate: first, endDate: through && through > first ? through : null });
+        found.push({ index, end, returning, until, backUntil, scattered, kind: dateKind(g), startDate: first, endDate: through && through > first ? through : null });
     }
     return found;
 }
@@ -399,7 +402,7 @@ export function readRequest(text, today, teachers, closes) {
     });
     const hurried = dates[0] && dates[0].kind !== 'dated' && inSubject(dates[0]);
     const chosenDate = (hurried && dates.find((d) => d.kind === 'dated' && !inSubject(d))) || dates[0];
-    if (chosenDate?.until) guess.endDate = chosenDate.startDate;
+    if (chosenDate?.until) guess.endDate = chosenDate.backUntil ? addDays(chosenDate.startDate, -1) : chosenDate.startDate;
     else if (chosenDate) Object.assign(guess, { startDate: chosenDate.startDate, endDate: chosenDate.endDate, scattered: chosenDate.scattered });
     // Times are read with the dates taken out, so "Dec 21-23" is never 9 PM to 11 PM.
     let rest = words;

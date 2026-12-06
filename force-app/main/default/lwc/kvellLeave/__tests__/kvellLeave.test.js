@@ -1741,6 +1741,22 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-1', 'rq-4']);
     });
 
+    test('LEAVE-11 the first records after an Accepted answer speak for the request, even when they show another status', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        await answer(el, sent()[0]);
+        expect($(el, '[data-action="accept"]')).toBeNull();
+        // Someone moved it back to new meanwhile: the records say new, so it is new here too.
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, status: 'new' } : r)) };
+        await flush();
+        expect(rows(el).map((r) => r.dataset.id)).toContain('rq-1');
+        await choose(el, 'rq-1');
+        expect($(el, '[data-action="accept"]')).not.toBeNull();
+    });
+
     test('LEAVE-11 LEAVE-20 Accept on another request while one is still saving says so and sends nothing', async () => {
         const el = render();
         const sent = saves(el);

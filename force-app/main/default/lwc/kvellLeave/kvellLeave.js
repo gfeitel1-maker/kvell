@@ -132,7 +132,7 @@ export default class KvellLeave extends LightningElement {
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
     pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
     pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
-    acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the records show them accepted
+    acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
     reading = 0; // counts file reads and openings of Add a request, so only the latest read fills the box
     leaveAsked = null; // the request chosen while changes here weren't saved, until it is chosen again
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
@@ -182,9 +182,9 @@ export default class KvellLeave extends LightningElement {
             }
         }
         this.knownIds = requests.map((r) => r.id);
-        // Once the records show a request accepted here as accepted, they speak for it again.
-        const shown = requests.filter((r) => r.status === 'accepted' && this.acceptedHere[r.id]).map((r) => r.id);
-        if (shown.length) this.acceptedHere = Object.fromEntries(Object.entries(this.acceptedHere).filter(([id]) => !shown.includes(id)));
+        // The first records after a request is accepted here speak for it again, whatever status they
+        // show (someone may have moved it back meanwhile). Records arriving with the yes come before it.
+        this.acceptedHere = {};
         // A reason taken out of the center's list (in Setup) can't be saved from Record absence.
         if (this.form.reason && !this.reasons.includes(this.form.reason)) this.form = { ...this.form, reason: '' };
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);

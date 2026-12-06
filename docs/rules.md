@@ -50,7 +50,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **On a special day, usual schedules shrink to the day's or the room's hours.** A teacher whose
   room closes early shows as not scheduled after that, breaks and planning included; a float keeps
   the center's hours, and so does on-shift (float) time of a teacher whose room closed, with any
-  break or planning in it. A teacher whose rooms are all closed for the day isn't scheduled, so an
+  break or planning in it; a break or planning outside that on-shift time still ends when the
+  teacher's room closes. A teacher whose rooms are all closed for the day isn't scheduled, so an
   absence that day isn't counted. The home room counts only the hours each room has left. Usual
   blocks are judged against the usual hours, so a special day doesn't flag every weekly schedule
   (break round, 2026-12-06).

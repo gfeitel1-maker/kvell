@@ -187,6 +187,20 @@ describe('who is where', () => {
             .toEqual([{ status: 'onShift', start: '12:00', end: '13:00' }]);
     });
 
+    // Fix round 2026-12-06: on-shift time keeps the center's hours, but doesn't widen the teacher's own.
+    test('R2a an early on-shift stretch doesn\'t keep a break that falls after the teacher\'s room closed', () => {
+        const blocks = [
+            { id: 'x1', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '06:00', end: '07:00' },
+            { id: 'x2', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' },
+            { id: 'x3', teacherId: 't-cara', kind: 'break', weekday: 1, start: '15:00', end: '15:30' }
+        ];
+        const data = center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Pre-K half day', closeTime: '12:00', roomIds: ['r-pre'] }) });
+        expect(segments(planDay(data, MONDAY), 't-cara')).toEqual([
+            { place: 'onShift', start: '06:00', end: '07:00' },
+            { place: 'room', roomId: 'r-pre', start: '07:00', end: '12:00' }
+        ]);
+    });
+
     // Break round 2026-12-06 (B2): a teacher whose only room is closed for the day isn't scheduled.
     test('R2a a teacher whose rooms are all closed for the day is not scheduled, so an absence is not counted', () => {
         const data = center({

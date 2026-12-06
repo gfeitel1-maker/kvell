@@ -432,18 +432,29 @@ function specialTimesRefused(d, ctx) {
 /**
  * The hours a teacher works on a special day: those of the rooms their usual schedule puts them in
  * that day, so their breaks and planning end when their room closes. A teacher with no room that
- * day (a float) keeps the center's hours, and so does a teacher with on-shift (float) time, since
- * that time isn't tied to any room.
+ * day (a float) keeps the center's hours. On-shift (float) time isn't tied to any room, so it keeps
+ * the center's hours itself (see shrinkHours), without widening the teacher's own.
  */
 function teacherHours(ctx, blocks) {
     const rooms = [...new Set(blocks.filter((b) => b.kind === 'room').map((b) => b.roomId))]
         .filter((id) => ctx.roomsById.get(id)?.active)
         .map((id) => hoursFor(ctx, id));
-    if (blocks.some((b) => b.kind === 'onShift')) rooms.push(hoursFor(ctx));
     if (rooms.length === 0) return hoursFor(ctx);
     const open = rooms.filter((h) => !h.closed);
     if (open.length === 0) return { closed: true, open: ctx.open, close: ctx.close };
     return { closed: false, open: Math.min(...open.map((h) => h.open)), close: Math.max(...open.map((h) => h.close)) };
+}
+
+/**
+ * The hours a usual block shrinks to on a special day (R2a): a room block to its room's, on-shift
+ * time to the center's, and a break or planning to the teacher's own (their rooms'), unless it
+ * falls in their on-shift time, which keeps the center's hours.
+ */
+function shrinkHours(ctx, block, blocks, ownHours) {
+    if (block.kind === 'room') return hoursFor(ctx, block.roomId);
+    const inOnShift = (b) => b.kind === 'onShift' && !checkTimes(b.start, b.end) && toMinutes(b.start) < toMinutes(block.end) && toMinutes(block.start) < toMinutes(b.end);
+    if (block.kind === 'onShift' || blocks.some(inOnShift)) return hoursFor(ctx);
+    return ownHours;
 }
 
 function hoursFor(ctx, roomId) {
@@ -562,7 +573,7 @@ function locateTeacher(ctx, teacher) {
                 }
             }
             // R2a: on a special day, usual blocks shrink to the day's (or the room's) hours.
-            const range = clipToSpecialHours(ctx, block, block.kind === 'room' ? hoursFor(ctx, block.roomId) : ownHours);
+            const range = clipToSpecialHours(ctx, block, shrinkHours(ctx, block, blocks, ownHours));
             if (!range) continue;
             for (let i = range[0]; i < range[1]; i++) (usual[i] ??= []).push(block);
             ctx.scheduled.add(teacher.id);

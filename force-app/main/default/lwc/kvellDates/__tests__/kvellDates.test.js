@@ -371,6 +371,14 @@ describe('LEAVE-2 more ways days are written', () => {
         expect(dates('Out tomorrow, returning to work on Thursday')).toEqual(['2026-12-08', null]);
     });
 
+    test('LEAVE-2 "won\'t be back until Thursday" gives the day they return, so the last day off is the day before', () => {
+        expect(dates("I won't be back to work until Thursday")).toEqual([null, '2026-12-09']);
+        expect(dates('Not back until Dec 14, sorry')).toEqual([null, '2026-12-13']);
+        expect(dates('I am not returning till the 10th')).toEqual([null, '2026-12-09']);
+        // "Out until" names the last day off (LEAVE-2), weekday or date.
+        expect(dates('Out until Thursday')).toEqual([null, '2026-12-10']);
+    });
+
     test('B19: a range\'s last day number smaller than its first is in the next month', () => {
         expect(dates('Out Dec 30-2', '2026-12-28')).toEqual(['2026-12-30', '2027-01-02']);
     });
