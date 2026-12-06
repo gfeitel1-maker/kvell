@@ -598,8 +598,12 @@ export default class KvellApp extends LightningElement {
         const words = this.words;
         const counts = this.state.data && this.state.today ? roundUp({ data: this.state.data, today: this.state.today }) : {};
         const at = (key) => this.screen === key || (key === 'rooms' && this.screen === 'room') || (key === 'teachers' && this.screen === 'teacher');
-        const drafts = (this.state.data?.messages ?? []).filter((m) => m.status === 'draft').length;
+        const messages = this.state.data?.messages ?? [];
+        const drafts = messages.filter((m) => m.status === 'draft').length;
+        const failed = messages.filter((m) => m.status === 'failed').length;
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
+        // To send counts what waits there (U3): the drafts to check and the messages that failed to send.
+        const toSend = drafts + failed ? { badge: String(drafts + failed), badgeWords: [drafts && `, ${drafts} to check`, failed && `, ${failed} failed`].filter(Boolean).join('') } : {};
         return [
             { key: 'home', label: 'Today', ...badge(counts.needs, 'to look at') },
             { key: 'day', label: 'Coverage', hint: 'day to month' },
@@ -608,8 +612,8 @@ export default class KvellApp extends LightningElement {
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
             { key: 'leave', label: 'Time off', ...badge(counts.requestsWaiting, 'new') },
-            // Drafts waiting for the admin to review and send (R18, MSG-10).
-            { key: 'tosend', label: 'To send', ...badge(drafts, 'to review') },
+            // Drafts waiting for the admin to check and send (R18, MSG-10), and failed sends (R19, U3).
+            { key: 'tosend', label: 'To send', ...toSend },
             // Every change, who made it and when (R16).
             { key: 'history', label: 'History' },
             { key: 'sep2', separator: true },

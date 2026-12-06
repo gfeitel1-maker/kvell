@@ -11,15 +11,7 @@
                 </div>
             </div>
             <template for:each={view.phoneBlocks} for:item="block">
-                <div lwc:if={block.isMessages} key={block.key} class="kv-card kv-surface group" data-group="messages">
-                    <div class="kv-list-head group-head_empty">
-                        <h2 class="kv-title" aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
-                    </div>
-                    <div class="row-actions">
-                        <button class="kv-link kv-link_forward kv-focus" data-action="email" onclick={planAction}>{block.label}</button>
-                    </div>
-                </div>
-                <div lwc:else key={block.key} class="kv-card kv-surface group" data-group={block.key}>
+                <div key={block.key} class="kv-card kv-surface group" data-group={block.key}>
                     <div lwc:if={block.hasRows} class="kv-list-head">
                         <h2 class="kv-title" aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
                     </div>
@@ -37,7 +29,7 @@
                             <div class="row-actions" role="group" aria-label={row.title}>
                                 <template for:each={row.phoneActions} for:item="action">
                                     <button key={action.key} class={action.className} aria-label={action.ariaLabel} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                                 </template>
                             </div>
                         </div>
@@ -75,7 +67,7 @@
                             <div lwc:if={row.isChosen} key={row.actionsKey} class="inline-actions" data-panel="chosen-inline" role="group" aria-label={view.chosen.title}>
                                 <template for:each={view.chosen.actions} for:item="action">
                                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                                 </template>
                             </div>
                         </template>
@@ -93,38 +85,44 @@
         </section>
 
         <aside class="right" aria-label="Actions">
+            <!-- U8: Record absence heads the side column, the same card as on a phone (SHOW-69, SHOW-90). -->
+            <template lwc:if={wide}>
+                <div class="kv-card kv-surface group absence" data-group="absence">
+                    <div class="kv-list-head"><h2 class="kv-title">{absenceTitle}</h2></div>
+                    <div class="find">
+                        <c-kvell-search data-search="absence" teachers={teachers} words={words} kinds="teachers" label-shown onchoose={recordAbsence}></c-kvell-search>
+                        <p class="kv-label">{absenceHint}</p>
+                    </div>
+                </div>
+            </template>
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
                 <p class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                 </template>
             </div>
+            <!-- Today's plan (U8): what to print and the day summary to copy, nothing else; the two buttons side by side, each hint one line. -->
             <div class="kv-card kv-surface panel" data-panel="plan">
                 <div class="kv-list-head"><h2 class="kv-title">Today's plan</h2></div>
-                <template for:each={planShown} for:item="action">
-                    <div key={action.key} class="plan-action">
-                        <!-- Going to To send is a link (links go places, U8); the others do something here, so they are buttons. -->
-                        <button lwc:if={action.link} class="kv-link kv-link_forward kv-focus" data-action={action.key} onclick={planAction}>{action.label}</button>
-                        <!-- What to print (SETUP-75, SETUP-76): the changed rooms, every room, or the day on one page; then Print. -->
-                        <template lwc:elseif={action.choices}>
-                            <fieldset class="kv-fieldset print-what" disabled={action.disabled}>
-                                <legend>What to print</legend>
-                                <template for:each={action.choices} for:item="choice">
-                                    <label key={choice.value} class="kv-check">
-                                        <input type="radio" class="kv-focus" name="print-what" value={choice.value} checked={choice.checked} data-print={choice.value} onchange={choosePrint} />
-                                        <span>{choice.label}</span>
-                                    </label>
-                                </template>
-                            </fieldset>
-                            <button class="kv-button kv-button_secondary kv-focus full-width" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
-                        </template>
-                        <button lwc:elseif={action.label} class="kv-button kv-button_secondary kv-focus full-width" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
-                        <span lwc:if={action.note} class="kv-label">{action.note}</span>
-                    </div>
-                </template>
-                <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
+                <!-- What to print (SETUP-75, SETUP-76): the changed rooms, every room, or the day on one page. -->
+                <fieldset class="kv-fieldset print-what" disabled={print.disabled}>
+                    <legend>What to print</legend>
+                    <template for:each={print.choices} for:item="choice">
+                        <label key={choice.value} class="kv-check">
+                            <input type="radio" class="kv-focus" name="print-what" value={choice.value} checked={choice.checked} data-print={choice.value} onchange={choosePrint} />
+                            <span>{choice.label}</span>
+                        </label>
+                    </template>
+                </fieldset>
+                <div class="kv-actions plan-buttons">
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={print.disabled} data-action="print" aria-describedby="print-hint" onclick={planAction}>{print.label}</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={copy.disabled} data-action="copy" aria-describedby="copy-hint" onclick={planAction}>{copy.label}</button>
+                </div>
+                <p id="print-hint" class="kv-label hint">{print.note}</p>
+                <p id="copy-hint" class="kv-label hint">{copy.note}</p>
+                <p lwc:if={copied} class="kv-label hint" role="status">{copied}</p>
                 <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="Day summary">{fallback}</textarea>
             </div>
         </aside>

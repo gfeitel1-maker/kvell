@@ -3,7 +3,8 @@
 /* Beside the app's list of screens: what needs attention, and actions (D72). */
 .home {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    /* The actions column is the side panel's one width (U8), so Print and Copy fit side by side. */
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
@@ -121,25 +122,18 @@
     justify-self: start;
 }
 
-/* What to print sits over the Print button, in the column's rhythm. */
+/* What to print sits over the two buttons, in the column's rhythm. */
 .print-what {
-    margin-bottom: var(--kv-space-2);
+    margin-bottom: var(--kv-space-1);
 }
 
-.plan-action {
-    display: grid;
-    gap: 2px;
-    margin-bottom: var(--kv-space-2);
+/* U8: Print and Copy side by side (wrapping in a narrow column), each hint a line under them. */
+.plan-buttons {
+    margin-bottom: var(--kv-space-1);
 }
 
-/* "Check 2 messages in To send ›": in a narrow column its words wrap with the arrow after the last one. */
-.plan-action .kv-link {
-    display: block;
-    justify-self: start;
-}
-
-.plan-action .kv-link::after {
-    margin-left: var(--kv-space-1);
+.hint {
+    margin: 0;
 }
 
 /*

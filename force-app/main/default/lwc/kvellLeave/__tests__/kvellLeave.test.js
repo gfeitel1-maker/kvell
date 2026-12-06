@@ -1448,6 +1448,22 @@ describe('SHOW-92 asked by Today, Time off opens Record absence dated today with
     });
 });
 
+describe('SHOW-92 a teacher found on Today comes chosen in Record absence (U8)', () => {
+    test('SHOW-92 the teacher found is chosen, with today\'s date and the reason, and focus goes on to the date; someone not active is not chosen', async () => {
+        const el = render();
+        el.recordAbsence = { date: MONDAY, reason: 'Sick', teacherId: 't-ben' };
+        await flush();
+        await flush();
+        const form = panel(el, 'record');
+        expect([chosenTeacher(form), form.querySelector('[data-field="date"]').value, form.querySelector('[data-field="reason"]').value, el.shadowRoot.activeElement === form.querySelector('[data-field="date"]')])
+            .toEqual(['t-ben', MONDAY, 'Sick', true]);
+        const gone = render();
+        gone.recordAbsence = { date: MONDAY, reason: '', teacherId: 't-nobody' };
+        await flush();
+        expect([chosenTeacher(panel(gone, 'record')), gone.shadowRoot.activeElement === teacherBox(panel(gone, 'record'))]).toEqual(['', true]);
+    });
+});
+
 describe('LEAVE-17 removing an absence asks first', () => {
     test('Remove asks; Keep leaves it; Remove again removes it', async () => {
         const el = render();

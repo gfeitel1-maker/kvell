@@ -484,6 +484,30 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
     });
 });
 
+describe('MSG-14 a failed message asked for by Today opens on Sent and failed, chosen (U3)', () => {
+    test('MSG-14 asked before or after the records arrive, it opens on its own tab; one not held, or discarded, opens nothing', async () => {
+        const early = createElement('c-kvell-to-send', { is: KvellToSend });
+        early.messageId = 'm6';
+        expect(early.messageId).toBe('m6');
+        early.data = standard();
+        document.body.appendChild(early);
+        await flush();
+        expect([$(early, '[data-section="history"]').getAttribute('aria-selected'), text($(early, '.kv-panel-title')), early.shadowRoot.activeElement === $(early, '[data-panel-title]')]).toEqual(['true', 'Dov Test', true]);
+        expect(early.messageId).toBeNull();
+        const late = render();
+        late.messageId = 'm1';
+        await flush();
+        expect([$(late, '[data-section="drafts"]').getAttribute('aria-selected'), text($(late, '.kv-panel-title'))]).toEqual(['true', 'Ana Example']);
+        const none = render();
+        none.messageId = 'm7';
+        none.messageId = 'gone';
+        await flush();
+        expect([$(none, '[data-panel="message"]'), none.messageId]).toEqual([null, 'gone']);
+        none.messageId = null;
+        expect(none.messageId).toBeNull();
+    });
+});
+
 describe('MSG-16 Don\'t send asks first and marks the message discarded', () => {
     test('Keep or Escape keeps it; Don\'t send it saves it as discarded and closes the panel', async () => {
         const el = render();

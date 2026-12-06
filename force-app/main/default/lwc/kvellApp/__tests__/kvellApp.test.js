@@ -424,7 +424,7 @@ describe('Kvell app shell, home', () => {
         const saved = jest.fn();
         el.addEventListener('save', saved);
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to review' });
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to check' });
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
         await flush();
         const screen = el.shadowRoot.querySelector('c-kvell-to-send');
@@ -434,6 +434,17 @@ describe('Kvell app shell, home', () => {
         el.data = smallCenter();
         await flush();
         expect(nav().items.find((i) => i.key === 'tosend').badge).toBeUndefined();
+    });
+
+    test('MSG-14 the To send count adds the messages that failed to send, said as such (U3)', () => {
+        const message = (id, status) => ({ id, teacherId: 't-ana', date: MONDAY, status, channel: 'email', body: 'Hi', kind: 'new' });
+        const el = render(smallCenter({ messages: [message('m1', 'draft'), message('m2', 'draft'), message('m3', 'failed'), message('m4', 'sent')] }));
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '3', badgeWords: ', 2 to check, 1 failed' });
+        el.data = smallCenter({ messages: [message('m3', 'failed')] });
+        return Promise.resolve().then(() => {
+            expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '1', badgeWords: ', 1 failed' });
+        });
     });
 
     test('SHOW-35 leaving Setup, Rooms or Teachers with changes not saved says so and stays; that screen chosen again leaves without them', async () => {
@@ -756,14 +767,15 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('[data-panel="record"]')).toBeNull();
     });
 
-    test('SHOW-92 Today\'s "Record an absence" opens Time off on its absences with Record absence open, dated today, the Sick reason chosen and focus on the teacher field', async () => {
+    test('SHOW-92 a teacher found in Today\'s Record absence opens Time off on its absences with Record absence open, them chosen, dated today, the Sick reason chosen and focus on the date', async () => {
         const data = smallCenter();
         const el = render({ ...data, center: { ...data.center, absenceReasons: ['Planned leave', ' sick '] } });
         await flush();
-        el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button[data-action="absence"]').click();
+        el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('[data-group="absence"] c-kvell-search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
+        await flush();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
-        expect(leave.recordAbsence).toEqual({ date: MONDAY, reason: 'sick' });
+        expect(leave.recordAbsence).toEqual({ date: MONDAY, reason: 'sick', teacherId: 't-ben' });
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
         const box = record.querySelector('[data-field="teacherId"]');
         expect([
@@ -772,9 +784,9 @@ describe('Kvell app shell, home', () => {
             record.querySelector('[data-field="date"]').value,
             record.querySelector('[data-field="reason"]').value,
             box.dataset.chosen,
-            leave.shadowRoot.activeElement === box,
+            leave.shadowRoot.activeElement === record.querySelector('[data-field="date"]'),
             el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')
-        ]).toEqual(['Time off', 'true', MONDAY, ' sick ', '', true, false]);
+        ]).toEqual(['Time off', 'true', MONDAY, ' sick ', 't-ben', true, false]);
         // Chosen from the list of screens, Time off opens as usual: on its requests, the title focused.
         go(el, 'home');
         await flush();

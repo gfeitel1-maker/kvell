@@ -187,9 +187,9 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * Today's "Record an absence" (SHOW-92): the absences shown with Record absence open on a new
-     * absence, dated as asked (today), the reason handed on chosen when the center's list has it,
-     * and focus on the teacher field so the name is typed first.
+     * Today's Record absence (SHOW-92): the absences shown with Record absence open on a new
+     * absence, dated as asked (today), the reason handed on chosen when the center's list has it, and
+     * the teacher found there chosen (focus on the date), else focus on the teacher field.
      */
     @api
     get recordAbsence() {
@@ -211,6 +211,12 @@ export default class KvellLeave extends LightningElement {
         const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
         this.form = { ...this.emptyForm(), date: asked.date || this.form.date, reason };
         this.focusNext = '[data-panel="record"] [data-field="teacherId"]';
+        // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
+        if (asked.teacherId && this.activeTeachers.some((t) => t.id === asked.teacherId)) {
+            this.form = { ...this.form, teacherId: asked.teacherId, search: this.teacherName(asked.teacherId) };
+            this.focusNext = null;
+            this.focusDate = true;
+        }
     }
 
     @api

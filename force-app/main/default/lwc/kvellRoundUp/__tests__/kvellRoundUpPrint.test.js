@@ -49,7 +49,7 @@ describe('SETUP-75 the rooms with changes or covers', () => {
         const words = { rooms: 'classes', room: 'class', cover: 'sub', absent: 'away', absence: 'out day' };
         const renamed = planAction(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }), 'print');
         expect(renamed.choices.map((c) => c.label)).toEqual(['Only classes with changes or subs (1)', 'Every class (2)', 'A one-page day summary']);
-        expect(renamed.summaryNote).toBe("One page: who is away, each sub and every class's day; no out day reason shown");
+        expect([renamed.note, renamed.summaryNote]).toEqual(['Prints one page per class, with no out day reason.', 'Prints the day on one page, with no out day reason.']);
         const closed = roundUp({ data: smallCenter(), today: SATURDAY }).plan.find((a) => a.key === 'print');
         expect([closed.disabled, closed.choices.map((c) => c.value)]).toEqual([true, ['all', 'summary']]);
     });
@@ -92,15 +92,14 @@ describe('SETUP-76 the day on one page', () => {
     });
 });
 
-describe('SHOW-90 Record an absence in Today\'s plan', () => {
-    test('SHOW-90 it opens Time off\'s Record absence dated today, handing on the center\'s own Sick reason when its list has one', () => {
-        const action = planAction(smallCenter(), 'absence');
-        expect(action).toEqual({ key: 'absence', label: 'Record an absence', note: "Opens Time off with today's date", reason: '', disabled: false, title: null });
+describe('SHOW-90 Record absence on Today, and a plan of print and copy only', () => {
+    test('SHOW-90 the center\'s own Sick reason is handed on when its list has one; today\'s plan is print and copy (U8)', () => {
+        const reason = (data) => roundUp({ data, today: MONDAY }).absenceReason;
+        expect(reason(smallCenter())).toBe('');
         const center = { ...smallCenter().center, absenceReasons: ['Vacation', ' sick ', 'Other'] };
-        expect(planAction(smallCenter({ center }), 'absence').reason).toBe('sick');
-        expect(planAction(smallCenter({ center: { ...center, absenceReasons: ['Ill', 7] } }), 'absence').reason).toBe('');
-        expect(planAction(smallCenter({ words: { absence: 'out day' } }), 'absence').label).toBe('Record an out day');
-        expect(roundUp({ data: smallCenter(), today: MONDAY }).plan.map((a) => a.key)).toEqual(['absence', 'email', 'print', 'copy']);
+        expect(reason(smallCenter({ center }))).toBe('sick');
+        expect(reason(smallCenter({ center: { ...center, absenceReasons: ['Ill', 7] } }))).toBe('');
+        expect(roundUp({ data: smallCenter(), today: MONDAY }).plan.map((a) => a.key)).toEqual(['print', 'copy']);
     });
 });
 

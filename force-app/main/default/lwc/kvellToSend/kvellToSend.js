@@ -18,7 +18,7 @@ const NO_NAME = '(no name)';
  * Inputs: `data` (the rules input with `messages`), `today`, `saved` { token, ok, error }.
  * Events: `save` { change } with { type: 'sendMessages', ids, token } or { type: 'saveRecord',
  * kind: 'message', record, token }; `navigate` { screen, teacherId } (a teacher's details, to add an
- * email address).
+ * email address). `messageId`: a message to open (Today's failed send, U3), on its own tab.
  */
 export default class KvellToSend extends LightningElement {
     @api today;
@@ -33,6 +33,25 @@ export default class KvellToSend extends LightningElement {
     kvellTextOpen = false; // Kvell's newer text shown in full, not only its first lines (U9)
     source;
     _saved;
+    wantedMessage = null; // a message asked for (messageId), opened once the records hold it
+
+    /** U3: a message asked for by Today (one that failed to send) opens on its tab, chosen. */
+    @api
+    get messageId() {
+        return this.wantedMessage;
+    }
+    set messageId(value) {
+        this.wantedMessage = value || null;
+        this.takeWantedMessage();
+    }
+
+    takeWantedMessage() {
+        const m = this.messages.find((x) => x.id === this.wantedMessage);
+        if (!m || m.status === 'discarded') return;
+        this.wantedMessage = null;
+        this.section = m.status === 'draft' ? 'drafts' : 'history';
+        this.openMessage(m.id);
+    }
 
     @api
     get data() {
@@ -40,6 +59,7 @@ export default class KvellToSend extends LightningElement {
     }
     set data(value) {
         this.source = value;
+        this.takeWantedMessage();
         // A message no longer listed (sent from elsewhere, discarded) closes its panel.
         if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close();
     }
