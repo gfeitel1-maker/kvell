@@ -15,28 +15,35 @@
             <button lwc:if={noteDate} class="kv-button kv-button_secondary kv-focus" data-action="openday" onclick={openDay}>{openDayLabel}</button>
         </div>
 
-        <!-- Requests (D65): a list on the left, the chosen one or Add a request beside it. -->
+        <!--
+            Requests (D65): a list on the left, the chosen one or Add request in the panel beside it.
+            Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
+            drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
+        -->
         <div lwc:if={isRequests} id="panel-requests" class="split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
             <div class="kv-card kv-surface list">
-                <!-- Add sits at the right of the list's head, outlined; solid blue is kept for Save and Accept (U7). -->
-                <div class="list-head list-head_end">
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={startAdding}>Add a request</button>
+                <!-- The house list head (U8): its name and count on the left, Add outlined on the right (solid blue is kept for Save and Accept). -->
+                <div class="list-head">
+                    <h2 class="kv-title">Requests · {requestRows.length}</h2>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={startAdding}>Add request</button>
                 </div>
                 <!-- Each filter row has its label in view and is one choice (a radio group), the chosen one shaded and ticked (U5, D73). -->
-                <div class="filter-row">
-                    <span id="filter-kind" class="filter-label">Kind</span>
-                    <div class="chips" role="radiogroup" aria-labelledby="filter-kind" onkeydown={moveChoice}>
-                        <template for:each={kindChips} for:item="c">
-                            <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="kind" onclick={filterKind}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
-                        </template>
+                <div class="filters">
+                    <div class="filter-row">
+                        <span id="filter-kind" class="filter-label">Kind</span>
+                        <div class="chips" role="radiogroup" aria-labelledby="filter-kind" onkeydown={moveChoice}>
+                            <template for:each={kindChips} for:item="c">
+                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="kind" onclick={filterKind}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
+                            </template>
+                        </div>
                     </div>
-                </div>
-                <div class="filter-row">
-                    <span id="filter-status" class="filter-label">Status</span>
-                    <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
-                        <template for:each={statusChips} for:item="c">
-                            <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
-                        </template>
+                    <div class="filter-row">
+                        <span id="filter-status" class="filter-label">Status</span>
+                        <div class="chips" role="radiogroup" aria-labelledby="filter-status" onkeydown={moveChoice}>
+                            <template for:each={statusChips} for:item="c">
+                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="status" onclick={filterStatus}><span lwc:if={c.on} class="tick" aria-hidden="true">✓</span>{c.label}</button>
+                            </template>
+                        </div>
                     </div>
                 </div>
                 <template lwc:if={hasRequestRows}>
@@ -51,19 +58,27 @@
                 <p lwc:else class="kv-empty">{requestsEmpty}</p>
             </div>
 
-            <div class="side">
-                <div lwc:if={adding} class="kv-card kv-surface panel" data-panel="add" onkeydown={addKey}>
-                    <h2 class="kv-title">Add a request</h2>
+            <div lwc:if={adding} class={openPanelClass} data-panel="add" onkeydown={addKey}>
+                <div class="panel">
+                    <div class="panel-head">
+                        <h2 class="kv-title panel-title" tabindex="-1">Add request</h2>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close" data-action="close-panel" aria-label="Close Add request" onclick={closePanel}>Close</button>
+                    </div>
                     <label class="kv-field">
                         <span>Paste the message</span>
                         <textarea class="kv-textarea message-input" data-field="text" aria-invalid={addView.textInvalid} aria-describedby="add-text-error" oninput={editAddText}></textarea>
                         <span id="add-text-error" class="kv-error">{addView.textError}</span>
                     </label>
-                    <label class="kv-field">
-                        <span>Or choose its file (.txt or .eml)</span>
-                        <input class="kv-input" type="file" data-field="file" accept=".txt,.eml,text/plain,message/rfc822" aria-invalid={addView.fileInvalid} aria-describedby="add-file-error" onchange={chooseFile} />
+                    <!-- The browser's own file chooser is hidden; a button styled as every other opens it, the file's name beside it (U16). -->
+                    <div class="kv-field">
+                        <span id="add-file-label">Or choose its file (.txt or .eml)</span>
+                        <input class="sr" type="file" tabindex="-1" aria-hidden="true" data-field="file" accept=".txt,.eml,text/plain,message/rfc822" onchange={chooseFile} />
+                        <div class="file-row">
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" aria-invalid={addView.fileInvalid} aria-describedby="add-file-label add-file-name add-file-error" onclick={openFilePicker}>Choose a file</button>
+                            <span id="add-file-name" class="kv-label">{fileName}</span>
+                        </div>
                         <span id="add-file-error" class="kv-error">{addView.fileError}</span>
-                    </label>
+                    </div>
                     <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
                     <p lwc:if={addView.hasError} class="summary kv-label" role="alert">Check the marked field.</p>
                     <p class="kv-label">Kvell reads the sender, days, times and kind from it. You check them before accepting.</p>
@@ -73,12 +88,17 @@
                     </div>
                     <p class="kv-label" data-note="not-built">{notBuilt}</p>
                 </div>
+            </div>
 
-                <div lwc:if={showDetail} class="kv-card kv-surface panel" data-panel="request">
+            <div lwc:if={showDetail} class={openPanelClass} data-panel="request" onkeydown={panelKey}>
+                <div class="panel">
+                    <!-- One panel head everywhere (U7): the thing's name, a quiet kind line, Close at top right. -->
                     <div class="panel-head">
-                        <h2 class="kv-title">{detail.who}</h2>
-                        <span class="kv-tag">{detail.kind}</span>
-                        <span class="kv-tag">{detail.status}</span>
+                        <div class="panel-name">
+                            <h2 class="kv-title panel-title" tabindex="-1">{detail.who}</h2>
+                            <p class="kv-label panel-kind">{detail.kindLine}</p>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close" data-action="close-panel" aria-label={detail.closeLabel} onclick={closePanel}>Close</button>
                     </div>
                     <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
                     <h3 class="kv-label">The message</h3>
@@ -100,16 +120,42 @@
                     <fieldset lwc:if={detail.editable} class={detail.fieldsClass}>
                         <legend class="kv-label">What it asks for</legend>
                         <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
-                        <label class="kv-field">
-                            <span>{detail.teacherLabel}</span>
-                            <select class="kv-select" data-field="teacherId" aria-invalid={detail.teacherIdInvalid} aria-describedby="request-teacher-error" onchange={editDraft}>
-                                <option value="" selected={detail.noTeacherSelected}>Choose…</option>
-                                <template for:each={detail.teacherOptions} for:item="t">
-                                    <option key={t.id} value={t.id} selected={t.selected}>{t.name}</option>
-                                </template>
-                            </select>
+                        <!-- The same type-ahead as Record absence (U9): type part of a name, choose from the matches. -->
+                        <div class="kv-field combo">
+                            <label for="request-teacher">{detail.teacherLabel}</label>
+                            <div class="combo-box">
+                                <input
+                                    id="request-teacher"
+                                    class="kv-input"
+                                    type="text"
+                                    role="combobox"
+                                    autocomplete="off"
+                                    data-field="teacherId"
+                                    data-combo="request"
+                                    data-chosen={detail.teacher.chosen}
+                                    value={detail.teacher.search}
+                                    aria-required="true"
+                                    aria-autocomplete="list"
+                                    aria-expanded={detail.teacher.expanded}
+                                    aria-controls="request-teacher-list"
+                                    aria-activedescendant={detail.teacher.activeDescendant}
+                                    aria-invalid={detail.teacherIdInvalid}
+                                    aria-describedby="request-teacher-error"
+                                    oninput={typeTeacher}
+                                    onfocus={openTeachers}
+                                    onclick={openTeachers}
+                                    onblur={closeTeachers}
+                                    onkeydown={teacherKey}
+                                />
+                                <ul id="request-teacher-list" class="options kv-card" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={detail.teacher.listClosed}>
+                                    <template for:each={detail.teacher.options} for:item="t">
+                                        <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="request" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <span lwc:if={detail.teacher.noMatches} class="kv-label" role="status">{formView.noMatchesText}</span>
                             <span id="request-teacher-error" class="kv-error">{detail.teacherIdError}</span>
-                        </label>
+                        </div>
                         <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
                         <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
                         <label class="kv-field">
@@ -122,14 +168,16 @@
                         </label>
                         <div class="pair">
                             <label class="kv-field">
-                                <span>First day</span>
-                                <input class="kv-input" type="date" data-field="startDate" value={draft.startDate} aria-invalid={detail.startDateInvalid} aria-describedby="request-start-date-error" onchange={editDraft} />
+                                <span>First day (required)</span>
+                                <input class="kv-input" type="date" data-field="startDate" value={draft.startDate} aria-required="true" aria-invalid={detail.startDateInvalid} aria-describedby="request-start-date-echo request-start-date-error" onchange={editDraft} />
+                                <span id="request-start-date-echo" class="kv-label echo">{detail.startEcho}</span>
                                 <span id="request-start-date-error" class="kv-error">{detail.startDateError}</span>
                             </label>
                             <label class="kv-field">
                                 <span>Last day</span>
-                                <input class="kv-input" type="date" data-field="endDate" value={draft.endDate} aria-invalid={detail.endDateInvalid} aria-describedby="request-end-date-hint request-end-date-error" onchange={editDraft} />
+                                <input class="kv-input" type="date" data-field="endDate" value={draft.endDate} aria-invalid={detail.endDateInvalid} aria-describedby="request-end-date-hint request-end-date-echo request-end-date-error" onchange={editDraft} />
                                 <span id="request-end-date-hint" class="kv-label">If more than one</span>
+                                <span id="request-end-date-echo" class="kv-label echo">{detail.endEcho}</span>
                                 <span id="request-end-date-error" class="kv-error">{detail.endDateError}</span>
                             </label>
                         </div>
@@ -150,7 +198,7 @@
                             </div>
                             <span id="request-times-error" class="kv-error">{detail.timesError}</span>
                         </template>
-                        <button lwc:if={detail.guessed} class="kv-button kv-button_secondary kv-focus" data-action="confirm" onclick={confirmGuess}>These are right</button>
+                        <button lwc:if={detail.guessed} class="kv-button kv-button_secondary kv-focus confirm" data-action="confirm" onclick={confirmGuess}>These are right</button>
                     </fieldset>
 
                     <ul lwc:if={detail.hasErrors} class="errors" role="alert">
@@ -179,8 +227,11 @@
                     </div>
                     <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord} (the center's own {reasonWord} when one matches).</p>
                 </div>
+            </div>
 
-                <div lwc:if={showPick} class="kv-card kv-surface panel" data-panel="pick">
+            <!-- "Choose one…": beside the list only; a narrow window hides it (no kv-panel-open). -->
+            <div lwc:if={showPick} class={placeholderClass} data-panel="pick">
+                <div class="panel">
                     <p class="kv-label">Choose a request to read it and accept it or set it aside, or add one.</p>
                     <p class="kv-label" data-note="not-built">{notBuilt}</p>
                 </div>
@@ -191,15 +242,43 @@
         <div lwc:if={isAbsences} id="panel-absences" class="split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
             <div class="kv-card kv-surface list">
                 <div class="list-head">
-                    <label class="kv-field filter">
-                        <span>{absenceHeads.teacher}</span>
-                        <select class="kv-select" data-filter="teacher" onchange={filterTeacher}>
-                            <option value="" selected={allTeachersSelected}>Everyone</option>
-                            <template for:each={teacherFilterOptions} for:item="t">
-                                <option key={t.id} value={t.id} selected={t.selected}>{t.name}</option>
-                            </template>
-                        </select>
-                    </label>
+                    <h2 class="kv-title">{absenceHeads.title}</h2>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="record" onclick={startRecording}>{recordLabel}</button>
+                </div>
+                <div class="filters">
+                    <!-- The same type-ahead as Record absence (U9), Everyone when it is empty. -->
+                    <div class="kv-field combo filter">
+                        <label for="filter-teacher">{absenceHeads.filterLabel}</label>
+                        <div class="combo-box">
+                            <input
+                                id="filter-teacher"
+                                class="kv-input"
+                                type="text"
+                                role="combobox"
+                                autocomplete="off"
+                                placeholder="Everyone"
+                                data-filter="teacher"
+                                data-combo="filter"
+                                data-chosen={filterView.chosen}
+                                value={filterView.search}
+                                aria-autocomplete="list"
+                                aria-expanded={filterView.expanded}
+                                aria-controls="filter-teacher-list"
+                                aria-activedescendant={filterView.activeDescendant}
+                                oninput={typeTeacher}
+                                onfocus={openTeachers}
+                                onclick={openTeachers}
+                                onblur={closeTeachers}
+                                onkeydown={teacherKey}
+                            />
+                            <ul id="filter-teacher-list" class="options kv-card" role="listbox" tabindex="-1" aria-label={absenceHeads.filterLabel} hidden={filterView.listClosed}>
+                                <template for:each={filterView.options} for:item="t">
+                                    <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="filter" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
+                                </template>
+                            </ul>
+                        </div>
+                        <span lwc:if={filterView.noMatches} class="kv-label" role="status">{filterView.noMatchesText}</span>
+                    </div>
                 </div>
                 <div lwc:if={rangeText} class="range-row">
                     <p class="kv-label kv-status" role="status">{rangeText}</p>
@@ -210,13 +289,14 @@
                 </div>
                 <div lwc:if={hasAbsenceRows} class="table-wrap">
                 <table class="kv-table">
+                    <caption class="sr">{absenceHeads.caption}</caption>
                     <thead>
                         <tr>
                             <th scope="col">Date</th>
                             <th scope="col">{absenceHeads.teacher}</th>
                             <th scope="col">Time</th>
                             <th scope="col">{absenceHeads.reason}</th>
-                            <th scope="col"><span class="sr">Change or remove</span></th>
+                            <th scope="col"><span class="sr">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -234,7 +314,8 @@
                                     </template>
                                     <template lwc:else>
                                         <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing} onclick={changeAbsence}>Change</button>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="ask-remove" data-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
+                                        <!-- Remove is quieter than Change and set apart from it (U22); it still asks first. -->
+                                        <button class="kv-button kv-focus kv-button_small quiet" data-action="ask-remove" data-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
                                     </template>
                                 </td>
                             </tr>
@@ -245,9 +326,15 @@
                 <p lwc:else class="kv-empty">{absencesEmpty}</p>
             </div>
 
-            <div class="side">
-                <div class="kv-card kv-surface panel" data-panel="record">
-                    <h2 class="kv-title kv-focus" tabindex="-1">{recordTitle}</h2>
+            <div lwc:if={recording} class={openPanelClass} data-panel="record" onkeydown={panelKey}>
+                <div class="panel">
+                    <div class="panel-head">
+                        <div class="panel-name">
+                            <h2 class="kv-title panel-title kv-focus" tabindex="-1">{recordHead.title}</h2>
+                            <p lwc:if={recordHead.kindLine} class="kv-label panel-kind">{recordHead.kindLine}</p>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close" data-action="close-panel" aria-label={recordHead.closeLabel} onclick={closePanel}>Close</button>
+                    </div>
                     <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
                     <div class="kv-field combo">
                         <label for="record-teacher">{formView.teacherLabel}</label>
@@ -259,12 +346,14 @@
                                 role="combobox"
                                 autocomplete="off"
                                 data-field="teacherId"
+                                data-combo="record"
                                 data-chosen={form.teacherId}
                                 value={form.search}
+                                aria-required="true"
                                 aria-autocomplete="list"
-                                aria-expanded={formView.expanded}
+                                aria-expanded={formView.teacher.expanded}
                                 aria-controls="record-teacher-list"
-                                aria-activedescendant={formView.activeDescendant}
+                                aria-activedescendant={formView.teacher.activeDescendant}
                                 aria-invalid={formView.teacherIdInvalid}
                                 aria-describedby="record-teacher-hint record-teacher-error"
                                 oninput={typeTeacher}
@@ -273,19 +362,20 @@
                                 onblur={closeTeachers}
                                 onkeydown={teacherKey}
                             />
-                            <ul id="record-teacher-list" class="options kv-card" role="listbox" aria-label={formView.teacherLabel} hidden={formView.listClosed}>
-                                <template for:each={formView.teacherOptions} for:item="t">
-                                    <li key={t.id} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
+                            <ul id="record-teacher-list" class="options kv-card" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={formView.teacher.listClosed}>
+                                <template for:each={formView.teacher.options} for:item="t">
+                                    <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="record" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
                                 </template>
                             </ul>
                         </div>
-                        <span lwc:if={formView.noMatches} class="kv-label" role="status">{formView.noMatchesText}</span>
+                        <span lwc:if={formView.teacher.noMatches} class="kv-label" role="status">{formView.noMatchesText}</span>
                         <span id="record-teacher-hint" class="kv-label">{formView.teacherHint}</span>
                         <span id="record-teacher-error" class="kv-error">{formView.teacherIdError}</span>
                     </div>
                     <label class="kv-field">
-                        <span>Date</span>
-                        <input class="kv-input" type="date" data-field="date" value={form.date} aria-invalid={formView.dateInvalid} aria-describedby="record-date-error" onchange={editForm} />
+                        <span>Date (required)</span>
+                        <input class="kv-input" type="date" data-field="date" value={form.date} aria-required="true" aria-invalid={formView.dateInvalid} aria-describedby="record-date-echo record-date-error" onchange={editForm} />
+                        <span id="record-date-echo" class="kv-label echo">{formView.dateEcho}</span>
                         <span id="record-date-error" class="kv-error">{formView.dateError}</span>
                     </label>
                     <label class="kv-check">
@@ -324,6 +414,13 @@
                         <button class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>Save</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-absence" onclick={cancelForm}>Cancel</button>
                     </div>
+                </div>
+            </div>
+
+            <!-- "Choose one…": beside the list only; a narrow window hides it (no kv-panel-open). -->
+            <div lwc:else class={placeholderClass} data-panel="choose-absence">
+                <div class="panel">
+                    <p class="kv-label">{absenceHeads.choose}</p>
                 </div>
             </div>
         </div>
