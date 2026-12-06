@@ -76,15 +76,11 @@
                                         onclick={openStretch}
                                     >
                                         <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
-                                        <span lwc:if={seg.whoPresent} class="seg-who" aria-hidden="true">{seg.whoPresent}</span>
-                                        <span lwc:if={seg.whoAbsent} class="seg-who" aria-hidden="true">{seg.whoAbsent}</span>
                                     </button>
                                 </template>
                                 <template lwc:else>
                                     <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
                                         <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
-                                        <span lwc:if={seg.whoPresent} class="seg-who" aria-hidden="true">{seg.whoPresent}</span>
-                                        <span lwc:if={seg.whoAbsent} class="seg-who" aria-hidden="true">{seg.whoAbsent}</span>
                                     </span>
                                 </template>
                             </template>

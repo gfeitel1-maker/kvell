@@ -44,50 +44,65 @@
     padding: var(--kv-space-3) var(--kv-space-4);
 }
 
-.table-scroll {
-    overflow-x: auto;
-}
-
-.kv-table th[scope='row'] {
-    padding: var(--kv-space-1) var(--kv-space-2);
-    border-bottom: 1px solid var(--kv-line-faint);
-    font-size: var(--kv-text-sm);
-    font-weight: 400;
-    text-align: left;
-    color: var(--kv-ink);
-}
-
-/* A row's name is the button that chooses it; the whole row then shades with a full outline (D73). */
-.name {
-    display: block;
+/*
+ * Each room or age group is a row button, as on the Teachers and Leave lists (D68): the name in
+ * bold, its facts on a quiet line below. Hover shades the row; the chosen row is lightly shaded with
+ * the shared full outline (.kv-selected, D73), never an edge bar.
+ */
+.row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kv-space-2);
     width: 100%;
-    min-height: 32px;
-    padding: var(--kv-space-1) var(--kv-space-2);
-    border: 0;
-    border-radius: var(--kv-radius-small);
+    padding: var(--kv-space-3) var(--kv-space-4);
     background: none;
+    border: 0;
+    border-top: 1px solid var(--kv-line-faint);
     font: inherit;
-    font-weight: 600;
     text-align: left;
     color: var(--kv-ink);
-    overflow-wrap: anywhere;
     cursor: pointer;
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
 }
 
-.name:hover {
-    text-decoration: underline;
+.row:hover {
+    background-color: var(--kv-grey);
 }
 
-.group {
+.row.kv-selected {
+    background-color: var(--kv-blue-tint);
+}
+
+.what {
+    flex: 1;
+    min-width: 0;
+}
+
+.what b,
+.what span {
     display: block;
+    overflow-wrap: anywhere;
+}
+
+.facts {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.panel-head .kv-title {
+    overflow-wrap: anywhere;
 }
 
 .kv-field > label {
     font-weight: 600;
-}
-
-.nowrap {
-    white-space: nowrap;
 }
 
 .tag {
@@ -97,12 +112,6 @@
     border-radius: 999px;
     font-size: var(--kv-text-xs);
     color: var(--kv-muted);
-}
-
-.small {
-    padding: 4px 10px;
-    font-size: var(--kv-text-xs);
-    white-space: nowrap;
 }
 
 .empty {
@@ -158,38 +167,4 @@
 .actions {
     display: flex;
     gap: var(--kv-space-2);
-}
-
-/* Save waits while a new record is being saved (aria-disabled keeps focus on it). */
-.kv-button[aria-disabled='true'] {
-    opacity: 0.55;
-    cursor: progress;
-    transform: none;
-    box-shadow: none;
-}
-
-/*
- * D73 in every browser: the chosen row's full outline is drawn on its cells, since Safari paints no
- * box-shadow on a table row. Top and bottom on every cell, plus the outer sides on the first and
- * last, so all four sides show: never an edge bar.
- */
-.kv-table tbody tr.kv-selected > * {
-    box-shadow: inset 0 2px var(--kv-blue), inset 0 -2px var(--kv-blue);
-}
-
-.kv-table tbody tr.kv-selected > :first-child {
-    box-shadow: inset 2px 0 var(--kv-blue), inset 0 2px var(--kv-blue), inset 0 -2px var(--kv-blue);
-}
-
-.kv-table tbody tr.kv-selected > :last-child {
-    box-shadow: inset -2px 0 var(--kv-blue), inset 0 2px var(--kv-blue), inset 0 -2px var(--kv-blue);
-}
-
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
 }

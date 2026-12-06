@@ -6,7 +6,6 @@ import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
-const WHO_MIN_PX = 40; // a stretch this tall has room for who is in it as small text
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
@@ -209,17 +208,19 @@ function whoIn(plan, usual, roomId, seg, data) {
     const list = (items) => items.sort(byName).map((p) => p.text).join(', ');
     return {
         present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
-        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : '',
-        tall: (to - from) * PX_PER_MINUTE >= WHO_MIN_PX
+        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : ''
     };
 }
 
-/** A stretch with who is in it: in its title and spoken name always, as small text when it fits. */
+/**
+ * A stretch with who is in it: in its title (hover) and spoken name only. The cell itself shows its
+ * count alone, as the day grid does (D61, D70): names never drawn on the grid.
+ */
 function withWho(seg, who) {
     const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}`;
     const title = `${seg.title} ${said}`;
     const ariaLabel = seg.actionable ? `${title}${seg.ariaLabel.slice(seg.title.length)}` : title;
-    return { ...seg, title, ariaLabel, whoPresent: who.tall ? who.present : '', whoAbsent: who.tall ? who.absent : '' };
+    return { ...seg, title, ariaLabel };
 }
 
 /** "December 7 to 13, 2026"; across months "November 30 to December 6, 2026"; across years both. */
