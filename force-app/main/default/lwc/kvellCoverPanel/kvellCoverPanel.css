@@ -1,7 +1,9 @@
 @import 'c/kvellStyles';
 
 /* Assign cover beside the grid: a working surface in the shared rhythm (D68), with at most one
-   primary action (D45), so each teacher's Choose is a small secondary button. */
+   primary action (D45), so each teacher's Choose is a small secondary button. What choosing a
+   teacher would do is the shared calm warning line (.kv-warning), never the hatched box kept for
+   under, so the list reads as names and buttons rather than stripes. */
 .panel {
     padding: var(--kv-space-4);
     max-height: calc(100vh - 160px);
@@ -54,4 +56,9 @@
     justify-content: flex-end;
     align-items: center;
     gap: var(--kv-space-2);
+}
+
+/* The warning symbol stands apart from its words (the shared ::before's trailing space collapses). */
+.effects .kv-warning::before {
+    margin-right: var(--kv-space-1);
 }
