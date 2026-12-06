@@ -165,6 +165,65 @@ describe('who is where', () => {
         expect(planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'x', openTime: '12:00', closeTime: '12:00' }) }), MONDAY).closed).toBe(false);
     });
 
+    // Break round 2026-12-06 (B1): on-shift time isn't room time, so it keeps the center's hours.
+    test('R2a a room closing early keeps its teacher\'s on-shift time, and breaks in it, elsewhere in the center', () => {
+        const blocks = [
+            { id: 'x1', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '11:00' },
+            { id: 'x2', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '12:00', end: '18:00' },
+            { id: 'x3', teacherId: 't-cara', kind: 'break', weekday: 1, start: '14:00', end: '14:30' }
+        ];
+        const data = center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Pre-K half day', closeTime: '11:00', roomIds: ['r-pre'] }) });
+        const plan = planDay(data, MONDAY);
+        expect(segments(plan, 't-cara')).toEqual([
+            { place: 'room', roomId: 'r-pre', start: '07:00', end: '11:00' },
+            { place: 'onShift', start: '12:00', end: '14:00' },
+            { place: 'break', start: '14:00', end: '14:30' },
+            { place: 'onShift', start: '14:30', end: '18:00' }
+        ]);
+        expect(coverOptions(data, MONDAY, 'r-tod', '12:00', '13:00').find((o) => o.teacherId === 't-cara').facts)
+            .toEqual([{ status: 'onShift', start: '12:00', end: '13:00' }]);
+    });
+
+    // Break round 2026-12-06 (B2): a teacher whose only room is closed for the day isn't scheduled.
+    test('R2a a teacher whose rooms are all closed for the day is not scheduled, so an absence is not counted', () => {
+        const data = center({
+            center: special({ id: 's1', date: MONDAY, label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] }),
+            absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY }]
+        });
+        const plan = planDay(data, MONDAY);
+        expect(plan.teachers.find((t) => t.teacherId === 't-dov').scheduled).toBe(false);
+        expect(plan.teachers.find((t) => t.teacherId === 't-ana').scheduled).toBe(true);
+        expect(plan.teachers.find((t) => t.teacherId === 't-cara').scheduled).toBe(true);
+        const early = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'Half', closeTime: '12:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(early.teachers.find((t) => t.teacherId === 't-dov').scheduled).toBe(true);
+    });
+
+    // Break round 2026-12-06 (B3): two special days that together leave no hours are shown, not silent.
+    test('R2a special days that together leave no hours close the day or room and name the one that emptied it', () => {
+        const day = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'a', openTime: '12:00' }, { id: 's2', date: MONDAY, label: 'b', closeTime: '11:00' }) }), MONDAY);
+        expect(day.closed).toBe(true);
+        expect(day.problems).toContainEqual({ rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: 's2' });
+        const one = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'a', openTime: '10:00' }, { id: 's2', date: MONDAY, label: 'b', closeTime: '09:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(one.closed).toBe(false);
+        expect(room(one, 'r-pre').hours).toBeNull();
+        expect(one.problems).toContainEqual({ rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: 's2', roomId: 'r-pre' });
+        // A day already closed is not flagged again by later special days.
+        const shut = planDay(center({ center: special({ id: 's1', date: MONDAY, label: 'a', closed: true }, { id: 's2', date: MONDAY, label: 'b', closeTime: '11:00' }) }), MONDAY);
+        expect(shut.problems.filter((p) => p.kind === 'endNotAfterStart')).toEqual([]);
+    });
+
+    // Break round 2026-12-06 (B4): the home room counts only the hours left after a special day.
+    test('R2a the home room counts each room\'s hours left after special days', () => {
+        const blocks = [
+            { id: 'x1', teacherId: 't-cara', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+            { id: 'x2', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '12:00', end: '18:00' }
+        ];
+        const usual = planDay(center({ usualBlocks: blocks }), MONDAY);
+        expect(usual.teachers.find((t) => t.teacherId === 't-cara').homeRoomId).toBe('r-pre');
+        const early = planDay(center({ usualBlocks: blocks, center: special({ id: 's1', date: MONDAY, label: 'Half', closeTime: '13:00', roomIds: ['r-pre'] }) }), MONDAY);
+        expect(early.teachers.find((t) => t.teacherId === 't-cara').homeRoomId).toBe('r-tod');
+    });
+
     test('R3 a part-day absence removes the teacher for those hours only', () => {
         const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
         const plan = planDay(data, MONDAY);
