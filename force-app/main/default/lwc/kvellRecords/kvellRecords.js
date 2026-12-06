@@ -1,4 +1,5 @@
-import { parseWords } from 'c/kvellWords';
+import { parseWords, word, aWord } from 'c/kvellWords';
+import { spoken } from 'c/kvellGrid';
 
 /**
  * Salesforce records to the center data the coverage rules take (docs/data.md, "Rules input").
@@ -261,9 +262,9 @@ const FIELDS = {
 };
 
 /**
- * A record in the rules' shape as Salesforce fields, for the record service: { apiName, fields },
+ * A record in the rules' shape as Salesforce fields, for Kvell's door: { apiName, fields },
  * with Id in fields when it already exists. Only the keys present are written; null clears a field.
- * Links (a room's ageGroupIds, a special day's roomIds) aren't fields: see linkChanges.
+ * Links (a room's ageGroupIds, a special day's roomIds) aren't fields: the door sets them (toDoorSteps).
  */
 export function toRecordFields(kind, record) {
     const map = FIELDS[kind];
@@ -278,26 +279,222 @@ export function toRecordFields(kind, record) {
     return { apiName: API_NAMES[kind], fields };
 }
 
-/**
- * What to add and remove so a room's age groups (or a special day's rooms) become `wanted`:
- * { add: [{ apiName, fields }], remove: [link ids] }. `links` is data.links, read fresh. A link held
- * twice (a link made before keys, DATA-8) is removed down to one, so copies never build up.
- * Each new link carries its key, "<parentId>:<childId>", which Salesforce holds unique (DATA-8).
- */
-export function linkChanges(kind, parentId, wanted, links) {
-    const [list, parentKey, childKey, apiName, parentField, childField] =
-        kind === 'roomAgeGroups'
-            ? [links?.roomAgeGroups ?? [], 'roomId', 'ageGroupId', API_NAMES.roomAgeGroup, 'Room__c', 'Age_Group__c']
-            : [links?.specialDayRooms ?? [], 'specialDayId', 'roomId', API_NAMES.specialDayRoom, 'Special_Day__c', 'Room__c'];
-    const current = list.filter((l) => l[parentKey] === parentId);
-    const want = new Set(wanted);
-    return {
-        add: [...want].filter((id) => !current.some((l) => l[childKey] === id)).map((id) => ({ apiName, fields: { [parentField]: parentId, [childField]: id, Unique_Key__c: `${parentId}:${id}` } })),
-        remove: current.filter((l, i) => !want.has(l[childKey]) || current.findIndex((k) => k[childKey] === l[childKey]) < i).map((l) => l.id)
-    };
-}
-
 /** The Salesforce object a kind is saved in. */
 export function apiNameOf(kind) {
     return API_NAMES[kind];
+}
+
+// ---------- Kvell's one door for changes (HIST) ----------
+
+const AREAS = {
+    cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
+    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages'
+};
+const HELD = { ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests', message: 'messages', dailyCount: 'dailyCounts' };
+const LINK_KINDS = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomIds', 'specialDayRooms'] };
+
+/** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
+function onDay(date) {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+    return ` on ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))}`;
+}
+
+/** ", 10:45 AM to 11:15 AM"; nothing without both times. */
+function atTimes(start, end) {
+    return typeof start === 'string' && typeof end === 'string' && start && end ? `, ${spoken(start, end)}` : '';
+}
+
+/** A change's records: one saveRecord or removeRecord each, flattened from saveRecords. */
+function partsOf(change) {
+    if (change?.type === 'saveRecords') return (change.changes ?? []).flatMap(partsOf);
+    return change?.type === 'saveRecord' || change?.type === 'removeRecord' ? [change] : [];
+}
+
+const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
+
+/** The record a part is about: what was sent over what is held, so a change names what it changes. */
+function heldRecord(part, data) {
+    const list = part.kind === 'specialDay' ? data?.center?.specialDays : data?.[HELD[part.kind]];
+    const id = part.type === 'removeRecord' ? part.id : part.record?.id;
+    const held = id ? (list ?? []).find((r) => r.id === id) : undefined;
+    return { ...held, ...(part.type === 'saveRecord' ? part.record : {}) };
+}
+
+/**
+ * HIST-3: what a record is called in a refusal, in the center's words, never with an absence
+ * reason (D25): "Infants 3", "Avery Elmstead's cover in Infants 3".
+ */
+export function recordName(part, data) {
+    const words = data?.words;
+    const r = heldRecord(part, data);
+    const teacher = nameOf(data?.teachers, r.teacherId);
+    switch (part.kind) {
+        case 'cover':
+            return `${teacher}'s ${word('cover', words)} in ${nameOf(data?.rooms, r.roomId)}`;
+        case 'absence':
+            return `${teacher}'s ${word('absence', words)}`;
+        case 'usualBlock':
+            return `${teacher}'s ${word('usualSchedule', words)}`;
+        case 'request':
+            return `${teacher}'s ${word('request', words)}`;
+        case 'message':
+            return `the ${word('message', words)} to ${teacher}`;
+        case 'specialDay':
+            return r.label?.trim() || 'the special day';
+        case 'center':
+            return "the center's settings";
+        default:
+            return r.name?.trim() || `the ${word(part.kind, words)}`;
+    }
+}
+
+/** One record changed, in plain words: "Added a cover, Avery Elmstead in Infants 3 on Tuesday, December 8, 10:45 AM to 11:15 AM". */
+function partLabel(part, data) {
+    const words = data?.words;
+    const r = heldRecord(part, data);
+    const verb = part.type === 'removeRecord' ? 'Removed' : part.record?.id ? 'Changed' : 'Added';
+    const teacher = nameOf(data?.teachers, r.teacherId);
+    switch (part.kind) {
+        case 'cover':
+            return `${verb} ${aWord('cover', words)}, ${teacher} in ${nameOf(data?.rooms, r.roomId)}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        case 'absence':
+            return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        case 'usualBlock':
+            return `Changed ${teacher}'s ${word('usualSchedule', words)}`;
+        case 'specialDay':
+            return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
+        case 'center':
+            return "Changed the center's settings";
+        case 'request':
+            if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
+            return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+        case 'message':
+            if (verb === 'Added') return `Drafted ${aWord('message', words)} to ${teacher}${onDay(r.date)}`;
+            return `${r.status === 'discarded' ? "Didn't send" : 'Changed'} the ${word('message', words)} to ${teacher}${onDay(r.date)}`;
+        default:
+            return verb === 'Added' ? `Added ${aWord(part.kind, words)}, ${recordName(part, data)}` : `${verb} ${recordName(part, data)}`;
+    }
+}
+
+/**
+ * HIST-6: a change from a screen as the history and Undo name it, in the center's words (D48),
+ * never with an absence reason (D25): { label, area, action }. An Accept names its request.
+ */
+export function describeChange(change, data) {
+    const words = data?.words;
+    if (change?.type === 'addCover') {
+        const c = change.cover;
+        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${nameOf(data?.rooms, c.roomId)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
+    }
+    if (change?.type === 'sendMessages') {
+        const n = change.ids?.length ?? 0;
+        return { label: `Sent ${n} ${n === 1 ? word('message', words) : word('messages', words)}`, area: 'Messages', action: 'Sent' };
+    }
+    const parts = partsOf(change);
+    if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
+    const action = parts.every((p) => p.type === 'saveRecord' && !p.record?.id && p.kind !== 'center') ? 'Added' : parts.every((p) => p.type === 'removeRecord') ? 'Removed' : 'Changed';
+    const accepted = parts.find((p) => p.kind === 'request' && p.type === 'saveRecord' && p.record?.status === 'accepted');
+    if (accepted) {
+        const n = parts.filter((p) => p.kind === 'absence' && p.type === 'saveRecord' && !p.record?.id).length;
+        const recorded = n ? `, ${n} ${n === 1 ? word('absence', words) : plural('absence', words)} recorded` : '';
+        return { label: `Accepted ${nameOf(data?.teachers, heldRecord(accepted, data).teacherId)}'s ${word('request', words)}${recorded}`, area: 'Requests', action: 'Changed' };
+    }
+    const area = AREAS[parts[0].kind] ?? 'Setup';
+    if (parts.every((p) => p.kind === 'usualBlock')) {
+        // A block not held (outside the dates loaded) names nobody; the others say whose schedule it is.
+        const known = parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean);
+        const teachers = [...new Set(known.map((id) => nameOf(data?.teachers, id)))];
+        if (!teachers.length) teachers.push(nameOf(data?.teachers, null));
+        return { label: `Changed ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: 'Changed' };
+    }
+    const first = partLabel(parts[0], data);
+    return { label: parts.length > 1 ? `${first}, and ${parts.length - 1} more` : first, area, action };
+}
+
+/**
+ * HIST-1: a change from a screen as steps for Kvell's door (KvellController.applyChange): a cover;
+ * a record made (with a ref that later steps name as "@ref"), changed or removed, each with the
+ * name a refusal uses; and a room's age groups or a special day's rooms as the links wanted, which
+ * the door works out from what Salesforce holds (DATA-6). Fields are Salesforce's (toRecordFields).
+ */
+export function toDoorSteps(change, data) {
+    if (change?.type === 'addCover') {
+        const { teacherId, roomId, date, start, end } = change.cover;
+        return [{ op: 'cover', ref: 'cover', teacherId, roomId, date, start, end }];
+    }
+    const steps = [];
+    partsOf(change).forEach((part, i) => {
+        const name = recordName(part, data);
+        if (part.type === 'removeRecord') {
+            steps.push({ op: 'delete', o: apiNameOf(part.kind), id: part.id, name });
+            return;
+        }
+        const [linkKey, linkKind] = LINK_KINDS[part.kind] ?? [];
+        const { [linkKey]: wanted, ...rest } = part.record ?? {};
+        const { apiName, fields } = toRecordFields(part.kind, rest);
+        const { Id: id, ...values } = fields;
+        const ref = `r${i}`;
+        steps.push(id ? { op: 'update', o: apiName, id, fields: values, name } : { op: 'create', o: apiName, ref, fields: values, name });
+        if (linkKind && Array.isArray(wanted)) steps.push({ op: 'links', kind: linkKind, parent: id ?? `@${ref}`, wanted, name });
+    });
+    return steps;
+}
+
+const BACK = { Kvell_Cover__c: ['cover', 'covers'], Kvell_Usual_Block__c: ['usualBlock', 'usualBlocks'], Kvell_Absence__c: ['absence', 'absences'] };
+
+/**
+ * HIST-9: what an undo did (the door's `touched`: [{ o, id, op, after }]) as a change in the
+ * screens' shape, so the teachers it moves get their messages drafted as for any change (R15,
+ * MSG-7). A special day is given whole from the records held after the reload.
+ */
+export function undoneAsChange(touched, after) {
+    const changes = [];
+    for (const t of touched ?? []) {
+        if (t.o === 'Kvell_Special_Day__c') {
+            const day = (after?.center?.specialDays ?? []).find((d) => d.id === t.id);
+            changes.push(t.op === 'delete' ? { type: 'removeRecord', kind: 'specialDay', id: t.id } : { type: 'saveRecord', kind: 'specialDay', record: day ?? { id: t.id } });
+            continue;
+        }
+        const back = BACK[t.o];
+        if (!back) continue;
+        if (t.op === 'delete') changes.push({ type: 'removeRecord', kind: back[0], id: t.id });
+        else changes.push({ type: 'saveRecord', kind: back[0], record: toCenterData({ [back[1]]: [{ Id: t.id, ...t.after }] })[back[1]][0] });
+    }
+    return { type: 'saveRecords', changes };
+}
+
+const NOTICE_NOUNS = { Covers: 'cover', Absences: 'absence', Schedules: 'usualSchedule', Rooms: 'room', Teachers: 'teacher', Requests: 'request', Messages: 'message' };
+const NOTICE_VERBS = { Added: 'added', Changed: 'changed', Removed: 'removed', Sent: 'sent', Undone: 'undone' };
+
+/**
+ * HIST-11: what is said when changes made elsewhere arrive: "Jordan's changes are in: 2 covers
+ * added." `entries` are history entries (newest first); `me` is the signed-in admin, whose changes
+ * from another window are said as theirs.
+ */
+export function noticeOf(entries, me, words) {
+    const byWho = new Map();
+    for (const e of [...(entries ?? [])].reverse()) {
+        const who = e.byId === me ? 'Your changes from another window' : `${e.by || 'Someone'}'s changes`;
+        const counts = byWho.get(who) ?? new Map();
+        byWho.set(who, counts);
+        const key = `${e.area}|${e.action}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...byWho].map(([who, counts]) => {
+        const said = [...counts].map(([key, n]) => {
+            const [area, action] = key.split('|');
+            const noun = NOTICE_NOUNS[area];
+            const changes = n === 1 ? 'change' : 'changes';
+            if (!noun) return area === 'Setup' ? `${n} ${changes} to setup` : `${n} other ${changes}`;
+            const verb = area === 'Absences' && action === 'Added' ? 'recorded' : NOTICE_VERBS[action] ?? 'changed';
+            return `${n} ${n === 1 ? word(noun, words) : plural(noun, words)} ${verb}`;
+        });
+        return `${who} are in: ${said.join(', ')}.`;
+    }).join(' ');
+}
+
+/** The center's plural: its own word when it has one ("classrooms"), otherwise the word with an s. */
+function plural(noun, words) {
+    const key = `${noun}s`;
+    return words?.[key] || ['rooms', 'teachers', 'requests', 'messages'].includes(key) ? word(key, words) : `${word(noun, words)}s`;
 }

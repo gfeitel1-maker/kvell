@@ -3,5 +3,16 @@
     <p lwc:if={canTryAgain} class="again">
         <button class="kv-button kv-focus" onclick={tryAgain}>Try again</button>
     </p>
-    <c-kvell-app data={data} today={today} saved={saved} onneeddata={handleNeedData} onshown={handleShown} onsave={handleSave}></c-kvell-app>
+    <c-kvell-app
+        data={data}
+        today={today}
+        saved={saved}
+        undoable={undoable}
+        notice={notice}
+        history={history}
+        onneeddata={handleNeedData}
+        onneedhistory={handleNeedHistory}
+        onshown={handleShown}
+        onsave={handleSave}
+    ></c-kvell-app>
 </template>

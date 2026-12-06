@@ -38,6 +38,11 @@
     color: var(--kv-muted);
 }
 
+/* Undo sits at the end of the title row on every screen (R15), the same place each time. */
+.undo {
+    margin-left: auto;
+}
+
 .day-nav {
     display: inline-flex;
     align-items: center;

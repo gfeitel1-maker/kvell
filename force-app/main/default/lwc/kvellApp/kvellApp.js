@@ -6,7 +6,7 @@ import { NO_NAME, spoken, coverRemovedText, clockIn } from 'c/kvellGrid';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
-const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup', 'room', 'teacher'];
+const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'setup', 'room', 'teacher'];
 // The screens whose editors can hold changes not saved, and the component that knows (SHOW-35).
 const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-kvell-teachers' };
 
@@ -37,6 +37,12 @@ const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-k
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
  *         `shown` { screen } whenever a screen is chosen, so the holder can work out today again
  *           (after midnight, B42).
+ *         { type: 'undo', token } from Undo or Ctrl/Cmd+Z (R15): the holder takes back the last of
+ *           this tab's own changes and answers `saved` { token, ok, error, said }.
+ *         `needhistory` { day, area } from the History screen (R16), answered through `history`.
+ * Also: `undoable` ({ label } of what Undo would take back, or null), `notice` ({ text }: changes
+ * made elsewhere that just arrived, D93) and `history` ({ day, area, entries, more, me, loading,
+ * error }), each said or shown by the frame.
  * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
@@ -57,15 +63,69 @@ export default class KvellApp extends LightningElement {
     minute = 0; // the minute now, moved on only while today's grid shows, so the now line follows the clock
     clockTimer = null;
 
+    @api history; // the History screen's entries, from whatever holds the records (R16)
+    @api undoable; // what Undo would take back next: { label }, or null (R15)
+    frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
+    undoToken = null; // the Undo waiting for its answer
+    _notice;
+
     connectedCallback() {
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
         }, 15000);
+        this.onKey = (event) => this.undoKey(event);
+        window.addEventListener('keydown', this.onKey);
     }
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
+        window.removeEventListener('keydown', this.onKey);
+    }
+
+    /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen. */
+    @api
+    get notice() {
+        return this._notice;
+    }
+    set notice(value) {
+        this._notice = value;
+        if (value?.text) this.frameNote = value.text;
+    }
+
+    /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
+    get undoDisabled() {
+        return String(!this.undoable || Boolean(this.undoToken));
+    }
+
+    /** What Undo would take back, said on hover and to a screen reader. */
+    get undoTitle() {
+        if (this.undoToken) return 'Undoing…';
+        return this.undoable?.label ? `Undo: ${this.undoable.label}` : 'Nothing to undo since you opened Kvell';
+    }
+
+    /**
+     * R15, HIST-9: Undo takes back the last of this tab's own changes, one at a time. Its answer is
+     * said beside it in the frame: what was undone, or why not.
+     */
+    undo() {
+        if (this.undoToken) return;
+        if (!this.undoable) {
+            this.frameNote = 'Nothing to undo since you opened Kvell.';
+            return;
+        }
+        this.undoToken = `undo-${++tokens}`;
+        this.frameNote = '';
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo', token: this.undoToken } } }));
+    }
+
+    /** Ctrl+Z (Cmd+Z on a Mac) is Undo anywhere but in a text field, which keeps its own undo. */
+    undoKey(event) {
+        if (event.key?.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+        const target = event.composedPath?.()[0] ?? event.target;
+        if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)) return;
+        event.preventDefault();
+        this.undo();
     }
 
     leaveNote = ''; // said when a screen is chosen in the list while Setup, Rooms or Teachers has changes not saved
@@ -85,6 +145,11 @@ export default class KvellApp extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (value && value.token === this.undoToken) {
+            this.undoToken = null;
+            this.frameNote = value.ok ? value.said || 'Undone.' : value.error || "It couldn't be undone.";
+            return;
+        }
         const pending = value && this.pendingCovers.get(value.token);
         if (!pending) return;
         this.pendingCovers.delete(value.token);
@@ -231,6 +296,10 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'setup';
     }
 
+    get isHistory() {
+        return this.screen === 'history';
+    }
+
     get isRoom() {
         return this.screen === 'room';
     }
@@ -259,6 +328,8 @@ export default class KvellApp extends LightningElement {
             { key: 'leave', label: 'Time off', ...badge(counts.requestsWaiting, 'new') },
             // Drafts waiting for the admin to review and send (R18, MSG-10).
             { key: 'tosend', label: 'To send', ...badge(drafts, 'to review') },
+            // Every change, who made it and when (R16).
+            { key: 'history', label: 'History' },
             { key: 'sep2', separator: true },
             { key: 'setup', label: 'Setup' }
         ].map((i) => ({ ...i, current: at(i.key) }));
@@ -280,6 +351,8 @@ export default class KvellApp extends LightningElement {
                 return 'Time off';
             case 'tosend':
                 return 'To send';
+            case 'history':
+                return 'History';
             case 'setup':
                 return 'Setup';
             case 'room':
@@ -359,6 +432,7 @@ export default class KvellApp extends LightningElement {
         if (!SCREENS.includes(screen)) return;
         this.coverStatus = '';
         this.leaveNote = '';
+        this.frameNote = '';
         this.leavingTo = null;
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = true;
@@ -400,6 +474,11 @@ export default class KvellApp extends LightningElement {
     passNeedData(event) {
         const { date, to } = event.detail;
         this.dispatchEvent(new CustomEvent('needdata', { detail: to ? { date, to } : { date } }));
+    }
+
+    /** The History screen needs a day's entries: passed on as asked (R16). */
+    passNeedHistory(event) {
+        this.dispatchEvent(new CustomEvent('needhistory', { detail: event.detail }));
     }
 
     /** A change from any screen, passed to whatever holds the records. */

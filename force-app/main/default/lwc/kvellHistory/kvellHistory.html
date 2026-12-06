@@ -1,0 +1,48 @@
+<template>
+    <!--
+        History (R16, HIST-12): every change made in Kvell on one day, who made it and when, newest
+        first. A list to read: nothing in it opens, so there is no side panel; Undo lives in the frame.
+    -->
+    <div class="screen kv-enter">
+        <section class="kv-card kv-surface list" aria-labelledby="history-title">
+            <div class="list-head">
+                <h2 id="history-title" class="kv-title">{dayLabel}<span lwc:if={countLabel} class="kv-label count">{countLabel}</span></h2>
+                <span class="day-nav" role="group" aria-label="Choose a day">
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
+                    <label class="day-field">
+                        <span class="sr">Day</span>
+                        <input type="date" class="kv-input" value={day} max={today} onchange={chooseDay} />
+                    </label>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" aria-disabled={atToday} onclick={nextDay}>Next day</button>
+                </span>
+            </div>
+            <!-- One filter row, its label in view: one choice of the shared filter chips (U5, D73). -->
+            <div class="filter-row">
+                <span id="history-area" class="filter-label">Show</span>
+                <div class="chips" role="radiogroup" aria-labelledby="history-area" onkeydown={moveChoice}>
+                    <template for:each={chips} for:item="c">
+                        <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} onclick={chooseArea}>{c.label}</button>
+                    </template>
+                </div>
+            </div>
+            <p lwc:if={isLoading} class="kv-empty" role="status">Loading the history…</p>
+            <p lwc:elseif={error} class="kv-empty" role="alert">{error}</p>
+            <template lwc:elseif={hasRows}>
+                <ol class="rows" aria-labelledby="history-title">
+                    <template for:each={rows} for:item="row">
+                        <li key={row.id} class="kv-row kv-row_still" data-id={row.id}>
+                            <span class="when">{row.time}</span>
+                            <span class="kv-row-what"><b>{row.label}</b><span>{row.facts}</span></span>
+                            <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
+                        </li>
+                    </template>
+                </ol>
+                <p lwc:if={more} class="kv-label more">Older entries not shown</p>
+            </template>
+            <div lwc:else class="empty-row">
+                <p class="kv-empty">{emptyText}</p>
+                <button lwc:if={filtered} class="kv-button kv-button_text kv-focus" data-action="show-all" onclick={showAll}>Show all changes</button>
+            </div>
+        </section>
+    </div>
+</template>

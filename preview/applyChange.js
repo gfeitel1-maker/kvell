@@ -7,6 +7,7 @@
  * say (LEAVE-25); without it a new request has no day added.
  */
 import { draftsFor } from 'c/kvellMessages';
+import { describeChange } from 'c/kvellRecords';
 
 const LISTS = {
     ageGroup: 'ageGroups',
@@ -51,6 +52,37 @@ export function saveChange(data, change, newId, now, today) {
     const after = applyChange(data, change, newId, now);
     const drafts = draftsFor({ before: data, after, change, today });
     return drafts.reduce((held, d, i) => applyChange(held, { type: 'saveRecord', kind: 'message', record: d.record }, `${newId}-m${i + 1}`, now), after);
+}
+
+/**
+ * HIST-6 HIST-7 in the preview: what a change is about to do, as a history entry Undo can take back,
+ * worked out from the records before it (`data`) and the ids applyChange gives new records
+ * (`newId`, or `${newId}-${n}` inside saveRecords). Its label, area and action come from
+ * kvellRecords, as in Salesforce. Returns { label, area, action, records: [{ kind, op, id, before? }] }.
+ */
+export function historyEntry(data, change, newId) {
+    const held = (kind, id) => (kind === 'specialDay' ? data.center?.specialDays : data[LISTS[kind]])?.find((r) => r.id === id);
+    const records = [];
+    const add = (c, id) => {
+        if (c.type === 'addCover') records.push({ kind: 'cover', op: 'create', id });
+        else if (c.type === 'removeRecord') records.push({ kind: c.kind, op: 'delete', id: c.id, before: held(c.kind, c.id) });
+        else if (c.kind === 'center') records.push({ kind: 'center', op: 'update', before: { ...data.center, words: data.words } });
+        else if (c.record?.id && held(c.kind, c.record.id)) records.push({ kind: c.kind, op: 'update', id: c.record.id, before: held(c.kind, c.record.id) });
+        else records.push({ kind: c.kind, op: 'create', id: c.record?.id ?? id });
+    };
+    if (change.type === 'saveRecords') change.changes.forEach((c, i) => add(c, `${newId}-${i + 1}`));
+    else add(change, newId);
+    return { ...describeChange(change, data), records };
+}
+
+/**
+ * R15 in the preview: the change that takes an entry back, last record first: what it made is
+ * removed, what it changed or removed is put back as it was. Saved like any change (saveChange),
+ * so its messages are drafted as Salesforce's are.
+ */
+export function undoChange(entry) {
+    const changes = [...entry.records].reverse().map((r) => (r.op === 'create' ? { type: 'removeRecord', kind: r.kind, id: r.id } : { type: 'saveRecord', kind: r.kind, record: r.before }));
+    return { type: 'saveRecords', changes };
 }
 
 /**
