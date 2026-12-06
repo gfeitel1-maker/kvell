@@ -94,7 +94,7 @@
         flex: none;
         width: auto;
         min-height: 0;
-        padding: var(--kv-space-2) var(--kv-space-4);
+        padding: var(--kv-space-2) var(--kv-space-3);
         white-space: nowrap;
         font-weight: 600;
         color: var(--kv-muted);
@@ -109,6 +109,16 @@
         background-color: var(--kv-white);
         color: var(--kv-ink);
         box-shadow: var(--kv-shadow-lift);
+    }
+
+    /* "Not saved yet" shrinks to a small blue dot beside the name, its words kept for screen readers, so the line still fits. */
+    .unsaved {
+        flex: none;
+        width: var(--kv-space-2);
+        height: var(--kv-space-2);
+        border-radius: 999px;
+        background: var(--kv-blue);
+        font-size: 0;
     }
 
     .section-name_long {

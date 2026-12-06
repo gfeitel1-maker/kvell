@@ -209,6 +209,10 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         await flush();
         expect($(el, '[role="dialog"]')).toBeNull();
         await open();
+        // A resized window keeps it open, placed again under the box; a scroll closes it.
+        window.dispatchEvent(new CustomEvent('resize'));
+        await flush();
+        expect($(el, '[role="dialog"]')).not.toBeNull();
         window.dispatchEvent(new CustomEvent('scroll'));
         await flush();
         expect($(el, '[role="dialog"]')).toBeNull();

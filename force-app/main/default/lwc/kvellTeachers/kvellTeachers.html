@@ -159,10 +159,12 @@
                                                     </select>
                                                     <span lwc:if={view.schedule.form.roomError} id={view.schedule.form.roomErrorId} class="kv-error">{view.schedule.form.roomError}</span>
                                                 </label>
-                                                <c-kvell-time-field data-field="start" label="Start" value={view.schedule.form.block.start} invalid={view.schedule.form.startInvalid}
-                                                    data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
-                                                <c-kvell-time-field data-field="end" label="End" value={view.schedule.form.block.end} error={view.schedule.form.timesError}
-                                                    data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
+                                                <div class="kv-pair block-times">
+                                                    <c-kvell-time-field data-field="start" label="Start" value={view.schedule.form.block.start} invalid={view.schedule.form.startInvalid}
+                                                        data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
+                                                    <c-kvell-time-field data-field="end" label="End" value={view.schedule.form.block.end} error={view.schedule.form.timesError}
+                                                        data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
+                                                </div>
                                             </div>
                                             <div class="kv-actions">
                                                 <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>{view.schedule.form.saveLabel}</button>

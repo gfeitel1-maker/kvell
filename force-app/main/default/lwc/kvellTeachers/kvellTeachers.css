@@ -218,3 +218,8 @@
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: var(--kv-space-3);
 }
+
+/* Start and End always side by side, on a row of their own (U7). */
+.block-times {
+    grid-column: 1 / -1;
+}

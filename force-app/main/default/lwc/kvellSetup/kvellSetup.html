@@ -5,7 +5,7 @@
                 <button key={s.key} class={s.className} aria-current={s.current} data-section={s.key} onclick={chooseSection}>
                     <span class={s.nameClass}>{s.label}</span>
                     <span lwc:if={s.short} class="section-short">{s.short}</span>
-                    <span lwc:if={s.unsaved} class="kv-label unsaved">{s.unsaved}</span>
+                    <span lwc:if={s.unsaved} class="kv-label unsaved" title={s.unsaved}>{s.unsaved}</span>
                 </button>
             </template>
         </nav>

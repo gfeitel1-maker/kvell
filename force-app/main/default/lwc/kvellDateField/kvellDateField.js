@@ -91,7 +91,7 @@ export function readDate(text, today) {
  * by clicking the box, or by the Down arrow. In the calendar the arrow keys move a day or a week,
  * Page Up and Page Down a month, Home and End the week's ends; Enter picks, Escape closes it and
  * focus returns to the box. The calendar floats over the page (overlay plane), so a scrolling panel
- * never clips it, and closes when the page scrolls.
+ * never clips it; it closes when the page scrolls and follows the box when the window is resized.
  *
  * Inputs: `label`, `value` ("YYYY-MM-DD" or ''), `hint`, `error` (the screen's own, shown first),
  * `required`, `disabled`, `min`, `max`, `today` (the center's today, for "today" and the mark in the
@@ -121,6 +121,7 @@ export default class KvellDateField extends LightningElement {
     editing = false;
     focusDay = false;
     closeOnScroll = () => this.close(false);
+    placeOnResize = () => this.placeUnder();
 
     @api
     get value() {
@@ -269,28 +270,33 @@ export default class KvellDateField extends LightningElement {
         const start = readDate(this.text, this.base) || this._value || this.base;
         this.active = start;
         this.month = `${start.slice(0, 7)}-01`;
+        this.placeUnder();
+        this.open = true;
+        this.focusDay = toDay;
+        window.addEventListener('scroll', this.closeOnScroll, true);
+        window.addEventListener('resize', this.placeOnResize);
+    }
+
+    /** Under the box, or above it when there's no room below; kept inside the window. */
+    placeUnder() {
         const box = this.template.querySelector('.box').getBoundingClientRect();
         const height = 340;
         const below = box.bottom + 4;
         const top = below + height > window.innerHeight && box.top - height - 4 > 0 ? box.top - height - 4 : below;
         const left = Math.max(8, Math.min(box.left, window.innerWidth - 300));
         this.place = `top: ${Math.round(top)}px; left: ${Math.round(left)}px;`;
-        this.open = true;
-        this.focusDay = toDay;
-        window.addEventListener('scroll', this.closeOnScroll, true);
-        window.addEventListener('resize', this.closeOnScroll);
     }
 
     close(toBox) {
         this.open = false;
         window.removeEventListener('scroll', this.closeOnScroll, true);
-        window.removeEventListener('resize', this.closeOnScroll);
+        window.removeEventListener('resize', this.placeOnResize);
         if (toBox) this.template.querySelector('input')?.focus();
     }
 
     disconnectedCallback() {
         window.removeEventListener('scroll', this.closeOnScroll, true);
-        window.removeEventListener('resize', this.closeOnScroll);
+        window.removeEventListener('resize', this.placeOnResize);
     }
 
     renderedCallback() {

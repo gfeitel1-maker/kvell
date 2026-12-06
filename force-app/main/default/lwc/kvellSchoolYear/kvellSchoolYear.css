@@ -196,6 +196,7 @@
 
 .slot {
     display: flex;
+    justify-content: center;
     min-width: 0;
 }
 
@@ -210,6 +211,7 @@
     align-items: center;
     justify-content: center;
     width: 100%;
+    max-width: 2rem;
     min-height: 28px;
     padding: 0;
     border: 0;
