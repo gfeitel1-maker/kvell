@@ -176,7 +176,7 @@
                                 </div>
                                 <span id={view.schedule.form.timesErrorId} class="kv-error">{view.schedule.form.timesError}</span>
                                 <div class="actions">
-                                    <button class="kv-button kv-focus" data-action="save-block" onclick={saveBlock}>Save</button>
+                                    <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>Save</button>
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
                                 </div>
                             </div>

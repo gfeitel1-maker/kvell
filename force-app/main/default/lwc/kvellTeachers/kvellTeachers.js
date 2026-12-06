@@ -3,6 +3,11 @@ import { addDays, checkTimes } from 'c/coverageRules';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 
+/** Salesforce's own words for what went wrong, without their closing full stop. */
+function whyOf(answer) {
+    return (typeof answer.error === 'string' ? answer.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+}
+
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float'];
@@ -15,7 +20,8 @@ const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
 const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
-let tokens = 0; // each new teacher's own token, so only the answer to it settles the add
+let tokens = 0; // each save's own token, so only the answer to it settles that save
+let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
@@ -37,6 +43,8 @@ let tokens = 0; // each new teacher's own token, so only the answer to it settle
  * teacher is chosen when the screen opens, as when a teacher's week sends the admin here).
  * A new teacher is sent with a token and Save waits (aria-disabled) until `saved` answers that
  * token, so a second press never adds them twice; only then is the teacher who arrived chosen.
+ * A change to a teacher and a usual-schedule block form's save carry a token too: what was typed
+ * stays (the block form open) until the answer says yes, and a refusal is said in the status line.
  *
  * Events: `save` { change } with { type: 'saveRecord', kind: 'teacher' | 'usualBlock', record, token? },
  * { type: 'removeRecord', kind: 'usualBlock', id }, or { type: 'saveRecords', changes } when one
@@ -47,6 +55,8 @@ export default class KvellTeachers extends LightningElement {
     state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, removing: null, status: '' };
     view = buildView(this.state);
     pendingNew = null; // { known, name, token }: a new teacher sent and not yet answered: the ids known then and the name sent, so that one is chosen
+    pendingEdit = null; // { id, name, sent, said, token }: a change to a teacher sent and not yet answered
+    pendingBlock = null; // { key, token, said, isNew }: a block form's save sent and not yet answered
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
     _saved;
@@ -65,7 +75,7 @@ export default class KvellTeachers extends LightningElement {
             Object.assign(changes, { chosenId: null, draft: null, baseline: null, block: null, blockBase: null, blockErrors: {}, copying: false, status: `That ${word('teacher', value?.words)} is no longer on the list.` });
         } else {
             if (record) Object.assign(changes, this.refreshed(record, value?.words));
-            if (this.state.block?.id && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
+            if (this.state.block?.id && !this.blockWaiting() && !(value?.usualBlocks ?? []).some((x) => x.id === this.state.block.id)) {
                 Object.assign(changes, { block: null, blockBase: null, blockErrors: {}, status: 'That block was changed elsewhere, so nothing was saved. Look again and change it if needed.' });
             }
         }
@@ -84,13 +94,20 @@ export default class KvellTeachers extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (value && this.pendingEdit?.token === value.token) {
+            this.answerEdit(value);
+            return;
+        }
+        if (value && this.pendingBlock?.token === value.token) {
+            this.answerBlock(value);
+            return;
+        }
         const pending = this.pendingNew;
         if (!pending || !value || value.token !== pending.token) return;
         this.pendingNew = null;
         if (!value.ok) {
             // Salesforce's own words for what went wrong, without their closing full stop; the draft stays to save again.
-            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
-            this.update({ status: `${pending.name} wasn't added: ${why}.` });
+            this.update({ status: `${pending.name} wasn't added: ${whyOf(value)}.` });
             return;
         }
         const { draft, baseline } = this.state;
@@ -109,9 +126,52 @@ export default class KvellTeachers extends LightningElement {
         this.update({ chosenId: arrived.id, draft: next, baseline: draftOf(arrived), errors: {}, block: null, blockBase: null, blockErrors: {}, status: `Added ${pending.name}.` });
     }
 
-    /** Save waits for the answer to a new teacher's token: it can't be used meanwhile, but keeps focus. */
+    /**
+     * The answer to a change to a teacher. Refused, the typing stays (the old values still the
+     * baseline, so the unchanged reload leaves it alone) and the status says why in words.
+     */
+    answerEdit(value) {
+        const pending = this.pendingEdit;
+        this.pendingEdit = null;
+        if (this.state.chosenId !== pending.id) return;
+        if (!value.ok) {
+            this.update({ status: `Your changes to ${pending.name} weren't saved: ${whyOf(value)}.` });
+            return;
+        }
+        // Saved: say so, unless the status has moved on to something else meanwhile.
+        if (this.state.status === pending.said) this.update({ status: `Saved ${pending.name}.` });
+    }
+
+    /** The answer to a block form's save: yes closes the form; refused keeps it open with the typing and says why. */
+    answerBlock(value) {
+        const pending = this.pendingBlock;
+        this.pendingBlock = null;
+        const { block } = this.state;
+        if (block?.key !== pending.key) return; // that form was closed or replaced meanwhile
+        if (value.ok) {
+            this.closeBlock(pending.said);
+            return;
+        }
+        if (block.id && !this.blockById(block.id)) {
+            this.closeBlock('That block was changed elsewhere, so nothing was saved. Look again and change it if needed.');
+            return;
+        }
+        const what = pending.isNew ? "The new block wasn't added" : "Your change to the block wasn't saved";
+        this.update({ status: `${what}: ${whyOf(value)}.` });
+    }
+
+    /** Save waits for the answer to a teacher's token: it can't be used meanwhile, but keeps focus. */
     get saveWaiting() {
-        return String(Boolean(this.pendingNew));
+        return String(Boolean(this.pendingNew || this.pendingEdit));
+    }
+
+    /** The block form's Save waits for the answer to its token in the same way. */
+    get blockSaveWaiting() {
+        return String(this.blockWaiting());
+    }
+
+    blockWaiting() {
+        return Boolean(this.pendingBlock && this.state.block?.key === this.pendingBlock.key);
     }
 
     /**
@@ -122,6 +182,9 @@ export default class KvellTeachers extends LightningElement {
     refreshed(record, words) {
         const { draft, baseline } = this.state;
         const stored = draftOf(record);
+        const edit = this.pendingEdit;
+        // The change sent has arrived in the records: it is the new baseline, and typing since stays.
+        if (edit?.id === record.id && sameDraft(stored, edit.sent)) return { baseline: stored, draft: sameDraft(draft, edit.sent) ? stored : draft };
         if (sameDraft(stored, baseline)) return {};
         if (sameDraft(draft, baseline)) return { draft: stored, baseline: stored };
         const who = nameOf(record) === NO_NAME ? `This ${word('teacher', words)}` : nameOf(record);
@@ -143,6 +206,7 @@ export default class KvellTeachers extends LightningElement {
         if (!teacher) return;
         this.wantedId = null;
         this.pendingNew = null;
+        this.pendingEdit = null;
         this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status: '' });
     }
 
@@ -192,6 +256,7 @@ export default class KvellTeachers extends LightningElement {
         const teacher = this.teachers().find((t) => t.id === event.currentTarget.dataset.id);
         const status = this.unsavedNote();
         this.pendingNew = null;
+        this.pendingEdit = null;
         this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
     }
 
@@ -199,6 +264,7 @@ export default class KvellTeachers extends LightningElement {
         const status = this.unsavedNote();
         const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
         this.pendingNew = null;
+        this.pendingEdit = null;
         this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
         this.focusNext = '[data-field="name"]';
     }
@@ -237,7 +303,7 @@ export default class KvellTeachers extends LightningElement {
     }
 
     saveTeacher() {
-        if (this.pendingNew) return; // the add is still being saved: a second press adds nobody
+        if (this.pendingNew || this.pendingEdit) return; // still being saved: a second press sends nothing
         const draft = this.state.draft;
         const name = draft.name.trim();
         const email = draft.email.trim();
@@ -259,15 +325,19 @@ export default class KvellTeachers extends LightningElement {
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
-        const change = { type: 'saveRecord', kind: 'teacher', record };
-        if (draft.id) record.id = draft.id;
-        else {
-            change.token = `teacher-${++tokens}`;
-            this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name, token: change.token };
-        }
-        this.send(change);
+        const change = { type: 'saveRecord', kind: 'teacher', record, token: `teacher-${++tokens}` };
         const sent = { ...draft, name, email, mobile };
-        this.update({ errors: {}, draft: sent, baseline: sent, status: draft.id ? `Saving ${name}.` : `Adding ${name}.` });
+        if (draft.id) {
+            record.id = draft.id;
+            // The old values stay the baseline until the answer, so a refusal never drops the typing.
+            this.pendingEdit = { id: draft.id, name, sent, said: `Saving ${name}.`, token: change.token };
+            this.send(change);
+            this.update({ errors: {}, draft: sent, status: this.pendingEdit.said });
+            return;
+        }
+        this.pendingNew = { known: new Set(this.teachers().map((t) => t.id)), name, token: change.token };
+        this.send(change);
+        this.update({ errors: {}, draft: sent, baseline: sent, status: `Adding ${name}.` });
     }
 
     /** Drop the typed changes: back to the teacher as saved, or no new teacher at all. */
@@ -279,6 +349,7 @@ export default class KvellTeachers extends LightningElement {
             this.update({ draft: null, baseline: null, errors: {}, status: '' });
             return;
         }
+        this.pendingEdit = null;
         this.focusNext = '[data-field="name"]';
         this.update({ draft: baseline, errors: {}, status: '' });
     }
@@ -297,7 +368,7 @@ export default class KvellTeachers extends LightningElement {
     startBlock(event) {
         const day = Number(event.currentTarget.dataset.day);
         const status = this.blockNote();
-        const block = { id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' };
+        const block = { key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' };
         this.focusNext = '[data-form] [data-field="kind"]';
         this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
     }
@@ -305,7 +376,7 @@ export default class KvellTeachers extends LightningElement {
     changeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
         const status = this.blockNote();
-        const block = { id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' };
+        const block = { key: ++formKeys, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' };
         this.focusNext = '[data-form] [data-field="kind"]';
         this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
     }
@@ -338,6 +409,7 @@ export default class KvellTeachers extends LightningElement {
     }
 
     saveBlock() {
+        if (this.blockWaiting()) return; // still being saved: a second press sends nothing
         const b = this.state.block;
         const errors = blockErrors(b, this.words);
         if (Object.keys(errors).length) {
@@ -349,22 +421,27 @@ export default class KvellTeachers extends LightningElement {
         const original = b.id ? this.blockById(b.id) : null;
         const teacherId = this.state.chosenId;
         const today = this.state.today;
+        const token = `block-${++tokens}`;
+        let change;
         if (!original) {
-            this.send({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId, ...fields, effectiveFrom: today } });
+            change = { type: 'saveRecord', kind: 'usualBlock', record: { teacherId, ...fields, effectiveFrom: today }, token };
         } else if (sameBlock(original, fields)) {
             this.closeBlock('Nothing changed.');
             return;
         } else if (!startedBefore(original, today)) {
-            this.send({ type: 'saveRecord', kind: 'usualBlock', record: { id: original.id, ...fields } });
+            change = { type: 'saveRecord', kind: 'usualBlock', record: { id: original.id, ...fields }, token };
         } else {
             // One save: the new block first, so if it is refused the old one still stands.
             const created = { type: 'saveRecord', kind: 'usualBlock', record: withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil) };
-            this.send({ type: 'saveRecords', changes: [created, this.retireChange(original)] });
+            change = { type: 'saveRecords', changes: [created, this.retireChange(original)], token };
         }
         // A block already in use changes from today on; one not started yet is changed outright.
         let said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
         if (original) said = startedBefore(original, today) ? 'Changing it from today on.' : 'Changing it.';
-        this.closeBlock(said);
+        // The form stays open with what was typed until the answer says yes (answerBlock).
+        this.pendingBlock = { key: b.key, token, said, isNew: !original };
+        this.send(change);
+        this.update({ blockErrors: {}, status: said });
     }
 
     /** Remove asks first ("Remove it?"), in the block's row, like every Remove in Kvell. */

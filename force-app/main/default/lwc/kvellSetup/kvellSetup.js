@@ -48,6 +48,15 @@ function openWeekdaysOf(center) {
 }
 
 /** The object without one key. */
+const named = (x) => x.label?.trim() || 'another special day';
+const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
+
+/** "Snow already closes", or "Snow and Early close already close": the special days named, with the verb to match. */
+function already(days, one, many) {
+    const names = days.map(named);
+    return names.length === 1 ? `${names[0]} already ${one}` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} already ${many}`;
+}
+
 function without(object, key) {
     const left = { ...object };
     delete left[key];
@@ -669,6 +678,11 @@ export default class KvellSetup extends LightningElement {
         if (!label) errors.label = 'Give it a name, such as Staff training.';
         else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
         if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
+        // Times that are fine on their own may still change nothing, given the other special days that date.
+        if (!d.closed && !Object.keys(errors).length) {
+            const same = this.alreadyShortened(d);
+            if (same) errors.change = same;
+        }
         // The rules treat a special day for a room no longer in use as a problem (R12), so it isn't saved.
         const unusable = this.unusableRooms(d).map((id) => this.roomName(id));
         if (unusable.length === 1) errors.rooms = `${unusable[0]} is no longer in use: untick it to save.`;
@@ -715,6 +729,18 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
+     * The special days a new or changed one is checked against (SETUP-6): those in the records, and
+     * new ones sent from another editor and not in the records yet, so a day sent, its editor closed,
+     * and the same day entered again is refused rather than made twice.
+     */
+    otherSpecialDays(d) {
+        const waiting = Object.entries(this.pending)
+            .filter(([key, p]) => key.startsWith('special:') && key !== `special:${d.token}` && !p.change.record.id && !p.matches(this.source ?? {}))
+            .map(([key, p]) => ({ ...p.change.record, id: key }));
+        return [...this.specialDays, ...waiting].filter((x) => x.id !== d.id && x.date === d.date);
+    }
+
+    /**
      * SETUP-13: the records hold every special day from the first date held onward, however far
      * ahead, but none before it. One dated earlier couldn't be checked against the others, nor seen
      * once saved, so it isn't saved.
@@ -735,17 +761,47 @@ export default class KvellSetup extends LightningElement {
         if (!openWeekdaysOf(this.source.center).includes(day)) {
             return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
         }
-        const others = this.specialDays.filter((x) => x.id !== d.id && x.closed && x.date === d.date);
-        const named = (x) => x.label?.trim() || 'another special day';
-        const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
+        const others = this.otherSpecialDays(d).filter((x) => x.closed);
         const whole = others.find((x) => !(x.roomIds ?? []).length);
         if (whole) return sentence(`${named(whole)} already closes the center that day`);
         if (!d.roomIds.length) return null;
         const closing = others.filter((x) => x.roomIds.some((r) => d.roomIds.includes(r)));
         if (!d.roomIds.every((r) => closing.some((x) => x.roomIds.includes(r)))) return null;
-        const names = closing.map(named);
-        const who = names.length === 1 ? `${names[0]} already closes` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} already close`;
-        return sentence(`${who} those ${word('rooms', this.words)} that day`);
+        return sentence(`${already(closing, 'closes', 'close')} those ${word('rooms', this.words)} that day`);
+    }
+
+    /**
+     * D51: a special day that only changes the hours must narrow them further than the other special
+     * days on that date already do, for at least one of its rooms (for the whole center: than the
+     * whole-center ones do). A room another special day already closes isn't changed either.
+     */
+    alreadyShortened(d) {
+        const center = this.source.center ?? {};
+        const usualOpen = minutesOf(center.openTime) ?? 0;
+        const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
+        const open = d.openTime ? toMinutes(d.openTime) : usualOpen;
+        const close = d.closeTime ? toMinutes(d.closeTime) : usualClose;
+        const others = this.otherSpecialDays(d);
+        const applies = (x, room) => !(x.roomIds ?? []).length || (room !== null && x.roomIds.includes(room));
+        const used = new Set();
+        for (const room of d.roomIds.length ? d.roomIds : [null]) {
+            const mine = others.filter((x) => applies(x, room));
+            const closing = mine.filter((x) => x.closed);
+            if (closing.length) {
+                closing.forEach((x) => used.add(x));
+                continue;
+            }
+            const opens = mine.filter((x) => minutesOf(x.openTime) !== null);
+            const closes = mine.filter((x) => minutesOf(x.closeTime) !== null);
+            const latestOpen = Math.max(usualOpen, ...opens.map((x) => minutesOf(x.openTime)));
+            const earliestClose = Math.min(usualClose, ...closes.map((x) => minutesOf(x.closeTime)));
+            if (open > latestOpen || close < earliestClose) return null;
+            [...opens, ...closes].forEach((x) => used.add(x));
+        }
+        const days = [...used];
+        const verb = days.some((x) => x.closed) ? ['closes or shortens', 'close or shorten'] : ['shortens', 'shorten'];
+        const what = d.roomIds.length ? `the hours of those ${word('rooms', this.words)}` : "the center's hours";
+        return sentence(`${already(days, ...verb)} ${what} that day at least as much`);
     }
 
     /**
@@ -883,7 +939,7 @@ export default class KvellSetup extends LightningElement {
             if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
         });
         const token = `setup-${++tokens}`;
-        this.pending = { ...this.pending, [key]: { token, matches, done: finish, failed } };
+        this.pending = { ...this.pending, [key]: { token, change, matches, done: finish, failed } };
         this.errors = {};
         this.status = 'Saving…';
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...change, token } } }));
