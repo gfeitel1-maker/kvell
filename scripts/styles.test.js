@@ -296,8 +296,8 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         expect(shadowOk('inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift)')).toBe(true);
     });
 
-    test('only the house widths break the layout: 1179.98px, 900px and 720px (721px above)', () => {
-        const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)'];
+    test('only the house widths break the layout: 1179.98px, 900px, 720px (721px above) and the phone, 599.98px (D94)', () => {
+        const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)', '(max-width: 599.98px)'];
         for (const file of cssFiles.filter((f) => !PENDING.breakpoints.includes(path.basename(f)))) {
             const widths = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
             expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
