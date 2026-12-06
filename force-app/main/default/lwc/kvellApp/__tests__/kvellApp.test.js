@@ -431,6 +431,8 @@ describe('Kvell app shell, home', () => {
         el.data = smallCenter();
         await flush();
         expect(nav().items.find((i) => i.key === 'tosend').badge).toBeUndefined();
+    });
+
     test('SHOW-35 leaving Setup, Rooms or Teachers with changes not saved says so and stays; that screen chosen again leaves without them', async () => {
         const el = render();
         const inner = (tag) => el.shadowRoot.querySelector(tag).shadowRoot;
