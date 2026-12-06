@@ -187,7 +187,8 @@ describe('Salesforce files', () => {
             }
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
-        expect(access).toEqual(['KvellController']);
+        // The screens' Apex, and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
+        expect(access).toEqual(['KvellApi', 'KvellController']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
         expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true], ['update', true]]);
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
