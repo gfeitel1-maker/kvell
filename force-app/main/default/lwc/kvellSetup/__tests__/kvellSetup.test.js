@@ -862,6 +862,77 @@ describe('setup', () => {
         expect(blank.shadowRoot.activeElement.textContent).toBe("Save the center's details first (under The center).");
     });
 
+    test('SETUP-11 a field\'s error goes as soon as that field changes; the other errors stay until Save checks again', async () => {
+        const el = render();
+        const sent = saves(el);
+        // The center: opening and closing times are judged together, so they clear together.
+        await type(field(el, 'name'), ' ');
+        await type(field(el, 'openTime'), '18:00');
+        await type(field(el, 'closeTime'), '07:00');
+        for (const d of $$(el, '[data-day]')) await tick(d, false);
+        await click(el, '[data-save="center"]');
+        expect(errors(el)).toEqual(['3 things to fix before saving.', 'Give the center a name.', 'Closing must be after opening.', 'Choose at least one day the center is open.']);
+        await type(field(el, 'openTime'), '07:00');
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Give the center a name.', 'Choose at least one day the center is open.']);
+        expect(field(el, 'closeTime').getAttribute('aria-invalid')).toBeNull();
+        await tick($(el, '[data-day="1"]'), true);
+        await type(field(el, 'name'), 'Maple');
+        expect(errors(el)).toEqual([]);
+        // Words and reasons.
+        await open(el, 'words');
+        await type($(el, '[data-key="nap"]'), 'x'.repeat(41));
+        await type($(el, '[data-key="room"]'), 'y'.repeat(41));
+        await click(el, '[data-save="words"]');
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Use 40 characters or fewer.', 'Use 40 characters or fewer.']);
+        await type($(el, '[data-key="nap"]'), 'rest');
+        expect([$(el, '[data-key="nap"]').getAttribute('aria-invalid'), $(el, '[data-key="room"]').getAttribute('aria-invalid')]).toEqual([null, 'true']);
+        await open(el, 'reasons');
+        await type($(el, '.new-reason'), 'Jury duty');
+        await type($$(el, '.reason-input')[0], ' ');
+        await click(el, '[data-save="reasons"]');
+        expect(errors(el)).toHaveLength(3);
+        await type($(el, '.new-reason'), '');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Name this reason or remove it.']);
+        await type($$(el, '.reason-input')[0], 'Sick');
+        expect(errors(el)).toEqual([]);
+        // A special day: a time clears both times and what the day changes; the rooms clear on a tick.
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-02-01');
+        await tick($(el, '.editor input[value="hours"]'), true);
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toEqual([
+            '2 things to fix before saving.',
+            'Give it a name, such as Staff training.',
+            'Choose closed all day, or an opening or closing time: a special day must change something.'
+        ]);
+        await type(special(el, 'closeTime'), '13:00');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
+        await type(special(el, 'label'), 'Early close');
+        expect(errors(el)).toEqual([]);
+        await type(special(el, 'date'), 'not a date');
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
+        await tick($(el, '.editor input[value="closed"]'), true);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
+        await type(special(el, 'date'), '2027-02-01');
+        expect(errors(el)).toEqual([]);
+        expect(sent()).toEqual([]);
+    });
+
+    test('SETUP-11 a special day\'s rooms error goes once a room is ticked or unticked', async () => {
+        const data = center();
+        data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
+        data.center.specialDays[1].roomIds = ['r-pre', 'r-old'];
+        const el = render(data);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Old room is no longer in use: untick it to save.']);
+        await tick($(el, '.editor [data-id="r-old"]'), false);
+        expect(errors(el)).toEqual([]);
+    });
+
     test('SETUP-11 every control is a named button or a labelled input; a special day with odd values still reads plainly', async () => {
         const data = center();
         data.center.specialDays = [

@@ -1366,6 +1366,42 @@ describe('what these screens never show', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('Private request text');
     });
 
+    test('TEACH-18 a field\'s error goes as soon as that field changes; the other errors stay until Save checks again', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-cara');
+        const invalid = (field, root = el.shadowRoot) => root.querySelector(`[data-field="${field}"]`).getAttribute('aria-invalid');
+        await type(el, '[data-field="name"]', ' ');
+        await type(el, '[data-field="email"]', 'cara-at-nowhere');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        expect([invalid('name'), invalid('email')]).toEqual(['true', 'true']);
+        await type(el, '[data-field="email"]', 'cara@center.test');
+        expect([invalid('name'), invalid('email')]).toEqual(['true', 'false']);
+        await type(el, '[data-field="name"]', 'Cara Float');
+        expect(invalid('name')).toBe('false');
+        // A block: start and end share one error; a new kind clears the room's, which only a room block needs.
+        daySection(el, 1).querySelector('[data-action="add-block"]').click();
+        await flush();
+        const form = () => $(el, '[data-form]');
+        form().querySelector('[data-action="save-block"]').click();
+        await flush();
+        expect([invalid('roomId', form()), invalid('start', form()), invalid('end', form())]).toEqual(['true', 'true', 'true']);
+        await type(el, '[data-field="kind"]', 'break', form());
+        expect(form().querySelector('[data-field="roomId"]')).toBeNull();
+        expect(invalid('start', form())).toBe('true');
+        await type(el, '[data-field="kind"]', 'room', form());
+        expect(invalid('roomId', form())).toBe('false');
+        await type(el, '[data-field="kind"]', 'break', form());
+        await type(el, '[data-field="end"]', '10:00', form());
+        expect([invalid('start', form()), invalid('end', form())]).toEqual(['false', 'false']);
+        // Save checks again: the start is still missing.
+        form().querySelector('[data-action="save-block"]').click();
+        await flush();
+        expect(invalid('start', form())).toBe('true');
+        expect(saved).not.toHaveBeenCalled();
+    });
+
     test('TEACH-18 focus moves to where the work is, and back when a form closes', async () => {
         const data = center({ usualBlocks: [...center().usualBlocks, block('odd', 't-ana', 'break', 'x', '10:00', '10:15')] });
         const el = render(data);

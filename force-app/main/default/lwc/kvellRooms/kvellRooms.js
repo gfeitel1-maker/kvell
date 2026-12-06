@@ -6,6 +6,7 @@ import {
 } from 'c/kvellRoomFacts';
 
 let tokens = 0; // each save's own token, so only the answer to it settles that save
+const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 
 /**
  * Rooms and age groups (D22, D28, D33, D40, D60, D76). On the left, every room (active and
@@ -455,6 +456,16 @@ export default class KvellRooms extends LightningElement {
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
         this.draft = { ...this.draft, [field]: value };
         this.leaving = false;
+        this.clearError(field);
+    }
+
+    /**
+     * A field changed: its error goes, so a corrected field isn't still marked wrong (S5); Save
+     * checks everything again. The two nap times share their errors, so changing one clears both.
+     */
+    clearError(field) {
+        const gone = NAP_TIMES.includes(field) ? NAP_TIMES : [field];
+        if (gone.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !gone.includes(key)));
     }
 
     toggleAgeGroup(event) {

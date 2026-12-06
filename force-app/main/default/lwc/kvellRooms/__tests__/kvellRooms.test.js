@@ -823,6 +823,33 @@ describe('words and access', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="displayOrder"]'));
     });
 
+    test('ROOMS-13 a field\'s error goes as soon as that field changes; the other errors stay until Save checks again', async () => {
+        const el = render();
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'childCount', '-1');
+        await type(el, 'displayOrder', '1.5');
+        await type(el, 'napStart', '12:32');
+        await submit(el);
+        expect(errorOf(el, 'childCount')).toEqual(['true', 'Child count must be a whole number from 0 to 9999.']);
+        await type(el, 'childCount', '8');
+        expect(errorOf(el, 'childCount')).toEqual(['false', '']);
+        expect(errorOf(el, 'displayOrder')[0]).toBe('true');
+        expect($(el, 'form [role="alert"]').textContent).toBe('Check the fields marked below.');
+        // The nap times share their errors: changing the end clears the start's too.
+        expect(errorOf(el, 'napStart')[0]).toBe('true');
+        await type(el, 'napEnd', '14:35');
+        expect(errorOf(el, 'napStart')).toEqual(['false', '']);
+        await type(el, 'displayOrder', '2');
+        expect(errorOf(el, 'displayOrder')).toEqual(['false', '']);
+        expect($(el, 'form [role="alert"]')).toBeNull();
+        // Changing a field with no error changes nothing; Save checks everything again.
+        await type(el, 'name', 'Toddlers');
+        await type(el, 'childCount', 'many');
+        await submit(el);
+        expect(errorOf(el, 'childCount')[0]).toBe('true');
+        expect(errorOf(el, 'napStart')).toEqual(['true', 'Nap start must be on a 5-minute mark (for example 12:30 or 12:35).']);
+    });
+
     test('ROOMS-13 opening the editor moves focus to its heading; closing it returns focus to the button that opened it', async () => {
         const el = render();
         const saveHandler = saved(el);

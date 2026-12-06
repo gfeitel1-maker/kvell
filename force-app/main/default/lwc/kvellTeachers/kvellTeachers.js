@@ -296,10 +296,11 @@ export default class KvellTeachers extends LightningElement {
 
     // ---------- the teacher's details ----------
 
+    /** A field changed: its error goes, so a corrected field isn't still marked wrong (S5); Save checks again. */
     editField(event) {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-        this.update({ draft: { ...this.state.draft, [field]: value } });
+        this.update({ draft: { ...this.state.draft, [field]: value }, errors: without(this.state.errors, [field]) });
     }
 
     saveTeacher() {
@@ -381,9 +382,14 @@ export default class KvellTeachers extends LightningElement {
         this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
     }
 
+    /**
+     * A block's field changed: its error goes (S5). Start and end share one error; a new kind also
+     * clears the room's, which only a room block needs.
+     */
     editBlock(event) {
         const { field } = event.target.dataset;
-        this.update({ block: { ...this.state.block, [field]: event.target.value } });
+        const gone = field === 'start' || field === 'end' ? ['times'] : field === 'kind' ? ['kind', 'roomId'] : [field];
+        this.update({ block: { ...this.state.block, [field]: event.target.value }, blockErrors: without(this.state.blockErrors, gone) });
     }
 
     /** Cancel drops the form, back on the button that opened it. */
@@ -624,6 +630,11 @@ function timesOf(start, end) {
 }
 
 /** A block's form refused in words (R11, and a room only and always for kind "room"). */
+/** Errors without those for some fields; the same object when none of them had one. */
+function without(errors, keys) {
+    return keys.some((key) => key in errors) ? Object.fromEntries(Object.entries(errors).filter(([key]) => !keys.includes(key))) : errors;
+}
+
 export function blockErrors(b, words) {
     const errors = {};
     if (!isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';

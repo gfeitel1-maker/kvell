@@ -13,6 +13,7 @@ const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; y
 const UNUSED_WORDS = ['message'];
 const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
 let tokens = 0; // each save's own token, so only the answer to it settles it
+const TIMES = ['openTime', 'closeTime']; // judged together, so changing one clears both their errors
 
 // What some of Kvell's words mean, so the admin knows what they are renaming.
 const WORD_HINTS = {
@@ -286,6 +287,7 @@ export default class KvellSetup extends LightningElement {
         const { field } = event.target.dataset;
         this.centerDraft = { ...this.centerDraft, [field]: event.target.value };
         this.markDirty('center');
+        this.clearErrors(TIMES.includes(field) ? TIMES : [field]);
     }
 
     toggleWeekday(event) {
@@ -295,6 +297,7 @@ export default class KvellSetup extends LightningElement {
         else days.delete(day);
         this.centerDraft = { ...this.centerDraft, openWeekdays: [...days].sort((a, b) => a - b) };
         this.markDirty('center');
+        this.clearErrors(['openWeekdays']);
     }
 
     saveCenter() {
@@ -346,6 +349,7 @@ export default class KvellSetup extends LightningElement {
     editWord(event) {
         this.wordsDraft = { ...this.wordsDraft, [event.target.dataset.key]: event.target.value };
         this.markDirty('words');
+        this.clearErrors([event.target.dataset.key]);
     }
 
     defaultWords() {
@@ -412,10 +416,12 @@ export default class KvellSetup extends LightningElement {
         const { key } = event.target.dataset;
         this.reasonsDraft = this.reasonsDraft.map((r) => (r.key === key ? { ...r, text: event.target.value } : r));
         this.markDirty('reasons');
+        this.clearErrors([key]);
     }
 
     editNewReason(event) {
         this.newReason = event.target.value;
+        this.clearErrors(['newReason']);
         // Typed and cleared again changes nothing, so the list isn't marked unsaved for it.
         const loaded = this.source?.center?.absenceReasons ?? [];
         const changed = Boolean(this.newReason.trim()) || !sameList(this.reasonsDraft.map((r) => r.text), loaded);
@@ -643,16 +649,20 @@ export default class KvellSetup extends LightningElement {
     editSpecialField(event) {
         const { special } = event.target.dataset;
         this.special = { ...this.special, [special]: event.target.value };
+        // Times are judged together and with what the day changes; the date also decides what it changes.
+        this.clearErrors(TIMES.includes(special) ? [...TIMES, 'change'] : special === 'date' ? ['date', 'change'] : [special]);
     }
 
     chooseClosed(event) {
         this.special = { ...this.special, closed: event.target.value === 'closed' };
+        this.clearErrors([...TIMES, 'change']);
     }
 
     toggleSpecialRoom(event) {
         const { id } = event.target.dataset;
         const rooms = this.special.roomIds.filter((r) => r !== id);
         this.special = { ...this.special, roomIds: event.target.checked ? [...rooms, id] : rooms };
+        this.clearErrors(['rooms', 'change']);
     }
 
     /**
@@ -897,6 +907,14 @@ export default class KvellSetup extends LightningElement {
     get errorSummary() {
         const n = Object.keys(this.errors).length;
         return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+    }
+
+    /**
+     * Fields changed: their errors go, so a corrected field isn't still marked wrong (S5); Save
+     * checks everything again. Opening and closing times are judged together, so they go together.
+     */
+    clearErrors(keys) {
+        if (keys.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !keys.includes(key)));
     }
 
     markDirty(section) {
