@@ -51,10 +51,11 @@
                             </template>
                             <template for:each={column.bands} for:item="band">
                                 <template lwc:if={band.actionable}>
+                                    <span key={band.key} class={band.className} style={band.style} aria-hidden="true"></span>
                                     <button
                                         key={band.key}
-                                        class={band.className}
-                                        style={band.style}
+                                        class={band.handleClassName}
+                                        style={band.handleStyle}
                                         aria-label={band.ariaLabel}
                                         title={band.title}
                                         data-room-id={column.id}

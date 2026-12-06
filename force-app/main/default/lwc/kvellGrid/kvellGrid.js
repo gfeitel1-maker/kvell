@@ -8,7 +8,8 @@ import { word, Word } from 'c/kvellWords';
  * elsewhere; D63), with the why on hover and for screen readers, never an absence reason (D25).
  * Teachers covering in show while they are here, tinted blue. Problems are bands of blue shade with
  * a pattern across the room (D62): under, no lead, or a need that can't be worked out, in words only
- * on hover and for screen readers; under and no lead open Assign cover.
+ * on the band's edge handle and for screen readers. The band lets the pointer through to the teachers
+ * under it; its handle opens Assign cover for under and no lead.
  *
  * Plain functions over the rules' plan, no Salesforce code. The daily view draws one column per
  * room; the room and teacher views reuse them. Also the shared way time is shown and read aloud.
@@ -19,6 +20,7 @@ export const NO_NAME = '(no name)';
 export const LANE_MIN_PX = 96; // a lane wide enough for a two-line name
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
+const SHORT_ITEM_PX = 24; // shorter than this, an item's name is left to hover and screen readers
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -84,7 +86,7 @@ export function roomColumn({ plan, planned, room, roomsById, teachersById, range
         lanes: Math.max(1, members.length),
         needs: needsOf(planned, words),
         laneNames: members.map((m) => ({ key: m.teacherId, name: nameOf(teachersById.get(m.teacherId)), role: roleOf(teachersById.get(m.teacherId), words) })),
-        items: itemsOf(members, planned.roomId, roomsById, teachersById, range, words),
+        items: itemsOf(members, planned, roomsById, teachersById, range, words),
         bands: bandsOf(planned, roomName, range, words)
     };
 }
@@ -115,29 +117,41 @@ function membersOf(plan, roomId, teachersById) {
     );
 }
 
-function itemsOf(members, roomId, roomsById, teachersById, range, words) {
+function itemsOf(members, planned, roomsById, teachersById, range, words) {
     const items = [];
+    // Within the room's open hours, a room teacher's time with no stretch at all is "not scheduled".
+    const open = planned.hours ? Math.max(toMinutes(planned.hours.open), range.start) : range.end;
+    const close = planned.hours ? Math.min(toMinutes(planned.hours.close), range.end) : range.end;
     members.forEach((m, lane) => {
         const teacher = teachersById.get(m.teacherId);
         const name = nameOf(teacher);
+        const add = (key, from, to, what) => {
+            const height = (to - from) * PX_PER_MINUTE;
+            const ariaLabel = `${name}: ${what.spoken}, ${spoken(toClock(from), toClock(to))}`;
+            const named = ['here', 'cover', 'conflict'].includes(what.kind) && height >= SHORT_ITEM_PX;
+            items.push({
+                key,
+                teacherId: m.teacherId,
+                label: named ? name : '',
+                ariaLabel,
+                title: ariaLabel,
+                className: `item item_${what.kind}`,
+                style: `top:${(from - range.start) * PX_PER_MINUTE}px;height:${height}px;left:${(lane * 100) / members.length}%;width:${100 / members.length}%`
+            });
+        };
+        const off = { kind: 'away', spoken: 'not scheduled' };
+        let covered = open;
         for (const s of m.segments) {
             const isHere = m.here(s);
             if (!isHere && !m.home) continue;
             const from = Math.max(toMinutes(s.start), range.start);
             const to = Math.min(toMinutes(s.end), range.end);
             if (to <= from) continue;
-            const what = describe(s, isHere, roomsById, teacher, words);
-            const ariaLabel = `${name}: ${what.spoken}, ${spoken(toClock(from), toClock(to))}`;
-            items.push({
-                key: `${m.teacherId}-${s.start}-${s.place}`,
-                teacherId: m.teacherId,
-                label: ['here', 'cover', 'conflict'].includes(what.kind) ? name : '',
-                ariaLabel,
-                title: ariaLabel,
-                className: `item item_${what.kind}`,
-                style: `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px;left:${(lane * 100) / members.length}%;width:${100 / members.length}%`
-            });
+            if (m.home && Math.min(from, close) > covered) add(`${m.teacherId}-off-${covered}`, covered, Math.min(from, close), off);
+            covered = Math.max(covered, to);
+            add(`${m.teacherId}-${s.start}-${s.place}`, from, to, describe(s, isHere, roomsById, teacher, words));
         }
+        if (m.home && covered < close) add(`${m.teacherId}-off-${covered}`, covered, close, off);
     });
     return items;
 }
@@ -146,7 +160,9 @@ function itemsOf(members, roomId, roomsById, teachersById, range, words) {
 function describe(s, isHere, roomsById, teacher, words) {
     const role = roleOf(teacher, words);
     const roomName = (id) => nameOf(roomsById.get(id));
-    if (s.place === 'conflict') return { kind: 'conflict', spoken: `double-booked in ${s.roomIds.map(roomName).join(' and ')}, counted in neither` };
+    if (s.place === 'conflict') {
+        return { kind: isHere ? 'conflict' : 'away', spoken: `double-booked in ${s.roomIds.map(roomName).join(' and ')}, counted in neither` };
+    }
     if (isHere) {
         if (s.coverId) return { kind: 'cover', spoken: `${word('covering', words)} here` };
         return { kind: 'here', spoken: role ? `${role.toLowerCase()}, here` : 'here' };
@@ -202,7 +218,7 @@ function bandsOf(planned, roomName, range, words) {
         const start = toClock(range.start + i * STEP);
         const end = toClock(range.start + j * STEP);
         const actionable = short[i] > 0 || noLead[i];
-        const kind = short[i] ? 'under' : noLead[i] ? 'nolead' : 'unknown';
+        const kind = [short[i] ? 'band_under' : '', noLead[i] ? 'band_nolead' : '', !actionable ? 'band_unknown' : ''].filter(Boolean).join(' ');
         const words_ = `${roomName}: ${parts.join(', ')}, ${spoken(start, end)}.`;
         bands.push({
             key: `band-${start}`,
@@ -211,8 +227,11 @@ function bandsOf(planned, roomName, range, words) {
             actionable,
             ariaLabel: actionable ? `${words_} Assign ${w('cover')}.` : words_,
             title: words_,
-            className: `band band_${kind}${actionable ? ' kv-focus' : ''}`,
-            style: `top:${i * STEP * PX_PER_MINUTE}px;height:${(j - i) * STEP * PX_PER_MINUTE}px`
+            className: `band ${kind}`,
+            handleClassName: `band-handle kv-focus ${kind}`,
+            style: `top:${i * STEP * PX_PER_MINUTE}px;height:${(j - i) * STEP * PX_PER_MINUTE}px`,
+            // The handle at the band's edge is what's chosen, at least 24px tall to be easy to hit.
+            handleStyle: `top:${i * STEP * PX_PER_MINUTE}px;height:${Math.max((j - i) * STEP * PX_PER_MINUTE, 24)}px`
         });
         i = j;
     }
