@@ -22,11 +22,11 @@ function center(overrides = {}) {
     data.teachers = data.teachers.map((t) => ({ ...t, email: `${t.id.slice(2)}@center.test` }));
     data.center = { ...data.center, absenceReasons: ['Sick', 'Planned leave', '  '], specialDays: [] };
     data.requests = [
-        { id: 'rq-1', teacherId: 't-ana', source: 'paste', kind: 'sick', status: 'new', text: TEXT, from: 'ana@center.test', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00' },
-        { id: 'rq-2', teacherId: null, source: 'upload', kind: 'vacation', status: 'new', text: 'Trip Dec 21-23', from: 'stranger@else.test', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null },
-        { id: 'rq-3', teacherId: 't-ben', source: 'form', kind: 'other', status: 'setAside', text: 'Jury duty', from: null, startDate: '2026-12-10', endDate: null, start: null, end: null },
-        { id: 'rq-4', teacherId: 't-dov', source: 'email', kind: 'vacation', status: 'accepted', text: 'Away', from: 'dov@center.test', startDate: '2026-12-14', endDate: '2026-12-15', start: null, end: null },
-        { id: 'rq-5', teacherId: null, source: 'paste', kind: 'other', status: 'new', text: 'Can I have a day off?', from: null, startDate: null, endDate: null, start: null, end: null }
+        { id: 'rq-1', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'new', text: TEXT, from: 'ana@center.test', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00' },
+        { id: 'rq-2', teacherId: null, source: 'upload', reason: 'Vacation', status: 'new', text: 'Trip Dec 21-23', from: 'stranger@else.test', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null },
+        { id: 'rq-3', teacherId: 't-ben', source: 'form', reason: 'Other', status: 'setAside', text: 'Jury duty', from: null, startDate: '2026-12-10', endDate: null, start: null, end: null },
+        { id: 'rq-4', teacherId: 't-dov', source: 'email', reason: 'Planned leave', status: 'accepted', text: 'Away', from: 'dov@center.test', startDate: '2026-12-14', endDate: '2026-12-15', start: null, end: null },
+        { id: 'rq-5', teacherId: null, source: 'paste', reason: null, status: 'new', text: 'Can I have a day off?', from: null, startDate: null, endDate: null, start: null, end: null }
     ];
     data.absences = [
         { id: 'a-1', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: REASON },
@@ -129,28 +129,26 @@ afterEach(() => {
 });
 
 describe('LEAVE-7 the requests list', () => {
-    test('new requests by default, undated first then by first day, each with who, when, where from and kind', () => {
+    test('new requests by default, undated first then by first day, each with who, when, where from and reason', () => {
         const el = render();
         expect(rows(el).map((r) => [r.dataset.id, text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
-            ['rq-5', 'No teacher matched', ['No dates yet', 'Pasted'], 'Other'],
+            ['rq-5', 'No teacher matched', ['No dates yet', 'Pasted'], 'No reason yet'],
             ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
-            ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Vacation']
+            ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Planned leave']
         ]);
         expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
         // "Out until Thursday": a last day with the first not given says so.
-        el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', kind: 'sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
+        el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
             expect(text(rows(el)[0].querySelector('.kv-row-what span'))).toBe('First day not given, until Thu, Dec 10');
         });
     });
 
-    test('filter chips for kind and status say which is on: the shared chip, its tick drawn (never in its name), Status with All (U17)', async () => {
+    test('filter chips for reason and status say which is on: the shared chip, its tick drawn (never in its name), Status with All (U17)', async () => {
         const el = render();
         const chips = (f) => $$(el, `[data-filter="${f}"]`).map((c) => [text(c), c.getAttribute('aria-checked'), c.className]);
-        expect(chips('kind')).toEqual([
-            ['All', 'true', CHIP], ['Sick', 'false', CHIP], ['Vacation', 'false', CHIP], ['Other', 'false', CHIP]
-        ]);
-        expect($(el, '[data-filter="kind"] .tick')).toBeNull();
+        expect(chips('reason')).toEqual([['All', 'true', CHIP], ['Sick', 'false', CHIP], ['Planned leave', 'false', CHIP]]);
+        expect($(el, '[data-filter="reason"] .tick')).toBeNull();
         expect(chips('status').map((c) => [c[0], c[1]])).toEqual([['All', 'false'], ['New', 'true'], ['Set aside', 'false'], ['Accepted', 'false'], ['Replaced', 'false']]);
         // The shared chip: ink words on a grey line, the chosen one blue-50 with a blue outline and the drawn tick (kvellStyles).
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
@@ -167,14 +165,14 @@ describe('LEAVE-7 the requests list', () => {
         el.data = center();
         await flush();
         await click(el, '[data-filter="status"][data-key="new"]');
-        await click(el, '[data-filter="kind"][data-key="vacation"]');
+        await click(el, '[data-filter="reason"][data-key="Planned leave"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-2']);
         await click(el, '[data-filter="status"][data-key="accepted"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-4']);
-        await click(el, '[data-filter="kind"][data-key="sick"]');
+        await click(el, '[data-filter="reason"][data-key="Sick"]');
         expect(rows(el)).toEqual([]);
-        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No accepted sick requests.');
-        await click(el, '[data-filter="kind"][data-key="all"]');
+        expect(text($(el, '[data-section="requests"] .kv-empty'))).toBe('No accepted requests with the reason Sick.');
+        await click(el, '[data-filter="reason"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-3']);
         expect(chips('status')[2]).toEqual(['Set aside', 'true', CHIP]);
@@ -183,21 +181,21 @@ describe('LEAVE-7 the requests list', () => {
     test('each filter row has its label in view and is a radio group; only the chosen filter is in the Tab order, arrows move the choice', async () => {
         const el = render();
         const groups = $$(el, '[role="radiogroup"]');
-        expect(groups.map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Kind', 'Status']);
+        expect(groups.map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Reason', 'Status']);
         expect(groups.map((g) => g.previousElementSibling.className)).toEqual(['filter-label', 'filter-label']);
         expect($$(el, '[data-filter]').every((b) => b.tagName === 'BUTTON' && b.getAttribute('role') === 'radio')).toBe(true);
-        const tabStops = () => $$(el, '[data-filter="kind"]').map((b) => b.getAttribute('tabindex'));
-        expect(tabStops()).toEqual(['0', '-1', '-1', '-1']);
+        const tabStops = () => $$(el, '[data-filter="reason"]').map((b) => b.getAttribute('tabindex'));
+        expect(tabStops()).toEqual(['0', '-1', '-1']);
         const key = async (node, k) => {
             node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
             await flush();
         };
-        await key($(el, '[data-filter="kind"][data-key="all"]'), 'ArrowRight');
-        expect([tabStops(), el.shadowRoot.activeElement.dataset.key]).toEqual([['-1', '0', '-1', '-1'], 'sick']);
-        await key($(el, '[data-filter="kind"][data-key="sick"]'), 'ArrowLeft');
-        await key($(el, '[data-filter="kind"][data-key="all"]'), 'ArrowLeft');
-        expect(el.shadowRoot.activeElement.dataset.key).toBe('other');
-        await key($(el, '[data-filter="kind"][data-key="other"]'), 'Home');
+        await key($(el, '[data-filter="reason"][data-key="all"]'), 'ArrowRight');
+        expect([tabStops(), el.shadowRoot.activeElement.dataset.key]).toEqual([['-1', '0', '-1'], 'Sick']);
+        await key($(el, '[data-filter="reason"][data-key="Sick"]'), 'ArrowLeft');
+        await key($(el, '[data-filter="reason"][data-key="all"]'), 'ArrowLeft');
+        expect(el.shadowRoot.activeElement.dataset.key).toBe('Planned leave');
+        await key($(el, '[data-filter="reason"][data-key="Planned leave"]'), 'Home');
         expect(el.shadowRoot.activeElement.dataset.key).toBe('all');
         await key($(el, '[data-filter="status"][data-key="new"]'), 'End');
         expect([el.shadowRoot.activeElement.dataset.key, $(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')]).toEqual(['replaced', 'true']);
@@ -206,13 +204,13 @@ describe('LEAVE-7 the requests list', () => {
         expect($(el, '[data-filter="status"][data-key="replaced"]').getAttribute('aria-checked')).toBe('true');
     });
 
-    test('a line above the list says how many requests are showing, of which status and kind', async () => {
+    test('a line above the list says how many requests are showing, of which status and reason', async () => {
         const el = render();
         const count = () => text($(el, '[data-note="count"]'));
         expect(count()).toBe('3 new requests');
-        await click(el, '[data-filter="kind"][data-key="sick"]');
-        expect(count()).toBe('1 new sick request');
-        await click(el, '[data-filter="kind"][data-key="all"]');
+        await click(el, '[data-filter="reason"][data-key="Sick"]');
+        expect(count()).toBe('1 new request with the reason Sick');
+        await click(el, '[data-filter="reason"][data-key="all"]');
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect(count()).toBe('1 request set aside');
         await click(el, '[data-filter="status"][data-key="accepted"]');
@@ -467,7 +465,7 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
 });
 
 describe('LEAVE-11 Accept records one absence per open day, then marks the request accepted', () => {
-    test('one day with its times, the kind as the reason, then the request with what was checked', async () => {
+    test('LEAVE-73 one day with its times, the request\'s reason as the reason, then the request with what was checked', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-1');
@@ -475,7 +473,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         // One change: the absences, then the request, so the request is saved only after them.
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [
             { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick', requestId: 'rq-1' } },
-            { type: 'saveRecord', kind: 'request', record: { id: 'rq-1', teacherId: 't-ana', kind: 'sick', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00', status: 'accepted', checked: true } }
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-1', teacherId: 't-ana', reason: 'Sick', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00', status: 'accepted', checked: true } }
         ], token: expect.stringMatching(/^accept-\d+$/) }]);
         // Nothing is claimed until whatever holds the records answers this Accept's own token.
         expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
@@ -506,11 +504,11 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await choose(el, 'rq-2');
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.map((c) => [c.kind, c.record.date ?? c.record.status, c.record.reason])).toEqual([
-            ['absence', '2026-12-23', 'Vacation'],
-            ['absence', '2026-12-24', 'Vacation'],
-            ['absence', '2026-12-25', 'Vacation'],
-            ['absence', '2026-12-28', 'Vacation'],
-            ['request', 'accepted', undefined]
+            ['absence', '2026-12-23', 'Planned leave'],
+            ['absence', '2026-12-24', 'Planned leave'],
+            ['absence', '2026-12-25', 'Planned leave'],
+            ['absence', '2026-12-28', 'Planned leave'],
+            ['request', 'accepted', 'Planned leave']
         ]);
         expect(text($(el, '.note span'))).toBe('Saving 4 days for Cara Float…');
         await answer(el, sent()[0]);
@@ -553,23 +551,25 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-10', 'accepted']);
     });
 
-    test('the reason is the center\'s own when one matches the kind, without regard to case, else the kind', async () => {
+    test('LEAVE-73 the absences get exactly the reason chosen, with no mapping, or none given; the hint about mapping is gone', async () => {
         const data = center();
         data.center.absenceReasons = ['Illness', ' vacation ', 'Other leave'];
         data.requests[0] = { ...data.requests[0], startDate: '2026-12-10' };
         const el = render(data);
         const sent = saves(el);
-        const reasonFor = async (kind) => {
+        const reasonFor = async (reason) => {
             await choose(el, 'rq-1');
-            await setField(panel(el, 'request'), 'select[data-field="kind"]', kind);
+            await setField(panel(el, 'request'), 'select[data-field="reason"]', reason);
             await click(el, '[data-action="accept"]');
-            const reason = sent().at(-1).changes[0].record.reason;
+            const change = sent().at(-1).changes;
             await answer(el, sent().at(-1), false); // answered, so another Accept can go
-            return reason;
+            return [change[0].record.reason, change.at(-1).record.reason];
         };
-        expect(await reasonFor('sick')).toBe('Sick');
-        expect(await reasonFor('vacation')).toBe('vacation');
-        expect(await reasonFor('other')).toBe('Other leave');
+        expect(await reasonFor('vacation')).toEqual(['vacation', 'vacation']);
+        expect(await reasonFor('Other leave')).toEqual(['Other leave', 'Other leave']);
+        expect(await reasonFor('')).toEqual([null, null]);
+        expect(text(panel(el, 'request'))).not.toContain('when one matches');
+        expect(text(panel(el, 'request'))).toContain('Accept records the absence for each open day.');
     });
 
     test('while one Accept is saving, no other Accept is sent', async () => {
@@ -656,16 +656,16 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const sent = saves(el);
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
-        await setField(p, 'select[data-field="kind"]', 'other');
+        await setField(p, 'select[data-field="reason"]', 'Planned leave');
         await setField(p, 'input[data-field="endDate"]', '2026-12-10');
         await setField(p, 'input[data-field="wholeDay"]', true);
         expect(p.querySelector('input[data-field="start"]')).toBeNull();
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.slice(0, 2).map((c) => c.record)).toEqual([
-            { teacherId: 't-ana', date: '2026-12-09', start: null, end: null, reason: 'Other', requestId: 'rq-1' },
-            { teacherId: 't-ana', date: '2026-12-10', start: null, end: null, reason: 'Other', requestId: 'rq-1' }
+            { teacherId: 't-ana', date: '2026-12-09', start: null, end: null, reason: 'Planned leave', requestId: 'rq-1' },
+            { teacherId: 't-ana', date: '2026-12-10', start: null, end: null, reason: 'Planned leave', requestId: 'rq-1' }
         ]);
-        expect(sent()[0].changes[2].record).toMatchObject({ kind: 'other', endDate: '2026-12-10', start: null, end: null, status: 'accepted' });
+        expect(sent()[0].changes[2].record).toMatchObject({ reason: 'Planned leave', endDate: '2026-12-10', start: null, end: null, status: 'accepted' });
     });
 
     test('nothing is recorded when the dates or times are wrong, and each problem is said in words', async () => {
@@ -771,7 +771,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await setField(p, 'input[data-field="endDate"]', '2026-12-11');
         await pickTeacher(p, 't-cara');
         await click(el, '[data-action="save-changes"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-5', teacherId: 't-cara', kind: 'other', startDate: '2026-12-11', endDate: null, start: null, end: null, status: 'new', checked: true }, token: expect.stringMatching(/^save-\d+$/) }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-5', teacherId: 't-cara', reason: null, startDate: '2026-12-11', endDate: null, start: null, end: null, status: 'new', checked: true }, token: expect.stringMatching(/^save-\d+$/) }]);
         // Nothing is claimed until the answer to its own token arrives, and it isn't sent twice.
         expect(text($(el, '.note span'))).toBe('Saving…');
         expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
@@ -825,10 +825,10 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const p = panel(el, 'request');
         await setField(p, 'input[data-field="endDate"]', '2026-12-22');
         await click(el, '[data-action="save-changes"]');
-        await setField(p, 'select[data-field="kind"]', 'other');
+        await setField(p, 'select[data-field="reason"]', 'Planned leave');
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Changes saved.');
-        expect($(el, 'select[data-field="kind"]').value).toBe('other');
+        expect($(el, 'select[data-field="reason"]').value).toBe('Planned leave');
         expect($(el, '[data-action="save-changes"]').disabled).toBe(false);
         // Saved, then left for another request before the answer: a refusal doesn't claim the changes are here.
         await click(el, '[data-action="save-changes"]');
@@ -922,7 +922,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         await click(el, '[data-action="save-request"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: {
             source: 'paste', status: 'new', text: 'From: Ben <BEN@center.test>\n\nSick tomorrow',
-            from: 'BEN@center.test', teacherId: 't-ben', startDate: '2026-12-08', endDate: null, start: null, end: null, kind: 'sick'
+            from: 'BEN@center.test', teacherId: 't-ben', startDate: '2026-12-08', endDate: null, start: null, end: null, reason: 'Sick'
         } }]);
         expect(panel(el, 'add')).toBeNull();
         // Once saved, it arrives with its id and opens to be checked.
@@ -999,7 +999,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect($(el, 'textarea').value).toBe('From: Dov <dov@center.test>\nDate: Fri, 4 Dec 2026 09:00:00 -0500\nSubject: Trip\n\nAway Dec 21-23.');
         expect(text($(el, '[data-panel="add"] p.kv-label'))).toBe('Read from Away.EML. You can change the text before adding it.');
         await click(el, '[data-action="save-request"]');
-        expect(sent()[0].record).toMatchObject({ source: 'upload', teacherId: 't-dov', kind: 'vacation', startDate: '2026-12-21', endDate: '2026-12-23' });
+        expect(sent()[0].record).toMatchObject({ source: 'upload', teacherId: 't-dov', reason: 'Planned leave', startDate: '2026-12-21', endDate: '2026-12-23' });
     });
 
     test('a .txt file; another kind of file, a file over 1 MB, an unreadable file and no file are handled in words', async () => {
@@ -1534,7 +1534,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         await choose(el, 'rq-2');
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no educator matched)');
         expect(text(panel(el, 'request').querySelector('.combo label'))).toBe('Educator it is from (required)');
-        expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe("Accept records the time off for each open day, with the kind as its why (the center's own why when one matches).");
+        expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe('Accept records the time off for each open day.');
         await showAbsences(el);
         expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
         expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why']);
@@ -1591,7 +1591,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
     test('groups of toggles are named, and what was done is announced', async () => {
         const el = render();
         expect($$(el, '[role="tablist"]').map((g) => g.getAttribute('aria-label'))).toEqual(['Show']);
-        expect($$(el, '[role="radiogroup"]').map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Kind', 'Status']);
+        expect($$(el, '[role="radiogroup"]').map((g) => text($(el, `[id="${g.getAttribute('aria-labelledby')}"]`)))).toEqual(['Reason', 'Status']);
         await choose(el, 'rq-1');
         // The message is a named region that can be reached and scrolled by keyboard.
         expect([$(el, '.message').getAttribute('tabindex'), $(el, '.message').getAttribute('role'), $(el, '.message').getAttribute('aria-label')]).toEqual(['0', 'region', 'The message']);
@@ -1845,21 +1845,22 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(rows(el).map((r) => [text(r.querySelector('b')), [...r.querySelectorAll('.kv-row-what span')].map(text), text(r.querySelector('.kv-tag'))])).toEqual([
             ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
             ['No teacher matched', ['No dates yet', 'Pasted'], 'Sick'],
-            ['(no name)', ['Wed, Dec 9, 9am to 10:00', 'Pasted'], 'Other'],
-            ['Ana Example', ['Wed, Dec 9', 'Pasted'], 'Other']
+            ['(no name)', ['Wed, Dec 9, 9am to 10:00', 'Pasted'], 'No reason yet'],
+            ['Ana Example', ['Wed, Dec 9', 'Pasted'], 'No reason yet']
         ]);
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['q0', 'q2', 'q1', 'q4']);
         const sent = saves(el);
         await choose(el, 'q2');
-        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="save-changes"]');
         expect(sent()[0].record.status).toBe('new');
         await answer(el, sent()[0]);
-        await click(el, '[data-filter="kind"][data-key="other"]');
-        expect(rows(el).map((r) => r.dataset.id)).toEqual(['q1', 'q4']);
+        await click(el, '[data-filter="reason"][data-key="Sick"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['q0', 'q2']);
+        await click(el, '[data-filter="reason"][data-key="all"]');
         await choose(el, 'q1');
         expect(text($(el, '.message'))).toBe('There is no message text.');
-        expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · Other · New');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · No reason yet · New');
         expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Pasted');
         await pickTeacher(panel(el, 'request'), 't-ana');
         await click(el, '[data-action="accept"]');
@@ -2051,7 +2052,7 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="accept"]');
         expect([$(el, '[data-action="set-aside"]').disabled, $(el, '[data-action="save-changes"]').disabled]).toEqual([true, true]);
         // Even if pressed some other way, neither is sent.
@@ -2082,7 +2083,7 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         // Move back to new asks the same way.
         await click(el, '[data-filter="status"][data-key="setAside"]');
         await choose(el, 'rq-3');
-        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'sick');
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="set-aside"]');
         expect(note(el)).toBe("Some changes to this request aren't saved. Save changes first, or press Move back to new again to go ahead without them.");
     });
@@ -2180,9 +2181,9 @@ function changeCenter(later = {}, extra = {}) {
     const data = center();
     data.requests = [
         ...data.requests,
-        { id: 'rq-e', teacherId: 't-ana', source: 'paste', kind: 'vacation', status: 'accepted', text: EARLIER_TEXT, from: 'ana@center.test',
+        { id: 'rq-e', teacherId: 't-ana', source: 'paste', reason: 'Planned leave', status: 'accepted', text: EARLIER_TEXT, from: 'ana@center.test',
             startDate: '2026-12-14', endDate: '2026-12-16', start: null, end: null, added: ADDED_FRI, checked: true },
-        { id: 'rq-c', teacherId: 't-ana', source: 'paste', kind: 'vacation', status: 'new', text: 'Subject: Re: Time off\nCan I make it Dec 15 to 18 instead?',
+        { id: 'rq-c', teacherId: 't-ana', source: 'paste', reason: 'Planned leave', status: 'new', text: 'Subject: Re: Time off\nCan I make it Dec 15 to 18 instead?',
             from: 'ana@center.test', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, added: ADDED_SUN, ...later }
     ];
     data.absences = [
@@ -2246,7 +2247,7 @@ describe('LEAVE-25 LEAVE-26 a request that may repeat or change an earlier one s
         const el = render(changeCenter({ text: EARLIER_TEXT }));
         const sent = saves(el);
         await choose(el, 'rq-c');
-        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="duplicate"]');
         expect(sent()).toEqual([]);
         expect(text($(el, '.note span'))).toBe("Some changes to this request aren't saved. Save changes first, or press Set aside as a duplicate again to go ahead without them.");
@@ -2335,13 +2336,13 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         await click(el, '[data-action="accept"]');
         expect(text($(el, '[data-action="confirm-plan"]'))).toBe('Accept and update');
         await click(el, '[data-action="confirm-plan"]');
-        const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date, start: null, end: null, reason: 'Vacation', requestId: 'rq-c' } });
+        const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-c' } });
         expect(sent()).toEqual([{ type: 'saveRecords', token: expect.stringMatching(/^accept-\d+$/), changes: [
             { type: 'removeRecord', kind: 'absence', id: 'a-e1' },
             { type: 'removeRecord', kind: 'absence', id: 'a-e3' },
             absence('2026-12-16'), absence('2026-12-17'), absence('2026-12-18'),
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
-            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', kind: 'vacation', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, status: 'accepted', checked: true } }
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', reason: 'Planned leave', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null, status: 'accepted', checked: true } }
         ] }]);
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe(
@@ -2477,7 +2478,7 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
             { type: 'removeRecord', kind: 'absence', id: 'a-e2' },
             { type: 'removeRecord', kind: 'absence', id: 'a-e3' },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-e', status: 'replaced' } },
-            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', kind: 'vacation', startDate: null, endDate: null, start: null, end: null, status: 'accepted', checked: true } }
+            { type: 'saveRecord', kind: 'request', record: { id: 'rq-c', teacherId: 't-ana', reason: 'Planned leave', startDate: null, endDate: null, start: null, end: null, status: 'accepted', checked: true } }
         ]);
         expect(text($(el, '.note span'))).toBe('Saving…');
         await answer(el, sent()[0]);
@@ -2921,7 +2922,7 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         expect(sent()[0].changes.at(-1)).toMatchObject({
             type: 'saveRecord',
             kind: 'request',
-            record: { id: 'rq-mail', teacherId: 't-ana', kind: 'sick', startDate: '2026-12-08', start: '13:00', end: '17:00', status: 'accepted', checked: true }
+            record: { id: 'rq-mail', teacherId: 't-ana', reason: 'Sick', startDate: '2026-12-08', start: '13:00', end: '17:00', status: 'accepted', checked: true }
         });
     });
 
@@ -2947,7 +2948,7 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
     });
 
     test('once anything on it is saved, or it is checked, the saved request speaks for it', async () => {
-        const saved = forwarded({ id: 'rq-m4', teacherId: 't-ben', startDate: '2026-12-15', checked: true, kind: 'other' });
+        const saved = forwarded({ id: 'rq-m4', teacherId: 't-ben', startDate: '2026-12-15', checked: true, reason: 'Other' });
         const checkedEmpty = forwarded({ id: 'rq-m5', checked: true });
         const el = render(withMail([saved, checkedEmpty]));
         expect(text($(el, '.kv-row[data-id="rq-m4"] b'))).toBe('Ben Sample');
@@ -2963,5 +2964,85 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         const el = render(withMail([first, again]));
         await choose(el, 'rq-m7');
         expect(text($(el, '[data-note="related"]'))).toContain('This looks like the same message as the request added');
+    });
+});
+
+describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s own (D99)', () => {
+    test('LEAVE-71 the reason field offers the center\'s reasons in its word for reason, with None given', async () => {
+        const el = render(center({ words: { reason: 'why' } }));
+        await choose(el, 'rq-1');
+        const field = panel(el, 'request').querySelector('select[data-field="reason"]');
+        expect(text(panel(el, 'request').querySelector('select[data-field="reason"]').previousElementSibling)).toBe('Why');
+        expect([...field.options].map((o) => [o.value, o.textContent, o.selected])).toEqual([['', 'None given', false], ['Sick', 'Sick', true], ['Planned leave', 'Planned leave', false]]);
+        expect($(el, '[data-note="reason-was"]')).toBeNull();
+    });
+
+    test('LEAVE-71 an old Vacation shows the closest reason with a hint, and nothing is saved until the admin saves or accepts', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('Planned leave');
+        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Vacation", which isn\'t on the center\'s reason list. Kvell chose the closest; check it.');
+        expect($(el, 'select[data-field="reason"]').getAttribute('aria-describedby')).toBe($(el, '[data-note="reason-was"]').id);
+        // Shown only: no change sent, and Save changes not offered.
+        expect([sent(), $(el, '[data-action="save-changes"]')]).toEqual([[], null]);
+        // Choosing another reason takes the hint away; saving sends exactly it.
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Sick');
+        expect($(el, '[data-note="reason-was"]')).toBeNull();
+        await click(el, '[data-action="save-changes"]');
+        expect(sent()[0].record.reason).toBe('Sick');
+    });
+
+    test('LEAVE-71 FORM-21 a teacher form\'s Other with nothing close is left for the admin to choose, and says so', async () => {
+        const el = render();
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await choose(el, 'rq-3');
+        expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('');
+        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Other", which isn\'t on the center\'s reason list. Choose one.');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · No reason yet · Set aside');
+        // A request held only with its old kind (the form's sick) reads the same way.
+        const old = render(center({ requests: [{ id: 'q', teacherId: 't-ana', source: 'form', kind: 'sick', status: 'new', startDate: '2026-12-09' }] }));
+        expect(text($(old, '.kv-row .kv-tag'))).toBe('Sick');
+    });
+
+    test('LEAVE-71 a reason named in another case is the center\'s own; with no list set up it says where it is kept', async () => {
+        const el = render(center({ requests: [{ ...center().requests[0], reason: ' planned LEAVE ' }] }));
+        await choose(el, 'rq-1');
+        expect([$(el, 'select[data-field="reason"]').value, $(el, '[data-note="reason-was"]')]).toEqual(['Planned leave', null]);
+        const none = center();
+        delete none.center.absenceReasons;
+        const bare = render(none);
+        await choose(bare, 'rq-1');
+        expect([...$(bare, 'select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given']);
+        expect(text($(bare, '[data-note="no-reasons"]'))).toBe('No reason list is set up yet; it is kept in Setup.');
+    });
+
+    test('LEAVE-72 with no reason list there is no reason filter; a reason taken out of the list filters by All again', async () => {
+        const none = center();
+        none.center.absenceReasons = [];
+        const bare = render(none);
+        expect([$(bare, '[data-filter="reason"]'), $$(bare, '[role="radiogroup"]').length]).toEqual([null, 1]);
+        const el = render();
+        await click(el, '[data-filter="reason"][data-key="Sick"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-1']);
+        el.data = { ...center(), center: { ...center().center, absenceReasons: ['Planned leave'] } };
+        await flush();
+        expect([rows(el).length, $(el, '[data-filter="reason"][data-key="all"]').getAttribute('aria-checked'), text($(el, '[data-note="count"]'))]).toEqual([3, 'true', '3 new requests']);
+    });
+
+    test('LEAVE-70 a pasted or forwarded message gets the closest of the center\'s reasons, or none, still marked unchecked', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-action="add"]');
+        await setField(panel(el, 'add'), 'textarea', 'Family trip Dec 21-23', 'input');
+        await click(el, '[data-action="save-request"]');
+        expect(sent()[0].record.reason).toBe('Planned leave');
+        const mail = (text) => render(center({ requests: [{ id: 'rq-mail', source: 'email', status: 'new', reason: null, kind: null, text, checked: false }] }));
+        const sick = mail('From: ana@center.test\n\nSick on Dec 9');
+        expect(text($(sick, '.kv-row .kv-tag'))).toBe('Sick');
+        await choose(sick, 'rq-mail');
+        expect([$(sick, 'select[data-field="reason"]').value, text($(sick, '[data-note="unchecked"]'))]).toEqual(['Sick', '?Read from the message, not checked yet']);
+        // Nothing close among the center's reasons: left empty for the admin.
+        expect(text($(mail('From: ana@center.test\n\nDentist on Dec 9'), '.kv-row .kv-tag'))).toBe('No reason yet');
     });
 });

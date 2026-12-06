@@ -82,6 +82,16 @@ describe('FORM-1 the form asks only what a request needs', () => {
         expect($(el, '[data-field="note"]').maxLength).toBe(MAX_NOTE);
     });
 
+    test('FORM-21 the kinds stay sick, vacation and other, never the center\'s reason list, and the page takes no center data', async () => {
+        const el = render();
+        await flush();
+        expect($$(el, 'input[name="kind"]').map((r) => r.value)).toEqual(['sick', 'vacation', 'other']);
+        // Its only inputs from a host are how to send, the center's words and today: nothing that holds reasons.
+        const source = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTimeOffForm.js'), 'utf8');
+        expect([...source.matchAll(/@api\s+(\w+)/g)].map((m) => m[1])).toEqual(['sendRequest', 'words', 'today']);
+        expect(source).not.toMatch(/@salesforce\/apex|absenceReasons/);
+    });
+
     test('a center\'s word for time off is used when a host has it', async () => {
         const el = render({ words: { timeOff: 'leave' } });
         await flush();

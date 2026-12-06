@@ -1,8 +1,8 @@
 import { addDays, weekdayOf } from 'c/coverageRules';
 
 /**
- * Reading a time-off request (D65): who sent it, which days and times it is about, and what kind
- * of leave, guessed from a pasted or uploaded email. Everything here is a guess for the admin to
+ * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
+ * center's own absence reasons it is closest to (D99), guessed from a pasted or uploaded email. Everything here is a guess for the admin to
  * check (D66); anything it can't read stays null rather than being made up. It never suggests who
  * should cover (D23). Plain JavaScript with no Salesforce import: the same text and date always
  * give the same answer.
@@ -74,8 +74,18 @@ const TIME = new RegExp(
     `(?<![\\d:/.])(?:(from|between)\\s+)?(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}\\s*(-|–|—|to|until|till|and)\\s*(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}(?![\\d:a-z])`,
     'g'
 );
-const SICK = /\b(?:sick|ill|illness|unwell|fever|flu|doctor|dentist|not feeling well)\b/;
-const VACATION = /\b(?:vacation|trip|holiday|holidays)\b/;
+// D99, LEAVE-70: what a message says, and the words in a center's reason names that answer it.
+// "leave" counts only as time off ("on leave"), never as leaving ("leave early for the dentist").
+const REASON_TOPICS = [
+    { says: /\b(?:sick|ill|illness|unwell|fever|flu|doctor|not feeling well)\b/, names: ['sick', 'medical'] },
+    {
+        says: /\b(?:vacation|trip|holiday|holidays)\b|\bleave\b(?!\s+(?:early|at|by|around|before|after|work|school|the|for|to|a|my|from|this|it)\b)/,
+        names: ['planned', 'vacation', 'leave', 'holiday']
+    },
+    { says: /\b(?:appointment|dentist)\b/, names: ['appointment'] },
+    { says: /\b(?:family|child|funeral)\b/, names: ['family'] },
+    { says: /\b(?:training|conference)\b/, names: ['training'] }
+];
 const EMAIL = /[^\s<>"'(),;:[\]]+@[^\s<>"'(),;:[\]]+\.[a-z]{2,}/i;
 // Header lines that are not the request itself: the date it was sent would read as a day off.
 const SKIP_HEADER = /^(?:date|sent|to|cc|bcc|received|message-id|mime-version|content-[a-z-]+|reply-to|return-path|x-[a-z0-9-]+|in-reply-to|references|delivered-to|dkim-signature|arc-[a-z-]+|authentication-results|thread-[a-z-]+|importance):/i;
@@ -406,13 +416,51 @@ function headerDate(value) {
     return null;
 }
 
-function kindOf(text) {
-    const sick = text.search(SICK);
-    const vacation = text.search(VACATION);
-    if (sick < 0 && vacation < 0) return 'other';
-    if (vacation < 0) return 'sick';
-    if (sick < 0) return 'vacation';
-    return sick < vacation ? 'sick' : 'vacation';
+/**
+ * LEAVE-70 (D99): the one of the center's own absence reasons closest to some words, or null.
+ * A reason named exactly by the words (without regard to case) is it; otherwise the topics the
+ * words mention, the first mentioned first (sick, ill, doctor -> a reason naming "sick" or
+ * "medical"; vacation, trip, holiday, leave -> "planned", "vacation", "leave" or "holiday";
+ * appointment, dentist -> "appointment"; family, child, funeral -> "family"; training,
+ * conference -> "training"), each taking the first reason in the center's list that answers it.
+ * Nothing close is null, left for the admin to choose. The same words and list always give the
+ * same answer. Used for a message's words and for a request saved before the center's reasons
+ * were used ("Sick", "Vacation", "Other") or with a reason since taken out of the list.
+ */
+export function closestReason(text, reasons) {
+    const list = [...new Set((Array.isArray(reasons) ? reasons : []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim()))];
+    if (typeof text !== 'string' || !text.trim() || !list.length) return null;
+    const words = text.toLowerCase();
+    const named = list.find((r) => r.toLowerCase() === words.trim());
+    if (named) return named;
+    const mentioned = REASON_TOPICS.map((topic) => ({ topic, at: words.search(topic.says) }))
+        .filter((m) => m.at >= 0)
+        .sort((a, b) => a.at - b.at);
+    for (const { topic } of mentioned) {
+        const answer = list.find((r) => topic.names.some((n) => r.toLowerCase().includes(n)));
+        if (answer) return answer;
+    }
+    return null;
+}
+
+// A request's old kinds (before D99), as a request saved then, or the teacher form (FORM-21), still names them.
+const OLD_KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
+
+/**
+ * LEAVE-71: a request's reason as Kvell shows and accepts it: { reason, was }. One of the center's
+ * reasons (named without regard to case) is it. Anything else saved on it (an old Sick, Vacation or
+ * Other, the teacher form's kind, a reason since taken out of the list) is the closest of the
+ * center's reasons by its words, or '' when none is close, with `was` saying what it came as.
+ * Reads `reason` (DATA-28), or the old `kind` when a request has only that.
+ */
+export function requestReason(request, reasons) {
+    const list = [...new Set((Array.isArray(reasons) ? reasons : []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim()))];
+    const saved = typeof request?.reason === 'string' ? request.reason : OLD_KINDS[request?.kind] ?? (typeof request?.kind === 'string' ? request.kind : '');
+    const raw = saved.trim();
+    if (!raw) return { reason: '', was: '' };
+    const named = list.find((r) => r.toLowerCase() === raw.toLowerCase());
+    if (named) return { reason: named, was: '' };
+    return { reason: closestReason(raw, list) ?? '', was: raw };
 }
 
 function isDate(value) {
@@ -425,7 +473,7 @@ function isDate(value) {
 }
 
 /**
- * Guess a request from its text: { from, teacherId, startDate, endDate, start, end, kind }.
+ * Guess a request from its text: { from, teacherId, startDate, endDate, start, end, reason }.
  * - from: the address on a "From:" line (the first one that is a teacher's, for a forwarded
  *   email), or that line as written when it has no address; teacherId: the one teacher with that
  *   address, compared without case. Two teachers with one address is no match.
@@ -441,7 +489,8 @@ function isDate(value) {
  *   one with the From line chosen, for a forwarded email), otherwise from today.
  * - start, end: the first range of times ("1-5pm", "from 9 to 11:30"), else "from 1 to close" up
  *   to `closes` (the center's closing time, "HH:MM") when it is given, else null (a whole day).
- * - kind: sick (sick, ill, doctor...), vacation (vacation, trip, holiday), or other.
+ * - reason: the closest of `reasons` (the center's own absence reasons) by the message's words
+ *   (closestReason), or null when none is close or the center has none (D99).
  * - scattered: true when days that aren't in a row are listed ("Dec 9 and 11", "Dec 9 and Dec 11",
  *   "Monday and Wednesday"): only the first is read, for the admin to check. "sat" and "sun" are
  *   read as days only with a sign they are one ("on sat", "Sat-Sun", "next sun", "Sat the 12th", or capitalised mid-sentence).
@@ -451,8 +500,8 @@ function isDate(value) {
  *   the last of them this week, read only in a sentence that says someone is away.
  * Anything it can't read is null. `today` is "YYYY-MM-DD"; teachers have { id, email }.
  */
-export function readRequest(text, today, teachers, closes, openDays) {
-    const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
+export function readRequest(text, today, teachers, closes, openDays, reasons) {
+    const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, reason: null, scattered: false };
     if (typeof text !== 'string' || !text.trim()) return guess;
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
     const byEmail = (address) => {
@@ -473,7 +522,7 @@ export function readRequest(text, today, teachers, closes, openDays) {
 
     const original = body.join('\n');
     const words = original.toLowerCase();
-    guess.kind = kindOf(words);
+    guess.reason = closestReason(words, reasons);
     if (!isDate(today)) return guess;
     // The date sent with the From line chosen (the teacher's own email), else the first one given.
     const sentOn = (list) => list.map(headerDate).find((d) => d && d <= today);
