@@ -2,37 +2,7 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 
-// A made-up center. Every name here is invented.
-const MONDAY = '2026-12-07';
-
-function data(overrides = {}) {
-    return {
-        center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5] },
-        ageGroups: [
-            { id: 'tod', childrenPerTeacher: 4, napChildrenPerTeacher: 8 },
-            { id: 'pre', childrenPerTeacher: 10 }
-        ],
-        rooms: [
-            { id: 'r-pre', name: 'Pre-K', displayOrder: 2, active: true, childCount: 10, ageGroupIds: ['pre'] },
-            { id: 'r-tod', name: 'Toddlers', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['tod'] }
-        ],
-        teachers: [
-            { id: 't-ana', name: 'Ana Example', role: 'lead', active: true },
-            { id: 't-ben', name: 'Ben Sample', role: 'assistant', active: true },
-            { id: 't-cara', name: 'Cara Float', role: 'float', active: true },
-            { id: 't-dov', name: 'Dov Test', role: 'lead', active: true }
-        ],
-        usualBlocks: [
-            { id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b2', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b3', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b4', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' }
-        ],
-        absences: [],
-        covers: [],
-        ...overrides
-    };
-}
+import { smallCenter as data, MONDAY } from '../../../../../../preview/testCenters';
 
 function render(input, words) {
     const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
@@ -165,7 +135,7 @@ describe('daily view', () => {
 
     test('a room with no age group shows that the ratio cannot be worked out', () => {
         const input = data();
-        input.rooms = [{ ...input.rooms[0], ageGroupIds: [] }, input.rooms[1]];
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const el = render(input);
         expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('⚠ Ratio unknown');
     });
@@ -238,7 +208,7 @@ describe('daily view', () => {
         const input = data({
             center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }] }
         });
-        input.rooms = [input.rooms[0], { ...input.rooms[1], name: undefined }];
+        input.rooms = input.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: undefined } : r));
         input.teachers = input.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: '' } : t));
         const el = render(input);
         expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('Closed day');
@@ -389,7 +359,7 @@ describe('daily view, break round', () => {
 
     test('a ratio that cannot be worked out is shown as a warning', () => {
         const input = data();
-        input.rooms = [{ ...input.rooms[0], ageGroupIds: ['nope'] }, input.rooms[1]];
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: ['nope'] } : r));
         const el = render(input);
         const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
         expect(cell.className).toContain('kv-alert');

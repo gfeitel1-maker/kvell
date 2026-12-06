@@ -8,40 +8,7 @@ import {
     weekdayOf
 } from 'c/coverageRules';
 
-// A made-up center. Every name here is invented.
-const MONDAY = '2026-12-07';
-const TUESDAY = '2026-12-08';
-
-function center(overrides = {}) {
-    const data = {
-        center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] },
-        ageGroups: [
-            { id: 'tod', name: 'Toddlers', childrenPerTeacher: 4, napChildrenPerTeacher: 8 },
-            { id: 'pre', name: 'Pre-K', childrenPerTeacher: 10, napChildrenPerTeacher: null },
-            { id: 'inf', name: 'Infants', childrenPerTeacher: 3, napChildrenPerTeacher: 3 }
-        ],
-        rooms: [
-            { id: 'r-tod', name: 'Toddlers', active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['tod'] },
-            { id: 'r-pre', name: 'Pre-K', active: true, childCount: 10, ageGroupIds: ['pre'] }
-        ],
-        dailyCounts: [],
-        teachers: [
-            { id: 't-ana', name: 'Ana Example', role: 'lead', active: true },
-            { id: 't-ben', name: 'Ben Sample', role: 'assistant', active: true },
-            { id: 't-cara', name: 'Cara Float', role: 'float', active: true },
-            { id: 't-dov', name: 'Dov Test', role: 'lead', active: true }
-        ],
-        usualBlocks: [
-            { id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b2', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b3', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b4', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' }
-        ],
-        absences: [],
-        covers: []
-    };
-    return { ...data, ...overrides };
-}
+import { smallCenter as center, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);
