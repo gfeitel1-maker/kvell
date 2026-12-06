@@ -1,0 +1,104 @@
+import { createElement } from 'lwc';
+import KvellSetup from 'c/kvellSetup';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Special days that repeat weekly (R23) in Setup's Special days section. Every name is invented.
+const FRIDAYS = { id: 's-fri', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };
+
+function center(days = [FRIDAYS]) {
+    const data = smallCenter();
+    data.center = { ...data.center, id: 'ctr', name: 'Maple Street Early Learning', timeZone: 'America/New_York', specialDays: days };
+    return data;
+}
+
+function render(data = center()) {
+    const el = createElement('c-kvell-setup', { is: KvellSetup });
+    el.data = data;
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    return el;
+}
+
+const flush = () => Promise.resolve();
+const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const special = (el, field) => $(el, `.editor [data-special="${field}"]`);
+const saves = (el) => {
+    const handler = jest.fn();
+    el.addEventListener('save', handler);
+    return () => handler.mock.calls.map((c) => {
+        const { token, ...change } = c[0].detail.change;
+        expect(token).toBeTruthy();
+        return change;
+    });
+};
+async function click(el, selector) {
+    $(el, selector).click();
+    await flush();
+}
+async function type(input, value) {
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+}
+async function tick(input, checked) {
+    input.checked = checked;
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+const errorOf = (el, field) => special(el, field).closest('.kv-field').querySelector('.kv-error')?.textContent ?? '';
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> until …"', () => {
+    test('the repeat follows the date\'s weekday; its last day is required, after the first, and sent', async () => {
+        const el = render(center([]));
+        const sent = saves(el);
+        await click(el, '[data-section="special"]');
+        await click(el, '.add-special');
+        expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every week');
+        await type(special(el, 'date'), '2026-12-11');
+        expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every Friday');
+        await type(special(el, 'label'), 'Friday early close');
+        await tick($(el, '.editor input[value="hours"]'), true);
+        await type(special(el, 'closeTime'), '15:30');
+        await tick(special(el, 'repeats'), true);
+        expect(special(el, 'repeatUntil').getAttribute('aria-required')).toBe('true');
+        await click(el, '[data-save="special"]');
+        expect(errorOf(el, 'repeatUntil')).toBe('Choose the last day it repeats.');
+        expect(special(el, 'repeatUntil').getAttribute('aria-invalid')).toBe('true');
+        expect(sent()).toEqual([]);
+        await type(special(el, 'repeatUntil'), '2027-06-18');
+        expect(errorOf(el, 'repeatUntil')).toBe('');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18' } }]);
+    });
+
+    test('a repeat is listed under its first date with how it repeats; changing it keeps its days taken off', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-section="special"]');
+        expect($$(el, '.days tbody tr td')[0].textContent).toBe('Fri, Dec 11every Friday until Fri, Jan 8, 2027 (1 day taken off)');
+        await click(el, '[data-edit="s-fri"]');
+        expect(special(el, 'repeats').checked).toBe(true);
+        expect(special(el, 'repeatUntil').value).toBe('2027-01-08');
+        await type(special(el, 'closeTime'), '15:00');
+        await click(el, '[data-save="special"]');
+        expect(sent()[0].record).toEqual({ id: 's-fri', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:00', roomIds: [], repeatUntil: '2027-01-08' });
+    });
+});
+
+describe('SETUP-72 removing a repeat in Setup removes every day of it, and says how many', () => {
+    test('Remove asks about all its days and points to the Calendar for one day', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-section="special"]');
+        await click(el, '[data-remove="s-fri"]');
+        expect($(el, '.row-actions .kv-label').textContent).toBe('Remove all 4 days? To take off one day, choose it on the Calendar.');
+        expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Yes, remove Friday early close on all 4 days');
+        await click(el, '[data-confirm="s-fri"]');
+        expect(sent()).toEqual([{ type: 'removeRecord', kind: 'specialDay', id: 's-fri' }]);
+    });
+});

@@ -214,6 +214,15 @@
                                 </div>
                             </div>
                         </fieldset>
+                        <div class="repeat wide">
+                            <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={special.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
+                            <div lwc:if={special.repeats} class="kv-field">
+                                <label for="special-repeatUntil">Until (required)</label>
+                                <input id="special-repeatUntil" class="kv-input" type="date" data-special="repeatUntil" aria-required="true" value={special.repeatUntil} aria-invalid={invalid.repeatUntil} aria-describedby={described.repeatUntil} oninput={editSpecialField} />
+                                <span id="special-repeatUntil-hint" class="kv-label">The last day it repeats, such as the last day of school.</span>
+                                <span lwc:if={errors.repeatUntil} id="special-repeatUntil-error" class="kv-error">{errors.repeatUntil}</span>
+                            </div>
+                        </div>
                         <fieldset class="kv-fieldset wide">
                             <legend>{roomsLegend}</legend>
                             <p class="kv-label">{roomsHint}</p>
@@ -239,13 +248,13 @@
                     <tbody>
                         <template for:each={specialRows} for:item="d">
                             <tr key={d.id} class={d.className} data-id={d.id}>
-                                <td class="kv-nowrap">{d.date}<span lwc:if={d.past} class="kv-label"> (past)</span></td>
+                                <td><span class="kv-nowrap">{d.date}</span><span lwc:if={d.past} class="kv-label"> (past)</span><span lwc:if={d.repeat} class="kv-label repeat-words">{d.repeat}</span></td>
                                 <td class="name">{d.label}</td>
                                 <td>{d.change}</td>
                                 <td class="name">{d.rooms}</td>
                                 <td class="row-actions" data-id={d.id} onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
-                                        <span class="kv-label">Remove it?</span>
+                                        <span class="kv-label">{d.ask}</span>
                                         <button class="kv-button kv-focus kv-button_small" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
                                         <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-keep={d.id} onclick={keepSpecial}>Keep</button>
                                     </template>

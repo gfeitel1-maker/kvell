@@ -129,8 +129,15 @@
                                 <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span><span>{d.rooms}</span></span>
                                 <span class="row-actions" onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
-                                        <span class="kv-label">Remove it?</span>
-                                        <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
+                                        <template lwc:if={d.repeats}>
+                                            <span class="kv-label">Remove it on this day only, or on every day it repeats?</span>
+                                            <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.onlyAria} onclick={removeOneDay}>{d.onlyLabel}</button>
+                                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-confirm-all={d.id} data-id={d.id} aria-label={d.everyAria} onclick={removeSpecial}>{d.everyLabel}</button>
+                                        </template>
+                                        <template lwc:else>
+                                            <span class="kv-label">Remove it?</span>
+                                            <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
+                                        </template>
                                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep={d.id} onclick={keepSpecial}>Keep</button>
                                     </template>
                                     <template lwc:else>
@@ -173,6 +180,16 @@
                                 </div>
                             </div>
                         </fieldset>
+                        <div class="repeat">
+                            <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={editor.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
+                            <div lwc:if={editor.repeats} class="kv-field">
+                                <label for="special-repeatUntil-field">Until (required)</label>
+                                <input id="special-repeatUntil-field" class="kv-input" type="date" data-special="repeatUntil" aria-required="true" value={editor.repeatUntil} aria-invalid={invalid.repeatUntil} aria-describedby={described.repeatUntil} oninput={editField} />
+                                <span id="special-repeatUntil-hint" class="kv-label">The last day it repeats, such as the last day of school.</span>
+                                <span lwc:if={errors.repeatUntil} id="special-repeatUntil-error" class="kv-error">{errors.repeatUntil}</span>
+                            </div>
+                            <p lwc:if={repeatNote} class="kv-label repeat-note">{repeatNote}</p>
+                        </div>
                         <fieldset class="kv-fieldset">
                             <legend>{roomsLegend}</legend>
                             <p class="kv-label">{roomsHint}</p>

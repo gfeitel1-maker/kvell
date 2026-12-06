@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, toMinutes, weekdayOf } from 'c/coverageRules';
+import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, clock } from 'c/kvellGrid';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
@@ -45,6 +45,27 @@ export function timeProblem(time) {
     return refused ? 'Enter a time.' : null;
 }
 
+/**
+ * R24, R25: the usual hours a special day narrows, in minutes: for chosen rooms, the widest of their
+ * own (a room with none has the center's); for the whole center, the center's widened to every
+ * active room's. `roomIds` empty means the whole center.
+ */
+export function usualHours(data, roomIds = []) {
+    const center = data?.center ?? {};
+    const centerHours = { open: minutesOf(center.openTime) ?? 0, close: minutesOf(center.closeTime) ?? 24 * 60 };
+    const own = (room) => {
+        if (!room || (!room.openTime && !room.closeTime)) return centerHours;
+        const open = minutesOf(room.openTime || center.openTime) ?? centerHours.open;
+        const close = minutesOf(room.closeTime || center.closeTime) ?? centerHours.close;
+        return close > open && open % 5 === 0 && close % 5 === 0 ? { open, close } : centerHours;
+    };
+    const rooms = (data?.rooms ?? []).filter((r) => r.active !== false);
+    const chosen = roomIds.length ? rooms.filter((r) => roomIds.includes(r.id)) : rooms;
+    const all = roomIds.length && chosen.length ? chosen.map(own) : [centerHours, ...chosen.map(own)];
+    return { open: Math.min(...all.map((h) => h.open)), close: Math.max(...all.map((h) => h.close)) };
+}
+
+/** "Fri, Dec 11", or with the year when it isn't this one's. */
 function longDate(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
@@ -62,6 +83,36 @@ export function specialDayWords(d, words) {
     if (minutesOf(d.closeTime) !== null) parts.push(`closes ${clock(d.closeTime)}`);
     const said = parts.join(', ');
     return said ? said.charAt(0).toUpperCase() + said.slice(1) : 'Changes nothing';
+}
+
+/** Whether a special day repeats weekly (R23): a last date after its first. */
+export function repeats(d) {
+    return isDate(d?.date) && isDate(d?.repeatUntil) && d.repeatUntil > d.date;
+}
+
+/**
+ * SETUP-70: how a repeat is said: "every Friday until Jun 18, 2027", with how many days were taken
+ * off it ("(2 days taken off)"). Empty for a special day that doesn't repeat.
+ */
+export function repeatWords(d) {
+    if (!repeats(d)) return '';
+    const off = (d.skippedDates ?? []).filter((x) => specialDayDates({ ...d, skippedDates: [] }, d.date, d.repeatUntil).includes(x)).length;
+    return `every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${longDate(d.repeatUntil)}${off ? ` (${off === 1 ? '1 day' : `${off} days`} taken off)` : ''}`;
+}
+
+/**
+ * SETUP-70: what a save sends about repeating: the last day when it repeats; when one that repeated
+ * (or had days taken off) no longer does, no last day and no days taken off; nothing otherwise.
+ */
+export function repeatFields(draft, held) {
+    if (draft.repeats) return { repeatUntil: draft.repeatUntil };
+    if (held && (held.repeatUntil || (held.skippedDates ?? []).length)) return { repeatUntil: null, skippedDates: [] };
+    return {};
+}
+
+/** "Repeats every Friday", for the repeat choice; "Repeats every week" with no date yet (SETUP-70). */
+export function repeatChoice(date) {
+    return isDate(date) ? `Repeats every ${WEEKDAYS[weekdayOf(date) - 1]}` : 'Repeats every week';
 }
 
 const named = (x) => x.label?.trim() || 'another special day';
@@ -113,14 +164,13 @@ function alreadyClosed(d, data, others, words) {
  * whole-center ones do). A room another special day already closes isn't changed either.
  */
 function alreadyShortened(d, data, others, words) {
-    const center = data.center ?? {};
-    const usualOpen = minutesOf(center.openTime) ?? 0;
-    const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
-    const open = d.openTime ? toMinutes(d.openTime) : usualOpen;
-    const close = d.closeTime ? toMinutes(d.closeTime) : usualClose;
     const applies = (x, room) => !(x.roomIds ?? []).length || (room !== null && x.roomIds.includes(room));
     const used = new Set();
     for (const room of d.roomIds.length ? d.roomIds : [null]) {
+        // Each room against its own usual hours (R24); the whole center against every room's.
+        const { open: usualOpen, close: usualClose } = usualHours(data, room === null ? [] : [room]);
+        const open = d.openTime ? toMinutes(d.openTime) : usualOpen;
+        const close = d.closeTime ? toMinutes(d.closeTime) : usualClose;
         const mine = others.filter((x) => applies(x, room));
         const closing = mine.filter((x) => x.closed);
         if (closing.length) {
@@ -141,8 +191,8 @@ function alreadyShortened(d, data, others, words) {
 }
 
 /**
- * R11, D51: a special day changes something, on 5-minute marks, close after open, within the
- * center's usual hours (it narrows a day, never widens it), and leaves some open hours.
+ * R11, D51: a special day changes something, on 5-minute marks, close after open, within the usual
+ * hours of what it applies to (R25: it narrows a day, never widens it), and leaves some open hours.
  */
 function specialTimeProblems(d, data, words) {
     const errors = {};
@@ -155,13 +205,12 @@ function specialTimeProblems(d, data, words) {
         if (problem) errors[field] = problem;
     }
     if (errors.openTime || errors.closeTime) return errors;
-    const center = data.center ?? {};
-    const usualOpen = minutesOf(center.openTime) ?? 0;
-    const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
+    const { open: usualOpen, close: usualClose } = usualHours(data, d.roomIds);
     const open = d.openTime ? toMinutes(d.openTime) : null;
     const close = d.closeTime ? toMinutes(d.closeTime) : null;
-    if (open !== null && open < usualOpen) errors.openTime = `The center usually opens at ${clock(center.openTime)}. A special day can open later, not earlier.`;
-    if (close !== null && close > usualClose) errors.closeTime = `The center usually closes at ${clock(center.closeTime)}. A special day can close earlier, not later.`;
+    const who = d.roomIds.length === 1 ? 'That room usually' : d.roomIds.length ? 'Those rooms usually' : 'The center usually';
+    if (open !== null && open < usualOpen) errors.openTime = `${who} ${d.roomIds.length > 1 ? 'open' : 'opens'} at ${clockOf(usualOpen)}. A special day can open later, not earlier.`;
+    if (close !== null && close > usualClose) errors.closeTime = `${who} ${d.roomIds.length > 1 ? 'close' : 'closes'} at ${clockOf(usualClose)}. A special day can close earlier, not later.`;
     if (errors.openTime || errors.closeTime) return errors;
     if ((open ?? usualOpen) === usualOpen && (close ?? usualClose) === usualClose) {
         errors.change = 'Those are the usual hours: a special day must change something.';
@@ -189,6 +238,9 @@ export function specialDayProblems(d, { data, words, others }) {
     if (!label) errors.label = 'Give it a name, such as Staff training.';
     else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
     if (!d.closed) Object.assign(errors, specialTimeProblems(d, data, words));
+    // SETUP-70: a repeat needs its last day, after its first.
+    if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
+    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${longDate(d.date)}.`;
     // Times that are fine on their own may still change nothing, given the other special days that date.
     if (!d.closed && !Object.keys(errors).length) {
         const same = alreadyShortened(d, data, others, words);
@@ -209,6 +261,7 @@ const shortDate = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', 
 const dayOfMonth = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 const monthName =(y, m) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, 1)));
 const pad = (n) => String(n).padStart(2, '0');
+const clockOf = (minutes) => clock(`${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
@@ -378,12 +431,14 @@ export default class KvellSchoolYear extends LightningElement {
         this.askingAdd = false;
     }
 
-    /** Special days by date. */
+    /** Special days by date in the school year shown, each repeat on every day it applies (SETUP-71, R23). */
     get byDate() {
         const map = new Map();
         for (const d of this.specialDays) {
-            if (!map.has(d.date)) map.set(d.date, []);
-            map.get(d.date).push(d);
+            for (const date of specialDayDates(d, this.from, this.to)) {
+                if (!map.has(date)) map.set(date, []);
+                map.get(date).push(d);
+            }
         }
         return map;
     }
@@ -401,7 +456,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** What a day says in words: its special days, or that it opens as usual. */
     dayWords(days) {
         if (!days.length) return 'open as usual';
-        return days.map((d) => `${d.label?.trim() || 'Special day'}, ${specialDayWords(d, this.words).toLowerCase()}${(d.roomIds ?? []).length ? ` (${this.roomList(d.roomIds)})` : ''}`).join('; ');
+        return days.map((d) => `${d.label?.trim() || 'Special day'}, ${specialDayWords(d, this.words).toLowerCase()}${(d.roomIds ?? []).length ? ` (${this.roomList(d.roomIds)})` : ''}${repeats(d) ? `, ${repeatWords(d)}` : ''}`).join('; ');
     }
 
     roomList(ids) {
@@ -440,16 +495,28 @@ export default class KvellSchoolYear extends LightningElement {
                 });
                 for (const s of days) {
                     const text = `${s.label?.trim() || 'Special day'} · ${this.noteWords(s)}${(s.roomIds ?? []).length ? `, ${this.roomList(s.roomIds)}` : ''}`;
-                    // A run of open days with the same special day (a week's break) is one line.
-                    const run = notes.find((n) => n.text === text && n.last === this.previousOpenDay(d));
-                    if (run) run.last = d;
-                    else notes.push({ key: `${d}-${s.id}`, first: d, last: d, text });
+                    // A run of open days with the same special day (a week's break) is one line, and
+                    // so is a repeat's days in the month (SETUP-71).
+                    const run = repeats(s)
+                        ? notes.find((n) => n.repeatOf === s.id)
+                        : notes.find((n) => n.text === text && !n.repeatOf && n.last === this.previousOpenDay(d));
+                    if (run) {
+                        run.last = d;
+                        run.count++;
+                    } else notes.push({ key: `${d}-${s.id}`, first: d, last: d, text, count: 1, repeatOf: repeats(s) ? s.id : null });
                 }
             }
-            const said = notes.map((n) => ({ ...n, date: `${n.first === n.last ? dayOfMonth(n.first) : `${dayOfMonth(n.first)} to ${Number(n.last.slice(8))}`} ` }));
+            const said = notes.map((n) => ({ ...n, date: `${this.noteDate(n)} ` }));
             out.push({ key: first, title: monthName(y, m), cells, notes: said, hasNotes: said.length > 0 });
         }
         return out;
+    }
+
+    /** "Dec 7", "Dec 21 to 23", or for a repeat's days in the month, "Fridays, Dec 4 to 25". */
+    noteDate(n) {
+        if (n.first === n.last) return dayOfMonth(n.first);
+        const span = `${dayOfMonth(n.first)} to ${Number(n.last.slice(8))}`;
+        return n.repeatOf ? `${WEEKDAYS[weekdayOf(n.first) - 1]}s, ${span}` : span;
     }
 
     /** The open day before `date` (over the days the center never opens), within a week. */
@@ -526,10 +593,16 @@ export default class KvellSchoolYear extends LightningElement {
     get chosenDays() {
         return (this.byDate.get(this.chosen) ?? []).map((d) => {
             const label = d.label?.trim() || 'Special day';
+            const again = repeats(d);
             return {
                 id: d.id,
                 label,
-                change: specialDayWords(d, this.words),
+                change: again ? `${specialDayWords(d, this.words)} · ${repeatWords(d)}` : specialDayWords(d, this.words),
+                repeats: again,
+                onlyLabel: `Only ${shortDate(this.chosen)}`,
+                everyLabel: `Every ${WEEKDAYS[weekdayOf(d.date) - 1]}`,
+                onlyAria: `Remove ${label} on ${fullDate(this.chosen)} only; the rest of the repeat stays`,
+                everyAria: `Remove ${label} on every ${WEEKDAYS[weekdayOf(d.date) - 1]} it repeats`,
                 rooms: (d.roomIds ?? []).length ? this.roomList(d.roomIds) : 'Whole center',
                 asking: this.removing === d.id,
                 editing: this.editor?.id === d.id,
@@ -579,16 +652,17 @@ export default class KvellSchoolYear extends LightningElement {
 
     get editorSnapshot() {
         const d = this.editor;
-        return [d.label, d.closed, d.openTime, d.closeTime, [...d.roomIds].sort()];
+        return [d.label, d.closed, d.openTime, d.closeTime, [...d.roomIds].sort(), d.repeats, d.repeatUntil];
     }
 
     addSpecial() {
-        this.openEditor({ date: this.chosen, label: '', closed: true, openTime: '', closeTime: '', roomIds: [] });
+        this.openEditor({ date: this.chosen, label: '', closed: true, openTime: '', closeTime: '', roomIds: [], repeats: false, repeatUntil: '' });
     }
 
     changeSpecial(event) {
         const d = this.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
-        this.openEditor({ id: d.id, original: d.label?.trim() || 'Special day', date: d.date, label: d.label ?? '', closed: Boolean(d.closed), openTime: d.openTime ?? '', closeTime: d.closeTime ?? '', roomIds: [...(d.roomIds ?? [])] });
+        this.openEditor({ id: d.id, original: d.label?.trim() || 'Special day', date: d.date, label: d.label ?? '', closed: Boolean(d.closed), openTime: d.openTime ?? '', closeTime: d.closeTime ?? '', roomIds: [...(d.roomIds ?? [])],
+            repeats: repeats(d), repeatUntil: d.repeatUntil ?? '' });
     }
 
     openEditor(draft) {
@@ -610,6 +684,20 @@ export default class KvellSchoolYear extends LightningElement {
 
     get editorOpen() {
         return !this.editor.closed;
+    }
+
+    /** SETUP-70: "Repeats every Friday" (its first date's weekday), and a change to a repeat says it changes every day. */
+    get repeatLabel() {
+        return repeatChoice(this.editor.date);
+    }
+
+    get repeatNote() {
+        return this.editor.id && repeats(this.specialDays.find((x) => x.id === this.editor.id)) ? `Changes it on every day it repeats, from ${shortDate(this.editor.date)}.` : '';
+    }
+
+    toggleRepeat(event) {
+        this.editor = { ...this.editor, repeats: event.target.checked };
+        this.clearErrors(['repeatUntil']);
     }
 
     get closedChoice() {
@@ -646,7 +734,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     get described() {
         const ids = (k, hint) => [hint ? `special-${k}-hint` : null, this.errors[k] ? `special-${k}-error` : null].filter(Boolean).join(' ') || null;
-        return { label: ids('label'), openTime: ids('openTime', true), closeTime: ids('closeTime', true), change: ids('change') };
+        return { label: ids('label'), openTime: ids('openTime', true), closeTime: ids('closeTime', true), change: ids('change'), repeatUntil: ids('repeatUntil', true) };
     }
 
     get hasErrors() {
@@ -661,7 +749,7 @@ export default class KvellSchoolYear extends LightningElement {
     editField(event) {
         const { special } = event.target.dataset;
         this.editor = { ...this.editor, [special]: event.target.value };
-        this.clearErrors(special === 'label' ? ['label'] : ['openTime', 'closeTime', 'change']);
+        this.clearErrors(special === 'label' ? ['label'] : special === 'repeatUntil' ? ['repeatUntil'] : ['openTime', 'closeTime', 'change']);
     }
 
     chooseClosed(event) {
@@ -696,7 +784,7 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         const d = this.editor;
-        const others = this.specialDays.filter((x) => x.id !== d.id && x.date === d.date);
+        const others = specialDaysOn(this.specialDays, d.date).filter((x) => x.id !== d.id);
         const errors = specialDayProblems(d, { data: this.source, words: this.words, others });
         this.errors = errors;
         if (Object.keys(errors).length) {
@@ -707,10 +795,12 @@ export default class KvellSchoolYear extends LightningElement {
         const label = d.label.trim();
         const record = { date: d.date, label, closed: d.closed, openTime: d.closed ? null : d.openTime || null, closeTime: d.closed ? null : d.closeTime || null, roomIds: d.roomIds };
         if (d.id) record.id = d.id;
+        Object.assign(record, repeatFields(d, this.specialDays.find((x) => x.id === d.id)));
         const before = new Set(this.specialDays.map((x) => x.id));
         const holds = (data) => (data.center?.specialDays ?? []).some((x) => (d.id ? x.id === d.id : !before.has(x.id))
             && x.date === record.date && (x.label ?? '').trim() === label && Boolean(x.closed) === record.closed
-            && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime && sameList(x.roomIds ?? [], record.roomIds));
+            && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime && sameList(x.roomIds ?? [], record.roomIds)
+            && (x.repeatUntil ?? null) === (record.repeatUntil ?? null));
         this.send('special', { type: 'saveRecord', kind: 'specialDay', record }, holds, () => {
             if (this.editor?.token === d.token) {
                 this.editor = null;
@@ -751,6 +841,28 @@ export default class KvellSchoolYear extends LightningElement {
             },
             (why) => {
                 this.status = `${label} wasn't removed: ${why}.`;
+            });
+    }
+
+    /**
+     * SETUP-72: one day taken off a repeat: kept on the special day as a day taken off, so the rest
+     * of the repeat stays (R23).
+     */
+    removeOneDay(event) {
+        const { id } = event.currentTarget.dataset;
+        const d = this.specialDays.find((x) => x.id === id);
+        const date = this.chosen;
+        const label = d.label?.trim() || 'Special day';
+        const skippedDates = [...new Set([...(d.skippedDates ?? []), date])].sort();
+        this.removing = null;
+        this.focusAfter = '.kv-panel-title';
+        this.send(`remove-${id}`, { type: 'saveRecord', kind: 'specialDay', record: { id, skippedDates } },
+            (data) => (data.center?.specialDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
+            () => {
+                this.status = `Removed ${label} on ${shortDate(date)} only; the rest of the repeat stays.`;
+            },
+            (why) => {
+                this.status = `${label} wasn't removed from ${shortDate(date)}: ${why}.`;
             });
     }
 
@@ -863,6 +975,7 @@ export default class KvellSchoolYear extends LightningElement {
         const open = dates.filter((d) => this.openDays.includes(weekdayOf(d)));
         const problem = this.timeProblemFor(kind, time);
         const counts = { add: [], already: 0, twice: 0, before: 0 };
+        const record = { label: e.name?.trim().slice(0, LABEL_MAX) || 'From the school calendar', closed: kind === 'closed', openTime: kind === 'late' ? time : null, closeTime: kind === 'early' ? time : null, roomIds: [] };
         if (kind !== 'none' && !problem) {
             for (const d of open) {
                 const said = this.dayStatus(d, kind, time, e.name, planned);
@@ -880,6 +993,9 @@ export default class KvellSchoolYear extends LightningElement {
         if (counts.already) facts.push(`${counts.already === open.length ? 'already' : `${counts.already} already`} on the calendar`);
         if (counts.twice) facts.push(`${counts.twice === open.length ? 'already' : `${counts.twice} already`} added from this file`);
         if (counts.before) facts.push(`${counts.before} before the dates Kvell holds, left out`);
+        const records = this.importRecords(e, counts.add, record);
+        const weekly = records.filter((x) => x.repeatUntil).length;
+        if (weekly) facts.push(weekly === 1 ? 'added as one weekly repeat' : `added as ${weekly} weekly repeats`);
         return {
             key,
             name,
@@ -901,9 +1017,34 @@ export default class KvellSchoolYear extends LightningElement {
             guess: this.guessWords(kind, time),
             facts: facts.join(' · '),
             adds: counts.add,
-            label: e.name?.trim().slice(0, LABEL_MAX) || 'From the school calendar',
+            records,
             className: kind === 'none' ? 'row_ignored' : ''
         };
+    }
+
+    /**
+     * SETUP-73: the special days an event's days become. An event repeating every week becomes one
+     * repeat for each weekday it falls on, from its first day added to its last, any week between
+     * left out (already on the calendar, added earlier from the file, before the dates held, or
+     * skipped by the file) kept as a day taken off; anything else is a special day for each day.
+     */
+    importRecords(e, dates, record) {
+        const weekly = e.rule && !e.rule.unread && e.rule.freq === 'WEEKLY' && e.rule.interval === 1 && e.start === e.end;
+        if (!weekly) return dates.map((date) => ({ ...record, date }));
+        const out = [];
+        for (const day of [...new Set(dates.map(weekdayOf))]) {
+            const mine = dates.filter((d) => weekdayOf(d) === day);
+            if (mine.length < 2) {
+                out.push({ ...record, date: mine[0] });
+                continue;
+            }
+            const first = mine[0];
+            const last = mine[mine.length - 1];
+            const skippedDates = [];
+            for (let d = plusDays(first, 7); d < last; d = plusDays(d, 7)) if (!mine.includes(d)) skippedDates.push(d);
+            out.push({ ...record, date: first, repeatUntil: last, ...(skippedDates.length ? { skippedDates } : {}) });
+        }
+        return out.sort((a, b) => (a.date < b.date ? -1 : 1));
     }
 
     /** "Closed", "Early release at 12:00 PM", "Opens late at 10:00 AM" or "Not a closure", for screen readers and the summary. */
@@ -919,11 +1060,11 @@ export default class KvellSchoolYear extends LightningElement {
         const off = timeProblem(time);
         if (off) return off;
         const c = this.center;
-        const open = minutesOf(c.openTime) ?? 0;
-        const close = minutesOf(c.closeTime) ?? 24 * 60;
+        // R25: the usual hours of the whole center: the center's, widened to every room's own.
+        const { open, close } = usualHours(this.source);
         const t = toMinutes(time);
         if (t <= open || t >= close) {
-            const hours = minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? ` (${clock(c.openTime)} to ${clock(c.closeTime)})` : '';
+            const hours = minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? ` (${clockOf(open)} to ${clockOf(close)})` : '';
             return `Choose a time inside the usual hours${hours}.`;
         }
         return null;
@@ -937,7 +1078,7 @@ export default class KvellSchoolYear extends LightningElement {
     dayStatus(date, kind, time, name, planned) {
         const from = this.source.range?.from;
         if (isDate(from) && date < from) return 'before';
-        const whole = this.specialDays.filter((d) => d.date === date && !(d.roomIds ?? []).length);
+        const whole = specialDaysOn(this.specialDays, date).filter((d) => !(d.roomIds ?? []).length);
         const same = (d) => (d.label ?? '').trim().toLowerCase() === (name ?? '').trim().toLowerCase();
         const t = minutesOf(time);
         if (whole.some((d) => d.closed || same(d)
@@ -1015,18 +1156,12 @@ export default class KvellSchoolYear extends LightningElement {
     /** The days ready to add, saved together as one change, answered once (SETUP-48). */
     addDays() {
         const rows = this.importView.rows;
-        const records = rows.flatMap((r) => r.adds.map((date) => ({
-            date,
-            label: r.label,
-            closed: r.kind === 'closed',
-            openTime: r.kind === 'late' ? r.time : null,
-            closeTime: r.kind === 'early' ? r.time : null,
-            roomIds: []
-        })));
+        const records = rows.flatMap((r) => r.records);
         this.askingAdd = false;
         const holds = (data) => records.every((rec) => (data.center?.specialDays ?? []).some((x) => x.date === rec.date && (x.label ?? '').trim() === rec.label
-            && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length));
-        const n = records.length;
+            && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
+            && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null)));
+        const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
         this.send('import', { type: 'saveRecords', changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, holds, () => {
             this.file = null;
             this.edits = {};
