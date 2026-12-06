@@ -156,12 +156,12 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(14); // 12 in the loader, and addCover's checks that the teacher and room exist
+        expect(queries.length).toBe(15); // 13 in the loader (requests twice: those in view, then the earlier ones they change), and addCover's checks that the teacher and room exist
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
-            const known = new Set(['Id', 'Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', ''))]);
+            const known = new Set(['Id', 'Name', 'CreatedDate', ...o.fields.map((f) => f.file.replace('.field-meta.xml', ''))]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
             }

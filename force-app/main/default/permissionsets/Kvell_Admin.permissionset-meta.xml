@@ -17,6 +17,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Absence__c.Request__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Absence__c.Start_Time__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -143,6 +148,16 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Request__c.Kind__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Request__c.Replaces__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Request__c.Separate__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

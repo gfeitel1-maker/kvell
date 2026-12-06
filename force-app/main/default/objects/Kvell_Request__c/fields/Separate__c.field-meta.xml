@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Separate__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The admin said this request is not a copy of, or a change to, an earlier one (Keep both or It's a separate request), so the leave screen stops suggesting one (LEAVE-26).</description>
+    <inlineHelpText>Ticked when an admin says this request stands on its own.</inlineHelpText>
+    <label>Separate</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

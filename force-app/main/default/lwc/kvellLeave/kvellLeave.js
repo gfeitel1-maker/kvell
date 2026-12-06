@@ -4,6 +4,7 @@ import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { readRequest, readableText } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
+import { relatedRequest } from 'c/kvellRelated';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const KINDS = [
@@ -14,7 +15,8 @@ const KINDS = [
 const STATUSES = [
     { key: 'new', label: 'New' },
     { key: 'setAside', label: 'Set aside' },
-    { key: 'accepted', label: 'Accepted' }
+    { key: 'accepted', label: 'Accepted' },
+    { key: 'replaced', label: 'Replaced' }
 ];
 /** Where a request came from, in words; the teacher form in the center's word for teacher (D48). */
 const sourceLabel = (source, words) => ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[source] ?? 'Pasted';
@@ -32,7 +34,7 @@ let tokens = 0; // each Accept's and Save changes' own token, so only the answer
 /** A toggle is the shared small button, shaded with a full outline when on (D73); `hook` only names it. */
 const toggleClass = (hook, on) => `kv-button kv-button_secondary kv-focus kv-button_small ${hook}${on ? ' kv-selected' : ''}`;
 const kindLabel = (key) => KINDS.find((k) => k.key === key)?.label ?? 'Other';
-const statusLabel = (key) => STATUSES.find((s) => s.key === key).label;
+const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';
 
 function isDate(value) {
     try {
@@ -132,6 +134,7 @@ export default class KvellLeave extends LightningElement {
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
     pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
     pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
+    plan = null; // what a change's Accept (or Cancel the earlier request) will do, shown before it is done (LEAVE-27)
     acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
     reading = 0; // counts file reads and openings of Add a request, so only the latest read fills the box
     leaveAsked = null; // the request chosen while changes here weren't saved, until it is chosen again
@@ -404,6 +407,7 @@ export default class KvellLeave extends LightningElement {
 
     choose(id) {
         this.chosenId = id;
+        this.plan = null;
         this.adding = false;
         this.dirty = false;
         this.leaveAsked = null;
@@ -446,6 +450,8 @@ export default class KvellLeave extends LightningElement {
         // While the admin is changing it the mark is hidden; it goes for good only once a change saves.
         const guessed = !this.dirty && r.source !== 'form' && status !== 'accepted' && r.checked !== true && !this.checked.includes(r.id);
         const words = this.words;
+        const editable = status === 'new' || status === 'setAside';
+        const cancelsEarlier = editable && Boolean(r.replacesId) && !d.startDate && !d.endDate;
         const teacherOptions = this.activeTeachers.map((t) => ({ ...t, selected: t.id === d.teacherId }));
         // A teacher no longer active still shows as chosen rather than vanishing.
         if (d.teacherId && !teacherOptions.some((t) => t.id === d.teacherId)) {
@@ -458,9 +464,19 @@ export default class KvellLeave extends LightningElement {
             source: sourceLabel(r.source, words),
             from: r.from?.trim() ? `From ${r.from.trim()}` : '',
             text: r.text?.trim() || 'There is no message text.',
-            editable: status !== 'accepted',
+            editable,
             accepted: status === 'accepted',
-            acceptedText: `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}. Its days are in the ${word('absence', words)} records.`,
+            acceptedText:
+                r.replacesId && !r.startDate && !r.endDate
+                    ? 'Accepted: it cancelled the earlier request.'
+                    : `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}. Its days are in the ${word('absence', words)} records.`,
+            replaced: status === 'replaced',
+            replacedText: this.replacedText(r),
+            related: editable && !this.plan ? this.relatedView(r, d) : null,
+            plan: this.plan?.id === r.id ? this.plan : null,
+            showActions: editable && this.plan?.id !== r.id,
+            cancelsEarlier,
+            offersAccept: !cancelsEarlier,
             guessed,
             unmatched: !d.teacherId && Boolean(r.from?.trim()),
             unmatchedText: `No active ${word('teacher', words)} has the address ${r.from?.trim()}. Choose who it is from.`,
@@ -475,6 +491,81 @@ export default class KvellLeave extends LightningElement {
             saving: this.pendingAccept?.id === r.id,
             scattered: guessed && this.listsSeparateDays(r.text)
         };
+    }
+
+    // ---------- duplicates, redos and updates (LEAVE-25 to LEAVE-28) ----------
+
+    /** The day a request was added ("Fri, Dec 4"), in the center's time zone; null when not known. */
+    addedDay(added) {
+        if (typeof added !== 'string' || !added) return null;
+        if (isDate(added)) return shortDate(added);
+        const at = new Date(added);
+        if (Number.isNaN(at.getTime())) return null;
+        const format = (timeZone) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(at);
+        try {
+            return format(this._data?.center?.timeZone || 'UTC');
+        } catch {
+            return format('UTC'); // a time zone Kvell can't read
+        }
+    }
+
+    /** "request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted)", or "earlier request (…)" with no day added. */
+    earlierText(earlier) {
+        const day = this.addedDay(earlier.added);
+        const status = statusLabel(STATUSES.some((s) => s.key === earlier.status) ? earlier.status : 'new').toLowerCase();
+        return `${day ? `request from ${day}` : 'earlier request'} (${datesText(earlier.startDate, earlier.endDate)}, ${status})`;
+    }
+
+    /**
+     * The note on a request that may repeat or change an earlier one, with the admin's choices;
+     * Kvell never decides alone. A request linked as a change says what it changes. Compared with
+     * the teacher chosen here, so an unmatched request is compared once the admin chooses one.
+     */
+    relatedView(r, d) {
+        const button = (key, label, primary) => ({ key, label, className: `kv-button${primary ? '' : ' kv-button_secondary'} kv-focus kv-button_small` });
+        if (r.replacesId) {
+            const earlier = this.requests.find((x) => x.id === r.replacesId);
+            const what = earlier ? `${this.teacherName(earlier.teacherId)}'s ${this.earlierText(earlier)}` : 'an earlier request that is not in the records held';
+            return { text: `This changes ${what}. Accept shows what will change before anything is saved.`, actions: [button('unlink', "It's a separate request")] };
+        }
+        if (r.separate || !isNew(r)) return null;
+        const found = relatedRequest(r, this.requests, d.teacherId);
+        if (!found) return null;
+        if (found.kind === 'duplicate') {
+            const day = this.addedDay(found.request.added);
+            return {
+                text: `This looks like the same message as ${day ? `the request added ${day}` : 'an earlier request'}.`,
+                actions: [button('duplicate', 'Set aside as a duplicate', true), button('separate', 'Keep both')]
+            };
+        }
+        return {
+            text: `This may change ${this.teacherName(found.request.teacherId)}'s ${this.earlierText(found.request)}.`,
+            actions: [button('link', 'Treat as a change', true), button('separate', "It's a separate request")]
+        };
+    }
+
+    /** A replaced request says so, and which later one replaced it when that is held. */
+    replacedText(r) {
+        const by = this.requests.find((x) => x.replacesId === r.id && x.status === 'accepted');
+        const later = by ? ` (${by.startDate || by.endDate ? datesText(by.startDate, by.endDate) : 'a cancellation'})` : '';
+        return `Replaced by a later request${later}. Nothing more to do here.`;
+    }
+
+    /** The admin's answer to the note: set aside as a duplicate, treat as a change, or keep it separate. */
+    answerRelated(event) {
+        const action = event.currentTarget.dataset.action;
+        if (action === 'duplicate') {
+            this.setAside(null, true);
+            return;
+        }
+        if (action === 'link') {
+            this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, replacesId: relatedRequest(this.chosenRequest, this.requests, this.draft.teacherId).request.id } });
+            this.say('Linked as a change to the earlier request. Accept shows what will change before anything is saved.');
+            return;
+        }
+        const record = action === 'unlink' ? { id: this.chosenId, replacesId: null, separate: true } : { id: this.chosenId, separate: true };
+        this.send({ type: 'saveRecord', kind: 'request', record });
+        this.say(action === 'unlink' ? "Kept as a separate request. Accept records only this request's days." : 'Kept as a request of its own.');
     }
 
     /** The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in. */
@@ -509,6 +600,7 @@ export default class KvellLeave extends LightningElement {
         this.draft = { ...this.draft, [field]: value };
         this.dirty = true;
         this.leaveAsked = null;
+        this.plan = null; // what a change would do depends on what is here
     }
 
     markChecked(id = this.chosenId) {
@@ -596,29 +688,107 @@ export default class KvellLeave extends LightningElement {
     /**
      * Accept: one absence per open day of the request that isn't already recorded, then the request
      * marked accepted, all sent as one change so the request is saved only after every absence has.
+     * A request linked as a change shows what will happen first and waits for a yes (LEAVE-27).
      */
     accept() {
+        this.startPlan(false);
+    }
+
+    /** Cancel the earlier request: for a change with no days, it asks first, then cancels (LEAVE-28). */
+    cancelEarlier() {
+        this.startPlan(true);
+    }
+
+    startPlan(cancel) {
         // Another request's Accept is still saving: one at a time, said in words.
         if (this.pendingAccept) {
             this.say('Still saving the last Accept. Press Accept again once it says it is done.');
             return;
         }
-        const errors = this.checkDraft({ forAccept: true });
+        const plan = this.acceptPlan(cancel);
+        this.refuse('requestErrors', plan.errors, 'request');
+        if (plan.errors.length) return;
+        if (plan.earlier) {
+            this.plan = plan;
+            this.note = null;
+            this.focusNext = '[data-plan]';
+            return;
+        }
+        this.sendPlan(plan);
+    }
+
+    /**
+     * The yes to what a change will do. Worked out again first: if the records changed since it was
+     * shown, the new plan is shown instead, so nothing is done that the admin didn't see.
+     */
+    confirmPlan() {
+        const shown = this.plan;
+        const plan = this.acceptPlan(shown.cancel);
+        this.refuse('requestErrors', plan.errors, 'request');
+        if (plan.errors.length) {
+            this.plan = null;
+            return;
+        }
+        if (JSON.stringify(plan.changes) !== JSON.stringify(shown.changes)) {
+            this.plan = plan;
+            this.say('The records changed since this was shown. Check what will happen now.');
+            return;
+        }
+        this.plan = null;
+        this.sendPlan(plan);
+    }
+
+    /** Keep as it is: nothing is added, removed or marked. */
+    keepPlan() {
+        this.plan = null;
+        this.say('Nothing was changed.');
+    }
+
+    /**
+     * What Accept (or Cancel the earlier request) will do, or the problems in words:
+     * { errors, changes, earlier, lines, heading, yesLabel, done, saying, date, record }.
+     */
+    acceptPlan(cancel) {
+        const errors = cancel ? [] : this.checkDraft({ forAccept: true });
         const record = this.draftRecord('accepted');
         const words = this.words;
+        const absence = word('absence', words);
         const days = [];
         const partly = [];
         const unheld = [];
         let closed = 0;
         let already = 0;
+        const earlierId = this.chosenRequest.replacesId;
+        const earlier = earlierId ? this.requests.find((r) => r.id === earlierId) ?? null : null;
+        // A general problem is about the request's days as a whole, not one field: it shows in the summary.
+        const general = (text) => errors.push({ field: null, text });
+        if (earlierId && !earlier) general("Kvell can't find the earlier request this changes in the records held. Choose It's a separate request to accept this one on its own.");
         const teacher = this.teachers.find((t) => t.id === record.teacherId);
-        if (!errors.length && teacher?.active === false) {
+        if (!cancel && !errors.length && teacher?.active === false) {
             errors.push({ field: 'teacherId', text: `${this.teacherName(record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
         }
+        let removed = [];
         if (!errors.length) {
             const last = record.endDate ?? record.startDate;
-            const held = (this._data?.absences ?? []).filter((a) => a.teacherId === record.teacherId);
-            for (let date = record.startDate; date <= last; date = addDays(date, 1)) {
+            let first = record.startDate;
+            let end = last;
+            // The earlier request's own absences are found by the request that recorded them; its days must be held to see them.
+            if (earlier) {
+                const from = earlier.startDate || earlier.endDate;
+                const to = earlier.endDate || earlier.startDate;
+                if (isDate(from) && isDate(to) && to >= from && to <= addDays(from, MAX_DAYS)) {
+                    for (let date = from; date <= to; date = addDays(date, 1)) if (!this.isHeld(date)) unheld.push(date);
+                    first = !first || from < first ? from : first;
+                    end = !end || to > end ? to : end;
+                }
+                const linked = (this._data?.absences ?? []).filter((a) => a.requestId === earlier.id);
+                // A change keeps an earlier absence only on a day it still asks for, with the same times.
+                const same = (a) => !cancel && a.date >= record.startDate && a.date <= last && (a.start ?? null) === (record.start ?? null) && (a.end ?? null) === (record.end ?? null);
+                removed = linked.filter((a) => !same(a)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+            }
+            const gone = new Set(removed.map((a) => a.id));
+            const held = (this._data?.absences ?? []).filter((a) => a.teacherId === record.teacherId && !gone.has(a.id));
+            for (let date = cancel ? null : record.startDate; date && date <= last; date = addDays(date, 1)) {
                 const clashes = held.filter((a) => a.date === date && overlaps(a, record));
                 if (!this.isOpen(date)) closed++;
                 else if (!this.isHeld(date)) unheld.push(date);
@@ -626,41 +796,66 @@ export default class KvellLeave extends LightningElement {
                 else if (clashes.length) partly.push({ date, held: clashes[0] });
                 else days.push(date);
             }
-            // These are about the request's days as a whole, not one field: they show in the summary.
-            const general = (text) => errors.push({ field: null, text });
-            this.unheldErrors(unheld, record.startDate, last).forEach(general);
+            this.unheldErrors([...new Set(unheld)].sort(), first, end).forEach(general);
             for (const p of partly) {
                 general(
-                    `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${word('absence', words)} records first, or change the times here.`
+                    `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${absence} records first, or change the times here.`
                 );
             }
             // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
-            if (!errors.length && !days.length && !already) general('The center is closed on every one of these days.');
+            if (!cancel && !errors.length && !days.length && !already) general('The center is closed on every one of these days.');
         }
-        this.refuse('requestErrors', errors, 'request');
-        if (errors.length) return;
         const reason = this.reasonFor(record.kind);
-        const changes = days.map((date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason } }));
-        changes.push({ type: 'saveRecord', kind: 'request', record });
+        const changes = [
+            ...removed.map((a) => ({ type: 'removeRecord', kind: 'absence', id: a.id })),
+            ...days.map((date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason, requestId: this.chosenId } })),
+            ...(earlier ? [{ type: 'saveRecord', kind: 'request', record: { id: earlier.id, status: 'replaced' } }] : []),
+            { type: 'saveRecord', kind: 'request', record }
+        ];
         const name = this.teacherName(record.teacherId);
         const count = `${days.length} ${days.length === 1 ? 'day' : 'days'}`;
         const skipped = [
             closed ? `${closed} closed ${closed === 1 ? 'day' : 'days'} skipped` : '',
             already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''
         ].filter(Boolean);
-        const token = `accept-${++tokens}`;
         const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
-        // Said once whatever holds the records answers this token (see `saved`); in the preview that is at once.
-        this.pendingAccept = {
+        const removedDays = removed.map((a) => (a.start || a.end ? `${shortDate(a.date)} (${timesText(a.start, a.end)})` : shortDate(a.date))).join('; ');
+        const removedCount = `${removed.length} ${removed.length === 1 ? 'day' : 'days'}`;
+        let done = `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`;
+        if (earlier && cancel) done = `Cancelled ${name}'s earlier request. ${removed.length ? `Removed ${removedCount} (${removedDays})` : 'Nothing recorded for it needed removing'}.`;
+        else if (earlier) done = `${done.slice(0, -1)}${removed.length ? `; removed ${removedCount} from the earlier request` : ''}. The earlier request is marked replaced.`;
+        const lines = earlier
+            ? [
+                  ...(cancel ? [] : [days.length ? `Record ${count}: ${datesText(days[0], days.at(-1))}${skipped.length ? ` (${skipped.join(', ')})` : ''}.` : 'Nothing new to record.']),
+                  removed.length
+                      ? `Remove the ${absence} records from the earlier request that ${cancel ? 'it no longer needs' : 'the new dates no longer cover'}: ${removedDays}.`
+                      : 'Nothing recorded from the earlier request needs removing.',
+                  `Mark the earlier request (${datesText(earlier.startDate, earlier.endDate)}) as replaced.`
+              ].map((text, i) => ({ key: String(i), text }))
+            : [];
+        return {
             id: this.chosenId,
-            token,
-            draft: this.draft,
+            cancel,
+            errors,
+            changes,
+            earlier,
             record,
-            done: `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
+            lines,
+            heading: cancel ? `Cancelling ${name}'s earlier request will:` : `Accepting this changes ${name}'s earlier request. It will:`,
+            yesLabel: cancel ? 'Yes, cancel it' : 'Accept and update',
+            done,
+            saying: days.length ? `Saving ${count} for ${name}…` : 'Saving…',
             date: days[0] ?? null
         };
-        this.say(days.length ? `Saving ${count} for ${name}…` : 'Saving…');
-        this.send({ type: 'saveRecords', changes, token });
+    }
+
+    /** Send what an Accept will do as one change with its own token; said once it is answered (see `saved`). */
+    sendPlan(plan) {
+        const token = `accept-${++tokens}`;
+        // In the preview the answer comes at once.
+        this.pendingAccept = { id: plan.id, token, draft: this.draft, record: plan.record, done: plan.done, date: plan.date };
+        this.say(plan.saying);
+        this.send({ type: 'saveRecords', changes: plan.changes, token });
     }
 
     /**
@@ -685,13 +880,14 @@ export default class KvellLeave extends LightningElement {
     /**
      * Set aside (or Move back to new) changes only the status. With changes here not saved it says
      * so first and stays; pressed again, it goes ahead without them. Not while this request's Accept saves.
+     * A duplicate is set aside the same way (Set aside as a duplicate): nothing is deleted (ACCESS-9).
      */
-    setAside() {
+    setAside(event, duplicate = false) {
         if (this.pendingAccept?.id === this.chosenId) return;
         const status = this.chosenRequest.status === 'setAside' ? 'new' : 'setAside';
         if (this.dirty && this.leaveAsked !== 'set-aside') {
             this.leaveAsked = 'set-aside';
-            this.say(`Some changes to this request aren't saved. Save changes first, or press ${status === 'new' ? 'Move back to new' : 'Set aside'} again to go ahead without them.`);
+            this.say(`Some changes to this request aren't saved. Save changes first, or press ${status === 'new' ? 'Move back to new' : duplicate ? 'Set aside as a duplicate' : 'Set aside'} again to go ahead without them.`);
             return;
         }
         this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, status } });
@@ -699,7 +895,8 @@ export default class KvellLeave extends LightningElement {
         this.leaveAsked = null;
         this.draft = this.draftOf(this.chosenRequest);
         this.requestErrors = [];
-        this.say(status === 'new' ? 'Moved back to new.' : 'Set aside. Find it under Set aside.');
+        this.plan = null;
+        this.say(status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}. Find it under Set aside.`);
     }
 
     // ---------- adding a request ----------

@@ -210,3 +210,21 @@
 .end > * + * {
     margin-left: var(--kv-space-2);
 }
+
+/* A note about an earlier request, and what a change will do before it is done (LEAVE-26, LEAVE-27):
+   a plain box with a full outline, its choices below. */
+.related {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-sm);
+}
+
+.plan-lines {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding-left: var(--kv-space-4);
+}

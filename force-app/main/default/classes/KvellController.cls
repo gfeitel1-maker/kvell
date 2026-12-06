@@ -48,7 +48,7 @@ public with sharing class KvellController {
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         result.put('absences', [
-            SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c FROM Kvell_Absence__c
+            SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c FROM Kvell_Absence__c
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         result.put('covers', [
@@ -61,15 +61,32 @@ public with sharing class KvellController {
         ];
         result.put('specialDays', specialDays);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
-        // aside can always be found and moved back; accepted ones only in the range (D65). Newest
-        // first, so if there are ever more than 2000 the oldest are the ones left out.
-        result.put('requests', [
+        // aside can always be found and moved back; others in the range (D65); and accepted ones
+        // still to come or still running, so a later request can be compared with them (LEAVE-25).
+        // Newest first, so if there are ever more than 2000 the oldest are the ones left out.
+        List<Kvell_Request__c> requests = [
             SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
-                Start_Time__c, End_Time__c, Checked__c
+                Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate
             FROM Kvell_Request__c
             WHERE Status__c IN ('New', 'Set aside') OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
+                OR (Status__c = 'Accepted' AND (Start_Date__c > :toDate OR End_Date__c >= :fromDate))
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 2000
-        ]);
+        ];
+        // The earlier requests these change, whatever their status or dates, so each change can say
+        // what it replaces (LEAVE-27); a replaced request loads only like this or in the range.
+        Set<Id> loaded = new Map<Id, Kvell_Request__c>(requests).keySet();
+        Set<Id> linked = new Set<Id>();
+        for (Kvell_Request__c r : requests) {
+            if (r.Replaces__c != null && !loaded.contains(r.Replaces__c)) linked.add(r.Replaces__c);
+        }
+        if (!linked.isEmpty()) {
+            requests.addAll([
+                SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
+                    Start_Time__c, End_Time__c, Checked__c, Replaces__c, Separate__c, CreatedDate
+                FROM Kvell_Request__c WHERE Id IN :linked WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC
+            ]);
+        }
+        result.put('requests', requests);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
             WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id

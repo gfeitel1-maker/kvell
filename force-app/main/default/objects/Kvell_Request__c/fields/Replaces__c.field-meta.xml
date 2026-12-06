@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Replaces__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>The earlier request this one changes or cancels, linked when the admin chooses Treat as a change. Accepting this one marks that one Replaced and updates its absences after asking (LEAVE-27).</description>
+    <inlineHelpText>The earlier request from the same teacher that this one changes.</inlineHelpText>
+    <label>Replaces</label>
+    <referenceTo>Kvell_Request__c</referenceTo>
+    <relationshipLabel>Changed by</relationshipLabel>
+    <relationshipName>Changes</relationshipName>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

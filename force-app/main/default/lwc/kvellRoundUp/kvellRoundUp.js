@@ -7,7 +7,7 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const NOT_BUILT = 'Not built yet';
 const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
-const DONE = ['setAside', 'accepted'];
+const DONE = ['setAside', 'accepted', 'replaced'];
 
 export function emptyView() {
     return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
