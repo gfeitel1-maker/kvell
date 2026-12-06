@@ -28,11 +28,11 @@
                     </section>
                 </template>
             </template>
-            <p lwc:else class="empty kv-label" role="status">{view.emptyText}</p>
+            <p lwc:else class="kv-empty empty" role="status">{view.emptyText}</p>
         </section>
 
         <div class="side">
-            <p class="kv-label status" role="status">{view.status}</p>
+            <p class="kv-label kv-status status" role="status">{view.status}</p>
             <template lwc:if={view.editor}>
                 <section class="kv-card kv-surface panel" data-panel="details" aria-label={view.editor.title}>
                     <div class="panel-head">
@@ -86,7 +86,8 @@
                         </div>
                     </div>
                     <div class="actions">
-                        <button class="kv-button kv-focus" data-action="save" onclick={saveTeacher}>{view.editor.saveLabel}</button>
+                        <button class="kv-button kv-focus" data-action="save" onclick={saveTeacher}>Save</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
                     </div>
                 </section>
 
@@ -114,8 +115,15 @@
                                         <span class="block-actions">
                                             <button class="kv-button kv-button_secondary kv-focus small" data-action="change" data-id={row.id}
                                                 aria-label={row.changeLabel} onclick={changeBlock}>Change</button>
-                                            <button class="kv-button kv-button_secondary kv-focus small" data-action="remove" data-id={row.id}
-                                                aria-label={row.removeLabel} onclick={removeBlock}>Remove</button>
+                                            <template lwc:if={row.asking}>
+                                                <span class="kv-label">Remove it?</span>
+                                                <button class="kv-button kv-focus small" data-action="remove-yes" data-id={row.id}
+                                                    aria-label={row.removeLabel} onclick={removeBlock}>Remove</button>
+                                                <button class="kv-button kv-button_secondary kv-focus small" data-action="remove-keep" data-id={row.id}
+                                                    onclick={keepBlock}>Keep</button>
+                                            </template>
+                                            <button lwc:else class="kv-button kv-button_secondary kv-focus small" data-action="remove" data-id={row.id}
+                                                aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
                                         </span>
                                     </li>
                                 </template>
@@ -167,7 +175,7 @@
                                 </div>
                                 <span id={view.schedule.form.timesErrorId} class="kv-error">{view.schedule.form.timesError}</span>
                                 <div class="actions">
-                                    <button class="kv-button kv-focus" data-action="save-block" onclick={saveBlock}>{view.schedule.form.saveLabel}</button>
+                                    <button class="kv-button kv-focus" data-action="save-block" onclick={saveBlock}>Save</button>
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
                                 </div>
                             </div>
@@ -177,7 +185,7 @@
                     </template>
                 </section>
             </template>
-            <p lwc:else class="kv-card kv-surface placeholder">Choose {view.oneTeacher} from the list to see their details and {view.usualSchedule}, or add one.</p>
+            <p lwc:else class="kv-card kv-surface kv-empty placeholder">Choose a name from the list to see their details and {view.usualSchedule}, or add one.</p>
         </div>
     </div>
 </template>

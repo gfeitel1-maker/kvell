@@ -222,6 +222,35 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Already removed');
     });
 
+    describe('TEACH-9 TEACH-11 a usual schedule changed in one action is one save, in order, with one reload', () => {
+        const created = { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't1', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: '2026-12-07' } };
+        const ended = { type: 'saveRecord', kind: 'usualBlock', record: { id: 'u1', effectiveUntil: '2026-12-06' } };
+        const removed = { type: 'removeRecord', kind: 'usualBlock', id: 'u2' };
+
+        test('the new block, then the old one ended, then a block removed, then one reload', async () => {
+            const el = render();
+            await flush();
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [created, ended, removed] } } }));
+            await flush();
+            expect(createRecord.mock.calls[0][0].apiName).toBe('Kvell_Usual_Block__c');
+            expect(updateRecord.mock.calls[0][0].fields).toMatchObject({ Id: 'u1' });
+            expect(deleteRecord).toHaveBeenCalledWith('u2');
+            expect(createRecord.mock.invocationCallOrder[0]).toBeLessThan(updateRecord.mock.invocationCallOrder[0]);
+            expect(updateRecord.mock.invocationCallOrder[0]).toBeLessThan(deleteRecord.mock.invocationCallOrder[0]);
+            expect(loadCenter).toHaveBeenCalledTimes(2);
+        });
+
+        test('the new block refused: the old one is not ended or removed, so the old schedule stands', async () => {
+            const el = render();
+            await flush();
+            createRecord.mockRejectedValueOnce({ body: { message: 'Insufficient access to create blocks.' } });
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [created, ended, removed] } } }));
+            await flush();
+            expect([updateRecord.mock.calls.length, deleteRecord.mock.calls.length, loadCenter.mock.calls.length]).toEqual([0, 0, 2]);
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to create blocks.');
+        });
+    });
+
     describe('LEAVE-11 an Accept is saved in order, the request only after every absence, then reloaded once', () => {
         const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't1', date, start: null, end: null, reason: 'Sick' } });
         const request = { type: 'saveRecord', kind: 'request', record: { id: 'q1', status: 'accepted', checked: true } };

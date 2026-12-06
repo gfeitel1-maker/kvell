@@ -41,14 +41,14 @@
 }
 
 .week-label {
-    font-size: var(--kv-text-sm);
+    font-size: var(--kv-text-md);
     font-weight: 600;
     color: var(--kv-ink);
 }
 
 .week-nav {
     display: inline-flex;
-    gap: var(--kv-space-2);
+    gap: var(--kv-space-1);
 }
 
 .actions {
@@ -70,11 +70,6 @@
     flex: 1 1 260px;
     margin: 0;
     font-size: var(--kv-text-sm);
-}
-
-/* Always in the page (a live region hidden while empty may not be announced); empty, it takes no height. */
-.status {
-    margin: 0;
 }
 
 /* A day's problems for this teacher, under its heading, so a blank day says why. */
@@ -150,20 +145,8 @@
     background-color: var(--kv-grey);
 }
 
-.day-head_today .day-name {
-    color: var(--kv-blue);
-}
-
 .day-name {
     font-weight: 600;
-}
-
-.today-tag {
-    padding: 0 var(--kv-space-2);
-    border: 1px solid var(--kv-blue);
-    border-radius: var(--kv-radius-small);
-    font-size: var(--kv-text-xs);
-    color: var(--kv-blue);
 }
 
 .body {

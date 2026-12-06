@@ -220,6 +220,29 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-teachers').shadowRoot.querySelector('[aria-pressed="true"]')).toBeNull();
     });
 
+    test('TEACH-17 TEACH-23 "Record an absence" on a teacher\'s week opens Leave\'s Record absence with that teacher chosen', async () => {
+        const el = render();
+        go(el, 'teacher', { teacherId: 't-ben' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(leave.teacherId).toBe('t-ben');
+        const who = leave.shadowRoot.querySelector('[data-panel="record"] [data-field="teacherId"]');
+        expect([...who.options].find((o) => o.selected).value).toBe('t-ben');
+    });
+
+    test('TEACH-16 a teacher\'s week asking for days not held is passed on to whatever holds the records', async () => {
+        const el = render({ ...smallCenter(), range: { from: '2026-11-30', to: '2026-12-13' } });
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        go(el, 'teacher', { teacherId: 't-ana' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-nav="next"]').click();
+        await flush();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14' }]);
+    });
+
     test('SHOW-21 a change from any screen is passed on to whatever holds the records', async () => {
         const el = render();
         const saved = jest.fn();

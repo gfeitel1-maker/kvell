@@ -87,8 +87,9 @@ function covers(held, wanted) {
  *   appear, D25); a form records one without a preview (D37); one can be removed.
  * Kvell never suggests who should cover (D23).
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`, and `saved` { token, ok, error }, the
- * answer to a change sent with a token.
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
+ * answer to a change sent with a token, and `teacherId` (optional: a teacher's week's "Record an
+ * absence" sends the admin here with that teacher, who is then chosen in Record absence, TEACH-23).
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
  * order, answered through `saved`) or { type: 'removeRecord', kind: 'absence', id }; `openday`
@@ -122,6 +123,31 @@ export default class KvellLeave extends LightningElement {
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
     _saved;
+    _teacherId = null;
+    wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
+    focusDate = false;
+
+    @api
+    get teacherId() {
+        return this._teacherId;
+    }
+    set teacherId(value) {
+        this._teacherId = value || null;
+        this.wantedTeacherId = this._teacherId;
+        this.takeWantedTeacher();
+    }
+
+    /** Open Record absence with the teacher sent here chosen (only an active one), on its Date field. */
+    takeWantedTeacher() {
+        const id = this.wantedTeacherId;
+        if (!id || !this._data) return;
+        this.wantedTeacherId = null;
+        this.section = 'absences';
+        this.note = null;
+        if (!this.activeTeachers.some((t) => t.id === id)) return;
+        this.form = { ...this.form, teacherId: id, search: '' };
+        this.focusDate = true;
+    }
 
     @api
     get data() {
@@ -141,6 +167,7 @@ export default class KvellLeave extends LightningElement {
         this.knownIds = requests.map((r) => r.id);
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
+        this.takeWantedTeacher();
     }
 
     /**
@@ -827,6 +854,10 @@ export default class KvellLeave extends LightningElement {
             this.focusRow = null;
             const row = [...this.template.querySelectorAll('tr[data-id]')].find((tr) => tr.dataset.id === id);
             row?.querySelector(`[data-action="${action}"]`)?.focus();
+        }
+        if (this.focusDate) {
+            this.focusDate = false;
+            this.template.querySelector('[data-panel="record"] [data-field="date"]')?.focus();
         }
     }
 

@@ -112,6 +112,40 @@
     color: var(--kv-muted);
 }
 
+/*
+ * A screen's status line: always in the page, so screen readers announce what it says, but while
+ * empty it takes no space, so the card beside a list lines up with the list's top.
+ */
+.kv-status {
+    margin: 0;
+}
+.kv-status:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+}
+
+/* What an editor or a list says when there is nothing in it yet, the same on every screen. */
+.kv-empty {
+    margin: 0;
+    padding: var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+/* "Today", named in words, the same pill everywhere a week shows it. */
+.kv-today {
+    display: inline-block;
+    padding: 0 var(--kv-space-2);
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+}
+
 /* Anything that can be chosen in a grid, a track or a calendar: the same hover and press. */
 .kv-target {
     cursor: pointer;
