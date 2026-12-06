@@ -78,18 +78,16 @@
     align-items: start;
 }
 
-@media (max-width: 1180px) {
+/*
+ * Where details open (the side-panel rule, U2): the panel is the shared kv-panel, sticky beside the
+ * list at 1180px and wider; below that it is a drawer over the right side (kv-panel-open while
+ * something is open) and the list keeps the full width. This file sets no position or display on
+ * the panel itself, only on what is inside it (.panel), so the shared rule decides both.
+ */
+@media (max-width: 1179.98px) {
     .split {
         grid-template-columns: minmax(0, 1fr);
     }
-}
-
-.side {
-    position: sticky;
-    top: var(--kv-space-4);
-    display: grid;
-    gap: var(--kv-space-4);
-    min-width: 0;
 }
 
 /* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
@@ -100,18 +98,26 @@
     overflow-wrap: anywhere;
 }
 
+/* The list's head (U8): its name and count on the left, "Add …" or "Record …" outlined on the right. */
 .list-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: end;
+    align-items: center;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line);
 }
 
-/* "Add …" at the right of the list's head (U7). */
-.list-head_end {
-    justify-content: flex-end;
+/* The filters sit in the card's body, under its head (U8). */
+.filters {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) 0 var(--kv-space-2);
+}
+
+.filters > .filter {
+    padding: 0 var(--kv-space-4);
 }
 
 /* A filter row: its label in view, then its choices (U5). */
@@ -120,7 +126,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-2) var(--kv-space-3);
-    padding: 0 var(--kv-space-4) var(--kv-space-2);
+    padding: 0 var(--kv-space-4);
 }
 
 .filter-label {
@@ -146,7 +152,7 @@
 }
 
 .filter {
-    min-width: 200px;
+    max-width: 320px;
 }
 
 .range-row {
@@ -170,16 +176,66 @@
     min-width: 0;
 }
 
+/*
+ * One panel head on every panel (U7): the thing's name at panel-title size, a quiet kind line under
+ * it, and Close at the top right, shown at every width here (the shared Close is hidden beside a
+ * list unless a screen wants it; this one does).
+ */
 .panel-head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--kv-space-2);
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--kv-space-3);
     overflow-wrap: anywhere;
 }
 
-.panel-head .kv-title {
-    flex: 1 1 100%;
+.panel-name {
+    display: grid;
+    gap: var(--kv-space-1);
+    min-width: 0;
+}
+
+.panel-title {
+    font-size: var(--kv-text-lg);
+    line-height: 1.25;
+}
+
+.panel-head .kv-panel-close {
+    display: inline-flex;
+    flex: none;
+}
+
+/* A file chosen: the button and the file's name beside it (U16). */
+.file-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+}
+
+/* A date echoed as Kvell writes it ("Mon, Dec 7") under its box, taking no room when there is none (U16). */
+.echo:empty {
+    display: none;
+}
+
+/* "These are right" is a regular button at its content's width, never stretched (U22). */
+.confirm {
+    justify-self: start;
+}
+
+/* Remove in a row: quieter than Change, set apart from it (U22); it still asks first (LEAVE-17). */
+.quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--kv-muted);
+    font-weight: 400;
+    text-decoration: underline;
+}
+
+.quiet:hover {
+    color: var(--kv-ink);
+    box-shadow: none;
+    transform: none;
 }
 
 .panel p,
@@ -322,6 +378,10 @@
 
 .end > * + * {
     margin-left: var(--kv-space-2);
+}
+
+.end > .quiet {
+    margin-left: var(--kv-space-4);
 }
 
 /* A note about an earlier request, and what a change will do before it is done (LEAVE-26, LEAVE-27):
