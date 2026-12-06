@@ -39,17 +39,15 @@ describe('home', () => {
         ]);
         expect(rowsOf(el, 'coverage')[0].querySelector('.kv-tag')).toBeNull();
         expect(rowsOf(el, 'coverage')[0].querySelector('.mark').className).toBe('mark kv-mark-under');
-        // The count beside the title: "Coverage today · 2", read as "Coverage today, 2 to look at".
+        // The count beside the title, in rooms (D83): "Coverage today · 2 rooms", read as "Coverage today, 2 rooms to look at"
+        // (the heading's name, so no stray space comes before the comma).
         const title = group(el, 'coverage').querySelector('h2');
-        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['Coverage today· 2, 2 to look at', '· 2', ', 2 to look at']);
-        // The spoken count is hidden on screen by the one shared rule, which the home's styles import.
+        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['Coverage today· 2 rooms', '· 2 rooms', 'Coverage today, 2 rooms to look at']);
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
-        expect(css('kvellStyles/kvellStyles.css')).toMatch(/\n\.sr \{[^}]*clip: rect\(0 0 0 0\);/);
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
-        expect(css('kvellHome/kvellHome.css')).not.toMatch(/\.sr\b/);
     });
 
-    test('SHOW-17 leave requests still to process are listed by who, days and kind, never the message; each opens on the leave screen', async () => {
+    test('SHOW-17 time-off requests still to process are listed by who, days and kind, never the message; each opens on the Time off screen (D84)', async () => {
         const data = smallCenter({
             requests: [
                 { id: 'q1', teacherId: 't-ben', status: 'new', kind: 'sick', startDate: TUESDAY, text: 'PRIVATE-MESSAGE' },
@@ -69,12 +67,12 @@ describe('home', () => {
             ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11', 'Other'],
             ['No teacher matched', 'soon', 'Other']
         ]);
-        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('.sr').textContent]).toEqual(['· 5', ', 5 to look at']);
+        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('h2').getAttribute('aria-label')]).toEqual(['· 5', 'Time off requests, 5 to look at']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');
         rowsOf(el, 'requests')[2].click();
         await flush();
         const open = panel(el, 'chosen').querySelector('[data-action="request"]');
-        expect([open.textContent, open.className]).toEqual(['Open in Leave requests', 'kv-button kv-focus wide']);
+        expect([open.textContent, open.className]).toEqual(['Open in Time off', 'kv-button kv-focus wide']);
         const went = jest.fn();
         el.addEventListener('navigate', went);
         open.click();
@@ -86,16 +84,27 @@ describe('home', () => {
         // An empty group is one line: its title and what that means, with no count (U24).
         const head = group(el, 'requests').querySelector('.group-head');
         expect([rowsOf(el, 'requests'), head.querySelector('h2').textContent, head.querySelector('.empty').textContent, group(el, 'requests').querySelector('[aria-hidden]')])
-            .toEqual([[], 'Leave requests', 'No new requests.', null]);
+            .toEqual([[], 'Time off requests', 'No new requests.', null]);
     });
 
-    test('SHOW-17 a room under at one time and with no lead at another shows both', () => {
+    test('SHOW-17 D83 a room short twice in the day lists both stretches under it and counts once', () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ben', '15:00', '16:00')] }));
+        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
+            ['Toddlers', '1 of 2 (1 under), 9:00 AM to 10:00 AM'],
+            ['Toddlers', '1 of 2 (1 under), 3:00 PM to 4:00 PM']
+        ]);
+        const title = group(el, 'coverage').querySelector('h2');
+        expect([title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['· 1 room', 'Coverage today, 1 room to look at']);
+    });
+
+    test('SHOW-17 D83 a room under at one time and with no lead at another shows both, counted as one room', () => {
         const data = leadCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '13:00', '13:30')] });
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
             ['Toddlers', '1 of 2 (1 under), 9:00 AM to 10:00 AM'],
             ['No lead at times', '1 room: Toddlers']
         ]);
+        expect(group(el, 'coverage').querySelector('[aria-hidden]').textContent).toBe('· 1 room');
     });
 
     test('SHOW-17 the chosen item is shaded with a full outline, and its actions show on the right (D72, D73)', async () => {

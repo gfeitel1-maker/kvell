@@ -1,9 +1,9 @@
 <template>
     <section lwc:if={hasData} class="screen kv-enter" aria-label={screenLabel}>
         <!-- Two tabs switch the whole view (U5); they look and read as tabs, not as the filters under them. -->
-        <div class="tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-            <button id="tab-requests" role="tab" class={requestsTab.className} aria-selected={requestsTab.selected} aria-controls="panel-requests" tabindex={requestsTab.tabIndex} data-section="requests" onclick={showSection}>
-                Requests<span lwc:if={requestsTab.count} class="count" aria-hidden="true">{requestsTab.count}</span><span class="sr">{requestsTab.countWords}</span>
+        <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
+            <button id="tab-requests" role="tab" class={requestsTab.className} aria-selected={requestsTab.selected} aria-controls="panel-requests" tabindex={requestsTab.tabIndex} data-section="requests" aria-label={requestsTab.name} onclick={showSection}>
+                Requests<span lwc:if={requestsTab.count} class="count" aria-hidden="true">{requestsTab.count}</span>
             </button>
             <button id="tab-absences" role="tab" class={absencesTab.className} aria-selected={absencesTab.selected} aria-controls="panel-absences" tabindex={absencesTab.tabIndex} data-section="absences" onclick={showSection}>
                 {absencesTab.label}
@@ -198,7 +198,6 @@
                             </div>
                             <span id="request-times-error" class="kv-error">{detail.timesError}</span>
                         </template>
-                        <button lwc:if={detail.guessed} class="kv-button kv-button_secondary kv-focus confirm" data-action="confirm" onclick={confirmGuess}>These are right</button>
                     </fieldset>
 
                     <ul lwc:if={detail.hasErrors} class="errors" role="alert">
@@ -226,6 +225,7 @@
                         <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
                     </div>
                     <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord} (the center's own {reasonWord} when one matches).</p>
+                    <p lwc:if={detail.guessed} class="kv-label" data-note="accept-checks">Accepting also marks what was read from the message as checked.</p>
                 </div>
             </div>
 

@@ -22,8 +22,9 @@ describe('list of screens', () => {
             ['Rooms', 'nav-item kv-focus', null]
         ]);
         expect([buttons[0].querySelector('.badge').textContent, buttons[1].querySelector('.kv-label').textContent, buttons[2].children.length]).toEqual(['3', 'day by room', 1]);
-        // The count is for the eye; a screen reader hears what it means ("Today, 3 to look at").
-        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].querySelector('.sr').textContent]).toEqual(['true', ', 3 to look at']);
+        // The count is for the eye; a screen reader hears what it means as the button's name ("Today, 3 to
+        // look at"), with no stray space before the comma that hidden words in the flex row would bring.
+        expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].getAttribute('aria-label'), buttons[1].getAttribute('aria-label')]).toEqual(['true', 'Today, 3 to look at', null]);
         expect(el.shadowRoot.querySelector('nav').className).toBe('nav kv-card kv-surface');
         expect(el.shadowRoot.querySelectorAll('[role="separator"]')).toHaveLength(1);
         const handler = jest.fn();

@@ -4,9 +4,9 @@
             <p lwc:if={view.todayNote} class="kv-card kv-surface note" role="status">{view.todayNote}</p>
             <template for:each={view.groups} for:item="group">
                 <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
-                    <!-- The count beside the title ("Coverage today · 6"); an empty group is one line with what it means. -->
+                    <!-- The count beside the title ("Coverage today · 2 rooms"), said in words in the heading's name; an empty group is one line with what it means. -->
                     <div lwc:if={group.hasRows} class="group-head">
-                        <h2 class="kv-title">{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></h2>
+                        <h2 class="kv-title" aria-label={group.name}>{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span></h2>
                     </div>
                     <div lwc:else class="group-head group-head_empty">
                         <h2 class="kv-title">{group.title}</h2>

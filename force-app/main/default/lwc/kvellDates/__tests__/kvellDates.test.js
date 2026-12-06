@@ -60,6 +60,13 @@ describe('LEAVE-2 which days', () => {
         expect(dates('Out Tuesday', '2026-12-09')).toEqual(['2026-12-15', null]);
     });
 
+    test('LEAVE-2 D82 "next Tuesday" sent on a Sunday is the coming Tuesday: weeks run Monday to Sunday', () => {
+        // Sunday, December 6, 2026: next week starts the next day, so its Tuesday is two days later.
+        expect(dates('Out next Tuesday', '2026-12-06')).toEqual(['2026-12-08', null]);
+        expect(dates('Out Tuesday', '2026-12-06')).toEqual(['2026-12-08', null]);
+        expect(dates('Out Tuesday next week', '2026-12-06')).toEqual(['2026-12-08', null]);
+    });
+
     test('month and day in the ways people write them', () => {
         expect(dates('Off Dec 9')).toEqual(['2026-12-09', null]);
         expect(dates('Off December 9th')).toEqual(['2026-12-09', null]);

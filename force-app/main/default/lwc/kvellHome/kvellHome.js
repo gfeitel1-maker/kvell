@@ -4,14 +4,14 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
- * grouped (coverage, leave requests, setup), with quiet updates; and the chosen item's actions with
+ * grouped (coverage, time-off requests, setup), with quiet updates; and the chosen item's actions with
  * today's plan. The chosen item is shaded with a full outline (D73). No time grid here (D71). The
  * round-up itself is worked out in kvellRoundUp.
  *
  * Inputs: `data` (the rules input with its `range`), `today`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
- * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a leave request opens on the
- * leave screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
+ * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a time-off request opens on the
+ * Time off screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
  * for the one to fix, or Teachers); "Email changes to …" opens To send.
  */
 export default class KvellHome extends LightningElement {

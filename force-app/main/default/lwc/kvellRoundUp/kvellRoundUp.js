@@ -19,7 +19,7 @@ function dateLabel(date) {
 
 /**
  * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass
- * through from the records, DATA-2). The home, the list of screens and the leave screen's New
+ * through from the records, DATA-2). The home, the list of screens and the Time off screen's New
  * filter all count with this, so their numbers agree.
  */
 export function isNew(request) {
@@ -35,7 +35,7 @@ function shortDate(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** A request's days, as the leave screen gives them. */
+/** A request's days, as the Time off screen gives them. */
 function requestDates(r) {
     if (!r.startDate) return r.endDate ? `First day not given, until ${shortDate(r.endDate)}` : 'No dates yet';
     return r.endDate && r.endDate !== r.startDate ? `${shortDate(r.startDate)} to ${shortDate(r.endDate)}` : shortDate(r.startDate);
@@ -47,7 +47,7 @@ function toClock(minutes) {
 
 /**
  * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
- * list: what needs attention (coverage, leave requests, setup), updates, today's plan, and the
+ * list: what needs attention (coverage, time-off requests, setup), updates, today's plan, and the
  * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
  * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
  * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
@@ -73,8 +73,10 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         .map((r) => ({ planned: r, room: roomsById.get(r.roomId) }))
         .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(roomName(a.planned.roomId), roomName(b.planned.roomId)));
 
-    // Coverage today: one item per stretch a room is under; no lead alone is one item for all rooms.
+    // Coverage today: one item per stretch a room is under, listed room by room; no lead alone is one
+    // item for all rooms. Counted by room (D83): a room short twice in a day counts once.
     const coverage = [];
+    const coverageRooms = new Set();
     const noLeadRooms = [];
     const setup = [];
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
@@ -90,6 +92,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
         for (const p of stretches.filter((s) => s.short > 0)) {
+            coverageRooms.add(planned.roomId);
             coverage.push({
                 id: `under-${planned.roomId}-${p.start}`,
                 mark: 'kv-mark-under',
@@ -103,7 +106,10 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 ]
             });
         }
-        if (stretches.some((s) => s.noLead && !s.short)) noLeadRooms.push(name);
+        if (stretches.some((s) => s.noLead && !s.short)) {
+            noLeadRooms.push(name);
+            coverageRooms.add(planned.roomId);
+        }
         if (stretches.some((s) => s.unknown)) {
             setup.push({
                 id: `unknown-${planned.roomId}`,
@@ -120,6 +126,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const absentCovers = new Set(open ? plan.problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => p.coverId) : []);
     for (const coverId of absentCovers) {
         const cover = coversById.get(coverId);
+        coverageRooms.add(cover.roomId);
         coverage.push({
             id: `absent-cover-${coverId}`,
             mark: 'kv-mark-cover',
@@ -172,8 +179,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         }
     }
 
-    // Leave requests still to process (D65): who, their days and the kind, never the message or a
-    // reason (D25). Each opens on the leave screen, where requests are processed.
+    // Time-off requests still to process (D65): who, their days and the kind, never the message or a
+    // reason (D25). Each opens on the Time off screen (D84), where requests are processed.
     const requests = (data.requests ?? [])
         .filter(isNew)
         .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
@@ -183,7 +190,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             title: r.teacherId ? teacherName(r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${w('teacher')} matched)` : `No ${w('teacher')} matched`,
             detail: requestDates(r),
             tag: KINDS[r.kind] ?? 'Other',
-            actions: [{ key: 'request', label: 'Open in Leave requests', primary: true, screen: 'leave', requestId: r.id }]
+            actions: [{ key: 'request', label: 'Open in Time off', primary: true, screen: 'leave', requestId: r.id }]
         }));
 
     // Updates: who's out and who's covering today, as one line each.
@@ -223,11 +230,15 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // requests and setup needs aren't about today, so they stay, and every item counted is listed.
     const groups = [
         open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: `✓ Every ${w('room')} is fully staffed today.` },
-        { key: 'requests', title: 'Leave requests', rows: requests, empty: 'No new requests.' },
+        { key: 'requests', title: 'Time off requests', rows: requests, empty: 'No new requests.' },
         { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
     ]
         .filter(Boolean)
-        .map((g) => ({ ...g, count: `· ${g.rows.length}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, countWords: `, ${g.rows.length} to look at` }));
+        .map((g) => {
+            // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches.
+            const count = g.key === 'coverage' ? `${coverageRooms.size} ${w(coverageRooms.size === 1 ? 'room' : 'rooms')}` : String(g.rows.length);
+            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: `${g.title}, ${count} to look at` };
+        });
 
     const chosenView = chosenItem && {
         ...chosenItem,
@@ -249,7 +260,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     ];
 
     return {
-        needs: items.length,
+        // The day's problems count rooms (D83); each request and setup need counts once.
+        needs: coverageRooms.size + requests.length + setup.length,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,
@@ -333,7 +345,6 @@ function markOf(counts, heavy) {
  */
 function dayTile(date, plan, special, today, words) {
     const w = (k) => word(k, words);
-    const n = (count, one, many) => `${count} ${w(count === 1 ? one : many)}`;
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), special: special ? specialName(special) : '' };
     let className = 'day kv-target kv-focus';
     base.today = date === today;
@@ -341,32 +352,42 @@ function dayTile(date, plan, special, today, words) {
     let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
     let facts;
     if (!plan) {
-        className += ' day_dashed';
         label += ': not loaded yet';
         facts = lines(['Not loaded yet']);
     } else if (plan.closed) {
-        className += ' kv-mark-closed day_dashed';
+        className += ' kv-mark-closed';
         label += `: ${w('closedDay')}`;
         facts = lines([Word('closedDay', words)]);
     } else {
         const counts = daySummary(plan);
         className += markOf(counts, 'day_heavy');
-        let rooms = 'All covered';
-        if (counts.roomsUnder) rooms = `${n(counts.roomsUnder, 'room', 'rooms')} ${w('under')}`;
-        else if (counts.roomsUnknown) rooms = `Needs ? in ${n(counts.roomsUnknown, 'room', 'rooms')}`;
-        facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', rooms, counts.roomsNoLead ? `${counts.roomsNoLead} with no ${w('lead')}` : '']);
+        facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words)]);
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) label += `. ${base.special}`;
     return { ...base, className, facts, label };
 }
 
-/** A day's counts in words; no lead is said only when a room has none (the lead check is off by default, D74). */
+/**
+ * What a day's rooms need, in words, counted by room (D83): how many are under (or how many rooms'
+ * need is unknown), any with no lead (said only when a room has none; the lead check is off by
+ * default, D74), and "All covered" only when none of these is so.
+ */
+function roomFacts(counts, words) {
+    const w = (k) => word(k, words);
+    const n = (count) => `${count} ${w(count === 1 ? 'room' : 'rooms')}`;
+    const facts = [];
+    if (counts.roomsUnder) facts.push(`${n(counts.roomsUnder)} ${w('under')}`);
+    else if (counts.roomsUnknown) facts.push(`Needs ? in ${n(counts.roomsUnknown)}`);
+    if (counts.roomsNoLead) facts.push(`${counts.roomsNoLead} with no ${w('lead')}`);
+    return facts.length ? facts : ['All covered'];
+}
+
+/** A day's counts in words, as the week's tile says them: its rooms, then who is out when anyone is. */
 function countsLabel(counts, words) {
     const w = (k) => word(k, words);
-    const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-    const noLead = counts.roomsNoLead > 0 ? `, ${counts.roomsNoLead} with no ${w('lead')}` : '';
-    return `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')}${noLead}, ${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`;
+    const absent = counts.teachersAbsent ? `, ${counts.teachersAbsent} ${w(counts.teachersAbsent === 1 ? 'teacher' : 'teachers')} ${w('absent')}` : '';
+    return `${roomFacts(counts, words).join(', ')}${absent}`;
 }
 
 /**
@@ -380,10 +401,9 @@ function monthCell(date, plan, special, today, words) {
     // The label starts with the words shown in the cell, Today included (WCAG 2.5.3).
     let label = `${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
     if (!plan) {
-        className += ' cell_dashed';
         label += ': not loaded yet';
     } else if (plan.closed) {
-        className += ' kv-mark-closed cell_dashed';
+        className += ' kv-mark-closed';
         label += `: ${word('closedDay', words)}`;
     } else {
         const counts = daySummary(plan);

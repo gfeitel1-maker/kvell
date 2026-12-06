@@ -7,6 +7,8 @@ import { NO_NAME, spoken, coverRemovedText, clockIn } from 'c/kvellGrid';
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup', 'room', 'teacher'];
+// The screens whose editors can hold changes not saved, and the component that knows (SHOW-35).
+const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-kvell-teachers' };
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
@@ -21,7 +23,7 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosen
  *         holder can load around `date` (`from` and `to`: the first and last days that must be
  *         held with it). The frame asks for the day chosen on the grid, and for today's records
  *         (its week, its month and the 31 days after it) on every other screen but a room's week,
- *         which asks for its own dates, as the leave screen does;
+ *         which asks for its own dates, as the Time off screen does;
  *         `save` { change } when the admin makes a change:
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end }, token } (Assign cover;
  *           the grid says it saved, or why not, once `saved` answers its token),
@@ -31,12 +33,12 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosen
  *           and the grid says it was removed, or why not, once `saved` answers it, ACT-18),
  *         { type: 'saveRecords', changes, token? } (several saveRecord or removeRecord changes
  *           saved in order, each only after the one before it has saved, with one reload; the
- *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
+ *           Time off screen's Accept, and a teacher's usual schedule changed in one action). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
  *         `shown` { screen } whenever a screen is chosen, so the holder can work out today again
  *           (after midnight, B42).
  * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
- * `openday`; the leave screen, a room's week and a teacher's week also `needdata` { date, to? },
+ * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
@@ -63,10 +65,13 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
     }
+
+    leaveNote = ''; // said when a screen is chosen in the list while Setup, Rooms or Teachers has changes not saved
+    leavingTo = null; // that screen: chosen again, the frame goes there without the changes (SHOW-35)
     _saved;
 
     /**
-     * The answer to the last change sent with a token: { token, ok, error } (the leave screen's
+     * The answer to the last change sent with a token: { token, ok, error } (the Time off screen's
      * Accept, a cover). Each cover waited for is answered on the grid, in the center's words: that it
      * saved, or why it didn't, added to what the grid already says, so two covers chosen quickly are
      * both answered. A cover for a day other than the one shown names its day; an answer arriving
@@ -212,7 +217,7 @@ export default class KvellApp extends LightningElement {
             { key: 'sep1', separator: true },
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
-            { key: 'leave', label: 'Leave requests', ...badge(counts.requestsWaiting, 'new') },
+            { key: 'leave', label: 'Time off', ...badge(counts.requestsWaiting, 'new') },
             // Drafts waiting for the admin to review and send (R18, MSG-10).
             { key: 'tosend', label: 'To send', ...badge(drafts, 'to review') },
             { key: 'sep2', separator: true },
@@ -233,7 +238,7 @@ export default class KvellApp extends LightningElement {
             case 'teachers':
                 return Word('teachers', words);
             case 'leave':
-                return 'Leave requests';
+                return 'Time off';
             case 'tosend':
                 return 'To send';
             case 'setup':
@@ -286,8 +291,18 @@ export default class KvellApp extends LightningElement {
     /**
      * A screen chosen in the list of screens: focus moves to the new screen's title, so it never
      * stays in the list looking like a second chosen screen, and the keyboard goes on into the screen.
+     * While Setup, Rooms or Teachers has changes not saved, the frame says so and stays; that screen
+     * chosen again goes there without them, as "Open their week" does (SHOW-35, TEACH-4).
      */
     chooseScreen(event) {
+        const { screen } = event.detail;
+        const editor = EDITORS[this.screen] && this.template.querySelector(EDITORS[this.screen]);
+        if (editor?.hasUnsavedChanges() && this.leavingTo !== screen) {
+            this.leavingTo = screen;
+            const label = this.navItems.find((i) => i.key === screen)?.label ?? screen;
+            this.leaveNote = `Some changes here aren't saved. Save them first, or choose ${label} again to leave without them.`;
+            return;
+        }
         this.show(event.detail);
     }
 
@@ -304,6 +319,8 @@ export default class KvellApp extends LightningElement {
     show({ screen, roomId, ageGroupId, teacherId, requestId }) {
         if (!SCREENS.includes(screen)) return;
         this.coverStatus = '';
+        this.leaveNote = '';
+        this.leavingTo = null;
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = true;
         if (screen === 'home') this.dayChosen = false;
@@ -338,7 +355,7 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * A screen needs the records for other dates (the leave screen may add `to`, the last day that
+     * A screen needs the records for other dates (the Time off screen may add `to`, the last day that
      * must be held with it): passed on as asked. The day chosen on the grid stays as it was.
      */
     passNeedData(event) {

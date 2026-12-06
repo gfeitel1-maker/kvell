@@ -1768,3 +1768,14 @@ describe('the side panel', () => {
             .toEqual([['name', 'Name (required)'], ['role', 'Role (required)']]);
     });
 });
+
+describe('SHOW-35 the frame asks before leaving Teachers with changes not saved', () => {
+    test('only changes typed in the teacher\'s form count as not saved', async () => {
+        const el = render();
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await choose(el, 't-ana');
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await type(el, '[data-field="name"]', 'Ana Renamed');
+        expect(el.hasUnsavedChanges()).toBe(true);
+    });
+});

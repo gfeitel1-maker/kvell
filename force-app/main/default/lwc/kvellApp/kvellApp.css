@@ -44,6 +44,17 @@
     gap: var(--kv-space-3);
 }
 
+/*
+ * Said when a screen is chosen while changes here aren't saved (SHOW-35): a working-surface card
+ * like Time off's notes, in ink, since nothing else on the page moved. Empty, it takes no room.
+ */
+.leave-status {
+    margin: var(--kv-space-3) var(--kv-space-4) 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
 /* What the grid says about a cover once its save is answered. */
 .day-status {
     padding: var(--kv-space-2) var(--kv-space-4) 0;
@@ -72,6 +83,13 @@
     flex: 1;
     margin: var(--kv-space-4);
     padding: var(--kv-space-5);
+}
+
+/* Below 1180px an editor opens as a drawer over the right side (380px): the note stays clear of it. */
+@media (min-width: 721px) and (max-width: 1179px) {
+    .leave-status {
+        margin-right: calc(380px + var(--kv-space-4));
+    }
 }
 
 /*

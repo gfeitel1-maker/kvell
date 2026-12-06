@@ -1623,3 +1623,17 @@ describe('setup after the round 2 review', () => {
         expect(none.shadowRoot.querySelector('.focus-error').textContent).toBe("Save the center's details first (under The center).");
     });
 });
+
+describe('SHOW-35 the frame asks before leaving Setup with changes not saved', () => {
+    test('changes typed in a section, or a special day open in its form, count as not saved; Cancel puts them away', async () => {
+        const el = render();
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await type($(el, '[data-field="name"]'), 'Renamed Center');
+        expect(el.hasUnsavedChanges()).toBe(true);
+        await click(el, '[data-action="cancel-section"]');
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        expect(el.hasUnsavedChanges()).toBe(true);
+    });
+});

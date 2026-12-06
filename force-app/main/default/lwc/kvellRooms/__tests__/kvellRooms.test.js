@@ -1000,3 +1000,14 @@ describe('the side panel', () => {
         expect(all(el, '[aria-required="true"]').map((i) => i.dataset.field)).toEqual(['name', 'childrenPerTeacher']);
     });
 });
+
+describe('SHOW-35 the frame asks before leaving Rooms with changes not saved', () => {
+    test('only changes typed in the open editor count as not saved', async () => {
+        const el = render();
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await chooseRoom(el, 'r-pre');
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await type(el, 'childCount', '11');
+        expect(el.hasUnsavedChanges()).toBe(true);
+    });
+});
