@@ -5,6 +5,8 @@ import { word, Word } from 'c/kvellWords';
 const PX_PER_MINUTE = 1.2;
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const NO_NAME = '(no name)';
+const UNDER_MIN_PX = 24; // keep in step with .staff_under min-height
+const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /**
  * The daily view (D42): one day, every room. Time runs down the left, rooms across the top (D31);
@@ -29,6 +31,14 @@ export default class KvellDailyView extends LightningElement {
 
     get isClosed() {
         return Boolean(this.plan?.closed);
+    }
+
+    get hasNoRooms() {
+        return !this.isClosed && (this.plan?.rooms?.length ?? 0) === 0;
+    }
+
+    get noRoomsText() {
+        return `No ${word('rooms', this.words)} set up yet.`;
     }
 
     get closedText() {
@@ -95,8 +105,8 @@ export default class KvellDailyView extends LightningElement {
         const teachers = new Map((this.teachers ?? []).map((t) => [t.id, t]));
         return this.plan.rooms
             .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
-            .map(({ planned, room }) => ({ planned, room, name: room.name || NO_NAME }))
-            .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || a.name.localeCompare(b.name))
+            .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
+            .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name))
             .map(({ planned, room, name }) => ({
                 id: room.id,
                 name,
@@ -110,7 +120,7 @@ export default class KvellDailyView extends LightningElement {
     needsLabel(planned) {
         if (!planned.hours) return Word('closedDay', this.words);
         const needs = [...new Set(planned.required.map((r) => r.need).filter((n) => n !== 0))];
-        if (needs.includes(null)) return `${word('ageGroup', this.words)}?`;
+        if (needs.includes(null)) return `⚠ ${Word('ratio', this.words)} unknown`;
         if (needs.length === 0) return 'needs 0';
         const min = Math.min(...needs);
         const max = Math.max(...needs);
@@ -127,9 +137,20 @@ export default class KvellDailyView extends LightningElement {
         }
         segments.sort((a, b) => a.from - b.from || a.teacherId.localeCompare(b.teacherId));
         assignLanes(segments);
+        const nameOf = (id) => teachers.get(id)?.name?.trim() || NO_NAME;
+        // Two different teachers who would both read "Avery B." keep their full names.
+        const fullNamesByShort = new Map();
+        for (const s of segments) {
+            const full = nameOf(s.teacherId);
+            const short = shortName(full);
+            if (!fullNamesByShort.has(short)) fullNamesByShort.set(short, new Set());
+            fullNamesByShort.get(short).add(full);
+        }
         return segments.map((s) => {
             const teacher = teachers.get(s.teacherId);
-            const name = teacher?.name || NO_NAME;
+            const name = nameOf(s.teacherId);
+            const short = shortName(name);
+            const shown = fullNamesByShort.get(short).size > 1 ? name : short;
             const isCover = Boolean(s.coverId);
             const isConflict = s.place === 'conflict';
             const lead = teacher?.role === 'lead' ? ` (${word('lead', this.words)})` : '';
@@ -138,9 +159,9 @@ export default class KvellDailyView extends LightningElement {
             return {
                 key: `${s.teacherId}-${s.start}-${s.coverId ?? s.place}`,
                 teacherId: s.teacherId,
-                label: `${mark}${shortName(name)}`,
+                label: `${mark}${shown}`,
                 title: name,
-                ariaLabel: `${name}${lead}, ${s.start} to ${s.end}${note}`,
+                ariaLabel: `${name}${lead}, ${spoken(s.start, s.end)}${note}`,
                 className: `block kv-card kv-focus${isCover ? ' block_cover' : ''}${isConflict ? ' block_conflict kv-alert' : ''}`,
                 style: `${this.position(s.start, s.end)};left:${(s.lane * 100) / s.lanes}%;width:${100 / s.lanes}%`
             };
@@ -161,37 +182,51 @@ export default class KvellDailyView extends LightningElement {
                 merged.push({ ...s, under, parts: [s] });
             }
         }
+        let pushedTo = -Infinity; // where the last drawn "under" button really ends, in px
         return merged.map((s) => {
-            const need = s.need === null ? '?' : s.need;
+            const unknown = s.need === null;
+            const need = unknown ? '?' : s.need;
             const text = `${s.have} of ${need}`;
             const mixed = s.parts.length > 1;
             const short = Math.max(...s.parts.map((p) => p.need - p.have));
             const minutes = toMinutes(s.end) - toMinutes(s.start);
+            const when = spoken(s.start, s.end);
             let label = minutes >= 15 ? text : '';
-            let ariaLabel = `${roomName}: ${text} ${w('teachers')}, ${s.start} to ${s.end}.`;
+            let ariaLabel = `${roomName}: ${text} ${w('teachers')}, ${when}.`;
+            if (unknown) {
+                label = minutes >= 15 ? `⚠ ${text}` : '⚠';
+                ariaLabel = `${roomName}: ${s.have} ${w('teachers')}, ${when}. The ${w('ratio')} can't be worked out.`;
+            }
             if (s.under) {
+                const empty = s.parts.filter((p) => p.have === 0 && p.need > 0);
+                const nobody = empty.length ? ` No ${w('teachers')} ${empty.map((p) => spoken(p.start, p.end)).join(', ')}.` : '';
                 label = `⚠ ${mixed ? `up to ${short} ${w('under')}` : text}`;
                 ariaLabel = mixed
-                    ? `${roomName}: up to ${short} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`
-                    : `${roomName}: ${text} ${w('teachers')}, ${short} ${w('under')}, ${s.start} to ${s.end}. Assign ${w('cover')}.`;
+                    ? `${roomName}: up to ${short} ${w('under')}, ${when}.${nobody} Assign ${w('cover')}.`
+                    : `${roomName}: ${text} ${w('teachers')}, ${short} ${w('under')}, ${when}. Assign ${w('cover')}.`;
             }
+            const top = (toMinutes(s.start) - this.range.start) * PX_PER_MINUTE;
+            const height = minutes * PX_PER_MINUTE;
+            // A short "under" button is drawn taller than its stretch; push the next label clear of it.
+            const pad = s.under ? 0 : Math.max(0, Math.min(height, pushedTo - top));
+            if (s.under) pushedTo = top + Math.max(height, UNDER_MIN_PX);
             return {
                 key: `staff-${s.start}`,
                 start: s.start,
                 end: s.end,
                 under: s.under,
-                label,
+                label: pad >= height ? '' : label,
                 ariaLabel,
-                className: s.under ? 'staff staff_under kv-alert kv-focus' : 'staff kv-muted',
-                style: this.position(s.start, s.end)
+                className: s.under ? 'staff staff_under kv-alert kv-focus' : unknown ? 'staff kv-alert' : 'staff kv-muted',
+                style: `${this.position(s.start, s.end)}${pad ? `;padding-top:${pad}px` : ''}`
             };
         });
     }
 
     leadMarksFor(planned, roomName) {
-        return planned.noLead.map((n) => ({
+        return (planned.noLead ?? []).map((n) => ({
             key: `lead-${n.start}`,
-            label: `${roomName}: no ${word('lead', this.words)} from ${n.start} to ${n.end}.`,
+            label: `${roomName}: no ${word('lead', this.words)}, ${spoken(n.start, n.end)}.`,
             style: this.position(n.start, n.end)
         }));
     }
@@ -205,6 +240,13 @@ export default class KvellDailyView extends LightningElement {
         this.showLegend = !this.showLegend;
     }
 
+    handleKeydown(event) {
+        if (event.key === 'Escape' && this.showLegend) {
+            this.showLegend = false;
+            this.template.querySelector('[data-legend-toggle]')?.focus();
+        }
+    }
+
     handleAlert(event) {
         const { roomId, start, end } = event.currentTarget.dataset;
         this.dispatchEvent(new CustomEvent('assigncover', { detail: { roomId, start, end } }));
@@ -215,7 +257,11 @@ export default class KvellDailyView extends LightningElement {
     }
 }
 
-/** Side-by-side lanes, worked out per group of overlapping blocks, so one overlap doesn't narrow the whole day. */
+/**
+ * Side-by-side lanes, worked out per group of overlapping blocks: a short overlap in the morning
+ * doesn't narrow the afternoon. Blocks that chain together all day (full-day teachers) share one
+ * group, so a brief extra teacher there narrows the whole room's day.
+ */
 function assignLanes(segments) {
     let group = [];
     let groupEnd = -1;
@@ -241,7 +287,21 @@ function assignLanes(segments) {
 function shortName(name) {
     if (name === NO_NAME) return name;
     const parts = name.trim().split(/\s+/);
-    return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1].charAt(0)}.` : name;
+    // Array.from keeps an emoji or other two-part character whole.
+    return parts.length > 1 ? `${parts[0]} ${Array.from(parts[parts.length - 1])[0]}.` : name;
+}
+
+/** "07:30" and "18:00" read aloud as "7:30 AM to 6:00 PM", the way the hour labels show time. */
+function spoken(start, end) {
+    return `${clock(start)} to ${clock(end)}`;
+}
+
+function clock(time) {
+    const minutes = toMinutes(time);
+    const h = Math.floor(minutes / 60);
+    const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
+    const twelve = h % 12 === 0 ? 12 : h % 12;
+    return `${twelve}:${String(minutes % 60).padStart(2, '0')} ${suffix}`;
 }
 
 function hourLabel(minutes) {

@@ -54,9 +54,14 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   flagged.
 - **A cover that provides the room's only lead is still needed** (R13 with D35). A cover into the
   teacher's own usual room is never needed.
-- **"Not needed" is judged one cover at a time.** Two spare covers in one room are each flagged;
-  removing both could leave the room under. The screen must say so.
+- **"Not needed" is judged in a fixed order, with earlier spare covers counted as gone.** Two
+  covers that are only needed together are never both flagged (found in the 2026-12-05 break round).
 - **A cover during its teacher's absence** is shown as a problem (filed under R3), since it fills
   nothing.
+- **Incoming data is checked, not trusted** (break round, 2026-12-05). Repeated ids are kept once
+  and flagged; a missing "active" means active; a weekday sent as text is read as its number; a
+  blank daily count falls back to the upper limit; a count that isn't a whole number of zero or
+  more, an impossible weekday or date, or a record naming an unknown teacher is flagged. Assign
+  cover refuses a room that doesn't exist.
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.

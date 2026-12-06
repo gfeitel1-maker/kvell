@@ -35,7 +35,10 @@ export function toTime(minutes) {
 export function weekdayOf(date) {
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? '');
     if (!match) throw new Error(`Not a date: ${date}`);
-    const day = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay();
+    const when = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    // "2026-02-30" would quietly roll over to March; refuse it instead.
+    if (when.getUTCMonth() !== Number(match[2]) - 1 || when.getUTCDate() !== Number(match[3])) throw new Error(`Not a date: ${date}`);
+    const day = when.getUTCDay();
     return day === 0 ? 7 : day;
 }
 
@@ -54,6 +57,15 @@ export function checkTimes(start, end) {
     }
     if (s % SLOT_MINUTES || e % SLOT_MINUTES) return 'notOnFiveMinutes';
     return e > s ? null : 'endNotAfterStart';
+}
+
+function isDate(value) {
+    try {
+        weekdayOf(value);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 function slotRange(start, end) {
@@ -128,6 +140,13 @@ function prepare(data, date) {
     const openWeekdays = new Set(center.openWeekdays ?? [1, 2, 3, 4, 5]);
     const usualOpen = toMinutes(center.openTime ?? '00:00');
     const usualClose = toMinutes(center.closeTime ?? '24:00');
+    const problems = [];
+    const seen = new Set();
+    const early = { problems, seen };
+    // R12: one record per id; a repeated id is kept once and shown. Missing "active" means active.
+    const teachers = uniqueById(early, data.teachers, 'teacher').map((t) => ({ ...t, active: t.active !== false }));
+    const rooms = uniqueById(early, data.rooms, 'room').map((r) => ({ ...r, active: r.active !== false }));
+    const ageGroups = uniqueById(early, data.ageGroups, 'ageGroup');
     const ctx = {
         date,
         weekday,
@@ -138,26 +157,99 @@ function prepare(data, date) {
         open: usualOpen,
         close: usualClose,
         roomHours: new Map(),
-        ageGroups: new Map((data.ageGroups ?? []).map((g) => [g.id, g])),
-        rooms: [...(data.rooms ?? [])].sort((a, b) => byKey(a.id, b.id)),
-        roomsById: new Map((data.rooms ?? []).map((r) => [r.id, r])),
-        teachers: [...(data.teachers ?? [])].sort((a, b) => byKey(a.id, b.id)),
-        teachersById: new Map((data.teachers ?? []).map((t) => [t.id, t])),
-        dailyCounts: new Map(
-            (data.dailyCounts ?? []).filter((c) => c.date === date).map((c) => [c.roomId, c.count])
-        ),
-        // Sorted by id so the result never depends on the order records arrive in.
-        usualBlocks: sortRecords(data.usualBlocks ?? []),
+        ageGroups: new Map(ageGroups.map((g) => [g.id, g])),
+        rooms,
+        roomsById: new Map(rooms.map((r) => [r.id, r])),
+        teachers,
+        teachersById: new Map(teachers.map((t) => [t.id, t])),
+        dailyCounts: new Map(),
+        // Sorted by id so the result never depends on the order records arrive in. A weekday sent
+        // as text ("1", as a picklist may send it) is read as the number.
+        usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: Number(b.weekday) })),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
         covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
-        problems: [],
+        problems,
         slotProblems: [],
-        seen: new Set()
+        seen
     };
+    checkDailyCounts(ctx, data.dailyCounts ?? []);
+    checkUsualBlocks(ctx);
+    checkTeacherLinks(ctx);
     const hoursRefused = checkTimes(center.openTime ?? '00:00', center.closeTime ?? '24:00');
     if (hoursRefused) problem(ctx, { rule: 'R11', kind: hoursRefused, recordKind: 'center' });
     applySpecialDays(ctx, center.specialDays ?? []);
     return ctx;
+}
+
+/** Records sorted by id, keeping the first of any repeated id and flagging the repeat (R12). */
+function uniqueById(ctx, records, recordKind) {
+    const kept = new Map();
+    for (const record of sortRecords(records ?? [])) {
+        if (kept.has(record.id)) problem(ctx, { rule: 'R12', kind: 'duplicate', recordKind, recordId: record.id });
+        else kept.set(record.id, record);
+    }
+    return [...kept.values()];
+}
+
+/**
+ * R6, R12: a child count is a whole number, zero or more. Blank means "not given"; anything else
+ * (text, negative, endless) can't be judged and is flagged. Returns a number, undefined or null.
+ */
+function readCount(value) {
+    if (value === undefined || value === null || Number.isNaN(value)) return undefined;
+    if (typeof value === 'string' && !value.trim()) return undefined;
+    const n = typeof value === 'string' ? Number(value) : value;
+    return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/** Today's daily counts by room. One per room: a second is flagged and the first by id is used. */
+function checkDailyCounts(ctx, counts) {
+    for (const c of sortRecords(counts.filter((x) => x.date === ctx.date))) {
+        if (ctx.dailyCounts.has(c.roomId)) {
+            problem(ctx, { rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
+            continue;
+        }
+        const count = readCount(c.count);
+        if (count === undefined) continue; // blank: the room's upper limit is used
+        if (count === null) problem(ctx, { rule: 'R12', kind: 'badCount', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
+        ctx.dailyCounts.set(c.roomId, count);
+    }
+}
+
+/**
+ * R1, R12: a usual block's weekday is 1 to 7 and its effective dates are real dates in order;
+ * otherwise it can never apply, so it's shown. R10: identical breaks, planning or on-shift blocks
+ * for one teacher on one day count once and are flagged (identical room blocks are caught by slot).
+ */
+function checkUsualBlocks(ctx) {
+    const today = new Map();
+    for (const b of ctx.usualBlocks) {
+        const badDate = [b.effectiveFrom, b.effectiveUntil].some((d) => d && !isDate(d));
+        if (!(Number.isInteger(b.weekday) && b.weekday >= 1 && b.weekday <= 7)) {
+            problem(ctx, { rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: b.id });
+        } else if (badDate) {
+            problem(ctx, { rule: 'R1', kind: 'notADate', recordKind: 'usualBlock', recordId: b.id });
+        } else if (b.effectiveFrom && b.effectiveUntil && b.effectiveUntil < b.effectiveFrom) {
+            problem(ctx, { rule: 'R1', kind: 'untilBeforeFrom', recordKind: 'usualBlock', recordId: b.id });
+        }
+        if (b.kind === 'room' || !blockApplies(b, ctx)) continue;
+        const key = `${b.teacherId}|${b.kind}|${b.start}|${b.end}`;
+        if (today.has(key)) {
+            problem(ctx, { rule: 'R10', kind: 'duplicate', teacherId: b.teacherId, recordKind: 'usualBlock', recordIds: [today.get(key), b.id], start: b.start, end: b.end });
+        } else {
+            today.set(key, b.id);
+        }
+    }
+}
+
+/** R12: a usual block, absence or cover naming a teacher who isn't on the list is shown, not dropped quietly. */
+function checkTeacherLinks(ctx) {
+    const lists = [['usualBlock', ctx.usualBlocks], ['absence', ctx.absences], ['cover', ctx.covers]];
+    for (const [recordKind, records] of lists) {
+        for (const r of records) {
+            if (!ctx.teachersById.has(r.teacherId)) problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', recordKind, recordId: r.id });
+        }
+    }
 }
 
 /**
@@ -210,6 +302,10 @@ function specialTimesRefused(d, ctx) {
     if ((d.openTime && toMinutes(d.openTime) < ctx.usualOpen) || (d.closeTime && toMinutes(d.closeTime) > ctx.usualClose)) {
         return 'widensHours';
     }
+    // Opening at 7 PM on a day that closes at 6 PM leaves no hours: refused, not a quiet closed day.
+    const open = d.openTime ? toMinutes(d.openTime) : ctx.usualOpen;
+    const close = d.closeTime ? toMinutes(d.closeTime) : ctx.usualClose;
+    if (close <= open) return 'endNotAfterStart';
     return null;
 }
 
@@ -406,7 +502,8 @@ function roomPlace(ctx, teacher, records, slot, recordKind) {
 function mergeSlotProblems(ctx, teacher, slots) {
     const mine = ctx.slotProblems.filter((p) => p.teacherId === teacher.id);
     ctx.slotProblems = ctx.slotProblems.filter((p) => p.teacherId !== teacher.id);
-    const fromBreaks = ctx.problems.filter((p) => p.kind === 'coverOverBreak' && p.teacherId === teacher.id);
+    // A break lost to an absence isn't lost to the cover, so that slot isn't a cover-over-break.
+    const fromBreaks = ctx.problems.filter((p) => p.kind === 'coverOverBreak' && p.teacherId === teacher.id && slots[p.slot].type !== 'absent');
     ctx.problems = ctx.problems.filter((p) => !(p.kind === 'coverOverBreak' && p.teacherId === teacher.id));
     for (const group of groupBy([...mine, ...fromBreaks], (p) => JSON.stringify({ ...p, slot: undefined }))) {
         const marks = Array(SLOTS).fill(false);
@@ -432,14 +529,17 @@ function groupBy(items, keyOf) {
 
 // ---------- rooms ----------
 
+/** Children in a room today: the daily count if given, else the upper limit. Null when it can't be judged. */
 function childrenIn(ctx, room) {
-    const daily = ctx.dailyCounts.get(room.id);
-    if (daily !== undefined && daily !== null) {
+    const limit = readCount(room.childCount);
+    if (limit === null) problem(ctx, { rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: room.id });
+    if (ctx.dailyCounts.has(room.id)) {
+        const daily = ctx.dailyCounts.get(room.id);
         // R6, R12: a daily count above the upper limit is used as given, and flagged (D34).
-        if (daily > room.childCount) problem(ctx, { rule: 'R12', kind: 'countOverLimit', roomId: room.id });
+        if (daily !== null && typeof limit === 'number' && daily > limit) problem(ctx, { rule: 'R12', kind: 'countOverLimit', roomId: room.id });
         return daily;
     }
-    return room.childCount ?? 0;
+    return limit ?? (limit === null ? null : 0);
 }
 
 /**
@@ -487,8 +587,10 @@ function assessRoom(ctx, room, locations) {
     for (let i = 0; i < SLOTS; i++) {
         const minute = i * SLOT_MINUTES;
         const isOpen = !hours.closed && minute >= hours.open && minute < hours.close;
-        const need = isOpen ? requiredTeachers(room, ctx.ageGroups, children, minute) : 0;
-        if (need === null) noAgeGroup = true;
+        const rule = isOpen ? requiredTeachers(room, ctx.ageGroups, children ?? 0, minute) : 0;
+        if (rule === null) noAgeGroup = true;
+        // A count that can't be judged leaves the need unknown ("?"), never "needs nobody".
+        const need = isOpen && children === null ? null : rule;
         required.push(need);
         let count = 0;
         let lead = 0;
@@ -513,6 +615,9 @@ function assessRoom(ctx, room, locations) {
  */
 function notNeededCovers(ctx, rooms, locations) {
     const byRoom = new Map(rooms.map((r) => [r.room.id, r]));
+    // Covers already called not needed are counted as gone, so two covers that are only needed
+    // together aren't both flagged (judged in teacher order, which is fixed).
+    const gone = new Map(rooms.map((r) => [r.room.id, { count: Array(SLOTS).fill(0), leads: Array(SLOTS).fill(0) }]));
     for (const teacher of ctx.teachers) {
         const slots = locations.get(teacher.id);
         const marks = new Map();
@@ -525,17 +630,18 @@ function notNeededCovers(ctx, rooms, locations) {
             const hours = hoursFor(ctx, place.roomId);
             if (need === null || minute < hours.open || minute >= hours.close) continue;
             const anyway = place.usual?.type === 'room' && place.usual.roomId === place.roomId;
-            const othersLead = ctx.teachers.some(
-                (t) =>
-                    t.id !== teacher.id &&
-                    t.role === 'lead' &&
-                    locations.get(t.id)[i].type === 'room' &&
-                    locations.get(t.id)[i].roomId === place.roomId
-            );
-            const leadOk = need === 0 || teacher.role !== 'lead' || othersLead;
-            if (anyway || (r.present[i] - 1 >= need && leadOk)) {
+            const g = gone.get(place.roomId);
+            const isLead = teacher.role === 'lead';
+            const othersLead = r.leads[i] - g.leads[i] - (isLead ? 1 : 0) > 0;
+            const leadOk = need === 0 || !isLead || othersLead;
+            const spare = r.present[i] - g.count[i] - 1 >= need && leadOk;
+            if (anyway || spare) {
                 if (!marks.has(place.coverId)) marks.set(place.coverId, Array(SLOTS).fill(false));
                 marks.get(place.coverId)[i] = true;
+                if (!anyway) {
+                    g.count[i]++;
+                    if (isLead) g.leads[i]++;
+                }
             }
         }
         for (const [coverId, m] of marks) {
@@ -613,9 +719,10 @@ export function coverOptions(data, date, roomId, start, end) {
     const refused = checkTimes(start, end);
     if (refused) throw new Error(`Refused: ${refused}`);
     const work = analyse(data, date);
-    const teachers = [...(data.teachers ?? [])]
+    if (!work.ctx.roomsById.get(roomId)?.active) throw new Error('Refused: noSuchRoom');
+    const teachers = work.ctx.teachers
         .filter((t) => t.active)
-        .sort((a, b) => COLLATOR.compare(a.name, b.name) || byKey(a.id, b.id));
+        .sort((a, b) => COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
     return teachers.map((teacher) => ({
         teacherId: teacher.id,
         name: teacher.name,
