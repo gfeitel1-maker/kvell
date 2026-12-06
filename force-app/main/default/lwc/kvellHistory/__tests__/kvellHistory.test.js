@@ -39,8 +39,7 @@ describe('R16 HIST-12 the History screen', () => {
         answer(el);
         await flush();
         // U10: the day and its count, read with a pause between them ("Monday, December 7, 3 changes").
-        expect(q(el, 'h2').textContent).toBe('Monday, December 7, · 3 changes');
-        expect([q(el, 'h2 .sr').textContent, q(el, 'h2 .count [aria-hidden="true"]').textContent]).toEqual([', ', '· ']);
+        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Monday, December 7· 3 changes', 'Monday, December 7, 3 changes']);
         // Each change: a short bold line of what was done, its details quiet under it, the time and who at the left.
         const rows = qa(el, 'li.kv-row');
         expect(rows.map((r) => [r.querySelector('.time').textContent, r.querySelector('.who').textContent, r.querySelector('b').textContent, r.querySelector('.detail').textContent])).toEqual([
@@ -66,7 +65,7 @@ describe('R16 HIST-12 the History screen', () => {
         q(el, '[data-nav="previous"]').click();
         await flush();
         expect(asked.mock.calls[1][0].detail).toEqual({ day: '2026-12-06', area: null });
-        expect(q(el, 'h2').textContent).toBe('Sunday, December 6');
+        expect([q(el, 'h2').textContent, q(el, 'h2').getAttribute('aria-label')]).toEqual(['Sunday, December 6', 'Sunday, December 6']);
         expect([today().className.includes('kv-selected'), today().getAttribute('aria-current')]).toEqual([false, null]);
         expect(q(el, '.kv-empty').textContent).toBe('Loading the history…');
         q(el, '[data-nav="next"]').click();

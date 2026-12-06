@@ -230,6 +230,7 @@ h1[tabindex='-1']:focus-visible,
 h2[tabindex='-1']:focus-visible,
 h3[tabindex='-1']:focus-visible {
     outline: none;
+    box-shadow: none;
 }
 
 /* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. The hatch is kept for these. */

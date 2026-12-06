@@ -189,6 +189,11 @@ export default class KvellHistory extends LightningElement {
         return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', ...year }).format(new Date(`${this.day}T00:00:00Z`));
     }
 
+    /** The heading as it is read: "Monday, December 7, 3 changes", with no stray space before the comma (U10). */
+    get headingLabel() {
+        return this.countLabel ? `${this.dayLabel}, ${this.countLabel}` : this.dayLabel;
+    }
+
     /** "3 changes", once they are in. */
     get countLabel() {
         if (this.isLoading || this.error) return '';

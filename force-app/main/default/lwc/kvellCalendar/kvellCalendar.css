@@ -70,9 +70,15 @@
     white-space: nowrap;
 }
 
+/* A narrow week's day (1024px) puts the pill under the date rather than past the tile's edge; the date itself never breaks. */
+.day-head {
+    flex-wrap: wrap;
+}
+
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .day-fact,

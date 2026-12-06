@@ -8,7 +8,7 @@
         <section class="kv-card kv-surface list" aria-labelledby="history-title">
             <div class="kv-list-head">
                 <!-- "Monday, December 7 · 3 changes", read as "Monday, December 7, 3 changes" (U10). -->
-                <h2 id="history-title" class="kv-title">{dayLabel}<template lwc:if={countLabel}><span class="sr">, </span><span class="kv-label count"><span aria-hidden="true">· </span>{countLabel}</span></template></h2>
+                <h2 id="history-title" class="kv-title" aria-label={headingLabel}>{dayLabel}<span lwc:if={countLabel} class="kv-label count">· {countLabel}</span></h2>
                 <span class="day-nav" role="group" aria-label="Choose a day">
                     <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
                     <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={goToday}>Today</button>

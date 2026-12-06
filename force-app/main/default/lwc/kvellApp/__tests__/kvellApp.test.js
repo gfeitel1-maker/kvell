@@ -858,7 +858,7 @@ describe('Kvell app shell, home', () => {
         // never the blue line on the edge a chosen outline uses; the transparent outline is for high-contrast mode.
         expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible,\n.kv-link:focus-visible,\n.kv-tab:focus-visible,\n.kv-chip:focus-visible')).toMatch(/outline: 2px solid transparent;\s*outline-offset: 2px;\s*box-shadow: var\(--kv-focus-ring\);/);
         expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;\s*box-shadow: var\(--kv-focus-ring-inside\);/);
-        expect(rule("h1[tabindex='-1']:focus-visible,\nh2[tabindex='-1']:focus-visible,\nh3[tabindex='-1']:focus-visible")).toMatch(/outline: none;/);
+        expect(rule("h1[tabindex='-1']:focus-visible,\nh2[tabindex='-1']:focus-visible,\nh3[tabindex='-1']:focus-visible")).toMatch(/outline: none;\s*box-shadow: none;/);
         // A chosen toggle button's border and inset line together make the same 2px outline as any chosen item.
         expect(rule('.kv-button.kv-selected')).toMatch(/box-shadow: inset 0 0 0 1px var\(--kv-blue\);/);
         // The frame's title is such a heading.
