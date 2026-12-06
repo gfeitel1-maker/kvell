@@ -1,0 +1,326 @@
+---
+name: visual-design
+description: Kvell's visual design rules, with steps to follow and a checklist. Use when designing, building or reviewing any Kvell screen, panel, component or style change, when someone says a screen "feels flat" or "looks off", and before changing kvellStyles.css.
+---
+
+# Designing and reviewing a Kvell screen
+
+Kvell is a work tool. An early childhood admin team keeps it open all day to see which rooms are covered and to fix the ones that aren't. Every visual choice serves one question: can the admin see what needs them and act on it without hunting? Familiar beats clever. The grid is the crown jewel (D71) and the place to make one deliberate move. Everything else stays calm and consistent.
+
+Settled decisions come before this skill. Read `wiki/decisions.md` first. The rules that bind every screen:
+- three colours: warm grey #f6f5f2, white, blue #2f5d8a (D15, D20)
+- one button and one card (D18, D45, D46)
+- greys for text and lines, and no dark mode (D47)
+- no legend: every mark explains itself (D55)
+- problems shown in blue shades with a pattern and an icon, never a warning colour (D59, D62)
+- on the grid, colour and counts, with words only on hover and for screen readers (D61, D70)
+- rooms, not teachers, on the day grid (D67)
+- time down the left everywhere (D69)
+- chosen means lightly shaded with a full outline, never an edge bar (D73)
+- only ratio is flagged (D74)
+- details may open in place (D79)
+
+If this skill and a decision disagree, the decision wins: fix this file in the same change.
+
+## Steps
+
+1. **Name the job.** Write one sentence: who uses this screen, what they decide on it, and what they do next. If you can't, stop and read the spec (`wiki/product/spec.md`).
+2. **Lay out the shell before the details.** The order is fixed:
+   - the screens list on the left (kvellApp)
+   - the work area
+   - the panel on the right, if the screen has one
+   Then decide where this screen's one point of emphasis is. Only one element may be the loudest thing on the screen.
+3. **Use only tokens.** Use only the tokens and classes in `kvell/force-app/main/default/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
+4. **Choose where details open, using the rule below.** Write the choice in the component's CSS comment.
+5. **Design every state** in the States section before calling the screen done.
+6. **Write the words** to the Writing rules.
+7. **Look at it.** Take screenshots at 1440, 1180, 1024 and 720px wide, and at 200% zoom, with the synthetic demo center (`kvell/skills/load-demo-center`). Do the squint test: blur your eyes. The reading order should still hold:
+   - the page title
+   - the one thing that needs attention
+   - the groups
+   - the rest
+   Code that passes its tests has not been looked at; a screenshot is the evidence.
+   To shoot every screen of the preview in one go: build it (`npm run -s preview:build`), serve it
+   (it is at http://localhost:5310 when started from `.claude/launch.json`), then run
+   `AX=1 node skills/visual-design/shoot.mjs <out-folder> 1440 900` (and again at 1024 768). It drives a
+   throwaway headless Chrome, saves one PNG per screen state, and with `AX=1` also writes what a
+   screen reader is told and the first 60 Tab-key stops (`<screen>.ax.txt`). `ONLY=05,10` limits it to
+   some screens.
+8. **Run the review checklist and the anti-pattern list** at the end of this file. Fix, re-shoot, check again. Do at least two rounds before showing Greg (D77).
+9. **Learn from it (double loop).** After a review, ask two questions:
+   - Which finding would have been caught earlier by a rule?
+   - Did a rule here produce a bad result?
+   Add the first kind to the checklist, or better, to `scripts/styles.test.js`. Fix the second kind in this file. Note both in the change description. When a mistake happens twice, it becomes a check.
+
+## Principles
+
+- **Calm by default, loud only where something is wrong.** A covered room should be quiet. A room that is short should be the most visible thing on the screen. If everything is emphasised, nothing is.
+- **Hierarchy comes from weight, tone and spacing, not size alone.**
+  - Group tightly within a group and leave generous space between groups.
+  - Leave more space above a heading than below it.
+  - One spacing value used everywhere is what makes a screen flat.
+- **Use three planes, no more:**
+  - Sunken: the grey well that work sits in.
+  - Surface: white cards and columns.
+  - Lifted: whatever is hovered, chosen or floating.
+  Use depth only for state or hierarchy, never for decoration.
+- **Blue means something.** Solid blue is for the main action, the focus ring and the outline of a chosen item. Deep blue with the pattern is for "under". Light blue tints are for "covered" and "chosen". Blue is never decoration, and never full strength on something inactive.
+- **Use the same pattern for the same kind of thing on every screen** (D68). If something works differently on two screens, one of them is wrong.
+- **Nothing relies on colour alone.** Every coverage mark has colour, a pattern or outline, and words (visible count, hover text and screen-reader text).
+
+## Tokens (all in kvellStyles.css)
+
+### Spacing (4px base)
+| Token | Size |
+|---|---|
+| `--kv-space-1` | 4px |
+| `--kv-space-2` | 8px |
+| `--kv-space-3` | 12px |
+| `--kv-space-4` | 16px |
+| `--kv-space-5` | 24px |
+| `--kv-space-6` | 32px |
+| `--kv-space-7` | 48px |
+
+Use them like this:
+- Inside a row: 4 to 8px.
+- Row padding: 12px top and bottom, 16px at the sides.
+- Card padding: 16px.
+- Between cards in a column: 24px.
+- Between the page header and the content: 24px.
+- Above a new section heading: 32px.
+
+### Row heights
+- Rows are 40px by default and 32px in compact mode.
+- Header rows match the rows they head.
+- Never mix row heights in one list.
+
+### Type
+Use one sans family, the system stack already in `--kv-font`, which is Segoe UI on the centers' Windows machines. The scale steps up by about 1.2:
+
+| Token | Size | Used for |
+|---|---|---|
+| `--kv-text-xs` | 0.75rem | counts on the grid, tags |
+| `--kv-text-sm` | 0.875rem | secondary lines, tables |
+| `--kv-text-md` | 1rem | body, card titles at weight 600 |
+| `--kv-text-lg` | 1.2rem | panel titles at weight 600 |
+| `--kv-text-xl` | 1.44rem | page titles at weight 650 |
+
+- Line height is 1.25 for headings and 1.45 for body text.
+- Use tabular numerals everywhere: `font-variant-numeric: tabular-nums` on `:host`.
+- Never go below 0.75rem.
+- No all-caps labels, and no letter-spacing tricks.
+
+### Radii
+- 12px for cards and panels (D46).
+- 8px for buttons, inputs and chips.
+- 4px for grid stretches and small marks.
+- Fully round (999px) only for count badges and the Today pill.
+- Nested shapes use a smaller radius than the shape around them.
+
+### Elevation
+| Level | Look | Used for |
+|---|---|---|
+| 0, sunken | `--kv-well` (#efede8), no shadow | the grid's background, the panel area, a segmented control's track |
+| 1, surface | white with a 1px `--kv-line` border, no shadow (D46) | cards, columns |
+| 2, lifted | `--kv-shadow-lift`: two soft layers with a real downward offset | hover on things that can be pressed, the chosen stretch while its panel is open |
+| 3, overlay | `--kv-shadow-overlay` | popovers, the narrow-screen panel drawer, a dragged item |
+
+- No zero-offset glows.
+- No hard shadows.
+- Never raise something just to group it. Use spacing or a border instead.
+- Hover uses either a tint or a lift, never both.
+
+### Colour roles
+Every colour comes from the grey, the white or the blue.
+
+| Role | Token | Value |
+|---|---|---|
+| canvas | `--kv-grey` | #f6f5f2 |
+| sunken well | `--kv-well` | #efede8 |
+| card header band | `--kv-subtle` | #fbfaf8 |
+| surface | `--kv-white` | #ffffff |
+| line | `--kv-line` | #dcd9d2 |
+| faint line | `--kv-line-faint` | #ecebe6 |
+| text | `--kv-ink` | #2b2a27 |
+| secondary text | `--kv-muted` | #6b6862 (AA on white, grey and well) |
+| action, focus, chosen outline | `--kv-blue` | #2f5d8a |
+| button hover | `--kv-blue-hover` | #274f76 |
+| problem ink and outline | `--kv-blue-deep` | #1f3f5f |
+
+Blue tints, written as solid colours rather than see-through ones:
+- `--kv-blue-50` #eef3f8: chosen fill, quiet covered
+- `--kv-blue-100` #dde7f1: covered
+- `--kv-blue-200` #b8cbe0: the stripes in the under pattern
+
+The one restrained accent for problems is deep blue plus the diagonal pattern plus an icon. D59 and D62 rule out a fourth colour.
+
+### Motion
+| Token | Duration | Used for |
+|---|---|---|
+| `--kv-motion-fast` | 120ms | press and hover colour |
+| `--kv-motion` | 160ms | routine state changes |
+| `--kv-motion-panel` | 220ms | a panel or popover opening |
+
+- Ease out (decelerate). Never bounce.
+- Exits are faster than entrances.
+- Animate only transform and opacity.
+- Things the admin does dozens of times an hour, like hovering stretches or moving through rows, change colour only and never move.
+- Under reduced motion, drop movement but keep colour and opacity changes.
+
+## Components
+
+- **Button (D45):**
+  - Main: solid blue with white text. Secondary: white with a blue outline.
+  - Each panel or card has at most one main button.
+  - Labels are a verb plus an object ("Assign cover", "Save the room").
+  - Disabled: white with a grey border and muted text, no lift.
+  - Pressed: scale to 0.98 for 100ms.
+- **Link-style action:** going to another screen ("Open its week", "‹ All teachers") is a text link in blue with an arrow, never a button. Buttons do things; links go places.
+- **Card (D46):**
+  - White, with an optional header band (`.kv-card-head`): `--kv-subtle` background, a bottom line, the title on the left and the count or action on the right.
+  - Never put a card inside a card.
+  - A card that is a working surface does not lift (`.kv-surface`).
+- **Rows:**
+  - One row component (`.kv-row`): name in bold, one secondary line in muted text, and at most one tag.
+  - Secondary lines hold at most two facts. Long lists get a search and a group heading.
+- **Tags and badges:**
+  - A neutral tag is an outline pill with muted text.
+  - A problem tag uses `--kv-blue-50` fill, `--kv-blue-deep` text and the problem icon.
+  - Counts are a small filled pill.
+  - Tags never open anything.
+- **Tabs vs filter chips.** These are different jobs, so they get different looks.
+  - Tabs switch the whole view: a segmented control on the sunken track, with the chosen tab in raised white.
+  - Filter chips narrow a list: outline chips. A chosen chip is blue-50 with a blue outline and a tick.
+  - Neither ever opens a panel.
+- **Forms:**
+  - The label sits above the control. Hints go below in muted text. Errors go below in deep blue with the icon.
+  - On a failed save, a summary of the problems appears at the top.
+  - Checkboxes and radios use `accent-color: var(--kv-blue)`.
+- **Grid (D56, D61, D67, D69, D70):**
+  - Time runs down the left, with a sticky gutter and header.
+  - Hour lines are stronger and half-hour lines fainter.
+  - One column per room. Each stretch shows "n of m" in tabular numerals on a white backing.
+  - There is a current-time line on today.
+  - No teacher names on the day grid, and no legend.
+
+## Where details open: the one rule
+
+**Choosing a thing opens its details in the right-hand panel. A quick question about one line is asked on that line. Going somewhere else is a link.**
+
+- **The right-hand panel:**
+  - One width (380px), sticky, with its own scroll.
+  - Its title names the chosen thing, and Close sits top right.
+  - The list or grid beside it stays put, with the chosen item shaded and outlined.
+  - Escape closes the panel and returns focus to the item.
+- **On the line:** Remove/Keep, a yes/no, or a short expansion (D79) appears inside the row or stretch that was pressed. Never put it above the grid or somewhere else on the page. Over a time grid it is a small popover from the stretch, kept outside the scroll container so it isn't clipped. Never expand inside the grid, because that distorts the time scale.
+- **Modal:** only for a blocking decision: reviewing and sending messages to teachers, or something that can't be undone. Never for browsing.
+- **Narrow windows:** below 1180px the panel becomes an overlay drawer from the right (overlay elevation). It never drops below a long list.
+- **Setup's sub-list is navigation, not a list of items.** It is styled as navigation, the same as the screens list.
+
+## States (every interactive thing)
+
+- **Default.**
+- **Hover:** a tint, or a lift for cards and buttons.
+- **Focus-visible:** a 2px blue ring with a 2px offset. It is drawn inside rows so the card doesn't clip it.
+- **Active / pressed.**
+- **Chosen:** blue-50 fill plus a full 2px blue outline (D73), and lifted if it is a grid stretch.
+- **Disabled:** muted, with the reason in a hint.
+- **Loading:** grey shapes laid out like the coming content (grid columns, rows), never a spinner in the middle. The text names the real operation and ends in "…".
+- **Empty:** says what will appear and offers the one next step. Distinguish:
+  - nothing yet ("No rooms yet. Add a room or import from Excel.")
+  - nothing matches the filters ("Clear filters")
+  - all clear ("Every room is covered today.")
+- **Error:** says what failed and what to do, next to where the admin acted. The rest of the screen keeps working.
+- **Saving / saved:** saving disables only the button pressed. Saved is a brief status line that is announced to screen readers.
+- **Stress tests:**
+  - 40-character room and teacher names
+  - 30 rooms
+  - 95 teachers
+  - text 30% longer (a center's renamed words, D48)
+  - 200% zoom
+
+## Writing
+
+- Use Kvell's words (D48): room, age group, ratio, nap, teacher, cover, under. Use the same word for the same thing on every screen. No synonyms.
+- Buttons are a verb plus an object. Never OK, Submit or Yes. A destructive button names the thing and what happens to it.
+- Errors say what happened and how to fix it. No "oops", "sorry", "invalid", or error codes first.
+- Plain, short sentences. Use numerals for counts.
+- No em-dash chains, no "Not X. Y." constructions, no marketing claims.
+- No absence reasons on the grid or in Assign cover (D25).
+- Kvell never suggests who should cover (D23).
+
+## Anti-patterns (reject on sight)
+
+- **Settled-rule violations:**
+  - an accent bar on one edge of anything (D73)
+  - a legend (D55)
+  - a fourth colour, or red or amber for problems (D59)
+  - teacher names on the day grid (D67)
+  - colour as the only sign
+- **AI-looking tells:**
+  - small all-caps "eyebrow" labels above headings
+  - 01/02/03 section numbers
+  - a row of big-number tiles
+  - gradient text or gradient washes
+  - glows or halos
+  - glassmorphism
+  - identical cards with matching shadows as the page structure
+  - an icon tile above every heading
+  - emoji or text symbols used as icons (use one drawn icon set)
+  - pulsing dots
+  - fade-up animation on every section
+  - hover effects on things that can't be pressed
+  - a cream-and-serif "warm" look
+- **Craft faults:**
+  - one spacing value everywhere
+  - page title, card title and body nearly the same size
+  - nested cards
+  - a hairline border plus a big soft shadow on the same box
+  - dashed borders used for emphasis (dashes read as "draft")
+  - browser-default checkboxes, scrollbars or text selection
+  - popovers clipped by a scrolling container
+  - buttons that navigate, or links that act
+  - the same kind of item opening in different places
+  - a panel that drops below a long list
+  - text touching an edge
+  - click areas under 24px
+  - more than one main button per card
+
+## Review checklist (answer each with evidence: a screenshot or a test)
+
+1. Is every settled rule above respected? Name each decision checked.
+2. Does the squint test hold, with exactly one loudest element, and is it the right one?
+3. Spacing: is there visible rhythm (tight inside groups, generous between them), with every value from the scale?
+4. Type: are there three distinct levels (page, card or panel, body), with tabular numerals for times and counts?
+5. Depth: are there only the three planes, with shadows only on lifted or overlay items?
+6. Colour: is blue only on actions, focus, chosen items and coverage, with contrast at AA (4.5:1 for text, 3:1 for marks and rings)?
+7. Do details open per the one rule, at every width tested?
+8. Are all states present, including empty, loading and error?
+9. Keyboard: is every control reachable, the focus ring visible, Escape closing panels and focus returning to the item?
+10. Reduced motion respected? Nothing moves on actions the admin repeats all day?
+11. Do the words match D48, with verb-plus-object buttons and fixable errors?
+12. Is nothing on the anti-pattern list present?
+13. Double loop: what did this review find that a rule or test should catch next time, and was it added?
+
+Report what was checked, what failed and what was not checked. A check that didn't run is reported as not checked, never as a pass.
+
+## Sources (read, adapted in Kvell's own words; nothing copied or installed)
+
+- **Impeccable**, Paul Bakaus. https://github.com/pbakaus/impeccable and https://impeccable.style/slop. Apache License 2.0. Used for:
+  - the Operate mode (familiarity, a signature move)
+  - the 4px spacing rhythm and the type ratio
+  - shadows with real offsets
+  - the seven states
+  - empty states that teach
+  - the anti-pattern catalogue, including the edge-stripe ban
+  - avoiding modals
+- **Anthropic frontend-design skill.** https://github.com/anthropics/skills (skills/frontend-design). Licence per the repo's LICENSE.txt (terms not checked). Used for choosing on purpose, one memorable move, and its list of AI tells.
+- **Vercel Web Interface Guidelines.** https://github.com/vercel-labs/web-interface-guidelines. MIT according to search results; not confirmed on the page. Used for focus, tabular numerals, transform-and-opacity motion, and specific labels.
+- **interface-design**, Dammyjay93. https://github.com/Dammyjay93/interface-design. Licence not stated. Used for one depth approach, hierarchy by weight and colour, and states on every data view.
+- **baseline-ui**, ibelick. https://github.com/ibelick/ui-skills. The repo is MIT. Used for placeholders shaped like the content, one accent per view, and empty states with one action.
+- **ui-ux-pro-max.** https://github.com/nextlevelbuilder/ui-ux-pro-max-skill. MIT. Used for badges that never rely on colour and testing at several widths.
+- **emil-design-eng**, Emil Kowalski. https://github.com/emilkowalski/skills. Licence not visible. Used for matching animation to how often an action happens, ease-out, and popovers growing from their trigger.
+- **Atlassian Design System**, elevation and modal. https://atlassian.design/foundations/elevation. Licence not shown. Used for the sunken, default, raised and overlay planes.
+- **Cloudscape split view**, https://cloudscape.design (© AWS); **PatternFly primary-detail and drawer**, https://www.patternfly.org (copyright only); **Carbon data table**, https://carbondesignsystem.com (copyright only). Used for the side-panel rule, push rather than overlay, and row heights.
+- **GOV.UK Design System**, error summary and error message. https://design-system.service.gov.uk. Open Government Licence v3.0. Used for error wording and the error summary.
+- **FullCalendar**, https://fullcalendar.io/docs (resource views marked Premium), and **Schedule-X**, https://github.com/schedule-x/schedule-x (MIT). Used for the now line, business-hours shading, and stronger hour lines.
