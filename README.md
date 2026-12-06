@@ -30,3 +30,9 @@ is reloaded.
 
 The preview (`preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
 saving is tried without an org. Test centers shared by every test are in `preview/testCenters.js`.
+
+## In Salesforce
+
+Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in `skills/`:
+`deploy-to-org` (deploy and run the Apex tests) and `load-demo-center` (fill an empty org with the
+made-up demo center, from `preview/demoRecords.js`).
