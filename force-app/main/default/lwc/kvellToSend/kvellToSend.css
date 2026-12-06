@@ -128,9 +128,11 @@
     border-top: 1px solid var(--kv-line-faint);
 }
 
+/* The line between rows is the whole row's, so it runs under Retry too. */
 .history-row .kv-row {
     flex: 1 1 auto;
     min-width: 0;
+    border-top: 0;
 }
 
 .retry {
