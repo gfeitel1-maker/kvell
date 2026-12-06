@@ -1,9 +1,9 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
-    checkRoom, checkAgeGroup
+    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
+import { clock } from 'c/kvellGrid';
 
 let tokens = 0; // each save's own token, so only the answer to it settles that save
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
@@ -226,7 +226,7 @@ export default class KvellRooms extends LightningElement {
 
     get rooms() {
         const w = this.words;
-        const groups = this.groupList;
+        const groups = this.youngestFirst;
         return sortRooms(this.roomList).map((room) => {
             const name = nameOf(room);
             const chosen = this.isChosen('room', room.id);
@@ -235,7 +235,8 @@ export default class KvellRooms extends LightningElement {
                 name,
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                facts: [ageGroupsOf(room, groups, w).join('; '), childText(room.childCount), napText(room, w)].join(' · '),
+                // Two facts and the nap, no ratio: the ratio is on the age group's own row (ROOMS-1).
+                facts: [groupNames(room, groups, w), childText(room.childCount), napShort(room, w)].join(' · '),
                 inactive: room.active === false
             };
         });
@@ -252,7 +253,7 @@ export default class KvellRooms extends LightningElement {
     get ageGroups() {
         const rooms = this.roomList;
         const w = this.words;
-        return sortAgeGroups(this.groupList).map((group) => {
+        return this.youngestFirst.map((group) => {
             const chosen = this.isChosen('ageGroup', group.id);
             const using = rooms.filter((r) => (r.ageGroupIds ?? []).includes(group.id)).length;
             const nap = group.napChildrenPerTeacher;
@@ -265,6 +266,19 @@ export default class KvellRooms extends LightningElement {
                 facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${using} ${word(using === 1 ? 'room' : 'rooms', w)}`
             };
         });
+    }
+
+    /**
+     * Age groups youngest first, as the rooms and the grid run (ROOMS-6): in the order of the first
+     * room that uses each (the center's display order), then those no room uses, by name.
+     */
+    get youngestFirst() {
+        const first = new Map();
+        sortRooms(this.roomList).forEach((room, at) => {
+            for (const id of room.ageGroupIds ?? []) if (!first.has(id)) first.set(id, at);
+        });
+        const rank = (g) => (first.has(g.id) ? first.get(g.id) : Infinity);
+        return sortAgeGroups(this.groupList).sort((a, b) => rank(a) - rank(b));
     }
 
     get hasAgeGroups() {
@@ -290,11 +304,35 @@ export default class KvellRooms extends LightningElement {
         return this.chosen?.kind === 'room';
     }
 
+    /** The panel's title names the chosen thing (D68: one panel header); a new one is "New room". */
     get editorTitle() {
         const w = this.words;
-        const term = this.isRoomEditor ? word('room', w) : word('ageGroup', w);
-        if (!this.chosen.id) return this.isRoomEditor ? this.addRoomLabel : this.addAgeGroupLabel;
-        return `Change ${term}: ${nameOf(this.isRoomEditor ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id))}`;
+        if (!this.chosen.id) return `New ${word(this.isRoomEditor ? 'room' : 'ageGroup', w)}`;
+        return nameOf(this.isRoomEditor ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id));
+    }
+
+    /** The muted kind line under a saved one's name ("Room", "Age group"); a new one's title says it. */
+    get editorKind() {
+        if (!this.chosen.id) return '';
+        return Word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
+    }
+
+    get closeLabel() {
+        return `Close ${this.editorTitle}`;
+    }
+
+    /** The panel: beside the lists when wide, a drawer over them below 1180px while one is chosen. */
+    get panelClass() {
+        return `side kv-panel${this.hasEditor ? ' kv-panel-open' : ''}`;
+    }
+
+    get panelLabel() {
+        return this.hasEditor ? this.editorTitle : 'Editor';
+    }
+
+    /** Typed changes not saved yet: Cancel is offered only then (D68: one panel pattern). */
+    get hasChanges() {
+        return Boolean(this.draft) && !sameDraft(this.draft, this.baseline);
     }
 
     /** A saved room's editor offers its week; a new one has no week yet, and an age group none. */
@@ -315,9 +353,10 @@ export default class KvellRooms extends LightningElement {
     get fields() {
         const w = this.words;
         const d = this.draft;
-        const field = (key, label, hint = '') => ({
+        const field = (key, label, hint = '', required = false) => ({
             key,
-            label,
+            // A field that must be filled says so in its label, before a save is refused (U23).
+            label: required ? `${label} (required)` : label,
             value: d[key],
             hint,
             hintId: hint ? `hint-${key}` : null,
@@ -328,16 +367,16 @@ export default class KvellRooms extends LightningElement {
         });
         if (this.isRoomEditor) {
             return {
-                name: field('name', 'Name'),
+                name: field('name', 'Name', '', true),
                 displayOrder: field('displayOrder', 'Display order', `Lower numbers come first on the grid. Blank counts as 0.`),
-                childCount: field('childCount', 'Child count', `The most children the ${word('room', w)} holds: its upper limit.`),
+                childCount: field('childCount', 'Child count', `The most children the ${word('room', w)} holds: its upper limit.`, true),
                 napStart: field('napStart', `${Word('nap', w)} start`, `Leave both blank if the ${word('room', w)} doesn't ${word('nap', w)}.`),
                 napEnd: field('napEnd', `${Word('nap', w)} end`)
             };
         }
         return {
-            name: field('name', 'Name'),
-            childrenPerTeacher: field('childrenPerTeacher', `Children per ${word('teacher', w)}`, `For 1 to 4, enter 4.`),
+            name: field('name', 'Name', '', true),
+            childrenPerTeacher: field('childrenPerTeacher', `Children per ${word('teacher', w)}`, `For 1 to 4, enter 4.`, true),
             napChildrenPerTeacher: field('napChildrenPerTeacher', `${Word('nap', w)} children per ${word('teacher', w)}`,
                 `Blank means the same as normal.`)
         };
@@ -353,7 +392,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get ageGroupChoices() {
-        return sortAgeGroups(this.groupList).map((g) => ({
+        return this.youngestFirst.map((g) => ({
             id: g.id,
             label: `${nameOf(g)} (${ratioOf(g.childrenPerTeacher)})`,
             checked: this.draft.ageGroupIds.includes(g.id)
@@ -475,12 +514,36 @@ export default class KvellRooms extends LightningElement {
         this.leaving = false;
     }
 
+    /**
+     * Cancel puts back what is saved and keeps the panel open; a new one not saved yet has nothing
+     * to go back to, so its panel closes. Focus stays in the form (or returns to Add).
+     */
     cancel() {
+        if (!this.chosen.id) {
+            this.close();
+            return;
+        }
+        this.draft = this.baseline;
+        this.errors = {};
+        this.leaving = false;
+        this.status = '';
+        this.focusNext = '[data-editor-title]';
+    }
+
+    /** Close (or Escape) puts the panel away, says when typed changes went with it, and returns focus to the row. */
+    closePanel() {
+        const note = this.hasChanges ? this.droppedNote : '';
         this.close();
+        this.status = note;
+    }
+
+    get droppedNote() {
+        if (!this.chosen.id) return `The new ${word(this.isRoomEditor ? 'room' : 'ageGroup', this.words)} wasn't added.`;
+        return `Your changes to ${this.editorTitle} weren't saved.`;
     }
 
     handleKey(event) {
-        if (event.key === 'Escape') this.cancel();
+        if (event.key === 'Escape') this.closePanel();
     }
 
     save(event) {
@@ -509,6 +572,7 @@ export default class KvellRooms extends LightningElement {
 
     /** Leaving with changes not saved says so first and stays; pressed again, it leaves without them. */
     openWeek(event) {
+        event.preventDefault(); // a link to another screen, never to a page address
         if (!this.leaving && !sameDraft(this.draft, this.baseline)) {
             this.leaving = true;
             this.status = "Some changes here aren't saved. Save them first, or choose Open its week again to leave without them.";
@@ -533,6 +597,28 @@ function sameDraft(a, b) {
 /** One field holds the same value in two drafts (a room's age groups in any order). */
 function sameField(a, b) {
     return Array.isArray(a) ? sameDraft({ ageGroupIds: a }, { ageGroupIds: b }) : a === b;
+}
+
+/** A room's age group names, youngest first: "Infants", "Toddlers, Twos"; none says so. */
+function groupNames(room, groups, words) {
+    const ids = room.ageGroupIds ?? [];
+    if (ids.length === 0) return `No ${word('ageGroup', words)}`;
+    const known = groups.filter((g) => ids.includes(g.id)).map(nameOf);
+    const missing = ids.filter((id) => !groups.some((g) => g.id === id)).map(() => `(missing ${word('ageGroup', words)})`);
+    return [...known, ...missing].join(', ');
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** "nap 12:00 to 2:00 PM" (AM or PM said once when both share it), "no nap", or that the times aren't usable. */
+function napShort(room, words) {
+    const { napStart, napEnd } = room;
+    const nap = word('nap', words);
+    if (!napStart && !napEnd) return `no ${nap}`;
+    if (!TIME.test(napStart ?? '') || !TIME.test(napEnd ?? '') || napEnd <= napStart) return `${nap} times not usable`;
+    const [start, end] = [clock(napStart), clock(napEnd)];
+    const same = start.slice(-2) === end.slice(-2);
+    return `${nap} ${same ? start.slice(0, -3) : start} to ${end}`;
 }
 
 const text = (v) => (v === null || v === undefined ? '' : String(v));

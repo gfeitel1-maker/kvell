@@ -555,3 +555,157 @@ h3[tabindex='-1']:focus-visible {
         animation: none;
     }
 }
+
+/*
+ * The side panel and its narrow-window drawer (the side-panel rule in skills/visual-design/SKILL.md,
+ * D68, D72). One pattern for every list screen's details:
+ *   .kv-panel        the right-hand panel: at 1180px and up it sits beside the list, sticky, with its
+ *                    own scroll; below 1180px it becomes a drawer over the right side, shown only
+ *                    while something is chosen (.kv-panel-open), and never drops under the list.
+ *   .kv-panel-open   on the panel while something is chosen.
+ *   .kv-panel-close  its Close button, top right: always in the drawer; at wide widths only with
+ *                    .kv-panel-close_always.
+ *   .kv-panel-head   the panel's header: the chosen thing's name (.kv-panel-title, panel-title size)
+ *                    with a muted kind line under it (.kv-panel-kind) and Close at the right; a link
+ *                    to another screen (.kv-panel-link, "Open its week ›") sits under the title.
+ * A closed panel below 1180px shows only its status line (at the top of the screen), so a
+ * placeholder such as "Choose one…" is never shown under a long list.
+ */
+.kv-panel {
+    position: sticky;
+    top: var(--kv-space-4);
+    max-height: calc(100vh - 2 * var(--kv-space-4));
+    overflow-y: auto;
+    min-width: 0;
+}
+.kv-panel-close {
+    display: none;
+    flex: none;
+}
+.kv-panel-close_always {
+    display: inline-block;
+}
+.kv-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--kv-space-3);
+}
+.kv-panel-heading {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.kv-panel-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    scroll-margin-top: var(--kv-space-4);
+}
+.kv-panel-kind {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+/* Going to another screen is a link in blue with an arrow, never a button (the skill's Components). */
+.kv-panel-link {
+    justify-self: start;
+    padding: 2px 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-blue);
+    text-decoration: none;
+    border-radius: 4px;
+}
+.kv-panel-link:hover {
+    text-decoration: underline;
+}
+.kv-panel-link:focus-visible {
+    outline: 2px solid var(--kv-blue);
+    outline-offset: 2px;
+}
+/*
+ * A quiet action in a row (Remove, "Add to Monday"): blue words with no outline, so a row of them
+ * stays calm beside the outlined Change. At least 24px tall to press (WCAG 2.2, 2.5.8).
+ */
+.kv-button_text {
+    min-height: 24px;
+    padding: var(--kv-space-1);
+    border-color: transparent;
+    background: none;
+    color: var(--kv-blue);
+    font-size: var(--kv-text-sm);
+}
+.kv-button_text:hover {
+    transform: none;
+    box-shadow: none;
+    text-decoration: underline;
+}
+
+@media (max-width: 1179.98px) {
+    .kv-panel {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    /* Closed: only the status line stays, first in the screen, so what it says is seen and read. */
+    .kv-panel:not(.kv-panel-open) {
+        display: contents;
+    }
+    .kv-panel:not(.kv-panel-open) > :not(.kv-status) {
+        display: none;
+    }
+    .kv-panel:not(.kv-panel-open) > .kv-status {
+        order: -1;
+    }
+    /* Open: a drawer over the right side, on the overlay plane, with its own scroll. */
+    .kv-panel.kv-panel-open {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 100;
+        box-sizing: border-box;
+        width: min(380px, 100%);
+        max-height: none;
+        align-content: start;
+        gap: 0;
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--kv-white);
+        box-shadow: var(--kv-shadow-overlay, 0 12px 32px rgba(43, 42, 39, 0.18), 0 2px 8px rgba(43, 42, 39, 0.12));
+        animation: kv-drawer var(--kv-motion);
+    }
+    /* Its cards lose their frame: the drawer is the surface, with a line between two cards. */
+    .kv-panel.kv-panel-open > .kv-card {
+        border-color: transparent;
+        border-radius: 0;
+    }
+    .kv-panel.kv-panel-open > .kv-card + .kv-card {
+        border-top-color: var(--kv-line);
+    }
+    .kv-panel.kv-panel-open > .kv-status:not(:empty) {
+        padding: var(--kv-space-3) var(--kv-space-4) 0;
+    }
+    .kv-panel-close {
+        display: inline-block;
+    }
+}
+@keyframes kv-drawer {
+    from {
+        opacity: 0;
+        transform: translateX(16px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-panel.kv-panel-open {
+        animation: none;
+    }
+}

@@ -1,8 +1,9 @@
 @import 'c/kvellStyles';
 
 /*
- * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in a
- * fixed column on the right, and one column below 1180px with the editor under the list.
+ * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in
+ * the shared side panel (kv-panel) on the right. Below 1180px the list takes the full width and the
+ * panel is the shared drawer over the right side, shown only while a teacher is chosen.
  */
 .teachers {
     display: grid;
@@ -12,15 +13,9 @@
     padding: var(--kv-space-4);
 }
 
-/* Narrow: the editor drops below the list; choosing a teacher moves focus to its heading, bringing it into view. */
-@media (max-width: 1180px) {
+@media (max-width: 1179.98px) {
     .teachers {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .side {
-        position: static;
-        max-height: none;
     }
 }
 
@@ -50,10 +45,7 @@
     gap: var(--kv-space-2);
 }
 
-/*
- * An editor's header: its title, then its button at the right, on one line (as on Rooms). The title
- * keeps at least 8rem, so a button too wide for the line moves under it rather than crush the title.
- */
+/* The usual schedule card's header: its title, then Copy at the right, wrapping under when too narrow. */
 .panel-head {
     display: flex;
     flex-wrap: wrap;
@@ -81,12 +73,8 @@
     overflow-wrap: anywhere;
 }
 
-/* The editor stays in view while the long list scrolls (as on Rooms and Leave); a long one scrolls inside itself. */
+/* The panel's cards, one under the other; the shared kv-panel keeps it in view with its own scroll. */
 .side {
-    position: sticky;
-    top: var(--kv-space-4);
-    max-height: calc(100vh - 2 * var(--kv-space-4));
-    overflow-y: auto;
     display: grid;
     gap: var(--kv-space-4);
     min-width: 0;
@@ -102,17 +90,17 @@
     flex: 1 1 8rem;
     min-width: 0;
     overflow-wrap: anywhere;
-    scroll-margin-top: var(--kv-space-4);
 }
 
 .save-note {
     margin: 0;
 }
 
+/* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
 .fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--kv-space-3) var(--kv-space-4);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+    gap: var(--kv-space-3);
 }
 
 .wide {
@@ -168,15 +156,14 @@
 }
 
 /*
- * A block: its times, what it is, a quiet note, and its actions. The name keeps a real width; when
- * the line is too narrow, Change and Remove wrap onto a line of their own rather than squeeze it.
- * Being changed: shaded with a full outline.
+ * A block: its times, what it is, then Change and a quiet Remove on the same line (a note, when it has
+ * one, goes under what it is). Being changed: shaded with a full outline.
  */
 .block {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(5rem, 1fr) auto;
     align-items: center;
-    gap: var(--kv-space-1) var(--kv-space-3);
+    gap: var(--kv-space-1) var(--kv-space-2);
     padding: var(--kv-space-1) var(--kv-space-2);
     border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
@@ -192,14 +179,17 @@
 }
 
 .when {
-    flex: none;
+    white-space: nowrap;
 }
 
 .block-what {
-    flex: 1 1 8rem;
-    min-width: 8rem;
+    min-width: 0;
     font-weight: 600;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+}
+
+.block-note {
+    grid-column: 2;
 }
 
 .block-note:empty {
@@ -207,10 +197,19 @@
 }
 
 .block-actions {
+    grid-row: 1;
+    grid-column: 3;
     display: flex;
-    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
     gap: var(--kv-space-1);
-    margin-left: auto;
+}
+
+/* Asking "Remove it?": the question and its answers take a line of their own under the block. */
+.block_asking .block-actions {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
 }
 
 .add {

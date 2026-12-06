@@ -33,18 +33,23 @@
             </section>
         </div>
 
-        <aside class="side" aria-label="Editor">
+        <aside class={panelClass} aria-label={panelLabel}>
             <p class="kv-status kv-label" role="status">{status}</p>
             <form lwc:if={hasEditor} class="kv-card kv-surface editor" novalidate onsubmit={save} onkeydown={handleKey}>
-                <div class="panel-head">
-                    <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
-                    <button lwc:if={weekRoomId} type="button" class="kv-button kv-button_secondary kv-focus" data-action="open-week" data-id={weekRoomId}
-                        aria-label={openWeekLabel} onclick={openWeek}>Open its week</button>
+                <div class="kv-panel-head">
+                    <div class="kv-panel-heading">
+                        <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
+                        <p lwc:if={editorKind} class="kv-panel-kind">{editorKind}</p>
+                        <a lwc:if={weekRoomId} href="#" class="kv-panel-link" data-action="open-week" data-id={weekRoomId}
+                            aria-label={openWeekLabel} onclick={openWeek}>Open its week<span aria-hidden="true"> ›</span></a>
+                    </div>
+                    <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                        aria-label={closeLabel} onclick={closePanel}>Close</button>
                 </div>
                 <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>
-                    <input id="field-name" class="kv-input" type="text" maxlength="80" data-field="name" value={fields.name.value}
+                    <input id="field-name" class="kv-input" type="text" aria-required="true" maxlength="80" data-field="name" value={fields.name.value}
                         aria-invalid={fields.name.invalid} aria-describedby={fields.name.describedBy} oninput={edit} />
                     <span lwc:if={fields.name.error} class="kv-error" id={fields.name.errorId}>{fields.name.error}</span>
                 </div>
@@ -52,7 +57,7 @@
                     <div class="pair">
                         <div class="kv-field">
                             <label for="field-childCount">{fields.childCount.label}</label>
-                            <input id="field-childCount" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="childCount" value={fields.childCount.value}
+                            <input id="field-childCount" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="childCount" aria-required="true" value={fields.childCount.value}
                                 aria-invalid={fields.childCount.invalid} aria-describedby={fields.childCount.describedBy} oninput={edit} />
                             <span lwc:if={fields.childCount.error} class="kv-error" id={fields.childCount.errorId}>{fields.childCount.error}</span>
                             <span lwc:if={fields.childCount.hint} class="kv-label" id={fields.childCount.hintId}>{fields.childCount.hint}</span>
@@ -101,7 +106,7 @@
                 <template lwc:else>
                     <div class="kv-field">
                         <label for="field-childrenPerTeacher">{fields.childrenPerTeacher.label}</label>
-                        <input id="field-childrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="childrenPerTeacher"
+                        <input id="field-childrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="childrenPerTeacher" aria-required="true"
                             value={fields.childrenPerTeacher.value} aria-invalid={fields.childrenPerTeacher.invalid}
                             aria-describedby={fields.childrenPerTeacher.describedBy} oninput={edit} />
                         <span lwc:if={fields.childrenPerTeacher.error} class="kv-error" id={fields.childrenPerTeacher.errorId}>{fields.childrenPerTeacher.error}</span>
@@ -120,7 +125,8 @@
                 </template>
                 <div class="actions">
                     <button type="submit" class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>Save</button>
-                    <button type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                    <button lwc:if={hasChanges} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                    <span lwc:if={hasChanges} class="kv-label">Not saved yet</span>
                 </div>
             </form>
             <p lwc:else class="kv-card kv-surface kv-empty editor-empty">{emptyEditorText}</p>

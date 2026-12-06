@@ -522,7 +522,8 @@ describe('a teacher\'s details', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-dov');
         expect($(el, '[data-panel="details"]').textContent).toContain('An inactive teacher is kept with their past days; nobody is deleted.');
-        expect($$(el, '[data-panel="details"] button').map((b) => b.textContent)).toEqual(['Open their week', 'Save', 'Cancel']);
+        // Close, then Save; Cancel only once something is typed; nothing that deletes (U7).
+        expect($$(el, '[data-panel="details"] button').map((b) => b.textContent)).toEqual(['Close', 'Save']);
         await type(el, '[data-field="active"]', false);
         $(el, '[data-action="save"]').click();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/), 
@@ -1482,9 +1483,7 @@ describe('what these screens never show', () => {
         escape($(el, '[data-action="copy-yes"]'));
         await flush();
         expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'copy']);
-        // "Remove it?" is kept, as Keep does; Escape with no question open does nothing.
-        escape(row.querySelector('[data-action="remove"]'));
-        await flush();
+        // "Remove it?" is kept, as Keep does, and the panel stays open.
         row.querySelector('[data-action="remove"]').click();
         await flush();
         escape(row.querySelector('[data-action="remove-yes"]'), 'Tab');
@@ -1493,6 +1492,7 @@ describe('what these screens never show', () => {
         escape(row.querySelector('[data-action="remove-yes"]'));
         await flush();
         expect([row.querySelector('[data-action="remove-yes"]'), focused()]).toEqual([null, row.querySelector('[data-action="remove"]')]);
+        expect(panel(el, 'details')).not.toBeNull();
         expect(saved).not.toHaveBeenCalled();
     });
 
@@ -1513,16 +1513,18 @@ describe('what these screens never show', () => {
 });
 
 describe('one pattern for every editor', () => {
-    test('TEACH-4 the details footer is Save then Cancel; Cancel puts back the teacher as saved and sends nothing', async () => {
+    test('TEACH-4 the details footer is Save, then Cancel once something is typed; Cancel puts back the teacher as saved and sends nothing', async () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
-        const buttons = [...panel(el, 'details').querySelectorAll('.actions button')];
-        expect(buttons.map((b) => [b.textContent, b.className])).toEqual([
+        const buttons = () => [...panel(el, 'details').querySelectorAll('.actions button')].map((b) => [b.textContent, b.className]);
+        expect(buttons()).toEqual([['Save', 'kv-button kv-focus']]);
+        await type(el, '[data-field="mobile"]', '555-9999');
+        expect(buttons()).toEqual([
             ['Save', 'kv-button kv-focus'],
             ['Cancel', 'kv-button kv-button_secondary kv-focus']
         ]);
-        await type(el, '[data-field="mobile"]', '555-9999');
+        expect(panel(el, 'details').querySelector('.actions .kv-label').textContent).toBe('Not saved yet');
         await type(el, '[data-field="name"]', '');
         $(el, '[data-action="save"]').click();
         await flush();
@@ -1609,15 +1611,19 @@ describe('the editor beside the list (round 1 review)', () => {
     const path = require('path');
     const cssOf = (dir) => fs.readFileSync(path.join(__dirname, '..', '..', dir, `${dir}.css`), 'utf8');
 
-    test('TEACH-4 laid out as Rooms and Leave: a fixed editor column that stays in view, stacked below 1180px', () => {
+    test('TEACH-4 laid out as Rooms: the shared side panel beside the list, a drawer over it below 1180px while a teacher is chosen', async () => {
         const styles = cssOf('kvellTeachers');
         expect(styles).toMatch(/\.teachers \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
-        expect(styles).toMatch(/@media \(max-width: 1180px\)/);
-        expect(styles).toMatch(/\n\.side \{[^}]*position: sticky;[^}]*overflow-y: auto;/);
-        // The same width and stacking point as Rooms and Leave.
-        for (const other of [cssOf('kvellRooms'), cssOf('kvellLeave')]) {
-            expect([other.includes('minmax(0, 1fr) 380px'), other.includes('@media (max-width: 1180px)')]).toEqual([true, true]);
-        }
+        expect(styles).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.teachers \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(styles).not.toMatch(/position: sticky/);
+        // The same width and narrow point as Rooms; the drawer itself is the shared kv-panel.
+        const rooms = cssOf('kvellRooms');
+        expect([rooms.includes('minmax(0, 1fr) 380px'), rooms.includes('@media (max-width: 1179.98px)')]).toEqual([true, true]);
+        expect(cssOf('kvellStyles')).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
+        const el = render(center());
+        expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label'), $(el, '.placeholder') !== null]).toEqual(['side kv-panel', 'Details', true]);
+        await choose(el, 't-ben');
+        expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label')]).toEqual(['side kv-panel kv-panel-open', 'Ben Sample']);
     });
 
     test('TEACH-4 choosing a teacher moves focus to the editor heading; Cancel goes back to their row, or the name when a search hides it', async () => {
@@ -1625,12 +1631,15 @@ describe('the editor beside the list (round 1 review)', () => {
         await choose(el, 't-ben');
         const heading = panel(el, 'details').querySelector('h2');
         expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
-        // The heading, then "Open their week" at its right, on one line.
-        expect([...panel(el, 'details').querySelector('.panel-head').children].map((c) => c.tagName)).toEqual(['H2', 'BUTTON']);
+        // The panel header (U7): the name, the kind under it, "Open their week ›" as a link, and Close at the right.
+        expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
+        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Teacher'], ['A', 'Open their week ›']]);
+        expect([heading.className, $(el, '[data-action="close"]').getAttribute('aria-label')]).toEqual(['kv-panel-title kv-focus', 'Close Ben Sample']);
         const search = $(el, '[data-search]');
         search.value = 'ana';
         search.dispatchEvent(new CustomEvent('input'));
         await flush();
+        await type(el, '[data-field="mobile"]', '555-9999');
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="name"]'));
@@ -1648,10 +1657,84 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(new Set(labels).size).toBe(labels.length);
     });
 
-    test('TEACH-7 a schedule block keeps a real width for its name and lets its buttons wrap rather than squeeze it', () => {
+    test('TEACH-7 a schedule block keeps its times, name, Change and a quiet Remove on one line; "Add to" is a quiet text action', async () => {
         const styles = cssOf('kvellTeachers');
-        expect(styles).toMatch(/\.block \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
-        expect(styles).toMatch(/\.block-what \{[^}]*min-width: 8rem;/);
+        expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: auto minmax\(5rem, 1fr\) auto;/);
+        expect(styles).toMatch(/\.when \{\s*white-space: nowrap;/);
+        expect(styles).toMatch(/\.block_asking \.block-actions \{[^}]*grid-column: 1 \/ -1;/);
         expect(styles).not.toMatch(/minmax\(150px, auto\)/);
+        const el = render(center());
+        await choose(el, 't-ana');
+        const row = daySection(el, 1).querySelector('.block');
+        expect([...row.querySelectorAll('.block-actions button')].map((b) => [b.textContent, b.className])).toEqual([
+            ['Change', 'kv-button kv-button_secondary kv-focus kv-button_small'],
+            ['Remove', 'kv-button kv-button_text kv-focus']
+        ]);
+        expect(daySection(el, 1).querySelector('[data-action="add-block"]').className).toBe('kv-button kv-button_text kv-focus add');
+        row.querySelector('[data-action="remove"]').click();
+        await flush();
+        expect(row.className).toBe('block block_asking');
+    });
+});
+
+describe('the side panel', () => {
+    test('TEACH-4 Close puts the teacher away, says when typed changes went with it, and returns focus to their row', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        await type(el, '[data-field="mobile"]', '555-9999');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect([panel(el, 'details'), $(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual([null, "Your changes to Ben Sample weren't saved.", rowOf(el, 't-ben')]);
+        expect(rowOf(el, 't-ben').getAttribute('aria-pressed')).toBe('false');
+        // With a search hiding the row, focus goes to the search; nothing typed, nothing said.
+        await choose(el, 't-ben');
+        const search = $(el, '[data-search]');
+        search.value = 'ana';
+        search.dispatchEvent(new CustomEvent('input'));
+        await flush();
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect([$(el, '.status').textContent, el.shadowRoot.activeElement]).toEqual(['', search]);
+        // A new teacher: back to Add.
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Nia New');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect([$(el, '.status').textContent, el.shadowRoot.activeElement.dataset.action]).toEqual(["The new teacher wasn't added.", 'add']);
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-18 Escape in the panel closes it, unless a block form or a question inside takes it first; a change being saved is not called dropped', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        const escape = (node, key = 'Escape') => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+        await choose(el, 't-ana');
+        escape($(el, '[data-field="mobile"]'), 'Enter');
+        await flush();
+        expect(panel(el, 'details')).not.toBeNull();
+        escape($(el, '[data-field="mobile"]'));
+        await flush();
+        expect([panel(el, 'details'), el.shadowRoot.activeElement]).toEqual([null, rowOf(el, 't-ana')]);
+        // Escape on the panel's status line with nothing open does nothing.
+        escape($(el, '.status'));
+        await flush();
+        // A change sent and waiting: closing doesn't say it was dropped.
+        await choose(el, 't-ben');
+        await type(el, '[data-field="mobile"]', '555-9999');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        escape($(el, '[data-field="mobile"]'));
+        await flush();
+        expect([panel(el, 'details'), $(el, '.status').textContent]).toEqual([null, '']);
+    });
+
+    test('TEACH-6 the fields that must be filled say so in their label and to screen readers', async () => {
+        const el = render(center());
+        await choose(el, 't-ben');
+        expect($$(el, '[data-panel="details"] [aria-required="true"]').map((i) => [i.dataset.field, i.closest('label').querySelector('span').textContent]))
+            .toEqual([['name', 'Name (required)'], ['role', 'Role (required)']]);
     });
 });
