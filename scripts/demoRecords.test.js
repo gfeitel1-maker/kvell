@@ -1,0 +1,110 @@
+/**
+ * The demo center's Salesforce records: read back through kvellRecords (as if Salesforce had saved
+ * them), they plan exactly the same day as the demo center itself.
+ */
+import { demoCenter, DEMO_DATE } from '../preview/syntheticCenter';
+import { demoTreeFiles, demoDayProblem, refOf, RECORDS_PER_FILE, KVELL_OBJECTS } from '../preview/demoRecords';
+import { toCenterData } from '../force-app/main/default/lwc/kvellRecords/kvellRecords';
+import { planDay } from '../force-app/main/default/lwc/coverageRules/coverageRules';
+
+const LISTS = {
+    Kvell_Center__c: 'centers',
+    Kvell_Age_Group__c: 'ageGroups',
+    Kvell_Room__c: 'rooms',
+    Kvell_Room_Age_Group__c: 'roomAgeGroups',
+    Kvell_Teacher__c: 'teachers',
+    Kvell_Usual_Block__c: 'usualBlocks',
+    Kvell_Daily_Count__c: 'dailyCounts',
+    Kvell_Absence__c: 'absences',
+    Kvell_Cover__c: 'covers',
+    Kvell_Special_Day__c: 'specialDays',
+    Kvell_Special_Day_Room__c: 'specialDayRooms'
+};
+
+/** What the Apex loader would return once Salesforce saved these records: the reference is the Id. */
+function asLoaded(files) {
+    const raw = {};
+    for (const f of files) {
+        for (const { attributes, ...fields } of f.records) {
+            const record = { Id: attributes.referenceId };
+            for (const [k, v] of Object.entries(fields)) {
+                if (v !== null) record[k] = typeof v === 'string' && v.startsWith('@') ? v.slice(1) : v;
+            }
+            (raw[LISTS[f.sobject]] ??= []).push(record);
+        }
+    }
+    return raw;
+}
+
+/** The demo center with its ids written the way the import writes references. */
+function withRefIds(data) {
+    const ids = (list, keys) => list.map((x) => {
+        const out = { ...x };
+        for (const k of keys) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
+        return out;
+    });
+    return {
+        ...data,
+        center: { ...data.center, specialDays: ids(data.center.specialDays, ['id', 'roomIds']) },
+        ageGroups: ids(data.ageGroups, ['id']),
+        rooms: ids(data.rooms, ['id', 'ageGroupIds']),
+        teachers: ids(data.teachers, ['id']),
+        usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
+        dailyCounts: ids(data.dailyCounts, ['roomId']),
+        absences: ids(data.absences, ['id', 'teacherId']),
+        covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
+    };
+}
+
+describe('demo records', () => {
+    const files = demoTreeFiles(demoCenter());
+
+    test('read back, they plan the demo day and a usual day exactly as the demo center does', () => {
+        const loaded = toCenterData(asLoaded(files));
+        const expected = withRefIds(demoCenter());
+        for (const date of [DEMO_DATE, '2026-12-08']) {
+            expect(planDay(expected, date).rooms).toHaveLength(30);
+            expect(planDay(loaded, date)).toEqual(planDay(expected, date));
+        }
+    });
+
+    test('every record arrives, parents before children, at most 200 to a file', () => {
+        const count = (type) => files.filter((f) => f.sobject === type).reduce((n, f) => n + f.records.length, 0);
+        const data = demoCenter();
+        expect([count('Kvell_Teacher__c'), count('Kvell_Usual_Block__c'), count('Kvell_Absence__c')]).toEqual([
+            data.teachers.length, data.usualBlocks.length, data.absences.length
+        ]);
+        expect(files.every((f) => f.records.length <= RECORDS_PER_FILE)).toBe(true);
+        const seen = new Set();
+        for (const f of files) {
+            for (const r of f.records) {
+                for (const v of Object.values(r)) if (typeof v === 'string' && v.startsWith('@')) expect(seen.has(v.slice(1))).toBe(true);
+            }
+            for (const r of f.records) seen.add(r.attributes.referenceId);
+        }
+        expect(seen.size).toBe(files.reduce((n, f) => n + f.records.length, 0));
+        expect([...seen].every((ref) => /^[A-Za-z0-9]+$/.test(ref))).toBe(true);
+    });
+
+    test('the demo day can be moved to another date, and plans the same there', () => {
+        const moved = demoTreeFiles(demoCenter(), { date: '2027-01-04' });
+        const dates = moved.flatMap((f) => f.records.map((r) => r.Date__c)).filter(Boolean);
+        expect(dates.length).toBeGreaterThan(0);
+        expect(new Set(dates)).toEqual(new Set(['2027-01-04']));
+        const there = planDay(toCenterData(asLoaded(moved)), '2027-01-04').rooms;
+        expect(there).toEqual(planDay(withRefIds(demoCenter()), DEMO_DATE).rooms);
+    });
+
+    test('only a real date on a day the center is open can be the demo day', () => {
+        const data = demoCenter();
+        expect(demoDayProblem('2027-01-04', data)).toBeNull();
+        expect(demoDayProblem('2026-02-30', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('2026-13-01', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('next monday', data)).toMatch(/^Not a date/);
+        expect(demoDayProblem('2026-12-06', data)).toBe('2026-12-06 is a Sunday, when the demo center is closed. Choose a weekday.');
+    });
+
+    test('the loader checks every Kvell object before it adds anything', () => {
+        expect([...new Set(files.map((f) => f.sobject))].sort()).toEqual([...KVELL_OBJECTS].sort());
+    });
+});
