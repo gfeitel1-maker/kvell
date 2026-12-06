@@ -1,5 +1,5 @@
 import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
 
@@ -86,6 +86,13 @@ export function roundUp({ data, today, chosen }) {
     const setup = [];
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
     const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
+    const groupsById = new Map((data.ageGroups ?? []).map((g) => [g.id, g]));
+    // Why a room's need is unknown: its child count, an age group's ratio, or no age group at all.
+    const unknownWhy = (planned) => {
+        if (planned.children === null) return 'the child count needs fixing';
+        const hasGroup = (roomsById.get(planned.roomId).ageGroupIds ?? []).some((id) => groupsById.has(id));
+        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; give it ${aWord('ageGroup', words)}`;
+    };
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
@@ -108,7 +115,7 @@ export function roundUp({ data, today, chosen }) {
                 id: `unknown-${planned.roomId}`,
                 mark: 'kv-mark-unknown',
                 title: name,
-                detail: `Its need can't be worked out: ${planned.children === null ? 'the child count' : `the ${w('ratio')}`} needs fixing`,
+                detail: `Its need can't be worked out: ${unknownWhy(planned)}`,
                 tag: 'Setup',
                 actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
             });
@@ -138,7 +145,7 @@ export function roundUp({ data, today, chosen }) {
                 detail: `No ${w('lead')} on its ${w('usualSchedule')} today`,
                 tag: 'Setup',
                 actions: [
-                    { key: 'teachers', label: `Change a ${w('usualSchedule')} in ${Word('teachers', words)}`, screen: 'teachers' },
+                    { key: 'teachers', label: `Change ${aWord('usualSchedule', words)} in ${Word('teachers', words)}`, screen: 'teachers' },
                     { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
                 ]
             });
@@ -231,14 +238,14 @@ export function roundUp({ data, today, chosen }) {
     ];
 
     // Calendar: the week, Monday to Sunday around today, and the month (D58).
+    const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
     const monday = addDays(today, 1 - weekdayOf(today));
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), today, roomsById, words));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
     const month = today.slice(0, 7);
     const first = `${month}-01`;
-    const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '' });
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
     }
 
     return {
@@ -271,31 +278,57 @@ function statusOf(planned) {
     return 'tile kv-mark-ok';
 }
 
-/** One day of the week: its name and date, and a tile for each room in the shared marks. */
-function dayTile(date, plan, today, roomsById, words) {
-    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))) };
-    const className = 'day kv-target kv-focus';
-    base.today = date === today;
-    // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
-    const said = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
-    if (!plan) return { ...base, className: `${className} day_dashed`, tiles: [], label: `${said}: not loaded yet` };
-    if (plan.closed) return { ...base, className: `${className} kv-mark-closed day_dashed`, tiles: [], label: `${said}: ${word('closedDay', words)}` };
-    // planDay only lists rooms from the data, so every room has its record.
-    const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
-    return { ...base, className, tiles: rooms.map((r) => ({ key: r.roomId, className: statusOf(r) })), label: `${said}: ${countsLabel(daySummary(plan), words)}` };
+/** A special day's name, as the week and the month say it. */
+function specialName(special) {
+    return special.label?.trim() || 'Special day';
 }
 
+/**
+ * One day of the week (D58): its name and date, a tile for each room in the shared marks, how many
+ * teachers are out, and a closed or special day's name, marked as the month marks it.
+ */
+function dayTile(date, plan, special, today, roomsById, words) {
+    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), out: '', special: special ? specialName(special) : '' };
+    let className = 'day kv-target kv-focus';
+    base.today = date === today;
+    // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
+    let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
+    let tiles = [];
+    if (!plan) {
+        className += ' day_dashed';
+        label += ': not loaded yet';
+    } else if (plan.closed) {
+        className += ' kv-mark-closed day_dashed';
+        label += `: ${word('closedDay', words)}`;
+    } else {
+        // planDay only lists rooms from the data, so every room has its record.
+        const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
+        tiles = rooms.map((r) => ({ key: r.roomId, className: statusOf(r) }));
+        const counts = daySummary(plan);
+        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} ${word('absent', words)}`;
+        label += `: ${countsLabel(counts, words)}`;
+    }
+    if (special) {
+        className += ' day_special';
+        label += `. ${base.special}`;
+    }
+    return { ...base, className, tiles, label };
+}
+
+/** A day's counts in words; no lead is said only when a room has none (the lead check is off by default, D74). */
 function countsLabel(counts, words) {
     const w = (k) => word(k, words);
     const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-    return `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')}, ${counts.roomsNoLead} with no ${w('lead')}, ${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`;
+    const noLead = counts.roomsNoLead > 0 ? `, ${counts.roomsNoLead} with no ${w('lead')}` : '';
+    return `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')}${noLead}, ${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`;
 }
 
 /** One day of the month (D58), in the shared marks by its problems, with a special day's corner. */
 function monthCell(date, plan, special, today, words) {
-    const base = { key: date, date, number: String(Number(date.slice(8))), count: '', out: '' };
+    const base = { key: date, date, number: String(Number(date.slice(8))), count: '', out: '', today: date === today };
     let className = 'cell kv-target kv-focus';
-    let label = `${base.number}, ${dateLabel(date)}`;
+    // The label starts with the words shown in the cell, Today included (WCAG 2.5.3).
+    let label = `${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
     if (!plan) {
         className += ' cell_dashed';
         label += ': not loaded yet';
@@ -313,11 +346,7 @@ function monthCell(date, plan, special, today, words) {
     }
     if (special) {
         className += ' cell_special';
-        label += `. ${special.label?.trim() || 'Special day'}`;
-    }
-    if (date === today) {
-        className += ' cell_today';
-        label = `Today, ${label}`;
+        label += `. ${specialName(special)}`;
     }
     return { ...base, className, label };
 }

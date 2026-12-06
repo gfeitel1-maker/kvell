@@ -19,6 +19,10 @@ describe('SHOW-2 words (D3, D48)', () => {
         expect(aWord('room')).toBe('a room');
         expect(aWord('room', { room: 'area' })).toBe('an area');
         expect(aWord('teacher', { teacher: 'Educator' })).toBe('an Educator');
+        expect(aWord('usualSchedule')).toBe('a usual schedule');
+        expect(['unit', 'Usual week', 'user', 'eurythmy room', 'one-room class', 'umbrella', 'under-two room', 'usher', 'ending'].map((w) => aWord('room', { room: w }))).toEqual([
+            'a unit', 'a Usual week', 'a user', 'a eurythmy room', 'a one-room class', 'an umbrella', 'an under-two room', 'an usher', 'an ending'
+        ]);
     });
 
     test('the center\'s saved words are read safely', () => {
