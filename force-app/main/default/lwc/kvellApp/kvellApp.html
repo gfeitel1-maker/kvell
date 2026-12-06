@@ -4,59 +4,70 @@
         <main class="main">
             <header class="toolbar">
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
-                <span lwc:if={dateLabel} class="date">{dateLabel}</span>
-                <template lwc:if={isDay}>
-                    <span class="day-nav" role="group" aria-label="Choose a day">
-                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>Previous day</button>
-                        <button class={todayClass} data-nav="today" aria-pressed={todayShown} onclick={backToToday}>Today</button>
-                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>Next day</button>
-                    </span>
-                </template>
+                <span lwc:if={dateLabel} class="date" aria-live="polite">{dateLabel}</span>
             </header>
+            <!-- Coverage: one view switch and one Previous / Today / Next in the view's unit, sharing one date (D90). -->
+            <div lwc:if={isDay} class="view-bar">
+                <div class="kv-tabs" role="tablist" aria-label="Coverage view" onkeydown={moveView}>
+                    <button id="view-rooms" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.rooms.selected} aria-controls="coverage-view" tabindex={viewTabs.rooms.tabIndex} data-view="rooms" onclick={chooseView}>{viewTabs.rooms.label}</button>
+                    <button id="view-teachers" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.teachers.selected} aria-controls="coverage-view" tabindex={viewTabs.teachers.tabIndex} data-view="teachers" onclick={chooseView}>{viewTabs.teachers.label}</button>
+                    <button id="view-week" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
+                    <button id="view-month" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
+                </div>
+                <span class="day-nav" role="group" aria-label={navLabel}>
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
+                    <button class={todayClass} data-nav="today" aria-pressed={todayShown} onclick={backToToday}>Today</button>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
+                </span>
+            </div>
             <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
-                <!-- What the grid says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
-                <div lwc:if={isDay} class="day-status-row">
-                    <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                    <button lwc:if={showToSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                    <button lwc:if={showNextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{nextUnderLabel}</button>
-                </div>
-                <div lwc:if={isDay} class="body">
-                    <p lwc:if={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
-                    <c-kvell-daily-view
-                        lwc:else
-                        class="day"
-                        plan={plan}
-                        rooms={rooms}
-                        words={words}
-                        focus-room={focusRoom}
-                        covers={dayCovers}
-                        chosen={request}
-                        now={nowClock}
-                        onassigncover={openCover}
-                        onshowcovers={showCovers}
-                        oncollapse={closeCover}
-                        onopenroom={openRoom}
-                    >
-                        <c-kvell-cover-panel
-                            lwc:if={hasPanel}
-                            slot="expand"
-                            class="cover"
-                            request={request}
-                            options={options}
-                            covers={panelCovers}
-                            staffing={staffing}
+                <div lwc:if={isDay} id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
+                    <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
+                    <div lwc:if={isRoomsView} class="day-status-row">
+                        <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
+                        <button lwc:if={showToSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={showNextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{nextUnderLabel}</button>
+                    </div>
+                    <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
+                    <p lwc:elseif={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
+                    <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={teachers} rooms={rooms} words={words} now={nowClock} onopenteacher={openTeacher}></c-kvell-teacher-day>
+                    <div lwc:else class="body">
+                        <c-kvell-daily-view
+                            class="day"
+                            plan={plan}
                             rooms={rooms}
                             words={words}
-                            onchoose={chooseCover}
-                            onremove={removeCover}
-                            onclose={closeCover}
-                        ></c-kvell-cover-panel>
-                    </c-kvell-daily-view>
+                            focus-room={focusRoom}
+                            covers={dayCovers}
+                            chosen={request}
+                            now={nowClock}
+                            onassigncover={openCover}
+                            onshowcovers={showCovers}
+                            oncollapse={closeCover}
+                            onopenroom={openRoom}
+                        >
+                            <c-kvell-cover-panel
+                                lwc:if={hasPanel}
+                                slot="expand"
+                                class="cover"
+                                request={request}
+                                options={options}
+                                covers={panelCovers}
+                                staffing={staffing}
+                                rooms={rooms}
+                                words={words}
+                                onchoose={chooseCover}
+                                onremove={removeCover}
+                                onclose={closeCover}
+                            ></c-kvell-cover-panel>
+                        </c-kvell-daily-view>
+                    </div>
                 </div>
-                <c-kvell-calendar lwc:if={isCalendar} data={data} today={today} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
+                <!-- Calendar is where the school year is set up (D91). -->
+                <c-kvell-school-year lwc:if={isCalendar} data={data} today={today} words={words} onsave={passSave} onnavigate={navigate} onneeddata={passNeedData}></c-kvell-school-year>
                 <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={roomId} age-group-id={ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>

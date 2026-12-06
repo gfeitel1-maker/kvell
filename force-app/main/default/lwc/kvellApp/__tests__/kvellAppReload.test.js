@@ -73,8 +73,21 @@ describe('ACT-15 a reload plans each day at most once, and only the days shown',
         expect(plannedOnce(calls)).toBe(true);
     });
 
-    test('the calendar plans the days of its week and month once each', async () => {
-        const calls = await reload(await onScreen('calendar'));
+    test('the Teachers view plans its day once, shared with the counts; Calendar (the school year) plans no days', async () => {
+        const el = await onScreen('day');
+        el.shadowRoot.querySelector('[data-view="teachers"]').click();
+        await flush();
+        const calls = await reload(el);
+        expect(dates(calls)).toEqual([MONDAY]);
+        expect(plannedOnce(calls)).toBe(true);
+        expect(dates(await reload(await onScreen('calendar')))).toEqual([MONDAY]);
+    });
+
+    test('Coverage\'s Week and Month plan the days of the week and month once each', async () => {
+        const el = await onScreen('day');
+        el.shadowRoot.querySelector('[data-view="month"]').click();
+        await flush();
+        const calls = await reload(el);
         expect(dates(calls)).toEqual(Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`));
         expect(new Set(calls.map((c) => c.data)).size).toBe(1);
         expect(plannedOnce(calls)).toBe(true);

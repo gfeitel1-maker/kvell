@@ -51,7 +51,7 @@ function toClock(minutes) {
  * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
  * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
  * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
- * worked out only with `calendar` (the Calendar screen): they plan every day of the month, which
+ * worked out only with `calendar` (Coverage's Week and Month): they plan every day of the month, which
  * the home and the counts beside the screens don't show (S4). `weeks` and `months` move the
  * calendar's week and month on from today's (Previous / Next).
  */
@@ -105,7 +105,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 tag: '',
                 actions: [
                     { key: 'assign', label: `Assign ${w('cover')}`, primary: true, roomId: planned.roomId, start: first.start, end: first.end },
-                    { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
+                    { key: 'grid', label: 'Open in Coverage', roomId: planned.roomId }
                 ]
             });
         }
@@ -120,7 +120,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 title: name,
                 detail: `Its need can't be worked out: ${unknownWhy(planned)}`,
                 tag: 'Setup',
-                actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+                actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in Coverage', roomId: planned.roomId }]
             });
         }
     }
@@ -136,7 +136,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             title: teacherName(cover.teacherId),
             detail: `${Word('covering', words)} ${roomName(cover.roomId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
             tag: '',
-            actions: [{ key: 'grid', label: 'Open in the grid', roomId: cover.roomId }]
+            actions: [{ key: 'grid', label: 'Open in Coverage', roomId: cover.roomId }]
         });
     }
     if (noLeadRooms.length) {
@@ -147,7 +147,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             title: `No ${w('lead')} at times`,
             detail: `${noLeadRooms.length} ${w(noLeadRooms.length === 1 ? 'room' : 'rooms')}: ${noLeadRooms.length > 3 ? `${shown} and ${noLeadRooms.length - 3} more` : shown}`,
             tag: '',
-            actions: [{ key: 'grid', label: 'Open in the grid' }]
+            actions: [{ key: 'grid', label: 'Open in Coverage' }]
         });
     }
 
@@ -164,7 +164,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 tag: 'Setup',
                 actions: [
                     { key: 'teachers', label: `Change ${aWord('usualSchedule', words)} in ${Word('teachers', words)}`, screen: 'teachers' },
-                    { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
+                    { key: 'grid', label: 'Open in Coverage', roomId: planned.roomId }
                 ]
             });
         }

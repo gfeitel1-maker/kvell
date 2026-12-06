@@ -26,6 +26,7 @@ async function js(expr) { const r = await send('Runtime.evaluate', { expression:
 const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*').forEach(e => { if (e.matches(sel)) out.push(e); if (e.shadowRoot) deep(e.shadowRoot, sel, out); }); return out; }
 function nav(name){ const b=[...deep(document,'c-kvell-nav')[0].shadowRoot.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(name)); b.click(); }
 function clickText(host, re, n=0){ const root=deep(document,host)[0].shadowRoot; const b=[...root.querySelectorAll('button,[role=button],a')].filter(b=>re.test(b.textContent.trim())||re.test(b.getAttribute('aria-label')||''))[n]; if(!b) throw new Error('no '+re+' in '+host); b.click(); }
+function view(key){ deep(document,'c-kvell-app')[0].shadowRoot.querySelector('[data-view='+key+']').click(); }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));`;
 async function shot(name) {
   await sleep(700);
@@ -59,9 +60,12 @@ async function ax(name) {
 }
 const STEPS = [
   ['01-today', `nav('Today')`],
-  ['02-grid', `nav('Grid')`],
+  ['02-coverage-rooms', `nav('Coverage'); await wait(300); view('rooms')`],
   ['03-assign-cover', `const dv=deep(document,'c-kvell-daily-view')[0].shadowRoot; [...dv.querySelectorAll('button')].find(b=>/under/i.test(b.getAttribute('aria-label')||'')).click()`],
-  ['04-calendar', `nav('Calendar')`],
+  ['04-coverage-teachers', `view('teachers')`],
+  ['04b-coverage-week', `view('week')`],
+  ['04c-coverage-month', `view('month')`],
+  ['04d-calendar', `view('rooms'); nav('Calendar')`],
   ['05-rooms', `nav('Rooms')`],
   ['06-room-editor', `clickText('c-kvell-rooms', /^Infants 1/)`],
   ['07-room-week', `clickText('c-kvell-rooms', /Open its week/)`],

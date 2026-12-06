@@ -156,9 +156,9 @@ describe('home', () => {
             await flush();
             return [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.dataset.screen]);
         };
-        expect(await actionsOf(0)).toEqual([['Fix it in Rooms', false, 'rooms'], ['Open in the grid', false, undefined]]);
+        expect(await actionsOf(0)).toEqual([['Fix it in Rooms', false, 'rooms'], ['Open in Coverage', false, undefined]]);
         panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
-        expect(await actionsOf(1)).toEqual([['Change a usual schedule in Teachers', false, 'teachers'], ['Open in the grid', false, undefined]]);
+        expect(await actionsOf(1)).toEqual([['Change a usual schedule in Teachers', false, 'teachers'], ['Open in Coverage', false, undefined]]);
         panel(el, 'chosen').querySelector('[data-action="teachers"]').click();
         expect(await actionsOf(2)).toEqual([['Fix it in Rooms', false, 'rooms']]);
         panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
@@ -212,7 +212,7 @@ describe('home', () => {
             .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, while absent: it fills nothing', '', 'mark kv-mark-cover']);
         row.click();
         await flush();
-        expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in the grid']);
+        expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
         // The day summary keeps to rooms under and covers.
         const writeText = jest.fn().mockResolvedValue();
@@ -233,7 +233,7 @@ describe('home', () => {
         const inline = () => [...el.shadowRoot.querySelectorAll('[data-panel="chosen-inline"]')];
         // Only the chosen row has its actions under it, the same as the column beside the list.
         expect(inline().map((d) => [d.previousElementSibling.dataset.id, d.getAttribute('aria-label'), [...d.querySelectorAll('button')].map((b) => b.textContent)]))
-            .toEqual([[rowsOf(el, 'coverage')[0].dataset.id, 'Toddlers', ['Assign cover', 'Open in the grid']]]);
+            .toEqual([[rowsOf(el, 'coverage')[0].dataset.id, 'Toddlers', ['Assign cover', 'Open in Coverage']]]);
         const days = opened(el);
         inline()[0].querySelector('[data-action="assign"]').click();
         expect(days.mock.calls[0][0].detail).toEqual({ date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' });
@@ -457,7 +457,7 @@ describe('home', () => {
     test('SHOW-17 an action that only goes to another screen or the grid is a link; the main action stays a button (U21)', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
-        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus wide'], ['Open in the grid', 'kv-link kv-link_forward kv-focus']]);
+        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus wide'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="grid"]').click();
         expect(handler).toHaveBeenCalledTimes(1);

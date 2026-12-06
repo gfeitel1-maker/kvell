@@ -1,20 +1,22 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { addDays } from 'c/coverageRules';
+import { addDays, weekdayOf } from 'c/coverageRules';
 
 const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
 /**
- * Calendar (D58): a week and a month, each day in the shared marks by its problems and in words (how
- * many are out, how many rooms are under or "All covered", special days named), so no legend is
- * needed (D55). Previous / This / Next move the week and the month. Choosing a day opens it on the grid.
+ * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in the
+ * shared marks by its problems and in words (how many are out, how many rooms are under or "All
+ * covered", special days named), so no legend is needed (D55). Coverage's own Previous / Today /
+ * Next moves `date` (SHOW-41); choosing a day opens it.
  *
- * Inputs: `data`, `today`. Events: `openday` { date }; `needdata` { date, to } with the first and
- * last date shown when the records held don't cover them all (the frame passes it on), once each.
+ * Inputs: `data`, `today`, `date` (the date Coverage shows; today when not given), `view` ('week',
+ * the default, or 'month'). Events: `openday` { date }; `needdata` { date, to } with the first and
+ * last date worked out when the records held don't cover them all (the frame passes it on), once each.
  */
 export default class KvellCalendar extends LightningElement {
     view = emptyView();
-    input = { data: undefined, today: undefined, calendar: true, weeks: 0, months: 0 };
+    input = { data: undefined, today: undefined, date: undefined, kind: 'week' };
     asked = '';
     focusDate = null; // the month's one Tab stop (roving), once the admin has moved it
     focusAfter = false;
@@ -35,13 +37,50 @@ export default class KvellCalendar extends LightningElement {
         this.change({ today: value });
     }
 
+    /** The date Coverage shows: the week or month holding it is drawn. */
+    @api
+    get date() {
+        return this.input.date;
+    }
+    set date(value) {
+        this.focusDate = null;
+        this.change({ date: value });
+    }
+
+    /** 'week' or 'month'. */
+    @api
+    get kind() {
+        return this.input.kind;
+    }
+    set kind(value) {
+        this.change({ kind: value === 'month' ? 'month' : 'week' });
+    }
+
+    /** The week and month holding the date, as offsets from today's for the round-up. */
     change(changes) {
         this.input = { ...this.input, ...changes };
-        this.view = roundUp(this.input);
+        const { data, today } = this.input;
+        const date = this.input.date || today;
+        const monday = (d) => addDays(d, 1 - weekdayOf(d));
+        const months = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+        const weeks = date && today ? Math.round((Date.parse(monday(date)) - Date.parse(monday(today))) / (7 * 86400000)) : 0;
+        this.view = roundUp({ data, today, calendar: true, weeks, months: date && today ? months(date) - months(today) : 0 });
     }
 
     get hasData() {
         return Boolean(this.input.data && this.input.today);
+    }
+
+    get isWeek() {
+        return this.input.kind !== 'month';
+    }
+
+    get weekName() {
+        return `Week, ${this.view.weekLabel}`;
+    }
+
+    get monthName() {
+        return `Month, ${this.view.month.label}`;
     }
 
     renderedCallback() {
@@ -58,65 +97,10 @@ export default class KvellCalendar extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: shown.from, to: shown.to } }));
     }
 
-    get weekTitle() {
-        return this.input.weeks === 0 ? 'This week' : 'Week';
-    }
-
-    get monthTitle() {
-        return this.input.months === 0 ? 'This month' : 'Month';
-    }
-
-    /**
-     * Already showing today's week or month: "This week" / "This month" is chosen (pressed, shaded
-     * with a full outline, D73), the "you are here" look, never a faded button that reads as broken.
-     */
-    get thisWeekShown() {
-        return String(this.input.weeks === 0);
-    }
-
-    get thisMonthShown() {
-        return String(this.input.months === 0);
-    }
-
-    get thisWeekClass() {
-        return thisClass(this.input.weeks === 0);
-    }
-
-    get thisMonthClass() {
-        return thisClass(this.input.months === 0);
-    }
-
-    previousWeek() {
-        this.change({ weeks: this.input.weeks - 1 });
-    }
-
-    thisWeek() {
-        this.change({ weeks: 0 });
-    }
-
-    nextWeek() {
-        this.change({ weeks: this.input.weeks + 1 });
-    }
-
-    previousMonth() {
-        this.focusDate = null;
-        this.change({ months: this.input.months - 1 });
-    }
-
-    thisMonth() {
-        this.focusDate = null;
-        this.change({ months: 0 });
-    }
-
-    nextMonth() {
-        this.focusDate = null;
-        this.change({ months: this.input.months + 1 });
-    }
-
-    /** The month's days: only one is a Tab stop, the one moved to, else today, else the first (U18). */
+    /** The month's days: only one is a Tab stop, the one moved to, else the date shown, else today, else the first (U18). */
     get monthDays() {
         const days = this.view.month.days.filter((d) => d.number);
-        const stop = days.find((d) => d.date === this.focusDate) ?? days.find((d) => d.today) ?? days[0];
+        const stop = days.find((d) => d.date === this.focusDate) ?? days.find((d) => d.date === this.input.date) ?? days.find((d) => d.today) ?? days[0];
         return this.view.month.days.map((d) => ({ ...d, tabIndex: stop && d.date === stop.date ? '0' : '-1' }));
     }
 
@@ -139,9 +123,4 @@ export default class KvellCalendar extends LightningElement {
     openDay(event) {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
     }
-}
-
-/** "This week" / "This month": the small outlined button, chosen while today's shows. */
-function thisClass(shown) {
-    return `kv-button kv-button_secondary kv-button_small kv-focus${shown ? ' kv-selected' : ''}`;
 }

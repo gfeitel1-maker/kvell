@@ -3,12 +3,20 @@ import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, clockIn } from 'c/kvellGrid';
+import { weekLabel } from 'c/kvellDates';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'setup', 'room', 'teacher'];
 // The screens whose editors can hold changes not saved, and the component that knows (SHOW-35).
 const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-kvell-teachers' };
+// Coverage's views (D90), in the order of its view switch; each moves its date by its own unit.
+const VIEWS = [
+    { key: 'rooms', unit: 'day' },
+    { key: 'teachers', unit: 'day' },
+    { key: 'week', label: 'Week', unit: 'week' },
+    { key: 'month', label: 'Month', unit: 'month' }
+];
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
@@ -21,7 +29,7 @@ const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-k
  * "Loading" instead of a plan made without its absences and covers.
  * Events: `needdata` { date, from?, to? } when records are needed that may not be held, so the
  *         holder can load around `date` (`from` and `to`: the first and last days that must be
- *         held with it). The frame asks for the day chosen on the grid, and for today's records
+ *         held with it). The frame asks for the date chosen on Coverage, and for today's records
  *         (its week, its month and the 31 days after it) on every other screen but a room's week,
  *         which asks for its own dates, as the Time off screen does;
  *         `save` { change } when the admin makes a change:
@@ -42,7 +50,7 @@ const EDITORS = { setup: 'c-kvell-setup', rooms: 'c-kvell-rooms', teachers: 'c-k
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null };
     plan;
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
@@ -54,7 +62,8 @@ export default class KvellApp extends LightningElement {
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
     coverNext = null; // after a cover saved: { roomId, message } (the room covered; whether a message to the teacher waits in To send), for the ways on (U12)
     staffing = null; // Assign cover's stretch: { have, need }, for its summary line
-    minute = 0; // the minute now, moved on only while today's grid shows, so the now line follows the clock
+    minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
+    focusTab = false; // focus the chosen view's tab once drawn (after the arrow keys move it)
     clockTimer = null;
 
     connectedCallback() {
@@ -88,7 +97,7 @@ export default class KvellApp extends LightningElement {
         const pending = value && this.pendingCovers.get(value.token);
         if (!pending) return;
         this.pendingCovers.delete(value.token);
-        if (this.screen !== 'day') return;
+        if (this.screen !== 'day' || this.state.view !== 'rooms') return;
         const words = this.words;
         const on = pending.date === this.state.date ? '' : ` on ${longDate(pending.date)}`;
         let said;
@@ -211,6 +220,85 @@ export default class KvellApp extends LightningElement {
         return this.screen === 'calendar';
     }
 
+    /** Coverage's view now (D90): the day by room, the day by teacher, the week or the month. */
+    get coverageView() {
+        return VIEWS.find((v) => v.key === this.state.view);
+    }
+
+    get isRoomsView() {
+        return this.isDay && this.state.view === 'rooms';
+    }
+
+    get isTeachersView() {
+        return this.isDay && this.state.view === 'teachers';
+    }
+
+    /** The Week or Month view: the calendar's days (D58), moved here from Calendar. */
+    get isCalendarView() {
+        return this.isDay && this.coverageView.unit !== 'day';
+    }
+
+    get calendarKind() {
+        return this.state.view;
+    }
+
+    get date() {
+        return this.state.date;
+    }
+
+    get teachers() {
+        return this.state.data?.teachers ?? [];
+    }
+
+    /**
+     * Coverage's view switch (SHOW-40): the shared tabs (kv-tabs), the chosen one raised and the only
+     * Tab stop, the arrow keys moving between them.
+     */
+    get viewTabs() {
+        const tabs = {};
+        for (const v of VIEWS) {
+            const chosen = v.key === this.state.view;
+            tabs[v.key] = { label: this.viewName(v), selected: String(chosen), tabIndex: chosen ? '0' : '-1' };
+        }
+        return tabs;
+    }
+
+    /** A view's name: Rooms and Teachers in the center's words. */
+    viewName(v) {
+        return v.unit === 'day' ? Word(v.key, this.words) : v.label;
+    }
+
+    /** The view's panel is named by its tab: "Rooms view". */
+    get panelLabel() {
+        return `${this.viewName(this.coverageView)} view`;
+    }
+
+    /** A view chosen: the same date in that view; anything open on the old view closes. */
+    chooseView(event) {
+        this.setView(event.currentTarget.dataset.view);
+    }
+
+    setView(view) {
+        if (view === this.state.view) return;
+        this.coverStatus = '';
+        this.update({ view, request: null, focusRoom: null });
+    }
+
+    /** Arrow keys, Home and End move between the views, choosing as they go (the ARIA tabs pattern). */
+    moveView(event) {
+        const at = VIEWS.findIndex((v) => v.key === this.state.view);
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: VIEWS.length - 1 }[event.key];
+        if (to === undefined) return;
+        event.preventDefault();
+        this.setView(VIEWS[(to + VIEWS.length) % VIEWS.length].key);
+        this.focusTab = true;
+    }
+
+    /** A teacher's name on the Teachers view: their week. */
+    openTeacher(event) {
+        this.show({ screen: 'teacher', teacherId: event.detail.teacherId });
+    }
+
     get isRooms() {
         return this.screen === 'rooms';
     }
@@ -251,8 +339,8 @@ export default class KvellApp extends LightningElement {
         const badge = (n, said) => (n ? { badge: String(n), badgeWords: `, ${n} ${said}` } : {});
         return [
             { key: 'home', label: 'Today', ...badge(counts.needs, 'to look at') },
-            { key: 'day', label: 'Grid', hint: `day by ${word('room', words)}` },
-            { key: 'calendar', label: 'Calendar', hint: 'week, month' },
+            { key: 'day', label: 'Coverage', hint: 'day to month' },
+            { key: 'calendar', label: 'Calendar', hint: 'school year' },
             { key: 'sep1', separator: true },
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
@@ -269,7 +357,7 @@ export default class KvellApp extends LightningElement {
         const data = this.state.data;
         switch (this.screen) {
             case 'day':
-                return 'Grid';
+                return 'Coverage';
             case 'calendar':
                 return 'Calendar';
             case 'rooms':
@@ -291,19 +379,47 @@ export default class KvellApp extends LightningElement {
         }
     }
 
+    /** The date shown: the day, or on Week and Month the week or month holding it (SHOW-41). */
     get dateLabel() {
         const date = this.isHome ? this.state.today : this.state.date;
         if (!date || !(this.isHome || this.isDay)) return '';
+        const unit = this.isHome ? 'day' : this.coverageView.unit;
+        if (unit === 'week') {
+            const monday = addDays(date, 1 - weekdayOf(date));
+            return weekLabel(monday, addDays(monday, 6));
+        }
+        if (unit === 'month') return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
         return longDate(date, true);
     }
 
-    /** Today is already shown: Today is shown chosen (pressed, shaded with a full outline, D73), never faded. */
+    /** The day, week or month shown holds today: Today is shown chosen (pressed, shaded with a full outline, D73), never faded. */
+    get todayInView() {
+        const { date, today } = this.state;
+        const unit = this.coverageView.unit;
+        if (unit === 'week') return addDays(date, 1 - weekdayOf(date)) === addDays(today, 1 - weekdayOf(today));
+        if (unit === 'month') return date.slice(0, 7) === today.slice(0, 7);
+        return date === today;
+    }
+
     get todayShown() {
-        return String(this.state.date === this.state.today);
+        return String(this.todayInView);
     }
 
     get todayClass() {
-        return `kv-button kv-button_secondary kv-button_small kv-focus${this.state.date === this.state.today ? ' kv-selected' : ''}`;
+        return `kv-button kv-button_secondary kv-button_small kv-focus${this.todayInView ? ' kv-selected' : ''}`;
+    }
+
+    /** Previous and Next in the view's unit: "Previous day", "Next week", "Previous month". */
+    get previousLabel() {
+        return `Previous ${this.coverageView.unit}`;
+    }
+
+    get nextLabel() {
+        return `Next ${this.coverageView.unit}`;
+    }
+
+    get navLabel() {
+        return `Choose a ${this.coverageView.unit}`;
     }
 
     /**
@@ -316,7 +432,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get isLoading() {
-        return Boolean(this.state.data && this.state.date) && !this.plan;
+        return Boolean(this.state.data && this.state.date) && !this.plan && !this.isCalendarView;
     }
 
     get hasPanel() {
@@ -384,10 +500,10 @@ export default class KvellApp extends LightningElement {
         return !range || (from >= range.from && to <= range.to);
     }
 
-    /** Open a day on the grid: the room chosen, and Assign cover if a stretch was chosen. */
+    /** Open a day on Coverage's Rooms view: the room chosen, and Assign cover if a stretch was chosen. */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
-        this.update({ screen: 'day', focusRoom: roomId ?? null });
+        this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
         this.focusTitle = true;
         this.goTo(date);
         if (start) this.update({ request: { roomId, start, end } });
@@ -416,8 +532,10 @@ export default class KvellApp extends LightningElement {
     update(changes) {
         const before = this.state;
         this.state = { ...this.state, ...changes };
-        const { data, date, request, screen } = this.state;
-        const held = data && date && screen === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
+        const { data, date, request, screen, view } = this.state;
+        // Week and Month plan their own days (kvellCalendar), so only the day views plan here.
+        const dayView = view === 'rooms' || view === 'teachers';
+        const held = data && date && screen === 'day' && dayView && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
         if (!held) this.dayCovers = [];
@@ -450,15 +568,16 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
+    /** Previous and Next move the date by the view's unit: a day, a week or a month (SHOW-41). */
     previousDay() {
-        this.goTo(addDays(this.state.date, -1));
+        this.goTo(moveBy(this.state.date, this.coverageView.unit, -1));
     }
 
     nextDay() {
-        this.goTo(addDays(this.state.date, 1));
+        this.goTo(moveBy(this.state.date, this.coverageView.unit, 1));
     }
 
-    /** Today chosen on the grid: the grid follows today again, as it does from the home. */
+    /** Today chosen on Coverage: it follows today again, as it does from the home. */
     backToToday() {
         if (this.state.date !== this.state.today) this.goTo(this.state.today);
         this.dayChosen = false;
@@ -530,6 +649,10 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.focusTab) {
+            this.focusTab = false;
+            this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
+        }
         if (this.focusTitle) {
             this.focusTitle = false;
             this.template.querySelector('.title').focus();
@@ -540,6 +663,20 @@ export default class KvellApp extends LightningElement {
             this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
         }
     }
+}
+
+/**
+ * A date moved by days, weeks or months; a month on keeps the day of the month where it can, else the
+ * month's last day ("2027-01-31" a month on is "2027-02-28").
+ */
+function moveBy(date, unit, n) {
+    if (unit === 'day') return addDays(date, n);
+    if (unit === 'week') return addDays(date, 7 * n);
+    const months = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1 + n;
+    const year = Math.floor(months / 12);
+    const month = (months % 12) + 1;
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Number(date.slice(8)), last)).padStart(2, '0')}`;
 }
 
 /** "2026-12-08" as "Tuesday, December 8", with ", 2026" when `withYear`. */

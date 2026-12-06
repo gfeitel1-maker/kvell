@@ -1,15 +1,6 @@
 <template>
     <div class="calendar kv-enter" lwc:if={hasData}>
-        <div class="kv-card kv-surface group" data-card="week">
-            <div class="group-head">
-                <h2 class="kv-title">{weekTitle}</h2>
-                <span class="kv-label" data-label="week">{view.weekLabel}</span>
-                <span class="nav" role="group" aria-label="Choose a week">
-                    <button class="kv-link kv-focus" data-nav="week-previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class={thisWeekClass} data-nav="week-this" aria-pressed={thisWeekShown} onclick={thisWeek}>This week</button>
-                    <button class="kv-link kv-focus" data-nav="week-next" onclick={nextWeek}>Next week ›</button>
-                </span>
-            </div>
+        <div lwc:if={isWeek} class="kv-card kv-surface group" data-card="week" role="group" aria-label={weekName}>
             <div class="week">
                 <template for:each={view.week} for:item="day">
                     <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
@@ -24,16 +15,7 @@
                 </template>
             </div>
         </div>
-        <div class="kv-card kv-surface group" data-card="month">
-            <div class="group-head">
-                <h2 class="kv-title">{monthTitle}</h2>
-                <span class="kv-label" data-label="month">{view.month.label}</span>
-                <span class="nav" role="group" aria-label="Choose a month">
-                    <button class="kv-link kv-focus" data-nav="month-previous" onclick={previousMonth}>‹ Previous month</button>
-                    <button class={thisMonthClass} data-nav="month-this" aria-pressed={thisMonthShown} onclick={thisMonth}>This month</button>
-                    <button class="kv-link kv-focus" data-nav="month-next" onclick={nextMonth}>Next month ›</button>
-                </span>
-            </div>
+        <div lwc:else class="kv-card kv-surface group" data-card="month" role="group" aria-label={monthName}>
             <!-- One Tab stop for the month; arrow keys move between its days (U18). -->
             <div class="month" onkeydown={moveInMonth}>
                 <template for:each={view.month.weekdays} for:item="weekday">
