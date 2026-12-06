@@ -423,7 +423,8 @@ private class KvellControllerTest {
             copied = draft(ana.Id, 'Copy');
             insert new List<Kvell_Message__c>{ byEmail, copied };
         }
-        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ byEmail.Id, copied.Id }));
+        String refused1 = sendRefusal(kvellAdmin, new List<Id>{ byEmail.Id, copied.Id });
+        Assert.isNull(refused1, 'Refused: ' + refused1);
         Map<Id, Kvell_Message__c> now = new Map<Id, Kvell_Message__c>([
             SELECT Id, Status__c, Result__c, Sent_At__c, Sent_By__c FROM Kvell_Message__c
         ]);
@@ -439,7 +440,8 @@ private class KvellControllerTest {
         Assert.isNotNull(emailed.Sent_At__c);
         // Sending again sends nothing twice and changes nothing already sent.
         Datetime first = now.get(copied.Id).Sent_At__c;
-        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ copied.Id }));
+        String refused2 = sendRefusal(kvellAdmin, new List<Id>{ copied.Id });
+        Assert.isNull(refused2, 'Refused: ' + refused2);
         Kvell_Message__c again = [SELECT Status__c, Sent_At__c FROM Kvell_Message__c WHERE Id = :copied.Id];
         Assert.areEqual('Sent', again.Status__c);
         Assert.areEqual(first, again.Sent_At__c, 'a message already sent is left as it was');
@@ -455,7 +457,8 @@ private class KvellControllerTest {
             m = draft(ana.Id, 'Salesforce Email');
             insert m;
         }
-        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ m.Id }));
+        String refused3 = sendRefusal(kvellAdmin, new List<Id>{ m.Id });
+        Assert.isNull(refused3, 'Refused: ' + refused3);
         Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
         Assert.areEqual('Failed', now.Status__c);
         Assert.areEqual('No email address for this teacher. Add one on Teachers, or copy the message.', now.Result__c);
@@ -474,7 +477,8 @@ private class KvellControllerTest {
             insert m;
         }
         KvellController.dailyLimitReachedInTest = true;
-        Assert.isNull(sendRefusal(kvellAdmin, new List<Id>{ m.Id }));
+        String refused4 = sendRefusal(kvellAdmin, new List<Id>{ m.Id });
+        Assert.isNull(refused4, 'Refused: ' + refused4);
         Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
         Assert.areEqual('Failed', now.Status__c);
         Assert.isTrue(now.Result__c.startsWith('Salesforce\'s daily email limit for this org is used up'), now.Result__c);

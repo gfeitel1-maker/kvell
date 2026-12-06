@@ -229,8 +229,15 @@ public with sharing class KvellController {
                 }
             }
         }
+        // Save only what sending changes: the teacher link (master-detail) can't be changed, so a
+        // record carrying it is refused in user mode.
+        List<Kvell_Message__c> results = new List<Kvell_Message__c>();
+        for (Kvell_Message__c m : changed) {
+            results.add(new Kvell_Message__c(Id = m.Id, Status__c = m.Status__c, Result__c = m.Result__c,
+                Sent_At__c = m.Sent_At__c, Sent_By__c = m.Sent_By__c));
+        }
         try {
-            update as user changed;
+            update as user results;
         } catch (DmlException e) {
             throw refusal(e.getDmlMessage(0));
         } catch (SecurityException e) {
