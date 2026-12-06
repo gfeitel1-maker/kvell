@@ -3,9 +3,8 @@
 The COVER part of [Kvell's protocol](protocol/README.md): each built rule is a statement in force, proved by a test that names it.
 
 The rules are written out in full in the project wiki (`../wiki/product/spec.md`, section 4). This
-page maps each rule number to its code and its tests. A test checks that every rule marked
-**built** here has at least one test whose name starts with its number
-(`scripts/rules.test.js`).
+page maps each rule number to its code and its tests. Every rule marked **built** here must have
+at least one test that names its number (`scripts/protocol.test.js`).
 
 Code: `force-app/main/default/lwc/coverageRules/coverageRules.js`
 Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js`
