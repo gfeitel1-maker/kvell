@@ -45,7 +45,7 @@ export default class KvellApp extends LightningElement {
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
     panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
-    focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
+    focusTitle = false; // focus the new screen's title once drawn (after any move to a screen)
     returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
     dayChosen = false; // the admin moved the grid to its day (goTo, openDay); after Today or the home it follows today again
     pendingCovers = new Map(); // covers sent (added or removed) and not yet answered, by token: { removing?, teacher, room, date, start, end }
@@ -248,26 +248,29 @@ export default class KvellApp extends LightningElement {
         return this.state.request;
     }
 
-    /** A screen chosen in the list of screens: focus stays on the list's button. */
+    /**
+     * A screen chosen in the list of screens: focus moves to the new screen's title, so it never
+     * stays in the list looking like a second chosen screen, and the keyboard goes on into the screen.
+     */
     chooseScreen(event) {
-        this.show(event.detail, false);
+        this.show(event.detail);
     }
 
     /** A screen asked for by another screen (with the room, teacher or request it is about). */
     navigate(event) {
-        this.show(event.detail, true);
+        this.show(event.detail);
     }
 
     /**
-     * Show a screen. The button pressed inside the old screen goes with it, so focus moves to the new
-     * screen's title. The home is always about today. Whatever the screen shows must be held: the
+     * Show a screen, with focus on its title: from inside the old screen the button pressed goes with
+     * it, and from the list of screens focus moves on into the screen. The home is always about today. Whatever the screen shows must be held: the
      * day chosen for the grid, today's records for the rest (a room's week asks for its own).
      */
-    show({ screen, roomId, ageGroupId, teacherId, requestId }, fromScreen) {
+    show({ screen, roomId, ageGroupId, teacherId, requestId }) {
         if (!SCREENS.includes(screen)) return;
         this.coverStatus = '';
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
-        this.focusTitle = fromScreen;
+        this.focusTitle = true;
         if (screen === 'home') this.dayChosen = false;
         this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;

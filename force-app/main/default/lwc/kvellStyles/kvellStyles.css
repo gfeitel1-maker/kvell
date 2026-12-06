@@ -67,28 +67,51 @@
     transform: translateY(-1px);
     box-shadow: var(--kv-lift-shadow);
 }
-/* A button that can't be used now (off, or a save under way): grey, and it doesn't lift. */
+/*
+ * A button that can't be used now (already showing, nothing to save, a save under way): its own
+ * look, faded, and it doesn't lift. Never a grey fill, which reads as broken.
+ */
 .kv-button[disabled],
 .kv-button[aria-disabled='true'] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
+    opacity: 0.5;
     cursor: default;
     transform: none;
     box-shadow: none;
+}
+/* A chosen button (a toggle that is on): its border and the shade make the full outline (D73). */
+.kv-button.kv-selected {
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
 }
 /* A small button for actions inside a row or list. */
 .kv-button_small {
     padding: var(--kv-space-1) var(--kv-space-2);
     font-size: var(--kv-text-sm);
 }
+/*
+ * Keyboard focus (only the keyboard: :focus-visible) is a blue ring standing off the item with a
+ * gap, never on its edge, so it never looks like a chosen item's outline on the edge (D73).
+ */
 .kv-button:focus-visible,
 .kv-focus:focus-visible {
     outline: 2px solid var(--kv-blue);
     outline-offset: 2px;
 }
+/*
+ * A heading that takes focus when a screen or an editor opens is not a control: it shows no ring,
+ * and focus never scrolls it up against the window's top edge.
+ */
+h1[tabindex='-1'],
+h2[tabindex='-1'],
+h3[tabindex='-1'] {
+    scroll-margin-top: var(--kv-space-5);
+}
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible,
+h3[tabindex='-1']:focus-visible {
+    outline: none;
+}
 
-/* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. */
+/* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. The hatch is kept for these. */
 .kv-alert {
     background: repeating-linear-gradient(45deg, var(--kv-blue-tint), var(--kv-blue-tint) 6px, transparent 6px, transparent 12px);
     border: 2px dashed var(--kv-blue);
@@ -98,6 +121,19 @@
 
 .kv-muted {
     color: var(--kv-muted);
+}
+
+/*
+ * A consequence or a warning in a list (what choosing something would do): one plain line in blue
+ * after the warning symbol, with no box or hatch, so a list of them stays calm.
+ */
+.kv-warning {
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+.kv-warning::before {
+    content: '\26A0\FE0E  ';
+    content: '\26A0\FE0E  ' / '';
 }
 
 /* Headings and quiet labels, the same on every screen. */
@@ -181,9 +217,12 @@
 .kv-mark-unknown {
     background: radial-gradient(var(--kv-muted) 1px, transparent 1.5px) 0 0 / 8px 8px, var(--kv-white);
 }
-.kv-mark-away,
+/* Closed, and time away: plain grey shading, no hatch (D63), so the hatch only ever means under. */
 .kv-mark-closed {
-    background: repeating-linear-gradient(135deg, var(--kv-line), var(--kv-line) 3px, var(--kv-grey) 3px, var(--kv-grey) 7px);
+    background: var(--kv-grey);
+}
+.kv-mark-away {
+    background: var(--kv-line-faint);
 }
 .kv-mark-cover {
     background: var(--kv-blue-tint);
@@ -336,8 +375,9 @@
 .kv-row.kv-selected {
     background-color: var(--kv-blue-tint);
 }
+/* Its focus ring floats just inside the row, clear of the edge where a chosen row's outline sits. */
 .kv-row:focus-visible {
-    outline-offset: -2px;
+    outline-offset: -5px;
 }
 .kv-row_still {
     cursor: default;
@@ -440,6 +480,8 @@
     box-sizing: border-box;
     margin: 0;
     border: 0;
+    /* A line in the hour-line colour where each stretch starts, so neighbouring stretches part (D56). */
+    border-top: 1px solid var(--kv-line);
     padding: 2px var(--kv-space-2);
     overflow: hidden;
     font: inherit;
