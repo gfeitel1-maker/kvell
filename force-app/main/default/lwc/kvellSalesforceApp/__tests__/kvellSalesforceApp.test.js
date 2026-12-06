@@ -263,7 +263,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One', ageGroupIds: ['g2'] } });
         await flush();
         expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'r1', Name: 'Toddlers One' } });
-        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } });
+        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2', Unique_Key__c: 'r1:g2' } });
         expect(deleteRecord).toHaveBeenCalledWith('x1');
         // The links Salesforce holds are read just before they change, then the reload.
         expect(loadCenter).toHaveBeenCalledTimes(3);
@@ -271,7 +271,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
         await flush();
         expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day__c', fields: { Name: 'Trip', Date__c: '2026-12-09', Closed__c: true } });
-        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'new-Kvell_Special_Day__c', Room__c: 'r1' } });
+        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'new-Kvell_Special_Day__c', Room__c: 'r1', Unique_Key__c: 'new-Kvell_Special_Day__c:r1' } });
         save({ type: 'saveRecord', kind: 'teacher', record: { name: 'New Teacher', role: 'assistant', active: true } });
         await flush();
         expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Teacher__c', fields: { Name: 'New Teacher', Role__c: 'Assistant', Active__c: true } });
@@ -367,9 +367,44 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, record: { ...trip.record, id: 'sd1' } } } }));
             await flush();
             expect(updateRecord).toHaveBeenCalledWith({ fields: expect.objectContaining({ Id: 'sd1' }) });
-            expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'sd1', Room__c: 'r2' } });
+            expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'sd1', Room__c: 'r2', Unique_Key__c: 'sd1:r2' } });
             expect(deleteRecord).not.toHaveBeenCalled();
             expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
+        });
+    });
+
+    describe('DATA-8 a link Salesforce refuses as a copy was just made by another admin: done, not an error', () => {
+        const DUPLICATE = { errorCode: 'DUPLICATE_VALUE', message: 'duplicate value found: Unique_Key__c duplicates value on record with id: l9' };
+        const room = { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g2', 'g3'] }, token: 'room-1' };
+
+        test.each([
+            ['among the record\'s errors', refusal({ errors: [DUPLICATE] })],
+            ['among the field\'s errors', refusal({ fieldErrors: { Unique_Key__c: [DUPLICATE] } })],
+            ['as a list', { body: [DUPLICATE] }]
+        ])('refused %s: no error, the other links still made, the old one removed, and the records reload', async (how, error) => {
+            loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] });
+            const el = render();
+            await flush();
+            createRecord.mockRejectedValueOnce(error);
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: room } }));
+            await flush();
+            expect(createRecord.mock.calls.map((c) => c[0].fields.Unique_Key__c)).toEqual(['r1:g2', 'r1:g3']);
+            expect(deleteRecord).toHaveBeenCalledWith('x1');
+            expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
+            expect(app(el).saved).toEqual({ token: 'room-1', ok: true, error: null });
+            expect(loadCenter).toHaveBeenCalledTimes(3); // the first load, the links read fresh, the reload
+        });
+
+        test('any other refusal of a link is still shown, and nothing more is changed', async () => {
+            loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] });
+            const el = render();
+            await flush();
+            createRecord.mockRejectedValueOnce(refusal({ errors: [{ errorCode: 'INSUFFICIENT_ACCESS', message: 'Insufficient access to the age group.' }] }));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: room } }));
+            await flush();
+            expect(createRecord).toHaveBeenCalledTimes(1);
+            expect(deleteRecord).not.toHaveBeenCalled();
+            expect(app(el).saved).toEqual({ token: 'room-1', ok: false, error: 'Insufficient access to the age group.' });
         });
     });
 
@@ -500,7 +535,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             expect(finish).toHaveLength(4);
             finish[3](RECORDS);
             await flush();
-            expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g1' } });
+            expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g1', Unique_Key__c: 'r1:g1' } });
         });
 
         test('saves run one at a time: a save sent just before an Accept reloads before the Accept starts', async () => {

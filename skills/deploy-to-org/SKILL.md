@@ -16,8 +16,15 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
 3. **Deploy.** The same command without `--dry-run`. Done means `Status: Succeeded` and every Apex
    test passing.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
-   logged-in user the Kvell tab. For another admin, add `--on-behalf-of <their username>`.
-5. **Report** what deployed, the test count, and anything not checked (for example, the screens
+   logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
+5. **Fill link keys, once.** The first deploy that adds the links' Unique Key field (DATA-8), and
+   after loading the demo center (`scripts/load-demo.mjs`, whose links arrive without keys), run
+   `sf apex run --target-org kvell --file skills/deploy-to-org/backfill-link-keys.apex`. It fills
+   the key on links that have none and lists any copies (two links between the same room and age
+   group, or special day and room) it left blank; saving that room or special day in Kvell removes
+   the copy. Running it again is harmless. Done means the output's `Keys filled:` line and a
+   `Copies left blank:` count, which goes in the report.
+6. **Report** what deployed, the test count, and anything not checked (for example, the screens
    were not opened by a person).
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
