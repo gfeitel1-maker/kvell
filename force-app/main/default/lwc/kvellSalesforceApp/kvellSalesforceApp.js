@@ -10,35 +10,54 @@ const AFTER = 35; // and after it
 /**
  * Kvell in Salesforce: loads the center's records, turns them into the rules input, and hands
  * them to kvellApp, answering its events. Everything else lives in kvellApp so it also runs in
- * the preview with no Salesforce.
+ * the preview with no Salesforce. The data carries the dates it covers (`range`), so kvellApp
+ * shows "Loading" rather than planning a day it holds no records for.
  */
 export default class KvellSalesforceApp extends LightningElement {
     data;
     today;
     error;
-    loaded = { from: null, to: null };
+    latest = 0; // the newest load; an older one finishing late is ignored
+    loading = null; // the range being loaded, so repeated clicks don't load it again
 
     connectedCallback() {
-        // The browser's date is close enough to pick what to load; today is then the center's own.
-        this.load(todayIn(undefined, Date.now()), true);
+        // UTC's date is within a day of the center's, close enough to choose what to load.
+        this.load(todayIn(undefined, Date.now()));
     }
 
-    async load(date, setToday = false) {
+    async load(date) {
         const from = addDays(date, -BEFORE);
         const to = addDays(date, AFTER);
+        const ticket = ++this.latest;
+        this.loading = { from, to };
         try {
-            this.data = toCenterData(await loadCenter({ fromDate: from, toDate: to }));
-            this.loaded = { from, to };
+            const records = await loadCenter({ fromDate: from, toDate: to });
+            if (ticket !== this.latest) return;
+            const data = toCenterData(records);
             this.error = undefined;
-            if (setToday) this.today = todayIn(this.data.center.timeZone, Date.now());
+            this.today = this.centerToday(data.center.timeZone);
+            this.data = { ...data, range: { from, to } };
         } catch (e) {
-            this.error = messageOf(e);
+            if (ticket === this.latest) this.error = messageOf(e);
+        } finally {
+            if (ticket === this.latest) this.loading = null;
+        }
+    }
+
+    /** Today at the center. A time zone Salesforce's browser doesn't know is shown, not hidden. */
+    centerToday(timeZone) {
+        try {
+            return todayIn(timeZone, Date.now());
+        } catch {
+            this.error = `The center's time zone "${timeZone}" isn't one Kvell recognises, so "today" may be a day off. Correct it in the center's settings (for example America/New_York).`;
+            return todayIn(undefined, Date.now());
         }
     }
 
     handleNeedData(event) {
         const { date } = event.detail;
-        if (date < this.loaded.from || date > this.loaded.to) this.load(date);
+        const held = this.loading ?? this.data?.range;
+        if (!held || date < held.from || date > held.to) this.load(date);
     }
 
     async handleSave(event) {
@@ -55,6 +74,16 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 }
 
+/** Salesforce's own words for what went wrong: a refusal, a validation rule, or a field error. */
 function messageOf(error) {
-    return error?.body?.message ?? error?.message ?? 'Something went wrong. Please try again.';
+    const body = error?.body;
+    const fieldErrors = Object.values(body?.fieldErrors ?? {}).flat();
+    const found = [
+        body?.message,
+        ...(body?.pageErrors ?? []).map((e) => e.message),
+        ...fieldErrors.map((e) => e.message),
+        ...(body?.output?.errors ?? []).map((e) => e.message),
+        error?.message
+    ].find(Boolean);
+    return found ?? 'Something went wrong. Please try again.';
 }

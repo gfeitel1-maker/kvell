@@ -2,6 +2,8 @@ import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 
+const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
+
 /**
  * Assign cover (R14): every active teacher, alphabetically, with plain facts about where they are
  * for the chosen time and what choosing them would do to other rooms (D36). Kvell never ranks,
@@ -81,6 +83,13 @@ export default class KvellCoverPanel extends LightningElement {
 
     roomName(roomId) {
         return (this.rooms ?? []).find((r) => r.id === roomId)?.name?.trim() || NO_NAME;
+    }
+
+    // The panel opens with focus on it, so Escape and the keyboard work straight away.
+    renderedCallback() {
+        if (focused.has(this)) return;
+        focused.add(this);
+        this.template.querySelector('[data-close]')?.focus();
     }
 
     handleChoose(event) {

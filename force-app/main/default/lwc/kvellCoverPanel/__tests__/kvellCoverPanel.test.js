@@ -92,3 +92,10 @@ describe('assign cover panel', () => {
         expect(none.shadowRoot.querySelector('p').textContent).toBe('No active teachers.');
     });
 });
+
+describe('assign cover panel focus', () => {
+    test('opens with focus on it, so Escape works straight away', () => {
+        const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
+        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-close]'));
+    });
+});

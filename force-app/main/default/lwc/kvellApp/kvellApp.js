@@ -6,7 +6,9 @@ import { planDay, coverOptions, addDays } from 'c/coverageRules';
  * the Assign cover panel. Whatever holds the records sits outside it and answers its events, so
  * the same shell runs in Salesforce (kvellSalesforceApp) and in the local preview.
  *
- * Inputs: `data` (the rules input, docs/data.md, with the center's `words`) and `today`.
+ * Inputs: `data` (the rules input, docs/data.md, with the center's `words`, and optionally the
+ * `range` { from, to } of dates it holds records for) and `today`. A date outside the range shows
+ * "Loading" instead of a plan made without its absences and covers.
  * Events: `needdata` { date } when another date is chosen, so the holder can load it;
  *         `save` { change } when the admin makes a change. Changes so far:
  *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } }.
@@ -55,6 +57,10 @@ export default class KvellApp extends LightningElement {
         return this.state.date === this.state.today;
     }
 
+    get isLoading() {
+        return Boolean(this.state.data && this.state.date) && !this.plan;
+    }
+
     get hasPanel() {
         return Boolean(this.state.request);
     }
@@ -67,8 +73,9 @@ export default class KvellApp extends LightningElement {
     update(changes) {
         this.state = { ...this.state, ...changes };
         const { data, date, request } = this.state;
-        this.plan = data && date ? planDay(data, date) : undefined;
-        this.options = data && date && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
+        const held = data && date && (!data.range || (date >= data.range.from && date <= data.range.to));
+        this.plan = held ? planDay(data, date) : undefined;
+        this.options = held && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
     }
 
     goTo(date) {

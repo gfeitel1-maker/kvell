@@ -7,7 +7,8 @@
             <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day ›</button>
         </nav>
         <div class="body">
-            <c-kvell-daily-view class="day" plan={plan} rooms={rooms} teachers={teachers} words={words} onassigncover={openCover}></c-kvell-daily-view>
+            <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
+            <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} teachers={teachers} words={words} onassigncover={openCover}></c-kvell-daily-view>
             <template lwc:if={hasPanel}>
                 <c-kvell-cover-panel
                     class="cover"

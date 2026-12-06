@@ -11,7 +11,7 @@ public with sharing class KvellController {
     @AuraEnabled(cacheable=false)
     public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
         if (fromDate == null || toDate == null || toDate < fromDate || fromDate.daysBetween(toDate) > 62) {
-            throw new AuraHandledException('Choose a date range of up to two months.');
+            throw refusal('Choose a date range of up to two months.');
         }
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
@@ -81,8 +81,15 @@ public with sharing class KvellController {
 
     private static Time wallClock(String value) {
         if (value == null || !Pattern.matches('\\d{2}:\\d{2}', value)) {
-            throw new AuraHandledException('Not a time: ' + value);
+            throw refusal('Not a time: ' + value);
         }
         return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.right(2)), 0, 0);
+    }
+
+    /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
     }
 }

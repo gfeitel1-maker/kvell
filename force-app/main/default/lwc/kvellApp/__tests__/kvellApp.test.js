@@ -88,3 +88,20 @@ describe('Kvell app shell', () => {
         expect(el.today).toBe(MONDAY);
     });
 });
+
+describe('Kvell app shell, records not yet loaded', () => {
+    test('a day outside the records held says Loading instead of planning without them', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        expect(view(el).plan.date).toBe(MONDAY);
+        nav(el, 'previous').click();
+        await flush();
+        expect(view(el)).toBeNull();
+        expect(el.shadowRoot.querySelector('.loading').textContent).toBe('Loading…');
+        el.data = { ...smallCenter(), range: { from: '2026-11-29', to: TUESDAY } };
+        await flush();
+        expect(view(el).plan.date).toBe('2026-12-06');
+    });
+});

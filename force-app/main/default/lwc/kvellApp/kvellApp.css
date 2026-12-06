@@ -33,3 +33,9 @@
     flex: 0 0 380px;
     margin: 16px 16px 0 0;
 }
+
+.loading {
+    flex: 1;
+    margin: 16px;
+    padding: 24px;
+}

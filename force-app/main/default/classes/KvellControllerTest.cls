@@ -5,6 +5,21 @@
 private class KvellControllerTest {
     private static final Date MONDAY = Date.newInstance(2026, 12, 7);
 
+    /** An admin with only Kvell's permission set, so the tests check what the set really grants. */
+    private static User admin() {
+        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            Alias = 'kvadm', Email = 'kvell.admin@example.invalid', EmailEncodingKey = 'UTF-8',
+            LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
+            ProfileId = standard.Id, TimeZoneSidKey = 'America/New_York',
+            Username = 'kvell.admin.' + Crypto.getRandomInteger() + '@example.invalid'
+        );
+        insert u;
+        PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
+        insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+        return u;
+    }
+
     @TestSetup
     static void makeCenter() {
         insert new Kvell_Center__c(
@@ -31,7 +46,10 @@ private class KvellControllerTest {
 
     @IsTest
     static void loadsSetupAndOnlyDatedRecordsInRange() {
-        Map<String, List<SObject>> result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        Map<String, List<SObject>> result;
+        System.runAs(admin()) {
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
         Assert.areEqual(1, result.get('centers').size());
         Assert.areEqual(1, result.get('rooms').size());
         Assert.areEqual(1, result.get('roomAgeGroups').size());
@@ -44,13 +62,16 @@ private class KvellControllerTest {
 
     @IsTest
     static void refusesAMissingBackwardsOrTooLongRange() {
+        User kvellAdmin = admin();
         for (List<Date> range : new List<List<Date>>{
             new List<Date>{ null, MONDAY },
             new List<Date>{ MONDAY, MONDAY.addDays(-1) },
             new List<Date>{ MONDAY, MONDAY.addDays(63) }
         }) {
             try {
-                KvellController.loadCenter(range[0], range[1]);
+                System.runAs(kvellAdmin) {
+                    KvellController.loadCenter(range[0], range[1]);
+                }
                 Assert.fail('expected a refusal');
             } catch (AuraHandledException e) {
                 Assert.isNotNull(e.getMessage());
@@ -62,13 +83,19 @@ private class KvellControllerTest {
     static void savesACoverChosenInAssignCover() {
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Id coverId = KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:30');
+        User kvellAdmin = admin();
+        Id coverId;
+        System.runAs(kvellAdmin) {
+            coverId = KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:30');
+        }
         Kvell_Cover__c saved = [SELECT Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c WHERE Id = :coverId];
         Assert.areEqual(Time.newInstance(9, 0, 0, 0), saved.Start_Time__c);
         Assert.areEqual(Time.newInstance(10, 30, 0, 0), saved.End_Time__c);
         Assert.areEqual(MONDAY, saved.Date__c);
         try {
-            KvellController.addCover(ana.Id, room.Id, MONDAY, '9am', '10:30');
+            System.runAs(kvellAdmin) {
+                KvellController.addCover(ana.Id, room.Id, MONDAY, '9am', '10:30');
+            }
             Assert.fail('expected a refusal');
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('9am'));
