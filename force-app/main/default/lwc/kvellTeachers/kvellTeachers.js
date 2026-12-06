@@ -337,6 +337,7 @@ function timesOf(start, end) {
 /** A block's form refused in words (R11, and a room only and always for kind "room"). */
 export function blockErrors(b, words) {
     const errors = {};
+    if (!isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
     if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
     if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose ${aWord('room', words)}.`;
     if (!b.start || !b.end) {
@@ -412,7 +413,6 @@ function editorView(state, words) {
     // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
     if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
     return {
-        isNew: !draft.id,
         title: draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`,
         draft,
         roles,
@@ -430,7 +430,9 @@ function editorView(state, words) {
 
 function scheduleView(state, words, rooms, roomsById) {
     const { data, today, chosenId, block, blockErrors: errors, copying } = state;
-    const open = [...new Set((data.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
+    const listed = [...new Set((data.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
+    // No open day listed: every day, as on a teacher's week, so a schedule can still be entered.
+    const open = listed.length ? listed : [1, 2, 3, 4, 5, 6, 7];
     const mine = currentBlocks(data, chosenId, today);
     const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
     const rowOf = (b) => {
@@ -440,12 +442,10 @@ function scheduleView(state, words, rooms, roomsById) {
         if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${shortDate(b.effectiveFrom)}`);
         if (b.effectiveUntil) notes.push(`Until ${shortDate(b.effectiveUntil)}`);
         const when = timesOf(b.start, b.end);
-        const kindTag = b.kind === 'room' ? Word('room', words) : '';
         return {
             id: b.id,
             when,
             what,
-            kindTag,
             note: notes.join(' · '),
             editing: block?.id === b.id,
             className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
@@ -513,6 +513,9 @@ function blockForm(block, errors, words, rooms, roomsById) {
         roomPrompt: `Choose ${aWord('room', words)}`,
         rooms: choices,
         weekdays,
+        weekdayErrorId: 'block-weekday-error',
+        weekdayError: errors.weekday ?? '',
+        weekdayInvalid: errors.weekday ? 'true' : 'false',
         kindErrorId: 'block-kind-error',
         roomErrorId: 'block-room-error',
         timesErrorId: 'block-times-error',

@@ -122,11 +122,13 @@
                                 <div class="form-fields">
                                     <label class="kv-field">
                                         <span>Day</span>
-                                        <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} onchange={editBlock}>
+                                        <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} aria-invalid={view.schedule.form.weekdayInvalid}
+                                            aria-describedby={view.schedule.form.weekdayErrorId} onchange={editBlock}>
                                             <template for:each={view.schedule.form.weekdays} for:item="d">
                                                 <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
                                             </template>
                                         </select>
+                                        <span id={view.schedule.form.weekdayErrorId} class="kv-error">{view.schedule.form.weekdayError}</span>
                                     </label>
                                     <label class="kv-field">
                                         <span>What</span>

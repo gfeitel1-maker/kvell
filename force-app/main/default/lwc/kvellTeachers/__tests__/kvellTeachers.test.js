@@ -383,6 +383,10 @@ describe('the usual schedule', () => {
         const el = render(data);
         await choose(el, 't-cara');
         expect($$(el, '.day').map((d) => d.dataset.day)).toEqual(['1', '2', '3', '4', '5']);
+        el.data = center({ center: { ...smallCenter().center, openWeekdays: [] } });
+        await flush();
+        expect($$(el, '.day').map((d) => d.dataset.day)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+        expect($$(el, '.day p').map((p) => p.textContent).filter((t) => t.includes('closed'))).toEqual([]);
     });
 
     test('TEACH-10 a new block is added from today on, with no room unless it is a room block', async () => {
@@ -666,6 +670,27 @@ describe('the usual schedule', () => {
         const form = $(el, '[data-form]');
         expect([...form.querySelector('[data-field="roomId"]').options].map((o) => [o.textContent, o.selected])[1]).toEqual(["A room that isn't on the list", true]);
         expect([...form.querySelector('[data-field="weekday"]').options][0].textContent).toBe('Choose a day');
+    });
+
+    test('TEACH-8 a block on no real day is refused until a day is chosen', async () => {
+        const data = center({ usualBlocks: [block('1', 't-ana', 'break', 'x', '10:00', '10:15')] });
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        daySection(el, '').querySelector('[data-action="change"]').click();
+        await flush();
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        const day = $(el, '[data-form] [data-field="weekday"]');
+        expect([day.getAttribute('aria-invalid'), $(el, `[id="${day.getAttribute('aria-describedby')}"]`).textContent]).toEqual(['true', 'Choose a day.']);
+        expect(el.shadowRoot.activeElement).toBe(day);
+        expect(saved).not.toHaveBeenCalled();
+        await type(el, '[data-field="weekday"]', '2', $(el, '[data-form]'));
+        $(el, '[data-action="save-block"]').click();
+        expect(changes(saved)).toEqual([
+            { type: 'saveRecord', kind: 'usualBlock', record: { id: '1', effectiveUntil: YESTERDAY } },
+            { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: MONDAY } }
+        ]);
     });
 });
 
