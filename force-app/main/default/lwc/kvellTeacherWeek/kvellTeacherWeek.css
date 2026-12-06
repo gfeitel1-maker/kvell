@@ -6,11 +6,11 @@
     padding: var(--kv-space-4);
 }
 
+/* An unknown teacher: the shared whole-screen message (kv-notice), with the way back under its words. */
 .missing {
     display: grid;
     gap: var(--kv-space-3);
     justify-items: start;
-    padding: var(--kv-space-5);
 }
 
 .missing p {
@@ -63,21 +63,6 @@
 
 .apart {
     margin-left: auto;
-}
-
-/* Asked before a teacher is made inactive, like the copy question on the Teachers screen. */
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
-}
-
-.confirm p {
-    flex: 1 1 260px;
-    margin: 0;
-    font-size: var(--kv-text-sm);
 }
 
 /* A day's problems for this teacher, under its heading, so a blank day says why. */
@@ -138,31 +123,11 @@
     padding: var(--kv-space-2);
 }
 
-/* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
-.seg.seg_onShift {
-    border: 1px solid var(--kv-line);
-}
-
-/* Break and planning time: white with a line and their label in muted words, no fill (U13). */
-.seg.seg_away {
-    border: 1px solid var(--kv-line);
-}
-
-.seg.seg_away .seg-label {
-    font-weight: 400;
-    color: var(--kv-muted);
-}
-
-/* Double-booked: counted in no room, so the plain mark with a full outline all round (never one edge, D73). */
-.seg.seg_conflict {
-    border: 2px solid var(--kv-ink);
-}
-
-/* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */
-.seg.seg_absent {
-    border: 1px dashed var(--kv-muted);
-}
-
+/*
+ * Where the teacher is for a stretch: the shared teacher marks (kv-mark-shift, kv-mark-break,
+ * kv-mark-absent, kv-mark-double), the same as Coverage's Teachers view, always with its words. Asking
+ * first (Make inactive, Remove a cover, a block's Move… and Copy…) is the shared kv-ask, on the line.
+ */
 .seg.seg_whole {
     font-weight: 400;
     color: var(--kv-muted);
@@ -198,30 +163,18 @@
 }
 
 /*
- * A block's Move… and Copy…, and their small form, above the week like the cover's Remove question:
- * the question or title takes its own line; the day and two times sit side by side when there is room.
+ * A block's Move… and Copy…, and their small form, in the shared kv-ask above the week like the cover's
+ * Remove question: each part takes its own line; the day and two times sit side by side when there is room.
  */
 .move-title {
-    flex-basis: 100%;
     font-size: var(--kv-text-sm);
 }
 
 .move-fields {
     display: grid;
-    flex-basis: 100%;
     /* Each field as wide as a day or a time needs, never stretched across a wide window. */
     grid-template-columns: repeat(auto-fit, minmax(140px, 220px));
     gap: var(--kv-space-3);
-}
-
-.move-error {
-    flex-basis: 100%;
-}
-
-.move-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
 }
 
 /* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */

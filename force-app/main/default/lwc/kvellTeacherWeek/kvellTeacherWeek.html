@@ -1,7 +1,7 @@
 <template>
     <section class="week kv-enter" lwc:if={view.ready} aria-label={view.weekAria}>
         <template lwc:if={view.unknown}>
-            <div class="kv-card kv-surface missing" role="status">
+            <div class="kv-card kv-surface kv-notice missing" role="status">
                 <p>{view.unknownText}</p>
                 <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
             </div>
@@ -29,18 +29,18 @@
                     <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
             </div>
-            <div lwc:if={asking} class="confirm kv-card kv-surface" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
+            <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
                 <p>{view.inactiveQuestion}</p>
                 <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="inactive-no" onclick={cancelInactive}>Cancel</button>
             </div>
-            <div lwc:if={removing} class="confirm kv-card kv-surface" role="group" aria-label={removing.label} onkeydown={coverKey}>
+            <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
                 <p>{removing.question}</p>
                 <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>Remove</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
             </div>
             <!-- A usual block chosen (TEACH-43): what it is, then Move… and Copy…, each opening the same small form. -->
-            <div lwc:if={menuView} class="confirm kv-card kv-surface block-menu" role="group" aria-label={menuView.label} onkeydown={menuKey}>
+            <div lwc:if={menuView} class="kv-ask block-menu" role="group" aria-label={menuView.label} onkeydown={menuKey}>
                 <template lwc:if={menuView.form}>
                     <h3 class="kv-title move-title">{menuView.form.title}</h3>
                     <div class="move-fields">
@@ -65,8 +65,8 @@
                                 aria-invalid={menuView.form.timesInvalid} aria-describedby="move-times-error" onchange={editMove} />
                         </label>
                     </div>
-                    <span lwc:if={menuView.form.timesError} id="move-times-error" class="kv-error move-error">{menuView.form.timesError}</span>
-                    <div class="move-actions">
+                    <span lwc:if={menuView.form.timesError} id="move-times-error" class="kv-error">{menuView.form.timesError}</span>
+                    <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="move-save" onclick={saveMove}>{menuView.form.saveLabel}</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="move-cancel" onclick={closeMenu}>Cancel</button>
                     </div>

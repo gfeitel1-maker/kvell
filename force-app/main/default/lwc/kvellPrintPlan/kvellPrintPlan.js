@@ -1,7 +1,9 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
+import { plural } from 'c/kvellRoomFacts';
 import { NO_NAME, spoken, needsText } from 'c/kvellGrid';
+import { changedRooms, daySheet } from 'c/kvellRoundUp';
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -19,22 +21,61 @@ function toClock(minutes) {
  * table is captioned with its room and date (D69). Titled "Daily plan · Monday, December 7". Never an absence reason or a request's text (D25, ACCESS-7):
  * it reads only the rules' plan and names, which hold neither.
  *
- * Inputs: `data` (the rules input with its optional `range`), `today`.
+ * What prints (SETUP-75, SETUP-76): `which` is 'all' (every room, the default), 'changed' (only the
+ * rooms whose day differs from the usual one, said under the title: "Only rooms with changes or
+ * covers: 4 of 30 rooms") or 'summary' (the whole day on one page, `sheet`).
+ *
+ * Inputs: `data` (the rules input with its optional `range`), `today`, `which`.
  */
 export default class KvellPrintPlan extends LightningElement {
     @api data;
     @api today;
+    @api which = 'all';
+
+    get isSummary() {
+        return this.which === 'summary';
+    }
+
+    /** SETUP-76: the day on one page: who is out, the covers, the rooms under, then every room in a line. */
+    get sheet() {
+        const { data, today } = this;
+        if (!this.isSummary || !data || !today) return null;
+        const words = data.words;
+        const w = (k) => word(k, words);
+        const date = longDate(today);
+        const center = data.center?.name?.trim() || '';
+        const base = { date, center, title: `Day summary · ${shortDate(today)}`, note: '' };
+        const day = daySheet(data, today);
+        if (!day) return { ...base, note: "Today's records aren't loaded yet." };
+        if (day.closed) return { ...base, note: `${Word('closedDay', words)} today.` };
+        return {
+            ...base,
+            outHead: `${Word('absent', words)} today`,
+            out: day.out.length ? day.out.join(', ') : 'Nobody',
+            coversHead: plural(Word('cover', words)),
+            covers: day.covers,
+            hasCovers: day.covers.length > 0,
+            noCovers: `No ${plural(w('cover'))} placed.`,
+            underHead: `${Word('rooms', words)} ${w('under')}`,
+            under: day.under,
+            hasUnder: day.under.length > 0,
+            noUnder: `Every ${w('room')} is fully staffed.`,
+            roomsHead: Word('rooms', words),
+            roomHead: Word('room', words),
+            caption: `Every ${w('room')}, ${date}`,
+            rooms: day.rooms.map((r) => ({ ...r, className: r.problem ? 'problem' : '' })),
+            hasRooms: day.rooms.length > 0
+        };
+    }
 
     get view() {
         const { data, today } = this;
-        if (!data || !today) return null;
+        if (this.isSummary || !data || !today) return null;
         const words = data.words;
         const w = (k) => word(k, words);
-        const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
-            .format(new Date(`${today}T00:00:00Z`));
+        const date = longDate(today);
         const center = data.center?.name?.trim() || '';
-        const short = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T00:00:00Z`));
-        const base = { date, center, title: `Daily plan · ${short}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '' };
+        const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
         if (plan.closed) return { ...base, note: `${Word('closedDay', words)} today.` };
@@ -42,8 +83,13 @@ export default class KvellPrintPlan extends LightningElement {
         const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
         const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
         const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+        // Only the rooms whose day changed (SETUP-75), when that is what was chosen.
+        const only = this.which === 'changed' ? new Set(changedRooms(data, today)) : null;
+        // D74: no lead is printed only while the center's lead check is on (SHOW-91).
+        const leadCheck = data.center?.leadRequired === true;
         // planDay only lists rooms from the data, so every room has its record.
         const rooms = [...plan.rooms]
+            .filter((planned) => !only || only.has(planned.roomId))
             .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(roomName(a.roomId), roomName(b.roomId)))
             .map((planned) => {
                 const name = roomName(planned.roomId);
@@ -51,7 +97,7 @@ export default class KvellPrintPlan extends LightningElement {
                 if (!planned.hours) return room;
                 const inRoom = plan.teachers.flatMap((t) =>
                     t.segments.filter((s) => s.place === 'room' && s.roomId === planned.roomId).map((s) => ({ ...s, teacherId: t.teacherId })));
-                const rows = stretches(planned, inRoom, w, teacherName);
+                const rows = stretches(planned, inRoom, w, teacherName, leadCheck);
                 return {
                     ...room,
                     needs: needsText(planned, words, roomsById.get(planned.roomId)),
@@ -60,6 +106,10 @@ export default class KvellPrintPlan extends LightningElement {
                     hasRows: rows.length > 0
                 };
             });
+        if (only) {
+            const scope = `Only ${w('rooms')} with changes or ${plural(w('cover'))}`;
+            return { ...base, rooms, scope: `${scope}: ${rooms.length} of ${plan.rooms.length} ${w(plan.rooms.length === 1 ? 'room' : 'rooms')}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
+        }
         return { ...base, rooms, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
     }
 
@@ -68,8 +118,16 @@ export default class KvellPrintPlan extends LightningElement {
     }
 }
 
+function longDate(date) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function shortDate(date) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
 /** The room's open hours as stretches where the need, the count, the lead and the people stay the same. */
-function stretches(planned, inRoom, w, teacherName) {
+function stretches(planned, inRoom, w, teacherName, leadCheck) {
     const open = toMinutes(planned.hours.open);
     const slots = (toMinutes(planned.hours.close) - open) / STEP;
     const at = (list, fn) => {
@@ -85,7 +143,7 @@ function stretches(planned, inRoom, w, teacherName) {
     const people = Array.from({ length: slots }, () => new Map());
     at(planned.required, (i, s) => (need[i] = s.need));
     at(planned.staffing, (i, s) => (have[i] = s.have));
-    at(planned.noLead, (i) => (noLead[i] = true));
+    if (leadCheck) at(planned.noLead, (i) => (noLead[i] = true));
     at(inRoom, (i, s) => people[i].set(s.teacherId, Boolean(s.coverId) || people[i].get(s.teacherId) === true));
     const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${[...people[i]].map(([id, c]) => `${id}:${c}`).sort().join(',')}`;
     const rows = [];

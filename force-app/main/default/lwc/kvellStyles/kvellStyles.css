@@ -18,7 +18,6 @@
     --kv-radius-small: 8px;
     /* Small marks: a day in a month, a link's focus rounding (nested inside the 8px and 12px shapes). */
     --kv-radius-mark: 4px;
-    --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
     /* The sunken well (a segmented control's track, a closed day): the grey a step darker, mixed from the line. */
     --kv-well: color-mix(in srgb, var(--kv-line) 25%, var(--kv-grey));
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
@@ -73,7 +72,7 @@
 }
 .kv-card:hover {
     transform: translateY(-1px);
-    box-shadow: var(--kv-lift-shadow);
+    box-shadow: var(--kv-shadow-lift);
 }
 
 /* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
@@ -94,7 +93,7 @@
 }
 .kv-button:hover {
     transform: translateY(-1px);
-    box-shadow: var(--kv-lift-shadow);
+    box-shadow: var(--kv-shadow-lift);
 }
 /*
  * A button that can't be used now (not built yet, nothing to save, a save under way): white with a
@@ -198,7 +197,7 @@
 .kv-tab[aria-selected='true'] {
     background: var(--kv-white);
     color: var(--kv-ink);
-    box-shadow: var(--kv-lift-shadow);
+    box-shadow: var(--kv-shadow-lift);
 }
 .kv-tab:focus-visible {
     outline: 2px solid var(--kv-blue);

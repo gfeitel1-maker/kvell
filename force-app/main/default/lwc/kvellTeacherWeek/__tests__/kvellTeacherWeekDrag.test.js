@@ -81,7 +81,7 @@ describe('dragging a usual block on a teacher\'s week', () => {
         const el = render();
         // The Toddlers block, split by its break, is three stretches of one block; the break is its own.
         expect($$(el, 'button[data-block-id]').map((b) => b.dataset.blockId)).toEqual(['m1', 'm2', 'm1', 'm3']);
-        expect(block(el, 'm2').className).toBe('seg seg_break kv-mark-empty seg_away kv-target kv-focus seg_movable');
+        expect(block(el, 'm2').className).toBe('seg seg_break kv-mark-break kv-target kv-focus seg_movable');
         expect(block(el, 'm2').querySelectorAll('.sr')[1].textContent).toBe(' Move or copy this block of the usual schedule.');
         const awkward = render(awkwardCenter(), 'a');
         // An absence is a dated record: never a button to drag.
@@ -112,6 +112,8 @@ describe('dragging a usual block on a teacher\'s week', () => {
                 { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:30', end: '12:30', effectiveFrom: MONDAY } },
                 { type: 'saveRecord', kind: 'usualBlock', record: { id: 'm1', effectiveUntil: YESTERDAY } }
             ],
+            // HIST-6: named "Moved" in the history.
+            how: 'move',
             token: expect.stringMatching(/^teacher-week-/)
         }]);
         expect(status(el)).toBe('Moving Toddlers to Monday, 8:30 AM to 12:30 PM, from today on.');
@@ -141,7 +143,7 @@ describe('dragging a usual block on a teacher\'s week', () => {
             const node = block(el, 'm2');
             pointer(node, 'pointerup', keys);
             await flush();
-            expect(changes(saves)).toEqual([{ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'break', roomId: null, weekday: 3, start: '11:00', end: '11:15', effectiveFrom: MONDAY }, token: expect.any(String) }]);
+            expect(changes(saves)).toEqual([{ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-ana', kind: 'break', roomId: null, weekday: 3, start: '11:00', end: '11:15', effectiveFrom: MONDAY }, how: 'copy', token: expect.any(String) }]);
             expect(status(el)).toBe('Copying Break to Wednesday, 11:00 AM to 11:15 AM, from today on.');
         }
     });
@@ -280,7 +282,7 @@ describe('saving a move', () => {
         await flush();
         lay(el);
         await drag(el, 'f1', { dx: 120 });
-        expect(changes(saves)[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'f1', weekday: 2, start: '08:00', end: '12:00' }, token: expect.any(String) });
+        expect(changes(saves)[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { id: 'f1', weekday: 2, start: '08:00', end: '12:00' }, how: 'move', token: expect.any(String) });
         expect(status(el)).toBe('Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM.');
         await drag(el, 'f1', { dx: 120, ctrl: true });
         expect(changes(saves)[1].record).toEqual({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', effectiveFrom: NEXT_MONDAY, effectiveUntil: '2027-06-30' });

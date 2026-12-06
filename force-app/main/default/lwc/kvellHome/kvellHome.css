@@ -67,39 +67,28 @@
     padding: 0 var(--kv-space-4) var(--kv-space-4);
 }
 
-.group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
-}
-
-.panel .group-head {
+/*
+ * Each card is headed by the shared kv-list-head (its title, with the count beside it). In the actions
+ * column the head sits on the card's own padding.
+ */
+.panel .kv-list-head {
     padding: var(--kv-space-3) 0 0;
 }
 
 /* The count sits beside the title, quieter than it. */
 .count {
-    margin-left: 0.3em;
+    margin-left: var(--kv-space-1);
     font-weight: 400;
 }
 
-/* A group with nothing in it is one line: its title and what that means. */
+/* A group with nothing in it is one line: its title and what that means, side by side. */
 .group-head_empty {
     justify-content: flex-start;
-    flex-wrap: wrap;
-    padding-bottom: var(--kv-space-3);
+    align-items: baseline;
 }
 
 .empty {
     overflow-wrap: anywhere;
-}
-
-.note {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
 }
 
 /* A row's mark; the row, what it is and its tag are the shared kv-row, kv-row-what and kv-tag. */
@@ -130,6 +119,11 @@
 .panel .kv-link,
 .inline-actions .kv-link {
     justify-self: start;
+}
+
+/* What to print sits over the Print button, in the column's rhythm. */
+.print-what {
+    margin-bottom: var(--kv-space-2);
 }
 
 .plan-action {

@@ -64,6 +64,14 @@ describe('HIST-6 a change named for the history, in the center\'s words, never w
         expect(describeChange(added, DATA).action).toBe('Added');
     });
 
+    test('a block dragged or moved by Move… or Copy… is "Moved" or "Copied", in whose usual schedule', () => {
+        expect(describeChange({ ...save('usualBlock', { id: 'b1', weekday: 2 }), how: 'move' }, DATA)).toEqual({ label: "Moved a block in Blair Cedarline's usual schedule", area: 'Schedules', action: 'Changed' });
+        const moved = { type: 'saveRecords', changes: [save('usualBlock', { teacherId: 't2', kind: 'room', weekday: 1 }), save('usualBlock', { id: 'b1', effectiveUntil: '2026-12-06' })], how: 'move' };
+        expect(describeChange(moved, DATA).label).toBe("Moved a block in Blair Cedarline's usual schedule");
+        const copied = { ...save('usualBlock', { teacherId: 't2', kind: 'break', weekday: 3 }), how: 'copy' };
+        expect(describeChange(copied, { ...DATA, words: { usualSchedule: 'regular week' } })).toEqual({ label: "Copied a block in Blair Cedarline's regular week", area: 'Schedules', action: 'Added' });
+    });
+
     test("a center's renamed words name the change, with a or an to fit", () => {
         const words = { cover: 'sub', absence: 'out day', room: 'class' };
         expect(describeChange({ type: 'addCover', cover: { teacherId: 't1', roomId: 'r1' } }, { ...DATA, words }).label).toBe('Added a sub, Avery Elmstead in Infants 3');
