@@ -242,7 +242,7 @@ describe('setup', () => {
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { name: 'Hill House', openTime: '08:00', closeTime: '17:00', openWeekdays: [1, 3], timeZone: 'America/Denver' } }]);
     });
 
-    test('SETUP-3 every one of Kvell\'s words, the center\'s own in an input, blank meaning Kvell\'s shown as its placeholder; only changed words are saved', async () => {
+    test('SETUP-3 every one of Kvell\'s words, the center\'s own in an input, blank meaning Kvell\'s, named under the box; only changed words are saved', async () => {
         const data = center();
         // "message" waits for the messaging work: no screen uses it, so it isn't listed or counted, but is kept.
         data.words = { rooms: 'classrooms', room: 'classroom', under: '  ', message: 'note' };
@@ -254,7 +254,10 @@ describe('setup', () => {
         const shown = Object.keys(DEFAULT_WORDS).filter((k) => k !== 'message');
         expect(Object.keys(DEFAULT_WORDS)).toContain('message');
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
-        expect(inputs.map((i) => i.placeholder)).toEqual(shown.map((k) => DEFAULT_WORDS[k]));
+        // No placeholder that could pass for a typed word (U17): Kvell's word is named under every box.
+        expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));
+        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label').textContent).slice(0, 3))
+            .toEqual(["Kvell's word: room", "Kvell's word: rooms (more than one)", "Kvell's word: age group"]);
         expect(inputs.slice(0, 2).map((i) => [i.closest('label').querySelector('span').textContent, i.value])).toEqual([['Room', 'classroom'], ['Rooms', 'classrooms']]);
         await type($(el, '[data-key="teacher"]'), ' educator ');
         await type($(el, '[data-key="lead"]'), 'lead');
@@ -414,7 +417,9 @@ describe('setup', () => {
         ]);
         expect($$(el, '.days thead th').map((th) => th.textContent)).toEqual(['Date', 'Name', 'What changes', 'Rooms', 'Actions']);
         expect($(el, '.days caption').textContent).toBe('Special days, latest date first');
-        expect($(el, '[data-edit="s-new"]').getAttribute('aria-label')).toBe('Edit Staff training');
+        expect([$(el, '[data-edit="s-new"]').textContent, $(el, '[data-edit="s-new"]').getAttribute('aria-label')]).toEqual(['Change', 'Change Staff training']);
+        // Remove is quieter than Change (U22).
+        expect($(el, '[data-remove="s-new"]').className).toBe('kv-button kv-button_text kv-focus');
     });
 
     test('SETUP-5 add a special day: closed all day for chosen rooms, or open late and close early', async () => {
@@ -422,7 +427,7 @@ describe('setup', () => {
         const sent = saves(el);
         await open(el, 'special');
         await click(el, '.add-special');
-        expect($(el, '.editor').getAttribute('aria-label')).toBe('Add a special day');
+        expect($(el, '.editor').getAttribute('aria-label')).toBe('Add special day');
         expect(el.shadowRoot.activeElement).toBe(special(el, 'date'));
         expect($(el, '.add-special').disabled).toBe(true);
         expect($$(el, '.editor [data-id]').map((c) => [c.parentElement.textContent, c.checked])).toEqual([['Toddlers', false], ['Pre-K', false]]);
@@ -460,7 +465,7 @@ describe('setup', () => {
         await open(el, 'special');
         expect($$(el, '.days tbody tr')[0].querySelectorAll('td')[3].textContent).toBe('Pre-K, Old room, (no name)');
         await click(el, '[data-edit="s-new"]');
-        expect($(el, '.editor h3').textContent).toBe('Edit Staff training');
+        expect($(el, '.editor h3').textContent).toBe('Change Staff training');
         expect($(el, 'tr[data-id="s-new"]').className).toBe('kv-selected');
         expect([special(el, 'date').value, special(el, 'label').value, special(el, 'closeTime').value, special(el, 'openTime').value])
             .toEqual(['2026-12-18', 'Staff training', '13:00', '']);
@@ -495,7 +500,7 @@ describe('setup', () => {
         expect($$(el, '[data-edit]').every((b) => b.disabled)).toBe(true);
         $(el, '[data-edit="s-old"]').click();
         await flush();
-        expect($(el, '.editor h3').textContent).toBe('Edit Staff training');
+        expect($(el, '.editor h3').textContent).toBe('Change Staff training');
         const edited = center();
         edited.center.specialDays[1] = { ...edited.center.specialDays[1], closeTime: '12:00' };
         await answer(el, edited);
@@ -810,7 +815,7 @@ describe('setup', () => {
         expect($(el, '.form h2').textContent).toBe('Time off cause list');
         expect($(el, '.intro').textContent).toBe("The choices offered for each time off. Renaming one doesn't change time off records already made.");
         expect($(el, '.new-reason').closest('label').querySelector('span').textContent).toBe('New cause');
-        expect($(el, '[data-action="add-reason"]').textContent).toBe('Add the cause');
+        expect($(el, '[data-action="add-reason"]').textContent).toBe('Add cause');
         await open(el, 'special');
         expect($$(el, '.days thead th')[3].textContent).toBe('Classes');
         expect($$(el, '.days tbody tr')[2].querySelectorAll('td')[2].textContent).toBe('Snow day (closed all day)');
@@ -824,29 +829,29 @@ describe('setup', () => {
         const el = render();
         const described = (input) => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => $(el, `[id="${id}"]`).textContent);
         const zoneLabel = $(el, 'label[for]');
-        expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone', true]);
+        expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone (required)', true]);
         expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
         expect(field(el, 'name').getAttribute('aria-describedby')).toBeNull();
         await type(field(el, 'name'), '');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
         await click(el, '[data-save="center"]');
         expect(described(field(el, 'name'))).toEqual(['Give the center a name.']);
-        expect(field(el, 'name').closest('label').textContent).toBe('Name');
+        expect(field(el, 'name').closest('label').textContent).toBe('Name (required)');
         const first = $(el, '[data-day="1"]');
         expect([first.getAttribute('aria-invalid'), described(first)]).toEqual(['true', ['Choose at least one day the center is open.']]);
         expect($(el, '[data-day="2"]').getAttribute('aria-invalid')).toBeNull();
-        expect($(el, 'legend').textContent).toBe('Open on');
+        expect($(el, 'legend').textContent).toBe('Open on (required)');
         await type(field(el, 'name'), 'Maple');
         await click(el, '[data-save="center"]');
         expect(el.shadowRoot.activeElement).toBe(first);
         await open(el, 'words');
-        expect(described($(el, '[data-key="float"]'))).toEqual(['a teacher who moves between rooms']);
-        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBeNull();
+        expect(described($(el, '[data-key="float"]'))).toEqual(["Kvell's word: float (a teacher who moves between rooms)"]);
+        expect(described($(el, '[data-key="room"]'))).toEqual(["Kvell's word: room"]);
         await type($(el, '[data-key="room"]'), 'r'.repeat(41));
         await type($(el, '[data-key="float"]'), 'f'.repeat(41));
         await click(el, '[data-save="words"]');
-        expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", 'Use 40 characters or fewer.']);
-        expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", 'a teacher who moves between rooms', 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: room", 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: float (a teacher who moves between rooms)", 'Use 40 characters or fewer.']);
         await open(el, 'reasons');
         await type($$(el, '.reason-input')[0], '');
         await type($(el, '.new-reason'), 'Sick');
@@ -975,7 +980,7 @@ describe('setup', () => {
         ]);
         await click(el, '[data-edit="x2"]');
         expect([special(el, 'date').value, special(el, 'label').value]).toEqual(['', '']);
-        expect($(el, '.editor h3').textContent).toBe('Edit Special day');
+        expect($(el, '.editor h3').textContent).toBe('Change Special day');
     });
 });
 
@@ -1159,7 +1164,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         saved.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
         await answer(el, saved);
         expect(status(el)).toBe('Saved.');
-        expect($(el, '.editor h3').textContent).toBe('Edit Snow');
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
         expect(special(el, 'label').value).toBe('Snow day');
         expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBeNull();
         await click(el, '[data-save="special"]');
@@ -1170,7 +1175,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const again = center();
         again.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow day', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
         await answer(el, again);
-        expect($(el, '.editor h3').textContent).toBe('Edit Snow');
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
         await click(el, '[data-save="special"]');
         expect(sent()[2].record).toMatchObject({ id: 's-snow', closeTime: '11:00' });
     });
@@ -1189,7 +1194,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: [] });
         await answer(el, part, { ok: false });
         expect(status(el)).toBe(NOT_YET);
-        expect($(el, '.editor h3').textContent).toBe('Edit Trip');
+        expect($(el, '.editor h3').textContent).toBe('Change Trip');
         expect($(el, 'tr[data-id="s-trip"]').className).toBe('kv-selected');
         await click(el, '[data-save="special"]');
         expect(sent()[1].record).toEqual({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] });
@@ -1203,7 +1208,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'closeTime'), '12:00');
         await click(el, '[data-save="special"]');
         await answer(el, center(), { ok: false });
-        expect($(el, '.editor h3').textContent).toBe('Edit Staff training');
+        expect($(el, '.editor h3').textContent).toBe('Change Staff training');
         expect(special(el, 'closeTime').value).toBe('12:00');
         await click(el, '[data-action="cancel"]');
         await click(el, '.add-special');
@@ -1215,7 +1220,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: ['r-tod'] });
         await answer(el, part, { ok: false });
-        expect($(el, '.editor h3').textContent).toBe('Add a special day');
+        expect($(el, '.editor h3').textContent).toBe('Add special day');
         expect(sent()).toHaveLength(2);
     });
 
@@ -1459,12 +1464,13 @@ describe('setup after the round 1 review', () => {
         const el = render(data);
         await open(el, 'words');
         const changed = (key) => $(el, `[data-key="${key}"]`).closest('.word').querySelector('.changed');
-        expect(changed('room').textContent).toBe("Changed from Kvell's word");
-        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(changed('room').id);
+        // A neutral tag, read with the box (U17).
+        expect([changed('room').textContent, changed('room').className]).toEqual(["Changed from Kvell's word", 'kv-tag changed']);
+        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(`${changed('room').id} ${changed('room').closest('.word').querySelector('span.kv-label').id}`);
         // Kvell's own word typed back, or a blank, is not a change.
         expect([changed('nap'), changed('teacher')]).toEqual([null, null]);
         await type($(el, '[data-key="rooms"]'), 'classrooms');
-        expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", 'more than one']);
+        expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", "Kvell's word: rooms (more than one)"]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         expect(css).toMatch(/\.words \{[^}]*align-items: start;/);
         expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
@@ -1476,7 +1482,8 @@ describe('setup after the round 1 review', () => {
         const el = render(data);
         await open(el, 'words');
         const reset = $(el, '[data-action="default-words"]');
-        expect([reset.className, reset.closest('.head') !== null, reset.closest('.actions')]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus', true, null]);
+        // A card action, so the regular size, in the section's header beside its title (U7, U22).
+        expect([reset.className, reset.closest('.kv-panel-head') !== null, reset.closest('.actions')]).toEqual(['kv-button kv-button_secondary kv-focus', true, null]);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
@@ -1503,5 +1510,57 @@ describe('setup after the round 1 review', () => {
         expect($(el, '.add-special').className).toBe('kv-button kv-button_secondary kv-focus add-special');
         await click(el, '.add-special');
         expect([save('special'), $(el, '.add-special').className]).toEqual([['Save', 'Save the special day'], 'kv-button kv-button_secondary kv-focus add-special']);
+    });
+});
+
+describe('setup after the round 2 review', () => {
+    test('SETUP-7 a section with changes not saved says so beside its Save, and Cancel puts back what is saved, sending nothing', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'reasons');
+        const actions = () => $(el, '.actions').textContent;
+        expect(actions()).toBe('Save');
+        $(el, '.new-reason').value = 'Jury duty';
+        $(el, '.new-reason').dispatchEvent(new CustomEvent('input'));
+        await flush();
+        await click(el, '[data-action="add-reason"]');
+        expect(actions()).toBe('SaveCancelNot saved yet');
+        expect($$(el, '.reason-input').map((i) => i.value)).toContain('Jury duty');
+        await click(el, '[data-action="cancel-section"]');
+        expect($$(el, '.reason-input').map((i) => i.value)).not.toContain('Jury duty');
+        expect([actions(), $(el, '.status').textContent, el.shadowRoot.activeElement.dataset.save]).toEqual(['Save', 'Your changes were dropped; nothing was saved.', 'reasons']);
+        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
+        // The center and the words: the same.
+        await open(el, 'center');
+        await type(field(el, 'name'), 'Renamed');
+        await click(el, '[data-action="cancel-section"]');
+        expect(field(el, 'name').value).not.toBe('Renamed');
+        await open(el, 'words');
+        await type($(el, '[data-key="room"]'), 'classroom');
+        await click(el, '[data-action="default-words"]');
+        await click(el, '[data-action="cancel-section"]');
+        expect([$(el, '[data-key="room"]').value, $(el, '.confirm')]).toEqual(['', null]);
+        expect(sent()).toEqual([]);
+    });
+
+    test('SETUP-11 required fields say so in their label and to screen readers; Remove is a quiet text button, and every Add has no article', async () => {
+        const el = render();
+        expect($$(el, '[aria-required="true"]').map((i) => i.dataset.field)).toEqual(['name', 'openTime', 'closeTime', 'timeZone']);
+        expect($(el, 'legend').textContent).toBe('Open on (required)');
+        await open(el, 'reasons');
+        expect($(el, '[data-remove-reason]').className).toBe('kv-button kv-button_text kv-focus');
+        expect($(el, '[data-action="add-reason"]').textContent).toBe('Add reason');
+        await open(el, 'special');
+        expect($(el, '.add-special').textContent).toBe('Add special day');
+        await click(el, '.add-special');
+        expect($$(el, '.editor [aria-required="true"]').map((i) => i.dataset.special)).toEqual(['date', 'label']);
+        // Each section is headed like a side panel: its name at the panel-title size.
+        expect($(el, '.kv-panel-head h2').className).toBe('kv-panel-title');
+    });
+
+    test('SETUP-1 below 1180px the form takes the full width, the sections a row of navigation above it; long inputs stop at 28rem', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
+        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\.sections \{[^}]*grid-auto-flow: column;/);
+        expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: 28rem;/);
     });
 });
