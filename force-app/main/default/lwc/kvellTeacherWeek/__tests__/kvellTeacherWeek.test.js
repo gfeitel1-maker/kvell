@@ -128,8 +128,8 @@ describe('one teacher\'s week', () => {
             'Monday, December 7, 4:00 PM to 6:00 PM: in Toddlers.'
         ]);
         expect(segs(el, MONDAY).map((s) => s.className)).toEqual([
-            'seg seg_room kv-mark-ok', 'seg seg_break kv-mark-empty seg_away', 'seg seg_room kv-mark-ok', 'seg seg_planning kv-mark-empty seg_away',
-            'seg seg_room kv-mark-ok', 'seg seg_absent kv-mark-closed', 'seg seg_room kv-mark-ok'
+            'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_break kv-mark-empty seg_away kv-target kv-focus seg_movable', 'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_planning kv-mark-empty seg_away kv-target kv-focus seg_movable',
+            'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_absent kv-mark-closed', 'seg seg_room kv-mark-ok kv-target kv-focus seg_movable'
         ]);
         expect(segs(el, MONDAY)[1].getAttribute('style')).toBe('top:450px;height:45px');
         expect(segs(el, MONDAY)[1].getAttribute('title')).toBe('Monday, December 7, 12:00 PM to 12:30 PM: on break.');
@@ -140,7 +140,7 @@ describe('one teacher\'s week', () => {
     test('TEACH-14 covering is tinted like a cover; on shift and double-booked are said in words', () => {
         const el = render(awkwardCenter(), 'e');
         expect(shown(el, MONDAY)).toEqual(['On shift', 'Covering One lead', 'On shift']);
-        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover kv-target kv-focus', 'seg seg_onShift kv-mark-empty']);
+        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty kv-target kv-focus seg_movable', 'seg seg_cover kv-mark-cover kv-target kv-focus', 'seg seg_onShift kv-mark-empty kv-target kv-focus seg_movable']);
         expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, in no room.');
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
         const d = render(awkwardCenter(), 'd');
