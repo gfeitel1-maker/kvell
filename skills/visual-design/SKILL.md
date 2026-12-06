@@ -212,8 +212,9 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - Its title names the chosen thing, and Close sits top right.
   - The list or grid beside it stays put, with the chosen item shaded and outlined.
   - Escape closes the panel and returns focus to the item.
-- **On the line:** Remove/Keep, a yes/no, or a short expansion (D79) appears inside the row or stretch that was pressed. Never put it above the grid or somewhere else on the page. Over a time grid it is a small popover from the stretch, kept outside the scroll container so it isn't clipped. Never expand inside the grid, because that distorts the time scale.
-- **Modal:** only for a blocking decision: reviewing and sending messages to teachers, or something that can't be undone. Never for browsing.
+- **On the line:** Remove/Keep, a yes/no, or a short expansion (D79) appears inside the row or stretch that was pressed. Never put it above the grid or somewhere else on the page.
+- **On the day grid, in place (D80):** choosing a stretch widens its room's column inside the grid by whole columns and shows Assign cover (or who is covering) beside the stretch; the time scale never changes; Collapse, choosing the stretch again or Escape puts it back and returns focus to the stretch (SHOW-32).
+- **Modal:** only for a blocking decision that can't be undone. Sending messages asks first on the line ("Send 5 messages?") rather than in a modal. Never for browsing.
 - **Narrow windows:** below 1180px the panel becomes an overlay drawer from the right (overlay elevation). It never drops below a long list.
 - **Setup's sub-list is navigation, not a list of items.** It is styled as navigation, the same as the screens list.
 
