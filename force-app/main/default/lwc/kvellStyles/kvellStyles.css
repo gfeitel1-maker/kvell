@@ -1082,6 +1082,29 @@ input[type='radio'] {
     align-items: start;
 }
 /*
+ * A group of checkboxes or radios: no frame of its own (add kv-box after it for one), and its legend is a bold label in the flow
+ * (floated, so it sits inside the group rather than on its border), the same as a field's label.
+ */
+.kv-fieldset {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.kv-fieldset > legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+/* A hint inside the group sits in its rhythm, with no margins of its own. */
+.kv-fieldset > p {
+    margin: 0;
+}
+/*
  * A box inside a card or a panel (never a card in a card, D46): a thin line, small corners, white.
  * kv-box_quiet sits on the grey, for something quoted (a message as it came, a teacher's text).
  */
@@ -1113,30 +1136,18 @@ input[type='radio'] {
     flex-basis: 100%;
     margin: 0;
 }
-/*
- * A group of checkboxes or radios: no frame of its own, and its legend is a bold label in the flow
- * (floated, so it sits inside the group rather than on its border), the same as a field's label.
- */
-.kv-fieldset {
-    display: grid;
-    gap: var(--kv-space-2);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-.kv-fieldset > legend {
-    float: left;
-    width: 100%;
-    padding: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
 /* A message that fills the screen (closed today, no rooms yet), on a kv-card kv-surface. */
 .kv-notice {
     margin: 0;
     padding: var(--kv-space-5);
     font-size: var(--kv-text-md);
+}
+/* Something floating over the page under what opened it (a type-ahead's matches): on the overlay plane. */
+.kv-popover {
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    box-shadow: var(--kv-shadow-overlay);
 }
 /* Times and dates stay on one line. */
 .kv-nowrap {

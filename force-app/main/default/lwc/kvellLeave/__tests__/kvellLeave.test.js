@@ -2523,7 +2523,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
     test('every panel is the shared kv-panel beside the list, marked open while something is in it; "Choose one…" never is', async () => {
         const el = render();
         const cls = (key) => panel(el, key).className;
-        expect([cls('pick'), panel(el, 'pick').parentElement.className]).toEqual(['kv-card kv-surface kv-panel', 'kv-split']);
+        expect([cls('pick'), panel(el, 'pick').parentElement.className]).toEqual(['kv-card kv-surface kv-panel', 'kv-split split']);
         await choose(el, 'rq-1');
         expect(cls('request')).toBe('kv-card kv-surface kv-panel kv-panel-open');
         await click(el, '[data-action="add"]');

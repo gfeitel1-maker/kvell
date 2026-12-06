@@ -20,7 +20,7 @@
             Where details open (the side-panel rule): the sticky panel at 1180px and wider; below that a
             drawer over the right side (kv-panel, kv-panel-open), the list keeping its full width.
         -->
-        <div lwc:if={isRequests} id="panel-requests" class="kv-split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
+        <div lwc:if={isRequests} id="panel-requests" class="kv-split split" data-section="requests" role="tabpanel" aria-labelledby="tab-requests">
             <div class="kv-card kv-surface list">
                 <!-- The house list head (U8): its name and count on the left, Add outlined on the right (solid blue is kept for Save and Accept). -->
                 <div class="kv-list-head">
@@ -104,7 +104,7 @@
                     </div>
                     <p class="kv-label">{detail.source}<template lwc:if={detail.from}> · {detail.from}</template></p>
                     <h3 class="kv-label">The message</h3>
-                    <pre class="kv-box kv-box_quiet message" role="region" tabindex="0" aria-label="The message">{detail.text}</pre>
+                    <pre class="kv-box kv-box_quiet kv-focus message" role="region" tabindex="0" aria-label="The message">{detail.text}</pre>
 
                     <p lwc:if={detail.accepted} class="kv-label" data-note="accepted">{detail.acceptedText}</p>
                     <p lwc:if={detail.replaced} class="kv-label" data-note="replaced">{detail.replacedText}</p>
@@ -149,7 +149,7 @@
                                     onblur={closeTeachers}
                                     onkeydown={teacherKey}
                                 />
-                                <ul id="request-teacher-list" class="options kv-card kv-surface" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={detail.teacher.listClosed}>
+                                <ul id="request-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={detail.teacher.listClosed}>
                                     <template for:each={detail.teacher.options} for:item="t">
                                         <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="request" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
                                     </template>
@@ -241,7 +241,7 @@
         </div>
 
         <!-- Absences: the records held, the only place a reason shows (D25), and recording one. -->
-        <div lwc:if={isAbsences} id="panel-absences" class="kv-split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
+        <div lwc:if={isAbsences} id="panel-absences" class="kv-split split" data-section="absences" role="tabpanel" aria-labelledby="tab-absences">
             <div class="kv-card kv-surface list">
                 <div class="kv-list-head">
                     <h2 class="kv-title">{absenceHeads.title}</h2>
@@ -273,7 +273,7 @@
                                 onblur={closeTeachers}
                                 onkeydown={teacherKey}
                             />
-                            <ul id="filter-teacher-list" class="options kv-card kv-surface" role="listbox" tabindex="-1" aria-label={absenceHeads.filterLabel} hidden={filterView.listClosed}>
+                            <ul id="filter-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={absenceHeads.filterLabel} hidden={filterView.listClosed}>
                                 <template for:each={filterView.options} for:item="t">
                                     <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="filter" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
                                 </template>
@@ -364,7 +364,7 @@
                                 onblur={closeTeachers}
                                 onkeydown={teacherKey}
                             />
-                            <ul id="record-teacher-list" class="options kv-card kv-surface" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={formView.teacher.listClosed}>
+                            <ul id="record-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={formView.teacher.listClosed}>
                                 <template for:each={formView.teacher.options} for:item="t">
                                     <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="record" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
                                 </template>

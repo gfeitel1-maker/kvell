@@ -177,7 +177,7 @@
     position: relative;
 }
 
-/* The list of matches floats over the form: a working card on the overlay plane, as a popover is. */
+/* The list of matches floats over the form on the overlay plane (kv-popover), under its field. */
 .options {
     position: absolute;
     top: calc(100% + var(--kv-space-1));
@@ -189,7 +189,6 @@
     margin: 0;
     padding: var(--kv-space-1);
     list-style: none;
-    box-shadow: var(--kv-shadow-overlay);
 }
 
 .options[hidden] {

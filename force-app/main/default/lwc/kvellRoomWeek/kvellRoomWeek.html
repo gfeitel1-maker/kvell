@@ -24,7 +24,7 @@
                     <template for:each={view.columns} for:item="day">
                         <div key={day.date} class="day-head" data-date={day.date}>
                             <button class="day-name kv-link kv-focus" aria-current={day.current} aria-label={day.openLabel} data-date={day.date} onclick={openDay}>
-                                <span class="day-label">{day.label}</span><span lwc:if={day.isToday} class="kv-today"> Today</span>
+                                <span>{day.label}</span><span lwc:if={day.isToday} class="kv-today"> Today</span>
                             </button>
                             <span class="day-needs kv-label">{day.needs}</span>
                             <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>

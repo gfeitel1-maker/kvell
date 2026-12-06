@@ -31,7 +31,7 @@
 }
 
 /* Under the head, what the list is and how many can't go by email: one muted line in the card's body. */
-.kv-list-head + .intro {
+.list > .intro {
     padding: 0 var(--kv-space-4) var(--kv-space-3);
 }
 

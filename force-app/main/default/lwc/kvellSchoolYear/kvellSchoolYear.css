@@ -333,7 +333,7 @@ button.day.kv-selected {
 }
 
 /* A group (kv-fieldset): its hint and error sit under its legend, outside it, so neither is read as the group's name. */
-.editor .kv-fieldset > .kv-label {
+.editor .kv-fieldset > span.kv-label {
     margin: 0;
 }
 
