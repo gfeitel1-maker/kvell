@@ -355,30 +355,55 @@ describe('one teacher\'s week', () => {
         expect(segs(el, MONDAY)[0].getAttribute('title')).toBe('Monday, December 7, all day: absent.');
     });
 
-    test('TEACH-20 after Make inactive, the records arriving say whether the teacher is still active or now inactive', async () => {
+    test('TEACH-20 after Make inactive, the status says once records arrive whether the teacher is still active or now inactive', async () => {
         const el = render(smallCenter(), 't-ana');
+        const sent = listen(el, 'save');
         el.data = smallCenter();
         await flush();
         expect($(el, '.status').textContent).toBe('');
-        $(el, '[data-action="inactive"]').click();
-        await flush();
-        $(el, '[data-action="inactive-yes"]').click();
+        const makeInactive = async () => {
+            $(el, '[data-action="inactive"]').click();
+            await flush();
+            $(el, '[data-action="inactive-yes"]').click();
+            await flush();
+            return sent.mock.calls.at(-1)[0].detail.change.token;
+        };
+        const refused = await makeInactive();
+        expect(refused).toEqual(expect.any(String));
+        expect($(el, '.status').textContent).toBe('Making Ana Example inactive.');
+        // Records arriving before the answer settle nothing; nor does another save's answer.
+        el.data = smallCenter();
+        el.saved = { token: 'another', ok: true, error: null };
         await flush();
         expect($(el, '.status').textContent).toBe('Making Ana Example inactive.');
-        // Refused (or not landed yet): the records come back with Ana still active.
-        el.data = smallCenter();
+        // Refused: the records came back with Ana still active, with the refusal's words.
+        el.saved = { token: refused, ok: false, error: 'You do not have access to this record.' };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Ana Example is still active: You do not have access to this record.');
+        expect($(el, '[data-action="inactive"]')).not.toBeNull();
+        // Answered yes but the records still show her active (changed back elsewhere): still active.
+        const back = await makeInactive();
+        el.saved = { token: back, ok: true, error: null };
         await flush();
         expect($(el, '.status').textContent).toBe('Ana Example is still active.');
-        expect($(el, '[data-action="inactive"]')).not.toBeNull();
-        // Saved: the records show Ana inactive; later records leave the status alone.
+        // A refusal with no words still says what is true.
+        const silent = await makeInactive();
+        el.saved = { token: silent, ok: false };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Ana Example is still active.');
+        // Saved: the records show Ana inactive; later answers and records leave the status alone.
+        const saved = await makeInactive();
         const inactive = smallCenter();
         inactive.teachers = inactive.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t));
         el.data = inactive;
+        el.saved = { token: saved, ok: true, error: null };
         await flush();
         expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
         el.data = { ...inactive };
+        el.saved = { token: saved, ok: true, error: null };
         await flush();
         expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
+        expect(el.saved.token).toBe(saved);
     });
 
     test('TEACH-20 "Make inactive" asks first, then sends only active set to false; never a deletion', async () => {
@@ -407,7 +432,7 @@ describe('one teacher\'s week', () => {
         await flush();
         $(el, '[data-action="inactive-yes"]').click();
         await flush();
-        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false } }]);
+        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false }, token: expect.any(String) }]);
         expect([$(el, '.confirm'), $(el, '.status').textContent, focused().dataset.action]).toEqual([null, 'Making Ben Sample inactive.', 'schedule']);
         el.teacherId = 't-ana';
         await flush();

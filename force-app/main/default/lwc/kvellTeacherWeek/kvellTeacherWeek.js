@@ -5,6 +5,7 @@ import { word, Word } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
 const ROLES = ['lead', 'assistant', 'float'];
+let tokens = 0; // each Make inactive's own token, so only the answer to it settles it
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const DEFAULT_HOURS = ['07:00', '18:00'];
 
@@ -20,14 +21,15 @@ const DEFAULT_HOURS = ['07:00', '18:00'];
  * cover and their messages come later (TEACH planned rows).
  *
  * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
- * `today`, `teacherId`. A date outside the range says "Not loaded yet" rather than showing a plan
+ * `today`, `teacherId`, `saved` { token, ok, error } (the answer to a change sent with a token, once
+ * it and its reload are done). A date outside the range says "Not loaded yet" rather than showing a plan
  * made without its absences and covers, and the first such day of the week shown is asked for, as
  * on one room's week (ROOMS-11), so a holder that loads only dates outside what it holds still
  * loads the whole week.
  * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
- * 'teacher', record: { id, active: false } } }.
+ * 'teacher', record: { id, active: false }, token } }, settled when `saved` answers its token.
  */
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
@@ -36,7 +38,8 @@ export default class KvellTeacherWeek extends LightningElement {
     status = '';
     focusNext = null; // where focus goes after the next render
     asked = null; // the last date asked for, so each is asked for once
-    pendingInactive = null; // the teacher sent to be made inactive, until the records show it
+    pendingInactive = null; // Make inactive sent and not yet answered: { token, teacherId }
+    _saved;
 
     renderedCallback() {
         const date = this.view.firstUnloaded;
@@ -57,20 +60,26 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set data(value) {
         this.change({ data: value });
-        this.answerInactive();
     }
 
     /**
-     * Records arriving after Make inactive say what is now true: the teacher is inactive, or still
-     * active (the save was refused, or hasn't landed yet), so the status never stays at "Making".
+     * The answer to Make inactive, once it and its reload are done: the records held then say what
+     * is now true, the teacher inactive or still active (with the refusal's words when refused), so
+     * the status never stays at "Making" (B43). Records arriving before the answer settle nothing.
      */
-    answerInactive() {
-        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === this.pendingInactive);
-        if (!teacher) return;
-        if (teacher.active === false) {
-            this.pendingInactive = null;
-            this.status = `${this.view.name} is now inactive.`;
-        } else this.status = `${this.view.name} is still active.`;
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const pending = this.pendingInactive;
+        if (!pending || !value || value.token !== pending.token) return;
+        this.pendingInactive = null;
+        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === pending.teacherId);
+        const why = !value.ok && typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
+        if (teacher?.active === false) this.status = `${this.view.name} is now inactive.`;
+        else this.status = `${this.view.name} is still active${why ? `: ${why}` : ''}.`;
     }
 
     @api
@@ -138,11 +147,12 @@ export default class KvellTeacherWeek extends LightningElement {
     /** An inactive teacher is kept with their past days; nobody is deleted (ACCESS-3). */
     makeInactive() {
         const record = { id: this.input.teacherId, active: false };
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record } } }));
+        const token = `teacher-week-${++tokens}`;
+        this.pendingInactive = { token, teacherId: this.input.teacherId };
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record, token } } }));
         this.focusNext = '[data-action="schedule"]';
         this.asking = false;
         this.status = `Making ${this.view.name} inactive.`;
-        this.pendingInactive = this.input.teacherId;
     }
 
     /** Back to the Teachers screen, with this teacher chosen when they are on the list. */

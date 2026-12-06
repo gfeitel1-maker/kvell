@@ -400,6 +400,12 @@ describe('Kvell app shell, home', () => {
             await flush();
             expect(el.shadowRoot.querySelector(tag).saved).toEqual({ token: `${screen}-1`, ok: true, error: null });
         }
+        // A teacher's week settles Make inactive on the answer too (TEACH-20).
+        go(el, 'teacher', { teacherId: 't-ana' });
+        await flush();
+        el.saved = { token: 'teacher-1', ok: true, error: null };
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teacher-week').saved).toEqual({ token: 'teacher-1', ok: true, error: null });
         go(el, 'calendar');
         await flush();
         el.shadowRoot.querySelector('c-kvell-calendar').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
