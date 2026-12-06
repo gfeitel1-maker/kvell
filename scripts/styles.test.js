@@ -187,8 +187,8 @@ describe('SHOW-1 one visual system', () => {
 const PENDING = {
     rawValues: ['kvellApp.css', 'kvellCalendar.css', 'kvellHome.css', 'kvellNav.css', 'kvellSalesforceApp.css'],
     breakpoints: ['kvellApp.css', 'kvellHome.css'],
-    listResets: ['kvellDailyView.css', 'kvellTeacherWeek.css'],
-    copies: ['kvellCoverPanel.css'],
+    listResets: ['kvellTeacherWeek.css'],
+    copies: [],
     bareCards: ['kvellSalesforceApp.html']
 };
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');

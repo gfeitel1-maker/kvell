@@ -188,7 +188,7 @@ describe('Today\'s Assign cover on a phone', () => {
         await flush();
     }
 
-    test('SHOW-70 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
+    test('SHOW-70 SHOW-88 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
         mockWidth(true);
         const el = render();
         await flush();
@@ -198,6 +198,8 @@ describe('Today\'s Assign cover on a phone', () => {
         const panel = sheet.querySelector('c-kvell-cover-panel');
         expect([panel.request, panel.staffing, panel.options.map((o) => o.teacherId)]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00' }, { have: 1, need: 2 }, ['t-ana', 't-ben', 't-cara', 't-dov']]);
         expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
+        // It fills the screen and closes with Close (SHOW-88), with the teachers' records for how to reach them (SHOW-85).
+        expect([panel.sheet, panel.shadowRoot.querySelector('[data-close]').textContent, panel.teachers.length]).toEqual([true, 'Close', 4]);
         // Closing it puts focus back on that room's Assign cover.
         panel.dispatchEvent(new CustomEvent('close'));
         await flush();

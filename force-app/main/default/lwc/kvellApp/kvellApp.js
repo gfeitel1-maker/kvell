@@ -2,10 +2,11 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText, clockIn } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes } from 'c/kvellGrid';
 import { weekLabel } from 'c/kvellDates';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
+const alsoCaches = new WeakMap(); // each frame's "Also cover" times, worked out once per records and plan (not a field, so no re-render)
 
 const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'setup', 'room', 'teacher'];
 // The screens whose editors can hold changes not saved, and the component that knows (SHOW-35).
@@ -70,6 +71,8 @@ export default class KvellApp extends LightningElement {
     coverStatus = ''; // what the grid says about the covers chosen, once each one's save is answered
     coverNext = null; // after a cover saved: { roomId, message } (the room covered; whether a message to the teacher waits in To send), for the ways on (U12)
     staffing = null; // Assign cover's stretch: { have, need }, for its summary line
+    also = null; // after a cover saved: { teacherId, teacher, roomId, date, sent }, to offer the same teacher for the room's other times under (ACT-65)
+    focusAlso = false; // after an "Also cover" was pressed: focus the next one, or the room once none is left
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     focusTab = false; // focus the chosen view's tab once drawn (after the arrow keys move it)
     clockTimer = null;
@@ -265,11 +268,18 @@ export default class KvellApp extends LightningElement {
             const waiting = (this.state.data?.messages ?? []).some((m) => m.teacherId === pending.teacherId && m.date === pending.date && (m.status === 'draft' || m.status === 'failed'));
             if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} is waiting in To send.`;
             this.coverNext = { roomId: pending.roomId, message: waiting };
+            if (!pending.home) {
+                const same = this.also?.teacherId === pending.teacherId && this.also?.roomId === pending.roomId && this.also?.date === pending.date;
+                this.also = { teacherId: pending.teacherId, teacher: pending.teacher, roomId: pending.roomId, date: pending.date, sent: same ? this.also.sent : [] };
+            }
         } else {
             const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
             said = `${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on} wasn't saved: ${why}.`;
         }
         if (pending.removing || !value.ok) this.coverNext = null;
+        if (pending.removing) this.also = null;
+        // An "Also cover" that didn't save is offered again.
+        else if (!value.ok && this.also) this.also = { ...this.also, sent: this.also.sent.filter((t) => t.start !== pending.start || t.end !== pending.end) };
         this.coverStatus = this.coverStatus ? `${this.coverStatus} ${said}` : said;
     }
 
@@ -316,6 +326,60 @@ export default class KvellApp extends LightningElement {
     /** The next stretch under after the room just covered opens in place, as if chosen on the grid. */
     openNextUnder() {
         this.template.querySelector('c-kvell-daily-view').openNextUnder(this.coverNext.roomId);
+    }
+
+    /**
+     * ACT-65: after a cover saved on Coverage, the same room's other times under that day for which
+     * the facts show the same teacher free (alsoCoverTimes), each offered as "Also cover Toddlers
+     * 1:00 PM to 1:30 PM with Cara Float", leaving out those already sent. Worked out again from the
+     * records held, so a time covered meanwhile drops out.
+     */
+    get alsoRows() {
+        const { also, plan } = this;
+        const data = this.state.data;
+        if (!also || !plan || also.date !== this.state.date) return [];
+        const cached = alsoCaches.get(this);
+        if (cached && cached.also === also && cached.plan === plan && cached.data === data) return cached.rows;
+        const room = this.roomName(also.roomId);
+        const rows = alsoCoverTimes(data, plan, also.roomId, also.teacherId)
+            .filter((t) => !also.sent.some((x) => x.start < t.end && x.end > t.start))
+            .map((t) => ({ key: `${t.start}-${t.end}`, start: t.start, end: t.end, label: `Also cover ${room} ${spoken(t.start, t.end)} with ${also.teacher}` }));
+        alsoCaches.set(this, { also, plan, data, rows });
+        return rows;
+    }
+
+    get showAlso() {
+        return this.isRoomsView && Boolean(this.coverStatus) && this.alsoRows.length > 0;
+    }
+
+    get alsoAllShown() {
+        return this.alsoRows.length > 1;
+    }
+
+    get alsoAllLabel() {
+        return `Cover all ${this.alsoRows.length} with ${this.also.teacher}`;
+    }
+
+    get alsoGroupLabel() {
+        return `Also cover ${this.roomName(this.also.roomId)} with ${this.also.teacher}`;
+    }
+
+    /** One "Also cover" pressed: saved through the door like any cover, answered on the grid. */
+    alsoCover(event) {
+        const { start, end } = event.currentTarget.dataset;
+        this.sendAlso([{ start, end }]);
+    }
+
+    /** "Cover all 3 with ...": each time saved as its own cover, one after another. */
+    alsoCoverAll() {
+        this.sendAlso(this.alsoRows.map(({ start, end }) => ({ start, end })));
+    }
+
+    sendAlso(times) {
+        const { teacherId, roomId, date } = this.also;
+        this.also = { ...this.also, sent: [...this.also.sent, ...times] };
+        this.focusAlso = true;
+        for (const { start, end } of times) this.sendCover({ teacherId, roomId, date, start, end });
     }
 
     /** A room's name chosen on the grid: its week (U14). */
@@ -852,7 +916,15 @@ export default class KvellApp extends LightningElement {
      */
     chooseCover(event) {
         const { roomId, start, end } = this.state.request;
-        const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
+        this.coverStatus = '';
+        this.returnFocus = { roomId };
+        this.update({ request: null });
+        this.sendCover({ teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end });
+    }
+
+    /** One cover sent through the door with its own token, so only the answer to it says whether it saved. */
+    sendCover(cover) {
+        const { roomId, start, end } = cover;
         const token = `cover-${++tokens}`;
         this.pendingCovers.set(token, {
             home: this.isHome,
@@ -864,9 +936,6 @@ export default class KvellApp extends LightningElement {
             start,
             end
         });
-        this.coverStatus = '';
-        this.returnFocus = { roomId };
-        this.update({ request: null });
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover, token } } }));
     }
 
@@ -892,6 +961,13 @@ export default class KvellApp extends LightningElement {
             } else {
                 this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
             }
+        }
+        if (this.focusAlso) {
+            // An "Also cover" pressed: on to the next one, or to the room once none is left (SHOW-24).
+            this.focusAlso = false;
+            const next = this.template.querySelector('.also .kv-button');
+            if (next) next.focus();
+            else this.template.querySelector('c-kvell-daily-view')?.focusStretch({ roomId: this.also.roomId });
         }
         if (this.focusMenu) {
             const what = this.focusMenu;

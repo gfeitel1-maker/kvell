@@ -26,7 +26,8 @@ const GAP_PX = 8;
  * that way.
  *
  * For a screen reader each room is a list named by the room and what it needs, without the stretches
- * before opening and after closing, and a first button goes to the rooms under. With more rooms than
+ * before opening and after closing. Above the grid, shown to everyone, a link goes to the rooms
+ * under, and a day with rooms under opens on the first of them (SHOW-87). With more rooms than
  * fit, a note says which are in view ("Rooms 1–10 of 30") as the grid scrolls sideways.
  *
  * Inputs: `plan`, `rooms`, `words`, `focusRoom`, `covers` (the day's cover records, so a stretch
@@ -52,6 +53,7 @@ export default class KvellDailyView extends LightningElement {
     shown = null; // the rooms wholly in view, from shownColumns, or null when all fit
     moreRight = false; // more rooms lie to the right, out of view
     scrolledToChosen = null; // the chosen stretch last scrolled into view
+    openedOn = null; // the day the grid last opened on its first room under (SHOW-87)
     onResize = () => this.measure();
     onMarkFine = (event) => this.markFine(event);
     onRemoveFine = (event) => this.removeFine(event);
@@ -154,7 +156,29 @@ export default class KvellDailyView extends LightningElement {
     renderedCallback() {
         this.scrollToRoom();
         this.scrollToChosen();
+        const drawn = this.input;
         this.measure();
+        // Only once the grid is drawn at the width just measured, so the columns are where they will be.
+        if (this.input === drawn) this.openOnFirstUnder();
+    }
+
+    /**
+     * SHOW-87: a day with rooms under opens on the first of them: its column brought into view
+     * sideways when it is out of sight, and its first stretch under down the grid, clear of the
+     * sticky head. Done once for each day shown, once the grid's width is known, and not when a room
+     * or a stretch was chosen to open on (the home, a room's week). Focus never moves.
+     */
+    openOnFirstUnder() {
+        const date = this.plan?.date;
+        if (!date || date === this.openedOn || !this.input.width) return;
+        this.openedOn = date;
+        const first = this.layout.firstUnder;
+        if (!first || this.focusRoom || this.chosen) return;
+        const scroller = this.template.querySelector('.scroller');
+        const view = scroller.clientWidth - GUTTER_PX;
+        if (first.right > scroller.scrollLeft + view || first.left < scroller.scrollLeft) scroller.scrollLeft = first.left;
+        const top = scroller.scrollTop;
+        if (first.top < top || first.top + 24 > top + this.input.view) scroller.scrollTop = Math.max(0, first.top - GAP_PX);
     }
 
     scrollToRoom() {
@@ -232,7 +256,7 @@ export default class KvellDailyView extends LightningElement {
         return `frame kv-scroll-cue${this.moreRight ? ' kv-scroll-cue_right' : ''}`;
     }
 
-    /** The first button goes to the first stretch that opens Assign cover, in the rooms' order. */
+    /** The link above the grid goes to the first stretch that opens Assign cover, in the rooms' order. */
     goToUnder() {
         this.template.querySelector('button.seg[data-assign="true"]').focus();
     }
@@ -315,7 +339,7 @@ export default class KvellDailyView extends LightningElement {
 }
 
 function emptyLayout() {
-    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null };
+    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null, firstUnder: null };
 }
 
 const px = (n) => `${n}px`;
@@ -405,6 +429,14 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     const nowLine = nowAt !== null && nowAt >= 0 && nowAt <= height ? { style: `top:${px(nowAt)}`, label: clock(now).replace(/ [AP]M$/, '') } : null;
     const under = columns.filter((c) => c.segments.some((s) => s.actionable)).length;
     const roomsWord = word(under === 1 ? 'room' : 'rooms', words);
+    // SHOW-87: the first room under, in the rooms' order, and its first stretch under, for opening the day on.
+    const firstAt = columns.findIndex((c) => c.segments.some((s) => s.actionable));
+    let firstUnder = null;
+    if (firstAt >= 0) {
+        const left = widths.slice(0, firstAt).reduce((a, b) => a + b, 0);
+        const seg = columns[firstAt].segments.find((s) => s.actionable);
+        firstUnder = { left, right: left + widths[firstAt], top: (toMinutes(seg.start) - range.start) * PX_PER_MINUTE };
+    }
     return {
         columns,
         lead: chosenAt >= 0 ? columns.slice(0, chosenAt) : columns,
@@ -418,6 +450,7 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
         gridStyle,
         bodyStyle: `${gridStyle};height:${height}px`,
         expand,
-        nowLine
+        nowLine,
+        firstUnder
     };
 }

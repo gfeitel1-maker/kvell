@@ -18,7 +18,8 @@
     overflow: hidden;
 }
 
-.panel-head {
+/* The head band (the shared kv-panel-head lays it out): it stays put while the list scrolls under it. */
+.top {
     flex: none;
     padding: var(--kv-space-3) var(--kv-space-4);
     border-bottom: 1px solid var(--kv-line);
@@ -43,6 +44,12 @@
     min-height: 0;
     overflow: auto;
     padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+}
+
+/* On a phone, Today's Assign cover is a full-screen sheet (SHOW-88): it fills the screen, no cap. */
+.panel_sheet {
+    flex: 1 1 auto;
+    max-height: none;
 }
 
 /* More teachers lie below: a soft fade over the bottom edge of the list. */
@@ -78,6 +85,7 @@
 
 .options,
 .facts,
+.lost,
 .effects {
     list-style: none;
     margin: 0;
@@ -86,11 +94,18 @@
 
 .option {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: var(--kv-space-3);
+    gap: var(--kv-space-1) var(--kv-space-3);
     padding: var(--kv-space-2) 0;
     border-top: 1px solid var(--kv-line-faint);
+}
+
+/* The name and facts take what the Assign button leaves, so the button keeps its place at the right. */
+.option-text {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 .option-name {
@@ -121,6 +136,40 @@
     color: var(--kv-blue-deep);
     font-size: var(--kv-text-xs);
     font-weight: 600;
+}
+
+/* Their break or planning time this cover would take: a calm line of fact (SHOW-86). */
+.lost {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin-top: var(--kv-space-1);
+    font-size: var(--kv-text-xs);
+}
+
+/* How to reach them (SHOW-85) and "Asked, waiting" (ACT-66), on one line across the whole row under
+   the facts; a long address wraps anywhere, and the tick goes under it
+   when the line is full. */
+.reach {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--kv-space-3);
+    font-size: var(--kv-text-xs);
+}
+
+.contact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: var(--kv-space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The admin's own tick: quiet, so the names and facts stay the first thing read. */
+.asked {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
 }
 
 /* A time range never wraps in the middle. */
@@ -186,14 +235,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--kv-space-2);
-}
-
-/* From and Until side by side. */
-.pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--kv-space-3);
-    align-items: start;
 }
 
 .mark-fine {

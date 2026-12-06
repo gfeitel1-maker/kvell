@@ -104,7 +104,7 @@ describe('daily view', () => {
 
     test('SHOW-6 a closed day says so instead of showing an empty grid', () => {
         const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }));
-        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('Closed day.');
+        expect(el.shadowRoot.querySelector('.kv-notice').textContent).toBe('Closed day.');
         expect(all(el, '.column')).toHaveLength(0);
     });
 
@@ -120,10 +120,10 @@ describe('daily view', () => {
     });
 
     test('SHOW-6 a center with no rooms, or only inactive ones, says so', () => {
-        expect(render(data({ rooms: [] })).shadowRoot.querySelector('.closed').textContent).toBe('No rooms set up yet.');
+        expect(render(data({ rooms: [] })).shadowRoot.querySelector('.kv-notice').textContent).toBe('No rooms set up yet.');
         const inactive = data();
         inactive.rooms = inactive.rooms.map((r) => ({ ...r, active: false }));
-        expect(render(inactive).shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
+        expect(render(inactive).shadowRoot.querySelector('.kv-notice').textContent).toBe('No active rooms.');
     });
 
     test('an early close shortens the grid to the day\'s hours (D51)', () => {
@@ -329,15 +329,64 @@ describe('SHOW-29 the grid for a screen reader, and with more rooms than fit', (
         expect(segs(el, 'r-tod').filter((s) => !s.hasAttribute('aria-hidden')).some((s) => marks(s).includes('kv-mark-closed'))).toBe(false);
     });
 
-    test('a first button goes to the first stretch under, in the center\'s words; none when no room is under', () => {
+    test('SHOW-87 a small link above the grid, shown to everyone, goes to the first stretch under, in the center\'s words; none when no room is under', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }), { room: 'class', under: 'short' });
         const skip = el.shadowRoot.querySelector('.skip');
-        expect(skip.textContent).toBe('Go to the 1 class short');
+        expect([skip.tagName, skip.className, skip.textContent]).toEqual(['BUTTON', 'skip kv-link', 'Go to the 1 class short']);
+        // It comes before the grid, and nothing hides it until it has keyboard focus.
+        expect(skip.closest('.above').nextElementSibling.querySelector('.scroller')).not.toBeNull();
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellDailyView.css'), 'utf8');
+        expect(css).not.toMatch(/\.skip[^{]*\{[^}]*(opacity|position|clip)/);
         skip.click();
         expect(el.shadowRoot.activeElement).toBe(segs(el, 'r-tod').find((s) => s.dataset.assign === 'true'));
         expect(render(data()).shadowRoot.querySelector('.skip')).toBeNull();
         const two = data({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '09:00', '10:00')] });
         expect(render(two).shadowRoot.querySelector('.skip').textContent).toBe('Go to the 2 rooms under');
+    });
+
+    test('SHOW-87 a day with rooms under opens on the first of them: sideways when it is out of sight, and down to its first stretch under, once a day', async () => {
+        // Pre-K (the second room) is under from 3:00 PM: 8 hours (720px) below the top of a 7 AM day.
+        const el = render(data({ absences: [absent('t-dov', '15:00', '16:00')] }));
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        const left = jest.fn();
+        const top = jest.fn();
+        Object.defineProperty(scroller, 'scrollLeft', { set: left, get: () => 0, configurable: true });
+        Object.defineProperty(scroller, 'scrollTop', { set: top, get: () => 0, configurable: true });
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 64 + 104 + 20 });
+        Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 300 });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        // One 124px column fills the width; Pre-K starts at 124px. The stretch sits 8px under the head.
+        expect([left.mock.calls, top.mock.calls]).toEqual([[[124]], [[720 - 8]]]);
+        expect(el.shadowRoot.activeElement).toBeNull();
+        // Redrawn on the same day (a cover saved, a resize): it stays where the admin left it.
+        el.words = { room: 'class' };
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        expect([left, top].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+        document.body.removeChild(el);
+    });
+
+    test('SHOW-87 the day opens where it is when the first room under is in view already, and not when a room or stretch was chosen to open on', async () => {
+        const open = async (input, setUp) => {
+            const el = render(input);
+            setUp?.(el);
+            const scroller = el.shadowRoot.querySelector('.scroller');
+            const moved = jest.fn();
+            Object.defineProperty(scroller, 'scrollLeft', { set: moved, get: () => 0, configurable: true });
+            Object.defineProperty(scroller, 'scrollTop', { set: moved, get: () => 0, configurable: true });
+            Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: 2000 });
+            Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 2000 });
+            window.dispatchEvent(new Event('resize'));
+            await flush();
+            document.body.removeChild(el);
+            return moved.mock.calls.length;
+        };
+        // Toddlers is first and under at 9:00 AM; a 2000px grid shows all of it.
+        expect(await open(data({ absences: [absent('t-ben', '09:00', '11:00')] }))).toBe(0);
+        expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), (el) => { el.focusRoom = 'r-tod'; })).toBe(1);
+        expect(await open(data({ absences: [absent('t-dov', '15:00', '16:00')] }), (el) => { el.chosen = { roomId: 'r-tod', start: '09:00', end: '10:00' }; })).toBeGreaterThan(0);
+        window.dispatchEvent(new Event('resize'));
     });
 
     test('with more rooms than fit, it says which are in view, again as it scrolls or the window resizes', async () => {
