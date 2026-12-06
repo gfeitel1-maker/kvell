@@ -7,7 +7,7 @@ import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
-const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const utc = (date) => new Date(`${date}T00:00:00Z`);
 
@@ -149,14 +149,15 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
     const said = longDay.format(utc(date));
+    // "Mon, Dec 7", as a teacher's week heads its days (one week frame for both, U13).
+    const heading = dayLabel.format(utc(date));
     const base = {
         date,
-        weekday: SHORT_DAYS[weekdayOf(date) - 1],
-        number: String(Number(date.slice(8))),
+        label: heading,
         isToday,
         current: isToday ? 'date' : null,
-        // The name starts with the words shown (WCAG 2.5.3), so "click Mon 7" works by voice.
-        openLabel: `${SHORT_DAYS[weekdayOf(date) - 1]} ${Number(date.slice(8))}${isToday ? ' Today' : ''}: open ${said} on the grid`
+        // The name starts with the words shown (WCAG 2.5.3), so "click Mon, Dec 7" works by voice.
+        openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} on the grid`
     };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
@@ -165,7 +166,7 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     const special = (data.center?.specialDays ?? []).find((d) => d.date === date && (!(d.roomIds ?? []).length || d.roomIds.includes(room.id)));
     const label = special?.label?.trim() ?? '';
     const roomName = `${name}, ${said}`;
-    const column = coverageColumn({ planned, roomName, range, words });
+    const column = coverageColumn({ planned, room, roomName, range, words });
     if (!planned.hours) {
         const closed = label || Word('closedDay', words);
         const segments = column.segments.map((s) => ({ ...s, label: closed, title: `${roomName}: ${closed}.`, ariaLabel: `${roomName}: ${closed}.` }));

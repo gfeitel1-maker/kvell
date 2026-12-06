@@ -32,13 +32,13 @@ describe('printed daily plan', () => {
         expect(rooms(el).map((r) => r.dataset.roomId)).toEqual(['r-tod', 'r-pre']);
         expect(text(tod, '.center')).toBe('Maple Street Early Learning · Monday, December 7, 2026');
         expect(text(tod, 'h2')).toBe('Toddlers');
-        expect(text(tod, '.needs')).toBe('Needs 1 to 2, open 7:00 AM to 6:00 PM');
+        expect(text(tod, '.needs')).toBe('Needs 2, 1 at nap, open 7:00 AM to 6:00 PM');
         expect([...tod.querySelectorAll('thead th')].map((th) => [th.textContent, th.getAttribute('scope')])).toEqual([
             ['Time', 'col'], ['Staffing', 'col'], ['Teachers', 'col']
         ]);
         expect(rows(tod)).toEqual([
             ['7:00 AM to 9:00 AM', '2 of 2', 'Ana Example, Ben Sample'],
-            ['9:00 AM to 10:00 AM', '1 of 2, 1 under', 'Ana Example'],
+            ['9:00 AM to 10:00 AM', '1 of 2 (1 under)', 'Ana Example'],
             ['10:00 AM to 11:00 AM', '2 of 2', 'Ana Example, Cara Float (cover)'],
             ['11:00 AM to 12:30 PM', '2 of 2', 'Ana Example, Ben Sample'],
             ['12:30 PM to 2:30 PM', '2 of 1', 'Ana Example, Ben Sample'],
@@ -87,7 +87,7 @@ describe('printed daily plan', () => {
         expect(rows(tod).slice(0, 3)).toEqual([
             ['7:00 AM to 9:00 AM', '2 of 2', '(no name), Ana Example'],
             ['9:00 AM to 9:30 AM', '2 of 2, no head teacher', '(no name), Cara Float (sub)'],
-            ['9:30 AM to 10:00 AM', '1 of 2, 1 short, no head teacher', '(no name)']
+            ['9:30 AM to 10:00 AM', '1 of 2 (1 short), no head teacher', '(no name)']
         ]);
         expect(text(pre, 'h2')).toBe('(no name)');
         expect(text(pre, '.needs')).toBe('Needs ?, open 7:00 AM to 6:00 PM');
@@ -105,7 +105,7 @@ describe('printed daily plan', () => {
         const el = render(data);
         const [ants, bees] = rooms(el);
         expect([text(ants, 'h2'), text(bees, 'h2')]).toEqual(['Ants', 'Bees']);
-        expect(rows(ants)).toEqual([['7:00 AM to 6:00 PM', '0 of 1, 1 under', 'Nobody']]);
+        expect(rows(ants)).toEqual([['7:00 AM to 6:00 PM', '0 of 1 (1 under)', 'Nobody']]);
         expect(text(bees, '.needs')).toBe('Needs no teachers, open 7:00 AM to 6:00 PM');
         expect(rows(bees)).toEqual([['7:00 AM to 6:00 PM', 'Nobody needed', 'Nobody']]);
     });

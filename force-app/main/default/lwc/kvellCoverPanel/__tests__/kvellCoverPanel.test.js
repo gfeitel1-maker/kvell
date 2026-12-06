@@ -30,7 +30,7 @@ describe('assign cover panel', () => {
         const el = render(data, request);
         expect(el.shadowRoot.querySelector('h2.kv-title').textContent).toBe('Assign cover: Pre-K, 9:00 AM to 10:00 AM');
         expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
-        expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Choose', 'Choose', 'Choose', 'Choose']);
+        expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Assign', 'Assign', 'Assign', 'Assign']);
     });
 
     test('ACCESS-7 R14 plain facts and effects in words, and never an absence reason (D25, D36)', () => {
@@ -81,7 +81,7 @@ describe('assign cover panel', () => {
         const closed = jest.fn();
         el.addEventListener('choose', chosen);
         el.addEventListener('close', closed);
-        el.shadowRoot.querySelector('button[aria-label="Choose Cara Float"]').click();
+        el.shadowRoot.querySelector('button[aria-label="Assign Cara Float"]').click();
         expect(chosen.mock.calls[0][0].detail).toEqual({ teacherId: 't-cara' });
         el.shadowRoot.querySelector('[data-close]').click();
         el.shadowRoot.querySelector('.panel').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -133,7 +133,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         const el = render(data, { roomId: 'r-pre', start: '09:00', end: '10:00' });
         el.covers = covers;
         return flush().then(() => {
-            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here', 'Choose a teacher']);
+            expect(all(el, 'h3').map((h) => h.textContent)).toEqual(['Already covering here', 'Assign a teacher']);
             const coverRows = all(el, '.option[data-cover-id]');
             expect(coverRows.map((r) => r.querySelector('.option-name').textContent)).toEqual(['Cara Float', '(no name)']);
             expect(coverRows[0].querySelector('.facts li').textContent).toBe('9:00 AM to 9:30 AM');

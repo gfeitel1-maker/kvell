@@ -2,6 +2,7 @@ import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
+import { weekLabel } from 'c/kvellDates';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -10,7 +11,7 @@ const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 export function emptyView() {
-    return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
+    return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 function dateLabel(date) {
@@ -52,9 +53,10 @@ function toClock(minutes) {
  * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
  * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
  * worked out only with `calendar` (the Calendar screen): they plan every day of the month, which
- * the home and the counts beside the screens don't show (S4).
+ * the home and the counts beside the screens don't show (S4). `weeks` and `months` move the
+ * calendar's week and month on from today's (Previous / Next).
  */
-export function roundUp({ data, today, chosen, calendar = false }) {
+export function roundUp({ data, today, chosen, calendar = false, weeks = 0, months = 0 }) {
     if (!data || !today) return emptyView();
     const words = data.words;
     const w = (k) => word(k, words);
@@ -94,7 +96,8 @@ export function roundUp({ data, today, chosen, calendar = false }) {
                 mark: 'kv-mark-under',
                 title: name,
                 detail: `${problemWords(p, planned, words)}, ${spoken(p.start, p.end)}`,
-                tag: Word('under', words),
+                // No tag: the line already says it is under, and the mark shows it (U24).
+                tag: '',
                 actions: [
                     { key: 'assign', label: `Assign ${w('cover')}`, primary: true, roomId: planned.roomId, start: p.start, end: p.end },
                     { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }
@@ -123,7 +126,7 @@ export function roundUp({ data, today, chosen, calendar = false }) {
             mark: 'kv-mark-cover',
             title: teacherName(cover.teacherId),
             detail: `${Word('covering', words)} ${roomName(cover.roomId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
-            tag: Word('absent', words),
+            tag: '',
             actions: [{ key: 'grid', label: 'Open in the grid', roomId: cover.roomId }]
         });
     }
@@ -134,7 +137,7 @@ export function roundUp({ data, today, chosen, calendar = false }) {
             mark: 'kv-mark-nolead',
             title: `No ${w('lead')} at times`,
             detail: `${noLeadRooms.length} ${w(noLeadRooms.length === 1 ? 'room' : 'rooms')}: ${noLeadRooms.length > 3 ? `${shown} and ${noLeadRooms.length - 3} more` : shown}`,
-            tag: `No ${w('lead')}`,
+            tag: '',
             actions: [{ key: 'grid', label: 'Open in the grid' }]
         });
     }
@@ -225,7 +228,7 @@ export function roundUp({ data, today, chosen, calendar = false }) {
         { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
     ]
         .filter(Boolean)
-        .map((g) => ({ ...g, count: g.rows.length, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, countWords: `${g.rows.length} to look at` }));
+        .map((g) => ({ ...g, count: `· ${g.rows.length}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, countWords: `, ${g.rows.length} to look at` }));
 
     const chosenView = chosenItem && {
         ...chosenItem,
@@ -258,28 +261,40 @@ export function roundUp({ data, today, chosen, calendar = false }) {
         chosen: chosenView,
         plan: dayPlan,
         summaryText,
-        ...(calendar ? calendarOf(data, today, planOf, roomsById) : { week: [], month: emptyView().month })
+        ...(calendar ? calendarOf(data, today, planOf, weeks, months) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
 
+/** The month `n` months after the one `date` is in, as "2026-12". */
+function monthAfter(date, n) {
+    const index = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1 + n;
+    return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
 /**
- * Calendar: the week, Monday to Sunday around today, and the month (D58). Every special day on a
- * date is named, not only the last one listed.
+ * Calendar: a week, Monday to Sunday (today's, or `weeks` on from it), and a month (today's, or
+ * `months` on from it) (D58). Every special day on a date is named, not only the last one listed.
+ * `shown` is the first and last date drawn, so the screen can ask for any it doesn't hold.
  */
-function calendarOf(data, today, planOf, roomsById) {
+function calendarOf(data, today, planOf, weeks, months) {
     const words = data.words;
     const specials = new Map();
     for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
-    const monday = addDays(today, 1 - weekdayOf(today));
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
-    const month = today.slice(0, 7);
+    const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
+    const sunday = addDays(monday, 6);
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, words));
+    const month = monthAfter(today, months);
     const first = `${month}-01`;
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
     }
+    const inMonth = days.filter((d) => d.number);
+    const ends = [monday, sunday, inMonth[0].date, inMonth[inMonth.length - 1].date].sort();
     return {
         week,
+        weekLabel: weekLabel(monday, sunday),
+        shown: { from: ends[0], to: ends[3] },
         month: {
             label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),
             weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
@@ -288,50 +303,53 @@ function calendarOf(data, today, planOf, roomsById) {
     };
 }
 
-/** A room's look for the small tiles: under, no lead, unknown, closed, or fine. */
-function statusOf(planned) {
-    if (!planned.hours) return 'tile kv-mark-closed';
-    if (planned.under.length) return 'tile kv-mark-under';
-    if (planned.noLead.length) return 'tile kv-mark-nolead';
-    if (planned.required.some((q) => q.need === null)) return 'tile kv-mark-unknown';
-    return 'tile kv-mark-ok';
-}
-
 /** The names of a date's special days, as the week and the month say them. */
 function specialName(specials) {
     return specials.map((d) => d.label?.trim() || 'Special day').join(', ');
 }
 
+/** Lines of words, as a day's facts are listed; empty ones left out. */
+const lines = (texts) => texts.filter(Boolean).map((text, i) => ({ key: `f${i}`, text }));
+
+/** A day's look in the shared marks: striped when a room is under, dashed when one has no lead, else plain. */
+function markOf(counts, heavy) {
+    if (counts.roomsUnder) return counts.roomsUnder > 2 ? ` kv-mark-under ${heavy}` : ' kv-mark-under';
+    return counts.roomsNoLead ? ' kv-mark-nolead' : '';
+}
+
 /**
- * One day of the week (D58): its name and date, a tile for each room in the shared marks, how many
- * teachers are out, and a closed or special day's name, marked as the month marks it.
+ * One day of the week (D58), in words so no legend is needed (D55): how many are out, how many
+ * rooms are under (or "All covered"), any with no lead, and a closed or special day's name; the
+ * day itself in the shared marks by its problems, as the month marks it.
  */
-function dayTile(date, plan, special, today, roomsById, words) {
-    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), out: '', special: special ? specialName(special) : '' };
+function dayTile(date, plan, special, today, words) {
+    const w = (k) => word(k, words);
+    const n = (count, one, many) => `${count} ${w(count === 1 ? one : many)}`;
+    const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), special: special ? specialName(special) : '' };
     let className = 'day kv-target kv-focus';
     base.today = date === today;
     // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
     let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
-    let tiles = [];
+    let facts;
     if (!plan) {
         className += ' day_dashed';
         label += ': not loaded yet';
+        facts = lines(['Not loaded yet']);
     } else if (plan.closed) {
         className += ' kv-mark-closed day_dashed';
-        label += `: ${word('closedDay', words)}`;
+        label += `: ${w('closedDay')}`;
+        facts = lines([Word('closedDay', words)]);
     } else {
-        // planDay only lists rooms from the data, so every room has its record.
-        const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
-        tiles = rooms.map((r) => ({ key: r.roomId, className: statusOf(r) }));
         const counts = daySummary(plan);
-        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} ${word('absent', words)}`;
+        className += markOf(counts, 'day_heavy');
+        let rooms = 'All covered';
+        if (counts.roomsUnder) rooms = `${n(counts.roomsUnder, 'room', 'rooms')} ${w('under')}`;
+        else if (counts.roomsUnknown) rooms = `Needs ? in ${n(counts.roomsUnknown, 'room', 'rooms')}`;
+        facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', rooms, counts.roomsNoLead ? `${counts.roomsNoLead} with no ${w('lead')}` : '']);
         label += `: ${countsLabel(counts, words)}`;
     }
-    if (special) {
-        className += ' day_special';
-        label += `. ${base.special}`;
-    }
-    return { ...base, className, tiles, label };
+    if (special) label += `. ${base.special}`;
+    return { ...base, className, facts, label };
 }
 
 /** A day's counts in words; no lead is said only when a room has none (the lead check is off by default, D74). */
@@ -342,10 +360,14 @@ function countsLabel(counts, words) {
     return `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')}${noLead}, ${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`;
 }
 
-/** One day of the month (D58), in the shared marks by its problems, with a special day's corner. */
+/**
+ * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
+ * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
+ */
 function monthCell(date, plan, special, today, words) {
-    const base = { key: date, date, number: String(Number(date.slice(8))), count: '', out: '', today: date === today };
+    const base = { key: date, date, number: String(Number(date.slice(8))), today: date === today };
     let className = 'cell kv-target kv-focus';
+    const facts = [];
     // The label starts with the words shown in the cell, Today included (WCAG 2.5.3).
     let label = `${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
     if (!plan) {
@@ -356,16 +378,14 @@ function monthCell(date, plan, special, today, words) {
         label += `: ${word('closedDay', words)}`;
     } else {
         const counts = daySummary(plan);
-        if (counts.roomsUnder) {
-            className += counts.roomsUnder > 2 ? ' kv-mark-under cell_heavy' : ' kv-mark-under';
-            base.count = String(counts.roomsUnder);
-        } else if (counts.roomsNoLead) className += ' kv-mark-nolead';
-        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} ${word('absent', words)}`;
+        className += markOf(counts, 'cell_heavy');
+        if (counts.teachersAbsent) facts.push(`${counts.teachersAbsent} ${word('absent', words)}`);
+        if (counts.roomsUnder) facts.push(`${counts.roomsUnder} ${word('under', words)}`);
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) {
-        className += ' cell_special';
+        facts.push(specialName(special));
         label += `. ${specialName(special)}`;
     }
-    return { ...base, className, label };
+    return { ...base, className, label, facts: lines(facts) };
 }

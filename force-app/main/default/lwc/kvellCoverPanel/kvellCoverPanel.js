@@ -47,7 +47,7 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     get chooseHeading() {
-        return `Choose ${aWord('teacher', this.words)}`;
+        return `Assign ${aWord('teacher', this.words)}`;
     }
 
     get removeQuestion() {
@@ -75,7 +75,8 @@ export default class KvellCoverPanel extends LightningElement {
             return {
                 teacherId: o.teacherId,
                 name,
-                chooseLabel: `Choose ${name}`,
+                // "Assign", as the panel is named: one word for the action on every screen (U15).
+                chooseLabel: `Assign ${name}`,
                 facts: o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` })),
                 effects,
                 hasEffects: effects.length > 0

@@ -33,8 +33,9 @@ afterEach(() => {
 describe('one teacher\'s week', () => {
     test('TEACH-13 the week containing today: days across the top, time down the left with hour lines (D42, D69)', () => {
         const el = render(smallCenter(), 't-ana', WEDNESDAY);
-        expect($$(el, '.day-head').map((h) => `${h.querySelector('.day-name').textContent} ${h.querySelector('.kv-label').textContent}`))
-            .toEqual(['Mon Dec 7', 'Tue Dec 8', 'Wed Dec 9', 'Thu Dec 10', 'Fri Dec 11']);
+        // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).
+        expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
+            .toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11']);
         expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
@@ -50,7 +51,7 @@ describe('one teacher\'s week', () => {
         expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
         expect(today.getAttribute('aria-label')).toBeNull();
-        expect(today.textContent).toBe('WedDec 9Today, Wednesday, December 9: open this day on the grid');
+        expect(today.textContent).toBe('Wed, Dec 9Today, Wednesday, December 9: open this day on the grid');
         expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day on the grid');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
@@ -337,6 +338,14 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] }), 't-ana');
         expect($(el, '[data-action="absence"]')).toBeNull();
         expect($(el, '[data-action="schedule"]')).not.toBeNull();
+    });
+
+    test('TEACH-13 TEACH-20 the bar is one room\'s week\'s (back, the week, moving between weeks); the actions sit below, Make inactive set apart last', () => {
+        const el = render(smallCenter(), 't-ben');
+        expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-button', 'week-label', 'week-nav']);
+        const actions = [...$(el, '.who-bar .actions').querySelectorAll('button')];
+        expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'schedule', 'inactive']);
+        expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, true]);
     });
 
     test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {

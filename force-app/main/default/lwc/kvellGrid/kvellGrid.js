@@ -7,7 +7,8 @@ import { word, Word } from 'c/kvellWords';
  * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
  * when closed. Each stretch shows its count ("2 of 2") where it fits (D70), with the rest on hover
  * and for screen readers; an under or no-lead stretch opens Assign cover, and a stretch with a cover
- * in it opens who is covering there, to remove one (ACT-18).
+ * in it opens who is covering there, to remove one (ACT-18). Stretches before opening and after
+ * closing are drawn but left out of what a screen reader says (hidden).
  *
  * Plain functions over the rules' plan, no Salesforce code. Also shared with the home: problem
  * stretches and their words, the day's counts, and how time is shown and read aloud.
@@ -16,6 +17,7 @@ import { word, Word } from 'c/kvellWords';
 export const PX_PER_MINUTE = 1.5;
 export const NO_NAME = '(no name)';
 export const COLUMN_PX = 104; // a room's column: wide enough for its name on two lines
+export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its count to hover
@@ -76,10 +78,10 @@ export function needsAttention(planned) {
  * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan); covers:
  * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
  * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
- * covering there and remove one (ACT-18).
+ * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
  * Returns { needs, segments }, ready for a template.
  */
-export function coverageColumn({ planned, roomName, range, words, covers = [] }) {
+export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     const w = (k) => word(k, words);
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
     const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
@@ -101,6 +103,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [] })
             actionable,
             hasCovers,
             button: actionable || hasCovers,
+            // Not open yet, closed: drawn, but left out of what a screen reader goes through.
+            hidden: kinds.includes('closed'),
             assign: String(actionable),
             label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? count : '',
             className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable || hasCovers ? ' kv-target kv-focus' : ''}`,
@@ -111,7 +115,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [] })
     };
     if (!planned.hours) {
         add(range.start, range.end, ['closed'], 'closed today', false);
-        return { needs: needsOf(planned, words), segments };
+        return { needs: needsText(planned, words, room), segments };
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
@@ -162,26 +166,47 @@ export function coverageColumn({ planned, roomName, range, words, covers = [] })
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
-    return { needs: needsOf(planned, words), segments };
+    return { needs: needsText(planned, words, room), segments };
 }
 
-/** What the room needs, as a decision needs it: "Needs 2", "Needs 1 to 2", "Needs ?", or closed. */
-function needsOf(planned, words) {
+/**
+ * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
+ * "X to Y" is kept for ratios only. A room's child count holds all day, so its need changes only in
+ * its nap window; should it change any other way, the most it needs is said ("Needs up to 3").
+ */
+export function needsText(planned, words, room) {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
-    const values = [...new Set(planned.required.map((r) => r.need).filter((n) => n > 0))];
+    const needed = planned.required.filter((r) => r.need > 0);
+    const values = [...new Set(needed.map((r) => r.need))];
     if (values.length === 0) return `Needs no ${word('teachers', words)}`;
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    return min === max ? `Needs ${max}` : `Needs ${min} to ${max}`;
+    if (values.length === 1) return `Needs ${values[0]}`;
+    const napping = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= room.napStart && r.start < room.napEnd;
+    const day = [...new Set(needed.filter((r) => !napping(r)).map((r) => r.need))];
+    const nap = [...new Set(needed.filter(napping).map((r) => r.need))];
+    if (day.length === 1 && nap.length === 1) return `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
+    return `Needs up to ${Math.max(...values)}`;
+}
+
+/**
+ * Which rooms of a sideways-scrolling grid are wholly in view: { first, last, count } (1-based), or
+ * null when everything fits or the width isn't known yet. scrollLeft and width are the scroller's;
+ * the time gutter (64px) stays put on the left.
+ */
+export function shownColumns({ scrollLeft, width, count }) {
+    if (!width || !count) return null;
+    const first = Math.min(count, Math.ceil(scrollLeft / COLUMN_PX) + 1);
+    const last = Math.max(first, Math.min(count, Math.floor((scrollLeft + width - GUTTER_PX) / COLUMN_PX)));
+    return first === 1 && last === count ? null : { first, last, count };
 }
 
 // ---------- problem bands ----------
 
 /**
  * A room's problems as unbroken stretches of the same kinds of problem, within `range` (minutes):
- * [{ start, end, short, uniform, noLead, unknown }], where short is the most under in the stretch
- * and uniform says whether it stays that number throughout. Shared by the grid's bands and the
+ * [{ start, end, short, uniform, noLead, unknown, have, need }], where short is the most under in
+ * the stretch and uniform says whether it stays that number throughout; have and need are the
+ * teachers present and needed when they hold through the stretch, else null. Shared by the grid's bands and the
  * home's tracks, so both split and word problems the same way.
  */
 export function problemStretches(planned, range) {
@@ -189,6 +214,7 @@ export function problemStretches(planned, range) {
     const short = Array(slots).fill(0);
     const noLead = Array(slots).fill(false);
     const unknown = Array(slots).fill(false);
+    const counts = Array(slots).fill('');
     const mark = (list, fn) => {
         for (const s of list) {
             const from = Math.max(0, (toMinutes(s.start) - range.start) / STEP);
@@ -197,6 +223,7 @@ export function problemStretches(planned, range) {
         }
     };
     mark(planned.under, (i, s) => (short[i] = s.short));
+    mark(planned.staffing, (i, s) => (counts[i] = s.need === null ? '' : `${s.have}|${s.need}`));
     mark(planned.noLead, (i) => (noLead[i] = true));
     mark(planned.required.filter((r) => r.need === null), (i) => (unknown[i] = true));
     const kinds = (k) => `${short[k] > 0}|${noLead[k]}|${unknown[k]}`;
@@ -210,25 +237,32 @@ export function problemStretches(planned, range) {
         while (j < slots && kinds(j) === kinds(i)) j++;
         const values = short.slice(i, j);
         const max = Math.max(...values);
+        const held = counts.slice(i, j).every((c) => c === counts[i]) && counts[i] ? counts[i].split('|').map(Number) : null;
         stretches.push({
             start: toClock(range.start + i * STEP),
             end: toClock(range.start + j * STEP),
             short: max,
             uniform: values.every((v) => v === max),
             noLead: noLead[i],
-            unknown: unknown[i]
+            unknown: unknown[i],
+            have: held ? held[0] : null,
+            need: held ? held[1] : null
         });
         i = j;
     }
     return stretches;
 }
 
-/** A problem stretch in words: "1 under", "up to 2 under", "no lead", "Need unknown: …". */
+/**
+ * A problem stretch in words, its count first as the grid shows it (D70): "1 of 2 (1 under)", or
+ * "1 under" / "up to 2 under" when the count changes within it, "no lead", "Need unknown: …".
+ */
 export function problemWords(stretch, planned, words) {
     const w = (k) => word(k, words);
     const parts = [];
     if (stretch.unknown) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
-    if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
+    if (stretch.short && typeof stretch.have === 'number' && typeof stretch.need === 'number') parts.push(`${stretch.have} of ${stretch.need} (${stretch.short} ${w('under')})`);
+    else if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);
     return parts.join(', ');
 }

@@ -1,33 +1,47 @@
 <template>
     <div class="calendar kv-enter" lwc:if={hasData}>
         <div class="kv-card kv-surface group" data-card="week">
-            <div class="group-head"><h2 class="kv-title">This week</h2></div>
+            <div class="group-head">
+                <h2 class="kv-title">{weekTitle}</h2>
+                <span class="kv-label" data-label="week">{view.weekLabel}</span>
+                <span class="nav" role="group" aria-label="Choose a week">
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-previous" onclick={previousWeek}>‹ Previous week</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-this" aria-disabled={thisWeekDisabled} onclick={thisWeek}>This week</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="week-next" onclick={nextWeek}>Next week ›</button>
+                </span>
+            </div>
             <div class="week">
                 <template for:each={view.week} for:item="day">
                     <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
                         <span class="day-name">{day.name} {day.number}<span lwc:if={day.today} class="kv-today">Today</span></span>
-                        <span class="tiles" aria-hidden="true">
-                            <template for:each={day.tiles} for:item="tile">
-                                <span key={tile.key} class={tile.className}></span>
-                            </template>
-                        </span>
-                        <span lwc:if={day.out} class="day-out kv-label kv-on-mark">{day.out}</span>
+                        <template for:each={day.facts} for:item="fact">
+                            <span key={fact.key} class="day-fact kv-label kv-on-mark">{fact.text}</span>
+                        </template>
                         <span lwc:if={day.special} class="day-special kv-label kv-on-mark">{day.special}</span>
                     </button>
                 </template>
             </div>
         </div>
         <div class="kv-card kv-surface group" data-card="month">
-            <div class="group-head"><h2 class="kv-title">This month</h2><span class="kv-label">{view.month.label}</span></div>
+            <div class="group-head">
+                <h2 class="kv-title">{monthTitle}</h2>
+                <span class="kv-label" data-label="month">{view.month.label}</span>
+                <span class="nav" role="group" aria-label="Choose a month">
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-previous" onclick={previousMonth}>‹ Previous month</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-this" aria-disabled={thisMonthDisabled} onclick={thisMonth}>This month</button>
+                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-nav="month-next" onclick={nextMonth}>Next month ›</button>
+                </span>
+            </div>
             <div class="month">
                 <template for:each={view.month.weekdays} for:item="weekday">
                     <span key={weekday.key} class="weekday kv-label">{weekday.name}</span>
                 </template>
                 <template for:each={view.month.days} for:item="cell">
                     <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
-                        <span class="cell-number kv-on-mark">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span>
-                        <span class="cell-out kv-label kv-on-mark">{cell.out}</span>
-                        <span class="cell-count kv-on-mark">{cell.count}</span>
+                        <span class="cell-head"><span class="cell-number kv-on-mark">{cell.number}</span><span lwc:if={cell.today} class="kv-today">Today</span></span>
+                        <template for:each={cell.facts} for:item="fact">
+                            <span key={fact.key} class="cell-fact kv-on-mark">{fact.text}</span>
+                        </template>
                     </button>
                 </template>
             </div>

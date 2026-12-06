@@ -17,8 +17,9 @@
     margin: 0;
 }
 
-/* What they are, the week shown, moving between weeks, and the one main action. */
-.bar {
+/* Back, the week shown and moving between weeks: the same bar as one room's week. */
+.bar,
+.who-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -28,7 +29,6 @@
 .who {
     display: grid;
     gap: calc(var(--kv-space-1) / 2);
-    flex: 1 1 200px;
     min-width: 0;
 }
 
@@ -41,20 +41,27 @@
 }
 
 .week-label {
-    font-size: var(--kv-text-md);
+    flex: 1;
     font-weight: 600;
     color: var(--kv-ink);
 }
 
 .week-nav {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: var(--kv-space-1);
 }
 
+/* The everyday actions, then Make inactive set apart at the far right. */
 .actions {
-    display: inline-flex;
+    display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
+}
+
+.apart {
+    margin-left: auto;
 }
 
 /* Asked before a teacher is made inactive, like the copy question on the Teachers screen. */
@@ -105,9 +112,10 @@
  */
 .day-head {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: calc(var(--kv-space-1) / 2);
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: flex-start;
+    gap: var(--kv-space-1);
     min-width: 0;
     padding: var(--kv-space-2);
     background: none;

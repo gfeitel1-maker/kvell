@@ -12,6 +12,7 @@ function render(data, today = MONDAY) {
 
 const group = (el, key) => el.shadowRoot.querySelector(`[data-group="${key}"]`);
 const panel = (el, key) => el.shadowRoot.querySelector(`[data-panel="${key}"]`);
+const tag = (row) => row.querySelector('.kv-tag')?.textContent ?? '';
 const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.kv-row')];
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const flush = () => Promise.resolve();
@@ -31,13 +32,16 @@ describe('home', () => {
         const data = leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }] });
         const el = render(data);
-        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.kv-tag').textContent])).toEqual([
-            ['Toddlers', '1 under, 9:00 AM to 11:00 AM', 'Under'],
-            ['No lead at times', '1 room: Pre-K', 'No lead']
+        // The count first, as the grid shows it; no tag repeating what the line says (U15, U24).
+        expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, tag(r)])).toEqual([
+            ['Toddlers', '1 of 2 (1 under), 9:00 AM to 11:00 AM', ''],
+            ['No lead at times', '1 room: Pre-K', '']
         ]);
+        expect(rowsOf(el, 'coverage')[0].querySelector('.kv-tag')).toBeNull();
         expect(rowsOf(el, 'coverage')[0].querySelector('.mark').className).toBe('mark kv-mark-under');
-        expect(group(el, 'coverage').querySelector('.kv-label [aria-hidden]').textContent).toBe('2');
-        expect(group(el, 'coverage').querySelector('.sr').textContent).toBe('2 to look at');
+        // The count beside the title: "Coverage today · 2", read as "Coverage today, 2 to look at".
+        const title = group(el, 'coverage').querySelector('h2');
+        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['Coverage today· 2, 2 to look at', '· 2', ', 2 to look at']);
         // The spoken count is hidden on screen by the one shared rule, which the home's styles import.
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\n\.sr \{[^}]*clip: rect\(0 0 0 0\);/);
@@ -58,14 +62,14 @@ describe('home', () => {
             ]
         });
         const el = render(data);
-        expect(rowsOf(el, 'requests').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, r.querySelector('.kv-tag').textContent])).toEqual([
+        expect(rowsOf(el, 'requests').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, tag(r)])).toEqual([
             ['No teacher matched', 'First day not given, until Sun, Dec 20', 'Other'],
             ['No teacher matched', 'No dates yet', 'Vacation'],
             ['Ben Sample', 'Tue, Dec 8', 'Sick'],
             ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11', 'Other'],
             ['No teacher matched', 'soon', 'Other']
         ]);
-        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('.sr').textContent]).toEqual(['5', '5 to look at']);
+        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('.sr').textContent]).toEqual(['· 5', ', 5 to look at']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');
         rowsOf(el, 'requests')[2].click();
         await flush();
@@ -79,14 +83,17 @@ describe('home', () => {
 
     test('SHOW-17 with only accepted or set-aside requests, the group says there are none new', () => {
         const el = render(smallCenter({ requests: [{ id: 'q3', status: 'accepted' }, { id: 'q4', status: 'setAside' }] }));
-        expect([rowsOf(el, 'requests'), group(el, 'requests').querySelector('.empty').textContent, group(el, 'requests').querySelector('[aria-hidden]').textContent]).toEqual([[], 'No new requests.', '0']);
+        // An empty group is one line: its title and what that means, with no count (U24).
+        const head = group(el, 'requests').querySelector('.group-head');
+        expect([rowsOf(el, 'requests'), head.querySelector('h2').textContent, head.querySelector('.empty').textContent, group(el, 'requests').querySelector('[aria-hidden]')])
+            .toEqual([[], 'Leave requests', 'No new requests.', null]);
     });
 
     test('SHOW-17 a room under at one time and with no lead at another shows both', () => {
         const data = leadCenter({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '13:00', '13:30')] });
         const el = render(data);
         expect(rowsOf(el, 'coverage').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
-            ['Toddlers', '1 under, 9:00 AM to 10:00 AM'],
+            ['Toddlers', '1 of 2 (1 under), 9:00 AM to 10:00 AM'],
             ['No lead at times', '1 room: Toddlers']
         ]);
     });
@@ -95,7 +102,8 @@ describe('home', () => {
         const el = render(leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')] }));
         const rows = rowsOf(el, 'coverage');
         expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
-        expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 under, 9:00 AM to 10:00 AM');
+        expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 of 2 (1 under), 9:00 AM to 10:00 AM');
+        expect(panel(el, 'chosen').querySelector('.kv-tag')).toBeNull();
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="assign"]').click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: MONDAY, roomId: 'r-tod', start: '09:00', end: '10:00' });
@@ -105,7 +113,7 @@ describe('home', () => {
         await flush();
         const again = rowsOf(el, 'coverage');
         expect([again[0].className, again[1].className]).toEqual(['kv-row kv-focus', 'kv-row kv-focus kv-selected']);
-        expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('2 under, no lead, 10:00 AM to 10:30 AM');
+        expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('0 of 2 (2 under), no lead, 10:00 AM to 10:30 AM');
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
     });
@@ -180,8 +188,8 @@ describe('home', () => {
         });
         const el = render(data);
         const row = rowsOf(el, 'coverage').find((r) => r.querySelector('b').textContent === 'Cara Float');
-        expect([row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag').textContent, row.querySelector('.mark').className])
-            .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, while absent: it fills nothing', 'Absent', 'mark kv-mark-cover']);
+        expect([row.querySelector('.kv-row-what span').textContent, tag(row), row.querySelector('.mark').className])
+            .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, while absent: it fills nothing', '', 'mark kv-mark-cover']);
         row.click();
         await flush();
         expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in the grid']);
@@ -246,7 +254,7 @@ describe('home', () => {
         buttons[2].click();
         await flush();
         await flush();
-        expect(writeText.mock.calls[0][0]).toBe('Monday, December 7\nToddlers: 1 under, 9:00 AM to 11:00 AM\nCara Float covering Pre-K, 7:00 AM to 10:00 AM');
+        expect(writeText.mock.calls[0][0]).toBe('Monday, December 7\nToddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM\nCara Float covering Pre-K, 7:00 AM to 10:00 AM');
         expect(panel(el, 'plan').querySelector('[role="status"]').textContent).toBe('Copied.');
         writeText.mockRejectedValue(new Error('blocked'));
         buttons[2].click();
@@ -337,7 +345,7 @@ describe('home', () => {
     test('SHOW-2 the home reads in the center\'s words', () => {
         const words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short', cover: 'sub', teachers: 'educators', teacher: 'educator', lead: 'head teacher' };
         const short = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
-        expect(rowsOf(short, 'coverage')[0].querySelector('.kv-tag').textContent).toBe('Short');
+        expect(rowsOf(short, 'coverage')[0].querySelector('.kv-row-what span').textContent).toBe('1 of 2 (1 short), 9:00 AM to 11:00 AM');
         expect(rowsOf(short, 'updates')[0].querySelector('b').textContent).toBe('1 educator away today');
         expect(panel(short, 'chosen').querySelector('[data-action="assign"]').textContent).toBe('Assign sub');
         const plan = panel(short, 'plan');
