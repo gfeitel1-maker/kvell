@@ -124,11 +124,10 @@ describe("one room's week", () => {
             'Toddlers, Monday, December 7, 7:00 AM to 12:30 PM: 2 of 2 teachers. In the room: Ana Example 7:00 AM to 10:00 AM and 11:00 AM to 12:30 PM, Ben Sample, Cara Float (cover) 10:00 AM to 11:00 AM. Absent: Ana Example.'
         );
         expect(morning.getAttribute('aria-label')).toBe(morning.getAttribute('title'));
-        // Tall enough: who is in it is also small text under the count.
-        expect(texts([...morning.querySelectorAll('.seg-who')])).toEqual([
-            'In the room: Ana Example 7:00 AM to 10:00 AM and 11:00 AM to 12:30 PM, Ben Sample, Cara Float (cover) 10:00 AM to 11:00 AM',
-            'Absent: Ana Example'
-        ]);
+        // D61, D70: the cell itself shows only its count, as the day grid does; the names are in its
+        // title (hover) and spoken name, never drawn on the grid, however tall the stretch.
+        expect(morning.textContent.trim()).toBe('2 of 2');
+        expect(morning.querySelectorAll('.seg-who')).toHaveLength(0);
         // A teacher there from before the stretch begins is timed from its start.
         expect(segs(el, MONDAY).at(-1).getAttribute('title')).toContain(
             'In the room: Ana Example, Ben Sample 2:30 PM to 3:00 PM and 4:00 PM to 6:00 PM, Cara Float (cover) 3:00 PM to 4:00 PM. Absent: Ben Sample.'
@@ -172,14 +171,18 @@ describe("one room's week", () => {
         expect(titles.join(' ')).not.toContain('Absent');
     });
 
-    test('ROOMS-8 a stretch with nobody in it says so; a short stretch keeps who in its title only; a teacher with no name reads (no name)', () => {
+    test('ROOMS-8 a stretch with nobody in it says so; no stretch, tall or short, draws who as text; a teacher with no name reads (no name)', () => {
         const data = smallCenter({ absences: [absent('t-ana', '09:00', '09:10'), absent('t-ben', '09:00', '09:10')] });
         data.teachers = data.teachers.filter((t) => t.id !== 't-ben');
         data.teachers.push({ id: 't-ben', active: true, role: 'assistant' });
         const el = render(data);
         const gap = segs(el, MONDAY).find((s) => s.dataset.start === '09:00');
         expect(gap.getAttribute('title')).toContain('0 of 2 teachers, 2 under. In the room: nobody. Absent: (no name), Ana Example.');
-        expect(gap.querySelector('.seg-who')).toBeNull();
+        // No stretch of the week draws a name or "In the room" as text: only its count, if any (a closed day says so).
+        const drawn = all(el, '.column .seg').map((s) => s.textContent.trim());
+        expect(drawn.length).toBeGreaterThan(10);
+        for (const text of drawn) expect(text).toMatch(/^(\d+ of \d+|Closed day)?$/);
+        expect(all(el, '.seg-who')).toHaveLength(0);
         // Tuesday has no usual week: nobody in the room, nobody absent from it.
         expect(segs(el, TUESDAY)[1].getAttribute('title')).toMatch(/In the room: nobody\.$/);
         const none = smallCenter();

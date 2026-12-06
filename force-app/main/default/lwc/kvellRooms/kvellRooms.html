@@ -6,41 +6,17 @@
                     <h2 class="kv-title" id="rooms-title">{roomsTitle}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                 </div>
-                <div lwc:if={hasRooms} class="table-scroll">
-                    <table class="kv-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">{head.room}</th>
-                                <th scope="col">{head.ageGroups}</th>
-                                <th scope="col">Child count</th>
-                                <th scope="col">{head.nap}</th>
-                                <th scope="col">Active</th>
-                                <th scope="col"><span class="sr">Week</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template for:each={rooms} for:item="room">
-                                <tr key={room.id} class={room.rowClass} data-id={room.id}>
-                                    <th scope="row">
-                                        <button class="name kv-focus" aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>{room.name}</button>
-                                    </th>
-                                    <td>
-                                        <template for:each={room.ageGroups} for:item="group">
-                                            <span key={group.key} class="group">{group.text}</span>
-                                        </template>
-                                    </td>
-                                    <td class="nowrap">{room.children}</td>
-                                    <td>{room.nap}</td>
-                                    <td><span lwc:if={room.inactive} class="tag">{room.active}</span><span lwc:else>{room.active}</span></td>
-                                    <td>
-                                        <button class="kv-button kv-button_secondary kv-focus small" data-action="open-week" data-id={room.id}
-                                            aria-label={room.openLabel} onclick={openWeek}>Open its week</button>
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </div>
+                <template lwc:if={hasRooms}>
+                    <template for:each={rooms} for:item="room">
+                        <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
+                            <span class="what">
+                                <b>{room.name}</b>
+                                <span class="facts">{room.facts}</span>
+                            </span>
+                            <span lwc:if={room.inactive} class="tag">Inactive</span>
+                        </button>
+                    </template>
+                </template>
                 <p lwc:else class="empty kv-label">{noRoomsText}</p>
             </section>
 
@@ -49,30 +25,16 @@
                     <h2 class="kv-title" id="groups-title">{ageGroupsTitle}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
                 </div>
-                <div lwc:if={hasAgeGroups} class="table-scroll">
-                    <table class="kv-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">{head.ageGroup}</th>
-                                <th scope="col">{head.perTeacher}</th>
-                                <th scope="col">{head.napPerTeacher}</th>
-                                <th scope="col">{head.rooms}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template for:each={ageGroups} for:item="group">
-                                <tr key={group.id} class={group.rowClass} data-id={group.id}>
-                                    <th scope="row">
-                                        <button class="name kv-focus" aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>{group.name}</button>
-                                    </th>
-                                    <td>{group.ratio}</td>
-                                    <td>{group.napRatio}</td>
-                                    <td>{group.using}</td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
-                </div>
+                <template lwc:if={hasAgeGroups}>
+                    <template for:each={ageGroups} for:item="group">
+                        <button key={group.id} class={group.className} aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>
+                            <span class="what">
+                                <b>{group.name}</b>
+                                <span class="facts">{group.facts}</span>
+                            </span>
+                        </button>
+                    </template>
+                </template>
                 <p lwc:else class="empty kv-label">{noAgeGroupsText}</p>
             </section>
         </div>
@@ -80,7 +42,11 @@
         <aside class="side" aria-label="Editor">
             <p class="kv-label status" role="status">{status}</p>
             <form lwc:if={hasEditor} class="kv-card kv-surface editor" novalidate onsubmit={save} onkeydown={handleKey}>
-                <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
+                <div class="panel-head">
+                    <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
+                    <button lwc:if={weekRoomId} type="button" class="kv-button kv-button_secondary kv-focus" data-action="open-week" data-id={weekRoomId}
+                        aria-label={openWeekLabel} onclick={openWeek}>Open its week</button>
+                </div>
                 <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>

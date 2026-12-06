@@ -1,15 +1,16 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
+    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
     checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 
 /**
  * Rooms and age groups (D22, D28, D33, D40, D60, D76). On the left, every room (active and
  * inactive, in display order then name) with its age groups and ratios, child count, nap window
- * and whether it is active, then the age groups; the chosen one is shaded with a full outline
- * (D73) and its editor sits on the right, like the home (D72). Rooms and age groups are never
+ * and an Inactive tag when it is, then the age groups, each a row button like the Teachers and
+ * Leave lists (D68); the chosen one is shaded with a full outline (D73) and its editor sits on the
+ * right, like the home (D72), with "Open its week" for a saved room. Rooms and age groups are never
  * deleted: a room is made inactive (ACCESS-3). Everything is checked in words before it is saved.
  *
  * Focus follows the editor: opening it moves focus to its heading (which also brings it into view
@@ -58,7 +59,7 @@ export default class KvellRooms extends LightningElement {
         this.pending = null;
         this.chosen = { kind: room ? 'room' : 'ageGroup', id: made.id };
         this.draft = room ? roomDraft(made) : ageGroupDraft(made);
-        this.opener = `[data-list="${room ? 'rooms' : 'ageGroups'}"] button.name[data-id="${made.id}"]`;
+        this.opener = `[data-list="${room ? 'rooms' : 'ageGroups'}"] button.row[data-id="${made.id}"]`;
         this.focusNext = '[data-editor-title]';
         this.status = `Saved ${nameOf(made)}.`;
     }
@@ -92,12 +93,13 @@ export default class KvellRooms extends LightningElement {
         return this.data?.ageGroups ?? [];
     }
 
+    // The page's own title already names the screen; each list says what it holds.
     get roomsTitle() {
-        return Word('rooms', this.words);
+        return `All ${word('rooms', this.words)}`;
     }
 
     get ageGroupsTitle() {
-        return AgeGroupsWord(this.words);
+        return `All ${ageGroupsWord(this.words)}`;
     }
 
     // No "a" or "an": the right one can't be told from the spelling ("a unit", "an hour room").
@@ -109,19 +111,6 @@ export default class KvellRooms extends LightningElement {
         return `Add ${word('ageGroup', this.words)}`;
     }
 
-    get head() {
-        const w = this.words;
-        return {
-            room: Word('room', w),
-            ageGroups: `${AgeGroupsWord(w)} and ${plural(word('ratio', w))}`,
-            nap: Word('nap', w),
-            ageGroup: Word('ageGroup', w),
-            perTeacher: `Children per ${word('teacher', w)}`,
-            napPerTeacher: `${Word('nap', w)} children per ${word('teacher', w)}`,
-            rooms: Word('rooms', w)
-        };
-    }
-
     get rooms() {
         const w = this.words;
         const groups = this.groupList;
@@ -131,14 +120,10 @@ export default class KvellRooms extends LightningElement {
             return {
                 id: room.id,
                 name,
-                rowClass: chosen ? 'kv-selected' : '',
+                className: rowClass(chosen),
                 pressed: String(chosen),
-                ageGroups: ageGroupsOf(room, groups, w).map((text, i) => ({ key: `${room.id}-${i}`, text })),
-                children: childText(room.childCount),
-                nap: napText(room, w),
-                active: room.active === false ? 'Inactive' : 'Active',
-                inactive: room.active === false,
-                openLabel: `Open its week: ${name}`
+                facts: [ageGroupsOf(room, groups, w).join('; '), childText(room.childCount), napText(room, w)].join(' · '),
+                inactive: room.active === false
             };
         });
     }
@@ -153,18 +138,18 @@ export default class KvellRooms extends LightningElement {
 
     get ageGroups() {
         const rooms = this.roomList;
+        const w = this.words;
         return sortAgeGroups(this.groupList).map((group) => {
             const chosen = this.isChosen('ageGroup', group.id);
             const using = rooms.filter((r) => (r.ageGroupIds ?? []).includes(group.id)).length;
             const nap = group.napChildrenPerTeacher;
+            const napRatio = nap === null || nap === undefined || nap === '' ? 'same' : ratioOf(nap);
             return {
                 id: group.id,
                 name: nameOf(group),
-                rowClass: chosen ? 'kv-selected' : '',
+                className: rowClass(chosen),
                 pressed: String(chosen),
-                ratio: ratioOf(group.childrenPerTeacher),
-                napRatio: nap === null || nap === undefined || nap === '' ? 'Same' : ratioOf(nap),
-                using: String(using)
+                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${using} ${word(using === 1 ? 'room' : 'rooms', w)}`
             };
         });
     }
@@ -197,6 +182,15 @@ export default class KvellRooms extends LightningElement {
         const term = this.isRoomEditor ? word('room', w) : word('ageGroup', w);
         if (!this.chosen.id) return this.isRoomEditor ? this.addRoomLabel : this.addAgeGroupLabel;
         return `Change ${term}: ${nameOf(this.isRoomEditor ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id))}`;
+    }
+
+    /** A saved room's editor offers its week; a new one has no week yet, and an age group none. */
+    get weekRoomId() {
+        return this.isRoomEditor ? this.chosen.id : null;
+    }
+
+    get openWeekLabel() {
+        return `Open its week: ${nameOf(this.findRoom(this.chosen.id))}`;
     }
 
     get emptyEditorText() {
@@ -298,12 +292,12 @@ export default class KvellRooms extends LightningElement {
 
     chooseRoom(event) {
         const room = this.findRoom(event.currentTarget.dataset.id);
-        this.open({ kind: 'room', id: room.id }, roomDraft(room), `[data-list="rooms"] button.name[data-id="${room.id}"]`);
+        this.open({ kind: 'room', id: room.id }, roomDraft(room), `[data-list="rooms"] button.row[data-id="${room.id}"]`);
     }
 
     chooseAgeGroup(event) {
         const group = this.findAgeGroup(event.currentTarget.dataset.id);
-        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), `[data-list="ageGroups"] button.name[data-id="${group.id}"]`);
+        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), `[data-list="ageGroups"] button.row[data-id="${group.id}"]`);
     }
 
     addRoom() {
@@ -390,6 +384,9 @@ export default class KvellRooms extends LightningElement {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: event.currentTarget.dataset.id } }));
     }
 }
+
+/** A list row: a button like the Teachers and Leave rows (D68), shaded with a full outline when chosen (D73). */
+const rowClass = (chosen) => `row kv-focus${chosen ? ' kv-selected' : ''}`;
 
 const text = (v) => (v === null || v === undefined ? '' : String(v));
 

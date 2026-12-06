@@ -206,21 +206,6 @@
     background: var(--kv-white);
 }
 
-/* Who is in the stretch, small, under its count (spec 5.2); the full list is in its title. */
-.seg-who {
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-    margin-top: 2px;
-    padding: 0 4px;
-    border-radius: 3px;
-    overflow: hidden;
-    background: var(--kv-white);
-    font-weight: 400;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
 button.seg {
     min-height: 6px;
 }
