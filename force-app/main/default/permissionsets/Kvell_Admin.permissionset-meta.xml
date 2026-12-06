@@ -221,4 +221,8 @@
     </objectPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Kvell Admin</label>
+    <tabSettings>
+        <tab>Kvell</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

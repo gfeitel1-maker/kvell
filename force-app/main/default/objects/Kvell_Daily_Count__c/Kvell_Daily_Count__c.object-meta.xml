@@ -15,9 +15,9 @@
     <nameField>
         <displayFormat>DC-{000000}</displayFormat>
         <label>Count Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
-    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Daily Counts</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

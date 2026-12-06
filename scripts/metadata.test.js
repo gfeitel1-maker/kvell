@@ -1,6 +1,6 @@
 /**
- * Local checks on the Salesforce files, since there is no org to deploy to yet (D19).
- * They catch what a deploy would reject, as far as can be told without Salesforce.
+ * Local checks on the Salesforce files. They catch what a deploy would reject, so problems show
+ * up before a deploy to Kvell's org (D53).
  */
 const fs = require('fs');
 const path = require('path');
@@ -105,9 +105,12 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('auto-numbered names have a starting number; unique comes after type', () => {
+    test('auto-numbered names start at 1, set inside the name field (the org refuses it outside); unique comes after type', () => {
         for (const o of objects) {
-            if (text(o.doc, 'displayFormat')) expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, '1']);
+            const top = [...o.doc.documentElement.children].map((e) => e.tagName);
+            expect([o.api, top.includes('startingNumber')]).toEqual([o.api, false]);
+            const nameField = o.doc.getElementsByTagName('nameField')[0];
+            if (text(nameField, 'type') === 'AutoNumber') expect([o.api, text(nameField, 'startingNumber')]).toEqual([o.api, '1']);
             for (const f of o.fields) {
                 const raw = fs.readFileSync(path.join(objectsDir, o.api, 'fields', f.file), 'utf8');
                 if (raw.includes('<unique>')) expect([f.file, raw.indexOf('<unique>') > raw.indexOf('<type>')]).toEqual([f.file, true]);
@@ -143,5 +146,13 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         expect(access).toEqual(['KvellController']);
+    });
+
+    test('the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
+        const tab = parse(path.join(root, 'tabs/Kvell.tab-meta.xml'));
+        const component = text(tab, 'lwcComponent');
+        expect(fs.existsSync(path.join(root, 'lwc', component, `${component}.js`))).toBe(true);
+        const tabs = [...permissionSet.getElementsByTagName('tabSettings')].map((t) => [text(t, 'tab'), text(t, 'visibility')]);
+        expect(tabs).toEqual([['Kvell', 'Visible']]);
     });
 });

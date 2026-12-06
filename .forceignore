@@ -1,0 +1,4 @@
+# Files the Salesforce CLI should not deploy
+**/__tests__/**
+**/jsconfig.json
+**/.eslintrc.json

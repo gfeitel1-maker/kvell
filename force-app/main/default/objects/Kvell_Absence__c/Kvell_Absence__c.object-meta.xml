@@ -15,9 +15,9 @@
     <nameField>
         <displayFormat>AB-{000000}</displayFormat>
         <label>Absence Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
-    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Absences</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>

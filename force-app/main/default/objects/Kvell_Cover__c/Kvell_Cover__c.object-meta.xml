@@ -15,9 +15,9 @@
     <nameField>
         <displayFormat>CV-{000000}</displayFormat>
         <label>Cover Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
-    <startingNumber>1</startingNumber>
     <pluralLabel>Kvell Covers</pluralLabel>
     <sharingModel>ControlledByParent</sharingModel>
     <visibility>Public</visibility>
