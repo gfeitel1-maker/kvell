@@ -253,6 +253,20 @@ describe('Kvell app shell', () => {
 });
 
 describe('Kvell app shell, records not yet loaded', () => {
+    test('SHOW-22 the calendar asking for a week or month it doesn\'t hold is passed on to whoever holds the records', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        go(el, 'calendar');
+        await flush();
+        asked.mockClear();
+        el.shadowRoot.querySelector('c-kvell-calendar').dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-01', to: '2027-01-31' } }));
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-01-01', to: '2027-01-31' }]);
+    });
+
     test('ACT-2 a day outside the records held says Loading instead of planning without them', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
