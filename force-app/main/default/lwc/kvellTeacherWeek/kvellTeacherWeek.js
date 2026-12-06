@@ -88,6 +88,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.change({ offset: this.input.offset + 1 });
     }
 
+    /** Back to the week containing today. The button stays (marked unavailable there), so focus stays on it. */
     thisWeek() {
         this.change({ offset: 0 });
     }
@@ -109,6 +110,11 @@ export default class KvellTeacherWeek extends LightningElement {
     cancelInactive() {
         this.focusNext = '[data-action="inactive"]';
         this.asking = false;
+    }
+
+    /** Escape on the Make inactive question cancels it, as Cancel does. */
+    inactiveKey(event) {
+        if (event.key === 'Escape') this.cancelInactive();
     }
 
     /** An inactive teacher is kept with their past days; nobody is deleted (ACCESS-3). */
@@ -252,7 +258,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
             headHint: `, ${fullDate}: open this day on the grid`,
             listLabel: fullDate,
-            problemsLabel: `${fullDate}: ${word('problem', words)}s`,
+            problemsLabel: `${fullDate}: ${word('problem', words)} notes`,
             problems: (day.problems ?? []).map((text, i) => ({ key: `${day.date}-p${i}`, text })),
             segments: [],
             note: ''
@@ -303,11 +309,12 @@ export function buildWeek({ data, today, teacherId, offset }) {
         canDeactivate: active,
         inactiveQuestion: `Make ${nameOf(teacher)} inactive? Their ${word('usualSchedule', words)} stops counting; their past days are kept and nobody is deleted.`,
         hasProblems: columns.some((c) => c.problems.length),
-        problemsWord: `${Word('problem', words)}s`,
+        // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
+        problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
         inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
         weekLabel: `${format(weekStart, { month: 'long', day: 'numeric' })} to ${format(lastDate, { month: 'long', day: 'numeric', year: 'numeric' })}`,
-        isThisWeek: offset === 0,
+        thisWeekUnavailable: String(offset === 0),
         absenceLabel: `Record ${word('absence', words)}`,
         columns,
         hourLabels: marks.labels,

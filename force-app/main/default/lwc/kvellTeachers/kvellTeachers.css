@@ -45,48 +45,9 @@
     padding: 0 var(--kv-space-4) var(--kv-space-2);
 }
 
-/* A row: name, then what they are and where, then contact. Chosen: shaded with a full outline (D73). */
-.row {
-    display: flex;
-    width: 100%;
-    padding: var(--kv-space-3) var(--kv-space-4);
-    background: none;
-    border: 0;
-    border-top: 1px solid var(--kv-line-faint);
-    font: inherit;
-    text-align: left;
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
-}
-
-.row:hover {
-    background-color: var(--kv-grey);
-}
-
-.row.kv-selected {
-    background-color: var(--kv-blue-tint);
-}
-
-.what {
-    flex: 1;
-    min-width: 0;
-}
-
-.what b,
-.what span {
-    display: block;
+/* A row is the shared list row (kv-row); a long name or email address wraps rather than spills. */
+.teacher {
     overflow-wrap: anywhere;
-}
-
-.facts,
-.contact {
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
-
-.contact {
-    font-size: var(--kv-text-xs);
 }
 
 .side {
@@ -191,11 +152,6 @@
 .block-actions {
     display: flex;
     gap: var(--kv-space-1);
-}
-
-.small {
-    padding: var(--kv-space-1) var(--kv-space-2);
-    font-size: var(--kv-text-sm);
 }
 
 .add {

@@ -94,33 +94,10 @@
     color: var(--kv-ink);
 }
 
-/* The week: time down the left, days across the top (D69), like the grid. */
-.scroller {
-    overflow: auto;
-    max-height: calc(100vh - 200px);
-}
-
-.head,
-.body {
-    display: grid;
-    min-width: max-content;
-}
-
-.head {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    background: var(--kv-white);
-    border-bottom: 1px solid var(--kv-line);
-}
-
-.gutter {
-    position: sticky;
-    left: 0;
-    z-index: 3;
-    background: var(--kv-white);
-    border-right: 1px solid var(--kv-line);
-}
+/*
+ * The week's frame (scroller, head, gutter, hour lines, columns and stretches) is the shared kv-grid,
+ * time down the left and days across the top (D69); only what is the week's own is here.
+ */
 
 /* A day's heading opens that day on the grid. Today is named in words and marked aria-current, not shaded as chosen (D73). */
 .day-head {
@@ -149,82 +126,33 @@
     font-weight: 600;
 }
 
-.body {
-    position: relative;
-}
-
-/* Faint lines at each hour, fainter at each half hour (D56). */
-.lines {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-}
-
-.line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-top: 1px solid var(--kv-line);
-}
-
-.line_half {
-    border-top-color: var(--kv-line-faint);
-}
-
-.hour {
-    position: absolute;
-    right: var(--kv-space-2);
-    transform: translateY(2px);
-}
-
+/* A day's stretches are a list; the list itself takes no room. */
 .column {
-    position: relative;
-    z-index: 1;
     margin: 0;
     padding: 0;
     list-style: none;
-    border-left: 1px solid var(--kv-line-faint);
 }
 
 .note {
     padding: var(--kv-space-2);
 }
 
-/* Where the teacher is for a stretch, in the shared marks, always with its words. */
-.seg {
-    position: absolute;
-    left: var(--kv-space-1);
-    right: var(--kv-space-1);
-    box-sizing: border-box;
-    padding: calc(var(--kv-space-1) / 2) var(--kv-space-2);
-    overflow: hidden;
-    border-radius: var(--kv-radius-small);
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    line-height: 1.2;
-    color: var(--kv-ink);
-}
-
-.seg_onShift {
+/* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
+.seg.seg_onShift {
     border: 1px solid var(--kv-line);
 }
 
 /* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */
-.seg_absent {
+.seg.seg_absent {
     border: 1px dashed var(--kv-muted);
 }
 
-.seg_whole {
-    border-radius: 0;
+.seg.seg_whole {
     font-weight: 400;
     color: var(--kv-muted);
 }
 
-/* Words sit on a white backing so they read on stripes and shading alike. */
+/* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */
 .seg-label {
-    padding: 0 var(--kv-space-1);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-white);
     overflow-wrap: anywhere;
 }

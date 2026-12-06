@@ -18,8 +18,10 @@ const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const group = (el, key) => $(el, `[data-group="${key}"]`);
-const namesIn = (el, key) => (group(el, key) ? [...group(el, key).querySelectorAll('.row b')].map((b) => b.textContent) : []);
-const rowOf = (el, id) => $(el, `.row[data-id="${id}"]`);
+const namesIn = (el, key) => (group(el, key) ? [...group(el, key).querySelectorAll('.kv-row b')].map((b) => b.textContent) : []);
+const rowOf = (el, id) => $(el, `.kv-row[data-id="${id}"]`);
+/** A row's role (its tag) and its facts line: qualified as lead, then their rooms. */
+const roleAndFacts = (el, id) => [rowOf(el, id).querySelector('.kv-tag').textContent, rowOf(el, id).querySelector('.facts').textContent];
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
 const daySection = (el, day) => $(el, `.day[data-day="${day}"]`);
 const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note').textContent]);
@@ -86,11 +88,11 @@ describe('the teachers list', () => {
         expect(namesIn(el, 'inactive')).toEqual(['Eve Former']);
         const groups = $$(el, '[data-group]').map((g) => g.dataset.group);
         expect(groups).toEqual(['placed', 'unplaced', 'inactive']);
-        expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Assistant · qualified as lead · Toddlers');
+        expect(roleAndFacts(el, 't-ben')).toEqual(['Assistant', 'Qualified as lead · Toddlers']);
         expect(rowOf(el, 't-ben').querySelector('.contact').textContent).toBe('ben@example.invalid · 555-0102');
-        expect(rowOf(el, 't-ana').querySelector('.facts').textContent).toBe('Lead · Toddlers');
+        expect(roleAndFacts(el, 't-ana')).toEqual(['Lead', 'Toddlers']);
         expect(rowOf(el, 't-ana').querySelector('.contact').textContent).toBe('No email or mobile');
-        expect(rowOf(el, 't-cara').querySelector('.facts').textContent).toBe('Float · no room');
+        expect(roleAndFacts(el, 't-cara')).toEqual(['Float', 'No room']);
     });
 
     test('TEACH-1 a teacher in several rooms lists them in the center\'s room order; a missing name shows as (no name)', async () => {
@@ -104,9 +106,9 @@ describe('the teachers list', () => {
         });
         const el = render(data);
         expect(rowOf(el, 't-x').querySelector('b').textContent).toBe('(no name)');
-        expect(rowOf(el, 't-x').querySelector('.facts').textContent).toBe('Float · Toddlers, Pre-K');
-        expect(rowOf(el, 't-y').querySelector('.facts').textContent).toBe('Coordinator · no room');
-        expect(rowOf(el, 't-z').querySelector('.facts').textContent).toBe('No role · no room');
+        expect(roleAndFacts(el, 't-x')).toEqual(['Float', 'Toddlers, Pre-K']);
+        expect(roleAndFacts(el, 't-y')).toEqual(['Coordinator', 'No room']);
+        expect(roleAndFacts(el, 't-z')).toEqual(['No role', 'No room']);
         rowOf(el, 't-x').click();
         await flush();
         expect(panel(el, 'details').querySelector('h2').textContent).toBe('(no name)');
@@ -116,15 +118,15 @@ describe('the teachers list', () => {
     });
 
     test('TEACH-1 every term is the center\'s own word', () => {
-        const words = { teacher: 'educator', teachers: 'educators', room: 'classroom', lead: 'head teacher', assistant: 'aide', float: 'floater', usualSchedule: 'regular week' };
+        const words = { teacher: 'educator', teachers: 'educators', room: 'classroom', rooms: 'classrooms', lead: 'head teacher', assistant: 'aide', float: 'floater', usualSchedule: 'regular week' };
         const el = render(center({ words }));
-        expect(group(el, 'placed').querySelector('h2').textContent).toBe('Placed');
-        expect(group(el, 'unplaced').querySelector('h2').textContent).toBe('No classroom');
+        expect(group(el, 'placed').querySelector('h2').textContent).toBe('Placed in classrooms');
+        expect(group(el, 'unplaced').querySelector('h2').textContent).toBe('Not placed in classrooms');
         expect(group(el, 'unplaced').querySelector('.hint').textContent).toBe('No active classroom on their regular week.');
         expect(group(el, 'placed').querySelector('.sr').textContent).toBe('3 educators');
         expect(group(el, 'unplaced').querySelector('.sr').textContent).toBe('1 educator');
-        expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Aide · qualified as head teacher · Toddlers');
-        expect(rowOf(el, 't-cara').querySelector('.facts').textContent).toBe('Floater · no classroom');
+        expect(roleAndFacts(el, 't-ben')).toEqual(['Aide', 'Qualified as head teacher · Toddlers']);
+        expect(roleAndFacts(el, 't-cara')).toEqual(['Floater', 'No classroom']);
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
         expect($(el, '.list-head .kv-field span').textContent).toBe('Find by name');
         expect($(el, '.placeholder').textContent).toBe('Choose a name from the list to see their details and regular week, or add one.');
@@ -146,6 +148,7 @@ describe('the teachers list', () => {
         const el = render(data);
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Cara Float']);
+        expect([group(el, 'placed').querySelector('h2').textContent, group(el, 'unplaced').querySelector('h2').textContent]).toEqual(['Placed in rooms', 'Not placed in rooms']);
     });
 
     test('TEACH-2 a room block in an inactive room or a room not on the list places nobody; an inactive room is still named, marked inactive', () => {
@@ -161,9 +164,9 @@ describe('the teachers list', () => {
         const el = render(data);
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Cara Float', 'Dov Test']);
-        expect(rowOf(el, 't-dov').querySelector('.facts').textContent).toBe('Lead · Pre-K (inactive)');
-        expect(rowOf(el, 't-cara').querySelector('.facts').textContent).toBe('Float · no room');
-        expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Assistant · qualified as lead · Toddlers, Pre-K (inactive)');
+        expect(roleAndFacts(el, 't-dov')).toEqual(['Lead', 'Pre-K (inactive)']);
+        expect(roleAndFacts(el, 't-cara')).toEqual(['Float', 'No room']);
+        expect(roleAndFacts(el, 't-ben')).toEqual(['Assistant', 'Qualified as lead · Toddlers, Pre-K (inactive)']);
     });
 
     test('TEACH-2 a room block on a day the center is closed, or on no real day, places nobody', async () => {
@@ -177,7 +180,7 @@ describe('the teachers list', () => {
         const el = render(data);
         expect(namesIn(el, 'placed')).toEqual(['Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
-        expect(rowOf(el, 't-ben').querySelector('.facts').textContent).toBe('Assistant · qualified as lead · no room');
+        expect(roleAndFacts(el, 't-ben')).toEqual(['Assistant', 'Qualified as lead · no room']);
         // With no open days set, every day is open (as the schedule shows), so Saturday places Ben.
         el.data = { ...data, center: { ...data.center, openWeekdays: [] } };
         await flush();
@@ -190,12 +193,12 @@ describe('the teachers list', () => {
         search.value = '  BEN ';
         search.dispatchEvent(new CustomEvent('input'));
         await flush();
-        expect($$(el, '.row b').map((b) => b.textContent)).toEqual(['Ben Sample']);
+        expect($$(el, '.kv-row b').map((b) => b.textContent)).toEqual(['Ben Sample']);
         expect(group(el, 'unplaced')).toBeNull();
         search.value = 'zz';
         search.dispatchEvent(new CustomEvent('input'));
         await flush();
-        expect($$(el, '.row')).toEqual([]);
+        expect($$(el, '.kv-row')).toEqual([]);
         expect($(el, '.empty').textContent).toBe('No teacher has a name with "zz".');
     });
 
@@ -217,7 +220,7 @@ describe('the teachers list', () => {
         const same = (id) => ({ id, name: 'Sam Same', role: 'float', active: true });
         const one = render(center({ teachers: [same('t-2'), same('t-1')] }));
         const two = render(center({ teachers: [same('t-1'), same('t-2')] }));
-        const ids = (el) => [...group(el, 'unplaced').querySelectorAll('.row')].map((r) => r.dataset.id);
+        const ids = (el) => [...group(el, 'unplaced').querySelectorAll('.kv-row')].map((r) => r.dataset.id);
         expect(ids(one)).toEqual(['t-1', 't-2']);
         expect(ids(two)).toEqual(['t-1', 't-2']);
     });
@@ -244,7 +247,7 @@ describe('a teacher\'s details', () => {
     test('TEACH-4 choosing a teacher shades it with a full outline and shows their details beside the list', async () => {
         const el = render(center());
         await choose(el, 't-ben');
-        expect([rowOf(el, 't-ben').className, rowOf(el, 't-ben').getAttribute('aria-pressed')]).toEqual(['row kv-focus kv-selected', 'true']);
+        expect([rowOf(el, 't-ben').className, rowOf(el, 't-ben').getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus teacher kv-selected', 'true']);
         expect(rowOf(el, 't-ana').getAttribute('aria-pressed')).toBe('false');
         const details = panel(el, 'details');
         expect(details.querySelector('h2').textContent).toBe('Ben Sample');
@@ -1154,6 +1157,58 @@ describe('what these screens never show', () => {
         expect($(el, '[data-form]')).toBeNull();
     });
 
+    test('TEACH-18 Escape closes the block form, the copy question and "Remove it?", back on the button that opened it', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        const focused = () => el.shadowRoot.activeElement;
+        const escape = (node, key = 'Escape') => node.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true }));
+        await choose(el, 't-ana');
+        // A new block's form: back on its day's add button; nothing typed, nothing said.
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        escape($(el, '[data-form] [data-field="kind"]'), 'Enter');
+        await flush();
+        expect($(el, '[data-form]')).not.toBeNull();
+        escape($(el, '[data-form] [data-field="kind"]'));
+        await flush();
+        expect([$(el, '[data-form]'), focused(), $(el, '.status').textContent]).toEqual([null, daySection(el, 2).querySelector('[data-action="add-block"]'), '']);
+        // A block being changed: back on its Change button, and typed changes dropped are said in words.
+        const row = daySection(el, 1).querySelector('.block');
+        row.querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-form] [data-field="end"]', '17:00');
+        escape($(el, '[data-form] [data-field="end"]'));
+        await flush();
+        expect([$(el, '[data-form]'), focused(), $(el, '.status').textContent]).toEqual([null, row.querySelector('[data-action="change"]'), "Your change to the block on Monday wasn't saved."]);
+        // Cancel goes back to the Change button too.
+        row.querySelector('[data-action="change"]').click();
+        await flush();
+        $(el, '[data-action="cancel-block"]').click();
+        await flush();
+        expect(focused()).toBe(row.querySelector('[data-action="change"]'));
+        // The copy question.
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        escape($(el, '[data-action="copy-yes"]'), 'a');
+        await flush();
+        expect($(el, '.confirm')).not.toBeNull();
+        escape($(el, '[data-action="copy-yes"]'));
+        await flush();
+        expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'copy']);
+        // "Remove it?" is kept, as Keep does; Escape with no question open does nothing.
+        escape(row.querySelector('[data-action="remove"]'));
+        await flush();
+        row.querySelector('[data-action="remove"]').click();
+        await flush();
+        escape(row.querySelector('[data-action="remove-yes"]'), 'Tab');
+        await flush();
+        expect(row.querySelector('[data-action="remove-yes"]')).not.toBeNull();
+        escape(row.querySelector('[data-action="remove-yes"]'));
+        await flush();
+        expect([row.querySelector('[data-action="remove-yes"]'), focused()]).toEqual([null, row.querySelector('[data-action="remove"]')]);
+        expect(saved).not.toHaveBeenCalled();
+    });
+
     test('TEACH-18 every control is a real button or a labelled input, and focus shows', async () => {
         const el = render(center());
         await choose(el, 't-ana');
@@ -1218,9 +1273,9 @@ describe('one pattern for every editor', () => {
         expect(saved).not.toHaveBeenCalled();
         expect(row.querySelector('.block-actions .kv-label').textContent).toBe('Remove it?');
         expect([...row.querySelectorAll('.block-actions button')].map((b) => [b.textContent, b.className])).toEqual([
-            ['Change', 'kv-button kv-button_secondary kv-focus small'],
-            ['Remove', 'kv-button kv-focus small'],
-            ['Keep', 'kv-button kv-button_secondary kv-focus small']
+            ['Change', 'kv-button kv-button_secondary kv-focus kv-button_small'],
+            ['Remove', 'kv-button kv-focus kv-button_small'],
+            ['Keep', 'kv-button kv-button_secondary kv-focus kv-button_small']
         ]);
         expect(el.shadowRoot.activeElement.dataset.action).toBe('remove-yes');
         row.querySelector('[data-action="remove-keep"]').click();

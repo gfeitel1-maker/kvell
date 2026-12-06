@@ -18,11 +18,12 @@
                         <p lwc:if={group.hint} class="kv-label hint">{group.hint}</p>
                         <template for:each={group.rows} for:item="row">
                             <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
-                                <span class="what">
+                                <span class="kv-row-what">
                                     <b>{row.name}</b>
                                     <span class="facts">{row.facts}</span>
                                     <span class="contact">{row.contact}</span>
                                 </span>
+                                <span class="kv-tag role">{row.role}</span>
                             </button>
                         </template>
                     </section>
@@ -97,7 +98,7 @@
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
-                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label}>
+                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy-no" onclick={cancelCopy}>Cancel</button>
@@ -112,24 +113,24 @@
                                         <span class="when">{row.when}</span>
                                         <span class="block-what">{row.what}</span>
                                         <span class="kv-label block-note">{row.note}</span>
-                                        <span class="block-actions">
-                                            <button class="kv-button kv-button_secondary kv-focus small" data-action="change" data-id={row.id}
+                                        <span class="block-actions" data-id={row.id} onkeydown={removeKey}>
+                                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="change" data-id={row.id}
                                                 aria-label={row.changeLabel} onclick={changeBlock}>Change</button>
                                             <template lwc:if={row.asking}>
                                                 <span class="kv-label">Remove it?</span>
-                                                <button class="kv-button kv-focus small" data-action="remove-yes" data-id={row.id}
+                                                <button class="kv-button kv-focus kv-button_small" data-action="remove-yes" data-id={row.id}
                                                     aria-label={row.removeLabel} onclick={removeBlock}>Remove</button>
-                                                <button class="kv-button kv-button_secondary kv-focus small" data-action="remove-keep" data-id={row.id}
+                                                <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="remove-keep" data-id={row.id}
                                                     onclick={keepBlock}>Keep</button>
                                             </template>
-                                            <button lwc:else class="kv-button kv-button_secondary kv-focus small" data-action="remove" data-id={row.id}
+                                            <button lwc:else class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="remove" data-id={row.id}
                                                 aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
                                         </span>
                                     </li>
                                 </template>
                             </ul>
                             <p lwc:else class="kv-label">{section.empty}</p>
-                            <div lwc:if={section.formHere} class="block-form" data-form>
+                            <div lwc:if={section.formHere} class="block-form" data-form onkeydown={blockFormKey}>
                                 <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
                                 <div class="form-fields">
                                     <label lwc:if={view.schedule.form.showDay} class="kv-field">
@@ -179,7 +180,7 @@
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
                                 </div>
                             </div>
-                            <button lwc:if={section.canAdd} class="kv-button kv-button_secondary kv-focus small add" data-action="add-block"
+                            <button lwc:if={section.canAdd} class="kv-button kv-button_secondary kv-focus kv-button_small add" data-action="add-block"
                                 data-day={section.day} onclick={startBlock}>{section.addLabel}</button>
                         </section>
                     </template>

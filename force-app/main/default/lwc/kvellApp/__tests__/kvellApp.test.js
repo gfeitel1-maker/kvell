@@ -242,7 +242,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         const teachers = el.shadowRoot.querySelector('c-kvell-teachers');
         expect(teachers.teacherId).toBe('t-ben');
-        expect(teachers.shadowRoot.querySelector('.row[data-id="t-ben"]').getAttribute('aria-pressed')).toBe('true');
+        expect(teachers.shadowRoot.querySelector('.kv-row[data-id="t-ben"]').getAttribute('aria-pressed')).toBe('true');
         go(el, 'home');
         await flush();
         go(el, 'teachers'); // from the list of screens, nobody is chosen

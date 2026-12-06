@@ -19,7 +19,7 @@ export const LIMITS = { name: 80, email: 80, mobile: 40 };
 /**
  * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
  * qualified as lead (a separate thing, D74), their usual rooms and contact details; those with no
- * room on their usual schedule gathered as "No room", like the tray of the unplaced on
+ * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
  * Melding's staff board. Choosing one shows them beside the list to change (the house pattern, D72),
  * with their usual schedule below: blocks by weekday, added, changed and removed.
  *
@@ -277,13 +277,25 @@ export default class KvellTeachers extends LightningElement {
         this.update({ block: { ...this.state.block, [field]: event.target.value } });
     }
 
+    /** Cancel drops the form, back on the button that opened it. */
     cancelBlock() {
-        this.closeBlock('');
+        this.closeBlock('', this.blockOpener());
     }
 
-    /** Close the block form, back on its day's add button (a block on no real day has none). */
-    closeBlock(status) {
-        this.focusNext = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`;
+    /** Escape closes the form like Cancel, and says in words when typed changes went with it. */
+    blockFormKey(event) {
+        if (event.key === 'Escape') this.closeBlock(this.blockNote(), this.blockOpener());
+    }
+
+    /** The button that opened the block form: the block's Change, or its day's add button. */
+    blockOpener() {
+        const { block } = this.state;
+        return block.id ? `[data-block="${block.id}"] [data-action="change"]` : `.day[data-day="${block.day}"] [data-action="add-block"]`;
+    }
+
+    /** Close the block form, by default back on its day's add button (a block on no real day has none). */
+    closeBlock(status, focus = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`) {
+        this.focusNext = focus;
         this.update({ block: null, blockBase: null, blockErrors: {}, status });
     }
 
@@ -321,7 +333,17 @@ export default class KvellTeachers extends LightningElement {
     }
 
     keepBlock(event) {
-        this.focusNext = `[data-block="${event.currentTarget.dataset.id}"] [data-action="remove"]`;
+        this.keep(event.currentTarget.dataset.id);
+    }
+
+    /** Escape on "Remove it?" keeps the block, as Keep does. */
+    removeKey(event) {
+        const { id } = event.currentTarget.dataset;
+        if (event.key === 'Escape' && this.state.removing === id) this.keep(id);
+    }
+
+    keep(id) {
+        this.focusNext = `[data-block="${id}"] [data-action="remove"]`;
         this.update({ removing: null });
     }
 
@@ -356,6 +378,11 @@ export default class KvellTeachers extends LightningElement {
     cancelCopy() {
         this.focusNext = '[data-action="copy"]';
         this.update({ copying: false });
+    }
+
+    /** Escape on the copy question cancels it, as Cancel does. */
+    copyKey(event) {
+        if (event.key === 'Escape') this.cancelCopy();
     }
 
     /** The first open weekday's blocks replace every other open weekday's, from today on. */
@@ -516,28 +543,31 @@ export function buildView(state) {
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);
-            const facts = [roleLabel(t.role, words)];
-            if (t.qualifiedLead) facts.push(`qualified as ${word('lead', words)}`);
+            // The role is the row's tag; the facts line is qualified as lead (separate, D74), then their rooms.
+            const facts = [];
+            if (t.qualifiedLead) facts.push(`Qualified as ${word('lead', words)}`);
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
-            facts.push(roomNames.length ? roomNames.join(', ') : `no ${word('room', words)}`);
+            facts.push(roomNames.length ? roomNames.join(', ') : `${facts.length ? 'no' : 'No'} ${word('room', words)}`);
             const contact = [t.email, t.mobile].filter((x) => x && String(x).trim()).join(' · ') || 'No email or mobile';
             const chosen = t.id === chosenId;
             return {
                 id: t.id,
                 name: nameOf(t),
+                role: roleLabel(t.role, words),
                 facts: facts.join(' · '),
                 contact,
                 active: t.active !== false,
                 placed,
                 pressed: String(chosen),
-                className: `row kv-focus${chosen ? ' kv-selected' : ''}`
+                className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
             };
         });
     const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
     const groups = [
-        group('placed', 'Placed', rows.filter((r) => r.active && r.placed)),
-        group('unplaced', `No ${word('room', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
         group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
     ].filter((g) => g.rows.length);
 

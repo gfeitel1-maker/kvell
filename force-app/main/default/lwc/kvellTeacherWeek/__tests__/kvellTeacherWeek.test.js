@@ -39,6 +39,8 @@ describe('one teacher\'s week', () => {
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
         expect($$(el, '.line_half').length).toBe(11);
+        // The shared time-grid frame and stretches with words on the shared backing (D68).
+        expect([$(el, '.scroller').classList.contains('kv-grid'), $(el, '.seg-label').classList.contains('kv-on-mark')]).toEqual([true, true]);
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         // Today has one look on every week: the shared pill, in words (not a blue day name).
@@ -52,16 +54,25 @@ describe('one teacher\'s week', () => {
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 
-    test('TEACH-13 previous and next week; This week comes back, and is unavailable while showing it', async () => {
+    test('TEACH-13 previous and next week; This week comes back, and is unavailable while showing it without dropping focus', async () => {
         const el = render(smallCenter(), 't-ana');
         const thisWeek = () => $(el, '[data-nav="this"]');
-        expect(thisWeek().disabled).toBe(true);
+        // Marked unavailable, never disabled: a disabled button would drop the focus of the person who just pressed it.
+        expect([thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true']);
         $(el, '[data-nav="previous"]').click();
         await flush();
         expect($(el, '.week-label').textContent).toBe('November 30 to December 6, 2026');
-        expect(thisWeek().disabled).toBe(false);
+        expect(thisWeek().getAttribute('aria-disabled')).toBe('false');
         expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
+        thisWeek().focus();
         thisWeek().click();
+        await flush();
+        expect([$(el, '.week-label').textContent, thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual(['December 7 to December 13, 2026', false, 'true']);
+        expect(el.shadowRoot.activeElement).toBe(thisWeek());
+        // Pressed again on this week, it stays where it is.
+        thisWeek().click();
+        await flush();
+        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to December 13, 2026', thisWeek()]);
         $(el, '[data-nav="next"]').click();
         $(el, '[data-nav="next"]').click();
         await flush();
@@ -307,6 +318,10 @@ describe('one teacher\'s week', () => {
         expect(text).toContain("The unit their usual schedule names isn't on the list");
         expect($(el, '[data-action="absence"]').textContent).toBe('Record hour off');
         expect(text).not.toMatch(/\b(a|an) (unit|hour off|educator)\b/i);
+        // No plural made by adding "s": "worry" would read "worrys".
+        const plural = render(smallCenter({ ...data, words: { ...words, problem: 'worry' } }), 't-ana');
+        expect(plural.shadowRoot.querySelector('.problems-gutter').textContent).toBe('Worry notes');
+        expect(plural.shadowRoot.textContent).not.toMatch(/worrys/i);
     });
 
     test('TEACH-17 "Record an absence" sends navigate to Leave with this teacher', () => {
@@ -338,6 +353,16 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="inactive-no"]').click();
         await flush();
         expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'inactive']);
+        // Escape cancels the question too, back on Make inactive; another key does nothing.
+        const key = (k) => $(el, '[data-action="inactive-yes"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+        $(el, '[data-action="inactive"]').click();
+        await flush();
+        key('Enter');
+        await flush();
+        expect($(el, '.confirm')).not.toBeNull();
+        key('Escape');
+        await flush();
+        expect([$(el, '.confirm'), focused().dataset.action, saved.mock.calls.length]).toEqual([null, 'inactive', 0]);
         $(el, '[data-action="inactive"]').click();
         await flush();
         $(el, '[data-action="inactive-yes"]').click();
@@ -371,13 +396,13 @@ describe('one teacher\'s week', () => {
         });
         const el = render(data, 't-ana');
         const problems = (date) => [...$(el, `.day-problems[data-date="${date}"]`).querySelectorAll('.problem')].map((p) => p.textContent);
-        expect($(el, '.problems-gutter').textContent).toBe('Issues');
+        expect($(el, '.problems-gutter').textContent).toBe('Issue notes');
         expect(problems(MONDAY)).toEqual(["Pre-K is inactive, so their regular week there doesn't count."]);
         expect(problems(TUESDAY)).toEqual(["The classroom their regular week names isn't on the list, so it doesn't count."]);
         expect(problems('2026-12-09')).toEqual(["Pre-K is inactive, so their sub there doesn't count."]);
         expect(problems('2026-12-10')).toEqual(["The classroom their sub names isn't on the list, so it doesn't count."]);
         expect(problems('2026-12-11')).toEqual([]);
-        expect($(el, `.day-problems[data-date="${MONDAY}"]`).getAttribute('aria-label')).toBe('Monday, December 7: issues');
+        expect($(el, `.day-problems[data-date="${MONDAY}"]`).getAttribute('aria-label')).toBe('Monday, December 7: issue notes');
         expect(column(el, MONDAY).querySelector('.note')).toBeNull(); // the problem says why the day is blank
         expect(column(el, '2026-12-11').querySelector('.note').textContent).toBe('Not scheduled');
         const inactive = render(smallCenter({
