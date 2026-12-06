@@ -188,6 +188,39 @@ describe('Salesforce files', () => {
         expect(tabs).toEqual([['Kvell', 'Visible']]);
     });
 
+    test('DATA-7 both kinds of link carry a unique, case-sensitive key of 40 characters that Kvell fills, never required', () => {
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) {
+            const key = objects.find((o) => o.api === api).fields.find((f) => f.file === 'Unique_Key__c.field-meta.xml');
+            const facts = ['type', 'unique', 'caseSensitive', 'length', 'required', 'externalId'].map((t) => text(key.doc, t));
+            expect([api, facts]).toEqual([api, ['Text', 'true', 'true', '40', 'false', 'false']]);
+        }
+        // The only unique fields on links, so a duplicate refusal of a link can only mean the link exists.
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) {
+            const unique = objects.find((o) => o.api === api).fields.filter((f) => text(f.doc, 'unique') === 'true').map((f) => f.file);
+            expect([api, unique]).toEqual([api, ['Unique_Key__c.field-meta.xml']]);
+        }
+        const backfill = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/backfill-link-keys.apex'), 'utf8');
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) expect(backfill).toContain(api);
+        expect(backfill).toMatch(/Room__c \+ ':' \+ link\.Age_Group__c/);
+        expect(backfill).toMatch(/Special_Day__c \+ ':' \+ link\.Room__c/);
+    });
+
+    test('ACCESS-10 admins reach Kvell through its own app: standard navigation, Kvell blue, the Kvell tab its only tab', () => {
+        expect(fs.readdirSync(path.join(root, 'applications'))).toEqual(['Kvell.app-meta.xml']);
+        const app = parse(path.join(root, 'applications/Kvell.app-meta.xml'));
+        expect([text(app, 'label'), text(app, 'navType'), text(app, 'uiType')]).toEqual(['Kvell', 'Standard', 'Lightning']);
+        expect([...app.getElementsByTagName('tabs')].map((t) => t.textContent)).toEqual(['Kvell']);
+        const blue = /--kv-blue:\s*(#[0-9a-f]{6})/i.exec(fs.readFileSync(path.join(root, 'lwc/kvellStyles/kvellStyles.css'), 'utf8'))[1];
+        expect(text(app, 'headerColor').toLowerCase()).toBe(blue.toLowerCase());
+        expect(fs.existsSync(path.join(root, 'tabs/Kvell.tab-meta.xml'))).toBe(true);
+    });
+
+    test('ACCESS-11 only Kvell Admin shows the Kvell app, and it is nobody\'s default app', () => {
+        const visible = [...permissionSet.getElementsByTagName('applicationVisibilities')].map((a) => [text(a, 'application'), text(a, 'visible')]);
+        expect(visible).toEqual([['Kvell', 'true']]);
+        for (const a of permissionSet.getElementsByTagName('applicationVisibilities')) expect(a.getElementsByTagName('default')).toHaveLength(0);
+    });
+
     test('ACCESS-1 one permission set gives every grant, and no profile or other permission set is shipped', () => {
         const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
