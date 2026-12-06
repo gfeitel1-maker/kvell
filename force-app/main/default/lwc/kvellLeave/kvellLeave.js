@@ -72,11 +72,18 @@ function overlaps(a, b) {
     return a.start < b.end && b.start < a.end;
 }
 
-/** A stretch already held covers the whole of the one wanted: a whole day only by a whole day. */
+/**
+ * The stretches already held cover the whole of the one wanted, together if need be (1-3pm and
+ * 3-5pm cover 1-5pm): a whole day only by a whole day.
+ */
 function covers(held, wanted) {
-    if (!held.start && !held.end) return true;
+    if (held.some((h) => !h.start && !h.end)) return true;
     if (!wanted.start && !wanted.end) return false;
-    return held.start <= wanted.start && held.end >= wanted.end;
+    let reached = wanted.start;
+    for (const h of [...held].sort((a, b) => String(a.start).localeCompare(String(b.start)))) {
+        if (h.start <= reached && h.end > reached) reached = h.end;
+    }
+    return reached >= wanted.end;
 }
 
 /**
@@ -123,8 +130,10 @@ export default class KvellLeave extends LightningElement {
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after Remove asks or Keep answers
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
-    pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, done, date }
+    pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
     pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
+    acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the records show them accepted
+    reading = 0; // counts file reads and openings of Add a request, so only the latest read fills the box
     leaveAsked = null; // the request chosen while changes here weren't saved, until it is chosen again
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
@@ -173,6 +182,11 @@ export default class KvellLeave extends LightningElement {
             }
         }
         this.knownIds = requests.map((r) => r.id);
+        // Once the records show a request accepted here as accepted, they speak for it again.
+        const shown = requests.filter((r) => r.status === 'accepted' && this.acceptedHere[r.id]).map((r) => r.id);
+        if (shown.length) this.acceptedHere = Object.fromEntries(Object.entries(this.acceptedHere).filter(([id]) => !shown.includes(id)));
+        // A reason taken out of the center's list (in Setup) can't be saved from Record absence.
+        if (this.form.reason && !this.reasons.includes(this.form.reason)) this.form = { ...this.form, reason: '' };
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
@@ -199,6 +213,8 @@ export default class KvellLeave extends LightningElement {
                 this.say(`Not accepted: ${why('not everything could be saved')}. Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`);
                 return;
             }
+            // Shown as accepted even if the records can't be reloaded, so Accept isn't offered twice.
+            this.acceptedHere = { ...this.acceptedHere, [accept.id]: accept.record };
             this.settle(accept);
             this.say(accept.done, accept.date);
             return;
@@ -287,7 +303,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get sections() {
-        const waiting = (this._data?.requests ?? []).filter(isNew).length;
+        const waiting = this.requests.filter(isNew).length;
         return [
             { key: 'requests', label: 'Requests', count: waiting ? String(waiting) : '', countWords: waiting ? `, ${waiting} new` : '' },
             { key: 'absences', label: `${Word('absence', this.words)} records`, count: '', countWords: '' }
@@ -321,13 +337,18 @@ export default class KvellLeave extends LightningElement {
         this.statusFilter = event.currentTarget.dataset.key;
     }
 
+    /** The requests held, with any accepted here shown as accepted until the records say so. */
+    get requests() {
+        return (this._data?.requests ?? []).map((r) => (this.acceptedHere[r.id] ? { ...r, ...this.acceptedHere[r.id] } : r));
+    }
+
     get chosenRequest() {
-        return (this._data?.requests ?? []).find((r) => r.id === this.chosenId) ?? null;
+        return this.requests.find((r) => r.id === this.chosenId) ?? null;
     }
 
     /** The requests shown: undated first (they need reading), then by first day. */
     get requestRows() {
-        return (this._data?.requests ?? [])
+        return this.requests
             .filter((r) => (this.statusFilter === 'new' ? isNew(r) : r.status === this.statusFilter))
             .filter((r) => this.kindFilter === 'all' || (KINDS.some((k) => k.key === r.kind) ? r.kind : 'other') === this.kindFilter)
             .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
@@ -450,7 +471,7 @@ export default class KvellLeave extends LightningElement {
             fieldsClass: `fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
             ...this.errorView(this.requestErrors, ['teacherId', 'startDate', 'endDate', 'times']),
-            saveDisabled: !this.dirty || Boolean(this.pendingSave),
+            saveDisabled: !this.dirty || Boolean(this.pendingSave) || this.pendingAccept?.id === r.id,
             saving: this.pendingAccept?.id === r.id,
             scattered: guessed && this.listsSeparateDays(r.text)
         };
@@ -542,7 +563,7 @@ export default class KvellLeave extends LightningElement {
 
     /** Save changes: sent with its own token; the changes stay in the form until it is answered yes (see `saved`). */
     saveDraft() {
-        if (this.pendingSave) return;
+        if (this.pendingSave || this.pendingAccept?.id === this.chosenId) return;
         const errors = this.checkDraft({ forAccept: false });
         this.refuse('requestErrors', errors, 'request');
         if (errors.length) return;
@@ -577,7 +598,11 @@ export default class KvellLeave extends LightningElement {
      * marked accepted, all sent as one change so the request is saved only after every absence has.
      */
     accept() {
-        if (this.pendingAccept) return;
+        // Another request's Accept is still saving: one at a time, said in words.
+        if (this.pendingAccept) {
+            this.say('Still saving the last Accept. Press Accept again once it says it is done.');
+            return;
+        }
         const errors = this.checkDraft({ forAccept: true });
         const record = this.draftRecord('accepted');
         const words = this.words;
@@ -597,7 +622,7 @@ export default class KvellLeave extends LightningElement {
                 const clashes = held.filter((a) => a.date === date && overlaps(a, record));
                 if (!this.isOpen(date)) closed++;
                 else if (!this.isHeld(date)) unheld.push(date);
-                else if (clashes.some((a) => covers(a, record))) already++;
+                else if (covers(clashes, record)) already++;
                 else if (clashes.length) partly.push({ date, held: clashes[0] });
                 else days.push(date);
             }
@@ -609,9 +634,8 @@ export default class KvellLeave extends LightningElement {
                     `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${word('absence', words)} records first, or change the times here.`
                 );
             }
-            if (!errors.length && !days.length) {
-                general(already ? `Every open day here is already in the ${word('absence', words)} records.` : 'The center is closed on every one of these days.');
-            }
+            // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
+            if (!errors.length && !days.length && !already) general('The center is closed on every one of these days.');
         }
         this.refuse('requestErrors', errors, 'request');
         if (errors.length) return;
@@ -625,15 +649,17 @@ export default class KvellLeave extends LightningElement {
             already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''
         ].filter(Boolean);
         const token = `accept-${++tokens}`;
+        const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
         // Said once whatever holds the records answers this token (see `saved`); in the preview that is at once.
         this.pendingAccept = {
             id: this.chosenId,
             token,
             draft: this.draft,
-            done: `Accepted. Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
-            date: days[0]
+            record,
+            done: `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
+            date: days[0] ?? null
         };
-        this.say(`Saving ${count} for ${name}…`);
+        this.say(days.length ? `Saving ${count} for ${name}…` : 'Saving…');
         this.send({ type: 'saveRecords', changes, token });
     }
 
@@ -656,10 +682,22 @@ export default class KvellLeave extends LightningElement {
         return [`Kvell is loading the ${absence} records for ${span} to check them against what is already recorded. Press Accept again in a moment.`];
     }
 
+    /**
+     * Set aside (or Move back to new) changes only the status. With changes here not saved it says
+     * so first and stays; pressed again, it goes ahead without them. Not while this request's Accept saves.
+     */
     setAside() {
+        if (this.pendingAccept?.id === this.chosenId) return;
         const status = this.chosenRequest.status === 'setAside' ? 'new' : 'setAside';
+        if (this.dirty && this.leaveAsked !== 'set-aside') {
+            this.leaveAsked = 'set-aside';
+            this.say(`Some changes to this request aren't saved. Save changes first, or press ${status === 'new' ? 'Move back to new' : 'Set aside'} again to go ahead without them.`);
+            return;
+        }
         this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, status } });
         this.dirty = false;
+        this.leaveAsked = null;
+        this.draft = this.draftOf(this.chosenRequest);
         this.requestErrors = [];
         this.say(status === 'new' ? 'Moved back to new.' : 'Set aside. Find it under Set aside.');
     }
@@ -683,12 +721,14 @@ export default class KvellLeave extends LightningElement {
         }
         this.adding = true;
         this.note = null;
+        this.reading++;
         this.add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
     }
 
     /** Cancel or Escape closes Add a request; focus goes back to the button that opened it. */
     cancelAdding() {
         this.adding = false;
+        this.reading++;
         this.focusNext = '[data-action="add"]';
     }
 
@@ -711,6 +751,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     editAddText(event) {
+        this.reading++; // what is typed or pasted wins over a file still being read
         this.add = { ...this.add, text: event.target.value, error: '' };
     }
 
@@ -726,11 +767,15 @@ export default class KvellLeave extends LightningElement {
             this.addError('file', 'That file is larger than 1 MB. Paste the message instead.');
             return;
         }
+        // A read that finishes after Cancel, another file, a new Add a request or typing is ignored.
+        const mine = ++this.reading;
         const reader = new FileReader();
         reader.onload = () => {
+            if (mine !== this.reading) return;
             this.add = { text: readableText(String(reader.result ?? '')), source: 'upload', fileName: file.name, error: '', errorField: 'text' };
         };
         reader.onerror = () => {
+            if (mine !== this.reading) return;
             this.addError('file', "That file couldn't be read. Paste the message instead.");
         };
         reader.readAsText(file);
@@ -875,6 +920,11 @@ export default class KvellLeave extends LightningElement {
         this.say(`${Word('absence', this.words)} removed.`);
     }
 
+    /** The center's absence reasons, as Record absence offers them. */
+    get reasons() {
+        return (this._data?.center?.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim());
+    }
+
     get formTimes() {
         return !this.form.wholeDay;
     }
@@ -887,7 +937,7 @@ export default class KvellLeave extends LightningElement {
         const f = this.form;
         const search = f.search.trim().toLowerCase();
         const words = this.words;
-        const reasons = (this._data?.center?.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim());
+        const reasons = this.reasons;
         return {
             teacherLabel: Word('teacher', words),
             searchLabel: `Search ${word('teachers', words)}`,
