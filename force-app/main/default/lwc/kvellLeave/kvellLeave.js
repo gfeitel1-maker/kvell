@@ -325,7 +325,8 @@ export default class KvellLeave extends LightningElement {
      */
     get requestsTab() {
         const waiting = this.requests.filter(isNew).length;
-        return { ...this.tab('requests'), count: waiting ? String(waiting) : '', countWords: waiting ? `, ${waiting} new` : '' };
+        // Its name says the count in words ("Requests, 3 new"), with no stray space before the comma.
+        return { ...this.tab('requests'), count: waiting ? String(waiting) : '', name: waiting ? `Requests, ${waiting} new` : 'Requests' };
     }
 
     get absencesTab() {

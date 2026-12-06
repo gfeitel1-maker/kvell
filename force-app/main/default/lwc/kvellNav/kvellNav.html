@@ -5,9 +5,8 @@
                 <span key={item.key} class="sep" role="separator"></span>
             </template>
             <template lwc:else>
-                <button key={item.key} class={item.className} aria-current={item.ariaCurrent} data-screen={item.key} onclick={choose}>
-                    <!-- The spoken count sits inside the label, so it is read "Today, 9 to look at" with no gap the flex row would add. -->
-                    <span class="nav-label">{item.label}<span lwc:if={item.badge} class="sr">{item.badgeWords}</span></span>
+                <button key={item.key} class={item.className} aria-current={item.ariaCurrent} aria-label={item.ariaLabel} data-screen={item.key} onclick={choose}>
+                    <span class="nav-label">{item.label}</span>
                     <span lwc:if={item.badge} class="badge" aria-hidden="true">{item.badge}</span>
                     <span lwc:elseif={item.hint} class="kv-label">{item.hint}</span>
                 </button>

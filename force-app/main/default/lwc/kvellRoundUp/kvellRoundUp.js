@@ -238,7 +238,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         .map((g) => {
             // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches.
             const count = g.key === 'coverage' ? `${coverageRooms.size} ${w(coverageRooms.size === 1 ? 'room' : 'rooms')}` : String(g.rows.length);
-            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, countWords: `, ${count} to look at` };
+            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: `${g.title}, ${count} to look at` };
         });
 
     const chosenView = chosenItem && {

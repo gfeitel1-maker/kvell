@@ -39,14 +39,12 @@ describe('home', () => {
         ]);
         expect(rowsOf(el, 'coverage')[0].querySelector('.kv-tag')).toBeNull();
         expect(rowsOf(el, 'coverage')[0].querySelector('.mark').className).toBe('mark kv-mark-under');
-        // The count beside the title, in rooms (D83): "Coverage today · 2 rooms", read as "Coverage today, 2 rooms to look at".
+        // The count beside the title, in rooms (D83): "Coverage today · 2 rooms", read as "Coverage today, 2 rooms to look at"
+        // (the heading's name, so no stray space comes before the comma).
         const title = group(el, 'coverage').querySelector('h2');
-        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['Coverage today· 2 rooms, 2 rooms to look at', '· 2 rooms', ', 2 rooms to look at']);
-        // The spoken count is hidden on screen by the one shared rule, which the home's styles import.
+        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['Coverage today· 2 rooms', '· 2 rooms', 'Coverage today, 2 rooms to look at']);
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
-        expect(css('kvellStyles/kvellStyles.css')).toMatch(/\n\.sr \{[^}]*clip: rect\(0 0 0 0\);/);
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
-        expect(css('kvellHome/kvellHome.css')).not.toMatch(/\.sr\b/);
     });
 
     test('SHOW-17 time-off requests still to process are listed by who, days and kind, never the message; each opens on the Time off screen (D84)', async () => {
@@ -69,7 +67,7 @@ describe('home', () => {
             ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11', 'Other'],
             ['No teacher matched', 'soon', 'Other']
         ]);
-        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('.sr').textContent]).toEqual(['· 5', ', 5 to look at']);
+        expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('h2').getAttribute('aria-label')]).toEqual(['· 5', 'Time off requests, 5 to look at']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');
         rowsOf(el, 'requests')[2].click();
         await flush();
@@ -96,7 +94,7 @@ describe('home', () => {
             ['Toddlers', '1 of 2 (1 under), 3:00 PM to 4:00 PM']
         ]);
         const title = group(el, 'coverage').querySelector('h2');
-        expect([title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['· 1 room', ', 1 room to look at']);
+        expect([title.querySelector('[aria-hidden]').textContent, title.getAttribute('aria-label')]).toEqual(['· 1 room', 'Coverage today, 1 room to look at']);
     });
 
     test('SHOW-17 D83 a room under at one time and with no lead at another shows both, counted as one room', () => {

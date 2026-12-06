@@ -13,7 +13,7 @@
                     </span>
                 </template>
             </header>
-            <p class="kv-status leave-status" role="status">{leaveNote}</p>
+            <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>

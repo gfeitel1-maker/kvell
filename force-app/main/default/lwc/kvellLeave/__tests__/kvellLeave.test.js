@@ -136,7 +136,7 @@ describe('LEAVE-7 the requests list', () => {
             ['rq-1', 'Ana Example', ['Wed, Dec 9, 1:00 PM to 5:00 PM', 'Pasted'], 'Sick'],
             ['rq-2', 'stranger@else.test (no teacher matched)', ['Mon, Dec 21 to Wed, Dec 23', 'From a file'], 'Vacation']
         ]);
-        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
         // "Out until Thursday": a last day with the first not given says so.
         el.data = { ...center(), requests: [{ id: 'rq-u', teacherId: 't-ana', source: 'paste', kind: 'sick', status: 'new', text: 'Out until Thursday', startDate: null, endDate: '2026-12-10' }] };
         return flush().then(() => {
@@ -327,6 +327,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         const sent = saves(el);
         await choose(el, 'rq-1');
         expect([$(el, '[data-action="confirm"]'), el.shadowRoot.textContent.includes('These are right')]).toEqual([null, false]);
+        expect(text($(el, '[data-note="accept-checks"]'))).toBe('Accepting also marks what was read from the message as checked.');
         // Accept saves the check with the request; until its yes, and after a refusal, the mark stays.
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.at(-1)).toMatchObject({ type: 'saveRecord', kind: 'request', record: { id: 'rq-1', status: 'accepted', checked: true } });
@@ -1439,7 +1440,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         await choose(el, 'rq-2');
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no educator matched)');
         expect(text(panel(el, 'request').querySelector('.combo label'))).toBe('Educator it is from (required)');
-        expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-1))).toBe("Accept records the time off for each open day, with the kind as its why (the center's own why when one matches).");
+        expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe("Accept records the time off for each open day, with the kind as its why (the center's own why when one matches).");
         await showAbsences(el);
         expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
         expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why', 'Actions']);
@@ -1800,7 +1801,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
     test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
         const el = render(center({ requests: [{ id: 'b', status: '', text: 'x' }, { id: 'u', status: 'odd', text: 'y' }, { id: 'n', text: 'z' }, { id: 'd', status: 'accepted', text: 'w' }] }));
         expect(rows(el).map((r) => r.dataset.id).sort()).toEqual(['b', 'n', 'u']);
-        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
     });
 
     test('long names and long messages wrap instead of spilling', () => {
@@ -2411,7 +2412,7 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         const data = cancelling({ status: 'accepted' });
         data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, status: 'replaced' } : r));
         const el = render(data);
-        expect(text($(el, '[role="tab"][data-section="requests"]'))).toBe('Requests3, 3 new');
+        expect([text($(el, '[role="tab"][data-section="requests"]')), $(el, '[role="tab"][data-section="requests"]').getAttribute('aria-label')]).toEqual(['Requests3', 'Requests, 3 new']);
         await click(el, '[data-filter="status"][data-key="accepted"]');
         await choose(el, 'rq-c');
         expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: it cancelled the earlier request.');
