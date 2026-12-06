@@ -152,8 +152,12 @@ export default class KvellSalesforceApp extends LightningElement {
             for (const link of add) await createRecord(link);
         } catch (e) {
             // A new special day whose rooms weren't all linked is taken away again (its links go
-            // with it), because a closed day with no rooms reads as the whole center closed.
-            if (kind === 'specialDay' && !values.Id) await deleteRecord(id).catch(() => {});
+            // with it), because a closed day with no rooms reads as the whole center closed. If that
+            // fails too, both are said: the day is still there, half made, for the admin to check.
+            if (kind === 'specialDay' && !values.Id) {
+                const kept = await deleteRecord(id).then(() => false, () => true);
+                if (kept) throw new Error(`${messageOf(e).trim().replace(/[.!]*$/, '.')} The new special day couldn't be removed, so check it in Setup.`, { cause: e });
+            }
             throw e;
         }
         for (const linkId of remove) await deleteRecord(linkId);

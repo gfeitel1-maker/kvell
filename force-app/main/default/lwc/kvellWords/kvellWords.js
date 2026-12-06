@@ -41,13 +41,17 @@ export function Word(key, centerWords) {
     return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
+// Starts said like "you" or "won", which take "a" though spelled with a vowel; any other vowel takes
+// "an" ("an unassigned room", "an under-two room"). A list, not a pattern, so "un-" words read right.
+const A_BEFORE = /^(unani|uni|usu|use|usa|ute|uti|uran|ure|euro|eu|ewe|uk|once|one)/i;
+
 /**
  * The center's word with "a" or "an" before it, so a renamed term still reads ("an area"). A vowel
  * said like "you" or "won" takes "a" ("a usual schedule", "a unit", "a one-room program").
  */
 export function aWord(key, centerWords) {
     const w = word(key, centerWords);
-    const an = /^[aeiou]/i.test(w) && !/^(u[nst][aeiou]|use|uk|eu|ew|one)/i.test(w);
+    const an = /^[aeiou]/i.test(w) && !A_BEFORE.test(w);
     return `${an ? 'an' : 'a'} ${w}`;
 }
 

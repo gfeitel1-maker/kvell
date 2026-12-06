@@ -735,6 +735,23 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect([panel(el, 'add'), Boolean(panel(el, 'request'))]).toEqual([null, true]);
     });
 
+    test('Add a request with changes not saved says so and stays; pressed again, it goes on without them', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await click(el, '[data-action="add"]');
+        expect(text($(el, '.note span'))).toBe("Some changes to this request aren't saved. Save changes first, or choose Add a request again to leave without them.");
+        expect([panel(el, 'add'), $(el, 'input[data-field="end"]').value]).toEqual([null, '16:00']);
+        // Pressed again: Add a request opens, and the corrections are dropped, never saved.
+        await click(el, '[data-action="add"]');
+        expect(Boolean(panel(el, 'add'))).toBe(true);
+        await click(el, '[data-action="cancel"]');
+        expect($(el, 'input[data-field="end"]').value).toBe('17:00');
+        expect($(el, '[data-action="save-changes"]').disabled).toBe(true);
+        expect(sent()).toEqual([]);
+    });
+
     test('a saved change arriving in new data refreshes what the request shows; an unsaved edit is kept', async () => {
         const data = center();
         const el = render(data);

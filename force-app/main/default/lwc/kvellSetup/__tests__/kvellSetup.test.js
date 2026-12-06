@@ -721,11 +721,12 @@ describe('setup', () => {
         expect($(el, 'tr[data-id="s-mid"]')).not.toBeNull();
         expect([special(el, 'date').value, special(el, 'label').value]).toEqual(['2027-01-04', 'Snow']);
         expect(unsaved()).toEqual(['center', 'words', 'reasons', 'special']);
-        // The words are saved now; the rest still are not.
+        // The words are saved now; the rest still are not, and the refused center keeps the status
+        // line from saying "Saved." (SETUP-7: only the latest answer must never decide it).
         const wordsSaved = unchanged();
         wordsSaved.words = { rooms: 'classrooms', room: ' classroom ', teacher: 'teacher' };
         await answer(el, wordsSaved, { which: 1 });
-        expect(status()).toBe('Saved.');
+        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
         expect(unsaved()).toEqual(['center', 'reasons', 'special']);
         expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         // A yes whose records hold no center reads as not saved.
@@ -740,11 +741,12 @@ describe('setup', () => {
         all.center.specialDays.push({ id: 's-unnamed', date: '2027-01-04', closed: true });
         all.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true });
         await answer(el, all, { which: 3 });
-        expect(status()).toBe('Saved.');
+        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
         expect($(el, '.editor')).toBeNull();
         await open(el, 'reasons');
         await click(el, '[data-save="reasons"]');
         await answer(el, all);
+        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
         await open(el, 'center');
         await click(el, '[data-save="center"]');
         await answer(el, all);
@@ -769,7 +771,8 @@ describe('setup', () => {
         const saved = center({ name: 'First' });
         saved.center.specialDays[1] = { ...saved.center.specialDays[1], closeTime: '12:00' };
         await answer(el, saved, { which: 0 });
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        // The special day's save still waits, so not "Saved." yet.
+        expect($(el, '[role="status"]').textContent).toBe('Saving…');
         await answer(el, saved, { which: 1 });
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
         expect(special(el, 'label').value).toBe('Kept open');
@@ -1050,6 +1053,40 @@ describe('setup, saving once and what the rules would refuse', () => {
         await answer(el, part, { ok: false });
         expect($(el, '.editor h3').textContent).toBe('Add a special day');
         expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-7 the status says Saved only when no save waits and no refused one is still open, whichever answer came last', async () => {
+        const el = render();
+        saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'closeTime'), '12:00');
+        await click(el, '[data-save="special"]');
+        await answer(el, center(), { ok: false });
+        expect(status(el)).toBe(NOT_YET);
+        // A words save answered yes while the refused day's editor is still open: still not saved.
+        await open(el, 'words');
+        await type($(el, '[data-key="room"]'), 'classroom');
+        await click(el, '[data-save="words"]');
+        const withWords = center();
+        withWords.words = { room: 'classroom' };
+        await answer(el, withWords);
+        expect(status(el)).toBe(NOT_YET);
+        // The day's editor closed (its change dropped), a center save waiting: a words yes says nothing yet.
+        await open(el, 'special');
+        await click(el, '[data-action="cancel"]');
+        await open(el, 'center');
+        await type(field(el, 'name'), 'Maple Street');
+        await click(el, '[data-save="center"]');
+        await open(el, 'words');
+        await type($(el, '[data-key="room"]'), 'room box');
+        await click(el, '[data-save="words"]');
+        const both = center({ name: 'Maple Street' });
+        both.words = { room: 'room box' };
+        await answer(el, both);
+        expect(status(el)).toBe('Saving…');
+        await answer(el, both, { which: -2 });
+        expect(status(el)).toBe('Saved.');
     });
 
     test('SETUP-7 a reload for an earlier save settles no later one: a new special day waiting its turn stays saving, so it is never sent twice', async () => {

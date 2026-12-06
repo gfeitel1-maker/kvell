@@ -273,15 +273,17 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             expect(app(el).saved).toEqual({ token: 'sd-2', ok: true, error: null });
         });
 
-        test('removing the day refused too: the room refusal is still the one shown', async () => {
+        test('removing the day refused too: both are said, the room refusal and that the new day is still there to check in Setup', async () => {
             const el = render();
             await flush();
             roomRefused(1);
             deleteRecord.mockRejectedValueOnce(new Error('Insufficient access to delete.'));
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: trip } }));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-3' } } }));
             await flush();
             expect(deleteRecord).toHaveBeenCalledWith('sd1');
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
+            const words = "Insufficient access to the room. The new special day couldn't be removed, so check it in Setup.";
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe(words);
+            expect(app(el).saved).toEqual({ token: 'sd-3', ok: false, error: words });
         });
 
         test('an existing special day whose new room is refused is kept as it was, not removed', async () => {

@@ -23,7 +23,9 @@ let tokens = 0; // each save's own token, so only the answer to it settles that 
  * answers that token, however many records arrive meanwhile, so a second press never adds a room
  * twice. A new room or age group stays in its editor until then; once saved, the one that arrived
  * becomes its "Change" editor. A refusal shows Salesforce's words in the status line and keeps
- * everything typed, and Save works again.
+ * everything typed, and Save works again; a new room refused yet found in the records (made, its
+ * age-group links refused) becomes its "Change" editor, so Save never adds it twice. Closing the
+ * editor while a save waits forgets that save and clears its "Saving …" line.
  *
  * "Open its week" with changes not saved says so and stays; pressed again, it leaves without them.
  *
@@ -80,6 +82,15 @@ export default class KvellRooms extends LightningElement {
             const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
             this.status = `${pending.name} wasn't saved: ${why}.`;
             this.baseline = pending.before; // what was sent is not saved after all
+            // A new room can be made and then have its age-group links refused: it is in the
+            // records, so the editor changes it (keeping what was typed) rather than add it twice.
+            const made = !pending.sent.id && this.arrived(pending);
+            if (made) {
+                this.chosen = { kind: pending.kind, id: made.id };
+                this.draft = { ...this.draft, id: made.id };
+                this.baseline = pending.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
+                this.opener = rowOf(this.chosen);
+            }
             return;
         }
         this.status = `Saved ${pending.name}.`;
@@ -412,6 +423,7 @@ export default class KvellRooms extends LightningElement {
         this.baseline = null;
         this.errors = {};
         this.focusNext = this.opener;
+        if (this.pending) this.status = ''; // a save no longer waited for leaves no "Saving …" behind
         this.pending = null;
         this.leaving = false;
     }

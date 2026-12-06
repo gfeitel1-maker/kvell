@@ -47,6 +47,13 @@ function openWeekdaysOf(center) {
     return [...(center?.openWeekdays ?? WEEKDAYS_DEFAULT)].filter((n) => ALL_WEEKDAYS.includes(n));
 }
 
+/** The object without one key. */
+function without(object, key) {
+    const left = { ...object };
+    delete left[key];
+    return left;
+}
+
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (list) => [...list].sort();
 
@@ -113,6 +120,7 @@ export default class KvellSetup extends LightningElement {
     // Saves sent and not yet answered, by section: { token, matches(data), done(data), failed(data) }.
     // A section stays "not saved yet" until its own answer says so, so a refused save loses nothing.
     pending = {};
+    refused = {}; // sections whose last save was refused, by the same keys as `pending`
     source;
     _saved;
 
@@ -160,18 +168,25 @@ export default class KvellSetup extends LightningElement {
         const key = Object.keys(this.pending).find((k) => this.pending[k].token === value?.token);
         if (!key) return;
         const p = this.pending[key];
-        const left = { ...this.pending };
-        delete left[key];
-        this.pending = left;
+        this.pending = without(this.pending, key);
         const records = this.source ?? {};
         if (value.ok && p.matches(records)) {
             p.done(records);
             this.takeRecords(); // a section saved now shows the records as saved
-            this.status = 'Saved.';
+            this.refused = without(this.refused, key);
         } else {
             p.failed?.(records);
-            this.status = NOT_SAVED;
+            this.refused = { ...this.refused, [key]: true };
         }
+        // "Saved." only once nothing is refused and still unsaved, and nothing else is waiting.
+        if (Object.keys(this.refused).some((k) => this.stillRefused(k))) this.status = NOT_SAVED;
+        else this.status = Object.keys(this.pending).length ? 'Saving…' : 'Saved.';
+    }
+
+    /** A refused save still counts until its section is saved or its special day's editor closes. */
+    stillRefused(key) {
+        if (key.startsWith('special:')) return `special:${this.special?.token}` === key;
+        return Boolean(this.dirty[key]); // a refused removal keeps nothing to try again
     }
 
     row(text) {

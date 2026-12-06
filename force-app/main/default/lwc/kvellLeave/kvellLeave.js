@@ -666,7 +666,21 @@ export default class KvellLeave extends LightningElement {
 
     // ---------- adding a request ----------
 
+    /**
+     * With changes to the open request not saved, Add a request says so first and stays, since the
+     * request added would open in their place; pressed again, it goes on without them (LEAVE-12).
+     */
     startAdding() {
+        if (this.dirty && this.leaveAsked !== 'add') {
+            this.leaveAsked = 'add';
+            this.say("Some changes to this request aren't saved. Save changes first, or choose Add a request again to leave without them.");
+            return;
+        }
+        if (this.dirty) {
+            this.dirty = false;
+            this.leaveAsked = null;
+            this.draft = this.draftOf(this.chosenRequest);
+        }
         this.adding = true;
         this.note = null;
         this.add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };

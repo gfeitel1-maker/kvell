@@ -444,6 +444,47 @@ describe('asked for a room or age group', () => {
         expect($(el, 'form')).toBeNull();
     });
 
+    test('ROOMS-3 a new room made but its age-group links refused becomes its Change editor, so Save again never makes a second room', async () => {
+        const el = render();
+        const handler = saved(el);
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Garden');
+        await type(el, 'childCount', '4');
+        await tick($(el, 'fieldset input[data-id="tod"]'), true);
+        await submit(el);
+        await type(el, 'childCount', '5');
+        // The room was made without its link; then the refusal of the link arrives.
+        const before = withExtras();
+        el.data = { ...before, rooms: [...before.rooms, { id: 'r-g', name: 'Garden', displayOrder: 3, active: true, childCount: 4, ageGroupIds: [] }] };
+        await answer(el, handler, 0, false, 'Age group: insufficient access.');
+        expect($(el, '.kv-status').textContent).toBe("Garden wasn't saved: Age group: insufficient access.");
+        expect([$(el, 'form h2').textContent, $(el, '[data-field="childCount"]').value]).toEqual(['Change room: Garden', '5']);
+        expect($(el, 'fieldset input[data-id="tod"]').checked).toBe(true);
+        expect(chosenRows(el, 'rooms').map((r) => r.dataset.id)).toEqual(['r-g']);
+        // Still not saved: Open its week asks first; Save changes the room that was made.
+        $(el, '[data-action="open-week"]').click();
+        await flush();
+        expect($(el, '.kv-status').textContent).toMatch(/^Some changes here aren't saved/);
+        await submit(el);
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ id: 'r-g', name: 'Garden', childCount: 5, ageGroupIds: ['tod'] });
+    });
+
+    test('ROOMS-3 closing the editor while Save waits clears the "Saving" line, and the late answer changes nothing', async () => {
+        const el = render();
+        const handler = saved(el);
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'childCount', '9');
+        await submit(el);
+        expect($(el, '.kv-status').textContent).toMatch(/^Saving /);
+        $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($(el, '.kv-status')?.textContent ?? '').toBe('');
+        await answer(el, handler, 0);
+        expect($(el, '.kv-status')?.textContent ?? '').toBe('');
+        expect($(el, 'form')).toBeNull();
+    });
+
     test('ROOMS-3 changes typed while a new room is saved stay, aimed at the room that arrived', async () => {
         const el = render();
         const handler = saved(el);
