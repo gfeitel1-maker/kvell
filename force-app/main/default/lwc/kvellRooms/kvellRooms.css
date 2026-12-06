@@ -9,9 +9,14 @@
     padding: var(--kv-space-4);
 }
 
+/* Narrow: the editor drops below the lists; opening it moves focus to its heading, bringing it into view. */
 @media (max-width: 1180px) {
     .rooms {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side {
+        position: static;
     }
 }
 

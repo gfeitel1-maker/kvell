@@ -144,6 +144,13 @@ describe('choosing and editing', () => {
         expect($(el, 'button.name[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
         expect($(el, 'form h2').textContent).toBe('Change room: Toddlers');
         expect($(el, 'aside form')).not.toBeNull();
+        // Beside the lists: the screen is two columns, the lists first and the editor second; on a
+        // narrow screen one column, the editor below, and opening it moves focus to its heading.
+        expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'side']);
+        const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
+        expect(layout).toMatch(/\.rooms \{[^}]*grid-template-columns: minmax\(0, 1fr\) 340px;/);
+        expect(layout).toMatch(/@media \(max-width: 1180px\) \{\s*\.rooms \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
         // D73: the chosen row is shaded with a full outline, never an edge bar.
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
         expect(css).not.toMatch(/border-left\s*:|inset\s+\d+px\s+0\s+0/);
@@ -183,8 +190,13 @@ describe('choosing and editing', () => {
             kind: 'room',
             record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, active: true, ageGroupIds: ['inf', 'pre'] }
         });
-        expect($(el, '.status').textContent).toBe("Saving Toddler room. If it can't be saved, the reason shows at the top of the page.");
+        expect($(el, '.status').textContent).toBe('Sent Toddler room to be saved. If Salesforce refuses it, the reason shows at the top of the page.');
         expect($(el, 'form')).not.toBeNull();
+        // The records come back (the save went through): the line has done its job; the editor stays.
+        el.data = withExtras();
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        expect($(el, 'form h2').textContent).toBe('Change room: Toddlers');
     });
 
     test('ROOMS-3 Add a room opens an empty editor next in order; saving creates it and closes the editor', async () => {
@@ -205,7 +217,7 @@ describe('choosing and editing', () => {
             name: 'Garden', displayOrder: 3, childCount: 0, napStart: '12:00', napEnd: '13:30', active: true, ageGroupIds: []
         });
         expect($(el, 'form')).toBeNull();
-        expect($(el, '.status').textContent).toBe("Saving Garden. If it can't be saved, the reason shows at the top of the page.");
+        expect($(el, '.status').textContent).toBe('Sent Garden to be saved. If Salesforce refuses it, the reason shows at the top of the page.');
     });
 
     test('ROOMS-3 with no rooms or no age groups yet, Add a room starts at 1 and points to adding an age group', async () => {
@@ -358,6 +370,29 @@ describe('words and access', () => {
         expect($(el, '.editor-empty')).toBeNull();
     });
 
+    test('ROOMS-12 a word that starts with a vowel reads "an", wherever the screen says "a"', async () => {
+        const el = render(withExtras({ words: { room: 'infant room', ageGroup: 'age band' }, ageGroups: [] }));
+        expect($(el, '[data-action="add-room"]').textContent).toBe('Add an infant room');
+        expect($(el, '.editor-empty').textContent).toBe('Choose an infant room or age band to change it, or add one.');
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        expect($(el, 'form h2').textContent).toBe('Add an infant room');
+        expect($(el, '[data-note="no-age-group"]').textContent).toBe('Add an age band first, below.');
+        const office = render(withExtras({ words: { room: 'office', ageGroup: 'year group' } }));
+        expect([$(office, '[data-action="add-room"]').textContent, $(office, '[data-action="add-age-group"]').textContent]).toEqual(['Add an office', 'Add a year group']);
+    });
+
+    test('ROOMS-12 a center\'s own plural for age groups is used where it is set (an irregular word)', async () => {
+        const el = render(withExtras({ words: { ageGroup: 'child', ageGroups: ' children ' } }));
+        expect($(el, '[data-list="ageGroups"] h2').textContent).toBe('Children');
+        expect(all(el, '[data-list="rooms"] thead th')[1].textContent).toBe('Children and ratios');
+        await chooseRoom(el, 'r-tod');
+        expect($(el, 'fieldset legend').textContent).toBe('Children');
+        await chooseGroup(el, 'tod');
+        expect($(el, 'form').textContent).toContain('Children are never deleted.');
+        expect(el.shadowRoot.textContent).not.toMatch(/childs/i);
+    });
+
     test('ROOMS-12 a word that starts with a consonant reads "Add a", and plurals follow the word', () => {
         const el = render(withExtras({ words: { ageGroup: 'class', room: 'family', rooms: 'families' }, ageGroups: [] }));
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add a class');
@@ -397,5 +432,61 @@ describe('words and access', () => {
         await flush();
         expect($(el, 'form')).toBeNull();
         expect(rows(el, 'rooms').some((r) => r.className)).toBe(false);
+    });
+
+    test('ROOMS-13 with several errors, focus moves to the first in the form\'s order (child count before display order)', async () => {
+        const el = render();
+        await chooseRoom(el, 'r-tod');
+        expect(all(el, 'form [data-field]').map((i) => i.dataset.field).slice(0, 3)).toEqual(['name', 'childCount', 'displayOrder']);
+        await type(el, 'displayOrder', '1.5');
+        await type(el, 'childCount', '-1');
+        await submit(el);
+        expect([errorOf(el, 'childCount')[0], errorOf(el, 'displayOrder')[0]]).toEqual(['true', 'true']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="childCount"]'));
+        await type(el, 'childCount', '8');
+        await type(el, 'napEnd', '');
+        await submit(el);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="displayOrder"]'));
+    });
+
+    test('ROOMS-13 opening the editor moves focus to its heading; closing it returns focus to the button that opened it', async () => {
+        const el = render();
+        await chooseRoom(el, 'r-pre');
+        await flush();
+        const heading = $(el, 'form h2');
+        expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex')]).toEqual([heading, '-1']);
+        $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, 'button.name[data-id="r-pre"]'));
+        await chooseGroup(el, 'tod');
+        $(el, '[data-action="cancel"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="ageGroups"] button.name[data-id="tod"]'));
+        // Add: saving a new one closes the editor and goes back to its Add button.
+        $(el, '[data-action="add-age-group"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
+        await type(el, 'name', 'Fours');
+        await type(el, 'childrenPerTeacher', '12');
+        await submit(el);
+        await flush();
+        expect($(el, 'form')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-age-group"]'));
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        $(el, '[data-action="cancel"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-room"]'));
+    });
+
+    test('ROOMS-13 if the button that opened the editor has gone, closing it moves focus nowhere and nothing breaks', async () => {
+        const el = render();
+        await chooseRoom(el, 'r-mix');
+        el.data = { ...withExtras(), rooms: withExtras().rooms.filter((r) => r.id !== 'r-mix') };
+        await flush();
+        $(el, '[data-action="cancel"]').click();
+        await flush();
+        expect($(el, 'form')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBeNull();
     });
 });

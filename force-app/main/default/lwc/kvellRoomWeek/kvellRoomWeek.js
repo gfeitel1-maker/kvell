@@ -1,11 +1,12 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, addDays, weekdayOf } from 'c/coverageRules';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn } from 'c/kvellGrid';
+import { planDay, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, ageGroupsOf, childText, napText } from 'c/kvellRoomFacts';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
+const WHO_MIN_PX = 40; // a stretch this tall has room for who is in it as small text
 const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
@@ -14,14 +15,17 @@ const utc = (date) => new Date(`${date}T00:00:00Z`);
 /**
  * One room's week (D42), like Shoresh's group view: Monday to Sunday across the top, time down the
  * left (D69) with the grid's hour lines (D56). Each day is the room's coverage column exactly as the
- * day grid draws it (D67, D70), worked out by the rules (planDay); closed days say so. The header
- * gives the room's age groups and ratios, child count and nap window. Choosing an under stretch
- * opens that day with Assign cover; Kvell never suggests who (D23).
+ * day grid draws it (D67, D70), worked out by the rules (planDay); closed days say so. Unlike the
+ * day grid, each stretch also says who is in the room (covers marked) and who from the room is
+ * absent, never why (spec 5.2, D25, D67). The header gives the room's age groups and ratios, child
+ * count and nap window. Choosing an under (or no-lead) stretch opens that day with Assign cover;
+ * Kvell never suggests who (D23): it names only who is in the room or absent from it.
  *
  * Inputs: `data`, `today`, `roomId`.
  * Events: `openday` { date, roomId, start?, end? }; `navigate` { screen: 'rooms' };
- * `needdata` { date } (bubbles out of the frame) when the week shown holds days the records don't
- * cover yet, so whatever holds them can load that week.
+ * `needdata` { date } (bubbles out of the frame) with the first day of the week shown that the
+ * records don't cover yet, so whatever holds them loads from there (it loads only for a date
+ * outside what it holds, so the Monday alone isn't enough when only the week's end is missing).
  */
 export default class KvellRoomWeek extends LightningElement {
     input = { data: undefined, today: undefined, roomId: undefined, weeks: 0 };
@@ -58,10 +62,10 @@ export default class KvellRoomWeek extends LightningElement {
     }
 
     renderedCallback() {
-        const monday = this.view.unloaded ? this.view.monday : null;
-        if (!monday || monday === this.asked) return;
-        this.asked = monday;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: monday }, bubbles: true, composed: true }));
+        const date = this.view.firstUnloaded;
+        if (!date || date === this.asked) return;
+        this.asked = date;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date }, bubbles: true, composed: true }));
     }
 
     get isThisWeek() {
@@ -129,7 +133,7 @@ function layOut({ data, today, roomId, weeks }) {
     const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(7, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + 7 * DAY_PX}px`;
     return {
         ...base,
-        unloaded: plans.some((p) => !p),
+        firstUnloaded: dates.find((date, i) => !plans[i]),
         columns,
         hourLabels: marks.labels,
         hourLines: marks.lines,
@@ -145,7 +149,8 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     const said = longDay.format(utc(date));
     const base = {
         date,
-        name: `${SHORT_DAYS[weekdayOf(date) - 1]} ${Number(date.slice(8))}`,
+        weekday: SHORT_DAYS[weekdayOf(date) - 1],
+        number: String(Number(date.slice(8))),
         isToday,
         current: isToday ? 'date' : null,
         headClass: isToday ? 'day-head day-head_today' : 'day-head',
@@ -164,7 +169,50 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         const segments = column.segments.map((s) => ({ ...s, label: closed, title: `${roomName}: ${closed}.`, ariaLabel: `${roomName}: ${closed}.` }));
         return { ...base, needs: 'Closed', special: label, segments, columnClass: 'column' };
     }
-    return { ...base, needs: column.needs, special: label, segments: column.segments, columnClass: 'column' };
+    const segments = column.segments.map((s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, room.id, s, data))));
+    return { ...base, needs: column.needs, special: label, segments, columnClass: 'column' };
+}
+
+const overlap = (a, from, to) => Math.max(0, Math.min(toMinutes(a.end), to) - Math.max(toMinutes(a.start), from));
+
+/**
+ * Who is in the room during a stretch, by name, with covers marked and any part of the stretch
+ * they miss given as times; and who usually in the room is absent then (never why, D25). Only
+ * these two: Kvell never names anyone as a choice to cover (D23).
+ */
+function whoIn(plan, roomId, seg, data) {
+    const words = data.words;
+    const from = toMinutes(seg.start);
+    const to = toMinutes(seg.end);
+    const names = new Map((data.teachers ?? []).map((t) => [t.id, nameOf(t)]));
+    const byName = (a, b) => a.name.localeCompare(b.name);
+    const present = [];
+    const absent = [];
+    for (const teacher of plan.teachers) {
+        const name = names.get(teacher.teacherId);
+        const here = teacher.segments.filter((s) => s.place === 'room' && s.roomId === roomId && overlap(s, from, to));
+        if (here.length) {
+            const covering = here.some((s) => s.coverId);
+            const whole = here.reduce((sum, s) => sum + overlap(s, from, to), 0) === to - from;
+            const times = whole ? '' : ` ${here.map((s) => spoken(s.start < seg.start ? seg.start : s.start, s.end > seg.end ? seg.end : s.end)).join(' and ')}`;
+            present.push({ name, text: `${name}${covering ? ` (${word('cover', words)})` : ''}${times}` });
+        }
+        if (teacher.homeRoomId === roomId && teacher.segments.some((s) => s.place === 'absent' && overlap(s, from, to))) absent.push({ name, text: name });
+    }
+    const list = (items) => items.sort(byName).map((p) => p.text).join(', ');
+    return {
+        present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
+        absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : '',
+        tall: (to - from) * PX_PER_MINUTE >= WHO_MIN_PX
+    };
+}
+
+/** A stretch with who is in it: in its title and spoken name always, as small text when it fits. */
+function withWho(seg, who) {
+    const said = `${who.present}.${who.absent ? ` ${who.absent}.` : ''}`;
+    const title = `${seg.title} ${said}`;
+    const ariaLabel = seg.actionable ? `${title}${seg.ariaLabel.slice(seg.title.length)}` : title;
+    return { ...seg, title, ariaLabel, whoPresent: who.tall ? who.present : '', whoAbsent: who.tall ? who.absent : '' };
 }
 
 /** "December 7 to 13, 2026"; across months "November 30 to December 6, 2026"; across years both. */

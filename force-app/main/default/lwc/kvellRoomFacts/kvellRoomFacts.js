@@ -24,6 +24,26 @@ export function plural(term) {
     return `${term}s`;
 }
 
+/** A term with "a" or "an" before it: "a room", "an infant room", "an office". */
+export function withArticle(term) {
+    return `${/^[aeiou]/i.test(term) ? 'an' : 'a'} ${term}`;
+}
+
+/**
+ * The center's word for age groups in the plural. A center may set its own (words.ageGroups) for a
+ * word whose plural isn't regular ("child" to "children"); otherwise it is made from the singular.
+ */
+export function ageGroupsWord(words) {
+    const custom = words?.ageGroups;
+    return typeof custom === 'string' && custom.trim() ? custom.trim() : plural(word('ageGroup', words));
+}
+
+/** Same, capitalised, for headings. */
+export function AgeGroupsWord(words) {
+    const w = ageGroupsWord(words);
+    return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
 /** A name as shown: trimmed, or "(no name)", never an id. */
 export function nameOf(record) {
     return (typeof record?.name === 'string' && record.name.trim()) || NO_NAME;

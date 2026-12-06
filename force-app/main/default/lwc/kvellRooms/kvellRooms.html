@@ -80,7 +80,7 @@
         <aside class="side" aria-label="Editor">
             <p class="kv-label status" role="status">{status}</p>
             <form lwc:if={hasEditor} class="kv-card kv-surface editor" novalidate onsubmit={save} onkeydown={handleKey}>
-                <h2 class="kv-title">{editorTitle}</h2>
+                <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
                 <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>

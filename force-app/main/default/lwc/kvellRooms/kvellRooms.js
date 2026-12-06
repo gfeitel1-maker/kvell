@@ -1,10 +1,9 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    plural, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText, checkRoom, checkAgeGroup
+    plural, withArticle, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, ageGroupsOf, childText, napText,
+    checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
-
-const FIELD_ORDER = ['name', 'displayOrder', 'childCount', 'napStart', 'napEnd', 'childrenPerTeacher', 'napChildrenPerTeacher'];
 
 /**
  * Rooms and age groups (D22, D28, D33, D40, D60, D76). On the left, every room (active and
@@ -13,19 +12,42 @@ const FIELD_ORDER = ['name', 'displayOrder', 'childCount', 'napStart', 'napEnd',
  * (D73) and its editor sits on the right, like the home (D72). Rooms and age groups are never
  * deleted: a room is made inactive (ACCESS-3). Everything is checked in words before it is saved.
  *
+ * Focus follows the editor: opening it moves focus to its heading (which also brings it into view
+ * when the editor sits below the lists on a narrow screen); closing it returns focus to the button
+ * that opened it; a failed check moves focus to the first field in error, in the form's order.
+ *
  * Inputs: `data` (the rules input, docs/data.md), `today`.
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record } } (a room's
  * ageGroupIds set its links; no id creates it); `navigate` { screen: 'room', roomId } to open a
  * room's week.
  */
 export default class KvellRooms extends LightningElement {
-    @api data;
     @api today;
 
+    records;
     chosen = null; // { kind: 'room' | 'ageGroup', id } (id null = new)
     draft = null;
     errors = {};
     status = '';
+    opener = null; // the selector of the button that opened the editor
+    focusNext = null; // what to focus once the screen has drawn
+
+    /** New records mean a save went through (or other news): the "Sent" line has done its job. */
+    @api
+    get data() {
+        return this.records;
+    }
+    set data(value) {
+        this.records = value;
+        this.status = '';
+    }
+
+    renderedCallback() {
+        if (!this.focusNext) return;
+        const target = this.template.querySelector(this.focusNext);
+        this.focusNext = null;
+        if (target) target.focus();
+    }
 
     get words() {
         return this.data?.words;
@@ -48,22 +70,22 @@ export default class KvellRooms extends LightningElement {
     }
 
     get ageGroupsTitle() {
-        return plural(Word('ageGroup', this.words));
+        return AgeGroupsWord(this.words);
     }
 
     get addRoomLabel() {
-        return `Add a ${word('room', this.words)}`;
+        return `Add ${withArticle(word('room', this.words))}`;
     }
 
     get addAgeGroupLabel() {
-        return `Add an ${word('ageGroup', this.words)}`.replace(/^Add an ([^aeiou])/i, 'Add a $1');
+        return `Add ${withArticle(word('ageGroup', this.words))}`;
     }
 
     get head() {
         const w = this.words;
         return {
             room: Word('room', w),
-            ageGroups: `${plural(Word('ageGroup', w))} and ${plural(word('ratio', w))}`,
+            ageGroups: `${AgeGroupsWord(w)} and ${plural(word('ratio', w))}`,
             nap: Word('nap', w),
             ageGroup: Word('ageGroup', w),
             perTeacher: `Children per ${word('teacher', w)}`,
@@ -125,7 +147,7 @@ export default class KvellRooms extends LightningElement {
 
     get noAgeGroupsText() {
         const w = this.words;
-        return `No ${plural(word('ageGroup', w))} yet. Add one, then give each ${word('room', w)} its ${plural(word('ageGroup', w))}.`;
+        return `No ${ageGroupsWord(w)} yet. Add one, then give each ${word('room', w)} its ${ageGroupsWord(w)}.`;
     }
 
     isChosen(kind, id) {
@@ -151,7 +173,7 @@ export default class KvellRooms extends LightningElement {
 
     get emptyEditorText() {
         const w = this.words;
-        return `Choose a ${word('room', w)} or ${word('ageGroup', w)} to change it, or add one.`;
+        return `Choose ${withArticle(word('room', w))} or ${word('ageGroup', w)} to change it, or add one.`;
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
@@ -204,12 +226,12 @@ export default class KvellRooms extends LightningElement {
     }
 
     get ageGroupLegend() {
-        return plural(Word('ageGroup', this.words));
+        return AgeGroupsWord(this.words);
     }
 
     get noAgeGroupNote() {
         const w = this.words;
-        if (!this.hasAgeGroups) return `Add an ${word('ageGroup', w)} first, below.`.replace(/^Add an ([^aeiou])/i, 'Add a $1');
+        if (!this.hasAgeGroups) return `Add ${withArticle(word('ageGroup', w))} first, below.`;
         if (this.draft.ageGroupIds.length === 0) return `With no ${word('ageGroup', w)}, Kvell can't work out what this ${word('room', w)} needs.`;
         return '';
     }
@@ -227,7 +249,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get neverDeletedNote() {
-        return `${plural(Word('ageGroup', this.words))} are never deleted.`;
+        return `${AgeGroupsWord(this.words)} are never deleted.`;
     }
 
     get hasErrors() {
@@ -244,29 +266,39 @@ export default class KvellRooms extends LightningElement {
 
     chooseRoom(event) {
         const room = this.findRoom(event.currentTarget.dataset.id);
-        this.open({ kind: 'room', id: room.id }, roomDraft(room));
+        this.open({ kind: 'room', id: room.id }, roomDraft(room), `[data-list="rooms"] button.name[data-id="${room.id}"]`);
     }
 
     chooseAgeGroup(event) {
         const group = this.findAgeGroup(event.currentTarget.dataset.id);
-        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group));
+        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), `[data-list="ageGroups"] button.name[data-id="${group.id}"]`);
     }
 
     addRoom() {
         const orders = this.roomList.map((r) => r.displayOrder).filter(Number.isInteger);
         const next = orders.length ? Math.max(...orders) + 1 : 1;
-        this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }));
+        this.open({ kind: 'room', id: null }, roomDraft({ displayOrder: next, active: true }), '[data-action="add-room"]');
     }
 
     addAgeGroup() {
-        this.open({ kind: 'ageGroup', id: null }, ageGroupDraft({}));
+        this.open({ kind: 'ageGroup', id: null }, ageGroupDraft({}), '[data-action="add-age-group"]');
     }
 
-    open(chosen, draft) {
+    open(chosen, draft, opener) {
         this.chosen = chosen;
         this.draft = draft;
         this.errors = {};
         this.status = '';
+        this.opener = opener;
+        this.focusNext = '[data-editor-title]';
+    }
+
+    /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
+    close() {
+        this.chosen = null;
+        this.draft = null;
+        this.errors = {};
+        this.focusNext = this.opener;
     }
 
     edit(event) {
@@ -282,9 +314,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     cancel() {
-        this.chosen = null;
-        this.draft = null;
-        this.errors = {};
+        this.close();
     }
 
     handleKey(event) {
@@ -298,18 +328,17 @@ export default class KvellRooms extends LightningElement {
         this.errors = errors;
         if (!record) {
             this.status = '';
-            const first = FIELD_ORDER.find((k) => errors[k]);
-            this.template.querySelector(`[data-field="${first}"]`).focus();
+            // The first field in error in the form's own order, so focus never skips one.
+            [...this.template.querySelectorAll('[data-field]')].find((input) => errors[input.dataset.field]).focus();
             return;
         }
+        // A new record has no id until it is saved, so its editor closes (focus back to its Add
+        // button); an existing one stays open.
+        if (!record.id) this.close();
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind, record } } }));
-        // Whatever holds the records saves it; a refusal shows at the top of the page (kvellSalesforceApp).
-        this.status = `Saving ${record.name}. If it can't be saved, the reason shows at the top of the page.`;
-        // A new record has no id until it is saved, so its editor closes; an existing one stays open.
-        if (!record.id) {
-            this.chosen = null;
-            this.draft = null;
-        }
+        // Whatever holds the records saves it and sends them again, which clears this line; a refusal
+        // shows at the top of the page instead (kvellSalesforceApp).
+        this.status = `Sent ${record.name} to be saved. If Salesforce refuses it, the reason shows at the top of the page.`;
     }
 
     openWeek(event) {

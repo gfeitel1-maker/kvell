@@ -97,10 +97,15 @@
     font-size: var(--kv-text-sm);
 }
 
-/* Today: lightly shaded with a full outline (D73), and says "Today" in words. */
-.day-head_today {
-    background-color: var(--kv-blue-tint);
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
+/* Today is named and its number sits in a filled blue circle, as on the calendar, so it never
+   looks like the chosen item (D68, D73). */
+.day-head_today .day-number {
+    min-width: 18px;
+    padding: 0 3px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    text-align: center;
 }
 
 .day-name {
@@ -122,10 +127,12 @@
     text-decoration: underline;
 }
 
-.today {
+.today-tag {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
     font-size: var(--kv-text-xs);
-    font-weight: 600;
-    color: var(--kv-blue);
 }
 
 .day-special {
@@ -197,6 +204,21 @@
     padding: 0 4px;
     border-radius: 3px;
     background: var(--kv-white);
+}
+
+/* Who is in the stretch, small, under its count (spec 5.2); the full list is in its title. */
+.seg-who {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 2px;
+    padding: 0 4px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: var(--kv-white);
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 button.seg {
