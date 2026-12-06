@@ -245,7 +245,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
 
     const chosenView = chosenItem && {
         ...chosenItem,
-        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide` }))
+        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} full-width` }))
     };
 
     // Today's plan: the messages to teachers waiting in To send (R18), the day summary (D43) to copy, and the daily plan to print.

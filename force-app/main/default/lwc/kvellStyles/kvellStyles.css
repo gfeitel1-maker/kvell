@@ -1056,3 +1056,28 @@ input[type='radio'] {
         animation: none;
     }
 }
+
+/*
+ * Phones (below 600px wide, D94, SHOW-71): every control a thumb presses is at least 44px tall
+ * (WCAG 2.5.5), a link included, and the narrow-window drawer (kv-panel) becomes a full-screen
+ * sheet. Text never goes below --kv-text-xs. 599.98px is the phone break, beside 720, 900 and 1179.98.
+ */
+@media (max-width: 599.98px) {
+    .kv-button,
+    .kv-link,
+    .kv-tab,
+    .kv-row,
+    .kv-check,
+    .kv-input,
+    .kv-select {
+        min-height: 44px;
+    }
+    .kv-panel-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+    .kv-panel.kv-panel-open {
+        width: 100%;
+    }
+}

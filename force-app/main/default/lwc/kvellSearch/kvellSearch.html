@@ -1,0 +1,40 @@
+<template>
+    <!-- Search at the top (D94): a combobox with its list of matches under it (SHOW-65, SHOW-66). -->
+    <div class="search">
+        <label class={labelClass} for="search-box">{boxLabel}</label>
+        <input
+            id="search-box"
+            class="kv-input"
+            type="search"
+            role="combobox"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder={placeholder}
+            value={query}
+            title={shortcutTitle}
+            aria-autocomplete="list"
+            aria-expanded={expanded}
+            aria-controls="search-list"
+            aria-activedescendant={activeDescendant}
+            aria-keyshortcuts={keyShortcuts}
+            oninput={type}
+            onfocus={reopen}
+            onclick={reopen}
+            onblur={close}
+            onkeydown={key}
+        />
+        <div class="popup kv-card kv-surface" hidden={popupHidden}>
+            <ul id="search-list" class="list" role="listbox" aria-label={listLabel} hidden={listHidden}>
+                <template for:each={options} for:item="o">
+                    <li key={o.key} id={o.domId} role="option" class={o.className} aria-selected={o.selected} data-kind={o.kind} data-id={o.id} onmousedown={holdFocus} onclick={pick}>
+                        <span class="name">{o.name}</span>
+                        <span class="kind kv-label">{o.kindWord}</span>
+                    </li>
+                </template>
+            </ul>
+            <p lwc:if={moreText} class="more kv-label">{moreText}</p>
+            <p lwc:if={noMatches} class="none kv-label">{noMatchText}</p>
+        </div>
+        <p class="sr" role="status">{statusText}</p>
+    </div>
+</template>

@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
+import { word, Word } from 'c/kvellWords';
 
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
@@ -8,7 +9,11 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
  * today's plan. The chosen item is shaded with a full outline (D73). No time grid here (D71). The
  * round-up itself is worked out in kvellRoundUp.
  *
- * Inputs: `data` (the rules input with its `range`), `today`.
+ * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence (find a
+ * teacher by name), the rooms under today, the messages waiting, the time-off requests, setup needs
+ * and updates, each item with its actions right under it, a thumb's height.
+ *
+ * Inputs: `data` (the rules input with its `range`), `today`, `phone`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a time-off request opens on the
  * Time off screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
@@ -17,6 +22,7 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
 export default class KvellHome extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, chosen: null };
+    @api phone = false;
     copied = '';
     fallback = '';
     printing = false; // the daily plan is drawn, to print once it has rendered
@@ -43,7 +49,49 @@ export default class KvellHome extends LightningElement {
 
     change(changes) {
         this.input = { ...this.input, ...changes };
-        this.view = homeView(roundUp(this.input));
+        this.view = homeView(roundUp(this.input), this.input.data);
+    }
+
+    get words() {
+        return this.input.data?.words;
+    }
+
+    get teachers() {
+        return this.input.data?.teachers ?? [];
+    }
+
+    get absenceTitle() {
+        return `Record ${word('absence', this.words)}`;
+    }
+
+    get absenceHint() {
+        return 'Opens Time off with them chosen, dated today.';
+    }
+
+    /** On a phone each item's actions sit under it, so the chosen item's card is not shown. */
+    get chosenShown() {
+        return Boolean(this.view.chosen) && !this.phone;
+    }
+
+    /** On a phone the messages waiting sit near the top, so Today's plan leaves them out. */
+    get planShown() {
+        return this.phone ? this.view.plan.filter((a) => a.key !== 'email') : this.view.plan;
+    }
+
+    /** A teacher found in Record absence (SHOW-69): Time off's Record absence, with them chosen. */
+    recordAbsence(event) {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', teacherId: event.detail.id } }));
+    }
+
+    /**
+     * Focus on a room's Assign cover (after a phone's Assign cover sheet closes, SHOW-70), or its row;
+     * false when the room is no longer listed (covered now).
+     */
+    @api
+    focusAssign(roomId) {
+        const target = this.template.querySelector(`[data-action="assign"][data-room-id="${roomId}"]`) ?? this.template.querySelector(`.kv-row[data-id="under-${roomId}"]`);
+        target?.focus();
+        return Boolean(target);
     }
 
     get hasData() {
@@ -133,14 +181,50 @@ export default class KvellHome extends LightningElement {
  * another screen or the grid is a link, the main action staying a button (buttons do things, links
  * go places).
  */
-function homeView(view) {
+function homeView(view, data) {
     const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
+    const groups = view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', phoneActions: phoneActions(r, link) })) }));
     return {
         ...view,
-        groups: view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage' })) })),
+        phoneBlocks: phoneBlocks(groups, data),
+        groups,
         chosen: view.chosen && {
             ...view.chosen,
             actions: view.chosen.actions.map((a) => (link(a) ? { ...a, className: 'kv-link kv-link_forward kv-focus' } : a))
         }
     };
 }
+
+/**
+ * A row's actions on a phone (SHOW-69), each named with its item: what is done here (Assign cover) a
+ * full-width outlined button, so a card of several rooms never holds several solid buttons (D45);
+ * anything that goes to another screen (Open in Time off, Open in Coverage) a link.
+ */
+function phoneActions(row, link) {
+    return row.actions.map((a) => ({
+        ...a,
+        className: link(a) || a.screen ? 'kv-link kv-link_forward kv-focus' : 'kv-button kv-button_secondary kv-focus full-width',
+        ariaLabel: `${a.label}, ${row.title}`
+    }));
+}
+
+/**
+ * The phone's order (SHOW-69): today's coverage, then the messages waiting in To send (only while
+ * drafts wait, R18), then time-off requests and setup needs.
+ */
+function phoneBlocks(groups, data) {
+    const drafts = (data?.messages ?? []).filter((m) => m.status === 'draft').length;
+    const w = (k) => word(k, data?.words);
+    const messages = drafts && {
+        key: 'messages',
+        isMessages: true,
+        title: `${Word(drafts === 1 ? 'message' : 'messages', data?.words)} waiting`,
+        count: `· ${drafts}`,
+        name: `${Word(drafts === 1 ? 'message' : 'messages', data?.words)} waiting, ${drafts} to review`,
+        label: `Check ${drafts} ${w(drafts === 1 ? 'message' : 'messages')} in To send`
+    };
+    const coverage = groups.filter((g) => g.key === 'coverage');
+    const rest = groups.filter((g) => g.key !== 'coverage');
+    return [...coverage, messages, ...rest].filter(Boolean);
+}
+

@@ -1,0 +1,222 @@
+import { LightningElement, api } from 'lwc';
+import { Word, word, aWord } from 'c/kvellWords';
+
+const SHOWN = 8; // at most this many of each kind in the list; typing more narrows it
+const byName = new Intl.Collator('en', { numeric: true }).compare;
+
+/** A name as it is matched: no accents, any case, spaces at the ends dropped. */
+export function plain(text) {
+    return String(text ?? '')
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+/**
+ * What a search finds (SHOW-65): active rooms and active teachers whose name holds what was typed
+ * (any part of the name, any case, accents ignored). Rooms come first, then teachers; in each, names
+ * that start with what was typed come first, then the rest, each alphabetically; at most `shown` of
+ * each kind, with how many more there are. Plain JavaScript, so the Windows version can reuse it.
+ */
+export function findByName({ teachers = [], rooms = [], query, kinds = 'both', shown = SHOWN }) {
+    const q = plain(query);
+    if (!q) return { matches: [], more: { rooms: 0, teachers: 0 } };
+    const pick = (list, kind) => {
+        const found = (list ?? [])
+            .filter((x) => x && x.active !== false && typeof x.name === 'string' && x.name.trim() && plain(x.name).includes(q))
+            .map((x) => ({ kind, id: x.id, name: x.name.trim(), starts: plain(x.name).startsWith(q) }))
+            .sort((a, b) => Number(b.starts) - Number(a.starts) || byName(a.name, b.name));
+        return { list: found.slice(0, shown), more: Math.max(0, found.length - shown) };
+    };
+    const r = kinds === 'teachers' ? { list: [], more: 0 } : pick(rooms, 'room');
+    const t = pick(teachers, 'teacher');
+    return { matches: [...r.list, ...t.list], more: { rooms: r.more, teachers: t.more } };
+}
+
+/**
+ * Search at the top (D94, spec 5): a box that finds teachers and rooms by name as the admin types,
+ * in the combobox pattern (SHOW-66): the box is a combobox with a list of matches under it; Down and
+ * Up move through them, Enter chooses, Escape closes the list (and, with the list closed, empties the
+ * box); how many match is said to a screen reader. It never ranks people for cover (D23): it only
+ * finds names.
+ *
+ * Inputs: `teachers`, `rooms` (the rules' records), `words` (the center's words), `kinds` ('both',
+ * or 'teachers' to find teachers only), `label` (the box's name), `labelShown` (show the label above
+ * the box; otherwise it is said to a screen reader only and shown as the box's placeholder),
+ * `shortcut` (the box answers Ctrl/Cmd+K, said to a screen reader).
+ * Event: `choose` { kind: 'teacher' | 'room', id }: the box empties and its list closes.
+ * Method: `focusInput()` puts focus in the box.
+ */
+export default class KvellSearch extends LightningElement {
+    @api teachers = [];
+    @api rooms = [];
+    @api words;
+    @api kinds = 'both';
+    @api label;
+    @api labelShown = false;
+    @api shortcut = false;
+
+    query = '';
+    open = false;
+    active = 0;
+
+    @api
+    focusInput() {
+        this.template.querySelector('input').focus();
+    }
+
+    get found() {
+        return findByName({ teachers: this.teachers, rooms: this.rooms, query: this.query, kinds: this.kinds });
+    }
+
+    get boxLabel() {
+        if (this.label) return this.label;
+        return this.kinds === 'teachers' ? `Find ${aWord('teacher', this.words)}` : `Find ${word('teachers', this.words)} and ${word('rooms', this.words)}`;
+    }
+
+    get labelClass() {
+        return this.labelShown ? 'label' : 'sr';
+    }
+
+    get placeholder() {
+        return this.labelShown ? null : this.boxLabel;
+    }
+
+    get keyShortcuts() {
+        return this.shortcut ? 'Control+K Meta+K' : null;
+    }
+
+    get shortcutTitle() {
+        return this.shortcut ? `${this.boxLabel} (Ctrl+K, or Cmd+K on a Mac)` : null;
+    }
+
+    get options() {
+        const { matches } = this.found;
+        const at = Math.min(this.active, matches.length - 1);
+        return matches.map((m, i) => ({
+            ...m,
+            key: `${m.kind}-${m.id}`,
+            domId: `found-${i}`,
+            kindWord: Word(m.kind, this.words),
+            selected: String(i === at),
+            className: `option${i === at ? ' option_active' : ''}`
+        }));
+    }
+
+    get listOpen() {
+        return this.open && Boolean(plain(this.query));
+    }
+
+    get expanded() {
+        return String(this.listOpen && this.options.length > 0);
+    }
+
+    get listHidden() {
+        return !(this.listOpen && this.options.length > 0);
+    }
+
+    get popupHidden() {
+        return !this.listOpen;
+    }
+
+    get activeDescendant() {
+        if (this.listHidden) return null;
+        return this.options.find((o) => o.selected === 'true').domId;
+    }
+
+    get noMatches() {
+        return this.listOpen && this.options.length === 0;
+    }
+
+    get noMatchText() {
+        const what = this.kinds === 'teachers' ? word('teacher', this.words) : `${word('teacher', this.words)} or ${word('room', this.words)}`;
+        return `No ${what} matches "${this.query.trim()}".`;
+    }
+
+    /** "and 4 more teachers: keep typing", when there are more than the list shows. */
+    get moreText() {
+        if (!this.listOpen) return '';
+        const { rooms, teachers } = this.found.more;
+        const parts = [];
+        if (rooms) parts.push(`${rooms} more ${word(rooms === 1 ? 'room' : 'rooms', this.words)}`);
+        if (teachers) parts.push(`${teachers} more ${word(teachers === 1 ? 'teacher' : 'teachers', this.words)}`);
+        return parts.length ? `And ${parts.join(' and ')}: type more of the name.` : '';
+    }
+
+    /** What a screen reader is told as the list changes: how many match, or that none does. */
+    get statusText() {
+        if (!this.listOpen) return '';
+        if (this.noMatches) return this.noMatchText;
+        const n = this.options.length;
+        return `${n} ${n === 1 ? 'match' : 'matches'}${this.moreText ? `. ${this.moreText}` : ''}`;
+    }
+
+    get listLabel() {
+        return this.boxLabel;
+    }
+
+    type(event) {
+        this.query = event.target.value;
+        this.open = true;
+        this.active = 0;
+    }
+
+    reopen() {
+        this.open = true;
+    }
+
+    close() {
+        this.open = false;
+    }
+
+    /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes, then empties. */
+    key(event) {
+        const n = this.options.length;
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            if (!this.listOpen) {
+                this.open = true;
+                return;
+            }
+            if (!n) return;
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            this.active = (Math.min(this.active, n - 1) + step + n) % n;
+            return;
+        }
+        if (event.key === 'Enter' && this.listOpen && n) {
+            event.preventDefault();
+            this.choose(this.options[Math.min(this.active, n - 1)]);
+            return;
+        }
+        if (event.key === 'Escape') {
+            if (this.listOpen) {
+                event.stopPropagation();
+                this.open = false;
+            } else if (this.query) {
+                event.stopPropagation();
+                this.query = '';
+                event.target.value = '';
+            }
+        }
+    }
+
+    /** A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands. */
+    holdFocus(event) {
+        event.preventDefault();
+    }
+
+    pick(event) {
+        const { kind, id } = event.currentTarget.dataset;
+        this.choose({ kind, id });
+    }
+
+    choose({ kind, id }) {
+        this.query = '';
+        this.open = false;
+        this.active = 0;
+        const input = this.template.querySelector('input');
+        input.value = '';
+        this.dispatchEvent(new CustomEvent('choose', { detail: { kind, id } }));
+    }
+}

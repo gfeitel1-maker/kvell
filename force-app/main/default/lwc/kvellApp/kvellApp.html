@@ -1,10 +1,23 @@
 <template>
     <div class="app">
-        <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
+        <!-- The list of screens: on the left, or on a phone a full-screen menu with the search above it (SHOW-68). -->
+        <div class={sideClass} role={menuRole} aria-modal={menuModal} aria-labelledby={menuLabelledBy} onkeydown={menuKey}>
+            <div lwc:if={menuOpen} class="menu-head">
+                <h2 id="menu-title" class="kv-panel-title kv-focus" data-menu-title tabindex="-1">Menu</h2>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="close-menu" onclick={closeMenu}>Close</button>
+            </div>
+            <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown onchoose={openFound}></c-kvell-search>
+            <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
+        </div>
         <main class="main">
             <header class="toolbar">
+                <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
+                    <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
+                </button>
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
                 <span lwc:if={dateLabel} class="date" aria-live="polite">{dateLabel}</span>
+                <!-- Search at the top, on every screen (D94, SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). -->
+                <c-kvell-search class="search" teachers={teachers} rooms={rooms} words={words} shortcut onchoose={openFound}></c-kvell-search>
                 <!-- Undo, on every screen: this tab's own changes, one at a time (R15). -->
                 <button class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
             </header>
@@ -24,9 +37,14 @@
             </div>
             <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
             <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status">{frameNote}</p>
+            <!-- On a phone, what Today's Assign cover said once its save was answered, with the way to To send (SHOW-70). -->
+            <p class="kv-card kv-surface kv-status leave-status" data-note="cover" role="status">{homeCoverStatus}</p>
+            <div lwc:if={showHomeToSend} class="home-ways">
+                <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+            </div>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isRoundUp} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
+                <c-kvell-home lwc:if={isRoundUp} data={data} today={today} phone={phone} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
                 <c-kvell-first-run lwc:if={isFirstRun} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onfinish={finishFirstRun}></c-kvell-first-run>
                 <div lwc:if={isDay} id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
                     <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
@@ -82,5 +100,20 @@
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
         </main>
+        <!-- On a phone, Today's Assign cover opens as a full-screen sheet: the same Assign cover (SHOW-70). -->
+        <div lwc:if={coverSheet} class="cover-sheet" role="dialog" aria-modal="true" aria-label={sheetLabel}>
+            <c-kvell-cover-panel
+                
+                request={request}
+                options={options}
+                covers={panelCovers}
+                staffing={staffing}
+                rooms={rooms}
+                words={words}
+                onchoose={chooseCover}
+                onremove={removeCover}
+                onclose={closeCover}
+            ></c-kvell-cover-panel>
+        </div>
     </div>
 </template>

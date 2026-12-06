@@ -17,6 +17,8 @@ const VIEWS = [
     { key: 'week', label: 'Week', unit: 'week' },
     { key: 'month', label: 'Month', unit: 'month' }
 ];
+// A phone (D94): below 600px wide the frame becomes a top bar with a menu (SHOW-68).
+const PHONE = '(max-width: 599.98px)';
 
 /**
  * Kvell's screens without any Salesforce code, in one frame (D68): the list of screens on the left
@@ -71,6 +73,10 @@ export default class KvellApp extends LightningElement {
     minute = 0; // the minute now, moved on only while today shows on Coverage, so the now line follows the clock
     focusTab = false; // focus the chosen view's tab once drawn (after the arrow keys move it)
     clockTimer = null;
+    phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
+    menuOpen = false; // the phone's menu sheet is open
+    focusMenu = null; // what takes focus once the menu is drawn: 'title' or 'search'
+    focusMenuButton = false; // focus goes back to Menu once the menu has closed
 
     @api history; // the History screen's entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
@@ -83,13 +89,91 @@ export default class KvellApp extends LightningElement {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
         }, 15000);
-        this.onKey = (event) => this.undoKey(event);
+        this.onKey = (event) => {
+            this.undoKey(event);
+            this.searchKey(event);
+        };
         window.addEventListener('keydown', this.onKey);
+        this.phoneQuery = window.matchMedia?.(PHONE);
+        this.phone = Boolean(this.phoneQuery?.matches);
+        this.onPhone = (event) => {
+            this.phone = event.matches;
+            if (!event.matches) this.menuOpen = false;
+        };
+        this.phoneQuery?.addEventListener?.('change', this.onPhone);
     }
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         window.removeEventListener('keydown', this.onKey);
+        this.phoneQuery?.removeEventListener?.('change', this.onPhone);
+    }
+
+    /**
+     * SHOW-67: Ctrl+K (Cmd+K on a Mac) puts focus in the search at the top from anywhere; on a phone
+     * it opens the menu with focus in its search.
+     */
+    searchKey(event) {
+        if (event.key?.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (this.phone) {
+            this.menuOpen = true;
+            this.focusMenu = 'search';
+            return;
+        }
+        this.template.querySelector('c-kvell-search.search').focusInput();
+    }
+
+    /** The list of screens: the left column, or on a phone the menu sheet while it is open (SHOW-68). */
+    get sideClass() {
+        return `side${this.menuOpen ? ' side_open' : ''}`;
+    }
+
+    get menuRole() {
+        return this.menuOpen ? 'dialog' : null;
+    }
+
+    get menuModal() {
+        return this.menuOpen ? 'true' : null;
+    }
+
+    get menuLabelledBy() {
+        return this.menuOpen ? 'menu-title' : null;
+    }
+
+    get menuExpanded() {
+        return String(this.menuOpen);
+    }
+
+
+    openMenu() {
+        this.menuOpen = true;
+        this.focusMenu = 'title';
+    }
+
+    closeMenu() {
+        this.menuOpen = false;
+        this.focusMenuButton = true;
+    }
+
+    /** Escape closes the menu, focus going back to Menu. */
+    menuKey(event) {
+        if (event.key !== 'Escape' || !this.menuOpen) return;
+        event.stopPropagation();
+        this.closeMenu();
+    }
+
+    /**
+     * A teacher or room chosen in the search (SHOW-65): their week. With changes here not saved it
+     * says so and stays, as choosing a screen does (SHOW-35).
+     */
+    openFound(event) {
+        const { kind, id } = event.detail;
+        this.menuOpen = false;
+        const target = kind === 'room' ? { screen: 'room', roomId: id } : { screen: 'teacher', teacherId: id };
+        const label = kind === 'room' ? this.roomName(id) : this.teacherName(id);
+        if (this.mustStay(`${kind}:${id}`, label)) return;
+        this.show(target);
     }
 
     /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen. */
@@ -168,7 +252,8 @@ export default class KvellApp extends LightningElement {
         const pending = value && this.pendingCovers.get(value.token);
         if (!pending) return;
         this.pendingCovers.delete(value.token);
-        if (this.screen !== 'day' || this.state.view !== 'rooms') return;
+        const here = pending.home ? this.isHome : this.screen === 'day' && this.state.view === 'rooms';
+        if (!here) return;
         const words = this.words;
         const on = pending.date === this.state.date ? '' : ` on ${longDate(pending.date)}`;
         let said;
@@ -191,6 +276,24 @@ export default class KvellApp extends LightningElement {
     /** After a cover saved: the link to To send while a message to its teacher waits there (U12). */
     get showToSend() {
         return Boolean(this.coverStatus && this.coverNext?.message);
+    }
+
+    /** What Today's Assign cover (a phone's sheet) said, on Today (SHOW-70). */
+    get homeCoverStatus() {
+        return this.isHome ? this.coverStatus : '';
+    }
+
+    get showHomeToSend() {
+        return this.isHome && this.showToSend;
+    }
+
+    /** Today's Assign cover on a phone: a full-screen sheet over Today (SHOW-70). */
+    get coverSheet() {
+        return this.isHome && this.hasPanel;
+    }
+
+    get sheetLabel() {
+        return `Assign ${word('cover', this.words)}, ${this.roomName(this.state.request.roomId)}`;
     }
 
     get toSendLabel() {
@@ -546,14 +649,20 @@ export default class KvellApp extends LightningElement {
      */
     chooseScreen(event) {
         const { screen } = event.detail;
-        const editor = EDITORS[this.screen] && this.template.querySelector(EDITORS[this.screen]);
-        if (editor?.hasUnsavedChanges() && this.leavingTo !== screen) {
-            this.leavingTo = screen;
-            const label = this.navItems.find((i) => i.key === screen)?.label ?? screen;
-            this.leaveNote = `Some changes here aren't saved. Save them first, or choose ${label} again to leave without them.`;
-            return;
-        }
+        this.menuOpen = false;
+        if (this.mustStay(screen, this.navItems.find((i) => i.key === screen)?.label ?? screen)) return;
         this.show(event.detail);
+    }
+
+    /** While Setup, Rooms or Teachers has changes not saved, the first choice of `key` says so and stays (SHOW-35). */
+    mustStay(key, label) {
+        const editor = EDITORS[this.screen] && this.template.querySelector(EDITORS[this.screen]);
+        if (!editor?.hasUnsavedChanges() || this.leavingTo === key) return false;
+        // From the phone's menu (now closed), focus goes back to Menu, under the note.
+        this.focusMenuButton = this.phone;
+        this.leavingTo = key;
+        this.leaveNote = `Some changes here aren't saved. Save them first, or choose ${label} again to leave without them.`;
+        return true;
     }
 
     /** A screen asked for by another screen (with the room, teacher or request it is about). */
@@ -599,6 +708,12 @@ export default class KvellApp extends LightningElement {
     /** Open a day on Coverage's Rooms view: the room chosen, and Assign cover if a stretch was chosen. */
     openDay(event) {
         const { date, roomId, start, end } = event.detail;
+        // A phone's Today: Assign cover opens over Today as a sheet, not on the grid (SHOW-70).
+        if (this.phone && this.isHome && start && date === this.state.today) {
+            this.coverStatus = '';
+            this.update({ date, request: { roomId, start, end } });
+            return;
+        }
         this.update({ screen: 'day', view: 'rooms', focusRoom: roomId ?? null });
         this.focusTitle = true;
         this.goTo(date);
@@ -639,11 +754,13 @@ export default class KvellApp extends LightningElement {
         // A center with no rooms or no teachers opens on the first setup instead of an empty day; it
         // stays open (as rooms and teachers arrive) until Open Today is pressed (SETUP-60).
         if (data && data !== before.data && !this.firstRunFinished && (!(data.rooms ?? []).length || !(data.teachers ?? []).length)) this.firstRun = true;
-        const held = data && date && screen === 'day' && dayView && (!data.range || (date >= data.range.from && date <= data.range.to));
+        // The day is planned on Coverage's day views, and on Today while a phone's Assign cover is open (SHOW-70).
+        const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
+        const held = data && date && planned && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
         if (!held) this.dayCovers = [];
-        else if (data !== before.data || date !== before.date || screen !== before.screen) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
+        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
         this.options = [];
         this.panelCovers = [];
         this.staffing = null;
@@ -715,7 +832,7 @@ export default class KvellApp extends LightningElement {
         const cover = this.dayCovers.find((c) => c.id === event.detail.coverId);
         if (!cover) return;
         const token = `cover-${++tokens}`;
-        this.pendingCovers.set(token, { removing: true, teacher: this.teacherName(cover.teacherId), room: this.roomName(cover.roomId), date: cover.date, start: cover.start, end: cover.end });
+        this.pendingCovers.set(token, { removing: true, home: this.isHome, teacher: this.teacherName(cover.teacherId), room: this.roomName(cover.roomId), date: cover.date, start: cover.start, end: cover.end });
         this.coverStatus = '';
         this.returnFocus = { roomId: this.state.request.roomId };
         this.update({ request: null });
@@ -738,6 +855,7 @@ export default class KvellApp extends LightningElement {
         const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
         const token = `cover-${++tokens}`;
         this.pendingCovers.set(token, {
+            home: this.isHome,
             teacher: this.teacherName(cover.teacherId),
             teacherId: cover.teacherId,
             roomId,
@@ -753,6 +871,9 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
+        this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
+        this.template.querySelector('.side').inert = this.coverSheet;
         if (this.focusTab) {
             this.focusTab = false;
             this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
@@ -764,7 +885,23 @@ export default class KvellApp extends LightningElement {
         if (this.returnFocus) {
             const at = this.returnFocus;
             this.returnFocus = null;
-            this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
+            const home = this.template.querySelector('c-kvell-home');
+            if (home) {
+                // Today's sheet closed: back to that room's Assign cover, or the title once the room is covered.
+                if (!home.focusAssign(at.roomId)) this.template.querySelector('.title').focus();
+            } else {
+                this.template.querySelector('c-kvell-daily-view')?.focusStretch(at);
+            }
+        }
+        if (this.focusMenu) {
+            const what = this.focusMenu;
+            this.focusMenu = null;
+            if (what === 'search') this.template.querySelector('[data-search="menu"]').focusInput();
+            else this.template.querySelector('[data-menu-title]').focus();
+        }
+        if (this.focusMenuButton) {
+            this.focusMenuButton = false;
+            this.template.querySelector('.menu-button').focus();
         }
     }
 }
