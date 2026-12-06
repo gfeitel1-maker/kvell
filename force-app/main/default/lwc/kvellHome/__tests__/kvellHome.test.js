@@ -72,7 +72,7 @@ describe('home', () => {
         rowsOf(el, 'requests')[2].click();
         await flush();
         const open = panel(el, 'chosen').querySelector('[data-action="request"]');
-        expect([open.textContent, open.className]).toEqual(['Open in Time off', 'kv-button kv-focus wide']);
+        expect([open.textContent, open.className]).toEqual(['Open in Time off', 'kv-button kv-focus full-width']);
         const went = jest.fn();
         el.addEventListener('navigate', went);
         open.click();
@@ -226,7 +226,7 @@ describe('home', () => {
 
     test('SHOW-25 the chosen item\'s actions stay in sight: a narrower column beside the list, then right under the chosen row', async () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
-        expect(css).toMatch(/@media \(max-width: 1180px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\) 260px;/);
+        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\) 260px;/);
         expect(css).toMatch(/\.inline-actions \{\s*display: none;/);
         expect(css).toMatch(/@media \(max-width: 900px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.inline-actions \{\s*display: grid;[\s\S]*?\[data-panel='chosen'\] \{\s*display: none;/);
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ana', startDate: TUESDAY, kind: 'sick', status: 'new' }] }));
@@ -348,7 +348,7 @@ describe('home', () => {
         }
         expect(print).not.toHaveBeenCalled();
         const app = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellApp', 'kvellApp.css'), 'utf8');
-        expect(app).toMatch(/@media print \{[\s\S]*\.nav,\s*\.toolbar \{\s*display: none;/);
+        expect(app).toMatch(/@media print \{[\s\S]*\.side,\s*\.toolbar \{\s*display: none;/);
     });
 
     test('SHOW-16 a closed day says so; today\'s coverage gives way while requests and setup needs stay; Loading while records load', () => {
@@ -457,7 +457,7 @@ describe('home', () => {
     test('SHOW-17 an action that only goes to another screen or the grid is a link; the main action stays a button (U21)', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
-        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus wide'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
+        expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
         const handler = opened(el);
         panel(el, 'chosen').querySelector('[data-action="grid"]').click();
         expect(handler).toHaveBeenCalledTimes(1);
@@ -470,7 +470,7 @@ describe('home', () => {
     test('SHOW-28 a button that can\'t be used is white with a grey border and muted words, never faded; a date or time field keeps its ring on its picker', () => {
         const el = render(smallCenter(), '2026-12-12');
         const print = panel(el, 'plan').querySelector('[data-action="print"]');
-        expect([print.disabled, print.className]).toEqual([true, 'kv-button kv-button_secondary kv-focus wide']);
+        expect([print.disabled, print.className]).toEqual([true, 'kv-button kv-button_secondary kv-focus full-width']);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         const disabled = shared.match(/\.kv-button\[disabled\],\s*\.kv-button\[aria-disabled='true'\] \{([^}]*)\}/)[1];
         expect([/opacity/.test(disabled), /background: var\(--kv-white\);/.test(disabled), /border-color: var\(--kv-line\);/.test(disabled), /color: var\(--kv-muted\);/.test(disabled)])
@@ -486,4 +486,102 @@ describe('home', () => {
         expect([/background: var\(--kv-white\);/.test(chosen), /box-shadow: var\(--kv-lift-shadow\);/.test(chosen), /--kv-blue/.test(chosen)]).toEqual([true, true, false]);
     });
 
+});
+
+describe('home on a phone', () => {
+    function renderPhone(data, today = MONDAY) {
+        const el = createElement('c-kvell-home', { is: KvellHome });
+        el.phone = true;
+        el.data = data;
+        el.today = today;
+        document.body.appendChild(el);
+        return el;
+    }
+    const blocks = (el) => [...el.shadowRoot.querySelectorAll('.middle > [data-group]')].map((g) => g.dataset.group);
+    const busy = () =>
+        smallCenter({
+            absences: [absent('t-ben', '09:00', '11:00')],
+            requests: [{ id: 'q1', teacherId: 't-dov', status: 'new', kind: 'sick', startDate: TUESDAY, text: 'PRIVATE-MESSAGE' }],
+            messages: [{ id: 'm1', teacherId: 't-ana', date: MONDAY, status: 'draft' }, { id: 'm2', teacherId: 't-cara', date: MONDAY, status: 'draft' }, { id: 'm3', status: 'sent' }]
+        });
+
+    test('SHOW-69 what needs the admin now comes first: Record absence, the rooms under, the messages waiting, then requests, setup and updates', () => {
+        const el = renderPhone(busy());
+        expect(el.shadowRoot.querySelector('.home').className).toBe('home kv-enter');
+        expect(blocks(el)).toEqual(['absence', 'coverage', 'messages', 'requests', 'setup', 'updates']);
+        const messages = group(el, 'messages');
+        expect([messages.querySelector('h2').textContent, messages.querySelector('h2').getAttribute('aria-label'), messages.querySelector('.kv-link').textContent]).toEqual([
+            'Messages waiting· 2', 'Messages waiting, 2 to review', 'Check 2 messages in To send'
+        ]);
+        // The chosen item's card is not shown; today's plan keeps print and copy, the messages being up top.
+        expect([panel(el, 'chosen'), [...panel(el, 'plan').querySelectorAll('[data-action]')].map((b) => b.dataset.action)]).toEqual([null, ['print', 'copy']]);
+        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        messages.querySelector('.kv-link').click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend' });
+        // One message is said as one; with none waiting there is no block.
+        const one = renderPhone({ ...busy(), messages: [{ id: 'm1', status: 'draft' }], words: { message: 'note', messages: 'notes' } });
+        expect([group(one, 'messages').querySelector('h2').textContent, group(one, 'messages').querySelector('.kv-link').textContent]).toEqual(['Note waiting· 1', 'Check 1 note in To send']);
+        expect(blocks(renderPhone(smallCenter()))).toEqual(['absence', 'coverage', 'requests', 'setup']);
+        expect(blocks(renderPhone({ ...smallCenter(), messages: undefined }))).not.toContain('messages');
+    });
+
+    test('SHOW-69 each item shows its actions under it: Assign cover a full-width outlined button, going elsewhere a link, each named with its item', () => {
+        const el = renderPhone(busy());
+        const item = group(el, 'coverage').querySelector('[data-item]');
+        expect([item.dataset.item, item.querySelector('.kv-row').className, item.querySelector('.mark').className]).toEqual(['under-r-tod', 'kv-row kv-row_still', 'mark kv-mark-under']);
+        expect([...item.querySelectorAll('.row-actions button')].map((b) => [b.textContent, b.className, b.getAttribute('aria-label')])).toEqual([
+            ['Assign cover', 'kv-button kv-button_secondary kv-focus full-width', 'Assign cover, Toddlers'],
+            ['Open in Coverage', 'kv-link kv-link_forward kv-focus', 'Open in Coverage, Toddlers']
+        ]);
+        expect(item.querySelector('.row-actions').getAttribute('aria-label')).toBe('Toddlers');
+        const request = group(el, 'requests').querySelector('[data-item]');
+        expect([...request.querySelectorAll('.row-actions button')].map((b) => [b.textContent, b.className])).toEqual([['Open in Time off', 'kv-link kv-link_forward kv-focus']]);
+        // Assign cover asks for the day with that stretch (the frame opens it as a sheet on a phone, SHOW-70).
+        const opened = jest.fn();
+        el.addEventListener('openday', opened);
+        item.querySelector('[data-action="assign"]').click();
+        expect(opened.mock.calls[0][0].detail).toEqual({ date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' });
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        request.querySelector('[data-action="request"]').click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', requestId: 'q1' });
+        // An empty group is one line, as on a wide screen.
+        expect(group(el, 'setup').querySelector('.empty').textContent).toBe('Nothing missing.');
+    });
+
+    test('SHOW-69 Record absence finds a teacher by name and opens Time off\'s Record absence with them chosen', async () => {
+        const el = renderPhone(busy());
+        expect(group(el, 'absence').querySelector('h2').textContent).toBe('Record absence');
+        const search = group(el, 'absence').querySelector('c-kvell-search');
+        expect([search.kinds, search.labelShown, search.teachers.map((t) => t.id)]).toEqual(['teachers', true, ['t-ana', 't-ben', 't-cara', 't-dov']]);
+        expect(group(el, 'absence').querySelector('.kv-label').textContent).toBe('Opens Time off with them chosen, dated today.');
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        search.dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', teacherId: 't-ben' });
+        const renamed = renderPhone({ ...busy(), words: { absence: 'time away' }, teachers: undefined });
+        expect([group(renamed, 'absence').querySelector('h2').textContent, group(renamed, 'absence').querySelector('c-kvell-search').teachers]).toEqual(['Record time away', []]);
+    });
+
+    test('SHOW-70 focus can be put back on a room\'s Assign cover, or its row on a wide screen, and says when the room is gone', async () => {
+        const el = renderPhone(busy());
+        expect(el.focusAssign('r-tod')).toBe(true);
+        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]'));
+        expect(el.focusAssign('r-pre')).toBe(false);
+        // On a wide screen: the chosen room's Assign cover, else the room's row.
+        const wide = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')] }));
+        expect(wide.focusAssign('r-tod')).toBe(true);
+        expect(wide.shadowRoot.activeElement.dataset.action).toBe('assign');
+        expect(wide.focusAssign('r-pre')).toBe(true);
+        expect(wide.shadowRoot.activeElement).toBe(wide.shadowRoot.querySelector('.kv-row[data-id="under-r-pre"]'));
+    });
+
+    test('SHOW-71 the phone layout: one column, the actions a thumb\'s height, the house breakpoints', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
+        expect(css).toMatch(/@media \(max-width: 599\.98px\) \{\s*\.home \{/);
+        expect(css).not.toMatch(/max-width: 1180px/);
+        expect(css).toMatch(/\.full-width \{\s*width: 100%;/);
+    });
 });

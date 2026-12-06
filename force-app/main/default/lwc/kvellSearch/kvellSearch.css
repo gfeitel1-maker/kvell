@@ -1,0 +1,91 @@
+@import 'c/kvellStyles';
+
+/*
+ * Search at the top (D94): the shared input, with its matches in a popover under it on the overlay
+ * plane (a popover, so --kv-shadow-overlay, and a working surface that never lifts). Details open
+ * nowhere: choosing a match goes to that teacher's or room's week (a place, like a link).
+ */
+:host {
+    display: block;
+}
+
+.search {
+    position: relative;
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* A label shown above the box (the home's Record absence), bold like a field's label. */
+.label {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.popup {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    right: 0;
+    z-index: 2;
+    max-height: min(360px, 60vh);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--kv-space-1);
+    box-shadow: var(--kv-shadow-overlay);
+}
+
+.popup[hidden],
+.list[hidden] {
+    display: none;
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* One match: its name, then what it is (Room, Teacher) quieter, the whole line pressable. */
+.option {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.option:hover {
+    background-color: var(--kv-grey);
+}
+
+/* The match the arrow keys are on: the chosen shade with a full outline (D73). */
+.option_active {
+    background-color: var(--kv-blue-tint);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.name {
+    font-weight: 600;
+}
+
+.kind {
+    flex: none;
+}
+
+.more,
+.none {
+    margin: 0;
+    padding: var(--kv-space-2);
+}
+
+/* Phones (D94): each match is a thumb's height. */
+@media (max-width: 599.98px) {
+    .option {
+        align-items: center;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+}

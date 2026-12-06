@@ -828,7 +828,7 @@ describe('Kvell app shell, home', () => {
 
     test('SHOW-25 below 720px the list of screens sits above the screen, which takes the full width', () => {
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
-        expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.nav \{\s*position: static;/);
+        expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.side \{\s*position: static;/);
         expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*display: flex;\s*flex-wrap: wrap;/);
     });
 

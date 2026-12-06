@@ -1,0 +1,270 @@
+import { createElement } from 'lwc';
+import KvellApp from 'c/kvellApp';
+import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+
+// Ben is out 9 to 11, so Toddlers is under then; Cara is free to cover. Invented names only.
+const busy = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });
+
+let phoneQuery;
+/** The window's width as matchMedia reports it: a phone (below 600px) or not, with its change listener. */
+function mockWidth(phone) {
+    phoneQuery = { matches: phone, listeners: [], addEventListener: jest.fn((type, fn) => phoneQuery.listeners.push(fn)), removeEventListener: jest.fn() };
+    window.matchMedia = jest.fn(() => phoneQuery);
+}
+
+function render(data = busy()) {
+    const el = createElement('c-kvell-app', { is: KvellApp });
+    el.data = data;
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    return el;
+}
+
+const q = (el, selector) => el.shadowRoot.querySelector(selector);
+const flush = () => Promise.resolve();
+const go = (el, screen) => q(el, 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
+const key = (k, extra = {}) => {
+    const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra });
+    window.dispatchEvent(event);
+    return event;
+};
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    delete window.matchMedia;
+});
+
+describe('search at the top', () => {
+    test('SHOW-65 every screen has the search in its title row; a teacher found opens their week, a room its week', async () => {
+        const el = render();
+        for (const screen of ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'setup']) {
+            go(el, screen);
+            await flush();
+            const search = q(el, '.toolbar c-kvell-search.search');
+            expect([screen, Boolean(search), search.shortcut, search.rooms.length, search.teachers.length]).toEqual([screen, true, true, 2, 4]);
+        }
+        q(el, 'c-kvell-search.search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-cara' } }));
+        await flush();
+        expect([q(el, '.title').textContent, q(el, 'c-kvell-teacher-week').teacherId, el.shadowRoot.activeElement]).toEqual(['Cara Float', 't-cara', q(el, '.title')]);
+        q(el, 'c-kvell-search.search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-pre' } }));
+        await flush();
+        expect([q(el, '.title').textContent, q(el, 'c-kvell-room-week').roomId]).toEqual(['Pre-K', 'r-pre']);
+    });
+
+    test('SHOW-65 SHOW-35 with changes not saved, a search choice says so and stays; the same choice again goes', async () => {
+        const el = render();
+        go(el, 'setup');
+        await flush();
+        q(el, 'c-kvell-setup').hasUnsavedChanges = () => true;
+        const search = () => q(el, 'c-kvell-search.search');
+        search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-tod' } }));
+        await flush();
+        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Setup', "Some changes here aren't saved. Save them first, or choose Toddlers again to leave without them."]);
+        search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
+        await flush();
+        expect(q(el, '.leave-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Ana Example again to leave without them.");
+        search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
+        await flush();
+        expect(q(el, '.title').textContent).toBe('Ana Example');
+    });
+
+    test('SHOW-67 Ctrl+K or Cmd+K puts focus in the search from anywhere; other keys are left alone', async () => {
+        const el = render();
+        const box = () => q(el, 'c-kvell-search.search').shadowRoot.querySelector('input');
+        const event = key('k', { ctrlKey: true });
+        expect([event.defaultPrevented, q(el, 'c-kvell-search.search').shadowRoot.activeElement]).toEqual([true, box()]);
+        box().blur();
+        key('K', { metaKey: true });
+        expect(q(el, 'c-kvell-search.search').shadowRoot.activeElement).toBe(box());
+        box().blur();
+        expect([key('k').defaultPrevented, key('k', { ctrlKey: true, shiftKey: true }).defaultPrevented, key('k', { metaKey: true, altKey: true }).defaultPrevented]).toEqual([false, false, false]);
+        expect(q(el, 'c-kvell-search.search').shadowRoot.activeElement).toBe(null);
+    });
+});
+
+describe('the frame on a phone', () => {
+    test('SHOW-68 below 600px the list of screens folds into Menu in the top bar; Menu opens a full-screen dialog with the search and the screens', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 599.98px)');
+        const menu = q(el, '.menu-button');
+        expect([menu.textContent.trim(), menu.getAttribute('aria-haspopup'), menu.getAttribute('aria-expanded'), q(el, '.side').getAttribute('role')]).toEqual(['Menu', 'dialog', 'false', null]);
+        expect([q(el, '[data-search="menu"]'), q(el, '.main').inert, q(el, 'c-kvell-home').phone]).toEqual([null, false, true]);
+        menu.click();
+        await flush();
+        const side = q(el, '.side');
+        expect([side.className, side.getAttribute('role'), side.getAttribute('aria-modal'), side.getAttribute('aria-labelledby'), menu.getAttribute('aria-expanded')]).toEqual(['side side_open', 'dialog', 'true', q(el, '[data-menu-title]').id, 'true']);
+        // Focus goes to its title (no keyboard pops up on a phone); what lies behind is out of reach.
+        expect([el.shadowRoot.activeElement, q(el, '.main').inert, q(el, '[data-search="menu"]').labelShown, Boolean(side.querySelector('c-kvell-nav'))]).toEqual([q(el, '[data-menu-title]'), true, true, true]);
+        // A screen chosen closes it and goes there.
+        go(el, 'leave');
+        await flush();
+        expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Time off', q(el, '.title')]);
+    });
+
+    test('SHOW-68 Close or Escape closes the menu with focus back on Menu; a search choice there closes it too; growing past a phone closes it', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        q(el, '.menu-button').click();
+        await flush();
+        q(el, '[data-action="close-menu"]').click();
+        await flush();
+        expect([q(el, '.side').className, el.shadowRoot.activeElement]).toEqual(['side', q(el, '.menu-button')]);
+        q(el, '.menu-button').click();
+        await flush();
+        q(el, '.side').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+        await flush();
+        expect(q(el, '.side').className).toBe('side side_open');
+        q(el, '.side').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([q(el, '.side').className, el.shadowRoot.activeElement]).toEqual(['side', q(el, '.menu-button')]);
+        // Escape with the menu closed does nothing here.
+        q(el, '.side').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        q(el, '.menu-button').click();
+        await flush();
+        q(el, '[data-search="menu"]').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-dov' } }));
+        await flush();
+        expect([q(el, '.side').className, q(el, '.title').textContent]).toEqual(['side', 'Dov Test']);
+        q(el, '.menu-button').click();
+        await flush();
+        phoneQuery.listeners.forEach((fn) => fn({ matches: false }));
+        await flush();
+        expect([q(el, '.side').className, q(el, 'c-kvell-home')]).toEqual(['side', null]);
+        go(el, 'home');
+        await flush();
+        expect(q(el, 'c-kvell-home').phone).toBe(false);
+        phoneQuery.listeners.forEach((fn) => fn({ matches: true }));
+        await flush();
+        expect(q(el, 'c-kvell-home').phone).toBe(true);
+        document.body.removeChild(el);
+        expect(phoneQuery.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+    });
+
+    test('SHOW-67 SHOW-68 on a phone Ctrl/Cmd+K opens the menu with focus in its search; with changes not saved a menu choice stays, focus back on Menu', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        key('k', { metaKey: true });
+        await flush();
+        const search = q(el, '[data-search="menu"]');
+        expect([q(el, '.side').className, search.shadowRoot.activeElement]).toEqual(['side side_open', search.shadowRoot.querySelector('input')]);
+        go(el, 'setup');
+        await flush();
+        q(el, 'c-kvell-setup').hasUnsavedChanges = () => true;
+        q(el, '.menu-button').click();
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        expect([q(el, '.side').className, q(el, '.title').textContent, el.shadowRoot.activeElement]).toEqual(['side', 'Setup', q(el, '.menu-button')]);
+    });
+
+    test('SHOW-71 the frame\'s phone layout: the top bar kept at the top, the menu a full-screen sheet, the search moved into it', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellApp.css'), 'utf8');
+        const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));
+        expect(phone).toMatch(/\.side \{\s*display: none;/);
+        expect(phone).toMatch(/\.side_open \{\s*position: fixed;\s*inset: 0;/);
+        expect(phone).toMatch(/\.toolbar \{\s*position: sticky;\s*top: 0;/);
+        expect(phone).toMatch(/\.toolbar \.search \{\s*display: none;/);
+        expect(phone).toMatch(/\.menu-button \{\s*display: inline-flex;/);
+        expect(css).toMatch(/@media \(min-width: 721px\) and \(max-width: 1179\.98px\)/);
+        const nav = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellNav', 'kvellNav.css'), 'utf8');
+        expect(nav).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*\.nav-item \{\s*min-height: 44px;/);
+        expect(nav).not.toMatch(/\b9px|\b7px|font-weight: 500/);
+        const search = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellSearch', 'kvellSearch.css'), 'utf8');
+        expect(search).toMatch(/@media \(max-width: 599\.98px\) \{[\s\S]*min-height: 44px;/);
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        const block = shared.slice(shared.lastIndexOf('@media (max-width: 599.98px)'));
+        expect(block).toMatch(/\.kv-button,\s*\.kv-link,\s*\.kv-tab,\s*\.kv-row,\s*\.kv-check,\s*\.kv-input,\s*\.kv-select \{\s*min-height: 44px;/);
+        expect(block).toMatch(/\.kv-panel-link \{[^}]*min-height: 44px;/);
+        expect(block).toMatch(/\.kv-panel\.kv-panel-open \{\s*width: 100%;/);
+    });
+});
+
+describe('Today\'s Assign cover on a phone', () => {
+    async function openSheet(el) {
+        q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
+        await flush();
+    }
+
+    test('SHOW-70 Assign cover from Today opens a full-screen sheet over Today with the same Assign cover, everything behind out of reach', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        await openSheet(el);
+        const sheet = q(el, '.cover-sheet');
+        expect([q(el, '.title').textContent, sheet.getAttribute('role'), sheet.getAttribute('aria-modal'), sheet.getAttribute('aria-label')]).toEqual(['Today', 'dialog', 'true', 'Assign cover, Toddlers']);
+        const panel = sheet.querySelector('c-kvell-cover-panel');
+        expect([panel.request, panel.staffing, panel.options.map((o) => o.teacherId)]).toEqual([{ roomId: 'r-tod', start: '09:00', end: '11:00' }, { have: 1, need: 2 }, ['t-ana', 't-ben', 't-cara', 't-dov']]);
+        expect([q(el, '.main').inert, q(el, '.side').inert]).toEqual([true, true]);
+        // Closing it puts focus back on that room's Assign cover.
+        panel.dispatchEvent(new CustomEvent('close'));
+        await flush();
+        const home = q(el, 'c-kvell-home');
+        expect([q(el, '.cover-sheet'), q(el, '.main').inert, home.shadowRoot.activeElement]).toEqual([null, false, home.shadowRoot.querySelector('[data-action="assign"][data-room-id="r-tod"]')]);
+    });
+
+    test('SHOW-70 choosing a teacher saves the cover; Today then says it saved and that a message waits, with the way to To send', async () => {
+        mockWidth(true);
+        const el = render();
+        await flush();
+        const saves = jest.fn();
+        el.addEventListener('save', saves);
+        await openSheet(el);
+        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+        await flush();
+        const { change } = saves.mock.calls[0][0].detail;
+        expect([change.type, change.cover]).toEqual(['addCover', { teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00' }]);
+        expect(q(el, '.cover-sheet')).toBe(null);
+        // The holder saves it and a message to Cara waits; the room is covered, so focus goes to the title.
+        el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
+        el.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect(q(el, '[data-note="cover"]').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is waiting in To send.');
+        q(el, '.home-ways .kv-link').click();
+        await flush();
+        expect([q(el, '.title').textContent, q(el, '[data-note="cover"]').textContent]).toEqual(['To send', '']);
+    });
+
+    test('SHOW-70 a cover that did not save, or one removed in the sheet, is answered on Today too; elsewhere it is not said', async () => {
+        mockWidth(true);
+        const el = render(busy({ covers: [{ id: 'c1', teacherId: 't-dov', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
+        await flush();
+        const saves = jest.fn();
+        el.addEventListener('save', saves);
+        await openSheet(el);
+        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'c1' } }));
+        await flush();
+        const removed = saves.mock.calls[0][0].detail.change;
+        expect([removed.type, removed.id, q(el, '.cover-sheet')]).toEqual(['removeRecord', 'c1', null]);
+        el.saved = { token: removed.token, ok: false, error: 'Salesforce did not answer' };
+        await flush();
+        expect(q(el, '[data-note="cover"]').textContent).toBe("Cover for Dov Test in Toddlers wasn't removed: Salesforce did not answer.");
+        expect(q(el, '.home-ways')).toBe(null);
+        await openSheet(el);
+        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+        await flush();
+        const added = saves.mock.calls[1][0].detail.change;
+        go(el, 'rooms');
+        await flush();
+        el.saved = { token: added.token, ok: true, error: null };
+        await flush();
+        expect(q(el, '[data-note="cover"]').textContent).toBe('');
+    });
+
+    test('SHOW-70 SHOW-17 only on a phone, and only for today: on a wide screen, or for another day, Assign cover opens on Coverage as before', async () => {
+        mockWidth(false);
+        const wide = render();
+        await flush();
+        await openSheet(wide);
+        expect([q(wide, '.cover-sheet'), q(wide, '.title').textContent, q(wide, 'c-kvell-daily-view c-kvell-cover-panel') !== null]).toEqual([null, 'Coverage', true]);
+        document.body.removeChild(wide);
+        mockWidth(true);
+        const phone = render();
+        await flush();
+        q(phone, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
+        await flush();
+        expect([q(phone, '.cover-sheet'), q(phone, '.title').textContent]).toEqual([null, 'Coverage']);
+    });
+});

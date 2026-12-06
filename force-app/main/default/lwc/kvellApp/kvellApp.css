@@ -11,16 +11,33 @@
     color: var(--kv-ink);
 }
 
-.nav {
+.side {
     position: sticky;
     top: var(--kv-space-4);
+}
+
+/* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
+.menu-button {
+    display: none;
+}
+
+.menu-icon {
+    flex: none;
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
 }
 
 .main {
     min-width: 0;
 }
 
+/*
+ * The title row: the screen's title and date, the search at the top (D94) and Undo. It sits over
+ * the screen below it, so the search's list of matches opens over the screen (z 6).
+ */
 .toolbar {
+    position: relative;
+    z-index: 6;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -31,6 +48,18 @@
 .title {
     margin: 0;
     font-size: var(--kv-text-lg);
+    font-weight: 600;
+}
+
+/* The search at the top: a fixed width at the right of the title row, just before Undo. */
+.search {
+    width: 280px;
+    max-width: 100%;
+    margin-left: auto;
+}
+
+.search + .undo {
+    margin-left: 0;
 }
 
 .date {
@@ -125,7 +154,7 @@
 }
 
 /* Below 1180px an editor opens as a drawer over the right side (380px): the note stays clear of it. */
-@media (min-width: 721px) and (max-width: 1179px) {
+@media (min-width: 721px) and (max-width: 1179.98px) {
     .leave-status {
         margin-right: calc(380px + var(--kv-space-4));
     }
@@ -141,8 +170,118 @@
         padding: var(--kv-space-2);
     }
 
-    .nav {
+    .side {
         position: static;
+    }
+}
+
+/* Today's way to To send after a phone's Assign cover saved (SHOW-70), under what it said. */
+.home-ways {
+    padding: var(--kv-space-2) var(--kv-space-4) 0;
+}
+
+/* Today's Assign cover on a phone (SHOW-70): a full-screen sheet on the overlay plane, its own scroll. */
+.cover-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: var(--kv-space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--kv-grey);
+    animation: kv-drawer var(--kv-motion-panel);
+}
+
+/*
+ * A phone (below 600px wide, D94, SHOW-68): the list of screens folds into a top bar with Menu, the
+ * title and Undo, kept at the top while the screen scrolls; the search moves into the menu, a
+ * full-screen sheet with Close at the top right.
+ */
+@media (max-width: 599.98px) {
+    .app {
+        padding: 0 0 var(--kv-space-4);
+        gap: 0;
+    }
+
+    .side {
+        display: none;
+    }
+
+    .side_open {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        align-content: start;
+        gap: var(--kv-space-3);
+        box-sizing: border-box;
+        padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-5);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--kv-grey);
+        animation: kv-drawer var(--kv-motion-panel);
+    }
+
+    .menu-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--kv-space-3);
+    }
+
+    .toolbar {
+        position: sticky;
+        top: 0;
+        align-items: center;
+        gap: var(--kv-space-1) var(--kv-space-3);
+        padding: var(--kv-space-2) var(--kv-space-3);
+        border-bottom: 1px solid var(--kv-line);
+        background: var(--kv-grey);
+    }
+
+    .menu-button {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--kv-space-2);
+    }
+
+    .title {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* The date goes under the title row, on its own line. */
+    .date {
+        order: 5;
+        flex-basis: 100%;
+        font-size: var(--kv-text-sm);
+    }
+
+    .toolbar .search {
+        display: none;
+    }
+
+    .view-bar,
+    .day-status-row,
+    .home-ways {
+        padding-left: var(--kv-space-3);
+        padding-right: var(--kv-space-3);
+    }
+
+    .leave-status {
+        margin-left: var(--kv-space-3);
+        margin-right: var(--kv-space-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .side_open,
+    .cover-sheet {
+        animation: none;
     }
 }
 
@@ -154,7 +293,7 @@
         background: var(--kv-white);
     }
 
-    .nav,
+    .side,
     .toolbar {
         display: none;
     }

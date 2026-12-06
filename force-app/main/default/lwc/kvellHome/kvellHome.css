@@ -13,7 +13,7 @@
  * Narrower, the actions column narrows but stays beside the list, so the chosen item's actions stay
  * in sight; narrower still (below 900px), one column, with those actions right under the chosen row.
  */
-@media (max-width: 1180px) {
+@media (max-width: 1179.98px) {
     .home {
         grid-template-columns: minmax(0, 1fr) 260px;
         gap: var(--kv-space-4);
@@ -108,7 +108,7 @@
     box-sizing: border-box;
     width: 28px;
     height: 28px;
-    border-radius: 7px;
+    border-radius: var(--kv-radius-small);
     border: 1px solid var(--kv-line);
 }
 
@@ -121,7 +121,8 @@
     font-size: var(--kv-text-sm);
 }
 
-.wide {
+/* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */
+.full-width {
     width: 100%;
 }
 
@@ -145,6 +146,48 @@
 
 .plan-action .kv-link::after {
     margin-left: var(--kv-space-1);
+}
+
+/*
+ * A phone (SHOW-69): one column with less padding, the search for Record absence in its card, and
+ * each item's actions right under its line, the main one full width; nothing under 44px to press
+ * (the shared phone rule).
+ */
+@media (max-width: 599.98px) {
+    .home {
+        gap: var(--kv-space-3);
+        padding: var(--kv-space-3);
+    }
+
+    .middle,
+    .right {
+        gap: var(--kv-space-3);
+    }
+}
+
+/* Record absence's card lets the search's list of matches open over what follows, never clipped. */
+.absence {
+    overflow: visible;
+}
+
+.find {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.find .kv-label {
+    margin: 0;
+}
+
+.row-actions {
+    display: grid;
+    gap: var(--kv-space-1);
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.row-actions .kv-link {
+    justify-self: start;
 }
 
 /* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */

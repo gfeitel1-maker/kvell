@@ -1,6 +1,59 @@
 <template>
     <div class="home kv-enter" lwc:if={hasData}>
-        <section class="middle" aria-label="Needs attention">
+        <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
+        <section lwc:if={phone} class="middle" aria-label="Needs attention">
+            <p lwc:if={view.todayNote} class="kv-card kv-surface note" role="status">{view.todayNote}</p>
+            <div class="kv-card kv-surface group absence" data-group="absence">
+                <div class="group-head"><h2 class="kv-title">{absenceTitle}</h2></div>
+                <div class="find">
+                    <c-kvell-search data-search="absence" teachers={teachers} words={words} kinds="teachers" label-shown onchoose={recordAbsence}></c-kvell-search>
+                    <p class="kv-label">{absenceHint}</p>
+                </div>
+            </div>
+            <template for:each={view.phoneBlocks} for:item="block">
+                <div lwc:if={block.isMessages} key={block.key} class="kv-card kv-surface group" data-group="messages">
+                    <div class="group-head group-head_empty">
+                        <h2 class="kv-title" aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
+                    </div>
+                    <div class="row-actions">
+                        <button class="kv-link kv-link_forward kv-focus" data-action="email" onclick={planAction}>{block.label}</button>
+                    </div>
+                </div>
+                <div lwc:else key={block.key} class="kv-card kv-surface group" data-group={block.key}>
+                    <div lwc:if={block.hasRows} class="group-head">
+                        <h2 class="kv-title" aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
+                    </div>
+                    <div lwc:else class="group-head group-head_empty">
+                        <h2 class="kv-title">{block.title}</h2>
+                        <span class="empty kv-label">{block.empty}</span>
+                    </div>
+                    <template for:each={block.rows} for:item="row">
+                        <div key={row.id} data-item={row.id}>
+                            <div class="kv-row kv-row_still">
+                                <span lwc:if={row.hasMark} class={row.markClass} aria-hidden="true"></span>
+                                <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
+                                <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
+                            </div>
+                            <div class="row-actions" role="group" aria-label={row.title}>
+                                <template for:each={row.phoneActions} for:item="action">
+                                    <button key={action.key} class={action.className} aria-label={action.ariaLabel} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
+                                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">
+                <div class="group-head"><h2 class="kv-title">Updates</h2></div>
+                <template for:each={view.updates} for:item="update">
+                    <div key={update.key} class="kv-row kv-row_still">
+                        <span class="kv-row-what"><b>{update.title}</b><span>{update.detail}</span></span>
+                    </div>
+                </template>
+            </div>
+        </section>
+        <section lwc:else class="middle" aria-label="Needs attention">
             <p lwc:if={view.todayNote} class="kv-card kv-surface note" role="status">{view.todayNote}</p>
             <template for:each={view.groups} for:item="group">
                 <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
@@ -40,7 +93,7 @@
         </section>
 
         <aside class="right" aria-label="Actions">
-            <div lwc:if={view.chosen} class="kv-card kv-surface panel" data-panel="chosen">
+            <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="group-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
                 <p class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
@@ -50,11 +103,11 @@
             </div>
             <div class="kv-card kv-surface panel" data-panel="plan">
                 <div class="group-head"><h2 class="kv-title">Today's plan</h2></div>
-                <template for:each={view.plan} for:item="action">
+                <template for:each={planShown} for:item="action">
                     <div key={action.key} class="plan-action">
                         <!-- Going to To send is a link (links go places, U8); the others do something here, so they are buttons. -->
                         <button lwc:if={action.link} class="kv-link kv-link_forward kv-focus" data-action={action.key} onclick={planAction}>{action.label}</button>
-                        <button lwc:elseif={action.label} class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
+                        <button lwc:elseif={action.label} class="kv-button kv-button_secondary kv-focus full-width" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
                         <span lwc:if={action.note} class="kv-label">{action.note}</span>
                     </div>
                 </template>
