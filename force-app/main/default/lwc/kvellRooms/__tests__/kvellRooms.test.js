@@ -36,6 +36,12 @@ const saved = (el) => {
     el.addEventListener('save', handler);
     return handler;
 };
+/** Answer the save the handler saw at `call` (0 = first) as kvellSalesforceApp does, after its reload. */
+const answer = async (el, handler, call, ok = true, error = null) => {
+    el.saved = { token: handler.mock.calls[call][0].detail.change.token, ok, error };
+    await flush();
+    await flush();
+};
 const type = async (el, field, value) => {
     const input = $(el, `[data-field="${field}"]`);
     input.value = value;
@@ -139,11 +145,63 @@ describe('rooms list', () => {
             .toEqual(['BUTTON', 'button', 'r-pre', 'Open its week', 'Open its week: Pre-K']);
         button.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ screen: 'room', roomId: 'r-pre' });
+        expect(handler).toHaveBeenCalledTimes(1);
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect(all(el, '[data-action="open-week"]')).toHaveLength(0);
         await chooseGroup(el, 'tod');
         expect(all(el, '[data-action="open-week"]')).toHaveLength(0);
+    });
+});
+
+describe('leaving with changes not saved', () => {
+    test("ROOMS-7 Open its week with changes not saved says so and stays; pressed again, it leaves without them", async () => {
+        const el = render();
+        const navigate = jest.fn();
+        el.addEventListener('navigate', navigate);
+        const handler = saved(el);
+        await chooseRoom(el, 'r-pre');
+        await type(el, 'childCount', '11');
+        const week = () => $(el, '[data-action="open-week"]');
+        week().click();
+        await flush();
+        expect(navigate).not.toHaveBeenCalled();
+        expect($(el, '.kv-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Open its week again to leave without them.");
+        expect($(el, '[data-field="childCount"]').value).toBe('11');
+        // Anything done meanwhile asks again.
+        await type(el, 'childCount', '12');
+        week().click();
+        await flush();
+        expect(navigate).not.toHaveBeenCalled();
+        week().click();
+        expect(navigate.mock.calls[0][0].detail).toEqual({ screen: 'room', roomId: 'r-pre' });
+        // Ticking an age group is a change too; putting it back is none.
+        await chooseRoom(el, 'r-mix');
+        await tick($(el, 'fieldset input[data-id="tod"]'), false);
+        week().click();
+        expect(navigate).toHaveBeenCalledTimes(1);
+        await tick($(el, 'fieldset input[data-id="tod"]'), true);
+        week().click();
+        expect(navigate).toHaveBeenCalledTimes(2);
+        // Once sent to be saved, the changes count as saved: the week opens at once.
+        await type(el, 'childCount', '7');
+        week().click();
+        expect(navigate).toHaveBeenCalledTimes(2);
+        await submit(el);
+        week().click();
+        expect(navigate).toHaveBeenCalledTimes(3);
+        await answer(el, handler, 0);
+        expect($(el, '.kv-status').textContent).toBe('Saved Mixed.');
+        week().click();
+        expect(navigate).toHaveBeenCalledTimes(4);
+        // A refused save is not saved after all: Open its week asks again.
+        await type(el, 'childCount', '9');
+        await submit(el);
+        await answer(el, handler, 1, false, 'No.');
+        week().click();
+        await flush();
+        expect(navigate).toHaveBeenCalledTimes(4);
+        expect($(el, '.kv-status').textContent).toMatch(/^Some changes here aren't saved/);
     });
 });
 
@@ -272,15 +330,36 @@ describe('asked for a room or age group', () => {
         expect(handler.mock.calls[0][0].detail.change).toEqual({
             type: 'saveRecord',
             kind: 'room',
-            record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, active: true, ageGroupIds: ['inf', 'pre'] }
+            record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, active: true, ageGroupIds: ['inf', 'pre'] },
+            token: expect.stringMatching(/^rooms-\d+$/)
         });
-        expect($(el, '.kv-status').textContent).toBe('Sent Toddler room to be saved. If Salesforce refuses it, the reason shows at the top of the page.');
-        expect($(el, 'form')).not.toBeNull();
-        // The records come back (the save went through): the line has done its job; the editor stays.
+        expect($(el, '.kv-status').textContent).toBe('Saving Toddler room. If Salesforce refuses it, what you typed stays here to correct.');
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
+        // Records arriving don't settle it; only the answer to its token does.
         el.data = withExtras();
         await flush();
-        expect($(el, '.kv-status').textContent).toBe('');
+        expect($(el, '.kv-status').textContent).toBe('Saving Toddler room. If Salesforce refuses it, what you typed stays here to correct.');
+        await submit(el);
+        expect(handler).toHaveBeenCalledTimes(1);
+        // An answer to some other token settles nothing.
+        el.saved = { token: 'other', ok: true };
+        await flush();
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
+        await answer(el, handler, 0);
+        expect($(el, '.kv-status').textContent).toBe('Saved Toddler room.');
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBeNull();
+        expect(el.saved).toEqual({ token: handler.mock.calls[0][0].detail.change.token, ok: true, error: null });
         expect($(el, 'form h2').textContent).toBe('Change room: Toddlers');
+        // A change refused: Salesforce's words in the status line, the form kept, Save works again.
+        await type(el, 'childCount', '10');
+        await submit(el);
+        await answer(el, handler, 1, false, 'Child count is too high!');
+        expect($(el, '.kv-status').textContent).toBe("Toddler room wasn't saved: Child count is too high.");
+        expect($(el, '[data-field="childCount"]').value).toBe('10');
+        await submit(el);
+        expect(handler).toHaveBeenCalledTimes(3);
+        await answer(el, handler, 2, false);
+        expect($(el, '.kv-status').textContent).toBe("Toddler room wasn't saved: it could not be saved.");
     });
 
     test('ROOMS-3 Add room opens an empty editor next in order; saving creates it and, once it arrives, the editor changes it', async () => {
@@ -304,16 +383,22 @@ describe('asked for a room or age group', () => {
         expect($(el, 'form h2').textContent).toBe('Add room');
         expect($(el, '[data-field="name"]').value).toBe('Garden');
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
-        expect($(el, '.kv-status').textContent).toBe(
-            'Sending Garden to be saved. If Salesforce refuses it, the reason shows at the top of the page and what you typed stays here to correct.'
-        );
+        expect($(el, '.kv-status').textContent).toBe('Saving Garden. If Salesforce refuses it, what you typed stays here to correct.');
         await submit(el);
         expect(handler).toHaveBeenCalledTimes(1);
-        // The records come back holding it: the editor is now its Change editor.
+        // Records for another change arrive while the create is still queued: Save keeps waiting,
+        // so a second press never makes a second room.
+        el.data = withExtras();
+        await flush();
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
+        await submit(el);
+        expect(handler).toHaveBeenCalledTimes(1);
+        // The records come back holding it, then the answer: the editor is now its Change editor.
         const before = withExtras();
         el.data = { ...before, rooms: [...before.rooms, { id: 'r-new', name: 'Garden', displayOrder: 3, active: true, childCount: 0, napStart: '12:00', napEnd: '13:30', ageGroupIds: [] }] };
         await flush();
-        await flush();
+        expect($(el, 'form h2').textContent).toBe('Add room');
+        await answer(el, handler, 0);
         expect($(el, 'form h2').textContent).toBe('Change room: Garden');
         expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBeNull();
@@ -333,28 +418,72 @@ describe('asked for a room or age group', () => {
         await type(el, 'childCount', '4');
         await submit(el);
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
-        // The records come back without it (nothing new; a room of the same name already there
-        // doesn't count): the form keeps its values and Save works again.
-        const same = withExtras();
-        el.data = { ...same, rooms: same.rooms.map((r) => (r.id === 'r-old' ? { ...r, name: 'Garden' } : r)) };
-        await flush();
-        expect([$(el, 'form h2').textContent, $(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value]).toEqual(['Add room', 'Garden', '4']);
-        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBeNull();
-        await submit(el);
-        expect(handler).toHaveBeenCalledTimes(2);
-        // A refusal sends nothing back; correcting the form lets Save work again.
+        // Editing while it waits doesn't free Save: the create may still be queued.
         await type(el, 'childCount', '5');
+        expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
+        await submit(el);
+        expect(handler).toHaveBeenCalledTimes(1);
+        // Refused: the records come back without it, then the answer with Salesforce's words; the
+        // form keeps its values (including what was typed meanwhile) and Save works again.
+        el.data = withExtras();
+        await answer(el, handler, 0, false, '  Name: a room called Garden already exists. ');
+        expect($(el, '.kv-status').textContent).toBe("Garden wasn't saved: Name: a room called Garden already exists.");
+        expect([$(el, 'form h2').textContent, $(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value]).toEqual(['Add room', 'Garden', '5']);
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBeNull();
         await tick($(el, 'fieldset input[data-id="tod"]'), true);
         await submit(el);
-        expect(handler).toHaveBeenCalledTimes(3);
-        expect(handler.mock.calls[2][0].detail.change.record).toMatchObject({ name: 'Garden', childCount: 5, ageGroupIds: ['tod'] });
-        // Cancel forgets the wait: records arriving later don't reopen anything.
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ name: 'Garden', childCount: 5, ageGroupIds: ['tod'] });
+        expect(handler.mock.calls[1][0].detail.change.token).not.toBe(handler.mock.calls[0][0].detail.change.token);
+        // Cancel forgets the wait: an answer arriving later doesn't reopen anything.
         $(el, '[data-action="cancel"]').click();
         await flush();
+        const same = withExtras();
         el.data = { ...same, rooms: [...same.rooms, { id: 'r-g', name: 'Garden', active: true, childCount: 5, ageGroupIds: ['tod'] }] };
-        await flush();
+        await answer(el, handler, 1);
         expect($(el, 'form')).toBeNull();
+    });
+
+    test('ROOMS-3 changes typed while a new room is saved stay, aimed at the room that arrived', async () => {
+        const el = render();
+        const handler = saved(el);
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Garden');
+        await type(el, 'childCount', '4');
+        await submit(el);
+        await type(el, 'childCount', '6');
+        const before = withExtras();
+        el.data = { ...before, rooms: [...before.rooms, { id: 'r-g', name: 'Garden', displayOrder: 3, active: true, childCount: 4, ageGroupIds: [] }] };
+        await answer(el, handler, 0);
+        expect([$(el, 'form h2').textContent, $(el, '[data-field="childCount"]').value]).toEqual(['Change room: Garden', '6']);
+        // Still not saved, so Open its week asks first; saving sends it to the room that arrived.
+        $(el, '[data-action="open-week"]').click();
+        await flush();
+        expect($(el, '.kv-status').textContent).toMatch(/^Some changes here aren't saved/);
+        await submit(el);
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ id: 'r-g', childCount: 6 });
+    });
+
+    test('ROOMS-3 a new room saved but not found by its name closes the editor rather than invite a second add', async () => {
+        const el = render();
+        const handler = saved(el);
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Garden');
+        await type(el, 'childCount', '4');
+        await submit(el);
+        await answer(el, handler, 0);
+        expect($(el, 'form')).toBeNull();
+        expect($(el, '.kv-status').textContent).toBe('Saved Garden: choose it from the list.');
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Shed');
+        await type(el, 'childCount', '2');
+        await submit(el);
+        await type(el, 'childCount', '3');
+        await answer(el, handler, 1);
+        expect($(el, '.kv-status').textContent).toBe("Saved Shed: choose it from the list. Changes typed since then weren't saved.");
     });
 
     test('ROOMS-3 with no rooms or no age groups yet, Add a room starts at 1 and points to adding an age group', async () => {
@@ -362,7 +491,9 @@ describe('asked for a room or age group', () => {
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect($(el, '[data-field="displayOrder"]').value).toBe('1');
-        expect($(el, '[data-note="no-age-group"]').textContent).toBe('Add your first age group below, then choose it here.');
+        expect($(el, '[data-note="no-age-group"]').textContent).toBe(
+            'No age groups yet. Save this room first, then add the first age group in the list of age groups and choose it here.'
+        );
         expect(all(el, 'fieldset input')).toHaveLength(0);
         // A room holding nothing but its id opens with every field blank.
         await chooseRoom(el, 'x');
@@ -394,7 +525,7 @@ describe('asked for a room or age group', () => {
         await type(el, 'napChildrenPerTeacher', '');
         await submit(el);
         expect(handler.mock.calls[0][0].detail.change).toEqual({
-            type: 'saveRecord', kind: 'ageGroup', record: { id: 'tod', name: 'Toddlers', childrenPerTeacher: 5, napChildrenPerTeacher: null }
+            type: 'saveRecord', kind: 'ageGroup', record: { id: 'tod', name: 'Toddlers', childrenPerTeacher: 5, napChildrenPerTeacher: null }, token: expect.any(String)
         });
         $(el, '[data-action="add-age-group"]').click();
         await flush();
@@ -518,7 +649,9 @@ describe('words and access', () => {
         $(el, '[data-action="add-room"]').click();
         await flush();
         expect($(el, 'form h2').textContent).toBe('Add unit');
-        expect($(el, '[data-note="no-age-group"]').textContent).toBe('Add your first hour group below, then choose it here.');
+        expect($(el, '[data-note="no-age-group"]').textContent).toBe(
+            'No hour groups yet. Save this unit first, then add the first hour group in the list of hour groups and choose it here.'
+        );
         expect(el.shadowRoot.textContent).not.toMatch(/\b(a|an) (unit|hour)/i);
     });
 
@@ -590,6 +723,7 @@ describe('words and access', () => {
 
     test('ROOMS-13 opening the editor moves focus to its heading; closing it returns focus to the button that opened it', async () => {
         const el = render();
+        const saveHandler = saved(el);
         await chooseRoom(el, 'r-pre');
         await flush();
         const heading = $(el, 'form h2');
@@ -615,7 +749,8 @@ describe('words and access', () => {
         const now = withExtras();
         el.data = { ...now, ageGroups: [...now.ageGroups, { id: 'g4', name: 'Fours', childrenPerTeacher: 12, napChildrenPerTeacher: null }] };
         await flush();
-        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="save"]'));
+        await answer(el, saveHandler, 0);
         expect([$(el, 'form h2').textContent, el.shadowRoot.activeElement]).toEqual(['Change age group: Fours', $(el, 'form h2')]);
         expect([$(el, '[data-field="childrenPerTeacher"]').value, $(el, '[data-field="napChildrenPerTeacher"]').value]).toEqual(['12', '']);
         $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
