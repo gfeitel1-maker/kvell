@@ -744,7 +744,8 @@ export default class KvellApp extends LightningElement {
      * it, and from the list of screens focus moves on into the screen. The home is always about today. Whatever the screen shows must be held: the
      * day chosen for the grid, today's records for the rest (a room's week asks for its own).
      * Today's "Record an absence" sends `recordAbsence`: Time off opens Record absence with focus on
-     * its teacher field instead of the title (SHOW-92).
+     * its teacher field instead of the title (SHOW-92); a teacher's week sends `teacherId`, and focus
+     * goes to the date (LEAVE-23).
      */
     show({ screen, roomId, ageGroupId, teacherId, requestId, recordAbsence }) {
         if (!SCREENS.includes(screen)) return;
@@ -753,7 +754,9 @@ export default class KvellApp extends LightningElement {
         this.frameNote = '';
         this.leavingTo = null;
         this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null, recordAbsence: recordAbsence ?? null });
-        this.focusTitle = !recordAbsence;
+        // Time off puts focus in Record absence itself when it is asked to record one, from Today
+        // (SHOW-92, the teacher field) or from a teacher's week (LEAVE-23, the date); the title mustn't take it back.
+        this.focusTitle = !recordAbsence && !(screen === 'leave' && teacherId);
         if (screen === 'home') this.dayChosen = false;
         this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;

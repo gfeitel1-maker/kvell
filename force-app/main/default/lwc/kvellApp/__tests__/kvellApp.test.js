@@ -727,6 +727,18 @@ describe('Kvell app shell, home', () => {
         expect([rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form')]).toEqual([null, null, null]);
     });
 
+    test('LEAVE-23 from a teacher\'s week, focus lands in Record absence\'s date and the title doesn\'t take it back', async () => {
+        const el = render();
+        go(el, 'teacher', { teacherId: 't-ben' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(el.shadowRoot.activeElement).toBe(leave);
+        expect(leave.shadowRoot.activeElement?.dataset.field).toBe('date');
+    });
+
     test('TEACH-17 TEACH-23 Record an absence on a teacher\'s week opens Leave with that teacher chosen in Record absence', async () => {
         const el = render();
         go(el, 'teacher', { teacherId: 't-ben' });
