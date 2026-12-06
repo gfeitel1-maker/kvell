@@ -6,7 +6,9 @@
 public with sharing class KvellController {
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
-     * records whole, and the dated records (daily counts, absences, covers, special days) in range.
+     * records whole, and the dated records (daily counts, absences, covers) in range. Special days
+     * come from fromDate onward with no last date, so Setup can list, check and change one planned
+     * beyond the dates held (SETUP-13).
      */
     @AuraEnabled(cacheable=false)
     public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
@@ -55,7 +57,7 @@ public with sharing class KvellController {
         ]);
         List<Kvell_Special_Day__c> specialDays = [
             SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c FROM Kvell_Special_Day__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+            WHERE Date__c >= :fromDate WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set

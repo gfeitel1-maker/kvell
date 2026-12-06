@@ -631,8 +631,8 @@ export default class KvellSetup extends LightningElement {
         const d = this.special;
         const errors = {};
         const label = d.label.trim();
-        const closedAlready = isDate(d.date) ? this.alreadyClosed(d) : 'Choose a date.';
-        if (closedAlready) errors.date = closedAlready;
+        const dateProblem = isDate(d.date) ? this.beforeHeld(d.date) ?? this.alreadyClosed(d) : 'Choose a date.';
+        if (dateProblem) errors.date = dateProblem;
         if (!label) errors.label = 'Give it a name, such as Staff training.';
         else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
         if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
@@ -679,6 +679,17 @@ export default class KvellSetup extends LightningElement {
 
     get specialDays() {
         return this.source.center?.specialDays ?? [];
+    }
+
+    /**
+     * SETUP-13: the records hold every special day from the first date held onward, however far
+     * ahead, but none before it. One dated earlier couldn't be checked against the others, nor seen
+     * once saved, so it isn't saved.
+     */
+    beforeHeld(date) {
+        const from = this.source.range?.from;
+        if (!isDate(from) || date >= from) return null;
+        return `Kvell holds special days from ${longDate(from)} on: choose that date or a later one.`;
     }
 
     /**
@@ -742,6 +753,11 @@ export default class KvellSetup extends LightningElement {
     askRemove(event) {
         this.removing = event.currentTarget.dataset.id;
         this.focusAfter = `[data-confirm="${this.removing}"]`;
+    }
+
+    /** Escape on "Remove it?" keeps the special day, as Keep it does. */
+    removeKey(event) {
+        if (event.key === 'Escape' && this.removing === event.currentTarget.dataset.id) this.keepSpecial();
     }
 
     keepSpecial() {

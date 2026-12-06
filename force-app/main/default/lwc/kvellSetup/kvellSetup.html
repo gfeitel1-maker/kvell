@@ -143,12 +143,12 @@
                             </label>
                             <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
                         </div>
-                        <fieldset class="group wide">
+                        <fieldset class="group wide" aria-describedby={described.change}>
                             <legend class="kv-field"><span>What changes</span></legend>
                             <span lwc:if={errors.change} id="special-change-error" class="kv-error">{errors.change}</span>
                             <div class="checks">
-                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={special.closed} onchange={chooseClosed} />{closedLabel}</label>
-                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={specialOpen} aria-invalid={invalid.change} aria-describedby={described.change} onchange={chooseClosed} />Opens late or closes early</label>
+                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={special.closed} aria-invalid={invalid.change} onchange={chooseClosed} />{closedLabel}</label>
+                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={specialOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
                             </div>
                             <div lwc:if={specialOpen} class="times">
                                 <div class="kv-field">
@@ -198,7 +198,7 @@
                                 <td class="name">{d.label}</td>
                                 <td>{d.change}</td>
                                 <td class="name">{d.rooms}</td>
-                                <td class="row-actions">
+                                <td class="row-actions" data-id={d.id} onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
                                         <span class="kv-label">Remove it?</span>
                                         <button class="kv-button kv-focus kv-button_small" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
