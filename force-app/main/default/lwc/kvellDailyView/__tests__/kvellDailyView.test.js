@@ -263,7 +263,7 @@ describe('daily view', () => {
         toggle.click();
         await Promise.resolve();
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(all(el, '.legend li').map((li) => li.dataset.key)).toEqual(['staffing', 'under', 'cover', 'lead', 'double']);
+        expect(all(el, '.legend li').map((li) => li.dataset.key)).toEqual(['staffing', 'under', 'unknown', 'cover', 'lead', 'double']);
         toggle.click();
         await Promise.resolve();
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
@@ -357,7 +357,16 @@ describe('daily view, break round', () => {
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
     });
 
-    test('SHOW-7 a ratio that cannot be worked out is shown as a warning', () => {
+    test('SHOW-7 a bad ratio is named as the cause', () => {
+        const input = data();
+        input.ageGroups = input.ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 }));
+        const el = render(input);
+        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
+        expect(cell.className).toContain('kv-alert');
+        expect(cell.getAttribute('aria-label')).toContain("The ratio can't be worked out.");
+    });
+
+    test('SHOW-7 a missing age group makes the ratio the cause', () => {
         const input = data();
         input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: ['nope'] } : r));
         const el = render(input);

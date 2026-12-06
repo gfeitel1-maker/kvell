@@ -86,6 +86,13 @@ describe('Salesforce files', () => {
         const objectPerms = [...permissionSet.getElementsByTagName('objectPermissions')].map((p) => text(p, 'object'));
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
         expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
+        for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
+            const grants = ['allowRead', 'allowCreate', 'allowEdit'].map((g) => text(p, g));
+            expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
+        }
+        for (const p of permissionSet.getElementsByTagName('fieldPermissions')) {
+            expect([text(p, 'field'), text(p, 'readable'), text(p, 'editable')]).toEqual([text(p, 'field'), 'true', 'true']);
+        }
         for (const o of objects) {
             for (const f of o.fields) {
                 const name = `${o.api}.${text(f.doc, 'fullName')}`;
@@ -118,16 +125,19 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-3 teachers, rooms, age groups and the center are deactivated, never deleted, so history survives', () => {
+    test('ACCESS-3 an admin cannot delete teachers, rooms, age groups or the center; teachers and rooms are made inactive instead', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
         for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
-            expect([api, text(p, 'allowDelete')]).toEqual([api, 'false']);
+            expect([api, text(p, 'allowDelete'), text(p, 'modifyAllRecords')]).toEqual([api, 'false', 'false']);
+        }
+        for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c']) {
+            expect([api, objects.find((o) => o.api === api).fields.some((f) => f.file === 'Active__c.field-meta.xml')]).toEqual([api, true]);
         }
     });
 
-    test('ACCESS-6 no field could hold HR or pay records (D5)', () => {
-        const banned = /salary|wage|pay|hours_worked|ssn|birth|address|emergency/i;
+    test('ACCESS-6 no field for weekly hours, pay or HR records (D5)', () => {
+        const banned = /salary|wage|pay|hours|weekly|ssn|birth|address|emergency|payroll|review/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
     });
     test('ACCESS-5 DATA-5 the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
@@ -146,6 +156,16 @@ describe('Salesforce files', () => {
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         expect(access).toEqual(['KvellController']);
+        const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
+        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true]]);
+        expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
+    });
+
+    test('DATA-5 the loader only reads', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        const loader = apex.slice(apex.indexOf('loadCenter('), apex.indexOf('addCover('));
+        expect(loader.length).toBeGreaterThan(500);
+        expect(loader).not.toMatch(/\b(insert|update|upsert|delete|merge)\b|Database\./i);
     });
 
     test('ACCESS-4 the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
@@ -157,8 +177,10 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-1 one permission set gives every grant, and no profile or other permission set is shipped', () => {
-        const kinds = fs.readdirSync(root).sort();
-        expect(kinds).toEqual(['classes', 'lwc', 'objects', 'permissionsets', 'tabs']);
-        expect(fs.readdirSync(path.join(root, 'permissionsets'))).toEqual(['Kvell_Admin.permissionset-meta.xml']);
+        const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+            e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
+        const grants = everything(path.join(root, '..', '..', '..', 'force-app'))
+            .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
+        expect(grants).toEqual(['Kvell_Admin.permissionset-meta.xml']);
     });
 });

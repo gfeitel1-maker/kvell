@@ -67,6 +67,9 @@ private class KvellControllerTest {
         Assert.areEqual(1, result.get('specialDayRooms').size());
         Assert.isTrue(result.containsKey('covers'));
         Assert.isTrue(result.containsKey('dailyCounts'));
+        System.runAs(admin()) {
+            Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62)), '62 days apart is allowed');
+        }
     }
 
     // ACT-3
@@ -111,7 +114,18 @@ private class KvellControllerTest {
         } catch (AuraHandledException e) {
             Assert.isTrue(e.getMessage().contains('9am'));
         }
-        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c], 'the refused cover is not saved');
+        Kvell_Cover__c whole = [SELECT Teacher__c, Room__c FROM Kvell_Cover__c WHERE Id = :coverId];
+        Assert.areEqual(ana.Id, whole.Teacher__c);
+        Assert.areEqual(room.Id, whole.Room__c);
+        try {
+            System.runAs(kvellAdmin) {
+                KvellController.addCover(ana.Id, room.Id, MONDAY, '10:00', '09:00');
+            }
+            Assert.fail('expected the validation rule to refuse it');
+        } catch (AuraHandledException e) {
+            Assert.areEqual('End Time must be after Start Time.', e.getMessage(), 'the rule\'s own words');
+        }
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
     }
 
     // ACCESS-5
@@ -125,13 +139,13 @@ private class KvellControllerTest {
         System.runAs(outsider) {
             try {
                 KvellController.loadCenter(MONDAY, MONDAY);
-            } catch (Exception e) {
-                loaded = false;
+            } catch (QueryException e) {
+                loaded = false; // user mode: no access to Kvell's objects
             }
             try {
                 KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:00');
-            } catch (Exception e) {
-                saved = false;
+            } catch (SecurityException e) {
+                saved = false; // user mode: no access to create covers
             }
         }
         Assert.isFalse(loaded, 'a user without Kvell Admin must not load Kvell records');

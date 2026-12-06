@@ -75,7 +75,11 @@ public with sharing class KvellController {
             Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate,
             Start_Time__c = wallClock(startTime), End_Time__c = wallClock(endTime)
         );
-        insert as user cover;
+        try {
+            insert as user cover;
+        } catch (DmlException e) {
+            throw refusal(e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
+        }
         return cover.Id;
     }
 

@@ -12,18 +12,29 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md'];
 const ID = /\b(?:ACCESS|ACT|SHOW|DATA)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
 
-/** Every statement: { id, text, status, doc }. COVER's are the rules page's R rows (built = in force). */
+/**
+ * Every statement: { id, text, status, doc }. COVER's are the rules page's R rows (built = in force).
+ * A row that starts like a statement but doesn't parse is returned as { id, broken: true }, so it
+ * can't drop out of the check unseen.
+ */
 function statements() {
     const out = [];
-    for (const doc of PROTOCOL_DOCS) {
-        for (const m of read(doc).matchAll(/^\| ([A-Z]+-\d+) \| (.+) \| ([a-z ]+) \|$/gm)) {
-            out.push({ id: m[1], text: m[2], status: m[3], doc });
+    const rows = (doc, idPattern, rowPattern, status) => {
+        for (const line of read(doc).split('\n')) {
+            const start = new RegExp(`^\\| (${idPattern}) \\|`).exec(line);
+            if (!start) continue;
+            const m = rowPattern.exec(line);
+            out.push(m ? { id: m[1], text: m[2], status: status(m[3]), doc } : { id: start[1], broken: true, doc });
         }
-    }
-    for (const m of read('docs/rules.md').matchAll(/^\| (R\d+a?) \| (.+) \| (built|later[^|]*) \|$/gm)) {
-        out.push({ id: m[1], text: m[2], status: m[3] === 'built' ? 'in force' : 'planned', doc: 'docs/rules.md' });
-    }
+    };
+    for (const doc of PROTOCOL_DOCS) rows(doc, '[A-Z]+-\\d+', /^\| ([A-Z]+-\d+) \| (.+) \| (in force|planned|retired) \|$/, (s) => s);
+    rows('docs/rules.md', 'R\\d+a?', /^\| (R\d+a?) \| (.+) \| (built|later \([a-z]+\)) \|$/, (s) => (s === 'built' ? 'in force' : 'planned'));
     return out;
+}
+
+/** Comments removed, so a commented-out test or citation never counts. */
+function withoutComments(source) {
+    return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
 function filesUnder(dir, keep) {
@@ -36,17 +47,29 @@ function filesUnder(dir, keep) {
     return found;
 }
 
-/** The titles of every Jest test and describe: a quoted string straight after test(, it(, describe( or test.each(...)(. */
-function jestTitles(source) {
+const QUOTED = /^\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/;
+
+/** The titles of every Jest test and describe: the quoted string first in test(, it(, describe( or test.each(...)(. */
+function jestTitles(raw) {
+    const source = withoutComments(raw);
     const titles = [];
-    const pattern = /(?:\b(?:test|it|describe)|\))\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
-    for (const m of source.matchAll(pattern)) titles.push(m[2]);
+    for (const m of source.matchAll(/\b(?:test|it|describe)(\.each)?\(/g)) {
+        let at = m.index + m[0].length;
+        if (m[1]) {
+            // skip the .each table to its closing bracket, then expect the title's own (
+            for (let depth = 1; depth > 0 && at < source.length; at++) depth += { '(': 1, ')': -1 }[source[at]] ?? 0;
+            if (source[at] !== '(') continue;
+            at++;
+        }
+        const title = QUOTED.exec(source.slice(at));
+        if (title) titles.push(title[2]);
+    }
     return titles;
 }
 
 /** The IDs in the comment lines directly above each @IsTest method in an Apex test class. */
 function apexCitations(source) {
-    const lines = source.split('\n');
+    const lines = source.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, '')).split('\n');
     const cited = [];
     lines.forEach((line, i) => {
         if (!/^\s*@IsTest\s*$/i.test(line) || /\bclass\b/.test(lines[i + 1] ?? '')) return;
@@ -56,11 +79,12 @@ function apexCitations(source) {
 }
 
 /** id -> the tests that name it, as "file: title". */
+const JEST_FILES = filesUnder('force-app', (f) => /__tests__\/.*\.test\.js$/.test(f)).concat(filesUnder('scripts', (f) => f.endsWith('.test.js')));
+
 function citations() {
     const byId = new Map();
     const add = (id, where) => byId.set(id, [...(byId.get(id) ?? []), where]);
-    const jestFiles = filesUnder('force-app', (f) => /__tests__\/.*\.test\.js$/.test(f)).concat(filesUnder('scripts', (f) => f.endsWith('.test.js')));
-    for (const file of jestFiles) {
+    for (const file of JEST_FILES) {
         if (file === 'scripts/protocol.test.js') continue;
         for (const title of jestTitles(read(file))) for (const id of title.match(ID) ?? []) add(id, `${file}: ${title}`);
     }
@@ -76,6 +100,7 @@ const cited = citations();
 describe('the protocol', () => {
     test('every statement has an ID, a MUST, MUST NOT or MAY, and a status', () => {
         expect(all.length).toBeGreaterThan(50);
+        expect(all.filter((s) => s.broken).map((s) => `${s.doc}: ${s.id}`)).toEqual([]);
         for (const s of all.filter((x) => x.doc !== 'docs/rules.md')) {
             expect([s.id, /\b(MUST|MAY)\b/.test(s.text), ['in force', 'planned', 'retired'].includes(s.status)]).toEqual([s.id, true, true]);
         }
@@ -92,7 +117,15 @@ describe('the protocol', () => {
         expect([...cited.keys()].filter((id) => !inForce.has(id))).toEqual([]);
     });
 
+    test('no test is skipped, focused or left to do, so every citation is a test that runs', () => {
+        const held = /\b(?:test|it|describe)\.(?:skip|only|todo)\b|\b(?:xit|xtest|xdescribe|fit|fdescribe)\(/;
+        expect(JEST_FILES.filter((f) => f !== 'scripts/protocol.test.js' && held.test(withoutComments(read(f))))).toEqual([]);
+    });
+
     test('the check reads titles, describes and Apex comments the way the README says', () => {
+        expect(jestTitles("// test('ACT-9 gone')\n/* it('ACCESS-8 gone') */\nfn(a)('R6 not a test'); test('kept')")).toEqual(['kept']);
+        expect(jestTitles("test.each([[f(1)], [g(2)]])('R2 %s', () => {})")).toEqual(['R2 %s']);
+        expect(apexCitations(['/*', '// ACT-3', '@IsTest', 'static void a() {}', '*/'].join('\n'))).toEqual([]);
         expect(jestTitles("describe('ACT-1 a', () => { test.each([[1]])('SHOW-2 b %s', () => {}); it(\"R6 c\", x); test('it\\'s DATA-1', y)")).toEqual([
             'ACT-1 a', 'SHOW-2 b %s', 'R6 c', "it\\'s DATA-1"
         ]);

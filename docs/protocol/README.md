@@ -49,7 +49,9 @@ static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 - every statement in force is named by at least one test;
 - every ID a test names is a statement that exists and is in force (a typo, or a planned statement
   claimed as tested, fails);
-- every statement has an ID, a MUST, MUST NOT or MAY, and a status.
+- every statement has an ID, a MUST, MUST NOT or MAY, and a status, and a row that starts like a
+  statement but doesn't read as one fails rather than dropping out;
+- no test is skipped, focused or left "to do", and commented-out tests don't count.
 
 The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
 The Jest tests run on every pull request; the Apex tests run in Kvell's org on every deploy
