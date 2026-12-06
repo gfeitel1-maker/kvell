@@ -1,0 +1,244 @@
+import { createElement } from 'lwc';
+import KvellTeacherWeek from 'c/kvellTeacherWeek';
+import { smallCenter, awkwardCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+
+const WEDNESDAY = '2026-12-09';
+
+function render(data, teacherId, today = MONDAY) {
+    const el = createElement('c-kvell-teacher-week', { is: KvellTeacherWeek });
+    el.data = data;
+    el.today = today;
+    el.teacherId = teacherId;
+    document.body.appendChild(el);
+    return el;
+}
+
+const flush = () => Promise.resolve();
+const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const column = (el, date) => $(el, `.column[data-date="${date}"]`);
+const segs = (el, date) => [...column(el, date).querySelectorAll('.seg')];
+const shown = (el, date) => segs(el, date).map((s) => s.querySelector('.seg-label')?.textContent ?? '');
+const said = (el, date) => segs(el, date).map((s) => s.querySelector('.sr').textContent);
+const listen = (el, name) => {
+    const handler = jest.fn();
+    el.addEventListener(name, handler);
+    return handler;
+};
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('one teacher\'s week', () => {
+    test('TEACH-13 the week containing today: days across the top, time down the left with hour lines (D42, D69)', () => {
+        const el = render(smallCenter(), 't-ana', WEDNESDAY);
+        expect($$(el, '.day-head').map((h) => `${h.querySelector('.day-name').textContent} ${h.querySelector('.kv-label').textContent}`))
+            .toEqual(['Mon Dec 7', 'Tue Dec 8', 'Wed Dec 9', 'Thu Dec 10', 'Fri Dec 11']);
+        expect($(el, '.week-label').textContent).toBe('December 7 to December 13, 2026');
+        expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
+        expect($$(el, '.line_hour').length).toBe(10);
+        expect($$(el, '.line_half').length).toBe(11);
+        expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
+        const today = $(el, '.day-head[data-date="2026-12-09"]');
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.today-tag').textContent]).toEqual(['date', 'day-head kv-focus kv-selected', 'Today']);
+        expect(today.getAttribute('aria-label')).toBe('Wednesday, December 9, today: open this day on the grid');
+        expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
+    });
+
+    test('TEACH-13 previous and next week; This week comes back, and is unavailable while showing it', async () => {
+        const el = render(smallCenter(), 't-ana');
+        const thisWeek = () => $(el, '[data-nav="this"]');
+        expect(thisWeek().disabled).toBe(true);
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        expect($(el, '.week-label').textContent).toBe('November 30 to December 6, 2026');
+        expect(thisWeek().disabled).toBe(false);
+        expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
+        thisWeek().click();
+        $(el, '[data-nav="next"]').click();
+        $(el, '[data-nav="next"]').click();
+        await flush();
+        expect($(el, '.week-label').textContent).toBe('December 21 to December 27, 2026');
+        el.teacherId = 't-ben';
+        await flush();
+        expect($(el, '.week-label').textContent).toBe('December 7 to December 13, 2026');
+        expect([el.data.teachers.length, el.today, el.teacherId]).toEqual([4, MONDAY, 't-ben']);
+    });
+
+    test('TEACH-13 a day\'s heading opens that day on the grid', () => {
+        const el = render(smallCenter(), 't-ana');
+        const opened = listen(el, 'openday');
+        $(el, '.day-head[data-date="2026-12-08"]').click();
+        expect(opened.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
+    });
+
+    test('TEACH-13 the days shown are the center\'s open weekdays; with none set, Monday to Friday; with an empty list, every day', () => {
+        const days = (center) => $$(render({ ...smallCenter(), center }, 't-ana'), '.day-head').map((h) => h.dataset.date);
+        expect(days({ ...smallCenter().center, openWeekdays: ['2', 4, 9, 'x'] })).toEqual(['2026-12-08', '2026-12-10']);
+        expect(days({ openTime: '07:00', closeTime: '18:00' })).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11']);
+        expect(days({ ...smallCenter().center, openWeekdays: [] }).length).toBe(7);
+    });
+
+    test('TEACH-14 shows where they are from the coverage rules: room, break, planning time, absent (never why), all in words', () => {
+        const data = smallCenter({
+            usualBlocks: [
+                ...smallCenter().usualBlocks,
+                { id: 'b5', teacherId: 't-ana', kind: 'break', weekday: 1, start: '12:00', end: '12:30' },
+                { id: 'b6', teacherId: 't-ana', kind: 'planning', weekday: 1, start: '13:00', end: '14:00' }
+            ],
+            absences: [{ id: 'x1', teacherId: 't-ana', date: MONDAY, start: '15:00', end: '16:00', reason: 'A private reason' }]
+        });
+        const el = render(data, 't-ana');
+        expect(shown(el, MONDAY)).toEqual(['Toddlers', 'Break', 'Toddlers', 'Planning time', 'Toddlers', 'Absent', 'Toddlers']);
+        expect(said(el, MONDAY)).toEqual([
+            'Monday, December 7, 7:00 AM to 12:00 PM: in Toddlers.',
+            'Monday, December 7, 12:00 PM to 12:30 PM: on break.',
+            'Monday, December 7, 12:30 PM to 1:00 PM: in Toddlers.',
+            'Monday, December 7, 1:00 PM to 2:00 PM: planning time.',
+            'Monday, December 7, 2:00 PM to 3:00 PM: in Toddlers.',
+            'Monday, December 7, 3:00 PM to 4:00 PM: absent.',
+            'Monday, December 7, 4:00 PM to 6:00 PM: in Toddlers.'
+        ]);
+        expect(segs(el, MONDAY).map((s) => s.className)).toEqual([
+            'seg seg_room kv-mark-ok', 'seg seg_break kv-mark-away', 'seg seg_room kv-mark-ok', 'seg seg_planning kv-mark-away',
+            'seg seg_room kv-mark-ok', 'seg seg_absent kv-mark-closed', 'seg seg_room kv-mark-ok'
+        ]);
+        expect(segs(el, MONDAY)[1].getAttribute('style')).toBe('top:450px;height:45px');
+        expect(segs(el, MONDAY)[1].getAttribute('title')).toBe('Monday, December 7, 12:00 PM to 12:30 PM: on break.');
+        expect(el.shadowRoot.innerHTML).not.toContain('A private reason');
+        expect(column(el, TUESDAY).querySelector('.note').textContent).toBe('Not scheduled');
+    });
+
+    test('TEACH-14 covering is tinted like a cover; on shift and double-booked are said in words', () => {
+        const el = render(awkwardCenter(), 'e');
+        expect(shown(el, MONDAY)).toEqual(['On shift', 'Covering One lead', 'On shift']);
+        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover', 'seg seg_onShift kv-mark-empty']);
+        expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, not in a room.');
+        expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
+        const d = render(awkwardCenter(), 'd');
+        expect(shown(d, MONDAY)).toEqual(['No age group', 'Double-booked: One lead and Two leads', 'No age group']);
+        expect(segs(d, MONDAY)[1].className).toBe('seg seg_conflict kv-mark-under');
+        expect(said(d, MONDAY)[1]).toBe('Monday, December 7, 2:00 PM to 3:00 PM: double-booked in One lead and Two leads, counted in neither.');
+    });
+
+    test('TEACH-14 the center\'s own words; a room not on the list shows as (no name); a short stretch keeps its words for hover and screen readers', () => {
+        const words = { covering: 'subbing in', break: 'rest', absent: 'out', room: 'classroom', planning: 'prep', lead: 'head teacher', assistant: 'aide' };
+        const data = smallCenter({
+            words,
+            teachers: [{ id: 't-x', name: 'Xan', role: 'assistant', qualifiedLead: true, active: true }],
+            usualBlocks: [
+                { id: '1', teacherId: 't-x', kind: 'room', roomId: 'r-gone', weekday: 1, start: '07:00', end: '09:00' },
+                { id: '2', teacherId: 't-x', kind: 'break', weekday: 1, start: '09:00', end: '09:10' },
+                { id: '3', teacherId: 't-x', kind: 'onShift', weekday: 1, start: '09:10', end: '10:00' },
+                { id: '4', teacherId: 't-x', kind: 'planning', weekday: 1, start: '10:00', end: '11:00' }
+            ],
+            rooms: [...smallCenter().rooms, { id: 'r-gone', active: true, childCount: 0, ageGroupIds: [] }],
+            covers: [{ id: 'c1', teacherId: 't-x', roomId: 'r-pre', date: MONDAY, start: '11:00', end: '12:00' }],
+            absences: [{ id: 'a1', teacherId: 't-x', date: MONDAY, start: '12:00', end: '13:00' }]
+        });
+        const el = render(data, 't-x');
+        expect(shown(el, MONDAY)).toEqual(['(no name)', '', 'On shift', 'Prep', 'Subbing in Pre-K', 'Out']);
+        expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 9:00 AM to 9:10 AM: on rest.');
+        expect(said(el, MONDAY)[2]).toBe('Monday, December 7, 9:10 AM to 10:00 AM: on shift, not in a classroom.');
+        expect($(el, '.facts').textContent).toBe('Aide · qualified as head teacher');
+        expect($(el, '[data-action="absence"]').textContent).toBe('Record an absence');
+        expect(render({ ...data, words: { absence: 'time off' } }, 't-x').shadowRoot.querySelector('[data-action="absence"]').textContent).toBe('Record an time off');
+    });
+
+    test('TEACH-14 time outside opening hours stretches the grid; a whole-day absence doesn\'t', () => {
+        const data = smallCenter({
+            usualBlocks: [{ id: '1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '06:30', end: '18:00' }],
+            absences: [{ id: 'x', teacherId: 't-ana', date: TUESDAY, start: null, end: null }]
+        });
+        const el = render(data, 't-ana');
+        expect($$(el, '.hour')[0].textContent).toBe('6 AM');
+        expect($$(el, '.hour').pop().textContent).toBe('5 PM');
+        expect(shown(el, TUESDAY)).toEqual(['Absent']);
+        expect(segs(el, TUESDAY)[0].getAttribute('style')).toBe('top:0px;height:1080px');
+    });
+
+    test('TEACH-15 an absence\'s reason and a request\'s text never appear', () => {
+        const data = smallCenter({
+            absences: [{ id: 'x', teacherId: 't-ana', date: MONDAY, start: null, end: null, reason: 'Family matter' }],
+            requests: [{ id: 'q', teacherId: 't-ana', text: 'Please may I have the day' }]
+        });
+        const el = render(data, 't-ana');
+        expect(el.shadowRoot.innerHTML).not.toContain('Family matter');
+        expect(el.shadowRoot.innerHTML).not.toContain('Please may I have the day');
+    });
+
+    test('TEACH-16 a closed day, a day not loaded and a day that can\'t be worked out each say so in words', () => {
+        const data = smallCenter({
+            center: { ...smallCenter().center, specialDays: [{ id: 's', date: TUESDAY, label: 'Staff day', closed: true }] },
+            range: { from: '2026-12-01', to: WEDNESDAY }
+        });
+        const el = render(data, 't-ana');
+        expect(shown(el, TUESDAY)).toEqual(['Closed day']);
+        expect(segs(el, TUESDAY)[0].className).toBe('seg seg_whole kv-mark-closed');
+        expect(said(el, TUESDAY)).toEqual(['Tuesday, December 8: Closed day']);
+        expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet. Open the day to load it.']);
+        expect(segs(el, '2026-12-10')[0].className).toBe('seg seg_whole kv-mark-unknown');
+        const broken = render(smallCenter({ center: { ...smallCenter().center, openTime: 'early' } }), 't-ana');
+        expect(shown(broken, MONDAY)).toEqual(["Can't be worked out: check the center's opening hours in Setup."]);
+        expect($$(broken, '.hour')[0].textContent).toBe('7 AM');
+    });
+
+    test('TEACH-16 an unknown teacher says so and offers the way back', () => {
+        const el = render(smallCenter(), 't-nobody');
+        const moved = listen(el, 'navigate');
+        expect($(el, '.missing p').textContent).toBe("This teacher isn't on the list. They may have been removed from the records, or the link is out of date.");
+        expect($(el, '.scroller')).toBeNull();
+        $(el, '[data-action="back"]').click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers' });
+        const none = render({ ...smallCenter(), teachers: undefined, words: { teachers: 'staff', teacher: 'staff member' } }, undefined);
+        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('Back to staff');
+    });
+
+    test('TEACH-16 nothing shows until there is data and a date', () => {
+        const el = createElement('c-kvell-teacher-week', { is: KvellTeacherWeek });
+        document.body.appendChild(el);
+        expect($(el, '.week')).toBeNull();
+    });
+
+    test('TEACH-16 an inactive teacher says their usual schedule doesn\'t count; an odd or missing role shows as it is', () => {
+        const data = smallCenter({
+            teachers: [{ id: 't-i', name: '  ', role: 'Coordinator', active: false }, { id: 't-n', name: 'Nor' }],
+            rooms: undefined,
+            absences: [{ id: 'x', teacherId: 't-i', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        const el = render(data, 't-i');
+        expect($(el, '.inactive').textContent).toBe("Inactive: their usual schedule doesn't count.");
+        expect($(el, '.facts').textContent).toBe('Coordinator');
+        expect(shown(el, MONDAY)).toEqual(['Absent']);
+        const n = render(data, 't-n');
+        expect(n.shadowRoot.querySelector('.facts').textContent).toBe('No role');
+        expect(n.shadowRoot.querySelector('.inactive')).toBeNull();
+    });
+
+    test('TEACH-16 a week with no day loaded still draws a day\'s hours, each day saying it isn\'t loaded', () => {
+        const data = smallCenter({ center: { openWeekdays: [6, 7] }, range: { from: '2026-01-01', to: '2026-01-31' } });
+        const el = render(data, 't-ana');
+        expect($$(el, '.hour')[0].textContent).toBe('7 AM');
+        expect($$(el, '.hour').pop().textContent).toBe('5 PM');
+        expect(shown(el, '2026-12-12')).toEqual(['Not loaded yet. Open the day to load it.']);
+        expect(column(el, '2026-12-12').querySelector('.note')).toBeNull();
+    });
+
+    test('TEACH-17 "Record an absence" opens Leave for this teacher', () => {
+        const el = render(smallCenter(), 't-ben');
+        const moved = listen(el, 'navigate');
+        $(el, '[data-action="absence"]').click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'leave', teacherId: 't-ben' });
+    });
+
+    test('TEACH-18 every control is a real button with a name, and focus shows', () => {
+        const el = render(smallCenter(), 't-ana');
+        for (const button of $$(el, 'button')) {
+            expect(button.textContent.trim() || button.getAttribute('aria-label')).toBeTruthy();
+            expect(button.className).toContain('kv-focus');
+        }
+        expect($(el, '.week-nav').getAttribute('aria-label')).toBe('Choose a week');
+        expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7');
+    });
+});

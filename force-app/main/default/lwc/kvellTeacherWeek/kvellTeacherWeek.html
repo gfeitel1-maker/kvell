@@ -1,5 +1,61 @@
 <template>
-    <section class="screen kv-enter" aria-label="One teacher's week">
-        <p class="placeholder kv-card">One teacher's week: not built yet.</p>
+    <section class="week kv-enter" lwc:if={view.ready} aria-label="One teacher's week">
+        <template lwc:if={view.unknown}>
+            <div class="kv-card kv-surface missing" role="status">
+                <p>{view.unknownText}</p>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+            </div>
+        </template>
+        <template lwc:else>
+            <div class="bar">
+                <div class="who">
+                    <span class="kv-label facts">{view.facts}</span>
+                    <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
+                </div>
+                <span class="kv-label week-label" aria-live="polite">{view.weekLabel}</span>
+                <span class="week-nav" role="group" aria-label="Choose a week">
+                    <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" disabled={view.isThisWeek} onclick={thisWeek}>This week</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
+                </span>
+                <button class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
+            </div>
+            <div class="scroller kv-card kv-surface">
+                <div class="head" style={view.gridStyle}>
+                    <div class="gutter"></div>
+                    <template for:each={view.columns} for:item="column">
+                        <button key={column.key} class={column.headClass} aria-current={column.ariaCurrent} aria-label={column.headLabel}
+                            data-date={column.date} onclick={openDay}>
+                            <span class="day-name">{column.name}</span>
+                            <span class="kv-label">{column.number}</span>
+                            <span lwc:if={column.isToday} class="today-tag">Today</span>
+                        </button>
+                    </template>
+                </div>
+                <div class="body" style={view.bodyStyle}>
+                    <div class="lines" aria-hidden="true">
+                        <template for:each={view.hourLines} for:item="line">
+                            <span key={line.key} class={line.className} style={line.style}></span>
+                        </template>
+                    </div>
+                    <div class="gutter" aria-hidden="true">
+                        <template for:each={view.hourLabels} for:item="hour">
+                            <span key={hour.key} class="hour kv-label" style={hour.style}>{hour.label}</span>
+                        </template>
+                    </div>
+                    <template for:each={view.columns} for:item="column">
+                        <ul key={column.key} class="column" data-date={column.date} aria-label={column.listLabel}>
+                            <li lwc:if={column.note} class="note kv-label">{column.note}</li>
+                            <template for:each={column.segments} for:item="seg">
+                                <li key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                    <span lwc:if={seg.label} class="seg-label" aria-hidden="true">{seg.label}</span>
+                                    <span class="sr">{seg.said}</span>
+                                </li>
+                            </template>
+                        </ul>
+                    </template>
+                </div>
+            </div>
+        </template>
     </section>
 </template>
