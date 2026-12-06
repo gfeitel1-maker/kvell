@@ -1,7 +1,8 @@
 import { LightningElement } from 'lwc';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
-import { toCenterData } from 'c/kvellRecords';
+import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
+import { toCenterData, toRecordFields, linkChanges } from 'c/kvellRecords';
 import { addDays, todayIn } from 'c/coverageRules';
 
 const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
@@ -63,17 +64,46 @@ export default class KvellSalesforceApp extends LightningElement {
         if (!held || date < held.from || date > held.to) this.load(date);
     }
 
+    /**
+     * A change from any screen. Covers go through Kvell's Apex (its refusals in their own words);
+     * every other record through Salesforce's record service, which applies each admin's access
+     * and the validation rules. Then the records are loaded again, so every screen shows what
+     * Salesforce now holds.
+     */
     async handleSave(event) {
         const { change } = event.detail;
         try {
+            this.error = undefined;
             if (change.type === 'addCover') {
                 const { teacherId, roomId, date, start, end } = change.cover;
                 await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
                 await this.load(date);
+                return;
             }
+            if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
+            else if (change.type === 'removeRecord') await deleteRecord(change.id);
+            else return;
+            await this.load(this.data?.range ? this.centeredOn() : this.today);
         } catch (e) {
             this.error = messageOf(e);
         }
+    }
+
+    /** Create or update one record; a room's age groups and a special day's rooms are links. */
+    async saveRecord(kind, record) {
+        const { ageGroupIds, roomIds, ...fields } = record;
+        const { apiName, fields: values } = toRecordFields(kind, fields);
+        const id = values.Id ? (await updateRecord({ fields: values }), values.Id) : (await createRecord({ apiName, fields: values })).id;
+        const links = kind === 'room' && ageGroupIds ? ['roomAgeGroups', ageGroupIds] : kind === 'specialDay' && roomIds ? ['specialDayRooms', roomIds] : null;
+        if (!links) return;
+        const { add, remove } = linkChanges(links[0], id, links[1], this.data?.links);
+        for (const link of add) await createRecord(link);
+        for (const linkId of remove) await deleteRecord(linkId);
+    }
+
+    /** The date the records held are centred on, so a reload keeps the same window. */
+    centeredOn() {
+        return addDays(this.data.range.to, -AFTER);
     }
 }
 

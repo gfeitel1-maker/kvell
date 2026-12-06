@@ -14,3 +14,4 @@ planned as COVER rules R15 to R19 ([../rules.md](../rules.md)).
 | ACT-6 | A cover MUST be saved only when the admin chooses a teacher in Assign cover, for that teacher, room, date and stretch. | in force |
 | ACT-7 | A save MUST go through Salesforce's own checks. A refusal (a time that isn't a time, a validation rule) MUST be shown in its own words, not Salesforce's wrapper, and nothing is saved. | in force |
 | ACT-8 | After a save, the day MUST be loaded again, so the grid shows what Salesforce now holds. | in force |
+| ACT-12 | A record saved on any screen (rooms, teachers, absences, requests, settings) MUST go through Salesforce's record service, which applies each admin's access and the validation rules, with links changed by exactly what was added and removed; a refusal MUST be shown in its own words, and after a save the records MUST be loaded again. | in force |

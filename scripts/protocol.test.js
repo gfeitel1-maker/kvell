@@ -9,8 +9,8 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
-const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md'];
-const ID = /\b(?:ACCESS|ACT|SHOW|DATA)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
+const PROTOCOL_DOCS = ['docs/protocol/access.md', 'docs/protocol/actions.md', 'docs/protocol/screens.md', 'docs/protocol/records.md', 'docs/protocol/rooms.md', 'docs/protocol/teachers.md', 'docs/protocol/leave.md', 'docs/protocol/setup.md'];
+const ID = /\b(?:ACCESS|ACT|SHOW|DATA|ROOMS|TEACH|LEAVE|SETUP)-\d+\b|(?<![\w-])R\d+a?(?![\w-])/g;
 
 /**
  * Every statement: { id, text, status, doc }. COVER's are the rules page's R rows (built = in force).

@@ -1,9 +1,9 @@
 @import 'c/kvellStyles';
 
-/* Three columns, like an inbox (D72): screens, what needs attention, actions. */
+/* Beside the app's list of screens: what needs attention, and actions (D72). */
 .home {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
@@ -11,79 +11,13 @@
 
 @media (max-width: 1180px) {
     .home {
-        grid-template-columns: 200px minmax(0, 1fr);
-    }
-    .right {
-        grid-column: 2;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
-.nav,
 .right {
     position: sticky;
     top: var(--kv-space-4);
-}
-
-.nav {
-    display: grid;
-    gap: 2px;
-    padding: var(--kv-space-2);
-}
-
-.nav:hover,
-.group:hover,
-.panel:hover,
-.note:hover {
-    transform: none;
-    box-shadow: none;
-}
-
-.nav-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 9px var(--kv-space-3);
-    background: none;
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    font: inherit;
-    font-weight: 500;
-    text-align: left;
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion);
-}
-
-.nav-item:hover:not([disabled]) {
-    background-color: var(--kv-grey);
-}
-
-.nav-item[disabled] {
-    color: var(--kv-muted);
-    cursor: default;
-}
-
-.nav-item.kv-selected {
-    background-color: var(--kv-blue-tint);
-    font-weight: 600;
-    color: var(--kv-blue);
-}
-
-.sep {
-    height: 1px;
-    margin: var(--kv-space-1) var(--kv-space-2);
-    background: var(--kv-line-faint);
-}
-
-.badge {
-    min-width: 22px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    text-align: center;
 }
 
 .middle,
@@ -221,154 +155,3 @@
     margin-bottom: var(--kv-space-2);
 }
 
-/* Calendar: the week and the month in the shared marks (D58). */
-.week {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
-.day {
-    display: flex;
-    flex-direction: column;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-2);
-    background: transparent;
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    font: inherit;
-    text-align: left;
-}
-
-/* Today is named, so it never looks like the chosen item or a hover. */
-.today-tag {
-    margin-left: var(--kv-space-2);
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    font-size: var(--kv-text-xs);
-}
-
-.day_dashed {
-    border-style: dashed;
-}
-
-.day-name {
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
-}
-
-.tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, 12px);
-    gap: 3px;
-}
-
-.tile {
-    box-sizing: border-box;
-    width: 12px;
-    height: 12px;
-    border: 1px solid var(--kv-line);
-    border-radius: 3px;
-}
-
-.tile.kv-mark-nolead {
-    border: 1px dashed var(--kv-blue);
-}
-
-.month {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: var(--kv-space-1);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
-.weekday {
-    text-align: center;
-}
-
-.cell {
-    position: relative;
-    min-height: 52px;
-    padding: 3px var(--kv-space-1);
-    background: transparent;
-    border: 1px solid var(--kv-line);
-    border-radius: 4px;
-    font: inherit;
-    font-size: var(--kv-text-xs);
-    text-align: left;
-    color: var(--kv-ink);
-}
-
-.cell.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
-}
-
-.cell-count {
-    position: absolute;
-    right: var(--kv-space-1);
-    bottom: 2px;
-    font-weight: 600;
-    color: var(--kv-blue);
-}
-
-.cell_heavy {
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
-}
-
-.cell_dashed {
-    border-style: dashed;
-}
-
-/* A special day: a small blue corner. */
-.cell_special::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-top: 10px solid var(--kv-blue);
-    border-left: 10px solid transparent;
-}
-
-.cell_outside {
-    visibility: hidden;
-}
-
-/* Today: its number in a filled blue circle, unlike a heavy day's outline. */
-.cell_today .cell-number {
-    display: inline-block;
-    min-width: 18px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    text-align: center;
-}
-
-.cell-out {
-    position: absolute;
-    left: var(--kv-space-1);
-    bottom: 2px;
-}
-
-.sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
-.fallback {
-    width: 100%;
-    min-height: 96px;
-    box-sizing: border-box;
-    padding: var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    font: inherit;
-    font-size: var(--kv-text-xs);
-}

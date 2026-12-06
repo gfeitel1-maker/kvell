@@ -1,31 +1,46 @@
 @import 'c/kvellStyles';
 
+/* One frame on every screen (D68): the list of screens on the left, the screen beside it. */
 .app {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: var(--kv-space-4);
+    align-items: start;
+    padding: var(--kv-space-4);
     background: var(--kv-grey);
     color: var(--kv-ink);
 }
 
+.nav {
+    position: sticky;
+    top: var(--kv-space-4);
+}
+
+.main {
+    min-width: 0;
+}
+
 .toolbar {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 16px 16px 0;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-3);
+    padding: 0 var(--kv-space-4);
 }
 
-.switch {
-    display: inline-flex;
-    gap: 4px;
-}
-
-.switch [aria-pressed='true'] {
-    background: var(--kv-blue);
-    color: var(--kv-white);
+.title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
 }
 
 .date {
     flex: 1;
-    margin: 0;
-    font-size: 1.15rem;
+    color: var(--kv-muted);
+}
+
+.day-nav {
+    display: inline-flex;
+    gap: var(--kv-space-1);
 }
 
 /* The panel sits beside the grid, so the day stays in view while choosing. */
@@ -41,11 +56,11 @@
 
 .cover {
     flex: 0 0 380px;
-    margin: 16px 16px 0 0;
+    margin: var(--kv-space-4) var(--kv-space-4) 0 0;
 }
 
 .loading {
     flex: 1;
-    margin: 16px;
-    padding: 24px;
+    margin: var(--kv-space-4);
+    padding: var(--kv-space-5);
 }

@@ -2,9 +2,11 @@ import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
+import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.addCover', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('lightning/uiRecordApi', () => ({ createRecord: jest.fn(), updateRecord: jest.fn(), deleteRecord: jest.fn() }), { virtual: true });
 
 // Made-up records, shaped as the Apex loader returns them.
 const RECORDS = {
@@ -26,6 +28,9 @@ beforeEach(() => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
     loadCenter.mockResolvedValue(RECORDS);
     addCover.mockResolvedValue('v1');
+    createRecord.mockImplementation(({ apiName }) => Promise.resolve({ id: `new-${apiName}` }));
+    updateRecord.mockResolvedValue({});
+    deleteRecord.mockResolvedValue();
 });
 
 afterEach(() => {
@@ -33,6 +38,9 @@ afterEach(() => {
     jest.restoreAllMocks();
     loadCenter.mockReset();
     addCover.mockReset();
+    createRecord.mockReset();
+    updateRecord.mockReset();
+    deleteRecord.mockReset();
 });
 
 describe('Kvell in Salesforce', () => {
@@ -150,5 +158,40 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save();
         await flush();
         expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Room is required.');
+    });
+
+    test('ACT-12 a record saved on any screen goes through Salesforce\'s record service, links included, then reloads', async () => {
+        loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] });
+        const el = render();
+        await flush();
+        const save = (change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One', ageGroupIds: ['g2'] } });
+        await flush();
+        expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'r1', Name: 'Toddlers One' } });
+        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } });
+        expect(deleteRecord).toHaveBeenCalledWith('x1');
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
+        save({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
+        await flush();
+        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day__c', fields: { Name: 'Trip', Date__c: '2026-12-09', Closed__c: true } });
+        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'new-Kvell_Special_Day__c', Room__c: 'r1' } });
+        save({ type: 'saveRecord', kind: 'teacher', record: { name: 'New Teacher', role: 'assistant', active: true } });
+        await flush();
+        expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Teacher__c', fields: { Name: 'New Teacher', Role__c: 'Assistant', Active__c: true } });
+        save({ type: 'removeRecord', kind: 'absence', id: 'a9' });
+        await flush();
+        expect(deleteRecord).toHaveBeenLastCalledWith('a9');
+        expect(loadCenter).toHaveBeenCalledTimes(5);
+    });
+
+    test('ACT-12 a refused save is shown in Salesforce\'s own words, and nothing reloads', async () => {
+        const el = render();
+        await flush();
+        updateRecord.mockRejectedValue({ body: { output: { errors: [{ message: 'Child count must be zero or more.' }] } } });
+        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: -1 } } } }));
+        await flush();
+        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Child count must be zero or more.');
+        expect(loadCenter).toHaveBeenCalledTimes(1);
     });
 });

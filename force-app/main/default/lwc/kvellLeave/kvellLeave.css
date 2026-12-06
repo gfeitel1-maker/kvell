@@ -1,0 +1,10 @@
+@import 'c/kvellStyles';
+
+.screen {
+    padding: var(--kv-space-4);
+}
+
+.placeholder {
+    margin: 0;
+    padding: var(--kv-space-5);
+}

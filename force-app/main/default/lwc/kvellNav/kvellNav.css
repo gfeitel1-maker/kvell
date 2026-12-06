@@ -1,0 +1,56 @@
+@import 'c/kvellStyles';
+
+.nav {
+    display: grid;
+    gap: 2px;
+    padding: var(--kv-space-2);
+}
+
+.nav:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.nav-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: 9px var(--kv-space-3);
+    background: none;
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+    transition: background-color var(--kv-motion);
+}
+
+.nav-item:hover {
+    background-color: var(--kv-grey);
+}
+
+.nav-item.kv-selected {
+    background-color: var(--kv-blue-tint);
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.sep {
+    height: 1px;
+    margin: var(--kv-space-1) var(--kv-space-2);
+    background: var(--kv-line-faint);
+}
+
+.badge {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    text-align: center;
+}

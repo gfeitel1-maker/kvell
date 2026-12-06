@@ -31,7 +31,7 @@ public with sharing class KvellController {
             SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('teachers', [
-            SELECT Id, Name, Role__c, Active__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
+            SELECT Id, Name, Role__c, Active__c, Qualified_As_Lead__c, Email__c, Mobile__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('usualBlocks', [
             SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
@@ -58,6 +58,14 @@ public with sharing class KvellController {
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
+        // Requests still to process, and any in the range (D65).
+        result.put('requests', [
+            SELECT Id, Teacher__c, Source__c, Kind__c, Status__c, Text__c, From__c, Start_Date__c, End_Date__c,
+                Start_Time__c, End_Time__c
+            FROM Kvell_Request__c
+            WHERE Status__c = 'New' OR (Start_Date__c >= :fromDate AND Start_Date__c <= :toDate)
+            WITH USER_MODE ORDER BY Id
+        ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
             WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id
