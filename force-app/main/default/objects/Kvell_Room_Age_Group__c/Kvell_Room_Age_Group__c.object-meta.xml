@@ -15,6 +15,7 @@
     <nameField>
         <displayFormat>RAG-{0000}</displayFormat>
         <label>Link Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Kvell Room Age Groups</pluralLabel>

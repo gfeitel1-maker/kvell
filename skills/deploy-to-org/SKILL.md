@@ -15,12 +15,12 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    It changes nothing. Fix every component failure it lists, then repeat.
 3. **Deploy.** The same command without `--dry-run`. Done means `Status: Succeeded` and every Apex
    test passing.
-4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell`, for each admin
-   who should see the Kvell tab.
+4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
+   logged-in user the Kvell tab. For another admin, add `--on-behalf-of <their username>`.
 5. **Report** what deployed, the test count, and anything not checked (for example, the screens
    were not opened by a person).
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 
 Things an org refused that local checks missed, now guarded by `scripts/metadata.test.js`:
-- `startingNumber` at the object level is not valid metadata.
+- `startingNumber` belongs inside `<nameField>`, not at the object level.

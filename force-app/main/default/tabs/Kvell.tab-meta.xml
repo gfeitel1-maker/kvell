@@ -3,5 +3,5 @@
     <description>Opens Kvell: the daily view and Assign cover.</description>
     <label>Kvell</label>
     <lwcComponent>kvellSalesforceApp</lwcComponent>
-    <motif>Custom57: Building</motif>
+    <motif>Custom57: Building Block</motif>
 </CustomTab>

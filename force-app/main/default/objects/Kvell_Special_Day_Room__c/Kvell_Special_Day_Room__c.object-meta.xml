@@ -15,6 +15,7 @@
     <nameField>
         <displayFormat>SDR-{0000}</displayFormat>
         <label>Link Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Kvell Special Day Rooms</pluralLabel>

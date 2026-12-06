@@ -1,6 +1,6 @@
 /**
- * Local checks on the Salesforce files, since there is no org to deploy to yet (D19).
- * They catch what a deploy would reject, as far as can be told without Salesforce.
+ * Local checks on the Salesforce files. They catch what a deploy would reject, so problems show
+ * up before a deploy to Kvell's org (D53).
  */
 const fs = require('fs');
 const path = require('path');
@@ -105,9 +105,12 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('no object-level startingNumber (the org refuses it); unique comes after type', () => {
+    test('auto-numbered names start at 1, set inside the name field (the org refuses it outside); unique comes after type', () => {
         for (const o of objects) {
-            expect([o.api, text(o.doc, 'startingNumber')]).toEqual([o.api, undefined]);
+            const top = [...o.doc.documentElement.children].map((e) => e.tagName);
+            expect([o.api, top.includes('startingNumber')]).toEqual([o.api, false]);
+            const nameField = o.doc.getElementsByTagName('nameField')[0];
+            if (text(nameField, 'type') === 'AutoNumber') expect([o.api, text(nameField, 'startingNumber')]).toEqual([o.api, '1']);
             for (const f of o.fields) {
                 const raw = fs.readFileSync(path.join(objectsDir, o.api, 'fields', f.file), 'utf8');
                 if (raw.includes('<unique>')) expect([f.file, raw.indexOf('<unique>') > raw.indexOf('<type>')]).toEqual([f.file, true]);

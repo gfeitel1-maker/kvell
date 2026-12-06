@@ -15,6 +15,7 @@
     <nameField>
         <displayFormat>CV-{000000}</displayFormat>
         <label>Cover Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Kvell Covers</pluralLabel>

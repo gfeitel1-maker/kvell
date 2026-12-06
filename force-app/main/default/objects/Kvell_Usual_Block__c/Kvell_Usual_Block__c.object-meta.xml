@@ -15,6 +15,7 @@
     <nameField>
         <displayFormat>UB-{000000}</displayFormat>
         <label>Block Number</label>
+        <startingNumber>1</startingNumber>
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Kvell Usual Blocks</pluralLabel>
