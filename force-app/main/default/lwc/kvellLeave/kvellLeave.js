@@ -16,7 +16,8 @@ const STATUSES = [
     { key: 'setAside', label: 'Set aside' },
     { key: 'accepted', label: 'Accepted' }
 ];
-const SOURCES = { email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: 'Teacher form' };
+/** Where a request came from, in words; the teacher form in the center's word for teacher (D48). */
+const sourceLabel = (source, words) => ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[source] ?? 'Pasted';
 const MAX_DAYS = 60;
 const MAX_TEXT = 32000;
 const MAX_FILE_BYTES = 1024 * 1024;
@@ -27,7 +28,6 @@ const SCATTERED = 'More than one day is mentioned, not all in a row. Only the fi
 const HOLD_BEFORE = 7;
 const HOLD_AFTER = 31;
 let tokens = 0; // each Accept's own token, so only the answer to it settles it
-const NOT_BUILT = 'Forwarding emails to Kvell and the teacher form are not built yet. For now, paste the email or choose its file.';
 
 const kindLabel = (key) => KINDS.find((k) => k.key === key)?.label ?? 'Other';
 const statusLabel = (key) => STATUSES.find((s) => s.key === key).label;
@@ -307,9 +307,9 @@ export default class KvellLeave extends LightningElement {
                     who: this.whoOf(r),
                     when: `${datesText(r.startDate, r.endDate)}${r.start || r.end ? `, ${timesText(r.start, r.end)}` : ''}`,
                     tag: kindLabel(r.kind),
-                    source: SOURCES[r.source] ?? 'Pasted',
+                    source: sourceLabel(r.source, this.words),
                     pressed: String(chosen),
-                    className: `row kv-focus${chosen ? ' kv-selected' : ''}`
+                    className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
                 };
             });
     }
@@ -324,7 +324,12 @@ export default class KvellLeave extends LightningElement {
     }
 
     get notBuilt() {
-        return NOT_BUILT;
+        return `Forwarding emails to Kvell and the ${word('teacher', this.words)} form are not built yet. For now, paste the email or choose its file.`;
+    }
+
+    /** The screen's name, in the center's word for absence, as its switch says it. */
+    get screenLabel() {
+        return `Leave requests and ${word('absence', this.words)} records`;
     }
 
     whoOf(request) {
@@ -382,7 +387,7 @@ export default class KvellLeave extends LightningElement {
             who: this.whoOf(r),
             kind: kindLabel(r.kind),
             status: statusLabel(status),
-            source: SOURCES[r.source] ?? 'Pasted',
+            source: sourceLabel(r.source, words),
             from: r.from?.trim() ? `From ${r.from.trim()}` : '',
             text: r.text?.trim() || 'There is no message text.',
             editable: status !== 'accepted',
@@ -619,8 +624,14 @@ export default class KvellLeave extends LightningElement {
         this.add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
     }
 
+    /** Cancel or Escape closes Add a request; focus goes back to the button that opened it. */
     cancelAdding() {
         this.adding = false;
+        this.focusNext = '[data-action="add"]';
+    }
+
+    addKey(event) {
+        if (event.key === 'Escape') this.cancelAdding();
     }
 
     /** Refuse what was added, tied to the box ('text') or the file chooser ('file'), and move focus there. */
@@ -790,15 +801,16 @@ export default class KvellLeave extends LightningElement {
         this.confirmRemoveId = null;
     }
 
+    /** Escape on "Remove it?" keeps the absence, as Keep does, with focus back on its Remove. */
+    removeKey(event) {
+        if (event.key === 'Escape' && this.confirmRemoveId === event.currentTarget.dataset.id) this.keepAbsence();
+    }
+
     removeAbsence(event) {
         const id = event.currentTarget.dataset.id;
         this.send({ type: 'removeRecord', kind: 'absence', id });
         this.confirmRemoveId = null;
         this.say(`${Word('absence', this.words)} removed.`);
-    }
-
-    get absenceTitle() {
-        return `${Word('absence', this.words)} records`;
     }
 
     get formTimes() {

@@ -88,10 +88,12 @@
     min-width: 0;
 }
 
+/* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
 .list {
     display: grid;
     overflow: hidden;
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .list-head {
@@ -116,11 +118,6 @@
     min-width: 200px;
 }
 
-.empty {
-    margin: 0;
-    padding: 0 var(--kv-space-4) var(--kv-space-3);
-}
-
 .range-row {
     display: flex;
     flex-wrap: wrap;
@@ -130,67 +127,9 @@
     padding: 0 var(--kv-space-4) var(--kv-space-3);
 }
 
-.range {
-    margin: 0;
-}
-
 .range-moves {
     display: flex;
     gap: var(--kv-space-2);
-}
-
-.empty {
-    padding-top: var(--kv-space-3);
-}
-
-/* A request: who, when and where it came from, and its kind. */
-.row {
-    display: flex;
-    align-items: center;
-    gap: var(--kv-space-3);
-    width: 100%;
-    padding: var(--kv-space-3) var(--kv-space-4);
-    background: none;
-    border: 0;
-    border-top: 1px solid var(--kv-line-faint);
-    font: inherit;
-    text-align: left;
-    color: var(--kv-ink);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
-}
-
-.row:hover {
-    background-color: var(--kv-grey);
-}
-
-.row.kv-selected {
-    background-color: var(--kv-blue-tint);
-}
-
-.what {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.what b {
-    display: block;
-}
-
-.what span {
-    display: block;
-    font-size: var(--kv-text-sm);
-    color: var(--kv-muted);
-}
-
-.tag {
-    flex: none;
-    padding: 2px var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: 999px;
-    font-size: var(--kv-text-xs);
-    color: var(--kv-muted);
 }
 
 .panel {
@@ -286,11 +225,6 @@
 /* A field's error sits beside it and takes no room when there is none. */
 .kv-error:empty {
     display: none;
-}
-
-.small {
-    padding: 4px 10px;
-    font-size: var(--kv-text-sm);
 }
 
 .nowrap {
