@@ -209,7 +209,8 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'r1', Name: 'Toddlers One' } });
         expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } });
         expect(deleteRecord).toHaveBeenCalledWith('x1');
-        expect(loadCenter).toHaveBeenCalledTimes(2);
+        // The links Salesforce holds are read just before they change, then the reload.
+        expect(loadCenter).toHaveBeenCalledTimes(3);
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
         save({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
         await flush();
@@ -221,7 +222,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save({ type: 'removeRecord', kind: 'absence', id: 'a9' });
         await flush();
         expect(deleteRecord).toHaveBeenLastCalledWith('a9');
-        expect(loadCenter).toHaveBeenCalledTimes(5);
+        expect(loadCenter).toHaveBeenCalledTimes(6);
     });
 
     test('ACT-12 a refused save is shown in Salesforce\'s own words, and the records reload so every screen sees what Salesforce holds', async () => {
@@ -422,8 +423,11 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             await flush();
             expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
             expect(app(el).data.absences.map((a) => a.id)).toEqual(['a1']);
-            // Only now does the next change run, from records read after the Accept.
+            // Only now does the next change run; its links are read fresh before they change.
             expect(updateRecord).toHaveBeenLastCalledWith({ fields: { Id: 'r1' } });
+            expect(finish).toHaveLength(4);
+            finish[3](RECORDS);
+            await flush();
             expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g1' } });
         });
 
@@ -487,5 +491,146 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', from: '2026-12-01', to: '2027-01-28' } }));
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-28' });
+    });
+
+    describe('saves meeting loads that fail or are under way', () => {
+        const save = (el, change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        const need = (el, detail) => app(el).dispatchEvent(new CustomEvent('needdata', { detail }));
+        const alertText = (el) => el.shadowRoot.querySelector('[role="alert"]')?.textContent;
+        const settle = async () => {
+            for (let i = 0; i < 5; i++) await flush();
+        };
+
+        test("ACT-13 SHOW-22 a save made while a screen's load is under way reloads the dates that load asked for, so they still arrive", async () => {
+            const el = render();
+            await settle();
+            let finishLater;
+            loadCenter.mockReturnValueOnce(new Promise((resolve) => (finishLater = resolve)));
+            need(el, { date: '2027-02-15' });
+            await flush();
+            save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', mobile: '555-0100' } });
+            await settle();
+            finishLater(RECORDS);
+            await settle();
+            expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-02-01', toDate: '2027-03-18' });
+            const range = app(el).data.range;
+            expect('2027-02-15' >= range.from && '2027-02-15' <= range.to).toBe(true);
+        });
+
+        test('ACT-12 DATA-6 links are worked out from what Salesforce holds now, so a failed reload never makes a link twice', async () => {
+            const el = render();
+            await settle();
+            let holds = [];
+            loadCenter.mockImplementation(() => Promise.resolve({ ...RECORDS, roomAgeGroups: holds }));
+            // The links read before they change, then the reload and its one retry both fail.
+            loadCenter
+                .mockImplementationOnce(() => Promise.resolve({ ...RECORDS, roomAgeGroups: holds }))
+                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Network unavailable' } }))
+                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Network unavailable' } }));
+            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } });
+            await settle();
+            expect(createRecord.mock.calls.map((c) => c[0].fields.Age_Group__c)).toEqual(['g1']);
+            expect(app(el).data.rooms[0].ageGroupIds).toEqual([]); // what is on screen is out of date
+            holds = [{ Id: 'l1', Room__c: 'r1', Age_Group__c: 'g1' }];
+            createRecord.mockClear();
+            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1', 'g2'] } });
+            await settle();
+            expect(createRecord.mock.calls.map((c) => c[0].fields.Age_Group__c)).toEqual(['g2']);
+        });
+
+        test('ACT-12 DATA-6 a room saved when nothing could be loaded still finds the links Salesforce holds', async () => {
+            loadCenter.mockRejectedValueOnce({ body: { message: 'Network unavailable' } });
+            const el = render();
+            await settle();
+            loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'l1', Room__c: 'r1', Age_Group__c: 'g1' }] });
+            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } });
+            await settle();
+            expect(createRecord).not.toHaveBeenCalled();
+            expect(loadCenter.mock.calls[1][0]).toEqual({ fromDate: '2026-12-01', toDate: '2027-01-08' });
+        });
+
+        test("ACT-12 an existing special day's rooms are read around its own date, even beyond the dates held", async () => {
+            const el = render();
+            await settle();
+            const day = { Id: 'sd1', Name: 'Trip', Date__c: '2027-04-09', Closed__c: true };
+            loadCenter.mockResolvedValue({ ...RECORDS, specialDays: [day], specialDayRooms: [{ Id: 'l0', Special_Day__c: 'sd1', Room__c: 'r1' }] });
+            save(el, { type: 'saveRecord', kind: 'specialDay', record: { id: 'sd1', date: '2027-04-09', roomIds: ['r1'] } });
+            await settle();
+            expect(loadCenter.mock.calls[1][0]).toEqual({ fromDate: '2027-04-01', toDate: '2027-05-10' });
+            expect(createRecord).not.toHaveBeenCalled();
+            // With no date given, the date held for that day is used.
+            save(el, { type: 'saveRecord', kind: 'specialDay', record: { id: 'sd1', roomIds: [] } });
+            await settle();
+            expect(loadCenter.mock.calls[3][0]).toEqual({ fromDate: '2027-04-01', toDate: '2027-05-10' });
+            expect(deleteRecord).toHaveBeenCalledWith('l0');
+        });
+
+        test('ACT-7 ACT-12 a refusal sent as a list, as words alone, or with field words alone is shown in its own words', async () => {
+            const el = render();
+            await settle();
+            deleteRecord.mockRejectedValueOnce({ status: 404, body: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] });
+            save(el, { type: 'removeRecord', kind: 'absence', id: 'a1' });
+            await settle();
+            expect(alertText(el)).toBe('entity is deleted');
+            updateRecord.mockRejectedValueOnce('Name: data value too large');
+            save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'x' } });
+            await settle();
+            expect(alertText(el)).toBe('Name: data value too large');
+            updateRecord.mockRejectedValueOnce({ body: { fieldErrors: { Name: 'Name is too long' } } });
+            save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'x' } });
+            await settle();
+            expect(alertText(el)).toBe('Name is too long');
+        });
+
+        test('ACT-8 ACT-13 when a newer load fails after a save, the records are loaded once more before the save is answered', async () => {
+            const el = render();
+            await settle();
+            const after = { ...RECORDS, roomAgeGroups: [{ Id: 'l1', Room__c: 'r1', Age_Group__c: 'g1' }] };
+            let finishReload;
+            let failOther;
+            loadCenter
+                .mockResolvedValueOnce(RECORDS) // the links read before they change
+                .mockReturnValueOnce(new Promise((resolve) => (finishReload = resolve)))
+                .mockReturnValueOnce(new Promise((resolve, reject) => (failOther = reject)))
+                .mockResolvedValue(after);
+            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] }, token: 'tok1' });
+            await settle();
+            need(el, { date: '2027-02-15' });
+            await flush();
+            finishReload(after);
+            await settle();
+            expect(app(el).saved).toBeUndefined();
+            failOther({ body: { message: 'Network unavailable' } });
+            await settle();
+            expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-02-01', toDate: '2027-03-18' });
+            expect(app(el).saved).toEqual({ token: 'tok1', ok: true, error: null });
+            expect(app(el).data.rooms[0].ageGroupIds).toEqual(['g1']);
+            expect(alertText(el)).toBeUndefined();
+        });
+
+        test("ACT-14 when nothing could be loaded as Kvell opened, Try again loads today's records again", async () => {
+            loadCenter.mockRejectedValueOnce({ body: { message: 'Network unavailable' } });
+            const el = render();
+            await settle();
+            expect(alertText(el)).toBe('Network unavailable');
+            const again = el.shadowRoot.querySelector('.again button');
+            expect(again.textContent).toBe('Try again');
+            again.click();
+            await settle();
+            expect(loadCenter).toHaveBeenCalledTimes(2);
+            expect(app(el).data.rooms[0].id).toBe('r1');
+            expect(alertText(el)).toBeUndefined();
+            expect(el.shadowRoot.querySelector('.again')).toBeNull();
+        });
+
+        test('ACT-1 SHOW-22 a center ahead of UTC opens with the 31st day after its today held', async () => {
+            Date.now.mockReturnValue(Date.UTC(2026, 11, 31, 13, 0)); // 2 AM on 1 January in Auckland
+            loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Pacific/Auckland' }] });
+            const el = render();
+            await settle();
+            expect(app(el).today).toBe('2027-01-01');
+            const r = app(el).data.range;
+            expect(r.from <= '2027-01-01' && r.to >= '2027-02-01').toBe(true);
+        });
     });
 });
