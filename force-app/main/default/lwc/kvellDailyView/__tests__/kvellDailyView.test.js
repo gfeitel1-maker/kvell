@@ -70,7 +70,7 @@ describe('daily view', () => {
         expect(labels).toEqual(['Dov T.', '✓ Cara F.']);
         const cover = [...pre.querySelectorAll('.block')].find((b) => b.textContent.includes('Cara'));
         expect(cover.className).toContain('block_cover');
-        expect(cover.getAttribute('aria-label')).toBe('Cara Float, 09:00 to 10:00, covering');
+        expect(cover.getAttribute('aria-label')).toBe('Cara Float, 9:00 AM to 10:00 AM, covering');
         expect(cover.getAttribute('title')).toBe('Cara Float');
     });
 
@@ -85,7 +85,7 @@ describe('daily view', () => {
         const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const alert = el.shadowRoot.querySelector('button[data-kind="under"]');
         expect(alert.textContent.trim()).toBe('⚠ 1 of 2');
-        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 under, 09:00 to 11:00. Assign cover.');
+        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 under, 9:00 AM to 11:00 AM. Assign cover.');
         expect(alert.className).toContain('kv-alert');
 
         const handler = jest.fn();
@@ -106,7 +106,7 @@ describe('daily view', () => {
         const targets = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] button[data-kind="under"]')];
         expect(targets).toHaveLength(1);
         expect(targets[0].textContent.trim()).toBe('⚠ up to 2 under');
-        expect(targets[0].getAttribute('aria-label')).toBe('Toddlers: up to 2 under, 08:00 to 08:10. Assign cover.');
+        expect(targets[0].getAttribute('aria-label')).toBe('Toddlers: up to 2 under, 8:00 AM to 8:10 AM. No teachers 8:05 AM to 8:10 AM. Assign cover.');
         expect(targets[0].dataset.start).toBe('08:00');
         expect(targets[0].dataset.end).toBe('08:10');
     });
@@ -121,7 +121,7 @@ describe('daily view', () => {
         const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] }));
         const mark = el.shadowRoot.querySelector('[data-kind="noLead"]');
         expect(mark.getAttribute('role')).toBe('note');
-        expect(mark.getAttribute('aria-label')).toBe('Toddlers: no lead from 13:00 to 14:00.');
+        expect(mark.getAttribute('aria-label')).toBe('Toddlers: no lead, 1:00 PM to 2:00 PM.');
         expect(el.shadowRoot.querySelector('button[data-kind="noLead"]')).toBeNull();
     });
 
@@ -139,7 +139,7 @@ describe('daily view', () => {
             { under: 'short', cover: 'coverage' }
         );
         const alert = el.shadowRoot.querySelector('button[data-kind="under"]');
-        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 short, 09:00 to 11:00. Assign coverage.');
+        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 short, 9:00 AM to 11:00 AM. Assign coverage.');
     });
 
     test('a closed day says so instead of showing an empty grid', () => {
@@ -163,11 +163,11 @@ describe('daily view', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('a room with no age group shows a question instead of a number', () => {
+    test('a room with no age group shows that the ratio cannot be worked out', () => {
         const input = data();
         input.rooms = [{ ...input.rooms[0], ageGroupIds: [] }, input.rooms[1]];
         const el = render(input);
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('age group?');
+        expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('⚠ Ratio unknown');
     });
 
     test('renders nothing at all until it has a plan', () => {
@@ -180,7 +180,7 @@ describe('daily view', () => {
         const el = render(data());
         const tod = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] [data-kind="staffing"]')];
         expect(tod.map((c) => c.textContent)).toEqual(['2 of 2', '2 of 1', '2 of 2']);
-        expect(tod[1].getAttribute('aria-label')).toBe('Toddlers: 2 of 1 teachers, 12:30 to 14:30.');
+        expect(tod[1].getAttribute('aria-label')).toBe('Toddlers: 2 of 1 teachers, 12:30 PM to 2:30 PM.');
     });
 
     test('one overlap only narrows the blocks that overlap, not the whole day', () => {
@@ -214,7 +214,7 @@ describe('daily view', () => {
         for (const roomId of ['r-tod', 'r-pre']) {
             const block = el.shadowRoot.querySelector(`.column[data-room-id="${roomId}"] .block[data-teacher-id="t-cara"]`);
             expect(block.textContent.trim()).toBe('✕ Cara F.');
-            expect(block.getAttribute('aria-label')).toBe('Cara Float, 09:00 to 10:00, double-booked');
+            expect(block.getAttribute('aria-label')).toBe('Cara Float, 9:00 AM to 10:00 AM, double-booked');
         }
     });
 
@@ -262,13 +262,13 @@ describe('daily view', () => {
         el.teachers = input.teachers.filter((t) => t.id !== 't-ghost');
         document.body.appendChild(el);
         expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['(no name)', 'Empty', 'Toddlers']);
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toEqual(['age group?', 'needs 0', 'needs 2']);
+        expect(all(el, '.room-needs').map((n) => n.textContent)).toEqual(['⚠ Ratio unknown', 'needs 0', 'needs 2']);
         const ghost = el.shadowRoot.querySelector('.block[data-teacher-id="t-ghost"]');
         expect(ghost.textContent.trim()).toBe('(no name)');
         const unknown = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-q"] [data-kind="staffing"]')];
-        expect(unknown.map((c) => c.textContent)).toEqual(['0 of ?', '1 of ?', '0 of ?']);
+        expect(unknown.map((c) => c.textContent)).toEqual(['⚠ 0 of ?', '⚠ 1 of ?', '⚠ 0 of ?']);
         const ana = el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]');
-        expect(ana.getAttribute('aria-label')).toBe('Ana Example (lead), 07:00 to 18:00');
+        expect(ana.getAttribute('aria-label')).toBe('Ana Example (lead), 7:00 AM to 6:00 PM');
 
         const night = render({ ...data(), center: { openTime: '00:00', closeTime: '24:00', openWeekdays: [1, 2, 3, 4, 5] } });
         const hours = all(night, '.hour').map((n) => n.textContent);
@@ -297,5 +297,134 @@ describe('daily view', () => {
         toggle.click();
         await Promise.resolve();
         expect(el.shadowRoot.querySelector('.legend')).toBeNull();
+    });
+});
+
+// Cases an adversarial test round found (2026-12-05).
+describe('daily view, break round', () => {
+    test('a name of only spaces shows as (no name)', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: '   ' } : t));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('(no name)');
+    });
+
+    test('a center with no rooms says so instead of showing an empty grid', () => {
+        const el = render(data({ rooms: [], usualBlocks: [] }));
+        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No rooms set up yet.');
+        expect(el.shadowRoot.querySelector('.scroller')).toBeNull();
+    });
+
+    test('rooms with no display order sort by name with numbers in order', () => {
+        const rooms = ['Room 10', 'Room 2', 'Room 1'].map((name, i) => ({ id: `r${i}`, name, active: true, childCount: 0, ageGroupIds: ['pre'] }));
+        const el = render(data({ rooms, usualBlocks: [] }));
+        expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['Room 1', 'Room 2', 'Room 10']);
+    });
+
+    test('two teachers who would share a short name keep their full names', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: 'Ana Ebbington' } : t));
+        const el = render(input);
+        const labels = all(el, '.column[data-room-id="r-tod"] .block').map((b) => b.textContent.trim());
+        expect(labels).toEqual(['Ana Example', 'Ana Ebbington']);
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Dov T.');
+    });
+
+    test('a short under stretch does not cover the label after it', () => {
+        const input = data({
+            usualBlocks: [...data().usualBlocks, { id: 'k1', teacherId: 't-ben', kind: 'break', weekday: 1, start: '12:00', end: '12:05' }]
+        });
+        const el = render(input);
+        const cells = all(el, '.column[data-room-id="r-tod"] .staffing > *');
+        const i = cells.findIndex((c) => c.dataset.kind === 'under');
+        expect(cells[i].getAttribute('style')).toContain('height:6px');
+        expect(cells[i + 1].getAttribute('style')).toContain('padding-top:18px');
+    });
+
+    test('a short under stretch drops a label with too little room left, and the next button starts below it', () => {
+        // Toddlers needs 2: under 08:00-08:05, fine 08:05-08:10, under 08:10-08:15, fine after.
+        const brk = (id, start, end) => ({ id, teacherId: 't-ben', kind: 'break', weekday: 1, start, end });
+        const el = render(data({ usualBlocks: [...data().usualBlocks, brk('k1', '08:00', '08:05'), brk('k2', '08:10', '08:15')] }));
+        const cells = all(el, '.column[data-room-id="r-tod"] .staffing > *');
+        const i = cells.findIndex((c) => c.dataset.kind === 'under');
+        expect(cells[i + 1].textContent.trim()).toBe('');
+        expect(cells[i + 2].dataset.kind).toBe('under');
+        // The first button is drawn 24px tall; the second starts below it, not 12px into it.
+        const topOf = (c) => Number(/top:([\d.]+)px/.exec(c.getAttribute('style'))[1]);
+        expect(topOf(cells[i + 2])).toBe(topOf(cells[i]) + 24);
+    });
+
+    test('rooms that exist but are all inactive say so', () => {
+        const input = data({ usualBlocks: [] });
+        input.rooms = input.rooms.map((r) => ({ ...r, active: false }));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
+    });
+
+    test('short names that clash in different rooms keep their full names', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Ana Eastwood' } : t));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('Ana Example');
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Ana Eastwood');
+    });
+
+    test('a child count that cannot be judged is named as the cause, not the ratio', () => {
+        const input = data();
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -8 } : r));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('⚠ Child count unknown');
+        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
+        expect(cell.getAttribute('aria-label')).toContain("The child count can't be worked out.");
+    });
+
+    test('Escape closes the legend from anywhere in the view', async () => {
+        const el = render(data());
+        el.shadowRoot.querySelector('[data-legend-toggle]').click();
+        await Promise.resolve();
+        el.shadowRoot.querySelector('.block').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
+    });
+
+    test('a ratio that cannot be worked out is shown as a warning', () => {
+        const input = data();
+        input.rooms = [{ ...input.rooms[0], ageGroupIds: ['nope'] }, input.rooms[1]];
+        const el = render(input);
+        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
+        expect(cell.className).toContain('kv-alert');
+        expect(cell.getAttribute('aria-label')).toContain("The ratio can't be worked out.");
+    });
+
+    test('an emoji in a last name is kept whole when shortened', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Dov 😀Smith' } : t));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Dov 😀.');
+    });
+
+    test('a plan without a no-lead list still draws', () => {
+        const input = data();
+        const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
+        const plan = planDay(input, MONDAY);
+        el.plan = { ...plan, rooms: plan.rooms.map((r) => ({ ...r, noLead: undefined })) };
+        el.rooms = input.rooms;
+        el.teachers = input.teachers;
+        document.body.appendChild(el);
+        expect(all(el, '.lead-mark')).toHaveLength(0);
+        expect(all(el, '.block').length).toBeGreaterThan(0);
+    });
+
+    test('the legend is a pop-up tied to its button, and Escape closes it', async () => {
+        const el = render(data());
+        const toggle = el.shadowRoot.querySelector('[data-legend-toggle]');
+        toggle.click();
+        await Promise.resolve();
+        const legend = el.shadowRoot.querySelector('.legend');
+        expect(toggle.getAttribute('aria-controls')).toBe(legend.id);
+        legend.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe(toggle);
     });
 });

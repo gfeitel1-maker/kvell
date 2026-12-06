@@ -1,20 +1,29 @@
 <template>
-    <div class="view" lwc:if={hasPlan}>
+    <div class="view" lwc:if={hasPlan} onkeydown={handleKeydown}>
         <template lwc:if={isClosed}>
             <p class="closed kv-card">{closedText}</p>
         </template>
         <template lwc:else>
             <div class="toolbar">
-                <button class="kv-button kv-button_secondary" aria-expanded={legendExpanded} onclick={toggleLegend}>{legendLabel}</button>
+                <button
+                    class="kv-button kv-button_secondary"
+                    aria-expanded={legendExpanded}
+                    aria-controls="legend"
+                    data-legend-toggle
+                    onclick={toggleLegend}
+                >
+                    {legendLabel}
+                </button>
+                <template lwc:if={showLegend}>
+                    <ul id="legend" class="legend kv-card" aria-label="Legend">
+                        <template for:each={legendItems} for:item="item">
+                            <li key={item.key} data-key={item.key}><span class="legend-symbol">{item.symbol}</span>{item.text}</li>
+                        </template>
+                    </ul>
+                </template>
             </div>
-            <template lwc:if={showLegend}>
-                <ul class="legend kv-card">
-                    <template for:each={legendItems} for:item="item">
-                        <li key={item.key} data-key={item.key}><span class="legend-symbol">{item.symbol}</span>{item.text}</li>
-                    </template>
-                </ul>
-            </template>
-            <div class="scroller">
+            <p lwc:if={hasNoRooms} class="closed kv-card">{noRoomsText}</p>
+            <div lwc:else class="scroller">
                 <div class="head" style={gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={columns} for:item="column">
