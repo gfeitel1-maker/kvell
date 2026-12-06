@@ -19,13 +19,18 @@ private class KvellTimeOffFormTest {
 
     /** A user with only the form's grants: read and create on requests, those fields, nothing else. */
     private static User guest() {
+        return guest(FORM_FIELDS);
+    }
+
+    /** The same, granting only the given fields. */
+    private static User guest(List<String> formFields) {
         User u = minimumUser();
         System.runAs(new User(Id = UserInfo.getUserId())) {
             PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + Crypto.getRandomInteger().toString().replace('-', 'n'), Label = 'Kvell form test');
             insert form;
             insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Request__c', PermissionsRead = true, PermissionsCreate = true);
             List<FieldPermissions> fields = new List<FieldPermissions>();
-            for (String f : FORM_FIELDS) {
+            for (String f : formFields) {
                 fields.add(new FieldPermissions(ParentId = form.Id, SobjectType = 'Kvell_Request__c', Field = 'Kvell_Request__c.' + f,
                     PermissionsRead = true, PermissionsEdit = true));
             }
@@ -214,6 +219,15 @@ private class KvellTimeOffFormTest {
     @IsTest
     static void withoutTheFormsPermissionSetNothingIsSaved() {
         Assert.areEqual('closed', sendAs(minimumUser(), 'ana@example.invalid').outcome);
+        Assert.areEqual(0, saved().size());
+    }
+
+    // ACCESS-29
+    @IsTest
+    static void aGuestMissingAnyFieldTheFormFillsSavesNothing() {
+        List<String> fewer = FORM_FIELDS.clone();
+        fewer.remove(fewer.indexOf('Text__c'));
+        Assert.areEqual('closed', sendAs(guest(fewer), 'ana@example.invalid').outcome);
         Assert.areEqual(0, saved().size());
     }
 
