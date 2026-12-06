@@ -1,6 +1,6 @@
 import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, clock, spoken } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
 
@@ -27,7 +27,7 @@ describe('room column layout', () => {
     });
 
     test('the day summary counts rooms under, rooms with no lead, unknown needs, teachers absent and covers', () => {
-        const data = smallCenter({
+        const data = leadCenter({
             absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' }]
         });
@@ -37,7 +37,7 @@ describe('room column layout', () => {
     });
 
     test('problem stretches split where the kind of problem changes, and read in words', () => {
-        const data = smallCenter({ absences: [
+        const data = leadCenter({ absences: [
             { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' },
             { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '09:30' }
         ], dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] });
@@ -49,11 +49,11 @@ describe('room column layout', () => {
             { start: '09:30', end: '12:30', short: 2, uniform: false, noLead: false, unknown: false }
         ]);
         expect(stretches.slice(0, 3).map((p) => problemWords(p, planned))).toEqual(['1 under', '3 under, no lead', 'up to 2 under']);
-        const unknown = smallCenter();
+        const unknown = leadCenter();
         unknown.rooms = unknown.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
         const bad = planDay(unknown, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
         expect(problemStretches(bad, { start: 420, end: 1080 }).map((p) => problemWords(p, bad))).toEqual(["Need unknown: the child count can't be worked out"]);
-        const noGroup = smallCenter();
+        const noGroup = leadCenter();
         noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const ratio = planDay(noGroup, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
         expect(problemWords(problemStretches(ratio, { start: 420, end: 1080 })[0], ratio, { ratio: 'rule' })).toBe("Need unknown: the rule can't be worked out");

@@ -25,7 +25,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R11 | End not after start is refused; outside opening hours is allowed and flagged | built |
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, count over limit, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
-| R13a | A room that needs a teacher but has no lead present is flagged | built |
+| R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
 | R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
 | R15 | Undo, one step at a time | later (screens) |
 | R16 | Every change recorded in history | later (server) |
@@ -53,8 +53,9 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   flag every weekly schedule.
 - **A special day only narrows the hours.** One that would widen them, or names a missing room, is
   flagged.
-- **A cover that provides the room's only lead is still needed** (R13 with D35). A cover into the
-  teacher's own usual room is never needed.
+- **A cover that provides the room's only lead is still needed**, when the center has the lead check
+  on (R13 with R13a, D74); with it off, the ratio alone decides. A cover into the teacher's own usual
+  room is never needed.
 - **"Not needed" is judged in a fixed order, with earlier spare covers counted as gone.** Two
   covers that are only needed together are never both flagged (found in the 2026-12-05 break round).
 - **A cover during its teacher's absence** is shown as a problem (filed under R3), since it fills

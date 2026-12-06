@@ -181,10 +181,10 @@ function roundUp({ data, today, section, chosen }) {
         });
     }
 
-    // Setup needs from the records themselves: a room with no lead on its usual schedule today, and
-    // an age group whose ratio can't be used.
+    // Setup needs from the records themselves: a room with no lead on its usual schedule today (only
+    // when the center asks for a lead, R13a, D74), and an age group whose ratio can't be used.
     const leadsHome = new Set(plan ? plan.teachers.filter((t) => teachersById.get(t.teacherId)?.role === 'lead').map((t) => t.homeRoomId) : []);
-    for (const { planned } of ordered) {
+    for (const { planned } of data.center?.leadRequired === true ? ordered : []) {
         if (!leadsHome.has(planned.roomId) && planned.required.some((q) => q.need > 0)) {
             setup.push({
                 id: `nolead-home-${planned.roomId}`,

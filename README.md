@@ -8,7 +8,7 @@ The product decisions and the builders' spec live in the project wiki
 
 ## Trying it without Salesforce
 
-`preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (one lead),
+`preview/syntheticCenter.js` is a made-up center: 30 rooms, three teachers per room (two leads and an assistant),
 5 floats, and a demo Monday with absences, covers and a room closing early. Build the preview with
 `npm run preview:build`, then serve the `preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.

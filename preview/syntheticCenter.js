@@ -1,6 +1,6 @@
 /**
  * A synthetic center for trying Kvell without Salesforce (Greg, 2026-12-05): 30 rooms, three
- * teachers per room (one lead, two assistants) and 5 floats. Every name is invented, and the
+ * teachers per room (two leads and an assistant, D75) and 5 floats. Every name is invented, and the
  * ratios are sample figures, not any state's rules.
  *
  * The same input always gives the same center: nothing here is random.
@@ -69,10 +69,10 @@ export function usualCenter() {
                 napEnd: group.nap[1],
                 ageGroupIds: [group.id]
             });
-            // One lead and two assistants, all 7:30 to 5:30. Breaks are staggered through the late
-            // morning so only one teacher is away at a time; the lead also has an hour of planning
-            // during nap.
-            const staff = ['lead', 'assistant', 'assistant'];
+            // Two leads and an assistant (D75), all 7:30 to 5:30. Breaks are staggered through the
+            // late morning so only one teacher is away at a time; the first lead also has an hour of
+            // planning during nap.
+            const staff = ['lead', 'lead', 'assistant'];
             staff.forEach((role, k) => {
                 person++;
                 const teacherId = `t-${String(person).padStart(3, '0')}`;
@@ -80,7 +80,7 @@ export function usualCenter() {
                 addBlock(teacherId, 'room', '07:30', '17:30', roomId);
                 const breakStart = plus('10:00', ((roomNumber + k * 2) % 6) * 15); // 10:00 to 11:15 starts, clear of nap
                 addBlock(teacherId, 'break', breakStart, plus(breakStart, 30));
-                if (role === 'lead') addBlock(teacherId, 'planning', group.nap[0], plus(group.nap[0], 60));
+                if (k === 0) addBlock(teacherId, 'planning', group.nap[0], plus(group.nap[0], 60));
             });
         }
     }

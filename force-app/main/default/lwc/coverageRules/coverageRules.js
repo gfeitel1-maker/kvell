@@ -211,6 +211,8 @@ function prepare(data, date) {
         closed: !openWeekdays.has(weekday),
         usualOpen,
         usualClose,
+        // R13a: the lead check is off unless the center asks for it (D74).
+        leadRequired: center.leadRequired === true,
         open: usualOpen,
         close: usualClose,
         roomHours: new Map(),
@@ -722,7 +724,7 @@ function notNeededCovers(ctx, rooms, locations) {
             const g = gone.get(place.roomId);
             const isLead = teacher.role === 'lead';
             const othersLead = r.leads[i] - g.leads[i] - (isLead ? 1 : 0) > 0;
-            const leadOk = need === 0 || !isLead || othersLead;
+            const leadOk = !ctx.leadRequired || need === 0 || !isLead || othersLead;
             const spare = r.present[i] - g.count[i] - 1 >= need && leadOk;
             if (anyway || spare) {
                 if (!marks.has(place.coverId)) marks.set(place.coverId, Array(SLOTS).fill(false));
@@ -766,8 +768,8 @@ function publicRoom({ room, children, required, present, leads }, ctx) {
             (s) => String(s.need - s.have),
             (s) => s.need !== null && s.have < s.need
         ).map((s) => ({ short: s.need - s.have, start: s.start, end: s.end })),
-        // R13a: needs a teacher but no lead is present (D35).
-        noLead: stretches(slots, () => 1, (s) => s.need !== null && s.need >= 1 && !s.lead).map((s) => ({
+        // R13a: needs a teacher but no lead is present, only when the center asks (D74).
+        noLead: stretches(slots, () => 1, (s) => ctx.leadRequired && s.need !== null && s.need >= 1 && !s.lead).map((s) => ({
             start: s.start,
             end: s.end
         }))
@@ -930,7 +932,7 @@ function effectsOf(work, teacher, chosenRoomId, start, end) {
             if (!worse.has(r.room.id)) worse.set(r.room.id, Array(SLOTS).fill(0));
             worse.get(r.room.id)[i] = after;
         }
-        if (teacher.role === 'lead' && need >= 1 && r.leads[i] === 1) {
+        if (ctx.leadRequired && teacher.role === 'lead' && need >= 1 && r.leads[i] === 1) {
             if (!lost.has(r.room.id)) lost.set(r.room.id, Array(SLOTS).fill(false));
             lost.get(r.room.id)[i] = true;
         }

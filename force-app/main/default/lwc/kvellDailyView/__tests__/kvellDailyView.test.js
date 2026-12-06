@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 
-import { smallCenter as data, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as data, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 function render(input, words) {
     const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
@@ -60,14 +60,14 @@ describe('daily view', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
     });
 
-    test('SHOW-5 no lead has a dashed blue edge, says so on hover, and opens Assign cover (D35, D52)', () => {
-        const el = render(data({ absences: [absent('t-ana', '09:00', '10:00')],
+    test('SHOW-5 no lead has a dashed blue edge, says so on hover, and opens Assign cover (D74)', () => {
+        const el = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
         const nolead = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-nolead'));
         expect([nolead.tagName, marks(nolead)]).toEqual(['BUTTON', ['kv-mark-nolead']]);
         expect(nolead.getAttribute('aria-label')).toBe('Toddlers, 9:00 AM to 10:00 AM: 2 of 2 teachers, no lead. Assign cover.');
         expect(shared).toMatch(/\.kv-mark-nolead \{\s*background: var\(--kv-blue-tint\);\s*border: 2px dashed/);
-        const both = render(data({ absences: [absent('t-ana', '09:00', '10:00')] }));
+        const both = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00')] }));
         expect(marks(segs(both, 'r-tod').find((s) => s.tagName === 'BUTTON'))).toEqual(['kv-mark-under', 'kv-mark-nolead']);
     });
 
