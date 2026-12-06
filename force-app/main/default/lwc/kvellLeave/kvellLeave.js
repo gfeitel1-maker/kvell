@@ -132,7 +132,7 @@ export default class KvellLeave extends LightningElement {
     formErrors = []; // { field, text }: field is the control it is about, or null for none
     confirmRemoveId = null;
     focusNote = false;
-    focusRow = null; // { id, action }: the row button to focus after Remove asks or Keep answers
+    focusRow = null; // { id, action }: the row button to focus after its editor closes
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
     pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
     pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
@@ -628,9 +628,9 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Close (top right of every panel) or Escape puts the panel away, with focus back on what opened
-     * it: Add request closes as Cancel does; a request is put away, its row focused, unless changes to
+     * it: New request closes (U20); a request is put away, its row focused, unless changes to
      * it aren't saved, which is said first (pressed again, it goes without them, as LEAVE-12); Record
-     * absence closes, focus back on the row's Change or on Record absence.
+     * absence closes, focus back on the row's name or on Record absence.
      */
     closePanel() {
         if (this.isAbsences) {
@@ -662,7 +662,10 @@ export default class KvellLeave extends LightningElement {
 
     /** Escape anywhere in a panel puts it away (the teacher field's own Escape closes only its list). */
     panelKey(event) {
-        if (event.key === 'Escape') this.closePanel();
+        if (event.key !== 'Escape') return;
+        // Escape on "Remove this absence?" keeps it, as Keep does (LEAVE-17); otherwise the panel goes.
+        if (this.askingRemove) this.keepAbsence();
+        else this.closePanel();
     }
 
     get detail() {
@@ -1149,7 +1152,7 @@ export default class KvellLeave extends LightningElement {
         return this.add.fileName || 'No file chosen';
     }
 
-    /** Cancel, Close or Escape closes Add request; focus goes back to the button that opened it. */
+    /** Close or Escape closes New request; focus goes back to Add request, which opened it. */
     cancelAdding() {
         this.adding = false;
         this.reading++;
@@ -1273,11 +1276,9 @@ export default class KvellLeave extends LightningElement {
                     teacher: inactive.has(a.teacherId) ? `${name} (inactive)` : name,
                     times: timesText(a.start, a.end),
                     reason: a.reason?.trim() || '—',
-                    confirming: this.confirmRemoveId === a.id,
-                    removeLabel: `Remove ${name}'s ${word('absence', this.words)} on ${when}`,
                     changeLabel: `Change ${name}'s ${word('absence', this.words)} on ${when}`,
                     editing: String(this.editingId === a.id),
-                    className: this.confirmRemoveId === a.id || this.editingId === a.id ? 'kv-selected' : ''
+                    className: this.editingId === a.id ? 'kv-selected' : ''
                 };
             });
     }
@@ -1324,27 +1325,42 @@ export default class KvellLeave extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(to, HOLD_BEFORE + 1) } }));
     }
 
+    /** U9: the absence open in the editor can be removed there, a quiet button that asks first (LEAVE-17). */
+    get showRemove() {
+        return Boolean(this.editingId) && !this.askingRemove;
+    }
+
+    get askingRemove() {
+        return Boolean(this.editingId) && this.confirmRemoveId === this.editingId;
+    }
+
+    get removeLabel() {
+        const a = (this._data?.absences ?? []).find((x) => x.id === this.editingId);
+        return a ? `Remove ${this.teacherName(a.teacherId)}'s ${word('absence', this.words)} on ${shortDate(a.date)}` : '';
+    }
+
+    get removeQuestion() {
+        return `Remove this ${word('absence', this.words)}?`;
+    }
+
     // The pressed button is replaced by others, so focus moves to the one now in its place.
-    askRemove(event) {
-        this.confirmRemoveId = event.currentTarget.dataset.id;
-        this.focusRow = { id: this.confirmRemoveId, action: 'remove' };
+    askRemove() {
+        this.confirmRemoveId = this.editingId;
+        this.focusNext = '[data-panel="record"] [data-action="remove"]';
     }
 
     keepAbsence() {
-        this.focusRow = { id: this.confirmRemoveId, action: 'ask-remove' };
         this.confirmRemoveId = null;
+        this.focusNext = '[data-panel="record"] [data-action="ask-remove"]';
     }
 
-    /** Escape on "Remove it?" keeps the absence, as Keep does, with focus back on its Remove. */
-    removeKey(event) {
-        if (event.key === 'Escape' && this.confirmRemoveId === event.currentTarget.dataset.id) this.keepAbsence();
-    }
-
-    removeAbsence(event) {
-        const id = event.currentTarget.dataset.id;
-        this.send({ type: 'removeRecord', kind: 'absence', id });
+    /** Removed: the editor closes, focus going to Record absence, since the row is gone. */
+    removeAbsence() {
+        this.send({ type: 'removeRecord', kind: 'absence', id: this.editingId });
         this.confirmRemoveId = null;
-        if (id === this.editingId) this.stopEditing();
+        this.stopEditing();
+        this.recording = false;
+        this.focusNext = '[data-action="record"]';
         this.say(`${Word('absence', this.words)} removed.`);
     }
 
@@ -1360,7 +1376,7 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = '[data-panel="record"] h2';
     }
 
-    /** Change opens a row in the editor beside the list, its teacher, day, times and reason ready to change (U19). */
+    /** Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9). */
     changeAbsence(event) {
         const a = (this._data?.absences ?? []).find((x) => x.id === event.currentTarget.dataset.id);
         const inactive = this.teachers.some((t) => t.id === a.teacherId && t.active === false);
@@ -1387,13 +1403,6 @@ export default class KvellLeave extends LightningElement {
         this.formErrors = [];
         this.comboOpen = null;
         this.form = { ...this.emptyForm(), date: this.form.date };
-    }
-
-    /** Cancel: a change is left as it was, focus back on its row's Change; a new one's form is emptied. */
-    cancelForm() {
-        const id = this.editingId;
-        this.stopEditing();
-        if (id) this.focusRow = { id, action: 'change' };
     }
 
     /** The center's absence reasons, as Record absence offers them. */

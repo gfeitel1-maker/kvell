@@ -62,9 +62,9 @@
                 <div class="panel">
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
-                            <h2 class="kv-panel-title kv-focus" tabindex="-1">Add request</h2>
+                            <h2 class="kv-panel-title kv-focus" tabindex="-1">New request</h2>
                         </div>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label="Close Add request" onclick={closePanel}>Close</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label="Close New request" onclick={closePanel}>Close</button>
                     </div>
                     <label class="kv-field">
                         <span>Paste the message</span>
@@ -84,9 +84,9 @@
                     <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
                     <p lwc:if={addView.hasError} class="kv-error" role="alert">Check the marked field.</p>
                     <p class="kv-label">Kvell reads the sender, days, times and kind from it. You check them before accepting.</p>
+                    <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                     <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Add request</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelAdding}>Cancel</button>
+                        <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
                     </div>
                     <p class="kv-label" data-note="not-built">{notBuilt}</p>
                     <div lwc:if={kvellEmail} class="forward" data-note="address">
@@ -308,28 +308,16 @@
                             <th scope="col">{absenceHeads.teacher}</th>
                             <th scope="col">Time</th>
                             <th scope="col">{absenceHeads.reason}</th>
-                            <th scope="col"><span class="sr">Actions</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         <template for:each={absenceRows} for:item="row">
-                            <tr key={row.id} class={row.className} data-id={row.id}>
+                            <!-- U9: a row is chosen to open it in the side panel, as on Rooms and Teachers; its one Tab stop is the teacher's name. -->
+                            <tr key={row.id} class={row.className} data-id={row.id} onclick={changeAbsence}>
                                 <td class="kv-nowrap">{row.date}</td>
-                                <td class="name">{row.teacher}</td>
+                                <td class="name"><button class="pick kv-focus" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing}>{row.teacher}</button></td>
                                 <td class="kv-nowrap">{row.times}</td>
                                 <td class="name">{row.reason}</td>
-                                <td class="kv-nowrap end" data-id={row.id} onkeydown={removeKey}>
-                                    <template lwc:if={row.confirming}>
-                                        <span class="kv-label">Remove it?</span>
-                                        <button class="kv-button kv-focus kv-button_small" data-action="remove" data-id={row.id} aria-label={row.removeLabel} onclick={removeAbsence}>Remove</button>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="keep" onclick={keepAbsence}>Keep</button>
-                                    </template>
-                                    <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="change" data-id={row.id} aria-label={row.changeLabel} aria-pressed={row.editing} onclick={changeAbsence}>Change</button>
-                                        <!-- Remove is the shared quiet text button, set apart from Change (U22); it still asks first. -->
-                                        <button class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-id={row.id} aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
-                                    </template>
-                                </td>
                             </tr>
                         </template>
                     </tbody>
@@ -422,9 +410,15 @@
                             <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                         </template>
                     </ul>
+                    <!-- Save, and for an absence being changed a quiet Remove that asks first on the line (U9); Close puts the editor away (U20). -->
                     <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="save-absence" aria-disabled={savingAbsence} onclick={saveAbsence}>Save</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-absence" onclick={cancelForm}>Cancel</button>
+                        <button lwc:if={showRemove} class="kv-button kv-button_text kv-focus remove" data-action="ask-remove" aria-label={removeLabel} onclick={askRemove}>Remove</button>
+                    </div>
+                    <div lwc:if={askingRemove} class="kv-ask" role="group" aria-label={removeQuestion}>
+                        <p>{removeQuestion}</p>
+                        <button class="kv-button kv-focus" data-action="remove" aria-label={removeLabel} onclick={removeAbsence}>Remove</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="keep" onclick={keepAbsence}>Keep</button>
                     </div>
                 </div>
             </div>
