@@ -655,7 +655,8 @@ describe('Kvell app shell, home', () => {
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
         expect(home().shadowRoot.querySelector('[data-group="requests"] .count').textContent.replace(/\D/g, '')).toBe('2');
-        expect(navItem('home').badge).toBe('2');
+        // Today's count is rooms under and setup needs; requests are counted beside Time off (U7).
+        expect(navItem('home').badge).toBeUndefined();
         home().shadowRoot.querySelector('[data-group="requests"] button[data-id="request-q1"]').click();
         await flush();
         home().shadowRoot.querySelector('[data-action="request"]').click();
