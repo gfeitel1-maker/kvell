@@ -37,3 +37,9 @@ saving is tried without an org. Test centers shared by every test are in `previe
 Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in `skills/`:
 `deploy-to-org` (deploy and run the Apex tests) and `load-demo-center` (fill an empty org with the
 made-up demo center, from `preview/demoRecords.js`).
+
+## Licence
+
+Kvell is free to read, fork and use for noncommercial purposes under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). Selling it or using it commercially needs
+the copyright holder's permission.

@@ -21,5 +21,6 @@
     "globals": "^17.15.0",
     "lwc": "^9.6.1",
     "rollup": "^4.70.0"
-  }
+  },
+  "license": "PolyForm-Noncommercial-1.0.0"
 }
