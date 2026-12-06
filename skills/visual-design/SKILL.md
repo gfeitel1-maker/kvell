@@ -30,7 +30,7 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    - the work area
    - the panel on the right, if the screen has one
    Then decide where this screen's one point of emphasis is. Only one element may be the loudest thing on the screen.
-3. **Use only tokens.** Use only the tokens and classes in `kvell/force-app/main/default/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
+3. **Use only tokens** (the full catalogue of tokens, shared classes and layout patterns is `skills/styling-conventions/SKILL.md`). Use only the tokens and classes in `kvell/force-app/main/default/lwc/kvellStyles/kvellStyles.css`. If you need something new, add it there as a token with a comment naming the decision it serves. Never set a one-off value in a component. `scripts/styles.test.js` fails on stray colours.
 4. **Choose where details open, using the rule below.** Write the choice in the component's CSS comment.
 5. **Design every state** in the States section before calling the screen done.
 6. **Write the words** to the Writing rules.
