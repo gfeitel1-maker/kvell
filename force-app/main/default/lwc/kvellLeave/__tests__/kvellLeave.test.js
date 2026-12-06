@@ -70,6 +70,18 @@ async function setField(root, sel, value, type = 'change') {
     node.dispatchEvent(new CustomEvent(type));
     await flush();
 }
+/** Whatever holds the records answers a change sent with a token (the Accept). */
+async function answer(el, change, ok = true, error = null) {
+    el.saved = { token: change.token, ok, error };
+    await flush();
+}
+/** Every text under a node, through the shadow roots of the components inside it. */
+function deepText(node) {
+    let out = node.nodeType === 3 ? node.textContent : '';
+    if (node.shadowRoot) out += deepText(node.shadowRoot);
+    for (const child of node.childNodes ?? []) out += deepText(child);
+    return out;
+}
 async function showAbsences(el) {
     await click(el, '[data-section="absences"].switch');
 }
@@ -160,7 +172,8 @@ describe('LEAVE-8 a message shows only on this screen, like a reason', () => {
             const el = createElement('c-x', { is });
             Object.assign(el, props);
             document.body.appendChild(el);
-            expect([is.name, el.shadowRoot.textContent.includes('4410'), el.shadowRoot.textContent.includes('7731')]).toEqual([is.name, false, false]);
+            const all = deepText(el);
+            expect([is.name, all.length > 0, all.includes('4410'), all.includes('7731')]).toEqual([is.name, true, false, false]);
         }
     });
 });
@@ -264,15 +277,19 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [
             { type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick' } },
             { type: 'saveRecord', kind: 'request', record: { id: 'rq-1', teacherId: 't-ana', kind: 'sick', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00', status: 'accepted', checked: true } }
-        ] }]);
-        // Nothing is claimed until the records come back with the request accepted.
+        ], token: expect.stringMatching(/^accept-\d+$/) }]);
+        // Nothing is claimed until whatever holds the records answers this Accept's own token.
         expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
         expect($(el, '[data-action="accept"]').disabled).toBe(true);
         await click(el, '[data-action="accept"]');
         expect(sent()).toHaveLength(1);
-        el.data = { ...el.data, requests: el.data.requests.map((r) => (r.id === 'rq-1' ? { ...r, status: 'accepted' } : r)) };
-        await flush();
+        // An answer to some other change settles nothing.
+        await answer(el, { token: 'other' });
+        expect(el.saved).toEqual({ token: 'other', ok: true, error: null });
+        expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
+        await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
+        expect($(el, '[data-action="accept"]').disabled).toBe(false);
         const opened = jest.fn();
         el.addEventListener('openday', opened);
         await click(el, '[data-action="openday"]');
@@ -296,8 +313,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
             ['request', 'accepted', undefined]
         ]);
         expect(text($(el, '.note span'))).toBe('Saving 4 days for Cara Float…');
-        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, status: 'accepted' } : r)) };
-        await flush();
+        await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Cara Float on 4 days (Wed, Dec 23 to Mon, Dec 28); 3 closed days skipped, 1 day already recorded.');
     });
 
@@ -308,10 +324,10 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         // Held for the whole day, and for a stretch that takes in all of 1 PM to 3 PM.
         data.absences.push({ id: 'a-8', teacherId: 't-ana', date: '2026-12-21', start: null, end: null }, { id: 'a-9', teacherId: 't-ana', date: '2026-12-23', start: '12:00', end: '15:00' });
         const el = render(data);
+        const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, status: 'accepted' } : r)) };
-        await flush();
+        await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Thu, Dec 24); 1 closed day skipped, 2 days already recorded.');
     });
 
@@ -348,8 +364,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
             await setField(panel(el, 'request'), 'select[data-field="kind"]', kind);
             await click(el, '[data-action="accept"]');
             const reason = sent().at(-1).changes[0].record.reason;
-            el.data = { ...el.data }; // the records come back, so another Accept can go
-            await flush();
+            await answer(el, sent().at(-1), false); // answered, so another Accept can go
             return reason;
         };
         expect(await reasonFor('sick')).toBe('Sick');
@@ -370,19 +385,40 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toHaveLength(1);
     });
 
-    test('if a save fails, the request stays new and the screen says not everything was saved', async () => {
+    test('if a save fails, the screen says it was not accepted and what went wrong, in words', async () => {
         const data = center();
         const el = render(data);
+        const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        // The records come back with the request still new (an absence was refused).
-        el.data = { ...data };
-        await flush();
+        await answer(el, sent()[0], false, 'Insufficient access to create absences.');
         expect(text($(el, '.note span'))).toBe(
-            'Not accepted: not everything could be saved (what went wrong is shown at the top of the screen). Any days that did save are in the absence records; Accept again records the rest.'
+            'Not accepted: Insufficient access to create absences. Any days that did save are in the absence records; Accept again records the rest.'
         );
         expect($(el, '[data-action="openday"]')).toBeNull();
         expect($(el, '[data-action="accept"]').disabled).toBe(false);
+        // With no words for what went wrong, it still says so plainly.
+        await click(el, '[data-action="accept"]');
+        await answer(el, sent()[1], false, '  ');
+        expect(text($(el, '.note span'))).toBe('Not accepted: not everything could be saved. Any days that did save are in the absence records; Accept again records the rest.');
+    });
+
+    test('records reloaded for another change in the middle of an Accept settle nothing', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        // "These are right" just before Accept: its reload lands while the Accept is still saving.
+        await click(el, '[data-action="confirm"]');
+        await click(el, '[data-action="accept"]');
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, checked: true } : r)) };
+        await flush();
+        expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
+        expect($(el, '[data-action="accept"]').disabled).toBe(true);
+        await click(el, '[data-action="accept"]');
+        expect(sent().filter((c) => c.type === 'saveRecords')).toHaveLength(1);
+        await answer(el, sent()[1]);
+        expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
     });
 
     test('LEAVE-10 a teacher who is no longer active is refused in words', async () => {
@@ -463,6 +499,22 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
     });
 });
 
+describe('LEAVE-5 days listed that are not in a row are left for the admin to check', () => {
+    test('only the first day is filled in, and the screen says so until the days are checked', async () => {
+        const data = center();
+        data.requests[0] = { ...data.requests[0], text: 'Out Dec 9 and 11', startDate: '2026-12-09', start: null, end: null };
+        const el = render(data);
+        await choose(el, 'rq-1');
+        expect(text($(el, '[data-note="scattered"]'))).toBe('More than one day is mentioned, not all in a row. Only the first is filled in; check the days.');
+        expect($(el, 'input[data-field="endDate"]').value).toBe('');
+        await choose(el, 'rq-2');
+        expect($(el, '[data-note="scattered"]')).toBeNull();
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="confirm"]');
+        expect($(el, '[data-note="scattered"]')).toBeNull();
+    });
+});
+
 describe('LEAVE-12 set aside, bring back, and save changes without accepting', () => {
     test('Set aside and Move back to new change only the status', async () => {
         const el = render();
@@ -477,6 +529,16 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await click(el, '[data-action="set-aside"]');
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'request', record: { id: 'rq-3', status: 'new' } });
         expect(text($(el, '.note span'))).toBe('Moved back to new.');
+    });
+
+    test('a set-aside request with no dates is still found under Set aside after a reload', async () => {
+        const data = center();
+        data.requests[4] = { ...data.requests[4], status: 'setAside' };
+        const el = render(data);
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        expect(rows(el).map((r) => [r.dataset.id, text(r.querySelectorAll('.what span')[0])])).toEqual([['rq-5', 'No dates yet'], ['rq-3', 'Thu, Dec 10']]);
+        await choose(el, 'rq-5');
+        expect(text($(el, '[data-action="set-aside"]'))).toBe('Move back to new');
     });
 
     test('Save changes is ready only after a change, keeps the status, and refuses wrong dates', async () => {
@@ -689,6 +751,50 @@ describe('LEAVE-15 the absences list', () => {
     });
 });
 
+describe('LEAVE-15 every absence can be reached: Earlier and Later move the dates held', () => {
+    const asks = (el) => {
+        const handler = jest.fn();
+        el.addEventListener('needdata', handler);
+        return () => handler.mock.calls.map((c) => c[0].detail);
+    };
+
+    test('Earlier asks for the dates just before those held, Later for those just after, and it says so until they arrive', async () => {
+        const data = center({ range: { from: '2026-12-01', to: '2027-01-07' } });
+        const el = render(data);
+        const asked = asks(el);
+        await showAbsences(el);
+        const earlier = $(el, '[data-action="earlier"]');
+        expect([text(earlier), earlier.getAttribute('aria-label')]).toEqual(['Earlier', 'Show the absence records before Tue, Dec 1']);
+        expect($(el, '[data-action="later"]').getAttribute('aria-label')).toBe('Show the absence records after Thu, Jan 7');
+        expect($(el, '.range').getAttribute('role')).toBe('status');
+        await click(el, '[data-action="earlier"]');
+        // A load around Oct 30 holds up to Nov 30, the day before those held now.
+        expect(asked()).toEqual([{ date: '2026-10-30' }]);
+        expect(text($(el, '.range'))).toBe('Loading the absence records before Tue, Dec 1…');
+        // Other records arriving for the same dates (a save's reload) don't end the wait.
+        el.data = { ...data };
+        await flush();
+        expect(text($(el, '.range'))).toBe('Loading the absence records before Tue, Dec 1…');
+        el.data = { ...data, range: { from: '2026-10-01', to: '2026-11-30' }, absences: [{ id: 'old', teacherId: 't-ana', date: '2026-10-14', start: null, end: null, reason: 'Sick' }] };
+        await flush();
+        expect(text($(el, '.range'))).toBe('Showing what is held from Thu, Oct 1 to Mon, Nov 30.');
+        expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['old']);
+        await click(el, '[data-action="later"]');
+        // A load around Dec 8 starts by Dec 1, the day after those held now.
+        expect(asked()[1]).toEqual({ date: '2026-12-08' });
+        expect(text($(el, '.range'))).toBe('Loading the absence records after Mon, Nov 30…');
+    });
+
+    test('with no dates held (the preview) there is nothing to move', async () => {
+        const el = render(center({ range: { from: 'not a date', to: '2026-12-31' } }));
+        await showAbsences(el);
+        expect($(el, '[data-action="earlier"]')).toBeNull();
+        const none = render(center());
+        await showAbsences(none);
+        expect($(none, '.range')).toBeNull();
+    });
+});
+
 describe('LEAVE-16 recording an absence: checked in words, saved without a preview (D37)', () => {
     test('teacher found by search, date, times and a reason from the center\'s list; one click saves it', async () => {
         const el = render();
@@ -767,7 +873,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
     const asks = (el) => {
         const handler = jest.fn();
         el.addEventListener('needdata', handler);
-        return () => handler.mock.calls.map((c) => c[0].detail.date);
+        return () => handler.mock.calls.map((c) => (c[0].detail.to ? `${c[0].detail.date} to ${c[0].detail.to}` : c[0].detail.date));
     };
 
     test('Record absence: a date outside them is asked for and refused in words, then saved once it is held', async () => {
@@ -802,14 +908,14 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
         expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Mon, Jan 11 to Tue, Jan 12 to check them against what is already recorded. Press Accept again in a moment.']);
-        expect([sent(), asked()]).toEqual([[], ['2027-01-11']]);
+        expect([sent(), asked()]).toEqual([[], ['2027-01-11 to 2027-01-12']]);
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-11' }, absences: [{ id: 'j1', teacherId: 't-ana', date: '2027-01-11', start: null, end: null }] };
         await flush();
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2027-01-12', 'accepted']);
     });
 
-    test('Accept: a request longer than the records Kvell can hold at once is refused, saying what to do', async () => {
+    test('Accept: a request starting inside them and ending just outside asks for its first day to its last, and one more press accepts it', async () => {
         const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
         data.requests[0] = { ...data.requests[0], startDate: '2026-12-28', endDate: '2027-01-05', start: null, end: null };
         const el = render(data);
@@ -818,17 +924,41 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
         expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
-        // The records come back still not holding them all.
+        expect([sent(), asked()]).toEqual([[], ['2026-12-28 to 2027-01-05']]);
+        // Still loading: pressed again, it says so again rather than giving up.
+        await click(el, '[data-action="accept"]');
+        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
+        // The load around the first day holds it to 31 days after: the next press accepts.
+        el.data = { ...data, range: { from: '2026-12-01', to: '2027-01-28' } };
+        await flush();
+        await click(el, '[data-action="accept"]');
+        expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04', '2027-01-05', 'accepted']);
+        await answer(el, sent()[0]);
+        // One day outside is named on its own.
+        await choose(el, 'rq-2');
+        await setField(panel(el, 'request'), 'select[data-field="teacherId"]', 't-cara');
+        await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2027-01-28');
+        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-29');
+        await click(el, '[data-action="accept"]');
+        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 29 to check them against what is already recorded. Press Accept again in a moment.']);
+    });
+
+    test('Accept: a request longer than one load can hold is refused at once, saying what to do', async () => {
+        const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
+        data.requests[0] = { ...data.requests[0], startDate: '2026-12-28', endDate: '2027-01-29', start: null, end: null };
+        const el = render(data);
+        const sent = saves(el);
+        const asked = asks(el);
+        await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
         expect($$(el, '.errors li').map(text)).toEqual([
-            "Kvell can't hold all of these days at once to check them against the absence records (it holds Tue, Dec 1 to Thu, Dec 31). Shorten this request to those dates and accept it, then add the rest as a request of its own."
+            "Kvell can't hold all of these days at once to check them against the absence records (it can hold Mon, Dec 28 to Thu, Jan 28). Shorten this request to those dates and accept it, then add the rest as a request of its own."
         ]);
-        expect([sent(), asked()]).toEqual([[], ['2027-01-01']]);
-        // Choosing it again starts afresh; one day outside is named on its own.
-        await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-01');
+        expect([sent(), asked()]).toEqual([[], []]);
+        // To the 31st day after the first, it asks instead.
+        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-28');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(asked()).toEqual(['2026-12-28 to 2027-01-28']);
     });
 
     test('the frame passes the ask on to whatever holds the records, as a chosen date', async () => {
@@ -847,7 +977,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await flush();
         leave.shadowRoot.querySelector('[data-action="accept"]').click();
         await flush();
-        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-02-02' }]);
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-02-02', to: '2027-02-02' }]);
     });
 });
 

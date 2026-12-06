@@ -224,5 +224,77 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             expect(loadCenter).toHaveBeenCalledTimes(2);
             expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to create absences.');
         });
+
+        test('a change with a token is answered for that token once it and its reload are done', async () => {
+            const el = render();
+            await flush();
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
+            await flush();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
+            createRecord.mockRejectedValueOnce({ body: { message: 'Insufficient access to create absences.' } });
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-10'), request], token: 'accept-2' } } }));
+            await flush();
+            expect(app(el).saved).toEqual({ token: 'accept-2', ok: false, error: 'Insufficient access to create absences.' });
+            // A change without a token is not answered.
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: request } }));
+            await flush();
+            expect(app(el).saved.token).toBe('accept-2');
+        });
+
+        test('a save failing and its reload failing too (no network) is still answered, so the screen never waits for ever', async () => {
+            const el = render();
+            await flush();
+            createRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
+            loadCenter.mockRejectedValueOnce(new Error('Failed to fetch'));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
+            await flush();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: 'Failed to fetch' });
+            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Failed to fetch');
+        });
+
+        test('saves run one at a time: a save sent just before an Accept reloads before the Accept starts', async () => {
+            const el = render();
+            await flush();
+            const order = [];
+            let finishFirstReload;
+            updateRecord.mockImplementation(({ fields }) => {
+                order.push(`update ${fields.Id}`);
+                return Promise.resolve({});
+            });
+            createRecord.mockImplementation(({ fields }) => {
+                order.push(`create ${fields.Date__c}`);
+                return Promise.resolve({ id: 'a1' });
+            });
+            loadCenter.mockImplementationOnce(() => {
+                order.push('reload');
+                return new Promise((resolve) => (finishFirstReload = () => resolve(RECORDS)));
+            });
+            loadCenter.mockImplementation(() => {
+                order.push('reload');
+                return Promise.resolve(RECORDS);
+            });
+            const check = { type: 'saveRecord', kind: 'request', record: { id: 'q1', checked: true } };
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: check } }));
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
+            await flush();
+            // The Accept waits while the first save's reload is still under way.
+            expect(order).toEqual(['update q1', 'reload']);
+            expect(app(el).saved).toBeUndefined();
+            finishFirstReload();
+            await flush();
+            expect(order).toEqual(['update q1', 'reload', 'create 2026-12-09', 'update q1', 'reload']);
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
+        });
+    });
+
+    test('LEAVE-22 a date held but a last day that is not loads around the date, so both are held', async () => {
+        const el = render();
+        await flush();
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', to: '2027-01-20' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-28' });
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', to: '2027-01-25' } }));
+        await flush();
+        expect(loadCenter).toHaveBeenCalledTimes(2);
     });
 });

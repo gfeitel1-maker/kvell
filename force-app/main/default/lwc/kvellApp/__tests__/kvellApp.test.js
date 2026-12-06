@@ -233,5 +233,19 @@ describe('Kvell app shell, home', () => {
         // Back on the home, today is chosen again and its records asked for.
         go(el, 'home');
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY });
+        // With the last day that must be held with it, both are passed on.
+        go(el, 'leave');
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-leave').dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-20', to: '2027-02-01' } }));
+        expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: '2027-01-20', to: '2027-02-01' });
+    });
+
+    test('LEAVE-11 the answer to a change sent with a token reaches the leave screen', async () => {
+        const el = render();
+        go(el, 'leave');
+        await flush();
+        el.saved = { token: 'accept-1', ok: true, error: null };
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-leave').saved).toEqual({ token: 'accept-1', ok: true, error: null });
     });
 });

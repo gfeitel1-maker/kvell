@@ -118,6 +118,31 @@ describe('LEAVE-2 which days', () => {
         expect(dates('Out Dec 8 until Dec 10', '2026-12-06')).toEqual(['2026-12-08', '2026-12-10']);
     });
 
+    test('"sat" and "sun" are everyday words too: read as days only with a sign they are', () => {
+        // Sunday, December 6, 2026: a sick note's first day must not jump to the weekend.
+        expect(dates('I sat up all night with a fever, I will not be in today', '2026-12-06')).toEqual(['2026-12-06', null]);
+        expect(dates('I am sick. My kids sat with me. Out Dec 9', '2026-12-06')).toEqual(['2026-12-09', null]);
+        expect(dates('Too much sun yesterday, I am sick, out tomorrow', '2026-12-06')).toEqual(['2026-12-07', null]);
+        expect(dates('Too much sun.', '2026-12-06')).toEqual([null, null]);
+        expect(dates('Sat up all night. Sun burned too.', '2026-12-06')).toEqual([null, null]);
+        expect(dates('Sat with a fever, the sun hurt my eyes, out today', '2026-12-06')).toEqual(['2026-12-06', null]);
+        // With a sign, they are days.
+        expect(dates('Out on sat', TODAY)).toEqual(['2026-12-12', null]);
+        expect(dates('away sat-sun', TODAY)).toEqual(['2026-12-12', '2026-12-13']);
+        expect(dates('Out this sun', TODAY)).toEqual(['2026-12-13', null]);
+        expect(dates('Out sat Dec 19', TODAY)).toEqual(['2026-12-19', null]);
+        expect(dates('I am out Sat.', TODAY)).toEqual(['2026-12-12', null]);
+        expect(dates('Out Thu-sat', TODAY)).toEqual(['2026-12-10', '2026-12-12']);
+        expect(dates('Out Saturday', TODAY)).toEqual(['2026-12-12', null]);
+    });
+
+    test('a day number before a joint takes the month of the date after it ("9-11 Dec")', () => {
+        expect(dates('Out 9-11 Dec', TODAY)).toEqual(['2026-12-09', '2026-12-11']);
+        expect(dates('Away 21 to 23 December, back the 28th', TODAY)).toEqual(['2026-12-21', '2026-12-23']);
+        expect(dates('Out 11 Dec', TODAY)).toEqual(['2026-12-11', null]);
+        expect(times('Out 9-11 Dec')).toEqual([null, null]);
+    });
+
     test('the day they come back is not a day off', () => {
         expect(dates('Family trip, back on the 28th.')).toEqual([null, null]);
         expect(dates('Out tomorrow, returning Thursday')).toEqual(['2026-12-08', null]);
@@ -209,15 +234,23 @@ describe('LEAVE-4 what kind of leave', () => {
 });
 
 describe('LEAVE-5 what it can\'t read stays empty, and the answer never changes', () => {
+    test('days listed that are not in a row: only the first is read, the last left empty, and it says so', () => {
+        expect(read('Out Dec 9 and 11')).toMatchObject({ startDate: '2026-12-09', endDate: null, scattered: true });
+        expect(read('Out Dec 9, 11 and 14, 1-5pm')).toMatchObject({ startDate: '2026-12-09', endDate: null, scattered: true, start: '13:00', end: '17:00' });
+        expect(read('Out Dec 9, 10 and 11')).toMatchObject({ endDate: '2026-12-11', scattered: false });
+        expect(read('Out Dec 9, 1-5pm')).toMatchObject({ endDate: null, scattered: false, start: '13:00' });
+        expect(read('Back on Dec 9 and 11. Out Dec 3')).toMatchObject({ startDate: '2027-12-03', scattered: false });
+    });
+
     test('empty, blank and non-text input gives an empty guess', () => {
-        const empty = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other' };
+        const empty = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
         for (const input of [undefined, null, '', '   \n ', 42, {}]) expect(readRequest(input, TODAY, TEACHERS)).toEqual(empty);
     });
 
     test('the same text and day always give the same guess', () => {
         const text = 'From: Ana <ana.example@center.test>\r\nSubject: trip\r\n\r\nOut Dec 21-23 from 9 to 11:30';
         const first = read(text);
-        expect(first).toEqual({ from: 'ana.example@center.test', teacherId: 't-ana', startDate: '2026-12-21', endDate: '2026-12-23', start: '09:00', end: '11:30', kind: 'vacation' });
+        expect(first).toEqual({ from: 'ana.example@center.test', teacherId: 't-ana', startDate: '2026-12-21', endDate: '2026-12-23', start: '09:00', end: '11:30', kind: 'vacation', scattered: false });
         expect(read(text)).toEqual(first);
     });
 

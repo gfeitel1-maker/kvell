@@ -1,4 +1,4 @@
 <template>
     <p lwc:if={error} class="error kv-card kv-alert" role="alert">{error}</p>
-    <c-kvell-app data={data} today={today} onneeddata={handleNeedData} onsave={handleSave}></c-kvell-app>
+    <c-kvell-app data={data} today={today} saved={saved} onneeddata={handleNeedData} onsave={handleSave}></c-kvell-app>
 </template>

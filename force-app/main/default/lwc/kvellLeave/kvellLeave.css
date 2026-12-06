@@ -116,10 +116,27 @@
     min-width: 200px;
 }
 
-.range,
 .empty {
     margin: 0;
     padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.range-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.range {
+    margin: 0;
+}
+
+.range-moves {
+    display: flex;
+    gap: var(--kv-space-2);
 }
 
 .empty {

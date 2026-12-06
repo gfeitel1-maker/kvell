@@ -37,7 +37,15 @@ const RETURN = /\b(?:back|return|returns|returning)(?:\s+(?:on|by))?\s*$/;
 // "out until Dec 10" with no day before it: the last day off, the first one not said.
 const UNTIL = /\b(?:until|till|til|through|thru)\s*(?:the\s+)?$/;
 // "Dec 9, 10 and 11": more days of the same month listed after the first.
-const LISTED_DAY = new RegExp(`(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))`, 'y');
+// "9-11 Dec": a day number before a joint, ending where a date with its month begins.
+const BARE_BEFORE = /(?<![\d/:.,])(\d{1,2})\s*(?:-|–|—|to|through|thru|until|till)\s*$/;
+// Short weekday names that are also everyday words ("I sat up all night", "too much sun"): read
+// as a day only with a sign that they are one (see isDoubtfulWeekday).
+const WORD_WEEKDAYS = ['sat', 'sun'];
+const WEEKDAY_CUE = /(?:\b(?:on|this|next|until|till|til|thru|through|from|by|to)\s+|[-–—]\s*)$/;
+const SENTENCE_START = /(?:^|[.!?]\s+|\n\s*)$/;
+// Not the start of a range of times ("Dec 9, 1-5pm").
+const LISTED_DAY = new RegExp(`(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))(?!\\s*(?:-|–|—|to)\\s*\\d)`, 'y');
 const MERIDIEM = '(a\\.?m\\.?|p\\.?m\\.?)?';
 const TIME = new RegExp(
     `(?<![\\d:/.])(?:(from|between)\\s+)?(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}\\s*(-|–|—|to|until|till|and)\\s*(\\d{1,2})(?::([0-5]\\d))?\\s*${MERIDIEM}(?![\\d:a-z])`,
@@ -117,24 +125,59 @@ function resolve(parts, from) {
     return nextDayOfMonth(parts.day, from);
 }
 
-/** Every date mentioned, in order, each with the end of its range if it has one. */
-function findDates(text, base) {
+/**
+ * "sat" or "sun" alone, with no sign it is a day: no "next" or "this", no day number after it, not
+ * after "on", "until", "from" or a range joint, not starting a range to another day ("Sat-Sun",
+ * "sat to Dec 14"), and not capitalised in the middle of a sentence ("out Sat"). `original` is the
+ * text before lowercasing.
+ */
+function isDoubtfulWeekday(g, text, index, original, startsRange) {
+    if (!g.wd || !WORD_WEEKDAYS.includes(g.wdN) || g.wdNext || g.wdM || g.wdTD || g.wdOD || startsRange) return false;
+    const before = text.slice(Math.max(0, index - 12), index);
+    if (WEEKDAY_CUE.test(before)) return false;
+    const capital = original.length === text.length && /[A-Z]/.test(original[index]);
+    return !capital || SENTENCE_START.test(before);
+}
+
+/**
+ * Every date mentioned, in order, each with the end of its range if it has one; `scattered` when
+ * days that aren't in a row are listed after it ("Dec 9 and 11").
+ */
+function findDates(text, base, original) {
     const found = [];
     DATE.lastIndex = 0;
     let match;
     while ((match = DATE.exec(text))) {
         const g = match.groups;
-        let end = match.index + match[0].length;
-        const start = partsOf(g, base);
+        let index = match.index;
+        let end = index + match[0].length;
+        let start = partsOf(g, base);
         let last = null;
         let lastWeekday = null;
+        let scattered = false;
+        // "9-11 Dec": the day number before it starts the range, in its month.
+        const lead = g.dm ? BARE_BEFORE.exec(text.slice(Math.max(0, index - 16), index)) : null;
+        if (lead) {
+            last = start;
+            start = { day: Number(lead[1]), month: last.month, year: last.year };
+            index -= lead[0].length;
+        }
         JOIN.lastIndex = end;
-        const join = JOIN.exec(text);
+        const join = last ? null : JOIN.exec(text);
+        let next = null;
+        if (join) {
+            DATE.lastIndex = end + join[0].length;
+            next = DATE.exec(text);
+            if (next?.index !== end + join[0].length) next = null;
+        }
+        // "Sat-Sun" starts a range to another day; "sat through today" is not a sign of one.
+        if (isDoubtfulWeekday(g, text, index, original, Boolean(next && !next.groups.rel))) {
+            DATE.lastIndex = end;
+            continue;
+        }
         if (join) {
             const after = end + join[0].length;
-            DATE.lastIndex = after;
-            const next = DATE.exec(text);
-            if (next && next.index === after) {
+            if (next) {
                 last = partsOf(next.groups, base);
                 if (next.groups.wd && last.date) lastWeekday = next.groups;
                 end = after + next[0].length;
@@ -146,8 +189,9 @@ function findDates(text, base) {
                     end = after + bare[0].length;
                 }
             }
-        } else if (start.month) {
-            // Consecutive days listed after the first ("Dec 9, 10 and 11") are a range; any other list keeps its first day.
+        } else if (start.month && !last) {
+            // Consecutive days listed after the first ("Dec 9, 10 and 11") are a range; any other
+            // list keeps its first day and says the days are scattered, for the admin to check.
             const listed = [];
             let at = end;
             LISTED_DAY.lastIndex = at;
@@ -158,19 +202,21 @@ function findDates(text, base) {
             if (listed.length && listed.every((day, i) => day === start.day + i + 1)) {
                 last = { day: listed.at(-1), month: start.month, year: start.year };
                 end = at;
+            } else if (listed.length) {
+                scattered = true;
             }
         }
         // "the 21st to 23rd of December": the first day takes the month the last one names.
         if (last && !start.month && !start.date && last.month) Object.assign(start, { month: last.month, year: last.year });
         DATE.lastIndex = end;
-        const before = text.slice(Math.max(0, match.index - 20), match.index);
+        const before = text.slice(Math.max(0, index - 20), index);
         const returning = RETURN.test(before);
         const until = !last && UNTIL.test(before);
         const first = resolve(start, base);
         if (!first) continue;
         // "Friday to Monday": the Monday after that Friday.
         const through = last ? resolve(lastWeekday ? partsOf(lastWeekday, first) : last, first) : null;
-        found.push({ index: match.index, end, returning, until, startDate: first, endDate: through && through > first ? through : null });
+        found.push({ index, end, returning, until, scattered, startDate: first, endDate: through && through > first ? through : null });
     }
     return found;
 }
@@ -251,10 +297,13 @@ function isDate(value) {
  *   sent when a "Date:" or "Sent:" line gives one on or before today, otherwise from today.
  * - start, end: the first range of times ("1-5pm", "from 9 to 11:30"), else null (a whole day).
  * - kind: sick (sick, ill, doctor...), vacation (vacation, trip, holiday), or other.
+ * - scattered: true when days that aren't in a row are listed ("Dec 9 and 11"): only the first is
+ *   read, for the admin to check. "sat" and "sun" are read as days only with a sign they are
+ *   one ("on sat", "Sat-Sun", "next sun", "Sat the 12th", or capitalised mid-sentence).
  * Anything it can't read is null. `today` is "YYYY-MM-DD"; teachers have { id, email }.
  */
 export function readRequest(text, today, teachers) {
-    const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other' };
+    const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
     if (typeof text !== 'string' || !text.trim()) return guess;
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
     const byEmail = (address) => {
@@ -290,16 +339,18 @@ export function readRequest(text, today, teachers) {
         guess.teacherId = chosen.address ? byEmail(chosen.address) : null;
     }
 
-    const words = body.join('\n').toLowerCase();
+    const original = body.join('\n');
+    const words = original.toLowerCase();
     guess.kind = kindOf(words);
     if (!isDate(today)) return guess;
     const sentOn = sent.map(headerDate).find((d) => d && d <= today);
-    const dates = findDates(words, sentOn ?? today).filter((d) => !d.returning);
+    const all = findDates(words, sentOn ?? today, original);
+    const dates = all.filter((d) => !d.returning);
     if (dates.length && dates[0].until) guess.endDate = dates[0].startDate;
-    else if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate });
+    else if (dates.length) Object.assign(guess, { startDate: dates[0].startDate, endDate: dates[0].endDate, scattered: dates[0].scattered });
     // Times are read with the dates taken out, so "Dec 21-23" is never 9 PM to 11 PM.
     let rest = words;
-    for (const d of findDates(words, sentOn ?? today).reverse()) rest = `${rest.slice(0, d.index)} | ${rest.slice(d.end)}`;
+    for (const d of [...all].reverse()) rest = `${rest.slice(0, d.index)} | ${rest.slice(d.end)}`;
     Object.assign(guess, findTimes(rest) ?? {});
     return guess;
 }

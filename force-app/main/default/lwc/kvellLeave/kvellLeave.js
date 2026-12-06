@@ -20,6 +20,12 @@ const MAX_DAYS = 60;
 const MAX_TEXT = 32000;
 const MAX_FILE_BYTES = 1024 * 1024;
 const UNCHECKED = 'Read from the message, not checked yet';
+const SCATTERED = 'More than one day is mentioned, not all in a row. Only the first is filled in; check the days.';
+// Whatever holds the records loads them from a week before a date to 31 days after it
+// (kvellSalesforceApp's BEFORE and AFTER), so one load holds a request's days only up to its first day + 31.
+const HOLD_BEFORE = 7;
+const HOLD_AFTER = 31;
+let tokens = 0; // each Accept's own token, so only the answer to it settles it
 const NOT_BUILT = 'Forwarding emails to Kvell and the teacher form are not built yet. For now, paste the email or choose its file.';
 
 const kindLabel = (key) => KINDS.find((k) => k.key === key)?.label ?? 'Other';
@@ -81,11 +87,14 @@ function covers(held, wanted) {
  *   appear, D25); a form records one without a preview (D37); one can be removed.
  * Kvell never suggests who should cover (D23).
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`.
+ * Inputs: `data` (the rules input, docs/data.md), `today`, and `saved` { token, ok, error }, the
+ * answer to a change sent with a token.
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
- * { type: 'saveRecords', changes } (Accept: its absences, then the request, saved in that order) or
- * { type: 'removeRecord', kind: 'absence', id }; `openday` { date }; `needdata` { date } when a
- * day to check lies outside the records held (data.range).
+ * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
+ * order, answered through `saved`) or { type: 'removeRecord', kind: 'absence', id }; `openday`
+ * { date }; `needdata` { date, to? } when a day to check lies outside the records held
+ * (data.range), or Earlier or Later asks for other dates (`to`: the last day that must be held
+ * with `date`).
  */
 export default class KvellLeave extends LightningElement {
     _data;
@@ -109,8 +118,10 @@ export default class KvellLeave extends LightningElement {
     confirmRemoveId = null;
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after Remove asks or Keep answers
-    pendingAccept = null; // an Accept sent and not yet back: { id, data, done, date }
-    asked = []; // dates whose records were asked for while accepting the chosen request
+    pendingAccept = null; // an Accept sent and not yet answered: { id, token, done, date }
+    rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
+    scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
+    _saved;
 
     @api
     get data() {
@@ -129,18 +140,29 @@ export default class KvellLeave extends LightningElement {
         }
         this.knownIds = requests.map((r) => r.id);
         if (this.chosenId && !this.dirty) this.draft = this.draftOf(this.chosenRequest);
-        // An Accept comes back with the records reloaded: say what happened only now.
+        if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
+    }
+
+    /**
+     * The answer to a change sent with a token: { token, ok, error }. An Accept is settled only by
+     * the answer to its own token, never by records that arrive for another change.
+     */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
         const pending = this.pendingAccept;
-        if (pending && value !== pending.data) {
-            this.pendingAccept = null;
-            const accepted = requests.find((r) => r.id === pending.id)?.status === 'accepted';
-            if (accepted) this.say(pending.done, pending.date);
-            else {
-                this.say(
-                    `Not accepted: not everything could be saved (what went wrong is shown at the top of the screen). Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`
-                );
-            }
+        if (!pending || !value || value.token !== pending.token) return;
+        this.pendingAccept = null;
+        if (value.ok) {
+            this.say(pending.done, pending.date);
+            return;
         }
+        // Salesforce's own words for what went wrong, without their closing full stop.
+        const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'not everything could be saved';
+        this.say(`Not accepted: ${why}. Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`);
     }
 
     @api
@@ -282,7 +304,6 @@ export default class KvellLeave extends LightningElement {
 
     choose(id) {
         this.chosenId = id;
-        this.asked = [];
         this.adding = false;
         this.dirty = false;
         this.requestErrors = [];
@@ -336,8 +357,19 @@ export default class KvellLeave extends LightningElement {
             hasErrors: this.requestErrors.length > 0,
             errors: this.requestErrors.map((e, i) => ({ key: String(i), text: e })),
             saveDisabled: !this.dirty,
-            saving: this.pendingAccept?.id === r.id
+            saving: this.pendingAccept?.id === r.id,
+            scattered: guessed && this.listsSeparateDays(r.text)
         };
+    }
+
+    /** The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in. */
+    listsSeparateDays(text) {
+        if (this.scatter.text !== text) this.scatter = { text, value: readRequest(text, this._today, []).scattered };
+        return this.scatter.value;
+    }
+
+    get scatteredText() {
+        return SCATTERED;
     }
 
     get unchecked() {
@@ -471,7 +503,7 @@ export default class KvellLeave extends LightningElement {
                 else if (clashes.length) partly.push({ date, held: clashes[0] });
                 else days.push(date);
             }
-            errors.push(...this.unheldErrors(unheld, record.startDate));
+            errors.push(...this.unheldErrors(unheld, record.startDate, last));
             for (const p of partly) {
                 errors.push(
                     `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${word('absence', words)} records first, or change the times here.`
@@ -495,33 +527,34 @@ export default class KvellLeave extends LightningElement {
             already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''
         ].filter(Boolean);
         // Said once the records come back (see the data setter); in the preview that is at once.
+        const token = `accept-${++tokens}`;
+        // Said once whatever holds the records answers this token (see `saved`); in the preview that is at once.
         this.pendingAccept = {
             id: this.chosenId,
-            data: this._data,
+            token,
             done: `Accepted. Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})${skipped.length ? `; ${skipped.join(', ')}` : ''}.`,
             date: days[0]
         };
         this.say(`Saving ${count} for ${name}…`);
-        this.send({ type: 'saveRecords', changes });
+        this.send({ type: 'saveRecords', changes, token });
     }
 
     /**
      * Days of the request outside the records held can't be checked against absences already
-     * recorded: their records are asked for (once each), and Accept is refused in words.
+     * recorded: the records from its first day to its last are asked for (one load holds them when
+     * the last is at most 31 days after the first), and Accept is refused in words.
      */
-    unheldErrors(unheld, startDate) {
+    unheldErrors(unheld, startDate, last) {
         if (!unheld.length) return [];
-        const span = datesText(unheld[0], unheld.at(-1) === unheld[0] ? null : unheld.at(-1));
         const absence = word('absence', this.words);
-        const ask = this.isHeld(startDate) ? unheld[0] : startDate;
-        if (this.asked.includes(ask)) {
-            const range = this._data.range;
+        const reach = addDays(startDate, HOLD_AFTER);
+        if (last > reach) {
             return [
-                `Kvell can't hold all of these days at once to check them against the ${absence} records (it holds ${shortDate(range.from)} to ${shortDate(range.to)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`
+                `Kvell can't hold all of these days at once to check them against the ${absence} records (it can hold ${shortDate(startDate)} to ${shortDate(reach)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`
             ];
         }
-        this.asked = [...this.asked, ask];
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: ask } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: startDate, to: last } }));
+        const span = datesText(unheld[0], unheld.at(-1) === unheld[0] ? null : unheld.at(-1));
         return [`Kvell is loading the ${absence} records for ${span} to check them against what is already recorded. Press Accept again in a moment.`];
     }
 
@@ -591,6 +624,7 @@ export default class KvellLeave extends LightningElement {
         }
         // Only an active teacher is matched to the sender (LEAVE-1).
         const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false));
+        delete guess.scattered; // shown from the text, not saved
         const record = { source: this.add.source, status: 'new', text, ...guess };
         this.send({ type: 'saveRecord', kind: 'request', record });
         this.pendingText = text;
@@ -656,7 +690,36 @@ export default class KvellLeave extends LightningElement {
 
     get rangeText() {
         const range = this._data?.range;
-        return range?.from && range?.to ? `Showing what is held from ${shortDate(range.from)} to ${shortDate(range.to)}.` : '';
+        if (!range?.from || !range?.to) return '';
+        if (this.rangeAsked) return `Loading the ${word('absence', this.words)} records ${this.rangeAsked.earlier ? `before ${shortDate(range.from)}` : `after ${shortDate(range.to)}`}…`;
+        return `Showing what is held from ${shortDate(range.from)} to ${shortDate(range.to)}.`;
+    }
+
+    /** Earlier and Later move the dates held (every absence can be reached, not only this month's). */
+    get rangeMoves() {
+        const range = this._data?.range;
+        if (!isDate(range?.from) || !isDate(range?.to)) return null;
+        const absence = word('absence', this.words);
+        return {
+            earlierLabel: `Show the ${absence} records before ${shortDate(range.from)}`,
+            laterLabel: `Show the ${absence} records after ${shortDate(range.to)}`
+        };
+    }
+
+    /** Ask for the dates just before those held: a load around that date ends the day before them. */
+    showEarlier() {
+        const { from, to } = this._data.range;
+        this.rangeAsked = { from, to, earlier: true };
+        this.confirmRemoveId = null;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(from, -(HOLD_AFTER + 1)) } }));
+    }
+
+    /** Ask for the dates just after those held: a load around that date starts the day after them. */
+    showLater() {
+        const { from, to } = this._data.range;
+        this.rangeAsked = { from, to, earlier: false };
+        this.confirmRemoveId = null;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(to, HOLD_BEFORE + 1) } }));
     }
 
     // The pressed button is replaced by others, so focus moves to the one now in its place.

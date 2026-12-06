@@ -87,6 +87,7 @@
                             </select>
                         </label>
                         <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
+                        <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
                         <label class="kv-field">
                             <span>Kind</span>
                             <select class="kv-select kv-focus" data-field="kind" onchange={editDraft}>
@@ -157,7 +158,13 @@
                         </select>
                     </label>
                 </div>
-                <p lwc:if={rangeText} class="kv-label range">{rangeText}</p>
+                <div lwc:if={rangeText} class="range-row">
+                    <p class="kv-label range" role="status">{rangeText}</p>
+                    <div lwc:if={rangeMoves} class="range-moves">
+                        <button class="kv-button kv-button_secondary kv-focus small" data-action="earlier" aria-label={rangeMoves.earlierLabel} onclick={showEarlier}>Earlier</button>
+                        <button class="kv-button kv-button_secondary kv-focus small" data-action="later" aria-label={rangeMoves.laterLabel} onclick={showLater}>Later</button>
+                    </div>
+                </div>
                 <div lwc:if={hasAbsenceRows} class="table-wrap">
                 <table class="kv-table">
                     <thead>

@@ -20,6 +20,8 @@ export default class KvellSalesforceApp extends LightningElement {
     error;
     latest = 0; // the newest load; an older one finishing late is ignored
     loading = null; // the range being loaded, so repeated clicks don't load it again
+    saved; // the answer to the last change sent with a token: { token, ok, error }
+    queue = Promise.resolve(); // changes are saved one at a time, each with its reload
 
     connectedCallback() {
         // UTC's date is within a day of the center's, close enough to choose what to load.
@@ -58,48 +60,56 @@ export default class KvellSalesforceApp extends LightningElement {
         }
     }
 
+    /** Load around `date` unless it (and `to`, the last day that must be held with it) is held or loading. */
     handleNeedData(event) {
-        const { date } = event.detail;
+        const { date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
-        if (!held || date < held.from || date > held.to) this.load(date);
+        if (!held || date < held.from || to > held.to) this.load(date);
     }
 
     /**
-     * A change from any screen. Covers go through Kvell's Apex (its refusals in their own words);
-     * every other record through Salesforce's record service, which applies each admin's access
-     * and the validation rules. Then the records are loaded again, so every screen shows what
-     * Salesforce now holds.
+     * A change from any screen, saved only after the one before it and its reload are done, so a
+     * reload never lands in the middle of another change. A change with a token is answered
+     * through `saved` { token, ok, error } once it and its reload are done.
      */
-    async handleSave(event) {
+    handleSave(event) {
         const { change } = event.detail;
+        this.queue = this.queue.then(() => this.save(change));
+        return this.queue;
+    }
+
+    /**
+     * Covers go through Kvell's Apex (its refusals in their own words); every other record through
+     * Salesforce's record service, which applies each admin's access and the validation rules.
+     * Then the records are loaded again, so every screen shows what Salesforce now holds.
+     */
+    async save(change) {
+        let failed = null; // { error }: a rejection may carry no value at all
+        this.error = undefined;
         try {
-            this.error = undefined;
             if (change.type === 'addCover') {
                 const { teacherId, roomId, date, start, end } = change.cover;
                 await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
                 await this.load(date);
-                return;
-            }
-            if (change.type === 'saveRecords') {
+            } else if (change.type === 'saveRecords') {
                 // In order, each only after the one before has saved (Accept: the request last). A
                 // failure stops there; the records are reloaded either way, so what did save shows.
-                let failed;
                 try {
                     for (const c of change.changes) await this.saveRecord(c.kind, c.record);
                 } catch (e) {
-                    failed = e;
+                    failed = { error: e };
                 }
                 await this.load(this.centeredOn());
-                if (failed) this.error = messageOf(failed);
-                return;
+            } else if (change.type === 'saveRecord' || change.type === 'removeRecord') {
+                if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
+                else await deleteRecord(change.id);
+                await this.load(this.centeredOn());
             }
-            if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
-            else if (change.type === 'removeRecord') await deleteRecord(change.id);
-            else return;
-            await this.load(this.centeredOn());
         } catch (e) {
-            this.error = messageOf(e);
+            failed = { error: e };
         }
+        if (failed) this.error = messageOf(failed.error);
+        if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
     }
 
     /** Create or update one record; a room's age groups and a special day's rooms are links. */
