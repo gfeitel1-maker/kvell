@@ -87,8 +87,9 @@ function covers(held, wanted) {
  *   appear, D25); a form records one without a preview (D37); one can be removed.
  * Kvell never suggests who should cover (D23).
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`, and `saved` { token, ok, error }, the
- * answer to a change sent with a token.
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
+ * answer to a change sent with a token, and `teacherId`, a teacher to record an absence for
+ * ("Record an absence" on their week): it opens the absences with that teacher chosen.
  * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
  * order, answered through `saved`) or { type: 'removeRecord', kind: 'absence', id }; `openday`
@@ -107,17 +108,18 @@ export default class KvellLeave extends LightningElement {
     draft = null;
     dirty = false;
     checked = [];
-    requestErrors = [];
+    requestErrors = []; // { field, text }, as formErrors
     note = null;
-    add = { text: '', source: 'paste', fileName: '', error: '' };
+    add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
     pendingText = null;
     knownIds = [];
     teacherFilter = '';
     form = this.emptyForm();
-    formErrors = [];
+    formErrors = []; // { field, text }: field is the control it is about, or null for none
     confirmRemoveId = null;
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after Remove asks or Keep answers
+    focusNext = null; // a selector for what to focus after the next render (the first field refused)
     pendingAccept = null; // an Accept sent and not yet answered: { id, token, done, date }
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
@@ -172,6 +174,18 @@ export default class KvellLeave extends LightningElement {
     set today(value) {
         this._today = value;
         if (!this.form.date) this.form = { ...this.form, date: value ?? '' };
+    }
+
+    /** A teacher to record an absence for: the absences open with them chosen in the form and the list. */
+    @api
+    get teacherId() {
+        return this.form.teacherId || null;
+    }
+    set teacherId(value) {
+        if (!value) return;
+        this.section = 'absences';
+        this.form = { ...this.form, teacherId: value };
+        this.teacherFilter = value;
     }
 
     emptyForm() {
@@ -354,8 +368,7 @@ export default class KvellLeave extends LightningElement {
             kindOptions: KINDS.map((k) => ({ ...k, selected: k.key === d.kind })),
             fieldsClass: `fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
-            hasErrors: this.requestErrors.length > 0,
-            errors: this.requestErrors.map((e, i) => ({ key: String(i), text: e })),
+            ...this.errorView(this.requestErrors, ['teacherId', 'startDate', 'endDate', 'times']),
             saveDisabled: !this.dirty,
             saving: this.pendingAccept?.id === r.id,
             scattered: guessed && this.listsSeparateDays(r.text)
@@ -410,15 +423,16 @@ export default class KvellLeave extends LightningElement {
     checkDraft({ forAccept }) {
         const d = this.draft;
         const errors = [];
-        if (forAccept && !d.teacherId) errors.push(`Choose the ${word('teacher', this.words)} it is from.`);
-        if (forAccept && !d.startDate) errors.push('Enter the first day.');
-        if (d.startDate && !isDate(d.startDate)) errors.push('The first day is not a date.');
-        if (d.endDate && !isDate(d.endDate)) errors.push('The last day is not a date.');
-        if (isDate(d.startDate) && isDate(d.endDate) && d.endDate < d.startDate) errors.push('The last day is before the first day.');
+        const add = (field, text) => errors.push({ field, text });
+        if (forAccept && !d.teacherId) add('teacherId', `Choose the ${word('teacher', this.words)} it is from.`);
+        if (forAccept && !d.startDate) add('startDate', 'Enter the first day.');
+        if (d.startDate && !isDate(d.startDate)) add('startDate', 'The first day is not a date.');
+        if (d.endDate && !isDate(d.endDate)) add('endDate', 'The last day is not a date.');
+        if (isDate(d.startDate) && isDate(d.endDate) && d.endDate < d.startDate) add('endDate', 'The last day is before the first day.');
         if (isDate(d.startDate) && isDate(d.endDate) && d.endDate > addDays(d.startDate, MAX_DAYS - 1)) {
-            errors.push(`That is more than ${MAX_DAYS} days. Check the dates.`);
+            add('endDate', `That is more than ${MAX_DAYS} days. Check the dates.`);
         }
-        if (!d.wholeDay) errors.push(...this.timeErrors(d.start, d.end));
+        if (!d.wholeDay) this.timeErrors(d.start, d.end).forEach((text) => add('times', text));
         return errors;
     }
 
@@ -447,7 +461,7 @@ export default class KvellLeave extends LightningElement {
 
     saveDraft() {
         const errors = this.checkDraft({ forAccept: false });
-        this.requestErrors = errors;
+        this.refuse('requestErrors', errors, 'request');
         if (errors.length) return;
         this.send({ type: 'saveRecord', kind: 'request', record: this.draftRecord(this.chosenRequest.status ?? 'new') });
         this.dirty = false;
@@ -490,7 +504,7 @@ export default class KvellLeave extends LightningElement {
         let already = 0;
         const teacher = this.teachers.find((t) => t.id === record.teacherId);
         if (!errors.length && teacher?.active === false) {
-            errors.push(`${this.teacherName(record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.`);
+            errors.push({ field: 'teacherId', text: `${this.teacherName(record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
         }
         if (!errors.length) {
             const last = record.endDate ?? record.startDate;
@@ -503,17 +517,19 @@ export default class KvellLeave extends LightningElement {
                 else if (clashes.length) partly.push({ date, held: clashes[0] });
                 else days.push(date);
             }
-            errors.push(...this.unheldErrors(unheld, record.startDate, last));
+            // These are about the request's days as a whole, not one field: they show in the summary.
+            const general = (text) => errors.push({ field: null, text });
+            this.unheldErrors(unheld, record.startDate, last).forEach(general);
             for (const p of partly) {
-                errors.push(
+                general(
                     `${shortDate(p.date)}: part of this is already recorded (${timesPhrase(p.held.start, p.held.end)}). Change or remove that one in the ${word('absence', words)} records first, or change the times here.`
                 );
             }
             if (!errors.length && !days.length) {
-                errors.push(already ? `Every open day here is already in the ${word('absence', words)} records.` : 'The center is closed on every one of these days.');
+                general(already ? `Every open day here is already in the ${word('absence', words)} records.` : 'The center is closed on every one of these days.');
             }
         }
-        this.requestErrors = errors;
+        this.refuse('requestErrors', errors, 'request');
         if (errors.length) return;
         const reason = this.reasonFor(record.kind);
         const changes = days.map((date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason } }));
@@ -571,15 +587,25 @@ export default class KvellLeave extends LightningElement {
     startAdding() {
         this.adding = true;
         this.note = null;
-        this.add = { text: '', source: 'paste', fileName: '', error: '' };
+        this.add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
     }
 
     cancelAdding() {
         this.adding = false;
     }
 
-    get addErrorText() {
-        return this.add.error;
+    /** Refuse what was added, tied to the box ('text') or the file chooser ('file'), and move focus there. */
+    addError(field, text) {
+        this.add = { ...this.add, error: text, errorField: field };
+        this.focusNext = '[data-panel="add"] [aria-invalid="true"]';
+    }
+
+    /** The add box's and file chooser's error, each tied to its control. */
+    get addView() {
+        const { error, errorField } = this.add;
+        const text = error && errorField === 'text' ? error : '';
+        const file = error && errorField === 'file' ? error : '';
+        return { hasError: Boolean(error), textError: text, textInvalid: String(Boolean(text)), fileError: file, fileInvalid: String(Boolean(file)) };
     }
 
     editAddText(event) {
@@ -591,19 +617,19 @@ export default class KvellLeave extends LightningElement {
         const file = event.target.files?.[0];
         if (!file) return;
         if (!/\.(txt|eml)$/i.test(file.name)) {
-            this.add = { ...this.add, error: 'Choose a .txt or .eml file.' };
+            this.addError('file', 'Choose a .txt or .eml file.');
             return;
         }
         if (file.size > MAX_FILE_BYTES) {
-            this.add = { ...this.add, error: 'That file is larger than 1 MB. Paste the message instead.' };
+            this.addError('file', 'That file is larger than 1 MB. Paste the message instead.');
             return;
         }
         const reader = new FileReader();
         reader.onload = () => {
-            this.add = { text: readableText(String(reader.result ?? '')), source: 'upload', fileName: file.name, error: '' };
+            this.add = { text: readableText(String(reader.result ?? '')), source: 'upload', fileName: file.name, error: '', errorField: 'text' };
         };
         reader.onerror = () => {
-            this.add = { ...this.add, error: "That file couldn't be read. Paste the message instead." };
+            this.addError('file', "That file couldn't be read. Paste the message instead.");
         };
         reader.readAsText(file);
     }
@@ -615,11 +641,11 @@ export default class KvellLeave extends LightningElement {
     saveRequest() {
         const text = this.add.text.trim();
         if (!text) {
-            this.add = { ...this.add, error: 'Paste the message, or choose its file.' };
+            this.addError('text', 'Paste the message, or choose its file.');
             return;
         }
         if (text.length > MAX_TEXT) {
-            this.add = { ...this.add, error: `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.` };
+            this.addError('text', `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.`);
             return;
         }
         // Only an active teacher is matched to the sender (LEAVE-1).
@@ -639,6 +665,8 @@ export default class KvellLeave extends LightningElement {
 
     get teacherFilterOptions() {
         const ids = new Set((this._data?.absences ?? []).map((a) => a.teacherId));
+        // The teacher chosen stays in the list even with nothing recorded in these dates.
+        if (this.teacherFilter) ids.add(this.teacherFilter);
         return this.teachers
             .filter((t) => ids.has(t.id))
             .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME, selected: t.id === this.teacherFilter }))
@@ -763,14 +791,13 @@ export default class KvellLeave extends LightningElement {
             teacherOptions: this.activeTeachers
                 .filter((t) => !search || t.name.toLowerCase().includes(search) || t.id === f.teacherId)
                 .map((t) => ({ ...t, selected: t.id === f.teacherId })),
-            noTeacherSelected: !f.teacherId,
+            noTeacherSelected: !this.activeTeachers.some((t) => t.id === f.teacherId),
             reasonLabel: Word('reason', words),
             reasonOptions: reasons.map((r) => ({ key: r, label: r, selected: r === f.reason })),
             noReasonSelected: !f.reason,
             noReasons: reasons.length === 0,
             noReasonsText: `No ${word('reason', words)} list is set up yet; it is kept in Setup.`,
-            hasErrors: this.formErrors.length > 0,
-            errors: this.formErrors.map((e, i) => ({ key: String(i), text: e }))
+            ...this.errorView(this.formErrors, ['teacherId', 'date', 'times'])
         };
     }
 
@@ -784,19 +811,21 @@ export default class KvellLeave extends LightningElement {
     saveAbsence() {
         const f = this.form;
         const errors = [];
-        if (!f.teacherId) errors.push(`Choose who is ${word('absent', this.words)}.`);
-        if (!isDate(f.date)) errors.push('Enter the date.');
-        if (!f.wholeDay) errors.push(...this.timeErrors(f.start, f.end));
+        const add = (field, text) => errors.push({ field, text });
+        // Only an active teacher can be chosen (one sent from an inactive teacher's week is not).
+        if (!this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
+        if (!isDate(f.date)) add('date', 'Enter the date.');
+        if (!f.wholeDay) this.timeErrors(f.start, f.end).forEach((text) => add('times', text));
         const record = { teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
         if (!errors.length && !this.isHeld(f.date)) {
             // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
             this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
-            errors.push(`Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. Press Save again in a moment.`);
+            add(null, `Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. Press Save again in a moment.`);
         }
         if (!errors.length && (this._data?.absences ?? []).some((a) => a.teacherId === f.teacherId && a.date === f.date && overlaps(a, record))) {
-            errors.push(`${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
+            add('date', `${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
         }
-        this.formErrors = errors;
+        this.refuse('formErrors', errors, 'record');
         if (errors.length) return;
         this.send({ type: 'saveRecord', kind: 'absence', record });
         this.say(`Saved: ${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}.`, f.date);
@@ -804,6 +833,37 @@ export default class KvellLeave extends LightningElement {
     }
 
     // ---------- shared ----------
+
+    /**
+     * Hold a form's refusals ({ field, text }) and, when one is about a field, move focus to the
+     * first field marked wrong after the render; one about no field leaves focus where it is.
+     */
+    refuse(key, errors, panelKey) {
+        this[key] = errors;
+        if (errors.some((e) => e.field)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"]`;
+    }
+
+    /**
+     * Each field's error, beside it and describing it ({field}Error, {field}Invalid), and a short
+     * summary to announce: "Check the marked field(s)" and whatever is about no one field.
+     */
+    errorView(errors, fields) {
+        const view = {};
+        for (const field of fields) {
+            const text = errors
+                .filter((e) => e.field === field)
+                .map((e) => e.text)
+                .join(' ');
+            view[`${field}Error`] = text;
+            view[`${field}Invalid`] = String(Boolean(text));
+        }
+        const marked = new Set(errors.filter((e) => e.field).map((e) => e.field)).size;
+        const summary = [
+            ...(marked ? [{ key: 'fields', text: marked === 1 ? 'Check the marked field.' : `Check the ${marked} marked fields.`, fields: 'true' }] : []),
+            ...errors.filter((e) => !e.field).map((e, i) => ({ key: String(i), text: e.text, fields: 'false' }))
+        ];
+        return { ...view, hasErrors: summary.length > 0, errors: summary };
+    }
 
     /**
      * Say what was done, where a screen reader announces it, and move focus there: the button just
@@ -821,6 +881,11 @@ export default class KvellLeave extends LightningElement {
         if (this.focusNote) {
             this.focusNote = false;
             this.template.querySelector('.note')?.focus();
+        }
+        if (this.focusNext) {
+            const target = this.template.querySelector(this.focusNext);
+            this.focusNext = null;
+            target?.focus();
         }
         if (this.focusRow) {
             const { id, action } = this.focusRow;

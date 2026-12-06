@@ -22,21 +22,21 @@
                     <div class="kv-field wide">
                         <label class="kv-field">
                             <span>Name</span>
-                            <input class="kv-input kv-focus" data-field="name" value={centerDraft.name} maxlength="80" aria-invalid={invalid.name} aria-describedby={described.name} oninput={editCenter} />
+                            <input class="kv-input" data-field="name" value={centerDraft.name} maxlength="80" aria-invalid={invalid.name} aria-describedby={described.name} oninput={editCenter} />
                         </label>
                         <span lwc:if={errors.name} id="name-error" class="kv-error">{errors.name}</span>
                     </div>
                     <div class="kv-field">
                         <label class="kv-field">
                             <span>Opens at</span>
-                            <input class="kv-input kv-focus" type="time" step="300" data-field="openTime" value={centerDraft.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editCenter} />
+                            <input class="kv-input" type="time" step="300" data-field="openTime" value={centerDraft.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editCenter} />
                         </label>
                         <span lwc:if={errors.openTime} id="openTime-error" class="kv-error">{errors.openTime}</span>
                     </div>
                     <div class="kv-field">
                         <label class="kv-field">
                             <span>Closes at</span>
-                            <input class="kv-input kv-focus" type="time" step="300" data-field="closeTime" value={centerDraft.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editCenter} />
+                            <input class="kv-input" type="time" step="300" data-field="closeTime" value={centerDraft.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editCenter} />
                         </label>
                         <span lwc:if={errors.closeTime} id="closeTime-error" class="kv-error">{errors.closeTime}</span>
                     </div>
@@ -53,7 +53,7 @@
                     <div class="kv-field wide">
                         <label class="kv-field">
                             <span>Time zone</span>
-                            <input class="kv-input kv-focus" data-field="timeZone" value={centerDraft.timeZone} maxlength="60" placeholder="America/New_York" aria-invalid={invalid.timeZone} aria-describedby={described.timeZone} oninput={editCenter} />
+                            <input class="kv-input" data-field="timeZone" value={centerDraft.timeZone} maxlength="60" placeholder="America/New_York" aria-invalid={invalid.timeZone} aria-describedby={described.timeZone} oninput={editCenter} />
                         </label>
                         <span id="timeZone-hint" class="kv-label">A time zone name, such as America/New_York, America/Chicago or America/Los_Angeles.</span>
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
@@ -70,7 +70,7 @@
                         <div key={row.key} class="kv-field">
                             <label class="kv-field">
                                 <span>{row.label}</span>
-                                <input class="kv-input kv-focus" data-key={row.key} value={row.value} placeholder={row.placeholder} maxlength="60" aria-invalid={row.invalid} aria-describedby={row.describedBy} oninput={editWord} />
+                                <input class="kv-input" data-key={row.key} value={row.value} placeholder={row.placeholder} maxlength="60" aria-invalid={row.invalid} aria-describedby={row.describedBy} oninput={editWord} />
                             </label>
                             <span lwc:if={row.hint} id={row.hintId} class="kv-label">{row.hint}</span>
                             <span lwc:if={row.error} id={row.errorId} class="kv-error">{row.error}</span>
@@ -92,7 +92,7 @@
                             <div class="kv-field reason-field">
                                 <label class="kv-field">
                                     <span class="sr">{r.label}</span>
-                                    <input class="kv-input kv-focus reason-input" data-key={r.key} value={r.text} maxlength="80" aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={editReason} />
+                                    <input class="kv-input reason-input" data-key={r.key} value={r.text} maxlength="80" aria-invalid={r.invalid} aria-describedby={r.describedBy} oninput={editReason} />
                                 </label>
                                 <span lwc:if={r.error} id={r.errorId} class="kv-error">{r.error}</span>
                             </div>
@@ -109,7 +109,7 @@
                     <div class="kv-field add-field">
                         <label class="kv-field">
                             <span>{newReasonLabel}</span>
-                            <input class="kv-input kv-focus new-reason" value={newReason} maxlength="80" aria-invalid={invalid.newReason} aria-describedby={described.newReason} oninput={editNewReason} onkeydown={newReasonKey} />
+                            <input class="kv-input new-reason" value={newReason} maxlength="80" aria-invalid={invalid.newReason} aria-describedby={described.newReason} oninput={editNewReason} onkeydown={newReasonKey} />
                         </label>
                         <span lwc:if={errors.newReason} id="newReason-error" class="kv-error">{errors.newReason}</span>
                     </div>
@@ -132,14 +132,14 @@
                         <div class="kv-field">
                             <label class="kv-field">
                                 <span>Date</span>
-                                <input class="kv-input kv-focus" type="date" data-special="date" value={special.date} aria-invalid={invalid.date} aria-describedby={described.date} oninput={editSpecialField} />
+                                <input class="kv-input" type="date" data-special="date" value={special.date} aria-invalid={invalid.date} aria-describedby={described.date} oninput={editSpecialField} />
                             </label>
                             <span lwc:if={errors.date} id="special-date-error" class="kv-error">{errors.date}</span>
                         </div>
                         <div class="kv-field">
                             <label class="kv-field">
                                 <span>Name</span>
-                                <input class="kv-input kv-focus" data-special="label" value={special.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editSpecialField} />
+                                <input class="kv-input" data-special="label" value={special.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editSpecialField} />
                             </label>
                             <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
                         </div>
@@ -154,7 +154,7 @@
                                 <div class="kv-field">
                                     <label class="kv-field">
                                         <span>Opens at</span>
-                                        <input class="kv-input kv-focus" type="time" step="300" data-special="openTime" value={special.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editSpecialField} />
+                                        <input class="kv-input" type="time" step="300" data-special="openTime" value={special.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editSpecialField} />
                                     </label>
                                     <span id="special-openTime-hint" class="kv-label">Blank: the usual time</span>
                                     <span lwc:if={errors.openTime} id="special-openTime-error" class="kv-error">{errors.openTime}</span>
@@ -162,7 +162,7 @@
                                 <div class="kv-field">
                                     <label class="kv-field">
                                         <span>Closes at</span>
-                                        <input class="kv-input kv-focus" type="time" step="300" data-special="closeTime" value={special.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editSpecialField} />
+                                        <input class="kv-input" type="time" step="300" data-special="closeTime" value={special.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editSpecialField} />
                                     </label>
                                     <span id="special-closeTime-hint" class="kv-label">Blank: the usual time</span>
                                     <span lwc:if={errors.closeTime} id="special-closeTime-error" class="kv-error">{errors.closeTime}</span>
