@@ -1415,6 +1415,39 @@ describe('opened for a request or a teacher', () => {
     });
 });
 
+describe('SHOW-92 asked by Today, Time off opens Record absence dated today with focus on the teacher field', () => {
+    test('SHOW-92 the absences open on a new absence, its date as asked, the reason chosen only when the center\'s list has it', async () => {
+        const el = createElement('c-kvell-leave', { is: KvellLeave });
+        el.recordAbsence = { date: MONDAY, reason: 'Sick' }; // before the records arrive: opened when they do
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        expect(panel(el, 'record')).toBeNull();
+        el.data = center();
+        await flush();
+        const form = panel(el, 'record');
+        expect([
+            $(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'),
+            text(form.querySelector('h2')),
+            form.querySelector('[data-field="date"]').value,
+            form.querySelector('[data-field="reason"]').value,
+            chosenTeacher(form),
+            el.shadowRoot.activeElement === teacherBox(form)
+        ]).toEqual(['true', 'Record absence', MONDAY, 'Sick', '', true]);
+        // A reason the center's list doesn't have is not chosen; the date asked for is kept.
+        const other = render();
+        other.recordAbsence = { date: '2026-12-08', reason: 'Flu' };
+        await flush();
+        const otherForm = panel(other, 'record');
+        expect([otherForm.querySelector('[data-field="date"]').value, otherForm.querySelector('[data-field="reason"]').value, other.recordAbsence]).toEqual(['2026-12-08', '', { date: '2026-12-08', reason: 'Flu' }]);
+        // Nothing asked: it opens as usual, on the requests.
+        const plain = render();
+        plain.recordAbsence = null;
+        await flush();
+        expect([plain.recordAbsence, panel(plain, 'record'), Boolean($(plain, '[data-section="requests"].kv-split'))]).toEqual([null, null, true]);
+    });
+});
+
 describe('LEAVE-17 removing an absence asks first', () => {
     test('Remove asks; Keep leaves it; Remove again removes it', async () => {
         const el = render();

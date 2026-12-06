@@ -744,6 +744,34 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('[data-panel="record"]')).toBeNull();
     });
 
+    test('SHOW-92 Today\'s "Record an absence" opens Time off on its absences with Record absence open, dated today, the Sick reason chosen and focus on the teacher field', async () => {
+        const data = smallCenter();
+        const el = render({ ...data, center: { ...data.center, absenceReasons: ['Planned leave', ' sick '] } });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('button[data-action="absence"]').click();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(leave.recordAbsence).toEqual({ date: MONDAY, reason: 'sick' });
+        const record = leave.shadowRoot.querySelector('[data-panel="record"]');
+        const box = record.querySelector('[data-field="teacherId"]');
+        expect([
+            el.shadowRoot.querySelector('.title').textContent,
+            leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'),
+            record.querySelector('[data-field="date"]').value,
+            record.querySelector('[data-field="reason"]').value,
+            box.dataset.chosen,
+            leave.shadowRoot.activeElement === box,
+            el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')
+        ]).toEqual(['Time off', 'true', MONDAY, ' sick ', '', true, false]);
+        // Chosen from the list of screens, Time off opens as usual: on its requests, the title focused.
+        go(el, 'home');
+        await flush();
+        go(el, 'leave');
+        await flush();
+        const plain = el.shadowRoot.querySelector('c-kvell-leave');
+        expect([plain.recordAbsence, plain.shadowRoot.querySelector('[data-panel="record"]'), el.shadowRoot.activeElement]).toEqual([null, null, el.shadowRoot.querySelector('.title')]);
+    });
+
     test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
         const el = render();
         const title = el.shadowRoot.querySelector('.title');

@@ -149,6 +149,8 @@ export default class KvellLeave extends LightningElement {
     _teacherId = null;
     wantedTeacherId = null; // the teacher sent here, chosen in Record absence once the records hold them
     focusDate = false;
+    _recordAbsence = null;
+    wantedRecord = null; // Today's ask for Record absence ({ date, reason }), taken once the records are here (SHOW-92)
     editingId = null; // the absence opened in the editor to change, or null when recording a new one
     comboOpen = null; // the teacher field whose list of matches is showing: 'record', 'request' or 'filter'
     activeOption = 0; // the match the arrow keys are on
@@ -184,6 +186,33 @@ export default class KvellLeave extends LightningElement {
         this.focusDate = true;
     }
 
+    /**
+     * Today's "Record an absence" (SHOW-92): the absences shown with Record absence open on a new
+     * absence, dated as asked (today), the reason handed on chosen when the center's list has it,
+     * and focus on the teacher field so the name is typed first.
+     */
+    @api
+    get recordAbsence() {
+        return this._recordAbsence;
+    }
+    set recordAbsence(value) {
+        this._recordAbsence = value || null;
+        this.wantedRecord = this._recordAbsence;
+        this.takeWantedRecord();
+    }
+
+    takeWantedRecord() {
+        const asked = this.wantedRecord;
+        if (!asked || !this._data) return;
+        this.wantedRecord = null;
+        Object.assign(this, { section: 'absences', note: null, recording: true, editingId: null, confirmRemoveId: null, formErrors: [], comboOpen: null });
+        // The center's own entry, matched whatever its capitals or spaces (as Today matched it, SHOW-90).
+        const wanted = String(asked.reason ?? '').trim().toLowerCase();
+        const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
+        this.form = { ...this.emptyForm(), date: asked.date || this.form.date, reason };
+        this.focusNext = '[data-panel="record"] [data-field="teacherId"]';
+    }
+
     @api
     get data() {
         return this._data;
@@ -211,6 +240,7 @@ export default class KvellLeave extends LightningElement {
         if (this.chosenId && !this.dirty) this.resetDraft();
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
+        this.takeWantedRecord();
     }
 
     /**

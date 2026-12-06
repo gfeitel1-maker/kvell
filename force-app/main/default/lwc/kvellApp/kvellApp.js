@@ -54,12 +54,12 @@ const PHONE = '(max-width: 599.98px)';
  * Also: `undoable` ({ label } of what Undo would take back, or null), `notice` ({ text }: changes
  * made elsewhere that just arrived, D93) and `history` ({ day, area, entries, more, me, loading,
  * error }), each said or shown by the frame.
- * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
+ * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence? } and
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null, recordAbsence: null };
     plan;
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
@@ -438,6 +438,11 @@ export default class KvellApp extends LightningElement {
         return this.state.requestId;
     }
 
+    /** Today's "Record an absence" asked Time off for Record absence: { date, reason } (SHOW-92), else null. */
+    get recordAbsence() {
+        return this.state.recordAbsence;
+    }
+
     get focusRoom() {
         return this.state.focusRoom;
     }
@@ -738,15 +743,17 @@ export default class KvellApp extends LightningElement {
      * Show a screen, with focus on its title: from inside the old screen the button pressed goes with
      * it, and from the list of screens focus moves on into the screen. The home is always about today. Whatever the screen shows must be held: the
      * day chosen for the grid, today's records for the rest (a room's week asks for its own).
+     * Today's "Record an absence" sends `recordAbsence`: Time off opens Record absence with focus on
+     * its teacher field instead of the title (SHOW-92).
      */
-    show({ screen, roomId, ageGroupId, teacherId, requestId }) {
+    show({ screen, roomId, ageGroupId, teacherId, requestId, recordAbsence }) {
         if (!SCREENS.includes(screen)) return;
         this.coverStatus = '';
         this.leaveNote = '';
         this.frameNote = '';
         this.leavingTo = null;
-        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
-        this.focusTitle = true;
+        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null, recordAbsence: recordAbsence ?? null });
+        this.focusTitle = !recordAbsence;
         if (screen === 'home') this.dayChosen = false;
         this.dispatchEvent(new CustomEvent('shown', { detail: { screen } }));
         const { data, today, date } = this.state;
