@@ -111,6 +111,11 @@ describe('the protocol', () => {
         expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
     });
 
+    test('every protocol page in docs/protocol is read by this check, so a new part can\'t go unchecked', () => {
+        const pages = fs.readdirSync(path.join(root, 'docs/protocol')).filter((f) => f.endsWith('.md') && f !== 'README.md').map((f) => `docs/protocol/${f}`);
+        expect(pages.filter((p) => !PROTOCOL_DOCS.includes(p))).toEqual([]);
+    });
+
     test.each(all.filter((s) => s.status === 'in force').map((s) => [s.id]))('%s is proved by a test', (id) => {
         expect([id, (cited.get(id) ?? []).length > 0]).toEqual([id, true]);
     });

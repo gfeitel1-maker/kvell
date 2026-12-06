@@ -13,8 +13,14 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    `sf org display --target-org kvell`.
 2. **Dry run first.** `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
-3. **Deploy.** The same command without `--dry-run`. Done means `Status: Succeeded` and every Apex
-   test passing.
+3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
+   `sf apex run test --target-org kvell --test-level RunLocalTests --wait 20`. A deploy once
+   reported every test passing while two failed when run alone, so done means `Status: Succeeded`
+   AND the separate run showing every test passing.
+   Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
+   with their tests (`--dry-run --source-dir force-app/main/default/classes --test-level
+   RunSpecifiedTests --tests KvellControllerTest`): Apex can't be run locally, and untested Apex
+   has failed at deploy.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
 5. **Fill link keys, once.** The first deploy that adds the links' Unique Key field (DATA-8), and
