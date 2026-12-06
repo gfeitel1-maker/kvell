@@ -101,6 +101,12 @@
     max-width: 60ch;
 }
 
+/* The link to the Calendar, where the school year is set up (D91): as wide as its words. */
+.to-calendar {
+    justify-self: start;
+    text-align: left;
+}
+
 .fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));

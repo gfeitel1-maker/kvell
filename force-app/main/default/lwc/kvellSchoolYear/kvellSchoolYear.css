@@ -1,0 +1,438 @@
+@import 'c/kvellStyles';
+
+/*
+ * Calendar: the school year (D91). Where details open: choosing a day opens its details in the
+ * right-hand panel (the side-panel rule), a drawer below 1180px; the year stays put with the chosen
+ * day shaded and outlined (D73). Removing asks on the special day's own line.
+ */
+.school-year {
+    padding: var(--kv-space-4);
+}
+
+/* The work (the file and the year) beside the day's panel, as Rooms and Teachers do. */
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+
+@media (max-width: 1179.98px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.work {
+    display: grid;
+    gap: var(--kv-space-5);
+    min-width: 0;
+}
+
+.import,
+.year {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* A card's header: what it holds, with its moves at the right. */
+.list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-4);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+/* ---------- dropping in the school's calendar ---------- */
+
+.import-body {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+/*
+ * The drop zone: a sunken well with a solid line (dashes read as draft). While a file is over it, it
+ * takes the chosen look: lightly shaded with a full outline (D73).
+ */
+.drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-well);
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+.drop_over {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.drop-words {
+    flex: 1 1 280px;
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+/* The browser's own file input stays out of sight; "Choose a file" opens it. */
+.file-input {
+    display: none;
+}
+
+.import-body > .kv-label,
+.file-problem {
+    margin: 0;
+}
+
+/* What the file holds: a list to check before anything is added. */
+.review {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+}
+
+.review-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+
+.review-intro {
+    margin: 0;
+}
+
+.review-notes {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding-left: var(--kv-space-4);
+}
+
+/* A narrow window scrolls the table sideways rather than cutting it off. */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.events td {
+    vertical-align: top;
+}
+
+.when {
+    white-space: nowrap;
+}
+
+.event-name {
+    display: block;
+    font-weight: 600;
+}
+
+.event-days {
+    display: block;
+}
+
+/* An event Kvell won't add stays listed, quieter, so it can still be changed. */
+.row_ignored .event-name,
+.row_ignored .when {
+    color: var(--kv-muted);
+    font-weight: 400;
+}
+
+.guess {
+    min-width: 220px;
+}
+
+.guess-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.guess-kind {
+    width: auto;
+}
+
+.guess-time {
+    width: auto;
+}
+
+.time-label {
+    white-space: nowrap;
+}
+
+.said,
+.guess .kv-error {
+    display: block;
+    margin-top: var(--kv-space-1);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* Asking first, on the line (never a modal): the question and its two answers. */
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-grey);
+}
+
+.confirm p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* ---------- the year ---------- */
+
+.year-nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.year-nav .kv-link {
+    font-size: var(--kv-text-sm);
+}
+
+/* Twelve compact months, as many across as fit (three beside the panel at 1440). */
+.months {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--kv-space-5) var(--kv-space-4);
+    padding: var(--kv-space-1) var(--kv-space-4) var(--kv-space-4);
+}
+
+.month {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-2);
+    min-width: 0;
+}
+
+.month-title {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.letter {
+    text-align: center;
+    text-decoration: none;
+}
+
+.slot {
+    display: flex;
+    min-width: 0;
+}
+
+/*
+ * A day: a small square with its number. A day the center opens is a button; one it never opens is
+ * a quiet number. Words for every mark are on hover and for screen readers, and under the month.
+ */
+.day {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 28px;
+    padding: 0;
+    border: 1px solid var(--kv-line-faint);
+    border-radius: 4px;
+    background: var(--kv-white);
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    color: var(--kv-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+button.day {
+    cursor: pointer;
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+/* Hover: a tint and a blue ring, never a lift (the admin moves across many days). */
+button.day:hover {
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.day_off {
+    border-color: transparent;
+    background: transparent;
+    color: var(--kv-muted);
+}
+
+/* Closed: the line grey of closed time in a room's day strip, filling the day, so closures hold at a squint. */
+.day_closed {
+    background: var(--kv-line);
+    border-color: var(--kv-line);
+}
+
+/* Closed for some rooms: the grey of closed time as a frame, the middle still open. */
+.day_rooms {
+    box-shadow: inset 0 0 0 3px var(--kv-line);
+    border-color: var(--kv-line);
+}
+
+/* Closes early: the afternoon is closed, so the lower half is grey. Opens late: the upper half. */
+.day_early {
+    background: linear-gradient(to bottom, var(--kv-white) 50%, var(--kv-line) 50%);
+    border-color: var(--kv-line);
+}
+
+.day_late {
+    background: linear-gradient(to bottom, var(--kv-line) 50%, var(--kv-white) 50%);
+    border-color: var(--kv-line);
+}
+
+/* Today: its number in bold blue, said in words on hover and to screen readers. */
+.day_today {
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+
+/* The day chosen: shaded with a full outline (D73), over any mark. */
+button.day.kv-selected {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+/* Each month's special days in words, so no legend is needed (D55). */
+.notes {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--kv-text-xs);
+    line-height: 1.25;
+}
+
+.note-date {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.note-text {
+    color: var(--kv-muted);
+}
+
+/* ---------- the day's panel ---------- */
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.special-list {
+    display: grid;
+    margin: 0 calc(-1 * var(--kv-space-4));
+    padding: 0;
+    list-style: none;
+}
+
+.special-list .kv-row {
+    flex-wrap: wrap;
+}
+
+.row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1);
+    margin-left: auto;
+}
+
+/* The special day being added or changed: an inner box in the panel, not a card. */
+.editor {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+.editor .kv-title,
+.editor > .kv-error {
+    margin: 0;
+}
+
+.group {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.group legend {
+    padding: 0;
+    margin-bottom: var(--kv-space-2);
+}
+
+/* A group's error sits under its legend, outside it, so it isn't read as the group's name. */
+.group > .kv-error,
+.group > .kv-label {
+    display: block;
+    margin: 0 0 var(--kv-space-2);
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-4);
+}
+
+.checks.rooms {
+    display: grid;
+    gap: var(--kv-space-2);
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+    align-items: start;
+    margin-top: var(--kv-space-3);
+}
+
+.panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drop,
+    button.day {
+        transition: none;
+    }
+}
