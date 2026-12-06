@@ -182,7 +182,9 @@ function analyse(data, date) {
         rooms: rooms.map((r) => publicRoom(r, ctx)),
         teachers: ctx.teachers.map((t) => ({
             teacherId: t.id,
-            scheduled: !ctx.closed && t.active && ctx.usualBlocks.some((b) => b.teacherId === t.id && blockApplies(b, ctx)),
+            // Scheduled only when the usual plan really places them today: not when every room
+            // they'd be in is closed or inactive (R2a), so they aren't counted as absent from nothing.
+            scheduled: ctx.scheduled.has(t.id),
             homeRoomId: homeRoomOf(ctx, t),
             segments: segmentsOf(locations.get(t.id))
         })),
@@ -229,6 +231,7 @@ function prepare(data, date) {
         covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
         problems,
         slotProblems: [],
+        scheduled: new Set(),
         seen
     };
     checkDailyCounts(ctx, data.dailyCounts ?? []);
@@ -345,17 +348,26 @@ function applySpecialDays(ctx, specialDays) {
             close: d.closeTime ? Math.min(hours.close, toMinutes(d.closeTime)) : hours.close
         };
     };
-    let day = { closed: ctx.closed, open: ctx.open, close: ctx.close };
-    for (const d of usable.filter((x) => !(x.roomIds ?? []).length)) day = narrow(day, d);
-    if (day.close <= day.open) day.closed = true;
+    // Special days that are each fine alone can together leave no hours: the day (or room) closes,
+    // and the special day that emptied it is shown, so the closing never goes unexplained.
+    const narrowAll = (start, days, roomId) => {
+        let hours = start;
+        for (const d of days) {
+            const next = narrow(hours, d);
+            if (!next.closed && next.close <= next.open) {
+                next.closed = true;
+                problem(ctx, { rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: d.id, ...(roomId ? { roomId } : {}) });
+            }
+            hours = next;
+        }
+        return hours;
+    };
+    const day = narrowAll({ closed: ctx.closed, open: ctx.open, close: ctx.close }, usable.filter((x) => !(x.roomIds ?? []).length));
     ctx.closed = day.closed;
     ctx.open = day.open;
     ctx.close = day.close;
     for (const room of ctx.rooms) {
-        let hours = { ...day };
-        for (const d of usable.filter((x) => (x.roomIds ?? []).includes(room.id))) hours = narrow(hours, d);
-        if (hours.close <= hours.open) hours.closed = true;
-        ctx.roomHours.set(room.id, hours);
+        ctx.roomHours.set(room.id, narrowAll({ ...day }, usable.filter((x) => (x.roomIds ?? []).includes(room.id)), room.id));
     }
 }
 
@@ -380,12 +392,14 @@ function specialTimesRefused(d, ctx) {
 /**
  * The hours a teacher works on a special day: those of the rooms their usual schedule puts them in
  * that day, so their breaks and planning end when their room closes. A teacher with no room that
- * day (a float) keeps the center's hours.
+ * day (a float) keeps the center's hours, and so does a teacher with on-shift (float) time, since
+ * that time isn't tied to any room.
  */
 function teacherHours(ctx, blocks) {
     const rooms = [...new Set(blocks.filter((b) => b.kind === 'room').map((b) => b.roomId))]
         .filter((id) => ctx.roomsById.get(id)?.active)
         .map((id) => hoursFor(ctx, id));
+    if (blocks.some((b) => b.kind === 'onShift')) rooms.push(hoursFor(ctx));
     if (rooms.length === 0) return hoursFor(ctx);
     const open = rooms.filter((h) => !h.closed);
     if (open.length === 0) return { closed: true, open: ctx.open, close: ctx.close };
@@ -442,7 +456,8 @@ function blockApplies(block, ctx) {
 /**
  * The room a teacher's usual plan puts them in for longest today, whatever absences or covers do to
  * it: the room whose column shows their day, breaks and time out included. Ties go to the first room
- * by id. A room closed for the day doesn't count. Null on a closed day, for an inactive teacher, or
+ * by id. Each room counts only its hours left after special days (R2a), and a room closed for the
+ * day doesn't count. Null on a closed day, for an inactive teacher, or
  * with no usual room block in an open room today.
  */
 function homeRoomOf(ctx, teacher) {
@@ -450,8 +465,10 @@ function homeRoomOf(ctx, teacher) {
     const minutes = new Map();
     for (const b of ctx.usualBlocks) {
         if (b.teacherId !== teacher.id || b.kind !== 'room' || !blockApplies(b, ctx) || checkTimes(b.start, b.end)) continue;
-        if (!ctx.roomsById.get(b.roomId)?.active || hoursFor(ctx, b.roomId).closed) continue;
-        minutes.set(b.roomId, (minutes.get(b.roomId) ?? 0) + toMinutes(b.end) - toMinutes(b.start));
+        if (!ctx.roomsById.get(b.roomId)?.active) continue;
+        const range = clipToSpecialHours(ctx, b, hoursFor(ctx, b.roomId));
+        if (!range) continue;
+        minutes.set(b.roomId, (minutes.get(b.roomId) ?? 0) + (range[1] - range[0]) * SLOT_MINUTES);
     }
     let home = null;
     for (const [roomId, m] of [...minutes].sort((a, b) => byKey(a[0], b[0]))) if (home === null || m > minutes.get(home)) home = roomId;
@@ -508,6 +525,7 @@ function locateTeacher(ctx, teacher) {
             const range = clipToSpecialHours(ctx, block, block.kind === 'room' ? hoursFor(ctx, block.roomId) : ownHours);
             if (!range) continue;
             for (let i = range[0]; i < range[1]; i++) usual[i].push(block);
+            ctx.scheduled.add(teacher.id);
         }
     }
     for (let i = 0; i < SLOTS; i++) slots[i] = usualPlace(ctx, teacher, usual[i], i);
