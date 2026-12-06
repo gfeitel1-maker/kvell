@@ -406,7 +406,7 @@ export default class KvellRooms extends LightningElement {
         if (this.isRoomEditor) {
             return {
                 name: field('name', 'Name', '', true),
-                displayOrder: field('displayOrder', 'Display order', `Lower numbers come first on the grid. Blank counts as 0.`),
+                displayOrder: field('displayOrder', 'Display order', `Lower numbers come first in Coverage. Blank counts as 0.`),
                 childCount: field('childCount', 'Child count', `The most children the ${word('room', w)} holds: its upper limit.`, true),
                 napStart: field('napStart', `${Word('nap', w)} start`, `Leave both blank if the ${word('room', w)} doesn't ${word('nap', w)}.`),
                 napEnd: field('napEnd', `${Word('nap', w)} end`)
@@ -422,7 +422,7 @@ export default class KvellRooms extends LightningElement {
 
     get activeHint() {
         const w = this.words;
-        return `${Word('rooms', w)} are never deleted. An inactive ${word('room', w)} leaves the grid; its past records stay.`;
+        return `${Word('rooms', w)} are never deleted. An inactive ${word('room', w)} leaves Coverage; its past records stay.`;
     }
 
     get draftActive() {

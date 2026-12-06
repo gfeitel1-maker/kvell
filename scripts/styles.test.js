@@ -177,6 +177,182 @@ describe('SHOW-1 one visual system', () => {
 });
 
 /*
+ * SHOW-80: one pattern for one job (D68, D96). Each check below would have caught a drift found in
+ * the styling review: a copied tabs or panel head, a card that lifts though nobody can press it, a
+ * token the code never defined, a raw 9px, a stray breakpoint, a class with no rule.
+ *
+ * PENDING lists files whose drift belongs to another change (the frame, the grid, the home and the
+ * calendar are being fixed apart). Take a file off its list when it is fixed; never add a new one.
+ */
+const PENDING = {
+    rawValues: ['kvellApp.css', 'kvellCalendar.css', 'kvellHome.css', 'kvellNav.css', 'kvellSalesforceApp.css'],
+    breakpoints: ['kvellApp.css', 'kvellHome.css'],
+    listResets: ['kvellDailyView.css', 'kvellTeacherWeek.css'],
+    copies: ['kvellCoverPanel.css'],
+    bareCards: ['kvellSalesforceApp.html']
+};
+const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const htmlFiles = fs
+    .readdirSync(lwc)
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => path.join(lwc, dir, f)));
+const sourceFiles = fs
+    .readdirSync(lwc)
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+
+describe('SHOW-80 one pattern for one job, from the shared file', () => {
+    const shared = fs.readFileSync(SHARED, 'utf8');
+    const declared = new Set([...shared.matchAll(/^\s*(--kv-[a-z0-9-]+):/gm)].map((m) => m[1]));
+
+    test('every token used is defined, and every token defined is used', () => {
+        const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'styling-conventions', 'SKILL.md'), 'utf8');
+        // Set from code for one element (a widened column's width), not a token of the system.
+        const setInCode = new Set(sourceFiles.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/(--kv-[a-z0-9-]+):/g)].map((m) => m[1])).filter((t) => !declared.has(t)));
+        const used = (text) => [...text.matchAll(/var\((--kv-[a-z0-9-]+)/g)].map((m) => m[1]);
+        for (const file of sourceFiles) {
+            const missing = used(fs.readFileSync(file, 'utf8')).filter((t) => !declared.has(t) && !setInCode.has(t));
+            expect([path.basename(file), missing]).toEqual([path.basename(file), []]);
+        }
+        // The catalogue names only tokens that exist (backticked --kv-… outside its "not defined" line).
+        const named = [...skill.split('\n').filter((l) => !/not defined/i.test(l)).join('\n').matchAll(/`(--kv-[a-z0-9-]+)`/g)].map((m) => m[1]);
+        expect(named.filter((t) => !declared.has(t) && !setInCode.has(t))).toEqual([]);
+        const everywhere = sourceFiles.map((f) => fs.readFileSync(f, 'utf8').replace(/^\s*--kv-[a-z0-9-]+:/gm, '')).join('\n');
+        expect([...declared].filter((t) => !everywhere.includes(`var(${t}`))).toEqual([]);
+    });
+
+    test('spacing, corners and type sizes in a screen\'s styles are tokens, never a raw number', () => {
+        // 0, a 1px line and a 2px ring or gap are allowed; 999px is a pill. Paper (the print plan) uses pt.
+        const RAW = /(?:^|[;{\s])(padding|margin|gap|row-gap|column-gap|border-radius|font-size)(?:-[a-z]+)?\s*:([^;}]*)/g;
+        const bad = (value) => (value.replace(/var\([^)]*\)/g, '').match(/-?\d*\.?\d+(px|rem|em)\b/g) ?? []).filter((n) => !['0px', '1px', '2px', '999px', '-1px', '-2px'].includes(n));
+        for (const file of cssFiles.filter((f) => f !== SHARED && !/kvellPrintPlan/.test(f) && !PENDING.rawValues.includes(path.basename(f)))) {
+            const raw = [...strip(fs.readFileSync(file, 'utf8')).matchAll(RAW)].filter((m) => bad(m[2]).length).map((m) => `${m[1]}:${m[2].trim()}`);
+            expect([path.basename(file), raw]).toEqual([path.basename(file), []]);
+        }
+        expect(bad(' 9px')).toEqual(['9px']);
+        expect(bad(' var(--kv-space-2) 7px')).toEqual(['7px']);
+        expect(bad(' 0 calc(-1 * var(--kv-space-4))')).toEqual([]);
+    });
+
+    test('no screen keeps its own copy of the tabs, the panel head, the quiet button or the shared layouts', () => {
+        // A local rule named for a shared job: the copies that drifted (To send's tabs, Time off's panel head and quiet Remove).
+        const copies = /(^|\n)\s*\.(tabs?|panel-(?:head|title|name|kind)|quiet|kv-(?:split|list-head|group-head|count|actions|pair|box|ask|fieldset|notice|nowrap|popover))[\s,{:.]/;
+        for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.copies.includes(path.basename(f)))) {
+            expect([path.basename(file), copies.exec(strip(fs.readFileSync(file, 'utf8')))?.[2] ?? null]).toEqual([path.basename(file), null]);
+        }
+        // A grid's column list is reset by the shared kv-grid; a screen's own reset is a copy.
+        for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.listResets.includes(path.basename(f)))) {
+            expect([path.basename(file), /(^|\n)\s*\.column\s*\{[^}]*list-style/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
+        }
+        expect(copies.test('\n.tabs {')).toBe(true);
+        expect(copies.test('\n.panel-head .kv-panel-close {')).toBe(true);
+        expect(copies.test('\n.panel {')).toBe(false);
+    });
+
+    test('every tab is the shared kv-tab, chosen by aria-selected and never by kv-selected', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            const files = fs.readdirSync(path.join(lwc, dir));
+            const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const js = files.filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            for (const tag of html.match(/<[^>]*role="tab"[^>]*>/g) ?? []) {
+                const literal = /class="([^"]*)"/.exec(tag)?.[1];
+                // A class from code: the tab's className in the same component is kv-tab.
+                const ok = literal ? /\bkv-tab\b/.test(literal) : /className: '[^']*\bkv-tab\b/.test(js);
+                expect([dir, tag.slice(0, 50), ok]).toEqual([dir, tag.slice(0, 50), true]);
+            }
+            expect([dir, /className: [`'][^`']*\bkv-tab\b[^`']*kv-selected/.test(js)]).toEqual([dir, false]);
+        }
+    });
+
+    test('every card is a working surface (kv-surface) and no card sits inside another', () => {
+        for (const file of htmlFiles.filter((f) => !PENDING.bareCards.includes(path.basename(f)))) {
+            const html = fs.readFileSync(file, 'utf8');
+            const bare = [...html.matchAll(/class="([^"]*\bkv-card\b[^"]*)"/g)].map((m) => m[1]).filter((c) => !/\bkv-surface\b/.test(c));
+            expect([path.basename(file), bare]).toEqual([path.basename(file), []]);
+            // Walk the tags: a kv-card opened while another is open is a card in a card.
+            const open = [];
+            let nested = null;
+            for (const m of html.matchAll(/<(\/?)([a-z][\w-]*)([^>]*?)(\/?)>/g)) {
+                const [, closing, tag, attrs, selfClosing] = m;
+                if (/^(input|br|img|hr|meta|link|template)$/.test(tag) || selfClosing) continue;
+                if (closing) {
+                    open.pop();
+                    continue;
+                }
+                const card = /class="[^"]*\bkv-card\b/.test(attrs);
+                if (card && open.includes(true)) nested ??= attrs.trim().slice(0, 60);
+                open.push(card);
+            }
+            expect([path.basename(file), nested]).toEqual([path.basename(file), null]);
+        }
+    });
+
+    test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
+        const shadowOk = (value) => value.split(/,(?![^(]*\))/).map((v) => v.trim()).every((v) =>
+            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay|lift-shadow)\)$/.test(v) || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-[a-z0-9-]+\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const bad = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/box-shadow\s*:\s*([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => !shadowOk(v));
+            expect([path.basename(file), bad]).toEqual([path.basename(file), []]);
+        }
+        expect(shadowOk('0 2px 8px var(--kv-ink)')).toBe(false);
+        expect(shadowOk('inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift)')).toBe(true);
+    });
+
+    test('only the house widths break the layout: 1179.98px, 900px and 720px (721px above)', () => {
+        const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)'];
+        for (const file of cssFiles.filter((f) => !PENDING.breakpoints.includes(path.basename(f)))) {
+            const widths = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
+            expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
+        }
+    });
+
+    test('every control has the keyboard ring, and every animation stops under reduced motion', () => {
+        const RING = /\b(kv-focus|kv-link|kv-tab|kv-chip|kv-button|kv-row)\b/;
+        for (const file of htmlFiles) {
+            const html = fs.readFileSync(file, 'utf8');
+            // A class from code may be built in a shared module the component imports (kvellGrid, kvellRoundUp).
+            const own = fs.readFileSync(file.replace(/\.html$/, '.js'), 'utf8');
+            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+            const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
+                // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
+                .filter((tag) => !/tabindex="-1"/.test(tag) && !/aria-hidden="true"/.test(tag));
+            for (const tag of controls) {
+                const literal = /class="([^"]*)"/.exec(tag)?.[1];
+                const ok = literal !== undefined ? RING.test(literal) : RING.test(js);
+                expect([path.basename(file), tag.slice(0, 70), ok]).toEqual([path.basename(file), tag.slice(0, 70), true]);
+            }
+        }
+        for (const file of cssFiles) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            if (!/animation\s*:\s*(?!none)/.test(css)) continue;
+            expect([path.basename(file), /prefers-reduced-motion: reduce[\s\S]*animation: none/.test(css)]).toEqual([path.basename(file), true]);
+        }
+    });
+
+    test('every class a template uses has a rule, or is a hook its own code or tests look for', () => {
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'seg-label', 'nav', 'cover', 'day', 'option', 'option-text', 'facts', 'effects',
+            // Time off's two sections, which the frame's tests look for.
+            'split']);
+        const missing = [];
+        for (const dir of fs.readdirSync(lwc)) {
+            const files = fs.readdirSync(path.join(lwc, dir));
+            const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            if (!html) continue;
+            const own = files.filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const testsDir = path.join(lwc, dir, '__tests__');
+            const code = [...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)),
+                ...(fs.existsSync(testsDir) ? fs.readdirSync(testsDir).map((f) => path.join(testsDir, f)) : [])].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
+            for (const name of new Set(used)) {
+                const esc = name.replace(/[-]/g, '\\-');
+                const ruled = [own, shared].some((css) => new RegExp(`\\.${esc}(?![\\w-])`).test(css));
+                const hook = hooks.has(name) || name.startsWith('kv-mark-') || new RegExp(`\\.${esc}(?![\\w-])|['"\` ]${esc}['"\` ]`).test(code);
+                if (!ruled && !hook) missing.push(`${dir}: ${name}`);
+            }
+        }
+        expect(missing).toEqual([]);
+    });
+});
+
+/*
  * U1: the side panel holds what is in it. jsdom has no layout, so the teacher editor is rendered here
  * (its real markup), then laid out with the real styles in a throwaway headless Chrome at 1440px
  * (the panel beside the list) and 1024px (the drawer). It fails when anything is wider than the

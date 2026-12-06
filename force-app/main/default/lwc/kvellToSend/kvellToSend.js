@@ -198,11 +198,11 @@ export default class KvellToSend extends LightningElement {
             if (!byDate.has(m.date)) byDate.set(m.date, []);
             byDate.get(m.date).push(m);
         }
-        // The count beside the date ("Monday, December 7 · 2"), said in words in the heading's name.
+        // The count beside the date, a quiet label ("2"), said in words in the heading's name.
         return [...byDate.entries()].map(([date, list]) => ({
             key: date,
             title: longDate(date),
-            count: ` · ${list.length}`,
+            count: String(list.length),
             name: `${longDate(date)}, ${this.count(list.length)}`,
             rows: list.map((m) => this.row(m))
         }));
@@ -401,7 +401,7 @@ export default class KvellToSend extends LightningElement {
             changedSinceEdit: open && m.changedSinceEdit,
             kvellText: m.kvellText,
             kvellTextOpen: String(this.kvellTextOpen),
-            kvellTextClass: `text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
+            kvellTextClass: `kv-box text-block${this.kvellTextOpen ? '' : ' text-block_short'}`,
             kvellTextToggle: this.kvellTextOpen ? 'Show less' : 'Show Kvell\'s text',
             channels: [
                 { key: 'email', label: hasEmail ? `Email to ${teacher.email.trim()}` : 'Email', checked: m.channel === 'email', disabled: !emailSetUp || !hasEmail },

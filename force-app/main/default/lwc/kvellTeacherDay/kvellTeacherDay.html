@@ -1,6 +1,6 @@
 <template>
     <div class="view kv-enter" lwc:if={hasPlan}>
-        <p lwc:if={message} class="closed kv-card kv-surface">{message}</p>
+        <p lwc:if={message} class="kv-card kv-surface kv-notice closed">{message}</p>
         <div lwc:else class={frameClass}>
             <div class="scroller kv-card kv-surface kv-grid" onscroll={measure}>
                 <div class="head" style={layout.gridStyle}>
@@ -36,7 +36,7 @@
                                     <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
                                 </li>
                                 <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
-                                    <span lwc:if={seg.label} class={seg.labelClass} aria-hidden="true">{seg.label}</span>
+                                    <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                     <span class="sr">{seg.said}</span>
                                 </li>
                             </template>

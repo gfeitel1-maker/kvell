@@ -640,7 +640,7 @@ export default class KvellLeave extends LightningElement {
             startEcho: this.dateEcho(d.startDate),
             endEcho: this.dateEcho(d.endDate),
             kindOptions: KINDS.map((k) => ({ ...k, selected: k.key === d.kind })),
-            fieldsClass: `fields${guessed ? ' fields_guessed' : ''}`,
+            fieldsClass: `kv-fieldset kv-box fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
             ...this.errorView(this.requestErrors, ['teacherId', 'startDate', 'endDate', 'times']),
             // Save changes shows only once something here has changed (or while it saves), so it isn't one more choice to puzzle over (U8).
@@ -1661,7 +1661,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get openDayLabel() {
-        return `Open ${shortDate(this.note?.date)} in the grid`;
+        return `Open ${shortDate(this.note?.date)} in Coverage`;
     }
 
     openDay() {

@@ -25,12 +25,6 @@
     gap: var(--kv-space-3);
 }
 
-.message {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
-}
-
 /* The room's facts in one muted line under the week bar, as a teacher's week has them (U13). */
 .facts {
     margin: calc(-1 * var(--kv-space-2)) 0 0;
@@ -42,7 +36,7 @@
  * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
  * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.
  * Today is named with the shared Today pill, never shaded like the chosen item (D68, D73).
- * A day's name opens it on the grid as a link, as on a teacher's week.
+ * A day's name opens it in Coverage as a link, as on a teacher's week.
  */
 .day-head {
     display: flex;
@@ -53,7 +47,7 @@
     font-size: var(--kv-text-sm);
 }
 
-/* A day's name is a link to that day on the grid (U13): the shared kv-link look, with › when pointed at. */
+/* A day's name is a link to that day in Coverage (U13): the shared kv-link look, with › when pointed at. */
 .day-name {
     display: flex;
     flex-wrap: wrap;

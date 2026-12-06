@@ -102,8 +102,8 @@ describe('the teachers list', () => {
         expect([rowOf(el, 't-ben').querySelectorAll('.kv-row-what > *').length, rowOf(el, 't-ben').querySelector('.kv-tag'), rowOf(el, 't-ben').textContent.includes('ben@')]).toEqual([2, null, false]);
         // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
         // secondary button at its right; the count is read as ", 5" rather than a dot.
-        const head = $(el, '.list-head h2');
-        expect([head.textContent, head.getAttribute('aria-label'), $(el, '.list-head [data-action="add"]').className])
+        const head = $(el, '.kv-list-head h2');
+        expect([head.textContent, head.getAttribute('aria-label'), $(el, '.kv-list-head [data-action="add"]').className])
             .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-button_secondary kv-focus']);
     });
 
@@ -140,7 +140,7 @@ describe('the teachers list', () => {
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Aide, qualified as head teacher');
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
-        expect($(el, '.list-head h2').textContent).toBe('Educators · 5');
+        expect($(el, '.kv-list-head h2').textContent).toBe('Educators · 5');
         expect($(el, '.find .kv-field span').textContent).toBe('Find by name');
         expect($(el, '.placeholder').textContent).toBe('Choose a name from the list to see their details and regular week, or add one.');
         expect(roleLabel('float', words)).toBe('Floater');
@@ -212,12 +212,12 @@ describe('the teachers list', () => {
         search.dispatchEvent(new CustomEvent('input'));
         await flush();
         expect($$(el, '.kv-row')).toEqual([]);
-        expect($(el, '.empty').textContent).toBe('No teacher has a name with "zz".');
+        expect($(el, '.kv-empty').textContent).toBe('No teacher has a name with "zz".');
     });
 
     test('TEACH-3 a center with no teachers yet says so', () => {
         const el = render({ ...smallCenter(), teachers: undefined, usualBlocks: undefined, rooms: undefined });
-        expect($(el, '.empty').textContent).toBe('No teachers yet. Add the first one.');
+        expect($(el, '.kv-empty').textContent).toBe('No teachers yet. Add the first one.');
     });
 
     test('TEACH-1 nothing shows until there is data and a date', () => {
@@ -1550,7 +1550,7 @@ describe('one pattern for every editor', () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
-        const buttons = () => [...panel(el, 'details').querySelectorAll('.actions button')].map((b) => [b.textContent, b.className]);
+        const buttons = () => [...panel(el, 'details').querySelectorAll('.kv-actions button')].map((b) => [b.textContent, b.className]);
         // Save names what it saves, apart from each block's own Save below (U16).
         expect(buttons()).toEqual([["Save the teacher's details", 'kv-button kv-focus']]);
         await type(el, '[data-field="mobile"]', '555-9999');
@@ -1558,7 +1558,7 @@ describe('one pattern for every editor', () => {
             ["Save the teacher's details", 'kv-button kv-focus'],
             ['Cancel', 'kv-button kv-button_secondary kv-focus']
         ]);
-        expect(panel(el, 'details').querySelector('.actions .kv-label').textContent).toBe('Not saved yet');
+        expect(panel(el, 'details').querySelector('.kv-actions .kv-label').textContent).toBe('Not saved yet');
         await type(el, '[data-field="name"]', '');
         $(el, '[data-action="save"]').click();
         await flush();
@@ -1647,14 +1647,14 @@ describe('the editor beside the list (round 1 review)', () => {
 
     test('TEACH-4 laid out as Rooms: the shared side panel beside the list, a drawer over it below 1180px while a teacher is chosen', async () => {
         const styles = cssOf('kvellTeachers');
-        expect(styles).toMatch(/\.teachers \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
-        expect(styles).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.teachers \{\s*grid-template-columns: minmax\(0, 1fr\);/);
-        expect(styles).not.toMatch(/position: sticky/);
-        // The same width and narrow point as Rooms; the drawer itself is the shared kv-panel.
-        const rooms = cssOf('kvellRooms');
-        expect([rooms.includes('minmax(0, 1fr) 380px'), rooms.includes('@media (max-width: 1179.98px)')]).toEqual([true, true]);
-        expect(cssOf('kvellStyles')).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
+        expect(styles).not.toMatch(/position: sticky|grid-template-columns: minmax\(0, 1fr\) 380px/);
+        // The same width and narrow point as Rooms: both are the shared kv-split; the drawer itself is the shared kv-panel.
+        const shared = cssOf('kvellStyles');
+        expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
+        expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(shared).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
         const el = render(center());
+        expect($(el, '.teachers').classList.contains('kv-split')).toBe(true);
         expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label'), $(el, '.placeholder') !== null]).toEqual(['side kv-panel', 'Details', true]);
         await choose(el, 't-ben');
         expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label')]).toEqual(['side kv-panel kv-panel-open', 'Ben Sample']);
@@ -1667,7 +1667,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Ben Sample']);
         // The panel header (U7): the name, the kind under it, "Open their week ›" as a link, and Close at the right.
         expect([...panel(el, 'details').querySelector('.kv-panel-head').children].map((c) => c.tagName)).toEqual(['DIV', 'BUTTON']);
-        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Teacher'], ['A', 'Open their week ›']]);
+        expect([...panel(el, 'details').querySelector('.kv-panel-heading').children].map((c) => [c.tagName, c.textContent])).toEqual([['H2', 'Ben Sample'], ['P', 'Teacher'], ['A', 'Open their week']]);
         expect([heading.className, $(el, '[data-action="close"]').getAttribute('aria-label')]).toEqual(['kv-panel-title kv-focus', 'Close Ben Sample']);
         const search = $(el, '[data-search]');
         search.value = 'ana';

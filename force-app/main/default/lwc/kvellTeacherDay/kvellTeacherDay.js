@@ -128,16 +128,16 @@ function placeOf(seg, words, roomName) {
                 ? { kind: 'cover', label: `${Word('covering', words)} ${roomName(seg.roomId)}`, said: `${word('covering', words)} ${roomName(seg.roomId)}`, mark: 'kv-mark-cover' }
                 : { kind: 'room', label: roomName(seg.roomId), said: `in ${roomName(seg.roomId)}`, mark: 'kv-mark-ok' };
         case 'break':
-            return { kind: 'away', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-empty' };
+            return { kind: 'away', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-break' };
         case 'planning':
-            return { kind: 'away', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-empty' };
+            return { kind: 'away', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-break' };
         case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-empty' };
+            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-shift' };
         case 'absent':
-            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
+            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-absent' };
         default: {
             const names = (seg.roomIds ?? []).map(roomName).join(' and ');
-            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-empty' };
+            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-double' };
         }
     }
 }
@@ -192,7 +192,6 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
                 className: `seg seg_${place.kind} ${place.mark}`,
                 style: at(from, to),
                 label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? place.label : '',
-                labelClass: place.kind === 'conflict' ? 'seg-label kv-on-mark seg-problem' : 'seg-label kv-on-mark',
                 title: said,
                 said
             });

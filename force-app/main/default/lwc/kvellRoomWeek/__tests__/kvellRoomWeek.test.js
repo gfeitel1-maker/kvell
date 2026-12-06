@@ -317,11 +317,11 @@ describe("one room's week", () => {
         expect(segs(off, MONDAY).filter((s) => s.tagName === 'BUTTON')).toHaveLength(0);
     });
 
-    test('ROOMS-10 a day\'s heading opens that day on the grid for this room', () => {
+    test('ROOMS-10 a day\'s heading opens that day in Coverage for this room', () => {
         const el = render();
         const handler = listen(el, 'openday');
         const head = all(el, '.day-name')[2];
-        expect(head.getAttribute('aria-label')).toBe('Wed, Dec 9: open Wednesday, December 9 on the grid');
+        expect(head.getAttribute('aria-label')).toBe('Wed, Dec 9: open Wednesday, December 9 in Coverage');
         head.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09', roomId: 'r-tod' });
     });
@@ -403,7 +403,7 @@ describe("one room's week", () => {
         for (const button of all(el, 'button')) expect((button.getAttribute('aria-label') ?? button.textContent).trim()).not.toBe('');
         expect(all(el, '.day-name').map((b) => b.getAttribute('aria-current'))).toEqual([null, 'date', null, null, null]);
         // The spoken name starts with the words shown (WCAG 2.5.3), and the shown words are spaced.
-        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue, Dec 8 Today: open Tuesday, December 8 on the grid');
+        expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue, Dec 8 Today: open Tuesday, December 8 in Coverage');
         expect(dayNames(el).slice(0, 2)).toEqual(['Mon, Dec 7', 'Tue, Dec 8 Today']);
         for (const b of all(el, '.day-name')) expect(b.getAttribute('aria-label').startsWith(`${b.textContent}:`)).toBe(true);
         // Today is named with the shared Today pill, as on the day grid and the calendar; no filled

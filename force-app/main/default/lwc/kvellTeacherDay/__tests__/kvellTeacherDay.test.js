@@ -39,17 +39,17 @@ describe('Coverage\'s Teachers view', () => {
         ]);
         expect(stretches(el, 't-ana')).toEqual([
             ['seg seg_room kv-mark-ok', 'Toddlers', 'Ana Example, 7:00 AM to 12:00 PM: in Toddlers.'],
-            ['seg seg_away kv-mark-empty', 'Break', 'Ana Example, 12:00 PM to 12:30 PM: on break.'],
+            ['seg seg_away kv-mark-break', 'Break', 'Ana Example, 12:00 PM to 12:30 PM: on break.'],
             ['seg seg_room kv-mark-ok', 'Toddlers', 'Ana Example, 12:30 PM to 6:00 PM: in Toddlers.']
         ]);
         // Absent is shaded and never says why (D25); a cover is marked as one.
-        expect(stretches(el, 't-ben')[1]).toEqual(['seg seg_absent kv-mark-closed', 'Absent', 'Ben Sample, 9:00 AM to 10:00 AM: absent.']);
+        expect(stretches(el, 't-ben')[1]).toEqual(['seg seg_absent kv-mark-absent', 'Absent', 'Ben Sample, 9:00 AM to 10:00 AM: absent.']);
         expect(stretches(el, 't-cara')).toEqual([
-            ['seg seg_onShift kv-mark-empty', 'On shift', 'Cara Float, 7:00 AM to 9:00 AM: on shift, in no room.'],
+            ['seg seg_onShift kv-mark-shift', 'On shift', 'Cara Float, 7:00 AM to 9:00 AM: on shift, in no room.'],
             ['seg seg_cover kv-mark-cover', 'Covering Toddlers', 'Cara Float, 9:00 AM to 10:00 AM: covering Toddlers.'],
-            ['seg seg_onShift kv-mark-empty', 'On shift', 'Cara Float, 10:00 AM to 6:00 PM: on shift, in no room.']
+            ['seg seg_onShift kv-mark-shift', 'On shift', 'Cara Float, 10:00 AM to 6:00 PM: on shift, in no room.']
         ]);
-        expect(stretches(el, 't-dov')[1]).toEqual(['seg seg_away kv-mark-empty', 'Planning time', 'Dov Test, 3:00 PM to 4:00 PM: planning time.']);
+        expect(stretches(el, 't-dov')[1]).toEqual(['seg seg_away kv-mark-break', 'Planning time', 'Dov Test, 3:00 PM to 4:00 PM: planning time.']);
         // The words shown are on hover too; no counts anywhere (they are the Rooms view's).
         expect(column(el, 't-ana').querySelector('li:not([aria-hidden])').title).toBe('Ana Example, 7:00 AM to 12:00 PM: in Toddlers.');
         expect(el.shadowRoot.textContent).not.toMatch(/ of \d|Private reason/);
@@ -65,18 +65,22 @@ describe('Coverage\'s Teachers view', () => {
         const el = render(data);
         const conflict = [...el.shadowRoot.querySelectorAll('li.seg_conflict')];
         expect(conflict.length).toBeGreaterThan(0);
-        expect([conflict[0].className.includes('kv-mark-under'), conflict[0].querySelector('.seg-label').className]).toEqual([false, 'seg-label kv-on-mark seg-problem']);
+        expect([conflict[0].className.includes('kv-mark-under'), conflict[0].className.includes('kv-mark-double')]).toEqual([false, true]);
+        // The shared mark draws the warning icon before its words, as kv-warning does.
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.kv-mark-double > \.kv-on-mark::before \{[^}]*mask: var\(--kv-icon-warning\)/);
         expect(conflict[0].querySelector('.sr').textContent).toMatch(/: double-booked in .+ and .+, counted in neither\.$/);
         const closed = all(el, 'li[aria-hidden="true"]');
         expect(closed.every((li) => li.className === 'seg kv-mark-closed')).toBe(true);
         expect(closed.some((li) => li.querySelector('.seg-label')?.textContent === 'Closed')).toBe(true);
-        expect(stretches(el, 'f')).toEqual([['seg seg_absent kv-mark-closed', 'Absent', 'F, all day: absent.']]);
+        expect(stretches(el, 'f')).toEqual([['seg seg_absent kv-mark-absent', 'Absent', 'F, all day: absent.']]);
         // Drawn within opening hours (7:30 AM to 5:30 PM), the closed time around it still grey.
         expect(column(el, 'f').querySelector('li.seg_absent').getAttribute('style')).toBe('top:45px;height:900px');
+        // The look is the shared teacher marks' (no copy here): double-booked is the deep blue outline all round, never the hatch.
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherDay.css'), 'utf8');
-        expect(css).toMatch(/\.seg\.seg_conflict \{\s*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
-        expect(css).toMatch(/mask: var\(--kv-icon-warning\)/);
-        expect(css).not.toMatch(/repeating-linear-gradient/);
+        expect(css).not.toMatch(/seg_conflict|seg_away|seg_absent|repeating-linear-gradient/);
+        expect(shared).toMatch(/\.kv-mark-double \{[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue-deep\);/);
+        expect(shared.match(/\.kv-mark-double \{[^}]*\}/)[0]).not.toMatch(/repeating-linear-gradient/);
     });
 
     test('SHOW-43 columns are grouped by usual room in the rooms\' order, by name within, the teachers in no usual room last', () => {

@@ -12,12 +12,6 @@
     padding: var(--kv-space-4);
 }
 
-.closed {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
-}
-
 /* The time gutter spans both head rows: usual rooms above, teachers below. */
 .head > .gutter {
     grid-column: 1;
@@ -62,47 +56,10 @@
     border-left-color: var(--kv-line);
 }
 
-/* Break and planning time: white with a line and their words in muted type, never grey (U13). */
-.seg.seg_away,
-.seg.seg_onShift {
-    box-shadow: inset 0 0 0 1px var(--kv-line);
-}
-
-.seg.seg_away .seg-label {
-    font-weight: 400;
-    color: var(--kv-muted);
-}
-
-/* Absent: shaded, with a muted line all round so it differs from closed time by more than words. */
-.seg.seg_absent {
-    box-shadow: inset 0 0 0 1px var(--kv-muted);
-}
-
-.seg.seg_absent .seg-label {
-    color: var(--kv-muted);
-}
-
-/* Double-booked is a problem: the deep blue outline all round and the drawn warning icon (D59, D62). */
-.seg.seg_conflict {
-    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
-    color: var(--kv-blue-deep);
-}
-
-.seg-problem {
-    display: inline-flex;
-    align-items: flex-start;
-}
-
-.seg-problem::before {
-    content: '';
-    flex: none;
-    width: 1em;
-    height: 1em;
-    margin-right: 2px;
-    background-color: currentColor;
-    -webkit-mask: var(--kv-icon-warning) center / contain no-repeat;
-    mask: var(--kv-icon-warning) center / contain no-repeat;
-}
+/*
+ * Where a teacher is: the shared teacher marks (kv-mark-shift, kv-mark-break, kv-mark-absent,
+ * kv-mark-double, with kv-mark-ok and kv-mark-cover), so a teacher's week can use the same ones (U13).
+ */
 
 /* A stretch's words wrap within it; whatever doesn't fit is on hover. */
 .seg-label {

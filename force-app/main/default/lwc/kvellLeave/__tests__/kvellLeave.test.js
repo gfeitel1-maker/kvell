@@ -269,7 +269,7 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
 
     test('U8 each list has the house head: its name with how many it shows, and its one outlined action on the right', async () => {
         const el = render();
-        const head = () => $(el, '.list .list-head');
+        const head = () => $(el, '.list .kv-list-head');
         expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Requests · 3', 'Add request']);
         // The filters sit in the card's body, under the head, not in it.
         expect([head().querySelector('[role="radiogroup"]'), $$(el, '.list .filters [role="radiogroup"]').length]).toEqual([null, 2]);
@@ -286,8 +286,8 @@ describe('LEAVE-8 a message shows only on this screen, like a reason', () => {
         const el = render();
         await choose(el, 'rq-1');
         expect(text($(el, '.message'))).toBe(TEXT);
-        expect(text(panel(el, 'request').querySelector('.panel-kind'))).toBe('Request · Sick · New');
-        expect(text(panel(el, 'request').querySelector('.panel-head + .kv-label'))).toBe('Pasted · From ana@center.test');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · Sick · New');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Pasted · From ana@center.test');
         await choose(el, 'rq-5');
         expect(text($(el, '.message'))).toBe('Can I have a day off?');
     });
@@ -325,7 +325,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         const el = render();
         await choose(el, 'rq-1');
         expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
-        expect($(el, 'fieldset').className).toBe('fields fields_guessed');
+        expect($(el, 'fieldset').className).toBe('kv-fieldset kv-box fields fields_guessed');
         // The "?" line is the frame's first line, its header (U8).
         expect($(el, 'fieldset .guess')).toBe($(el, 'fieldset legend').nextElementSibling);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -372,7 +372,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         await choose(el, 'rq-1');
         await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
-        expect($(el, 'fieldset').className).toBe('fields');
+        expect($(el, 'fieldset').className).toBe('kv-fieldset kv-box fields');
         // Leaving it unsaved (choosing another twice) brings the mark back: nothing was checked.
         await choose(el, 'rq-2');
         await choose(el, 'rq-2');
@@ -1053,7 +1053,7 @@ describe('LEAVE-15 the absences list', () => {
     test('U8 U24 the list has the house head (its name, count and Record absence), a caption, and an Actions column', async () => {
         const el = render();
         await showAbsenceList(el);
-        const head = $(el, '[data-section="absences"] .list-head');
+        const head = $(el, '[data-section="absences"] .kv-list-head');
         expect([text(head.querySelector('h2')), text(head.querySelector('button')), head.querySelector('button').className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
         expect([text($(el, 'caption')), $(el, 'caption').className, $(el, 'thead th:last-child span').className]).toEqual(['Absence records, latest date first', 'sr', 'sr']);
         // The filter sits in the card's body, under the head.
@@ -1474,7 +1474,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');
-        expect(text(panel(el, 'request').querySelector('.panel-head + .kv-label'))).toBe('Educator form');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Educator form');
         const plain = render();
         expect(plain.shadowRoot.querySelector('section').getAttribute('aria-label')).toBe('Time off: requests and absence records');
     });
@@ -1577,7 +1577,7 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
         document.body.appendChild(el);
         await flush();
         expect(el.teacherId).toBe('t-dov');
-        expect([$(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].split')]).toEqual(['true', true, null]);
+        expect([$(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].kv-split')]).toEqual(['true', true, null]);
         const form = panel(el, 'record');
         expect([chosenTeacher(form), teacherBox(form).value]).toEqual(['t-dov', 'Dov Test']);
         // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
@@ -1593,7 +1593,7 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
         const el = render();
         el.teacherId = null;
         await flush();
-        expect([el.teacherId, Boolean($(el, '[data-section="requests"].split'))]).toEqual([null, true]);
+        expect([el.teacherId, Boolean($(el, '[data-section="requests"].kv-split'))]).toEqual([null, true]);
         const data = center();
         data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, active: false } : t));
         const old = render(data);
@@ -1784,8 +1784,8 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['q1', 'q4']);
         await choose(el, 'q1');
         expect(text($(el, '.message'))).toBe('There is no message text.');
-        expect(text(panel(el, 'request').querySelector('.panel-kind'))).toBe('Request · Other · New');
-        expect(text(panel(el, 'request').querySelector('.panel-head + .kv-label'))).toBe('Pasted');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-kind'))).toBe('Request · Other · New');
+        expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Pasted');
         await pickTeacher(panel(el, 'request'), 't-ana');
         await click(el, '[data-action="accept"]');
         expect(problems(el)).toEqual(['Those times could not be read.']);
@@ -1820,7 +1820,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
 
     test('long names and long messages wrap instead of spilling', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
-        for (const sel of ['.list', '.panel-head', '.message', '.name']) {
+        for (const sel of ['.list', '.message', '.name']) {
             expect([sel, new RegExp(`\\${sel} \\{[^}]*overflow-wrap: anywhere`).test(css)]).toEqual([sel, true]);
         }
     });
@@ -2433,7 +2433,7 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         await click(el, '[data-filter="status"][data-key="replaced"]');
         expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-e']);
         await choose(el, 'rq-e');
-        expect(text($(el, '.panel-head'))).toContain('Replaced');
+        expect(text($(el, '.kv-panel-head'))).toContain('Replaced');
         expect(text($(el, '[data-note="replaced"]'))).toBe('Replaced by a later request (a cancellation). Nothing more to do here.');
         expect([$(el, '[data-action="accept"]'), $(el, 'fieldset'), related(el)]).toEqual([null, null, null]);
         // Replaced by a change with dates; or by one not held.
@@ -2484,7 +2484,7 @@ describe('LEAVE-13 while Add a request is open, no request shows as chosen (U18)
     test('Add request is an outlined button at the right of the list\'s head; solid blue stays for Save and Accept (U7, U22)', () => {
         const el = render();
         const add = $(el, '[data-action="add"]');
-        expect([add.className, add.parentElement.className, text(add)]).toEqual(['kv-button kv-button_secondary kv-focus', 'list-head', 'Add request']);
+        expect([add.className, add.parentElement.className, text(add)]).toEqual(['kv-button kv-button_secondary kv-focus', 'kv-list-head', 'Add request']);
     });
 });
 
@@ -2523,7 +2523,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
     test('every panel is the shared kv-panel beside the list, marked open while something is in it; "Choose one…" never is', async () => {
         const el = render();
         const cls = (key) => panel(el, key).className;
-        expect([cls('pick'), panel(el, 'pick').parentElement.className]).toEqual(['kv-card kv-surface kv-panel', 'split']);
+        expect([cls('pick'), panel(el, 'pick').parentElement.className]).toEqual(['kv-card kv-surface kv-panel', 'kv-split split']);
         await choose(el, 'rq-1');
         expect(cls('request')).toBe('kv-card kv-surface kv-panel kv-panel-open');
         await click(el, '[data-action="add"]');
@@ -2532,9 +2532,9 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         expect([cls('choose-absence'), text(panel(el, 'choose-absence')), panel(el, 'record')]).toEqual(['kv-card kv-surface kv-panel', 'Choose an absence to change it, or record one.', null]);
         await click(el, '[data-action="record"]');
         expect([cls('record'), panel(el, 'choose-absence')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
-        // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px.
+        // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px (the shared kv-split).
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8');
-        expect([/position:\s*(sticky|fixed)/.test(css), /\.kv-panel\s*\{/.test(css), /@media \(max-width: 1179\.98px\)/.test(css)]).toEqual([false, false, true]);
+        expect([/position:\s*(sticky|fixed)/.test(css), /\.kv-panel\s*\{/.test(css), $$(el, '.kv-split').length > 0]).toEqual([false, false, true]);
     });
 
     test('in the drawer, a request chosen or Add request moves focus to the drawer\'s heading; beside the list it stays on the row', async () => {
@@ -2562,12 +2562,12 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
     test('Close (top right, named) or Escape puts a request away, focus back on its row; changes not saved are said first', async () => {
         const el = render();
         await choose(el, 'rq-1');
-        const close = panel(el, 'request').querySelector('.panel-head [data-action="close-panel"]');
+        const close = panel(el, 'request').querySelector('.kv-panel-head [data-action="close-panel"]');
         expect([close.className, close.getAttribute('aria-label'), text(panel(el, 'request').querySelector('h2')), panel(el, 'request').querySelector('h2').className]).toEqual([
-            'kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close',
+            'kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always',
             "Close Ana Example's request",
             'Ana Example',
-            'kv-title panel-title'
+            'kv-panel-title kv-focus'
         ]);
         close.click();
         await flush();
@@ -2645,7 +2645,7 @@ describe('LEAVE-16 required fields say so, and Remove is quieter than Change (U2
         expect([text(date.closest('label').querySelector('span')), date.getAttribute('aria-required'), text($(el, '[id="' + date.getAttribute('aria-describedby').split(' ')[0] + '"]'))]).toEqual(['Date (required)', 'true', 'Mon, Dec 7']);
         expect([$(el, 'tr[data-id="a-1"] [data-action="change"]').className, $(el, 'tr[data-id="a-1"] [data-action="ask-remove"]').className]).toEqual([
             'kv-button kv-button_secondary kv-focus kv-button_small',
-            'kv-button kv-focus kv-button_small quiet'
+            'kv-button kv-button_text kv-focus'
         ]);
     });
 });
@@ -2658,7 +2658,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
         const form = panel(el, 'record');
         // U7: named by its teacher, with what it is and its date on the kind line, and Close at the top right.
-        expect([text(form.querySelector('h2')), text(form.querySelector('.panel-kind')), form.querySelector('[data-action="close-panel"]').getAttribute('aria-label')]).toEqual(['Ana Example', 'Change absence · Tue, Dec 8', "Close Ana Example's absence"]);
+        expect([text(form.querySelector('h2')), text(form.querySelector('.kv-panel-kind')), form.querySelector('[data-action="close-panel"]').getAttribute('aria-label')]).toEqual(['Ana Example', 'Change absence · Tue, Dec 8', "Close Ana Example's absence"]);
         expect([
             chosenTeacher(form),
             teacherBox(form).value,
@@ -2711,7 +2711,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         await click(el, '[data-action="cancel-absence"]');
         expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('input[data-field="date"]').value]).toEqual(['', '', '2026-12-09']);
         // Save is the content-width main button beside Cancel, as in the other editors.
-        expect($(el, '[data-action="save-absence"]').parentElement.className).toBe('actions');
+        expect($(el, '[data-action="save-absence"]').parentElement.className).toBe('kv-actions');
     });
 
     test('an inactive teacher\'s absence can be changed and keeps them; one removed while open sends the editor back to recording', async () => {
@@ -2739,7 +2739,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         await click(el, 'tr[data-id="a-1"] [data-action="change"]');
         el.data = { ...data };
         await flush();
-        expect(text(panel(el, 'record').querySelector('.panel-kind'))).toBe('Change absence · Mon, Dec 7');
+        expect(text(panel(el, 'record').querySelector('.kv-panel-kind'))).toBe('Change absence · Mon, Dec 7');
     });
 
     test('an odd record (no teacher, no date) opens with nothing filled in rather than breaking', async () => {
@@ -2844,7 +2844,7 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         expect(form.querySelector('input[data-field="start"]').value).toBe('13:00');
         expect(form.querySelector('input[data-field="end"]').value).toBe('17:00');
         expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
-        expect(text(form.querySelector('.panel-head + .kv-label'))).toBe('Forwarded by email · From ana@center.test');
+        expect(text(form.querySelector('.kv-panel-head + .kv-label'))).toBe('Forwarded by email · From ana@center.test');
         await click(el, '[data-action="accept"]');
         expect(sent()[0].changes.at(-1)).toMatchObject({
             type: 'saveRecord',

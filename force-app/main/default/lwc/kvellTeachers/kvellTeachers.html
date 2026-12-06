@@ -1,7 +1,7 @@
 <template>
-    <div class="teachers kv-enter" lwc:if={view.hasData}>
+    <div class="teachers kv-split kv-enter" lwc:if={view.hasData}>
         <section class="list kv-card kv-surface" aria-label={view.listLabel}>
-            <div class="list-head">
+            <div class="kv-list-head">
                 <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
@@ -14,7 +14,7 @@
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
                     <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
-                        <div class="group-head">
+                        <div class="kv-group-head">
                             <h3 class="kv-title">{group.title}</h3>
                             <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
                         </div>
@@ -30,7 +30,7 @@
                     </section>
                 </template>
             </template>
-            <p lwc:else class="kv-empty empty" role="status">{view.emptyText}</p>
+            <p lwc:else class="kv-empty" role="status">{view.emptyText}</p>
         </section>
 
         <aside class={view.panelClass} aria-label={view.panelLabel} onkeydown={panelKey}>
@@ -41,7 +41,7 @@
                         <div class="kv-panel-heading">
                             <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                             <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
-                            <a lwc:if={view.schedule} href="#" class="kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}<span aria-hidden="true"> ›</span></a>
+                            <a lwc:if={view.schedule} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</a>
                         </div>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                             aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
@@ -101,7 +101,7 @@
                             <span id="active-hint" class="kv-label">{view.editor.activeHint}</span>
                         </div>
                     </div>
-                    <div class="actions">
+                    <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>{view.editor.saveLabel}</button>
                         <button lwc:if={view.editor.hasChanges} class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
                         <span lwc:if={view.editor.hasChanges} class="kv-label">Not saved yet</span>
@@ -109,13 +109,13 @@
                 </section>
 
                 <section lwc:if={view.schedule} class="kv-card kv-surface panel" data-panel="schedule" aria-label={view.schedule.title}>
-                    <div class="panel-head">
+                    <div class="schedule-head">
                         <h2 class="kv-title">{view.schedule.title}</h2>
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
                     <p class="kv-label save-note">{view.schedule.saveNote}</p>
-                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
+                    <div lwc:if={view.schedule.copy.asking} class="kv-ask confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy-no" onclick={cancelCopy}>Cancel</button>
@@ -146,7 +146,7 @@
                                 </template>
                             </ul>
                             <p lwc:else class="kv-label">{section.empty}</p>
-                            <div lwc:if={section.formHere} class="block-form" data-form onkeydown={blockFormKey}>
+                            <div lwc:if={section.formHere} class="kv-box block-form" data-form onkeydown={blockFormKey}>
                                 <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
                                 <div class="form-fields">
                                     <label lwc:if={view.schedule.form.showDay} class="kv-field">
@@ -191,7 +191,7 @@
                                     </label>
                                 </div>
                                 <span id={view.schedule.form.timesErrorId} class="kv-error">{view.schedule.form.timesError}</span>
-                                <div class="actions">
+                                <div class="kv-actions">
                                     <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>Save the block</button>
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
                                 </div>

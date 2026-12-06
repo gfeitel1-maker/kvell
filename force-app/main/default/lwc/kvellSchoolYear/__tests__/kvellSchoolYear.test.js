@@ -323,7 +323,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect(text(el, '[id^="special-closeTime-error"]')).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
     });
 
-    test('SETUP-41 Change opens a special day as it is; Remove asks first, Keep it and Escape keep it', async () => {
+    test('SETUP-41 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
@@ -647,7 +647,7 @@ describe('SETUP-47 which days are added', () => {
         const el = render();
         await drop(el, fakeFile('school.ics', SCHOOL));
         expect(rows(el)[5].problem).toBe('Choose the time it closes.');
-        expect(text(el, '.actions .kv-label')).toBe('1 row needs a time before its days can be added.');
+        expect(text(el, '.kv-actions .kv-label')).toBe('1 row needs a time before its days can be added.');
         const time = () => $(el, 'tr[data-key="ev-5"] .guess-time');
         await type(time(), '12:03');
         expect(rows(el)[5].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
@@ -767,7 +767,7 @@ describe('SETUP-48 adding the days, asked first', () => {
         const sent = saves(el);
         await drop(el, fakeFile('x.csv', 'Date,Name\n9/17/2026,Picture day'));
         expect(text(el, '[data-action="add-days"]')).toBe('Add 0 days to the calendar');
-        expect(text(el, '.actions .kv-label')).toBe('Nothing to add: every day listed is already on the calendar, or not a closure.');
+        expect(text(el, '.kv-actions .kv-label')).toBe('Nothing to add: every day listed is already on the calendar, or not a closure.');
         expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="add-days"]');
         expect(text(el, '.kv-status')).toBe('No days to add: every day listed is already on the calendar, or not a closure.');
