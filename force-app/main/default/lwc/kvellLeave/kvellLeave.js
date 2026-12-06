@@ -140,6 +140,7 @@ export default class KvellLeave extends LightningElement {
     leaveAsked = null; // the request chosen while changes here weren't saved, until it is chosen again
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
+    readings = new Map(); // forwarded emails as read here, by id, day and text (LEAVE-52); emptied when records arrive
     _saved;
     _requestId;
     _teacherId = null;
@@ -185,6 +186,7 @@ export default class KvellLeave extends LightningElement {
     }
     set data(value) {
         this._data = value;
+        this.readings = new Map(); // the teachers or the center's closing time may have changed
         const requests = value?.requests ?? [];
         // A request just added: choose it once it arrives with its id.
         if (this.pendingText !== null) {
@@ -383,7 +385,48 @@ export default class KvellLeave extends LightningElement {
 
     /** The requests held, with any accepted here shown as accepted until the records say so. */
     get requests() {
-        return (this._data?.requests ?? []).map((r) => (this.acceptedHere[r.id] ? { ...r, ...this.acceptedHere[r.id] } : r));
+        return (this._data?.requests ?? []).map((r) => this.withReading(r)).map((r) => (this.acceptedHere[r.id] ? { ...r, ...this.acceptedHere[r.id] } : r));
+    }
+
+    /**
+     * A forwarded email arrives with only its text (Kvell's email address can't run the reading): it is
+     * read here whenever it is shown, as pasted text is when added (its sender from the teacher's own
+     * From line, teacher, days, times and kind), and stays unchecked (D66, LEAVE-52). Once anything on
+     * it is saved (a change, Accept), what is saved speaks for it.
+     */
+    withReading(r) {
+        const unread = r.source === 'email' && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
+        if (!unread || r.teacherId || r.startDate || r.endDate || r.start || r.end || r.kind) return r;
+        const day = this.readingDay(r);
+        const key = `${r.id}\n${day}\n${r.text}`;
+        if (!this.readings.has(key)) {
+            // Only an active teacher is matched (LEAVE-1); "to close" ends at the center's closing time (LEAVE-3).
+            const guess = readRequest(r.text, day, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime);
+            delete guess.scattered; // shown from the text, as for pasted text
+            this.readings.set(key, guess);
+        }
+        return { ...r, ...this.readings.get(key) };
+    }
+
+    /**
+     * The day a request's words ("tomorrow") count from when its email gives no date: for a forwarded
+     * email the day it arrived, in the center's time zone, so its reading never moves from day to day;
+     * otherwise today.
+     */
+    readingDay(r) {
+        if (r?.source !== 'email' || typeof r.added !== 'string') return this._today;
+        if (isDate(r.added)) return r.added;
+        const at = new Date(r.added);
+        if (Number.isNaN(at.getTime())) return this._today;
+        const day = (timeZone) => {
+            const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value]));
+            return `${parts.year}-${parts.month}-${parts.day}`;
+        };
+        try {
+            return day(this._data?.center?.timeZone || 'UTC');
+        } catch {
+            return day('UTC'); // a time zone Kvell can't read
+        }
     }
 
     get chosenRequest() {
@@ -429,8 +472,9 @@ export default class KvellLeave extends LightningElement {
         return `No ${[status, kind, 'requests'].filter(Boolean).join(' ')}.`;
     }
 
+    /** Forwarded emails arrive by themselves (LEAVE-50); the teacher form is still to come (LEAVE-53). */
     get notBuilt() {
-        return `Forwarding emails to Kvell and the ${word('teacher', this.words)} form are not built yet. For now, paste the email or choose its file.`;
+        return `Emails forwarded to Kvell's own address arrive here as new requests. The ${word('teacher', this.words)} form is not built yet.`;
     }
 
     /** The screen's name (Time off, D84) and its two tabs, in the center's word for absence. */
@@ -603,7 +647,7 @@ export default class KvellLeave extends LightningElement {
             showSave: this.dirty || this.pendingSave?.id === r.id,
             saveDisabled: Boolean(this.pendingSave) || this.pendingAccept?.id === r.id,
             saving: this.pendingAccept?.id === r.id,
-            scattered: guessed && this.listsSeparateDays(r.text)
+            scattered: guessed && this.listsSeparateDays(r.text, this.readingDay(r))
         };
     }
 
@@ -683,8 +727,8 @@ export default class KvellLeave extends LightningElement {
     }
 
     /** The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in. */
-    listsSeparateDays(text) {
-        if (this.scatter.text !== text) this.scatter = { text, value: readRequest(text, this._today, []).scattered };
+    listsSeparateDays(text, day) {
+        if (this.scatter.text !== text || this.scatter.day !== day) this.scatter = { text, day, value: readRequest(text, day, []).scattered };
         return this.scatter.value;
     }
 
