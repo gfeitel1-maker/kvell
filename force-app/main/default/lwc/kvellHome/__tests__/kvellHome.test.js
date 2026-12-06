@@ -41,7 +41,7 @@ describe('home', () => {
         expect(rowsOf(el, 'coverage')[0].querySelector('.mark').className).toBe('mark kv-mark-under');
         // The count beside the title: "Coverage today · 2", read as "Coverage today, 2 to look at".
         const title = group(el, 'coverage').querySelector('h2');
-        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['Coverage today · 2, 2 to look at', '· 2', ', 2 to look at']);
+        expect([title.textContent, title.querySelector('[aria-hidden]').textContent, title.querySelector('.sr').textContent]).toEqual(['Coverage today· 2, 2 to look at', '· 2', ', 2 to look at']);
         // The spoken count is hidden on screen by the one shared rule, which the home's styles import.
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
         expect(css('kvellStyles/kvellStyles.css')).toMatch(/\n\.sr \{[^}]*clip: rect\(0 0 0 0\);/);

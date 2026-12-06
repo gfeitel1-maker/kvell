@@ -81,6 +81,7 @@
 
 /* The count sits beside the title, quieter than it. */
 .count {
+    margin-left: 0.3em;
     font-weight: 400;
 }
 

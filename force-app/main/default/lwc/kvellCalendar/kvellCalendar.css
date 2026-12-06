@@ -27,6 +27,11 @@
 }
 
 /* Calendar: the week and the month in the shared marks (D58). */
+/* A day starts plain, at no weight, so the shared marks (stripes, hatching, tint) always win over it. */
+:where(.day, .cell) {
+    background: transparent;
+}
+
 .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -40,7 +45,6 @@
     flex-direction: column;
     gap: var(--kv-space-2);
     padding: var(--kv-space-2);
-    background: transparent;
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     font: inherit;
@@ -97,7 +101,6 @@
     min-width: 0;
     min-height: 52px;
     padding: 3px var(--kv-space-1);
-    background: transparent;
     border: 1px solid var(--kv-line);
     border-radius: 4px;
     font: inherit;

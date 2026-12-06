@@ -79,7 +79,8 @@ describe('calendar', () => {
         expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-09' });
         // The shared marks win: the home's own styles never paint a day's background over them.
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCalendar.css'), 'utf8');
-        for (const rule of ['.day {', '.cell {']) expect(css.slice(css.indexOf(rule), css.indexOf('}', css.indexOf(rule)))).toMatch(/background: transparent/);
+        for (const rule of ['.day {', '.cell {']) expect(css.slice(css.indexOf(rule), css.indexOf('}', css.indexOf(rule)))).not.toMatch(/background/);
+        expect(css).toMatch(/:where\(\.day, \.cell\) \{\s*background: transparent;/);
     });
 
     test('SHOW-19 the calendar is right across months and years, on a Sunday, and with three or more rooms under', async () => {
