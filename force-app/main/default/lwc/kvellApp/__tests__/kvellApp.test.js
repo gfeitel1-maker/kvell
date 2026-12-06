@@ -425,7 +425,7 @@ describe('Kvell app shell, home', () => {
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
-        expect([leave.shadowRoot.querySelector('[data-section="absences"].switch').getAttribute('aria-pressed'), record.querySelector('select[data-field="teacherId"]').value]).toEqual(['true', 't-ben']);
+        expect([leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'), record.querySelector('[data-field="teacherId"]').dataset.chosen]).toEqual(['true', 't-ben']);
         expect(leave.shadowRoot.querySelector('select[data-filter="teacher"]').value).toBe('t-ben');
         go(el, 'home');
         await flush();
@@ -564,7 +564,7 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-group="requests"] [aria-hidden]').textContent).toBe('2');
+        expect(home().shadowRoot.querySelector('[data-group="requests"] .count').textContent.replace(/\D/g, '')).toBe('2');
         expect(navItem('home').badge).toBe('2');
         home().shadowRoot.querySelector('[data-group="requests"] button[data-id="request-q1"]').click();
         await flush();
@@ -635,13 +635,13 @@ describe('Kvell app shell, home', () => {
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
-        const select = leave.shadowRoot.querySelector('select[data-field="teacherId"]');
-        expect(select.options[select.selectedIndex].textContent).toBe('Ben Sample');
+        const box = leave.shadowRoot.querySelector('[data-panel="record"] [data-field="teacherId"]');
+        expect([box.dataset.chosen, box.value]).toEqual(['t-ben', 'Ben Sample']);
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen
         await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('select[data-field="teacherId"]')).toBeNull();
+        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('[data-panel="record"]')).toBeNull();
     });
 
     test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
