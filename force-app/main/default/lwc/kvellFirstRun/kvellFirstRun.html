@@ -19,7 +19,7 @@
                             <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={stopImport}>{backLabel}</button>
                         </div>
                     </div>
-                    <c-kvell-import data={data} today={today} saved={saved} onsave={passSave}></c-kvell-import>
+                    <c-kvell-import data={data} today={today} saved={saved} first-setup={settingUp} onsave={passSave}></c-kvell-import>
                 </template>
                 <template lwc:else>
                     <div class="kv-panel-head">

@@ -89,7 +89,7 @@
                             </fieldset>
 
                             <div lwc:if={panel.changedSinceEdit} class="kv-box kv-box_quiet since" data-note="changed-since-edit">
-                                <p class="kv-warning note">The day changed since you edited this. Here is what Kvell would say now; your text is below.</p>
+                                <p class="kv-warning note">{panel.changedNote}</p>
                                 <div class="kvell-text">
                                     <span class="kv-label">Kvell's new text</span>
                                     <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>
@@ -115,10 +115,12 @@
                                 <div class="kv-actions">
                                     <template lwc:if={panel.isEmail}>
                                         <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} onclick={sendOne}>{panel.sendLabel}</button>
+                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendDisabled} onclick={sendAndNext}>{panel.nextLabel}</button>
                                     </template>
                                     <template lwc:else>
                                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
                                         <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} onclick={markSent}>Mark as sent</button>
+                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.busy} onclick={sendAndNext}>{panel.nextLabel}</button>
                                     </template>
                                     <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
                                 </div>

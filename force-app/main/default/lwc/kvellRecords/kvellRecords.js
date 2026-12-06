@@ -13,7 +13,7 @@ import { spoken } from 'c/kvellGrid';
 
 const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, Saturday: 6, Sunday: 7 };
 const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift' };
-const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float' };
+const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
 const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
 const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced' };
@@ -47,6 +47,8 @@ export function toCenterData(raw = {}) {
             // How the center sends messages to teachers (D29, R19), and the one used when a teacher's own isn't set up.
             channels: center.Channels__c ? center.Channels__c.split(';').map((c) => CHANNELS[c] ?? c) : [],
             defaultChannel: CHANNELS[center.Default_Channel__c] ?? center.Default_Channel__c ?? null,
+            // Kvell's own email address, typed in Setup, so Time off can show where to forward (ACCESS-36, LEAVE-61).
+            kvellEmail: center.Kvell_Email__c,
             specialDays: list('specialDays').map((d) => ({
                 id: d.Id,
                 date: d.Date__c,
@@ -167,6 +169,9 @@ export function toCenterData(raw = {}) {
             channel: CHANNELS[m.Channel__c] ?? m.Channel__c ?? null,
             kind: MESSAGE_KINDS[m.Kind__c] ?? m.Kind__c ?? 'new',
             edited: m.Edited__c === true,
+            // Who saved their own text, so To send can name them when two admins work (MSG-31).
+            editedBy: m.Edited_By__c,
+            editedByName: m.Edited_By__r?.FirstName,
             changedSinceEdit: m.Changed_Since_Edit__c === true,
             sentAt: m.Sent_At__c ?? null,
             sentBy: m.Sent_By__r?.Name ?? null,
@@ -251,7 +256,8 @@ const FIELDS = {
         openWeekdays: ['Open_Weekdays__c', (days) => days.map((d) => WEEKDAY_NAMES[d] ?? d).join(';')],
         timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null,
-        channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName]
+        channels: ['Channels__c', (list) => list.map(channelName).join(';')], defaultChannel: ['Default_Channel__c', channelName],
+        kvellEmail: ['Kvell_Email__c', (v) => v || null]
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
@@ -289,7 +295,7 @@ const FIELDS = {
     message: {
         teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
         status: ['Status__c', (s) => MESSAGE_STATUS_NAMES[s] ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => MESSAGE_KIND_NAMES[k] ?? k],
-        edited: ['Edited__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
+        edited: ['Edited__c'], editedBy: ['Edited_By__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
     }
 };
 

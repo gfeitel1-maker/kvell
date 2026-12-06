@@ -75,7 +75,9 @@ export function sheetDefinitions(words) {
                 { key: 'mobile', header: 'Mobile', aliases: ['mobile', 'mobile phone', 'cell', 'cell phone', 'phone', 'text'], width: 16 },
                 { key: 'active', header: 'Active', aliases: ['active', 'current'], width: 10 }
             ],
-            example: ['Ana Example (example)', w('lead'), 'yes', 'ana@example.org', '555-0100', 'yes']
+            example: ['Ana Example (example)', w('lead'), 'yes', 'ana@example.org', '555-0100', 'yes'],
+            // A substitute is called in to cover, so the Usual week sheet has no row for them (TEACH-50, IMPORT-31).
+            more: [['Sam Example (example)', w('substitute'), 'no', 'sam@example.org', '555-0101', 'yes']]
         },
         usualWeek: {
             title: 'Usual week',
@@ -95,7 +97,7 @@ export function sheetDefinitions(words) {
 
 /** The template workbook's sheets, for kvellSheets.writeWorkbook: each with its column names and one example row. */
 export function templateSheets(words) {
-    return Object.values(sheetDefinitions(words)).map((d) => ({ name: d.title, columns: d.columns, rows: [d.example] }));
+    return Object.values(sheetDefinitions(words)).map((d) => ({ name: d.title, columns: d.columns, rows: [d.example, ...(d.more ?? [])] }));
 }
 
 // ---------- finding a sheet's kind and its header row ----------
@@ -574,14 +576,15 @@ function napWindow(ctx, r) {
     return { start: times[0], end: times[1] };
 }
 
-/** A role from the file ("Lead", "Asst"): 'lead', 'assistant' or 'float', or a question. */
+/** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float' or 'substitute', or a question. */
 function roleOf(ctx, r) {
     const t = r.text('role');
     if (!t) return undefined;
     const roles = {
         lead: [ctx.w('lead'), 'lead', 'lead teacher', 'head teacher', 'teacher'],
         assistant: [ctx.w('assistant'), 'assistant', 'assistant teacher', 'aide'],
-        float: [ctx.w('float'), 'float', 'floater', 'floating']
+        float: [ctx.w('float'), 'float', 'floater', 'floating'],
+        substitute: [ctx.w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call']
     };
     const found = Object.keys(roles).find((k) => roles[k].some((a) => nameKey(a) === nameKey(t)));
     if (found) return found;
@@ -638,7 +641,7 @@ function planTeachers(ctx, sources) {
             for (const n of notes) problem(r.section, r.row, `${n}.`);
             if (match.new) {
                 if (!role) {
-                    problem(r.section, r.row, `"${name}" has no role, so Kvell can't add them. Write ${ctx.w('lead')}, ${ctx.w('assistant')} or ${ctx.w('float')}.`);
+                    problem(r.section, r.row, `"${name}" has no role, so Kvell can't add them. Write ${ctx.w('lead')}, ${ctx.w('assistant')}, ${ctx.w('float')} or ${ctx.w('substitute')}.`);
                     continue;
                 }
                 ctx.plan.steps.teachers.push({ row: r.row, record: { name, active: true, qualifiedLead: false, ...fields } });

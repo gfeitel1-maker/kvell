@@ -19,7 +19,7 @@ public with sharing class KvellController {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
-                Absence_Reasons__c, Channels__c, Default_Channel__c
+                Absence_Reasons__c, Channels__c, Default_Channel__c, Kvell_Email__c
             FROM Kvell_Center__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('ageGroups', [
@@ -97,7 +97,7 @@ public with sharing class KvellController {
         Datetime monthAgo = Datetime.now().addDays(-30);
         result.put('messages', [
             SELECT Id, Teacher__c, Date__c, Subject__c, Body__c, Kvell_Text__c, Before__c, Status__c, Channel__c, Kind__c,
-                Edited__c, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c
+                Edited__c, Edited_By__c, Edited_By__r.FirstName, Changed_Since_Edit__c, Sent_At__c, Sent_By__r.Name, Result__c
             FROM Kvell_Message__c
             WHERE Status__c = 'Draft' OR (Status__c IN ('Sent', 'Failed') AND Sent_At__c >= :monthAgo)
             WITH USER_MODE ORDER BY Date__c, Id LIMIT 2000

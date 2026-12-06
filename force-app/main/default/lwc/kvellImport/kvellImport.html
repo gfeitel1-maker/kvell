@@ -81,6 +81,7 @@
             </template>
 
             <p class="kv-label">Nothing is removed: {removedNote}</p>
+            <p class="kv-label messages-note">{messagesNote}</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="save" aria-disabled={saveDisabled} aria-describedby="save-hint" onclick={save}>Save the import</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="start-over" onclick={startOver}>Choose another file</button>
@@ -110,6 +111,7 @@
                 </section>
             </template>
             <p class="intro">{reportAgain}</p>
+            <p class="kv-label messages-note">{messagesNote}</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-button_secondary kv-focus" data-action="again" onclick={startOver}>Import another file</button>
             </div>

@@ -11,7 +11,7 @@ function whyOf(answer) {
 
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const ROLES = ['lead', 'assistant', 'float'];
+const ROLES = ['lead', 'assistant', 'float', 'substitute'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
 // Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
 // with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
@@ -927,6 +927,7 @@ export function buildView(state) {
                 facts: `${where} · ${roleLabel(t.role, words)}${qualified}`,
                 active: t.active !== false,
                 placed,
+                substitute: t.role === 'substitute',
                 pressed: String(chosen),
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
             };
@@ -934,8 +935,10 @@ export function buildView(state) {
     const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50).
+        group('substitutes', Word('substitutes', words), rows.filter((r) => r.active && r.substitute), `Called in to cover, so no ${word('usualSchedule', words)} is needed.`),
         group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
     ].filter((g) => g.rows.length);
 

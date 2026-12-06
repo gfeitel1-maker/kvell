@@ -58,6 +58,12 @@
                         <span id="timeZone-hint" class="kv-label">Where the center is. Kvell works out "today" from it.</span>
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
                     </div>
+                    <div class="kv-field wide">
+                        <label for="center-kvellEmail">Kvell's email address</label>
+                        <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} maxlength="255" aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={editCenter} />
+                        <span id="kvellEmail-hint" class="kv-label">Where admins forward a teacher's email so it arrives on Time off as a request. Find it in Salesforce: Setup, Email Services, Kvell_Requests, under Email Addresses (it ends in apex.salesforce.com). Leave it blank until it exists.</span>
+                        <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
+                    </div>
                 </div>
                 <div class="kv-actions">
                     <button class="kv-button kv-focus" data-save="center" aria-disabled={savingCenter} onclick={saveCenter}>Save the center</button>

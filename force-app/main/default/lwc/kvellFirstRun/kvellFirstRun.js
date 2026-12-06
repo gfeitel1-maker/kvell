@@ -87,12 +87,12 @@ export default class KvellFirstRun extends LightningElement {
         missing.rooms = rooms.length ? [] : [`No ${this.w('rooms')} yet.`];
         const noGroup = rooms.filter((r) => !(r.ageGroupIds ?? []).length);
         if (noGroup.length) missing.rooms.push(`${names(noGroup)} ${noGroup.length === 1 ? 'has' : 'have'} no ${this.w('ageGroup')}.`);
-        // 4. Teachers, each with a usual week from today on.
+        // 4. Teachers, each with a usual week from today on; a substitute is called in to cover and needs none (TEACH-52).
         const teachers = (d.teachers ?? []).filter((t) => t.active !== false);
         held.teachers = teachers.map((t) => `${t.name?.trim() || '(no name)'}, ${this.w(t.role ?? 'teacher')}`);
         missing.teachers = teachers.length ? [] : [`No ${this.w('teachers')} yet.`];
         const blocks = d.usualBlocks ?? [];
-        const noWeek = teachers.filter((t) => !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !this.today || b.effectiveUntil >= this.today)));
+        const noWeek = teachers.filter((t) => t.role !== 'substitute' && !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !this.today || b.effectiveUntil >= this.today)));
         if (noWeek.length) missing.teachers.push(`${names(noWeek)} ${noWeek.length === 1 ? 'has' : 'have'} no ${this.w('usualSchedule')}.`);
         const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
         const summary = {
@@ -213,6 +213,11 @@ export default class KvellFirstRun extends LightningElement {
 
     get backLabel() {
         return `Back to ${this.steps[STEPS.indexOf(this.current)].label}`;
+    }
+
+    /** An import made from here is the center being set up: it drafts no messages to teachers (IMPORT-32). */
+    get settingUp() {
+        return true;
     }
 
     passSave(event) {

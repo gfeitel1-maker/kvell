@@ -1202,8 +1202,13 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect([...form.querySelector('select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given', 'Sick', 'Planned leave']);
         await setField(form, 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="save-absence"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' } }]);
-        expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM.');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ben', date: '2026-12-09', start: '09:00', end: '10:30', reason: 'Planned leave' }, token: expect.any(String) }]);
+        expect(text($(el, '.note span'))).toBe('Saving: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM…');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toMatch(/^Saved: Ben Sample, Wed, Dec 9, 9:00 AM to 10:30 AM\. /);
+        // LEAVE-60: the form closes after a save; opened again, it is empty on the same date.
+        expect(panel(el, 'record')).toBeNull();
+        await click(el, '[data-action="record"]');
         expect([teacherBox(panel(el, 'record')).value, chosenTeacher(panel(el, 'record'))]).toEqual(['', '']);
         expect(panel(el, 'record').querySelector('input[data-field="date"]').value).toBe('2026-12-09');
     });
@@ -1229,8 +1234,9 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await setField(form, 'input[data-field="start"]', '11:00');
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
-        expect(text($(el, '.note span'))).toBe('Saved: Ana Example, Tue, Dec 8, 11:00 AM to 12:00 PM.');
         expect($(el, '[data-panel="record"] .errors')).toBeNull();
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toMatch(/^Saved: Ana Example, Tue, Dec 8, 11:00 AM to 12:00 PM\. /);
     });
 
     test('with no reasons set up it says where they are kept, and saves with none', async () => {
@@ -1244,7 +1250,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await pickTeacher(panel(el, 'record'), 't-dov');
         await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
-        expect(text($(el, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day.');
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test, Mon, Dec 7, whole day\. /);
     });
 
     test('inactive teachers are not offered for a new absence', async () => {
@@ -1286,7 +1293,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-20' }, absences: [] };
         await flush();
         await click(el, '[data-action="save-absence"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2027-01-20', start: null, end: null, reason: null } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ana', date: '2027-01-20', start: null, end: null, reason: null }, token: expect.any(String) }]);
     });
 
     test('Accept: days outside them are asked for and refused in words; once held, they are checked and recorded', async () => {
@@ -2673,9 +2680,12 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         // Its own times don't clash with itself.
         await setField(form, 'input[data-field="end"]', '12:00');
         await click(el, '[data-action="save-absence"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '12:00', reason: 'Sick' } }]);
-        expect(text($(el, '.note span'))).toBe('Changed: Ana Example, Tue, Dec 8, 9:00 AM to 12:00 PM.');
-        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record')), $(el, 'tr[data-id="a-2"]').className]).toEqual(['Record absence', '', '']);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '12:00', reason: 'Sick' }, token: expect.any(String) }]);
+        await answer(el, sent()[0]);
+        expect(text($(el, '.note span'))).toMatch(/^Changed: Ana Example, Tue, Dec 8, 9:00 AM to 12:00 PM\. /);
+        expect([panel(el, 'record'), $(el, 'tr[data-id="a-2"]').className]).toEqual([null, '']);
+        await click(el, '[data-action="record"]');
+        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record'))]).toEqual(['Record absence', '']);
     });
 
     test('a change that clashes with another absence of that teacher is refused in words', async () => {

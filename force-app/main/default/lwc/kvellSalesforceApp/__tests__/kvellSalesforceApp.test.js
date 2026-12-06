@@ -581,6 +581,26 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
     const COVER = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
     const covered = { ...RECORDS, covers: [{ Id: 'v1', Teacher__c: 't1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' }] };
 
+    test('IMPORT-32 MSG-31 an import made during the first setup goes through the door but drafts nothing; the screens know who is signed in', async () => {
+        const block = { teacherId: 't1', kind: 'room', roomId: 'r1', weekday: 1, start: '07:00', end: '12:00', effectiveFrom: '2026-12-07', effectiveUntil: null };
+        const withBlock = { ...RECORDS, usualBlocks: [{ Id: 'u1', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Monday', Start_Time__c: '07:00:00.000Z', End_Time__c: '12:00:00.000Z', Effective_From__c: '2026-12-07' }] };
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        applyChange.mockImplementation(() => {
+            held = withBlock;
+            return Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} });
+        });
+        const el = render();
+        await flush();
+        expect(app(el).data.me).toBeTruthy();
+        save(el, { type: 'saveRecords', changes: [{ type: 'saveRecord', kind: 'usualBlock', record: block }], token: 'imp-1', firstSetup: true });
+        await settle();
+        expect(doorCalls()).toHaveLength(1);
+        expect(doorCalls()[0].area).toBe('Schedules');
+        expect(app(el).saved).toEqual({ token: 'imp-1', ok: true, error: null, said: null });
+        expect(loadCenter).toHaveBeenCalledTimes(2); // opening, after the import's phase: no drafts to reload for
+    });
+
     test("a saved cover drafts its teacher's message through the door as a change of its own, then the records load again; nothing is sent", async () => {
         let held = RECORDS;
         loadCenter.mockImplementation(() => Promise.resolve(held));

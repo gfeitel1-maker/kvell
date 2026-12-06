@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, aWord } from 'c/kvellWords';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each phase's own token, so only the answer to it settles it
@@ -16,11 +16,18 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  *
  * It draws no card of its own, so it sits inside Setup's section or a step of the first setup.
  *
- * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }.
- * Events: `save` { change: { type: 'saveRecords', changes, token } }; `imported` once a save ends.
+ * An import made while the center is being set up (from the first setup, or while the center has no
+ * rooms or no teachers yet) is quiet: its changes carry `firstSetup`, so no message is drafted to
+ * teachers about a center being set up (IMPORT-32); later imports draft as any change does (MSG-1).
+ *
+ * Inputs: `data` (the rules input), `today`, `saved` { token, ok, error }, `firstSetup` (shown in
+ * the first setup).
+ * Events: `save` { change: { type: 'saveRecords', changes, token, firstSetup? } }; `imported` once a save ends.
  */
 export default class KvellImport extends LightningElement {
     @api today;
+    @api firstSetup = false;
+    quiet = false; // this import's changes draft no messages: decided when Save is pressed
     stage = 'choose'; // choose, reading, review, saving, done
     files = [];
     fileErrors = [];
@@ -253,6 +260,21 @@ export default class KvellImport extends LightningElement {
         return 'Nothing is saved until you press Save the import.';
     }
 
+    /** Whether saving now would be quiet: from the first setup, or while the center has no rooms or no teachers. */
+    get settingUp() {
+        const d = this.source ?? {};
+        return Boolean(this.firstSetup) || !(d.rooms ?? []).length || !(d.teachers ?? []).length;
+    }
+
+    /** What the import tells teachers, said beside Save and in the report (IMPORT-32). */
+    get messagesNote() {
+        const w = (k) => word(k, this.words);
+        const quiet = this.stage === 'review' ? this.settingUp : this.quiet;
+        return quiet
+            ? `No ${w('messages')} are drafted to ${w('teachers')} for this import: Kvell is being set up, so there is nothing to tell them.`
+            : `${Word('teachers', this.words)} whose day this import changes get ${aWord('message', this.words)} drafted in To send, for you to check and send.`;
+    }
+
     get removedNote() {
         const w = (k) => word(k, this.words);
         return `${w('rooms')}, ${w('teachers')} and ${w('usualSchedule')} blocks the file leaves out stay as they are, and so does every ${w('absence')} and ${w('cover')}.`;
@@ -275,6 +297,7 @@ export default class KvellImport extends LightningElement {
             this.status = this.saveHint;
             return;
         }
+        this.quiet = this.settingUp;
         this.stage = 'saving';
         this.results = [];
         this.nextPhase(0);
@@ -293,7 +316,7 @@ export default class KvellImport extends LightningElement {
             this.phase = { name, token, sent: changes, skipped };
             this.status = `Saving ${phaseLabel(name, this.words).toLowerCase()} (${i + 1} of ${PHASES.length})…`;
             const sending = changes.map(({ row, ...change }) => change); // eslint-disable-line no-unused-vars
-            this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token } } }));
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token, ...(this.quiet ? { firstSetup: true } : {}) } } }));
             return;
         }
         this.finish();
