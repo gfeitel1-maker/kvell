@@ -14,3 +14,4 @@ accounts (D8).
 | ACCESS-6 | Kvell MUST NOT have a field for weekly hours, pay or HR records (D5). | in force |
 | ACCESS-7 | An absence's reason MUST NOT be shown anywhere but the leave screen's absences list (D25, LEAVE-15): not on the grid, in Assign cover, on the home or in a plan. | in force |
 | ACCESS-8 | Teachers MUST NOT be able to sign in to Kvell or receive anything from it except the messages an admin reviews and sends (D4, D27, D30). | planned |
+| ACCESS-9 | Kvell Admin MAY delete only what a screen removes: absences, usual blocks, special days, and the links between rooms and age groups and between special days and rooms. It MUST NOT be able to delete covers, daily counts or requests, which no screen removes. | in force |

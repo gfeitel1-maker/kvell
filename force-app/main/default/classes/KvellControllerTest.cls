@@ -7,7 +7,12 @@
 private class KvellControllerTest {
     private static final Date MONDAY = Date.newInstance(2026, 12, 7);
 
-    /** An admin with only Kvell's permission set, so the tests check what the set really grants. */
+    /**
+     * An admin with only Kvell's permission set, so the tests check what the set really grants.
+     * Made first in a test, before any Kvell record is inserted, and those inserts go inside
+     * System.runAs: a user and a permission set assignment are setup records, and Salesforce
+     * refuses setup and other records saved together in one transaction (MIXED_DML_OPERATION).
+     */
     private static User admin() {
         User u = standardUser();
         PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
@@ -26,6 +31,22 @@ private class KvellControllerTest {
         );
         insert u;
         return u;
+    }
+
+    private static Time at(Integer hour, Integer minute) {
+        return Time.newInstance(hour, minute, 0, 0);
+    }
+
+    /** The refusal addCover gives, as the admin sees it; null if it saved. */
+    private static String refusalOf(User u, Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        try {
+            System.runAs(u) {
+                KvellController.addCover(teacherId, roomId, coverDate, startTime, endTime);
+            }
+        } catch (AuraHandledException e) {
+            return e.getMessage();
+        }
+        return null;
     }
 
     @TestSetup
@@ -55,19 +76,53 @@ private class KvellControllerTest {
     // ACT-3
     @IsTest
     static void loadsSetupAndOnlyDatedRecordsInRange() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Date sunday = MONDAY.addDays(6);
         Map<String, List<SObject>> result;
-        System.runAs(admin()) {
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        System.runAs(kvellAdmin) {
+            List<Kvell_Cover__c> covers = new List<Kvell_Cover__c>();
+            List<Kvell_Daily_Count__c> counts = new List<Kvell_Daily_Count__c>();
+            // the first day, the last day, the day before and the day after
+            for (Date d : new List<Date>{ MONDAY, sunday, MONDAY.addDays(-1), sunday.addDays(1) }) {
+                covers.add(new Kvell_Cover__c(Teacher__c = ana.Id, Room__c = room.Id, Date__c = d, Start_Time__c = at(9, 0), End_Time__c = at(10, 0)));
+                counts.add(new Kvell_Daily_Count__c(Room__c = room.Id, Date__c = d, Count__c = 6));
+            }
+            insert covers;
+            insert counts;
+            insert new List<Kvell_Usual_Block__c>{
+                // ended the day before the first date, and starting the day after the last
+                new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Break', Weekday__c = 'Tuesday',
+                    Start_Time__c = at(12, 0), End_Time__c = at(12, 30), Effective_Until__c = MONDAY.addDays(-1)),
+                new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Break', Weekday__c = 'Tuesday',
+                    Start_Time__c = at(12, 0), End_Time__c = at(12, 30), Effective_From__c = sunday.addDays(1)),
+                // starting on the last date and ending on the first: both in range
+                new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Planning', Weekday__c = 'Wednesday',
+                    Start_Time__c = at(13, 0), End_Time__c = at(14, 0), Effective_From__c = sunday),
+                new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Planning', Weekday__c = 'Thursday',
+                    Start_Time__c = at(13, 0), End_Time__c = at(14, 0), Effective_Until__c = MONDAY)
+            };
+            result = KvellController.loadCenter(MONDAY, sunday);
         }
         Assert.areEqual(1, result.get('centers').size());
         Assert.areEqual(1, result.get('rooms').size());
         Assert.areEqual(1, result.get('roomAgeGroups').size());
-        Assert.areEqual(1, result.get('usualBlocks').size());
         Assert.areEqual(1, result.get('absences').size(), 'the absence 30 days later is out of range');
         Assert.areEqual(1, result.get('specialDayRooms').size());
-        Assert.isTrue(result.containsKey('covers'));
-        Assert.isTrue(result.containsKey('dailyCounts'));
-        System.runAs(admin()) {
+        Set<Date> coverDates = new Set<Date>();
+        for (SObject c : result.get('covers')) coverDates.add((Date) c.get('Date__c'));
+        Assert.areEqual(new Set<Date>{ MONDAY, sunday }, coverDates, 'covers the day before and after are left out');
+        Assert.areEqual(2, result.get('covers').size());
+        Set<Date> countDates = new Set<Date>();
+        for (SObject c : result.get('dailyCounts')) countDates.add((Date) c.get('Date__c'));
+        Assert.areEqual(new Set<Date>{ MONDAY, sunday }, countDates, 'daily counts the day before and after are left out');
+        Assert.areEqual(2, result.get('dailyCounts').size());
+        Set<String> blocks = new Set<String>();
+        for (SObject b : result.get('usualBlocks')) blocks.add((String) b.get('Kind__c') + ' ' + (String) b.get('Weekday__c'));
+        Assert.areEqual(new Set<String>{ 'Room Monday', 'Planning Wednesday', 'Planning Thursday' }, blocks,
+            'usual blocks ended before the first date or starting after the last are left out');
+        System.runAs(kvellAdmin) {
             Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62)), '62 days apart is allowed');
         }
     }
@@ -75,16 +130,17 @@ private class KvellControllerTest {
     // LEAVE-12
     @IsTest
     static void loadsEveryRequestNotYetAcceptedWhateverItsDates() {
+        User kvellAdmin = admin();
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        insert new List<Kvell_Request__c>{
-            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Can I have a day off?'),
-            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
-            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
-            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
-            new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring too', Start_Date__c = MONDAY.addDays(120))
-        };
         Map<String, List<SObject>> result;
-        System.runAs(admin()) {
+        System.runAs(kvellAdmin) {
+            insert new List<Kvell_Request__c>{
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Can I have a day off?'),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Set aside', Text__c = 'Out in spring', Start_Date__c = MONDAY.addDays(120)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out next year', Start_Date__c = MONDAY.addDays(300)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out this week', Start_Date__c = MONDAY.addDays(1)),
+                new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out in spring too', Start_Date__c = MONDAY.addDays(120))
+            };
             result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
         }
         Set<String> texts = new Set<String>();
@@ -96,13 +152,14 @@ private class KvellControllerTest {
     // SETUP-13
     @IsTest
     static void loadsEverySpecialDayFromTheFirstDateOnwardWithItsRooms() {
+        User kvellAdmin = admin();
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
-        Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
-        insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
-        insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
         Map<String, List<SObject>> result;
-        System.runAs(admin()) {
+        System.runAs(kvellAdmin) {
+            Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
+            Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
+            insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
+            insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
             result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
         }
         Set<String> names = new Set<String>();
@@ -118,6 +175,7 @@ private class KvellControllerTest {
         User kvellAdmin = admin();
         for (List<Date> range : new List<List<Date>>{
             new List<Date>{ null, MONDAY },
+            new List<Date>{ MONDAY, null },
             new List<Date>{ MONDAY, MONDAY.addDays(-1) },
             new List<Date>{ MONDAY, MONDAY.addDays(63) }
         }) {
@@ -125,9 +183,9 @@ private class KvellControllerTest {
                 System.runAs(kvellAdmin) {
                     KvellController.loadCenter(range[0], range[1]);
                 }
-                Assert.fail('expected a refusal');
+                Assert.fail('expected a refusal for ' + range);
             } catch (AuraHandledException e) {
-                Assert.isNotNull(e.getMessage());
+                Assert.areEqual('Choose a date range of up to two months.', e.getMessage(), String.valueOf(range));
             }
         }
     }
@@ -135,61 +193,110 @@ private class KvellControllerTest {
     // ACT-6 ACT-7
     @IsTest
     static void savesACoverChosenInAssignCover() {
+        User kvellAdmin = admin();
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        User kvellAdmin = admin();
         Id coverId;
         System.runAs(kvellAdmin) {
             coverId = KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:30');
         }
-        Kvell_Cover__c saved = [SELECT Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c WHERE Id = :coverId];
-        Assert.areEqual(Time.newInstance(9, 0, 0, 0), saved.Start_Time__c);
-        Assert.areEqual(Time.newInstance(10, 30, 0, 0), saved.End_Time__c);
+        Kvell_Cover__c saved = [SELECT Teacher__c, Room__c, Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c WHERE Id = :coverId];
+        Assert.areEqual(ana.Id, saved.Teacher__c);
+        Assert.areEqual(room.Id, saved.Room__c);
+        Assert.areEqual(at(9, 0), saved.Start_Time__c);
+        Assert.areEqual(at(10, 30), saved.End_Time__c);
         Assert.areEqual(MONDAY, saved.Date__c);
-        try {
-            System.runAs(kvellAdmin) {
-                KvellController.addCover(ana.Id, room.Id, MONDAY, '9am', '10:30');
-            }
-            Assert.fail('expected a refusal');
-        } catch (AuraHandledException e) {
-            Assert.isTrue(e.getMessage().contains('9am'));
+        System.runAs(kvellAdmin) {
+            KvellController.addCover(ana.Id, room.Id, MONDAY, '00:00', '23:55'); // the first and last times on the clock
         }
-        Kvell_Cover__c whole = [SELECT Teacher__c, Room__c FROM Kvell_Cover__c WHERE Id = :coverId];
-        Assert.areEqual(ana.Id, whole.Teacher__c);
-        Assert.areEqual(room.Id, whole.Room__c);
-        try {
-            System.runAs(kvellAdmin) {
-                KvellController.addCover(ana.Id, room.Id, MONDAY, '10:00', '09:00');
-            }
-            Assert.fail('expected the validation rule to refuse it');
-        } catch (AuraHandledException e) {
-            Assert.areEqual('End Time must be after Start Time.', e.getMessage(), 'the rule\'s own words');
-        }
-        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
-    // ACCESS-5
+    // ACT-7
     @IsTest
-    static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
+    static void refusesATimeThatIsNotATimeInPlainWords() {
+        User kvellAdmin = admin();
         Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
         Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        for (String bad : new List<String>{ '9am', '9:00', '24:00', '25:00', '09:75', '09:60' }) {
+            Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
+                refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, bad, '10:30'), 'as a start: ' + bad);
+            Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
+                refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '08:00', bad), 'as an end: ' + bad);
+        }
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
+    }
+
+    // ACT-7
+    @IsTest
+    static void refusesAMissingTeacherRoomDateOrTimeInPlainWords() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Assert.areEqual('Choose a teacher.', refusalOf(kvellAdmin, null, room.Id, MONDAY, '09:00', '10:00'));
+        Assert.areEqual('Choose a room.', refusalOf(kvellAdmin, ana.Id, null, MONDAY, '09:00', '10:00'));
+        Assert.areEqual('Choose a date.', refusalOf(kvellAdmin, ana.Id, room.Id, null, '09:00', '10:00'));
+        Assert.areEqual('Choose a start time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, null, '10:00'));
+        Assert.areEqual('Choose a start time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, ' ', '10:00'));
+        Assert.areEqual('Choose an end time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', null));
+        Assert.areEqual('Choose an end time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', ''));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
+    }
+
+    // ACT-7
+    @IsTest
+    static void refusesATeacherOrRoomNoLongerInKvellInPlainWords() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Kvell_Teacher__c gone = new Kvell_Teacher__c(Name = 'Bea Example', Role__c = 'Assistant', Active__c = true);
+        Kvell_Room__c goneRoom = new Kvell_Room__c(Name = 'Toddlers 2', Active__c = true, Child_Count__c = 8);
+        System.runAs(kvellAdmin) {
+            insert gone;
+            insert goneRoom;
+            // A test's own DML runs in system mode: Kvell Admin can't delete them, but they may go by other means.
+            delete gone;
+            delete goneRoom;
+        }
+        Assert.areEqual('That teacher isn\'t in Kvell any more.', refusalOf(kvellAdmin, gone.Id, room.Id, MONDAY, '09:00', '10:00'));
+        Assert.areEqual('That room isn\'t in Kvell any more.', refusalOf(kvellAdmin, ana.Id, goneRoom.Id, MONDAY, '09:00', '10:00'));
+        Assert.areEqual('That teacher isn\'t in Kvell any more.', refusalOf(kvellAdmin, room.Id, room.Id, MONDAY, '09:00', '10:00'),
+            'a room\'s id is not a teacher');
+        Assert.areEqual('That room isn\'t in Kvell any more.', refusalOf(kvellAdmin, ana.Id, ana.Id, MONDAY, '09:00', '10:00'),
+            'a teacher\'s id is not a room');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
+    }
+
+    // ACT-7 R11
+    @IsTest
+    static void validationRulesRefuseInTheirOwnWords() {
+        User kvellAdmin = admin();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Assert.areEqual('End Time must be after Start Time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '10:00', '09:00'));
+        Assert.areEqual('End Time must be after Start Time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '10:00', '10:00'));
+        Assert.areEqual('Times must be on 5-minute marks.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:03', '10:00'));
+        Assert.areEqual('Times must be on 5-minute marks.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', '10:59'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
+    }
+
+    // ACCESS-5 ACT-7
+    @IsTest
+    static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
         User outsider = standardUser();
+        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
         Boolean loaded = true;
-        Boolean saved = true;
         System.runAs(outsider) {
             try {
                 KvellController.loadCenter(MONDAY, MONDAY);
             } catch (QueryException e) {
                 loaded = false; // user mode: no access to Kvell's objects
             }
-            try {
-                KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:00');
-            } catch (SecurityException e) {
-                saved = false; // user mode: no access to create covers
-            }
         }
         Assert.isFalse(loaded, 'a user without Kvell Admin must not load Kvell records');
-        Assert.isFalse(saved, 'a user without Kvell Admin must not save a cover');
+        Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.',
+            refusalOf(outsider, ana.Id, room.Id, MONDAY, '09:00', '10:00'), 'a user without Kvell Admin must not save a cover, and is told why');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 }

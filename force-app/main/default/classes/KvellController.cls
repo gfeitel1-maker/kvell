@@ -79,25 +79,49 @@ public with sharing class KvellController {
 
     /**
      * Saves a cover the admin chose in Assign cover. Times arrive as "HH:MM". The rules have
-     * already shown its effects; validation rules still refuse impossible times (R11).
+     * already shown its effects; validation rules still refuse impossible times (R11). Every
+     * other refusal is a sentence an admin can act on, never Salesforce's own wording (ACT-7).
      */
     @AuraEnabled
     public static Id addCover(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        if (teacherId == null) throw refusal('Choose a teacher.');
+        if (roomId == null) throw refusal('Choose a room.');
+        if (coverDate == null) throw refusal('Choose a date.');
+        if (String.isBlank(startTime)) throw refusal('Choose a start time.');
+        if (String.isBlank(endTime)) throw refusal('Choose an end time.');
+        Time startAt = wallClock(startTime);
+        Time endAt = wallClock(endTime);
+        if (!Schema.SObjectType.Kvell_Cover__c.isCreateable()
+            || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()
+            || !Schema.SObjectType.Kvell_Room__c.isAccessible()) {
+            throw refusal(NO_ACCESS);
+        }
+        if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
+            throw refusal('That teacher isn\'t in Kvell any more.');
+        }
+        if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
+            throw refusal('That room isn\'t in Kvell any more.');
+        }
         Kvell_Cover__c cover = new Kvell_Cover__c(
-            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate,
-            Start_Time__c = wallClock(startTime), End_Time__c = wallClock(endTime)
+            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
         );
         try {
             insert as user cover;
         } catch (DmlException e) {
             throw refusal(e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
+        } catch (SecurityException e) {
+            throw refusal(NO_ACCESS); // user mode refused the object or a field
         }
         return cover.Id;
     }
 
+    private static final String NO_ACCESS =
+        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
+
+    /** "HH:MM" on a 24-hour clock, 00:00 to 23:59. */
     private static Time wallClock(String value) {
-        if (value == null || !Pattern.matches('\\d{2}:\\d{2}', value)) {
-            throw refusal('Not a time: ' + value);
+        if (!Pattern.matches('([01]\\d|2[0-3]):[0-5]\\d', value)) {
+            throw refusal('"' + value + '" isn\'t a time. Use hours and minutes, like 09:30.');
         }
         return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.right(2)), 0, 0);
     }
