@@ -9,10 +9,6 @@ const NOT_BUILT = 'Not built yet';
 const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const DONE = ['setAside', 'accepted'];
 
-// Plans already worked out, per data set and date: switching screens, or a new day in the
-// calendar, doesn't plan a day twice. A new data set (after a load or a save) starts afresh.
-const plansByData = new WeakMap();
-
 export function emptyView() {
     return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], month: { label: '', weekdays: [], days: [] } };
 }
@@ -53,21 +49,17 @@ function toClock(minutes) {
  * Today's round-up for the home (D64, D71, D72) and the counts beside the screens in the app's
  * list: what needs attention (coverage, leave requests, setup), updates, today's plan, and the
  * calendar (D58). Each setup need is fixed on Rooms or Teachers, so its action goes there.
- * Plain JavaScript over the rules' plan; plans are kept per data set and date, so asking again is
- * cheap. `chosen` is the id of the item being worked on.
+ * Plain JavaScript over the rules' plan; the rules keep each day's plan per data set, so asking
+ * again is cheap. `chosen` is the id of the item being worked on. The week and the month are
+ * worked out only with `calendar` (the Calendar screen): they plan every day of the month, which
+ * the home and the counts beside the screens don't show (S4).
  */
-export function roundUp({ data, today, chosen }) {
+export function roundUp({ data, today, chosen, calendar = false }) {
     if (!data || !today) return emptyView();
     const words = data.words;
     const w = (k) => word(k, words);
-    if (!plansByData.has(data)) plansByData.set(data, new Map());
-    const plans = plansByData.get(data);
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
-    const planOf = (date) => {
-        if (!held(date)) return null;
-        if (!plans.has(date)) plans.set(date, planDay(data, date));
-        return plans.get(date);
-    };
+    const planOf = (date) => (held(date) ? planDay(data, date) : null);
     const plan = planOf(today);
     const open = Boolean(plan && !plan.closed);
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
@@ -254,19 +246,6 @@ export function roundUp({ data, today, chosen }) {
         { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
     ];
 
-    // Calendar: the week, Monday to Sunday around today, and the month (D58).
-    // Every special day on a date is named, not only the last one listed.
-    const specials = new Map();
-    for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
-    const monday = addDays(today, 1 - weekdayOf(today));
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
-    const month = today.slice(0, 7);
-    const first = `${month}-01`;
-    const days = [];
-    for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
-    }
-
     return {
         needs: items.length,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
@@ -279,6 +258,27 @@ export function roundUp({ data, today, chosen }) {
         chosen: chosenView,
         plan: dayPlan,
         summaryText,
+        ...(calendar ? calendarOf(data, today, planOf, roomsById) : { week: [], month: emptyView().month })
+    };
+}
+
+/**
+ * Calendar: the week, Monday to Sunday around today, and the month (D58). Every special day on a
+ * date is named, not only the last one listed.
+ */
+function calendarOf(data, today, planOf, roomsById) {
+    const words = data.words;
+    const specials = new Map();
+    for (const d of data.center?.specialDays ?? []) specials.set(d.date, [...(specials.get(d.date) ?? []), d]);
+    const monday = addDays(today, 1 - weekdayOf(today));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, roomsById, words));
+    const month = today.slice(0, 7);
+    const first = `${month}-01`;
+    const days = [];
+    for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '', today: false });
+    }
+    return {
         week,
         month: {
             label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),

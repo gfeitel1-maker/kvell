@@ -409,10 +409,9 @@ describe("one room's week", () => {
         data.center = { ...data.center, openTime: '08:00', closeTime: '17:00' };
         data.usualBlocks = data.usualBlocks.map((b) => ({ ...b, start: '08:00', end: '17:00' }));
         expect(hours(render(data))).toEqual(['8 AM', '4 PM']);
-        data.center = { ...data.center, openWeekdays: [] };
-        expect(hours(render(data))).toEqual(['8 AM', '4 PM']);
-        data.center = { openWeekdays: [] };
-        expect(hours(render(data))).toEqual(['7 AM', '5 PM']);
+        // Each change is a new data set, as in Kvell (the rules keep plans per data set).
+        expect(hours(render({ ...data, center: { ...data.center, openWeekdays: [] } }))).toEqual(['8 AM', '4 PM']);
+        expect(hours(render({ ...data, center: { openWeekdays: [] } }))).toEqual(['7 AM', '5 PM']);
     });
 
     test('ROOMS-8 nothing is drawn before the data and today arrive', () => {

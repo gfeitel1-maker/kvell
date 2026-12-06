@@ -41,12 +41,15 @@ describe('who is where', () => {
     });
 
     test('R1 effective dates include both ends', () => {
-        const data = center();
-        data.usualBlocks[0] = { ...data.usualBlocks[0], effectiveFrom: MONDAY, effectiveUntil: MONDAY };
+        // A changed record makes a new data set, as every change does in Kvell (planDay keeps plans per data set).
+        const from = (effectiveFrom, effectiveUntil) => {
+            const data = center();
+            return { ...data, usualBlocks: [{ ...data.usualBlocks[0], effectiveFrom, effectiveUntil }, ...data.usualBlocks.slice(1)] };
+        };
+        const data = from(MONDAY, MONDAY);
         expect(segments(planDay(data, MONDAY), 't-ana')).toHaveLength(1);
         expect(segments(planDay(data, '2026-12-14'), 't-ana')).toEqual([]);
-        data.usualBlocks[0] = { ...data.usualBlocks[0], effectiveFrom: '2026-12-14', effectiveUntil: null };
-        expect(segments(planDay(data, MONDAY), 't-ana')).toEqual([]);
+        expect(segments(planDay(from('2026-12-14', null), MONDAY), 't-ana')).toEqual([]);
     });
 
     test('R2 a closed day plans nobody, has no rooms under, and flags covers but not usual schedules (D50)', () => {
@@ -720,6 +723,35 @@ describe('determinism', () => {
     });
 });
 
+describe('ACT-15 each day planned once per data set', () => {
+    test('asking again for a day gives the same plan without reading the records again; a new data set plans afresh', () => {
+        const data = center({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+        let reads = 0;
+        const blocks = data.usualBlocks;
+        const same = { ...data };
+        Object.defineProperty(data, 'usualBlocks', { enumerable: true, get: () => (reads++, blocks) });
+        const monday = planDay(data, MONDAY);
+        const tuesday = planDay(data, TUESDAY);
+        expect(reads).toBe(1); // copied once, then every day plans from the copy
+        expect(planDay(data, MONDAY)).toBe(monday);
+        expect(planDay(data, TUESDAY)).toBe(tuesday);
+        expect(usualRoomBlocks(data, MONDAY)).toEqual(usualRoomBlocks(same, MONDAY));
+        coverOptions(data, MONDAY, 'r-tod', '09:00', '10:00');
+        expect(reads).toBe(1);
+        // A reload is a new data set: its days are planned from its own records.
+        const reloaded = { ...same, absences: [] };
+        expect(planDay(reloaded, MONDAY)).not.toBe(monday);
+        expect(segments(planDay(reloaded, MONDAY), 't-ben')).toEqual([{ place: 'room', roomId: 'r-tod', start: '07:00', end: '18:00' }]);
+        expect(segments(monday, 't-ben').some((s) => s.place === 'absent')).toBe(true);
+    });
+
+    test('the copy keeps every value as it came, so odd values are still shown (DATA-2)', () => {
+        // An endless count stays endless (a copy through text would make it blank, which is never flagged).
+        const odd = center({ rooms: center().rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount: Infinity } : r)) });
+        expect(planDay(odd, MONDAY).problems).toContainEqual({ rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: 'r-tod' });
+    });
+});
+
 // Cases an adversarial test round found (2026-12-05); each was wrong or silent before.
 describe('break round', () => {
     const special = (...days) => ({ openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: days });
@@ -914,7 +946,7 @@ describe('usual room blocks', () => {
         const shut = center({ teachers: center().teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)) });
         shut.rooms = shut.rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r));
         expect(usualRoomBlocks(shut, MONDAY).map((b) => b.teacherId)).toEqual(['t-ana']);
-        shut.center = { ...shut.center, specialDays: [{ id: 's', date: MONDAY, closed: true, roomIds: ['r-tod'] }] };
-        expect(usualRoomBlocks(shut, MONDAY)).toEqual([]);
+        const closed = { ...shut, center: { ...shut.center, specialDays: [{ id: 's', date: MONDAY, closed: true, roomIds: ['r-tod'] }] } };
+        expect(usualRoomBlocks(closed, MONDAY)).toEqual([]);
     });
 });
