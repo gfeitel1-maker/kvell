@@ -126,7 +126,7 @@
                 </div>
                 <p class="kv-label intro">Close a whole day, or open late or close early, for the whole center or chosen {roomsWord}.</p>
 
-                <div lwc:if={editing} class="editor" role="group" aria-label={specialHeading} onkeydown={editorKey}>
+                <div lwc:if={editing} class="editor kv-card kv-surface" role="group" aria-label={specialHeading} onkeydown={editorKey}>
                     <h3 class="kv-title">{specialHeading}</h3>
                     <div class="fields">
                         <div class="kv-field">
@@ -205,7 +205,7 @@
                                         <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-keep={d.id} onclick={keepSpecial}>Keep it</button>
                                     </template>
                                     <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-edit={d.id} data-id={d.id} aria-label={d.editLabel} onclick={editSpecial}>Edit</button>
+                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-edit={d.id} data-id={d.id} aria-label={d.editLabel} disabled={editing} onclick={editSpecial}>Edit</button>
                                         <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
                                     </template>
                                 </td>

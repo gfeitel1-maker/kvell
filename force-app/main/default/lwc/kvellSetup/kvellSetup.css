@@ -171,14 +171,11 @@
     max-width: 560px;
 }
 
-/* Special days: the editor above the list, set apart on the grey. */
+/* Special days: the editor above the list, on the shared card. */
 .editor {
     display: grid;
     gap: var(--kv-space-3);
     padding: var(--kv-space-4);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius);
-    background: var(--kv-grey);
 }
 
 .days .name {

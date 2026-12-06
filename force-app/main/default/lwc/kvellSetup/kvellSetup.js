@@ -8,6 +8,11 @@ const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const byName = new Intl.Collator('en', { numeric: true }).compare;
+const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+// Words no screen uses yet (messages wait for the messaging work), so Setup doesn't offer them.
+const UNUSED_WORDS = ['message'];
+const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
+let tokens = 0; // each save's own token, so only the answer to it settles it
 
 // What some of Kvell's words mean, so the admin knows what they are renaming.
 const WORD_HINTS = {
@@ -84,14 +89,13 @@ function timeProblem(time) {
  * (D73). Nothing is saved until the admin presses Save or Remove; a section's unsaved changes are
  * kept while another section is open.
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`.
- * Events: `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record } or
- * { type: 'removeRecord', kind: 'specialDay', id }.
+ * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
+ * answer to a change sent with a token.
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'center' | 'specialDay', record, token }
+ * or { type: 'removeRecord', kind: 'specialDay', id, token }; each is answered through `saved`.
  */
 export default class KvellSetup extends LightningElement {
     @api today;
-    /** The answer to this screen's last change sent with a token: { token, ok, error }. Not used yet. */
-    @api saved;
     section = 'center';
     centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '' };
     wordsDraft = {};
@@ -106,10 +110,11 @@ export default class KvellSetup extends LightningElement {
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
-    // Saves sent and not yet seen in the records, by section: { matches(data), done() }. A section
-    // stays "not saved yet" until its saved values come back, so a refused save loses nothing.
+    // Saves sent and not yet answered, by section: { token, matches(data), done(data), failed(data) }.
+    // A section stays "not saved yet" until its own answer says so, so a refused save loses nothing.
     pending = {};
     source;
+    _saved;
 
     @api
     get data() {
@@ -117,7 +122,12 @@ export default class KvellSetup extends LightningElement {
     }
     set data(value) {
         this.source = value;
-        this.settlePending(value);
+        this.takeRecords();
+    }
+
+    /** Each section with no unsaved changes shows what the records hold. */
+    takeRecords() {
+        const value = this.source;
         const center = value?.center ?? {};
         if (!this.dirty.center) {
             const openWeekdays = openWeekdaysOf(center);
@@ -135,26 +145,33 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * Records arrived while saves were waiting: a save whose values are now in the records is
-     * saved; any other is not (Salesforce may have refused it), and its draft stays to try again.
-     * It stays waiting, in case later records hold it, but counts as answered, so its Save works again.
+     * The answer to a change sent with a token: { token, ok, error }, given once that change and its
+     * reload are done. Only the answer to a save's own token settles it, never records that arrive
+     * for another change: saved when the answer is yes and the reloaded records hold it; otherwise
+     * not (Salesforce may have refused it), and its draft stays to try again. Answered either way,
+     * it stops waiting, so its Save works again.
      */
-    settlePending(value) {
-        const waiting = Object.entries(this.pending);
-        if (!waiting.length) return;
-        const left = {};
-        const records = value ?? {};
-        for (const [key, p] of waiting) {
-            if (p.matches(records)) p.done(records);
-            else {
-                p.failed?.(records);
-                left[key] = { ...p, answered: true };
-            }
-        }
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        const key = Object.keys(this.pending).find((k) => this.pending[k].token === value?.token);
+        if (!key) return;
+        const p = this.pending[key];
+        const left = { ...this.pending };
+        delete left[key];
         this.pending = left;
-        this.status = Object.keys(left).length
-            ? 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.'
-            : 'Saved.';
+        const records = this.source ?? {};
+        if (value.ok && p.matches(records)) {
+            p.done(records);
+            this.takeRecords(); // a section saved now shows the records as saved
+            this.status = 'Saved.';
+        } else {
+            p.failed?.(records);
+            this.status = NOT_SAVED;
+        }
     }
 
     row(text) {
@@ -201,7 +218,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get changedWords() {
-        return Object.keys(DEFAULT_WORDS).filter((k) => typeof this.source?.words?.[k] === 'string' && this.source.words[k].trim()).length;
+        return SHOWN_WORDS.filter((k) => typeof this.source?.words?.[k] === 'string' && this.source.words[k].trim()).length;
     }
 
     get isCenter() {
@@ -288,15 +305,15 @@ export default class KvellSetup extends LightningElement {
     // ---------- words ----------
 
     get wordRows() {
-        return Object.entries(DEFAULT_WORDS).map(([key, fallback]) => ({
+        return SHOWN_WORDS.map((key) => ({
             key,
-            label: fallback.charAt(0).toUpperCase() + fallback.slice(1),
+            label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
             hint: WORD_HINTS[key] ?? '',
             hintId: `${key}-hint`,
             errorId: `${key}-error`,
             describedBy: [WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
             value: this.wordsDraft[key] ?? '',
-            placeholder: fallback,
+            placeholder: DEFAULT_WORDS[key],
             error: this.errors[key] ?? '',
             invalid: this.errors[key] ? 'true' : null
         }));
@@ -538,7 +555,7 @@ export default class KvellSetup extends LightningElement {
         return d.roomIds.filter((id) => !rooms.has(id) || rooms.get(id).active === false);
     }
 
-    /** A special day's Save is waiting for the records, and no reload has answered it yet. */
+    /** A special day's Save is waiting for its answer. */
     get savingSpecial() {
         return this.isSaving(`special:${this.special?.token}`);
     }
@@ -556,8 +573,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     isSaving(key) {
-        const p = this.pending[key];
-        return p && !p.answered ? 'true' : null;
+        return this.pending[key] ? 'true' : null;
     }
 
     get roomsLegend() {
@@ -835,10 +851,11 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * Ask the app to save. The section stays marked unsaved, its draft kept, until records arrive
-     * that `matches`; then `done` runs (by default: the mark clears, unless the draft changed since).
-     * Records that don't hold it run `failed`, if given. While a save waits for its first reload, the
-     * same Save sends nothing more, so a second press can't make a second record.
+     * Ask the app to save, with a token of its own. The section stays marked unsaved, its draft
+     * kept, until the answer to that token comes (see `saved`): when it says yes and the records
+     * `matches`, `done` runs (by default: the mark clears, unless the draft changed since); otherwise
+     * `failed`, if given. While a save waits for its answer, the same Save sends nothing more, so a
+     * second press can't make a second record.
      */
     send(key, change, matches, done, failed) {
         if (this.isSaving(key)) {
@@ -850,10 +867,11 @@ export default class KvellSetup extends LightningElement {
         const finish = done ?? (() => {
             if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
         });
-        this.pending = { ...this.pending, [key]: { matches, done: finish, failed } };
+        const token = `setup-${++tokens}`;
+        this.pending = { ...this.pending, [key]: { token, matches, done: finish, failed } };
         this.errors = {};
         this.status = 'Saving…';
-        this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...change, token } } }));
     }
 
     renderedCallback() {
