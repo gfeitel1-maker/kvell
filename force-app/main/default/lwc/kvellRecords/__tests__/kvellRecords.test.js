@@ -1,4 +1,4 @@
-import { toCenterData, wallClock, toRecordFields, linkChanges, apiNameOf } from 'c/kvellRecords';
+import { toCenterData, wallClock, toRecordFields, apiNameOf } from 'c/kvellRecords';
 import { planDay } from 'c/coverageRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.
@@ -206,35 +206,5 @@ describe('rules input back to Salesforce records', () => {
         expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
-    });
-
-    test('DATA-6 links change by exactly what was added and removed', () => {
-        const links = toCenterData(records()).links;
-        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({
-            add: [{ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2', Unique_Key__c: 'r1:g2' } }],
-            remove: ['x1']
-        });
-        expect(linkChanges('specialDayRooms', 's1', ['r1'], links)).toEqual({ add: [], remove: [] });
-        expect(linkChanges('specialDayRooms', 's9', ['r1', 'r2'], undefined).add.map((a) => a.fields)).toEqual([
-            { Special_Day__c: 's9', Room__c: 'r1', Unique_Key__c: 's9:r1' }, { Special_Day__c: 's9', Room__c: 'r2', Unique_Key__c: 's9:r2' }
-        ]);
-        expect(linkChanges('roomAgeGroups', 'r9', [], {}).remove).toEqual([]);
-    });
-
-    test('DATA-6 a link held twice is removed down to one, and never made again', () => {
-        const links = { roomAgeGroups: [{ id: 'l1', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l2', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l3', roomId: 'r1', ageGroupId: 'g2' }] };
-        expect(linkChanges('roomAgeGroups', 'r1', ['g1', 'g2'], links)).toEqual({ add: [], remove: ['l2'] });
-        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({ add: [], remove: ['l1', 'l2'] });
-    });
-
-    test('DATA-8 every new link carries its key, the parent\'s id then the other record\'s, each asked for once', () => {
-        const id = (n) => `a0B5g00000${n}AbCdE`; // 18 characters, as Salesforce sends ids
-        const [room, group] = [id('Rm1'), id('Ag1')];
-        expect(room).toHaveLength(18);
-        const { add } = linkChanges('roomAgeGroups', room, [group, group], {});
-        expect(add).toEqual([{ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: room, Age_Group__c: group, Unique_Key__c: `${room}:${group}` } }]);
-        // Two 18-character ids and the colon fit the field's 40 characters.
-        expect(add[0].fields.Unique_Key__c.length).toBeLessThanOrEqual(40);
-        expect(linkChanges('specialDayRooms', 'sd1', ['r2'], {}).add[0].fields.Unique_Key__c).toBe('sd1:r2');
     });
 });

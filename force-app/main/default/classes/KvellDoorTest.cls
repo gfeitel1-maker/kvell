@@ -1,0 +1,564 @@
+/**
+ * Tests for Kvell's one door for changes (KvellDoor, through KvellController.applyChange), its
+ * history and undo, and the history reads. Every record here is invented. They run in Kvell's org
+ * (skills/deploy-to-org). The comment above each test names the protocol statements it proves.
+ */
+@IsTest
+private class KvellDoorTest {
+    private static final Date MONDAY = Date.newInstance(2026, 12, 7);
+
+    /** An admin with only Kvell's permission set (made before any Kvell record in the test; MIXED_DML). */
+    private static User admin(String firstName) {
+        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            Alias = 'kvdr', Email = 'kvell.door@example.invalid', EmailEncodingKey = 'UTF-8', FirstName = firstName,
+            LastName = 'Example', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
+            ProfileId = standard.Id, TimeZoneSidKey = 'America/New_York',
+            Username = 'kvell.door.' + Crypto.getRandomInteger() + '@example.invalid'
+        );
+        insert u;
+        if (firstName != null) {
+            PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
+        }
+        return u;
+    }
+
+    @TestSetup
+    static void makeCenter() {
+        insert new Kvell_Center__c(
+            Name = 'Test Center', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
+            Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
+        );
+        Kvell_Age_Group__c toddlers = new Kvell_Age_Group__c(Name = 'Toddlers', Children_Per_Teacher__c = 4);
+        Kvell_Age_Group__c infants = new Kvell_Age_Group__c(Name = 'Infants', Children_Per_Teacher__c = 3);
+        insert new List<Kvell_Age_Group__c>{ toddlers, infants };
+        Kvell_Room__c room = new Kvell_Room__c(Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
+        Kvell_Room__c other = new Kvell_Room__c(Name = 'Infants 3', Active__c = true, Child_Count__c = 6);
+        insert new List<Kvell_Room__c>{ room, other };
+        insert new Kvell_Room_Age_Group__c(Room__c = room.Id, Age_Group__c = toddlers.Id, Unique_Key__c = room.Id + ':' + toddlers.Id);
+        insert new List<Kvell_Teacher__c>{
+            new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true),
+            new Kvell_Teacher__c(Name = 'Avery Example', Role__c = 'Float', Active__c = true)
+        };
+        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Name = 'Trip', Date__c = MONDAY, Closed__c = true);
+        insert trip;
+        insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id, Unique_Key__c = trip.Id + ':' + room.Id);
+    }
+
+    private static Kvell_Room__c room(String name) {
+        return [SELECT Id, Name, Child_Count__c FROM Kvell_Room__c WHERE Name = :name];
+    }
+
+    private static Kvell_Teacher__c teacher(String name) {
+        return [SELECT Id, Name FROM Kvell_Teacher__c WHERE Name = :name];
+    }
+
+    /** A time after every record in the test was saved, so nothing reads as changed since. */
+    private static String fresh() {
+        return JSON.serialize(Datetime.now().addMinutes(1)).replace('"', '');
+    }
+
+    /**
+     * What an admin saw: now. Salesforce keeps when a record changed to the second, so a test then
+     * waits for the next second (nextSecond) before the change made "since".
+     */
+    private static String seenNow() {
+        return JSON.serialize(Datetime.now()).replace('"', '');
+    }
+
+    private static void nextSecond() {
+        Long second = Datetime.now().getTime() / 1000;
+        while (Datetime.now().getTime() / 1000 == second) {
+            continue;
+        }
+    }
+
+    private static Map<String, Object> send(Map<String, Object> change) {
+        return KvellController.applyChange(JSON.serialize(change));
+    }
+
+    private static Map<String, Object> coverChange(Id teacherId, Id roomId, String seen) {
+        return new Map<String, Object>{
+            'label' => 'Added a cover', 'area' => 'Covers', 'action' => 'Added', 'group' => 'g1', 'seen' => seen,
+            'steps' => new List<Object>{ new Map<String, Object>{
+                'op' => 'cover', 'teacherId' => teacherId, 'roomId' => roomId, 'date' => '2026-12-07', 'start' => '10:45', 'end' => '11:15'
+            } }
+        };
+    }
+
+    private static Map<String, Object> roomChange(Id roomId, Integer count, String seen) {
+        return new Map<String, Object>{
+            'label' => 'Changed Toddlers 1', 'area' => 'Rooms', 'action' => 'Changed', 'seen' => seen,
+            'steps' => new List<Object>{ new Map<String, Object>{
+                'op' => 'update', 'o' => 'Kvell_Room__c', 'id' => roomId, 'name' => 'Toddlers 1', 'fields' => new Map<String, Object>{ 'Child_Count__c' => count }
+            } }
+        };
+    }
+
+    // HIST-1 HIST-6 ACT-50
+    @IsTest
+    static void aCoverGoesThroughTheDoorWithItsHistoryEntryInTheSameSave() {
+        User ana = admin('Dana');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        Map<String, Object> result;
+        System.runAs(ana) {
+            result = send(coverChange(avery.Id, infants.Id, fresh()));
+        }
+        Assert.areEqual(true, result.get('ok'), String.valueOf(result));
+        Kvell_Cover__c cover = [SELECT Id, Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c];
+        Assert.areEqual(cover.Id, ((Map<String, Object>) result.get('ids')).get('cover'));
+        Kvell_Change__c entry = [SELECT Id, Label__c, Area__c, Action__c, Group__c, Records__c, CreatedById FROM Kvell_Change__c];
+        Assert.areEqual(result.get('entryId'), entry.Id);
+        Assert.areEqual('Added a cover', entry.Label__c);
+        Assert.areEqual('Covers', entry.Area__c);
+        Assert.areEqual('Added', entry.Action__c);
+        Assert.areEqual('g1', entry.Group__c);
+        Assert.areEqual(ana.Id, entry.CreatedById);
+        List<Object> records = (List<Object>) JSON.deserializeUntyped(entry.Records__c);
+        Map<String, Object> r = (Map<String, Object>) records[0];
+        Assert.areEqual('create', r.get('op'));
+        Assert.areEqual(cover.Id, r.get('id'));
+        Assert.areEqual('10:45:00.000Z', ((Map<String, Object>) r.get('after')).get('Start_Time__c'));
+    }
+
+    // HIST-2 ACT-50
+    @IsTest
+    static void severalStepsSaveAllOrNothingUnderASavepoint() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(new Map<String, Object>{
+                'label' => 'Recorded an absence', 'area' => 'Absences', 'action' => 'Added', 'seen' => fresh(),
+                'steps' => new List<Object>{
+                    new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Absence__c', 'fields' => new Map<String, Object>{ 'Teacher__c' => ana.Id, 'Date__c' => '2026-12-07' } },
+                    // The second refused by a validation rule (an end before its start): the first is taken back too.
+                    new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Absence__c', 'fields' => new Map<String, Object>{
+                        'Teacher__c' => ana.Id, 'Date__c' => '2026-12-08', 'Start_Time__c' => '11:00:00.000Z', 'End_Time__c' => '10:00:00.000Z'
+                    } }
+                }
+            });
+        }
+        Assert.areEqual(false, result.get('ok'));
+        Assert.areEqual('refused', result.get('kind'));
+        Assert.isFalse(String.valueOf(result.get('message')).contains('FIELD_CUSTOM_VALIDATION'), 'the rule\'s own words, not Salesforce\'s wrapper');
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Absence__c]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
+    // HIST-3
+    @IsTest
+    static void twoAdminsRacingTheSecondIsRefusedNamingWhoAndWhenWithNothingSaved() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        String danaSaw = seenNow();
+        nextSecond();
+        System.runAs(jordan) {
+            Assert.areEqual(true, send(roomChange(toddlers.Id, 10, fresh())).get('ok'));
+        }
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(roomChange(toddlers.Id, 12, danaSaw));
+        }
+        Assert.areEqual(false, result.get('ok'));
+        Assert.areEqual('changed', result.get('kind'));
+        String said = (String) result.get('message');
+        Assert.isTrue(said.startsWith('Jordan changed Toddlers 1 '), said);
+        Assert.isTrue(said.endsWith(' since you opened it. Nothing was saved.'), said);
+        Assert.isTrue(said.contains(' AM') || said.contains(' PM'), said);
+        Assert.areEqual(10, room('Toddlers 1').Child_Count__c);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
+    // HIST-3
+    @IsTest
+    static void aRecordRemovedSinceIsRefusedAndOneNotChangedSinceSaves() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Absence__c gone = new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY);
+        insert gone;
+        Id goneId = gone.Id;
+        delete gone;
+        Map<String, Object> removed;
+        Map<String, Object> saved;
+        System.runAs(dana) {
+            removed = send(new Map<String, Object>{
+                'label' => 'Removed an absence', 'area' => 'Absences', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Absence__c', 'id' => goneId, 'name' => 'Ana Example\'s absence' } }
+            });
+            saved = send(roomChange(room('Toddlers 1').Id, 9, fresh()));
+        }
+        Assert.areEqual('changed', removed.get('kind'));
+        Assert.areEqual('Ana Example\'s absence was removed by someone else. Nothing was saved.', removed.get('message'));
+        Assert.areEqual(true, saved.get('ok'));
+        Assert.areEqual(9, room('Toddlers 1').Child_Count__c);
+    }
+
+    // HIST-4
+    @IsTest
+    static void aCoverIsRefusedWhenTheTeacherWasPlacedSinceNamingWhere() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        String danaSaw = seenNow();
+        nextSecond();
+        System.runAs(jordan) {
+            Assert.areEqual(true, send(coverChange(avery.Id, room('Toddlers 1').Id, fresh())).get('ok'));
+        }
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(coverChange(avery.Id, room('Infants 3').Id, danaSaw));
+        }
+        Assert.areEqual('changed', result.get('kind'));
+        Assert.areEqual(
+            'Avery Example is already covering Toddlers 1, 10:45 AM to 11:15 AM: Jordan placed that cover at '
+                + Datetime.now().format('h:mm a', 'America/New_York') + ' since you opened it. Nothing was saved.',
+            result.get('message')
+        );
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
+    }
+
+    // HIST-4
+    @IsTest
+    static void aCoverIsRefusedWhenTheRoomWasCoveredSinceOrTheTeacherRecordedOutOrMovedSince() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Teacher__c avery = teacher('Avery Example');
+        Kvell_Room__c infants = room('Infants 3');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        String danaSaw = seenNow();
+        nextSecond();
+        // Another cover in the same room then, placed since.
+        insert new Kvell_Cover__c(Teacher__c = ana.Id, Room__c = infants.Id, Date__c = MONDAY, Start_Time__c = Time.newInstance(10, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0));
+        Map<String, Object> sameRoom;
+        System.runAs(dana) {
+            sameRoom = send(coverChange(avery.Id, infants.Id, danaSaw));
+        }
+        Assert.areEqual('changed', sameRoom.get('kind'));
+        Assert.isTrue(((String) sameRoom.get('message')).contains(' placed Ana Example in Infants 3, 10:00 AM to 12:00 PM, '), (String) sameRoom.get('message'));
+        delete [SELECT Id FROM Kvell_Cover__c];
+        // Recorded out then, since: never the reason (D25).
+        insert new Kvell_Absence__c(Teacher__c = avery.Id, Date__c = MONDAY, Reason__c = 'Private reason');
+        Map<String, Object> out;
+        System.runAs(dana) {
+            out = send(coverChange(avery.Id, toddlers.Id, danaSaw));
+        }
+        Assert.areEqual('changed', out.get('kind'));
+        Assert.isTrue(((String) out.get('message')).contains(' recorded Avery Example as absent then'), (String) out.get('message'));
+        Assert.isFalse(((String) out.get('message')).contains('Private reason'));
+        delete [SELECT Id FROM Kvell_Absence__c];
+        // A usual schedule changed since, placing them then.
+        insert new Kvell_Usual_Block__c(Teacher__c = avery.Id, Kind__c = 'Room', Room__c = infants.Id, Weekday__c = 'Monday',
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0));
+        Map<String, Object> moved;
+        System.runAs(dana) {
+            moved = send(coverChange(avery.Id, toddlers.Id, danaSaw));
+        }
+        Assert.areEqual('changed', moved.get('kind'));
+        Assert.isTrue(((String) moved.get('message')).contains('Avery Example\'s usual schedule'), (String) moved.get('message'));
+        Assert.isTrue(((String) moved.get('message')).contains('they are now in Infants 3 then'), (String) moved.get('message'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+    }
+
+    // HIST-4 ACT-7
+    @IsTest
+    static void aCoverKeepsAddCoversPlainRefusals() {
+        User dana = admin('Dana');
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(coverChange(null, room('Infants 3').Id, fresh()));
+        }
+        Assert.areEqual('refused', result.get('kind'));
+        Assert.areEqual('Choose a teacher.', result.get('message'));
+    }
+
+    // HIST-8 HIST-9
+    @IsTest
+    static void undoTakesBackAMadeAChangedAndARemovedRecordAndSaysWhat() {
+        User dana = admin('Dana');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        Kvell_Special_Day__c trip = [SELECT Id FROM Kvell_Special_Day__c];
+        Map<String, Object> made;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            made = send(coverChange(teacher('Avery Example').Id, room('Infants 3').Id, fresh()));
+            undone = send(new Map<String, Object>{ 'undo' => made.get('entryId') });
+        }
+        Assert.areEqual(true, undone.get('ok'), String.valueOf(undone));
+        Assert.areEqual('Undone: added a cover.', undone.get('said'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+        Kvell_Change__c undoEntry = [SELECT Label__c, Action__c, Undoes__c FROM Kvell_Change__c WHERE Id = :(Id) undone.get('entryId')];
+        Assert.areEqual('Undid: added a cover', undoEntry.Label__c);
+        Assert.areEqual('Undone', undoEntry.Action__c);
+        Assert.areEqual(made.get('entryId'), undoEntry.Undoes__c);
+        Map<String, Object> again;
+        Map<String, Object> changed;
+        Map<String, Object> removed;
+        Map<String, Object> back;
+        Map<String, Object> dayBack;
+        System.runAs(dana) {
+            again = send(new Map<String, Object>{ 'undo' => made.get('entryId') });
+            changed = send(roomChange(toddlers.Id, 12, fresh()));
+            back = send(new Map<String, Object>{ 'undo' => changed.get('entryId') });
+            removed = send(new Map<String, Object>{
+                'label' => 'Removed Trip', 'area' => 'Setup', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Special_Day__c', 'id' => trip.Id, 'name' => 'Trip' } }
+            });
+            dayBack = send(new Map<String, Object>{ 'undo' => removed.get('entryId') });
+        }
+        Assert.areEqual('That change was already undone.', again.get('message'));
+        Assert.areEqual(true, back.get('ok'), String.valueOf(back));
+        Assert.areEqual(8, room('Toddlers 1').Child_Count__c);
+        Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+        Assert.areEqual(true, dayBack.get('ok'), String.valueOf(dayBack));
+        // The day is made again with its room, so it never reads as the whole center closed.
+        Kvell_Special_Day__c remade = [SELECT Id, Name, Closed__c, Date__c FROM Kvell_Special_Day__c];
+        Assert.areEqual('Trip', remade.Name);
+        Kvell_Special_Day_Room__c link = [SELECT Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :remade.Id];
+        Assert.areEqual(toddlers.Id, link.Room__c);
+        Assert.areEqual(remade.Id + ':' + toddlers.Id, link.Unique_Key__c);
+    }
+
+    // HIST-8
+    @IsTest
+    static void undoNeverWritesOverANewerChangeAndOnlyTheAdminWhoMadeItCanUndo() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        Map<String, Object> changed;
+        System.runAs(dana) {
+            changed = send(roomChange(toddlers.Id, 12, fresh()));
+        }
+        Id entryId = (Id) changed.get('entryId');
+        Test.setCreatedDate(entryId, Datetime.now().addHours(-1));
+        Map<String, Object> notTheirs;
+        System.runAs(jordan) {
+            notTheirs = send(new Map<String, Object>{ 'undo' => entryId });
+            Assert.areEqual(true, send(roomChange(toddlers.Id, 14, fresh())).get('ok'));
+        }
+        Assert.areEqual('Only the admin who made a change can undo it.', notTheirs.get('message'));
+        Map<String, Object> refused;
+        System.runAs(dana) {
+            refused = send(new Map<String, Object>{ 'undo' => entryId });
+        }
+        Assert.areEqual('changed', refused.get('kind'));
+        Assert.isTrue(((String) refused.get('message')).startsWith('Jordan changed Toddlers 1 '), (String) refused.get('message'));
+        Assert.isTrue(((String) refused.get('message')).endsWith(' after your change. Nothing was undone.'), (String) refused.get('message'));
+        Assert.areEqual(14, room('Toddlers 1').Child_Count__c);
+    }
+
+    // HIST-5 DATA-6
+    @IsTest
+    static void linksBecomeExactlyWhatIsWantedWorkedOutFromWhatIsHeldNow() {
+        User dana = admin('Dana');
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        Kvell_Age_Group__c infants = [SELECT Id FROM Kvell_Age_Group__c WHERE Name = 'Infants'];
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(new Map<String, Object>{
+                'label' => 'Changed Toddlers 1', 'area' => 'Rooms', 'action' => 'Changed', 'seen' => fresh(),
+                'steps' => new List<Object>{
+                    new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'ref' => 'r', 'fields' => new Map<String, Object>{ 'Name' => 'New Room', 'Active__c' => true, 'Child_Count__c' => 5, 'Nap_Start__c' => '12:30', 'Nap_End__c' => '14:00' } },
+                    new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups', 'parent' => '@r', 'wanted' => new List<Object>{ infants.Id, infants.Id } },
+                    new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups', 'parent' => toddlers.Id, 'wanted' => new List<Object>{ infants.Id } }
+                }
+            });
+        }
+        Assert.areEqual(true, result.get('ok'), String.valueOf(result));
+        Id made = (Id) ((Map<String, Object>) result.get('ids')).get('r');
+        Kvell_Room__c newRoom = [SELECT Nap_Start__c, Child_Count__c FROM Kvell_Room__c WHERE Id = :made];
+        Assert.areEqual(Time.newInstance(12, 30, 0, 0), newRoom.Nap_Start__c);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Room_Age_Group__c WHERE Room__c = :made]);
+        List<Kvell_Room_Age_Group__c> held = [SELECT Age_Group__c, Unique_Key__c FROM Kvell_Room_Age_Group__c WHERE Room__c = :toddlers.Id];
+        Assert.areEqual(1, held.size());
+        Assert.areEqual(infants.Id, held[0].Age_Group__c);
+        Assert.areEqual(toddlers.Id + ':' + infants.Id, held[0].Unique_Key__c);
+    }
+
+    // HIST-10
+    @IsTest
+    static void aProblemKvellCantExplainIsLoggedUnderASupportCodeAndNothingSaved() {
+        User dana = admin('Dana');
+        KvellDoor.failInTest = true;
+        Map<String, Object> result;
+        System.runAs(dana) {
+            result = send(roomChange(room('Toddlers 1').Id, 12, fresh()));
+        }
+        Assert.areEqual('problem', result.get('kind'));
+        String said = (String) result.get('message');
+        Matcher m = Pattern.compile('For support: ([34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3})\\.$').matcher(said);
+        Assert.isTrue(m.find(), said);
+        Kvell_Support_Log__c log = [SELECT Code__c, Where__c, Detail__c, CreatedById FROM Kvell_Support_Log__c];
+        Assert.areEqual(m.group(1), log.Code__c);
+        Assert.areEqual('Changed Toddlers 1', log.Where__c);
+        Assert.isTrue(log.Detail__c.contains('NullPointerException'));
+        Assert.areEqual(dana.Id, log.CreatedById);
+        Assert.areEqual(8, room('Toddlers 1').Child_Count__c);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
+    }
+
+    // HIST-10
+    @IsTest
+    static void anUnreadableOrEmptyOrUnknownChangeIsRefusedInWords() {
+        User dana = admin('Dana');
+        System.runAs(dana) {
+            Assert.areEqual('Kvell couldn\'t read that change. Reload the page and try again.', KvellController.applyChange('not json').get('message'));
+            Assert.areEqual('There was nothing to save.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>() }).get('message'));
+            Assert.areEqual('Kvell couldn\'t tell when your records were read. Reload the page and try again.',
+                send(new Map<String, Object>{ 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'create' } } }).get('message'));
+            Assert.areEqual('Kvell doesn\'t save that kind of record.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+                new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Change__c', 'fields' => new Map<String, Object>() } } }).get('message'));
+            Assert.areEqual('Kvell doesn\'t know the field Nope__c.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+                new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'fields' => new Map<String, Object>{ 'Nope__c' => 1 } } } }).get('message'));
+            Assert.areEqual('"9:3" isn\'t a time. Use hours and minutes, like 09:30.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+                new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'fields' => new Map<String, Object>{ 'Name' => 'X', 'Nap_Start__c' => '9:3' } } } }).get('message'));
+            Assert.areEqual('Kvell doesn\'t know how to make that change.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+                new Map<String, Object>{ 'op' => 'explode' } } }).get('message'));
+        }
+    }
+
+    // ACCESS-5 ACCESS-22
+    @IsTest
+    static void someoneWithoutKvellAdminCanNeitherChangeUndoNorReadTheHistory() {
+        User outsider = admin(null);
+        Kvell_Room__c toddlers = room('Toddlers 1');
+        System.runAs(outsider) {
+            Map<String, Object> result = send(roomChange(toddlers.Id, 12, fresh()));
+            Assert.areEqual('refused', result.get('kind'));
+            Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.', result.get('message'));
+            try {
+                KvellController.changesSince(null);
+                Assert.fail('changesSince should refuse');
+            } catch (AuraHandledException e) {
+                Assert.isTrue(e.getMessage().startsWith('You don\'t have access to Kvell.'));
+            }
+            try {
+                KvellController.loadHistory('2026-12-07', null);
+                Assert.fail('loadHistory should refuse');
+            } catch (AuraHandledException e) {
+                Assert.isTrue(e.getMessage().startsWith('You don\'t have access to Kvell.'));
+            }
+        }
+        Assert.areEqual(8, room('Toddlers 1').Child_Count__c);
+    }
+
+    // HIST-11
+    @IsTest
+    static void changesSinceGivesTheTimeNowAndWhatOthersChangedAfterIt() {
+        User dana = admin('Dana');
+        User jordan = admin('Jordan');
+        Map<String, Object> first;
+        System.runAs(dana) {
+            first = KvellController.changesSince(null);
+        }
+        Assert.areEqual(0, ((List<Object>) first.get('entries')).size());
+        Assert.areEqual(dana.Id, first.get('me'));
+        String since = JSON.serialize(first.get('now')).replace('"', '');
+        System.runAs(jordan) {
+            send(coverChange(teacher('Avery Example').Id, room('Infants 3').Id, fresh()));
+        }
+        Map<String, Object> later;
+        System.runAs(dana) {
+            later = KvellController.changesSince(since);
+        }
+        List<Object> entries = (List<Object>) later.get('entries');
+        Assert.areEqual(1, entries.size());
+        Map<String, Object> e = (Map<String, Object>) entries[0];
+        Assert.areEqual('Jordan', e.get('by'));
+        Assert.areEqual(jordan.Id, e.get('byId'));
+        Assert.areEqual('Covers', e.get('area'));
+        Assert.areEqual('Added', e.get('action'));
+    }
+
+    // HIST-6 HIST-12 HIST-13
+    @IsTest
+    static void theHistoryOfADayNewestFirstByAreaWithOlderEntriesSaidWhenNotShown() {
+        User dana = admin('Dana');
+        String today = String.valueOf(Datetime.now().date());
+        Map<String, Object> all;
+        Map<String, Object> rooms;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            Map<String, Object> made = send(coverChange(teacher('Avery Example').Id, room('Infants 3').Id, fresh()));
+            send(new Map<String, Object>{ 'undo' => made.get('entryId') });
+            send(roomChange(room('Toddlers 1').Id, 9, fresh()));
+            all = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), null);
+            rooms = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Rooms');
+        }
+        List<Object> entries = (List<Object>) all.get('entries');
+        Assert.areEqual(3, entries.size());
+        Assert.areEqual(false, all.get('more'));
+        Set<String> labels = new Set<String>();
+        Boolean sawUndone = false;
+        for (Object o : entries) {
+            Map<String, Object> e = (Map<String, Object>) o;
+            labels.add((String) e.get('label'));
+            if (e.get('label') == 'Added a cover') sawUndone = (Boolean) e.get('undone');
+            Assert.isFalse(e.containsKey('records'), 'what a change touched never reaches a screen (D25)');
+        }
+        Assert.isTrue(labels.contains('Undid: added a cover'));
+        Assert.isTrue(sawUndone);
+        Assert.areEqual(1, ((List<Object>) rooms.get('entries')).size());
+        // More than 200 that day: the newest 200, and `more` says older ones weren't shown.
+        List<Kvell_Change__c> many = new List<Kvell_Change__c>();
+        for (Integer i = 0; i < 201; i++) many.add(new Kvell_Change__c(Label__c = 'Entry ' + i, Area__c = 'Setup', Action__c = 'Changed'));
+        System.runAs(dana) {
+            insert many;
+            Map<String, Object> lots = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Setup');
+            Assert.areEqual(200, ((List<Object>) lots.get('entries')).size());
+            Assert.areEqual(true, lots.get('more'));
+            try {
+                KvellController.loadHistory('not a day', null);
+                Assert.fail('a day that isn\'t one is refused');
+            } catch (AuraHandledException e) {
+                Assert.areEqual('Choose a day.', e.getMessage());
+            }
+            try {
+                KvellController.loadHistory(today, 'Payroll');
+                Assert.fail('an area that isn\'t one is refused');
+            } catch (AuraHandledException e) {
+                Assert.areEqual('Choose what to show.', e.getMessage());
+            }
+        }
+    }
+
+    // HIST-14
+    @IsTest
+    static void aSendIsKeptInTheHistoryAndCanNotBeUndone() {
+        User dana = admin('Dana');
+        Kvell_Teacher__c ana = teacher('Ana Example');
+        Kvell_Message__c m = new Kvell_Message__c(Teacher__c = ana.Id, Date__c = MONDAY, Status__c = 'Draft', Channel__c = 'Copy', Body__c = 'Hello', Kind__c = 'New');
+        insert m;
+        Map<String, Object> undone;
+        System.runAs(dana) {
+            KvellController.sendMessages(new List<Id>{ m.Id }, 'Sent 1 message');
+            Kvell_Change__c entry = [SELECT Id, Label__c, Area__c, Action__c FROM Kvell_Change__c];
+            Assert.areEqual('Sent 1 message', entry.Label__c);
+            Assert.areEqual('Messages', entry.Area__c);
+            Assert.areEqual('Sent', entry.Action__c);
+            undone = send(new Map<String, Object>{ 'undo' => entry.Id });
+        }
+        Assert.areEqual('Sent messages can\'t be taken back.', undone.get('message'));
+        Assert.areEqual('Sent', [SELECT Status__c FROM Kvell_Message__c].Status__c);
+    }
+
+    // HIST-6
+    @IsTest
+    static void valuesTravelAsTheirOwnTypesAndBackAsPlainData() {
+        Map<String, Schema.SObjectField> f = Schema.SObjectType.Kvell_Absence__c.fields.getMap();
+        Assert.areEqual(Date.newInstance(2026, 12, 8), KvellDoor.typed(f.get('Date__c').getDescribe(), '2026-12-08'));
+        Assert.areEqual(null, KvellDoor.typed(f.get('Date__c').getDescribe(), ''));
+        Map<String, Schema.SObjectField> r = Schema.SObjectType.Kvell_Room__c.fields.getMap();
+        Assert.areEqual(true, KvellDoor.typed(r.get('Active__c').getDescribe(), 'true'));
+        Assert.areEqual(Decimal.valueOf('7'), KvellDoor.typed(r.get('Child_Count__c').getDescribe(), 7));
+        Assert.areEqual('2026-12-08', KvellDoor.plain(Date.newInstance(2026, 12, 8)));
+        Assert.areEqual('09:05:00.000Z', KvellDoor.plain(Time.newInstance(9, 5, 0, 0)));
+        Assert.areEqual('2026-12-08T14:00:00.000Z', KvellDoor.plain(Datetime.newInstanceGmt(2026, 12, 8, 14, 0, 0)));
+        Assert.areEqual('12:00 PM to 1:30 PM', KvellDoor.spoken(Time.newInstance(12, 0, 0, 0), Time.newInstance(13, 30, 0, 0)));
+        Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Monday, January 6 at 10:00 AM'));
+        Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellDoor.supportCode('Testing', new NullPointerException())));
+    }
+}

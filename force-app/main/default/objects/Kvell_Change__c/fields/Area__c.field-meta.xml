@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Area__c</fullName>
+    <description>Which part of Kvell the change was in, for the History screen&apos;s filters.</description>
+    <inlineHelpText>Covers, absences, schedules, rooms, teachers, setup, requests or messages.</inlineHelpText>
+    <label>Area</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Covers</fullName>
+                <default>false</default>
+                <label>Covers</label>
+            </value>
+            <value>
+                <fullName>Absences</fullName>
+                <default>false</default>
+                <label>Absences</label>
+            </value>
+            <value>
+                <fullName>Schedules</fullName>
+                <default>false</default>
+                <label>Schedules</label>
+            </value>
+            <value>
+                <fullName>Rooms</fullName>
+                <default>false</default>
+                <label>Rooms</label>
+            </value>
+            <value>
+                <fullName>Teachers</fullName>
+                <default>false</default>
+                <label>Teachers</label>
+            </value>
+            <value>
+                <fullName>Setup</fullName>
+                <default>false</default>
+                <label>Setup</label>
+            </value>
+            <value>
+                <fullName>Requests</fullName>
+                <default>false</default>
+                <label>Requests</label>
+            </value>
+            <value>
+                <fullName>Messages</fullName>
+                <default>false</default>
+                <label>Messages</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

@@ -27,8 +27,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
 | R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
-| R15 | Undo, one step at a time | later (screens) |
-| R16 | Every change recorded in history | later (server) |
+| R15 | Undo, one step at a time | built |
+| R16 | Every change recorded in history | built |
 | R17 | Removing an absence never removes a cover | later (server) |
 | R18 | Messages are drafted, never sent automatically | built |
 | R19 | Messages go by each teacher's channel; failures shown | built |

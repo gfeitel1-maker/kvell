@@ -5,6 +5,8 @@
             <header class="toolbar">
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
                 <span lwc:if={dateLabel} class="date" aria-live="polite">{dateLabel}</span>
+                <!-- Undo, on every screen: this tab's own changes, one at a time (R15). -->
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus undo" data-action="undo" aria-disabled={undoDisabled} aria-label={undoTitle} title={undoTitle} onclick={undo}>Undo</button>
             </header>
             <!-- Coverage: one view switch and one Previous / Today / Next in the view's unit, sharing one date (D90). -->
             <div lwc:if={isDay} class="view-bar">
@@ -21,6 +23,7 @@
                 </span>
             </div>
             <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
+            <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status">{frameNote}</p>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isHome} data={data} today={today} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
@@ -72,6 +75,7 @@
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
                 <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
+                <c-kvell-history lwc:if={isHistory} data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>

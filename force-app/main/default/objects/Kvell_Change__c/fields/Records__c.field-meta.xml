@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Records__c</fullName>
+    <description>The records the change touched (plain data): for each, its object, id, whether it was made, changed or removed, and its field values before and after. Undo applies the opposite from here (R15).</description>
+    <inlineHelpText>The records touched, before and after.</inlineHelpText>
+    <label>Records</label>
+    <length>131072</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

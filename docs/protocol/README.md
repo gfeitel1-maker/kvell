@@ -17,6 +17,7 @@ it, and a check fails the build when one doesn't.
 | LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
+| HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
 | COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).
@@ -27,7 +28,7 @@ A statement is one MUST, MUST NOT or MAY in plain words, with an ID: `ACCESS-3` 
 statement. Each has a status:
 
 - **in force**: Kvell does this today, and a test proves it.
-- **planned**: decided but not built yet (undo, history). It needs its test the day it
+- **planned**: decided but not built yet. It needs its test the day it
   is built and moves to "in force".
 
 A statement's number never changes and is never reused. A statement that stops applying is marked

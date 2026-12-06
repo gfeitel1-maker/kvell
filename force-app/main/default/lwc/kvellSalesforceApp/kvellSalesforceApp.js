@@ -1,21 +1,31 @@
 import { LightningElement } from 'lwc';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
-import addCover from '@salesforce/apex/KvellController.addCover';
+import applyChange from '@salesforce/apex/KvellController.applyChange';
+import changesSince from '@salesforce/apex/KvellController.changesSince';
+import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
-import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
-import { toCenterData, toRecordFields, linkChanges } from 'c/kvellRecords';
+import { toCenterData, toDoorSteps, describeChange, undoneAsChange, noticeOf } from 'c/kvellRecords';
 import { draftsFor } from 'c/kvellMessages';
 import { word } from 'c/kvellWords';
 import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
 
 const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
 const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
+const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
+const NOTHING_TO_UNDO = 'Nothing to undo since you opened Kvell.';
+
+let groups = 0; // each action's own group id, so its history entries read together
 
 /**
  * Kvell in Salesforce: loads the center's records, turns them into the rules input, and hands
  * them to kvellApp, answering its events. Everything else lives in kvellApp so it also runs in
  * the preview with no Salesforce. The data carries the dates it covers (`range`), so kvellApp
  * shows "Loading" rather than planning a day it holds no records for.
+ *
+ * Every save goes through Kvell's one door (KvellController.applyChange, HIST): all or nothing,
+ * with its history entry, refused with nothing saved when someone saved a record after this tab
+ * read it (D93). The tab keeps the changes it made, so Undo can take them back one at a time (R15),
+ * and looks for changes made elsewhere every 20 seconds while it is in view.
  */
 export default class KvellSalesforceApp extends LightningElement {
     data;
@@ -23,13 +33,32 @@ export default class KvellSalesforceApp extends LightningElement {
     error;
     latest = 0; // the newest load; an older one finishing late is ignored
     loading = null; // the range being loaded, so repeated clicks don't load it again
-    saved; // the answer to the last change sent with a token: { token, ok, error }
+    saved; // the answer to the last change sent with a token: { token, ok, error, said? }
     queue = Promise.resolve(); // changes are saved one at a time, each with its reload
     newest = null; // the newest load's promise, so a save can wait for whichever load ends last
     failed = null; // the dates the newest finished load asked for, when it failed
+    seen = null; // when the records held were read, on Salesforce's clock: sent with every change (D93)
+    since = null; // when this tab last looked for changes made elsewhere
+    known = new Set(); // history entries this tab made or has already been told about
+    undoStack = []; // this tab's own changes, newest last: { entryId, label } (R15)
+    undoable = null; // what Undo would take back next: { label }, for the frame
+    notice = null; // changes made elsewhere that just arrived: { text }
+    history = null; // the History screen's records: { day, area, entries, more, me, loading, error }
+    saving = 0; // changes under way; nothing is looked for meanwhile
+    timer = null;
 
     connectedCallback() {
         this.openOnToday();
+        this.timer = setInterval(() => this.lookForChanges(), LOOK_EVERY);
+        this.onFocus = () => this.lookForChanges();
+        window.addEventListener('focus', this.onFocus);
+        document.addEventListener('visibilitychange', this.onFocus);
+    }
+
+    disconnectedCallback() {
+        clearInterval(this.timer);
+        window.removeEventListener('focus', this.onFocus);
+        document.removeEventListener('visibilitychange', this.onFocus);
     }
 
     /**
@@ -69,17 +98,24 @@ export default class KvellSalesforceApp extends LightningElement {
         } while (current !== this.newest);
     }
 
+    /**
+     * Salesforce's time is read first, then the records, so every record saved after that time is
+     * one this tab hasn't seen (D93, HIST-3).
+     */
     async read(date) {
         const { from, to } = windowAround(date);
         const ticket = ++this.latest;
         this.loading = { from, to };
         try {
+            const stamp = await changesSince({ since: null });
             const records = await loadCenter({ fromDate: from, toDate: to });
             if (ticket !== this.latest) return;
             const data = toCenterData(records);
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
             this.data = { ...data, range: { from, to } };
+            this.seen = stamp?.now ?? null;
+            this.since = this.seen;
             this.failed = null;
         } catch (e) {
             if (ticket === this.latest) {
@@ -142,7 +178,7 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * A change from any screen, saved only after the one before it and its reload are done, so a
      * reload never lands in the middle of another change. A change with a token is answered
-     * through `saved` { token, ok, error } once it and its reload are done.
+     * through `saved` { token, ok, error, said? } once it and its reload are done.
      */
     handleSave(event) {
         const { change } = event.detail;
@@ -151,34 +187,47 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /**
-     * Covers go through Kvell's Apex (its refusals in their own words); every other record through
-     * Salesforce's record service, which applies each admin's access and the validation rules.
-     * Several records (saveRecords: the leave screen's Accept, or a teacher's usual schedule changed
-     * in one action, which may also remove blocks) save in order, each only after the one before,
-     * stopping at the first refusal. Then the records are loaded again, refused or not, so every screen shows what
-     * Salesforce now holds: a refusal leaves the records as they were, and a save done only in part
-     * shows as what was made. The refusal outlasts the reload, which would otherwise clear it.
+     * Every change goes through Kvell's door as one change (HIST-1, HIST-2): a cover, a record, several
+     * records (the leave screen's Accept, a teacher's usual schedule changed in one action) or a
+     * removal, all saved or none, with its history entry; Undo sends the entry to take back (R15).
+     * Then the records are loaded again, refused or not, so every screen shows what Salesforce now
+     * holds; a refusal outlasts the reload, which would otherwise clear it. Sending messages keeps
+     * its own Apex, which keeps its own history entry.
      */
     async save(change) {
-        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages'].includes(change.type)) return;
-        const before = this.data; // the records as they were, to tell whom the change moves (R18)
-        let failed = null; // { error }: a rejection may carry no value at all
-        this.error = undefined;
-        try {
-            if (change.type === 'addCover') {
-                const { teacherId, roomId, date, start, end } = change.cover;
-                await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
-            } else if (change.type === 'saveRecords') {
-                for (const c of change.changes) {
-                    if (c.type === 'removeRecord') await deleteRecord(c.id);
-                    else await this.saveRecord(c.kind, c.record);
-                }
-            } else if (change.type === 'sendMessages') await sendMessages({ messageIds: change.ids });
-            else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
-            else await deleteRecord(change.id);
-        } catch (e) {
-            failed = { error: e };
+        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'undo'].includes(change.type)) return;
+        if (change.type === 'undo' && !this.undoStack.length) {
+            if (change.token) this.saved = { token: change.token, ok: false, error: NOTHING_TO_UNDO, said: null };
+            return;
         }
+        const before = this.data; // the records as they were, to tell whom the change moves (R18)
+        let failed = null; // { message, kind? }
+        let answer = null;
+        let undoing = null;
+        const described = change.type === 'undo' ? null : describeChange(change, before);
+        this.error = undefined;
+        this.saving++;
+        try {
+            if (change.type === 'undo') {
+                undoing = this.undoStack.at(-1);
+                answer = await this.door({ undo: undoing.entryId, words: before?.words ?? {} });
+            } else if (change.type === 'sendMessages') {
+                await sendMessages({ messageIds: change.ids, label: described.label });
+            } else {
+                answer = await this.door({ ...described, group: `g${Date.now()}-${++groups}`, seen: this.seen, words: before?.words ?? {}, steps: toDoorSteps(change, before) });
+            }
+            if (answer && !answer.ok) failed = { message: answer.message, kind: answer.kind };
+        } catch (e) {
+            failed = { message: messageOf(e) };
+        }
+        if (answer?.ok) this.known.add(answer.entryId);
+        if (change.type === 'undo' && undoing && (answer?.ok || failed?.kind === 'changed' || failed?.kind === 'refused')) {
+            // Done, or never possible now (someone changed it since): the next Undo goes to the one before.
+            this.undoStack.pop();
+        } else if (answer?.ok && change.type !== 'undo') {
+            this.undoStack.push({ entryId: answer.entryId, label: described.label });
+        }
+        this.undoable = this.undoStack.length ? { label: this.undoStack.at(-1).label } : null;
         // A load under way was asked for by a screen (other dates) and may have read before this
         // change: reload those dates, or they would never arrive. Otherwise keep the window held.
         const around = this.loading
@@ -193,71 +242,84 @@ export default class KvellSalesforceApp extends LightningElement {
             await this.load(this.centeredOn(this.failed));
             await this.settled();
         }
-        const drafting = await this.draftMessages(before, change);
-        if (failed) this.error = messageOf(failed.error);
+        const told = change.type === 'undo' ? undoneAsChange(answer?.touched, this.data) : change;
+        const drafting = await this.draftMessages(before, told);
+        // An undo's answer is said by the frame beside Undo, so it isn't said twice.
+        if (failed && change.type !== 'undo') this.error = failed.message;
         if (drafting) this.error = this.error ? `${this.error} ${drafting}` : drafting;
-        if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
+        this.saving--;
+        if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? failed.message : null, said: answer?.said ?? null };
+    }
+
+    /** One change through Kvell's door; its answer is { ok, entryId, ids, said?, touched? } or { ok: false, kind, message }. */
+    door(change) {
+        return applyChange({ change: JSON.stringify(change) });
     }
 
     /**
      * R18, MSG-1: once a change and its reload are done, the teachers it moved get a draft message,
      * or their unsent one changes, worked out by comparing the records before and after (kvellMessages),
-     * so only what really saved is told, even after a refusal part way. The drafts save through the
-     * record service, and the records load again so To send shows them. Nothing is sent (D30).
-     * Returns what to tell the admin when a draft couldn't be saved, or ''.
+     * so only what really saved is told, even after a refusal. The drafts save through the door as
+     * one change of their own (not one Undo takes back: undoing the change redrafts them), and the
+     * records load again so To send shows them. Nothing is sent (D30). Returns what to tell the
+     * admin when a draft couldn't be saved, or ''.
      */
     async draftMessages(before, change) {
         const drafts = draftsFor({ before, after: this.data, change, today: this.today });
         if (!drafts.length) return '';
+        const words = this.data?.words;
+        const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
         let problem = '';
         try {
-            for (const d of drafts) await this.saveRecord(d.kind, d.record);
+            const answer = await this.door({ ...describeChange(asChange, this.data), group: `g${Date.now()}-${++groups}`, seen: this.seen, words: words ?? {}, steps: toDoorSteps(asChange, this.data) });
+            if (answer.ok) this.known.add(answer.entryId);
+            else problem = answer.message;
         } catch (e) {
-            problem = `The change is saved, but a ${word('message', this.data?.words)} to a ${word('teacher', this.data?.words)} couldn't be drafted: ${messageOf(e).trim().replace(/[.!]*$/, '.')}`;
+            problem = messageOf(e);
         }
+        if (problem) problem = `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${problem.trim().replace(/[.!]*$/, '.')}`;
         await this.load(this.centeredOn());
         await this.settled();
         return problem;
     }
 
-    /** Create or update one record; a room's age groups and a special day's rooms are links. */
-    async saveRecord(kind, record) {
-        const { ageGroupIds, roomIds, ...fields } = record;
-        const { apiName, fields: values } = toRecordFields(kind, fields);
-        const id = values.Id ? (await updateRecord({ fields: values }), values.Id) : (await createRecord({ apiName, fields: values })).id;
-        const links = kind === 'room' && ageGroupIds ? ['roomAgeGroups', ageGroupIds] : kind === 'specialDay' && roomIds ? ['specialDayRooms', roomIds] : null;
-        if (!links) return;
-        // Worked out from the links Salesforce holds now, not those held on screen, which may be out
-        // of date (a reload that failed, another admin's change), so no link is made twice.
-        // A new record has no links yet.
-        const dayDate = kind === 'specialDay' ? record.date ?? this.data?.center?.specialDays?.find((d) => d.id === id)?.date : undefined;
-        const held = values.Id ? await this.currentLinks(dayDate) : undefined;
-        const { add, remove } = linkChanges(links[0], id, links[1], held);
+    /**
+     * HIST-11, D93: changes made elsewhere since this tab last looked, asked for every 20 seconds and
+     * when the tab comes back into view, only while it is in view and nothing is being saved. Any
+     * that this tab didn't make reload the records quietly and are said ("Jordan's changes are in:
+     * 2 covers added."). A failed look is tried again next time, unsaid.
+     */
+    async lookForChanges() {
+        if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking) return;
+        this.looking = true;
         try {
-            // A link refused as a copy was just made by another admin saving at the same moment:
-            // it exists, so that is done (DATA-8), and the reload after the save shows it.
-            for (const link of add) await createRecord(link).catch(unlessCopy);
-        } catch (e) {
-            // A new special day whose rooms weren't all linked is taken away again (its links go
-            // with it), because a closed day with no rooms reads as the whole center closed. If that
-            // fails too, both are said: the day is still there, half made, for the admin to check.
-            if (kind === 'specialDay' && !values.Id) {
-                const kept = await deleteRecord(id).then(() => false, () => true);
-                if (kept) throw new Error(`${messageOf(e).trim().replace(/[.!]*$/, '.')} The new special day couldn't be removed, so check it in Setup.`, { cause: e });
-            }
-            throw e;
+            const answer = await changesSince({ since: this.since });
+            if (this.saving) return; // a save started meanwhile; its own reload brings the records
+            const elsewhere = (answer?.entries ?? []).filter((e) => !this.known.has(e.id));
+            for (const e of elsewhere) this.known.add(e.id);
+            this.since = answer?.now ?? this.since;
+            if (!elsewhere.length) return;
+            await this.load(this.centeredOn());
+            await this.settled();
+            this.notice = { text: noticeOf(elsewhere, answer.me, this.data?.words) };
+        } catch {
+            // Looked for again in 20 seconds; a screen's own save says any real problem.
+        } finally {
+            this.looking = false;
         }
-        for (const linkId of remove) await deleteRecord(linkId);
     }
 
-    /**
-     * The links Salesforce holds now. A room's age group links come whole with any load; a special
-     * day's rooms come with special days from the load's first date on, so load around its date.
-     */
-    async currentLinks(date) {
-        const around = date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
-        const { from, to } = windowAround(around);
-        return toCenterData(await loadCenter({ fromDate: from, toDate: to })).links;
+    /** The History screen asks for a day's entries, of one area or all (R16). */
+    async handleNeedHistory(event) {
+        const { day, area = null } = event.detail;
+        this.history = { day, area, entries: this.history?.day === day && this.history?.area === area ? this.history.entries : [], more: false, loading: true };
+        try {
+            const answer = await loadHistory({ day, area });
+            if (this.history.day !== day || this.history.area !== area) return; // another day was asked for meanwhile
+            this.history = { day, area, entries: answer.entries ?? [], more: Boolean(answer.more), me: answer.me, loading: false };
+        } catch (e) {
+            if (this.history.day === day && this.history.area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
+        }
     }
 
     /** The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window. */
@@ -271,22 +333,6 @@ function windowAround(date) {
     const weekBack = addDays(date, -BEFORE);
     const monthStart = `${date.slice(0, 7)}-01`;
     return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
-}
-
-/**
- * Passes over Salesforce's refusal of a duplicate value (a link's unique key, the only unique field
- * a link has); any other failure is thrown on. The record service may put the code among the
- * record's errors, the field's errors, or send a list as the body.
- */
-function unlessCopy(error) {
-    const body = error?.body;
-    const entries = [
-        ...(body?.output?.errors ?? []),
-        ...Object.values(body?.output?.fieldErrors ?? {}).flat(),
-        ...(Array.isArray(body) ? body : [])
-    ];
-    if (entries.some((e) => e?.errorCode === 'DUPLICATE_VALUE')) return;
-    throw error;
 }
 
 /**

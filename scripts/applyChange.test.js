@@ -2,7 +2,7 @@
  * The preview's stand-in for saving (preview/applyChange.js): each change kvellApp sends lands in
  * the local center data the way Salesforce would hold it after a save and a reload.
  */
-import { applyChange, saveChange } from '../preview/applyChange';
+import { applyChange, saveChange, historyEntry, undoChange } from '../preview/applyChange';
 import { smallCenter, MONDAY } from '../preview/testCenters';
 
 describe('preview saves', () => {
@@ -97,3 +97,32 @@ describe('preview saves', () => {
     });
 });
 
+describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
+    test('each change is named as in Salesforce and records what Undo needs; Undo puts back each kind, last first', () => {
+        const data = { ...smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, reason: 'Private' }] }), words: {}, messages: [] };
+        const cover = { type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } };
+        const entry = historyEntry(data, cover, 'n1');
+        expect(entry).toEqual({ label: 'Added a cover, Cara Float in Pre-K on Monday, December 7, 9:00 AM to 10:00 AM', area: 'Covers', action: 'Added', records: [{ kind: 'cover', op: 'create', id: 'n1' }] });
+        const covered = saveChange(data, cover, 'n1', null, MONDAY);
+        expect(saveChange(covered, undoChange(entry), 'n2', null, MONDAY).covers).toEqual([]);
+        // Several at once: a room changed, an absence removed, a teacher added, the center's settings, a special day.
+        const many = { type: 'saveRecords', changes: [
+            { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', childCount: 12 } },
+            { type: 'removeRecord', kind: 'absence', id: 'a1' },
+            { type: 'saveRecord', kind: 'teacher', record: { name: 'Eve New', role: 'assistant', active: true } },
+            { type: 'saveRecord', kind: 'center', record: { openTime: '08:00', words: { room: 'class' } } },
+            { type: 'saveRecord', kind: 'specialDay', record: { id: 'gone', label: 'Not held' } }
+        ] };
+        const kept = historyEntry(data, many, 'n3');
+        expect(kept.records.map((r) => [r.kind, r.op, r.id])).toEqual([['room', 'update', 'r-pre'], ['absence', 'delete', 'a1'], ['teacher', 'create', 'n3-3'], ['center', 'update', undefined], ['specialDay', 'create', 'gone']]);
+        expect(kept.label).not.toContain('Private');
+        const changed = saveChange(data, many, 'n3', null, MONDAY);
+        const back = saveChange(changed, undoChange(kept), 'n4', null, MONDAY);
+        expect(back.rooms.find((r) => r.id === 'r-pre').childCount).toBe(10);
+        expect(back.absences.map((a) => [a.id, a.reason])).toEqual([['a1', 'Private']]);
+        expect(back.teachers.map((t) => t.id)).not.toContain('n3-3');
+        expect([back.center.openTime, back.words]).toEqual(['07:00', {}]);
+        expect(back.center.specialDays).toEqual([]);
+        expect(historyEntry(data, { type: 'saveRecord', kind: 'room', record: { name: 'Twos' } }, 'n5').records).toEqual([{ kind: 'room', op: 'create', id: 'n5' }]);
+    });
+});

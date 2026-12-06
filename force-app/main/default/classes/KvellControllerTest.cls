@@ -372,7 +372,7 @@ private class KvellControllerTest {
     private static String sendRefusal(User u, List<Id> ids) {
         try {
             System.runAs(u) {
-                KvellController.sendMessages(ids);
+                KvellController.sendMessages(ids, null);
             }
         } catch (AuraHandledException e) {
             return e.getMessage();
