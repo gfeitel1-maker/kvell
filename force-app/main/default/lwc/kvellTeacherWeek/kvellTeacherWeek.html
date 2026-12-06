@@ -16,7 +16,7 @@
                 <span class="week-label" aria-live="polite">{view.weekLabel}</span>
                 <span class="week-nav" role="group" aria-label="Choose a week">
                     <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" disabled={view.isThisWeek} onclick={thisWeek}>This week</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={view.thisWeekUnavailable} onclick={thisWeek}>This week</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
                 </span>
                 <span class="actions" role="group" aria-label={view.actionsLabel}>
@@ -25,13 +25,13 @@
                     <button lwc:if={view.canDeactivate} class="kv-button kv-button_secondary kv-focus" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
             </div>
-            <div lwc:if={asking} class="confirm kv-card kv-surface" role="group" aria-label="Make inactive">
+            <div lwc:if={asking} class="confirm kv-card kv-surface" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
                 <p>{view.inactiveQuestion}</p>
                 <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="inactive-no" onclick={cancelInactive}>Cancel</button>
             </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
-            <div class="scroller kv-card kv-surface">
+            <div class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={view.columns} for:item="column">
@@ -69,7 +69,7 @@
                             <li lwc:if={column.note} class="note kv-label">{column.note}</li>
                             <template for:each={column.segments} for:item="seg">
                                 <li key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
-                                    <span lwc:if={seg.label} class="seg-label" aria-hidden="true">{seg.label}</span>
+                                    <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                     <span class="sr">{seg.said}</span>
                                 </li>
                             </template>
