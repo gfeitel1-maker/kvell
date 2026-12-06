@@ -73,9 +73,13 @@
     overflow-wrap: anywhere;
 }
 
-/* The panel's cards, one under the other; the shared kv-panel keeps it in view with its own scroll. */
+/*
+ * The panel's cards, one under the other; the shared kv-panel keeps it in view with its own scroll.
+ * One column no wider than the panel, so nothing inside can widen a card past its 380px (U1).
+ */
 .side {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--kv-space-4);
     min-width: 0;
 }
@@ -156,12 +160,14 @@
 }
 
 /*
- * A block: its times, what it is, then Change and a quiet Remove on the same line (a note, when it has
- * one, goes under what it is). Being changed: shaded with a full outline.
+ * A block on two lines (U1): what it is (in bold) over its times, with Change and a quiet Remove at
+ * the right; its note, when it has one, under them. Every block has the same shape, and what it is
+ * wraps inside its column, so a long room name never pushes the buttons out of the 380px panel.
+ * Being changed: shaded with a full outline.
  */
 .block {
     display: grid;
-    grid-template-columns: auto minmax(5rem, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--kv-space-1) var(--kv-space-2);
     padding: var(--kv-space-1) var(--kv-space-2);
@@ -178,6 +184,11 @@
     background-color: var(--kv-blue-tint);
 }
 
+.block-main {
+    display: grid;
+    min-width: 0;
+}
+
 .when {
     white-space: nowrap;
 }
@@ -185,11 +196,13 @@
 .block-what {
     min-width: 0;
     font-weight: 600;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 }
 
 .block-note {
-    grid-column: 2;
+    grid-column: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .block-note:empty {
@@ -198,7 +211,7 @@
 
 .block-actions {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 2;
     display: flex;
     justify-content: flex-end;
     align-items: center;

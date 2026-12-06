@@ -2,7 +2,7 @@
     <div class="teachers kv-enter" lwc:if={view.hasData}>
         <section class="list kv-card kv-surface" aria-label={view.listLabel}>
             <div class="list-head">
-                <h2 class="kv-title">{view.listTitle}</h2>
+                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
             <div class="find">
@@ -102,7 +102,7 @@
                         </div>
                     </div>
                     <div class="actions">
-                        <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>Save</button>
+                        <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>{view.editor.saveLabel}</button>
                         <button lwc:if={view.editor.hasChanges} class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
                         <span lwc:if={view.editor.hasChanges} class="kv-label">Not saved yet</span>
                     </div>
@@ -127,8 +127,7 @@
                             <ul lwc:if={section.hasBlocks} class="blocks">
                                 <template for:each={section.blocks} for:item="row">
                                     <li key={row.id} class={row.className} data-block={row.id}>
-                                        <span class="when">{row.when}</span>
-                                        <span class="block-what">{row.what}</span>
+                                        <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
                                         <span class="kv-label block-note">{row.note}</span>
                                         <span class="block-actions" data-id={row.id} onkeydown={removeKey}>
                                             <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="change" data-id={row.id}
@@ -193,7 +192,7 @@
                                 </div>
                                 <span id={view.schedule.form.timesErrorId} class="kv-error">{view.schedule.form.timesError}</span>
                                 <div class="actions">
-                                    <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>Save</button>
+                                    <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>Save the block</button>
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
                                 </div>
                             </div>

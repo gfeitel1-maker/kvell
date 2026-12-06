@@ -100,8 +100,11 @@ describe('the teachers list', () => {
         expect(factsOf(el, 't-cara')).toBe('No room · Float');
         // Two lines and no tag: the email and mobile are in the editor, not the list.
         expect([rowOf(el, 't-ben').querySelectorAll('.kv-row-what > *').length, rowOf(el, 't-ben').querySelector('.kv-tag'), rowOf(el, 't-ben').textContent.includes('ben@')]).toEqual([2, null, false]);
-        // The list card is headed by what it holds, with Add as the secondary button at its right.
-        expect([$(el, '.list-head h2').textContent, $(el, '.list-head [data-action="add"]').className]).toEqual(['All teachers', 'kv-button kv-button_secondary kv-focus']);
+        // The list card is headed by what it holds and how many, "Teachers · 5" (U21), with Add as the
+        // secondary button at its right; the count is read as ", 5" rather than a dot.
+        const head = $(el, '.list-head h2');
+        expect([head.textContent, head.getAttribute('aria-label'), $(el, '.list-head [data-action="add"]').className])
+            .toEqual(['Teachers · 5', 'Teachers, 5', 'kv-button kv-button_secondary kv-focus']);
     });
 
     test('TEACH-1 a teacher in several rooms lists them in the center\'s room order; a missing name shows as (no name)', async () => {
@@ -137,7 +140,7 @@ describe('the teachers list', () => {
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Aide, qualified as head teacher');
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
-        expect($(el, '.list-head h2').textContent).toBe('All educators');
+        expect($(el, '.list-head h2').textContent).toBe('Educators · 5');
         expect($(el, '.find .kv-field span').textContent).toBe('Find by name');
         expect($(el, '.placeholder').textContent).toBe('Choose a name from the list to see their details and regular week, or add one.');
         expect(roleLabel('float', words)).toBe('Floater');
@@ -553,7 +556,7 @@ describe('a teacher\'s details', () => {
         await choose(el, 't-dov');
         expect($(el, '[data-panel="details"]').textContent).toContain('An inactive teacher is kept with their past days; nobody is deleted.');
         // Close, then Save; Cancel only once something is typed; nothing that deletes (U7).
-        expect($$(el, '[data-panel="details"] button').map((b) => b.textContent)).toEqual(['Close', 'Save']);
+        expect($$(el, '[data-panel="details"] button').map((b) => b.textContent)).toEqual(['Close', "Save the teacher's details"]);
         await type(el, '[data-field="active"]', false);
         $(el, '[data-action="save"]').click();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/), 
@@ -1548,10 +1551,11 @@ describe('one pattern for every editor', () => {
         const saved = listen(el, 'save');
         await choose(el, 't-ben');
         const buttons = () => [...panel(el, 'details').querySelectorAll('.actions button')].map((b) => [b.textContent, b.className]);
-        expect(buttons()).toEqual([['Save', 'kv-button kv-focus']]);
+        // Save names what it saves, apart from each block's own Save below (U16).
+        expect(buttons()).toEqual([["Save the teacher's details", 'kv-button kv-focus']]);
         await type(el, '[data-field="mobile"]', '555-9999');
         expect(buttons()).toEqual([
-            ['Save', 'kv-button kv-focus'],
+            ["Save the teacher's details", 'kv-button kv-focus'],
             ['Cancel', 'kv-button kv-button_secondary kv-focus']
         ]);
         expect(panel(el, 'details').querySelector('.actions .kv-label').textContent).toBe('Not saved yet');
@@ -1575,7 +1579,7 @@ describe('one pattern for every editor', () => {
         const saved = listen(el, 'save');
         $(el, '[data-action="add"]').click();
         await flush();
-        expect($(el, '[data-action="save"]').textContent).toBe('Save');
+        expect($(el, '[data-action="save"]').textContent).toBe('Save the new teacher');
         await type(el, '[data-field="name"]', 'Nia New');
         $(el, '[data-action="cancel"]').click();
         await flush();
@@ -1687,15 +1691,18 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(new Set(labels).size).toBe(labels.length);
     });
 
-    test('TEACH-7 a schedule block keeps its times, name, Change and a quiet Remove on one line; "Add to" is a quiet text action', async () => {
+    test('TEACH-7 a schedule block is what it is over its times, with Change and a quiet Remove at the right; "Add to" is a quiet text action', async () => {
         const styles = cssOf('kvellTeachers');
-        expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: auto minmax\(5rem, 1fr\) auto;/);
+        // Two columns, the first able to shrink, so nothing pushes the buttons out of the panel (U1).
+        expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto;/);
+        expect(styles).toMatch(/\.block-main \{\s*display: grid;\s*min-width: 0;/);
         expect(styles).toMatch(/\.when \{\s*white-space: nowrap;/);
         expect(styles).toMatch(/\.block_asking \.block-actions \{[^}]*grid-column: 1 \/ -1;/);
         expect(styles).not.toMatch(/minmax\(150px, auto\)/);
         const el = render(center());
         await choose(el, 't-ana');
         const row = daySection(el, 1).querySelector('.block');
+        expect([...row.querySelector('.block-main').children].map((c) => c.className)).toEqual(['block-what', 'when']);
         expect([...row.querySelectorAll('.block-actions button')].map((b) => [b.textContent, b.className])).toEqual([
             ['Change', 'kv-button kv-button_secondary kv-focus kv-button_small'],
             ['Remove', 'kv-button kv-button_text kv-focus']

@@ -744,7 +744,10 @@ export function buildView(state) {
         query,
         usualSchedule: word('usualSchedule', words),
         searchLabel: 'Find by name',
-        listTitle: `All ${word('teachers', words)}`,
+        // Every list card says what it holds and how many: "Teachers · 95" (U21).
+        listTitle: Word('teachers', words),
+        listCount: String(teachers.length),
+        listName: `${Word('teachers', words)}, ${teachers.length}`, // read as "Teachers, 95", never "dot"
         addLabel: `Add ${word('teacher', words)}`,
         listLabel: Word('teachers', words),
         groups,
@@ -787,6 +790,8 @@ function editorView(state, words, center) {
         emailInvalid: errors.email ? 'true' : 'false',
         mobileInvalid: errors.mobile ? 'true' : 'false',
         weekLabel: 'Open their week',
+        // Named by what it saves, since each schedule block below saves on its own (U16).
+        saveLabel: draft.id ? `Save the ${word('teacher', words)}'s details` : `Save the new ${word('teacher', words)}`,
         ...channelView(draft, center, words)
     };
 }
