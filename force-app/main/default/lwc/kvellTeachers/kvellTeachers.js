@@ -24,8 +24,9 @@ let tokens = 0; // each save's own token, so only the answer to it settles that 
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 
 /**
- * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
- * qualified as lead (a separate thing, D74), their usual rooms and contact details; those with no
+ * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
+ * and, when the role doesn't say it, whether they are qualified as lead (a separate thing, D74),
+ * their contact details in the editor beside it; those with no
  * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
  * Melding's staff board. Choosing one shows them beside the list to change (the house pattern, D72),
  * with their usual schedule below: blocks by weekday, added, changed and removed.
@@ -257,6 +258,8 @@ export default class KvellTeachers extends LightningElement {
         const status = this.unsavedNote();
         this.pendingNew = null;
         this.pendingEdit = null;
+        // Their editor's heading takes focus, which also brings it into view when it sits below the list.
+        this.focusNext = '[data-editor-title]';
         this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
     }
 
@@ -351,7 +354,8 @@ export default class KvellTeachers extends LightningElement {
             return;
         }
         this.pendingEdit = null;
-        this.focusNext = '[data-field="name"]';
+        // Back on their row in the list (first in the page's order), or on the name when a search hides the row.
+        this.focusNext = `.kv-row[data-id="${draft.id}"], [data-field="name"]`;
         this.update({ draft: baseline, errors: {}, status: '' });
     }
 
@@ -673,20 +677,17 @@ export function buildView(state) {
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);
-            // The role is the row's tag; the facts line is qualified as lead (separate, D74), then their rooms.
-            const facts = [];
-            if (t.qualifiedLead) facts.push(`Qualified as ${word('lead', words)}`);
+            // Two lines: the name, then their rooms and role. Qualified as lead (separate, D74) is said
+            // only when the role doesn't already say it; contact details are in the editor.
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
-            facts.push(roomNames.length ? roomNames.join(', ') : `${facts.length ? 'no' : 'No'} ${word('room', words)}`);
-            const contact = [t.email, t.mobile].filter((x) => x && String(x).trim()).join(' · ') || 'No email or mobile';
+            const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
+            const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
             const chosen = t.id === chosenId;
             return {
                 id: t.id,
                 name: nameOf(t),
-                role: roleLabel(t.role, words),
-                facts: facts.join(' · '),
-                contact,
+                facts: `${where} · ${roleLabel(t.role, words)}${qualified}`,
                 active: t.active !== false,
                 placed,
                 pressed: String(chosen),
@@ -706,6 +707,7 @@ export function buildView(state) {
         query,
         usualSchedule: word('usualSchedule', words),
         searchLabel: 'Find by name',
+        listTitle: `All ${word('teachers', words)}`,
         addLabel: `Add ${word('teacher', words)}`,
         listLabel: Word('teachers', words),
         groups,
@@ -748,7 +750,7 @@ function scheduleView(state, words, rooms, roomsById) {
     const open = openDays(data);
     const mine = currentBlocks(data, chosenId, today);
     const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
-    const rowOf = (b) => {
+    const rowOf = (b, dayName) => {
         const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
         const notes = [];
         if (b.kind === 'room' && b.roomId && roomsById.get(b.roomId)?.active === false) notes.push(`${Word('room', words)} inactive`);
@@ -763,13 +765,14 @@ function scheduleView(state, words, rooms, roomsById) {
             editing: block?.id === b.id,
             asking: state.removing === b.id,
             className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
-            changeLabel: `Change ${what}, ${when}`,
-            removeLabel: `Remove ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
+            // The day leads each name, so the same block on five days is never five identical buttons.
+            changeLabel: `Change ${dayName}: ${what}, ${when}`,
+            removeLabel: `Remove ${dayName}: ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
         };
     };
     const order = (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)) || String(a.id).localeCompare(String(b.id));
     const sections = days.map((day) => {
-        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map(rowOf);
+        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map((b) => rowOf(b, DAY_NAMES[day]));
         return {
             key: `day-${day}`,
             day: String(day),
@@ -783,7 +786,7 @@ function scheduleView(state, words, rooms, roomsById) {
             canAdd: !(block && !block.id && block.day === day)
         };
     });
-    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map(rowOf);
+    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
     if (odd.length) {
         sections.push({ key: 'day-odd', day: '', name: 'Not on a weekday', note: 'These blocks name a day that isn\'t Monday to Sunday, so they never apply. Change or remove them.', blocks: odd, hasBlocks: true, empty: '', formHere: odd.some((r) => r.editing), canAdd: false });
     }
@@ -802,6 +805,8 @@ function scheduleView(state, words, rooms, roomsById) {
         : `${DAY_NAMES[source]} has a block whose ${word('room', words)} isn't on the list: change it first.`;
     return {
         title: Word('usualSchedule', words),
+        // Its changes don't wait for the details' Save, so say how they are saved.
+        saveNote: 'Each change here is saved on its own, by its own Save or Remove. The Save above is for the details only.',
         sections,
         form: block ? blockForm(block, errors, words, rooms, roomsById) : null,
         copy: {

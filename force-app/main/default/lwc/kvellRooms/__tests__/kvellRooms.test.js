@@ -221,8 +221,20 @@ describe('choosing and editing', () => {
         // narrow screen one column, the editor below, and opening it moves focus to its heading.
         expect([...$(el, '.rooms').children].map((c) => c.className.split(' ')[0])).toEqual(['lists', 'side']);
         const layout = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRooms.css'), 'utf8');
-        expect(layout).toMatch(/\.rooms \{[^}]*grid-template-columns: minmax\(0, 1fr\) 340px;/);
+        // The editor column has the same width as on Teachers and Leave, and stays in view while the lists scroll.
+        expect(layout).toMatch(/\.rooms \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
         expect(layout).toMatch(/@media \(max-width: 1180px\) \{\s*\.rooms \{\s*grid-template-columns: minmax\(0, 1fr\);/);
+        expect(layout).toMatch(/\n\.side \{[^}]*position: sticky;[^}]*overflow-y: auto;/);
+        for (const other of ['kvellTeachers', 'kvellLeave']) {
+            const css = require('fs').readFileSync(require('path').join(__dirname, '..', '..', other, `${other}.css`), 'utf8');
+            expect([other, css.includes('minmax(0, 1fr) 380px'), css.includes('@media (max-width: 1180px)')]).toEqual([other, true, true]);
+        }
+        // The editor's header: its title, then "Open its week" at its right; the title grows from
+        // 8rem, so both share one line in the editor column and the button moves under it only when narrower.
+        expect([...$(el, 'form .panel-head').children].map((c) => c.tagName)).toEqual(['H2', 'BUTTON']);
+        expect(layout).toMatch(/\.panel-head \{[^}]*display: flex;[^}]*\}/);
+        expect(layout).toMatch(/\.panel-head \.kv-title \{[^}]*flex: 1 1 8rem;/);
+        expect(layout).toMatch(/\.panel-head \.kv-button \{\s*flex: none;/);
         expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
         // D73: the chosen row is a block button, lightly shaded, and keeps the shared full outline
         // (.kv-selected: inset 0 0 0 2px, all four sides); nothing here draws an edge bar or
