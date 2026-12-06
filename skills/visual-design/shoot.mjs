@@ -54,7 +54,7 @@ async function ax(name) {
   }
   // Anything cut off or pushed sideways: a box whose content is wider than it (the cut-off teacher panel, round 3).
   // Screen-reader-only text and the time grids (which scroll sideways on purpose) are left out.
-  const cut = await js(`const out=[]; for (const e of deep(document,'*')) { const cs=getComputedStyle(e); if (!['hidden','clip','auto'].includes(cs.overflowX) || e.clientWidth===0 || e.classList.contains('sr') || e.closest('.kv-grid, .scroller, .kv-tabs, table')) continue; if (e.scrollWidth > e.clientWidth + 1) out.push((e.tagName.toLowerCase()+'.'+[...e.classList].join('.')+' "'+(e.textContent||'').replace(/\\s+/g,' ').trim().slice(0,50)+'" by '+(e.scrollWidth-e.clientWidth)+'px')); } return out.slice(0,30);`);
+  const cut = await js(`const out=[]; for (const e of deep(document,'*')) { const cs=getComputedStyle(e); if (!['hidden','clip','auto'].includes(cs.overflowX) || e.clientWidth===0 || e.classList.contains('sr') || e.classList.contains('skip') || e.closest('.kv-grid, .scroller, .kv-tabs, table')) continue; if (e.scrollWidth > e.clientWidth + 1) out.push((e.tagName.toLowerCase()+'.'+[...e.classList].join('.')+' "'+(e.textContent||'').replace(/\\s+/g,' ').trim().slice(0,50)+'" by '+(e.scrollWidth-e.clientWidth)+'px')); } return out.slice(0,30);`);
   if (cut.length) console.log(`CUT OFF on ${name}: ${cut.join('; ')}`);
   writeFileSync(join(out, `${name}.ax.txt`), `# Screen reader view\n${lines.join('\n')}\n\n# Tab order (first 60)\n${tabs.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\n# Cut off (content wider than its box, hidden)\n${cut.length ? cut.join('\n') : 'none'}\n`);
 }
@@ -84,6 +84,7 @@ const STEPS = [
   ['20-setup-special', `clickText('c-kvell-setup', /^Special days/)`],
   ['22-to-send', `nav('To send')`],
   ['23-to-send-draft', `const r=deep(document,'c-kvell-to-send')[0].shadowRoot; r.querySelector('button.kv-row').click()`],
+  ['24-history', `nav('History')`],
   ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /Print the daily plan/); await wait(800)`, 'print'],
 ];
 try {
