@@ -795,3 +795,28 @@ describe('calendar', () => {
         expect(todayIn(undefined, lateEvening)).toBe('2026-12-08');
     });
 });
+
+describe('home room', () => {
+    test('each teacher\'s home room is where their usual plan has them longest today, whatever absences and covers do', () => {
+        const data = center({
+            absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: null, end: null }],
+            covers: [{ id: 'c1', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '17:00' }]
+        });
+        data.usualBlocks = [...data.usualBlocks, { id: 'bx', teacherId: 't-dov', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '08:00' }];
+        const homes = Object.fromEntries(planDay(data, MONDAY).teachers.map((t) => [t.teacherId, t.homeRoomId]));
+        expect(homes).toEqual({ 't-ana': 'r-tod', 't-ben': 'r-tod', 't-cara': null, 't-dov': 'r-pre' });
+    });
+
+    test('a tie goes to the first room by id; an inactive teacher or a closed day has none', () => {
+        const data = center();
+        data.usualBlocks = [
+            { id: 'x1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
+            { id: 'x2', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '12:00', end: '17:00' },
+            { id: 'x3', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 1, start: '25:00', end: '26:00' }
+        ];
+        expect(planDay(data, MONDAY).teachers.find((t) => t.teacherId === 't-ana').homeRoomId).toBe('r-pre');
+        const off = center({ teachers: center().teachers.map((t) => ({ ...t, active: false })) });
+        expect(planDay(off, MONDAY).teachers.every((t) => t.homeRoomId === null)).toBe(true);
+        expect(planDay(center(), '2026-12-12').teachers.every((t) => t.homeRoomId === null)).toBe(true);
+    });
+});

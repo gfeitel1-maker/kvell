@@ -65,7 +65,7 @@ describe('assign cover panel', () => {
         expect(factsOf(here, 't-ana')).toEqual(['Not scheduled, 6:00 AM to 7:00 AM', 'Already in this room, 7:00 AM to 7:30 AM']);
     });
 
-    test('ACT-5 SHOW-9 choosing a teacher, closing, or pressing Escape tells the screen around it', () => {
+    test('ACT-5 SHOW-15 choosing a teacher, closing, or pressing Escape tells the screen around it', () => {
         const el = render(data, request);
         const chosen = jest.fn();
         const closed = jest.fn();

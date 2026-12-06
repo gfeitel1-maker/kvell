@@ -9,107 +9,133 @@ function render(input, words) {
     el.plan = planDay(input, MONDAY);
     el.rooms = input.rooms;
     el.teachers = input.teachers;
+    el.ageGroups = input.ageGroups;
     el.words = words;
     document.body.appendChild(el);
     return el;
 }
 
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+const column = (el, roomId) => el.shadowRoot.querySelector(`.column[data-room-id="${roomId}"]`);
+const head = (el, roomId) => el.shadowRoot.querySelector(`.room-head[data-room-id="${roomId}"]`);
+const texts = (nodes) => nodes.map((n) => n.textContent.trim());
+const itemsOf = (el, roomId) => [...column(el, roomId).querySelectorAll('.item')].map((i) => ({
+    teacherId: i.dataset.teacherId,
+    label: i.querySelector('.item-label').textContent,
+    sub: i.querySelector('.item-sub').textContent,
+    className: i.className
+}));
+const alertsOf = (el, roomId) => [...column(el, roomId).querySelectorAll('.alert')];
+const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
+const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
 describe('daily view', () => {
-    test('SHOW-3 rooms run across the top in display order, time down the left (D31)', () => {
+    test('SHOW-3 rooms run across the top in display order, each with what it holds and needs; time down the left (D31)', () => {
         const el = render(data());
-        expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['Toddlers', 'Pre-K']);
-        const hours = all(el, '.hour').map((n) => n.textContent);
-        expect(hours[0]).toBe('7 AM');
-        expect(hours).toContain('12 PM');
-        expect(hours[hours.length - 1]).toBe('5 PM');
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toEqual(['needs 1 to 2', 'needs 1']);
+        expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Pre-K']);
+        const hours = texts(all(el, '.hour'));
+        expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '5 PM']);
+        expect(texts(all(el, '.room-details'))).toEqual([
+            '8 children · Toddlers: 1 teacher to 4, 1 to 8 at nap',
+            '10 children · Pre-K: 1 teacher to 10'
+        ]);
+        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 2 teachers, 1 at nap', 'Needs 1 teacher']);
     });
 
-    test('SHOW-3 each teacher in a room shows as a block; a cover is marked with a check', () => {
-        const el = render(
-            data({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] })
-        );
-        const pre = el.shadowRoot.querySelector('.column[data-room-id="r-pre"]');
-        const labels = [...pre.querySelectorAll('.block')].map((b) => b.textContent.trim());
-        expect(labels).toEqual(['Dov T.', '✓ Cara F.']);
-        const cover = [...pre.querySelectorAll('.block')].find((b) => b.textContent.includes('Cara'));
-        expect(cover.className).toContain('block_cover');
-        expect(cover.getAttribute('aria-label')).toBe('Cara Float, 9:00 AM to 10:00 AM, covering');
-        expect(cover.getAttribute('title')).toBe('Cara Float');
+    test('SHOW-3 SHOW-14 each of a room\'s teachers keeps their own lane, named at the top with their role, lead first', () => {
+        const input = data();
+        input.teachers = [...input.teachers].reverse();
+        const el = render(input);
+        expect(texts([...head(el, 'r-tod').querySelectorAll('.lane-person')])).toEqual(['Ana Example', 'Ben Sample']);
+        expect(texts([...head(el, 'r-tod').querySelectorAll('.lane-role')])).toEqual(['Lead', 'Assistant']);
+        expect(head(el, 'r-tod').querySelector('.lane-names').style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+        const items = [...column(el, 'r-tod').querySelectorAll('.item')];
+        expect(items.map((i) => [i.style.left, i.style.width])).toEqual([['0%', '50%'], ['50%', '50%']]);
+        expect(itemsOf(el, 'r-tod').map((i) => [i.label, i.sub])).toEqual([['Ana Example', 'Lead'], ['Ben Sample', 'Assistant']]);
     });
 
-    test('overlapping teachers sit side by side, never on top of each other', () => {
-        const el = render(data());
-        const tod = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] .block')];
-        expect(tod.map((b) => b.style.left)).toEqual(['0%', '50%']);
-        expect(tod.map((b) => b.style.width)).toEqual(['50%', '50%']);
+    test('SHOW-3 a cover shows in its room as covering, and in the teacher\'s own room as where they went', () => {
+        const el = render(data({ covers: [
+            { id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' },
+            { id: 'c2', teacherId: 't-ben', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' }
+        ] }));
+        expect(texts([...head(el, 'r-pre').querySelectorAll('.lane-person')])).toEqual(['Dov Test', 'Cara Float', 'Ben Sample']);
+        const cara = itemsOf(el, 'r-pre').find((i) => i.teacherId === 't-cara');
+        expect(cara).toMatchObject({ label: 'Cara Float', sub: 'Covering' });
+        expect(cara.className).toContain('item_cover');
+        const caraButton = column(el, 'r-pre').querySelector('.item[data-teacher-id="t-cara"]');
+        expect(caraButton.getAttribute('aria-label')).toBe('Cara Float: covering here, 9:00 AM to 10:00 AM');
+        const benAway = itemsOf(el, 'r-tod').find((i) => i.label === 'Covering Pre-K');
+        expect(benAway.className).toContain('item_away');
     });
 
-    test('SHOW-4 an under stretch shows a symbol and words, not just colour, and asks to assign cover', () => {
-        const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
-        const alert = el.shadowRoot.querySelector('button[data-kind="under"]');
-        expect(alert.textContent.trim()).toBe('⚠ 1 of 2');
-        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 under, 9:00 AM to 11:00 AM. Assign cover.');
+    test('SHOW-14 ACCESS-7 breaks, planning time and time absent show in words, never the reason (D25)', () => {
+        const input = data({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })] });
+        input.usualBlocks = [...input.usualBlocks, block('b5', 't-ana', 'break', '10:00', '10:30'), block('b6', 't-ana', 'planning', '15:00', '16:00')];
+        const el = render(input);
+        const labels = itemsOf(el, 'r-tod').map((i) => i.label);
+        expect(labels).toEqual(expect.arrayContaining(['Break', 'Planning time', 'Absent']));
+        expect(itemsOf(el, 'r-tod').find((i) => i.label === 'Absent').className).toContain('item_absent');
+        expect(itemsOf(el, 'r-tod').find((i) => i.label === 'Break').className).toContain('item_break');
+        const benAbsent = column(el, 'r-tod').querySelector('.item_absent');
+        expect(benAbsent.getAttribute('aria-label')).toBe('Ben Sample: absent, 9:00 AM to 11:00 AM');
+        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
+    });
+
+    test('SHOW-14 a room\'s teacher on shift or in another room part of the day says where', () => {
+        const input = data();
+        input.usualBlocks = [
+            block('b1', 't-ana', 'room', '07:00', '15:00', 'r-tod'),
+            block('b1b', 't-ana', 'room', '15:00', '16:00', 'r-pre'),
+            block('b1c', 't-ana', 'onShift', '16:00', '18:00'),
+            ...input.usualBlocks.slice(1)
+        ];
+        const el = render(input);
+        const labels = itemsOf(el, 'r-tod').filter((i) => i.teacherId === 't-ana').map((i) => [i.label, i.sub]);
+        expect(labels).toEqual([['Ana Example', 'Lead'], ['In Pre-K', ''], ['On shift', 'not in a room']]);
+    });
+
+    test('SHOW-4 an under stretch says how many under in words, and opens Assign cover', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const [alert] = alertsOf(el, 'r-tod');
+        expect(alert.tagName).toBe('BUTTON');
+        expect(alert.textContent.trim()).toBe('⚠ 1 under');
+        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 under, 9:00 AM to 11:00 AM. Assign cover.');
         expect(alert.className).toContain('kv-alert');
-
+        expect(texts([...head(el, 'r-tod').querySelectorAll('.status')])).toEqual(['⚠ Under: 9:00 AM to 11:00 AM']);
         const handler = jest.fn();
         el.addEventListener('assigncover', handler);
         alert.click();
         expect(handler.mock.calls[0][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
     });
 
-    test('back-to-back under stretches become one target, so short ones never stack', () => {
-        const el = render(
-            data({
-                absences: [
-                    { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '08:00', end: '08:10' },
-                    { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '08:05', end: '08:10' }
-                ]
-            })
-        );
-        const targets = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] button[data-kind="under"]')];
-        expect(targets).toHaveLength(1);
-        expect(targets[0].textContent.trim()).toBe('⚠ up to 2 under');
-        expect(targets[0].getAttribute('aria-label')).toBe('Toddlers: up to 2 under, 8:00 AM to 8:10 AM. No teachers 8:05 AM to 8:10 AM. Assign cover.');
-        expect(targets[0].dataset.start).toBe('08:00');
-        expect(targets[0].dataset.end).toBe('08:10');
+    test('SHOW-5 a room with no lead says so in words, and opens Assign cover (D35, D52)', () => {
+        const el = render(data({
+            absences: [absent('t-ana', '09:00', '10:00')],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }]
+        }));
+        const [alert] = alertsOf(el, 'r-tod');
+        expect(alert.textContent.trim()).toBe('⚠ No lead');
+        expect(alert.getAttribute('aria-label')).toBe('Toddlers: No lead, 9:00 AM to 10:00 AM. Assign cover.');
+        expect(texts([...head(el, 'r-tod').querySelectorAll('.status')])).toEqual(['⚠ No lead: 9:00 AM to 10:00 AM']);
     });
 
-    test('very short counts keep their screen-reader text but no crowded label', () => {
-        const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '08:00', end: '08:10' }] }));
-        const cells = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] [data-kind="staffing"]')];
-        expect(cells.every((c) => c.getAttribute('role') === 'note')).toBe(true);
+    test('SHOW-4 SHOW-5 a stretch that changes as it goes says "up to" and "at times"', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '10:00'), absent('t-ana', '09:00', '09:30')] }));
+        const [alert] = alertsOf(el, 'r-tod');
+        expect(alert.textContent.trim()).toBe('⚠ up to 2 under · No lead at times');
+        expect([alert.dataset.start, alert.dataset.end]).toEqual(['09:00', '10:00']);
     });
 
-    test('SHOW-5 a room with no lead is marked, with the full wording for screen readers (D35)', () => {
-        const el = render(data({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY, start: '13:00', end: '14:00' }] }));
-        const mark = el.shadowRoot.querySelector('[data-kind="noLead"]');
-        expect(mark.getAttribute('role')).toBe('note');
-        expect(mark.getAttribute('aria-label')).toBe('Toddlers: no lead, 1:00 PM to 2:00 PM.');
-        expect(el.shadowRoot.querySelector('button[data-kind="noLead"]')).toBeNull();
-    });
-
-    test('choosing a teacher asks to open them', () => {
-        const el = render(data());
-        const handler = jest.fn();
-        el.addEventListener('openteacher', handler);
-        el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').click();
-        expect(handler.mock.calls[0][0].detail).toEqual({ teacherId: 't-dov' });
-    });
-
-    test('SHOW-2 uses the center\'s own words (D3)', () => {
-        const el = render(
-            data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }),
-            { under: 'short', cover: 'coverage' }
-        );
-        const alert = el.shadowRoot.querySelector('button[data-kind="under"]');
-        expect(alert.getAttribute('aria-label')).toBe('Toddlers: 1 of 2 teachers, 1 short, 9:00 AM to 11:00 AM. Assign coverage.');
+    test('short problem stretches are drawn tall enough to read, and the next starts below', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '09:05'), absent('t-ben', '09:10', '09:15')] }));
+        const alerts = alertsOf(el, 'r-tod');
+        expect(alerts.map((a) => a.style.top)).toEqual([`${120 * 1.2}px`, `${120 * 1.2 + 30}px`]);
+        expect(alerts[1].style.height).toBe('0px');
     });
 
     test('SHOW-6 a closed day says so instead of showing an empty grid', () => {
@@ -118,304 +144,173 @@ describe('daily view', () => {
         expect(all(el, '.column')).toHaveLength(0);
     });
 
+    test('SHOW-6 a room closed for the day says so in its header', () => {
+        const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5],
+            specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }] } }));
+        expect(texts([...head(el, 'r-pre').querySelectorAll('.status')])).toEqual(['Closed day']);
+        expect(head(el, 'r-pre').querySelector('.room-needs').textContent).toBe('');
+    });
+
+    test('SHOW-6 a center with no rooms, or only inactive ones, says so', () => {
+        expect(render(data({ rooms: [] })).shadowRoot.querySelector('.closed').textContent).toBe('No rooms set up yet.');
+        const inactive = data();
+        inactive.rooms = inactive.rooms.map((r) => ({ ...r, active: false }));
+        expect(render(inactive).shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
+    });
+
     test('an early close shortens the grid to the day\'s hours (D51)', () => {
-        const el = render(
-            data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closeTime: '12:00' }] } })
-        );
-        const hours = all(el, '.hour').map((n) => n.textContent);
+        const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closeTime: '12:00' }] } }));
+        const hours = texts(all(el, '.hour'));
         expect(hours[hours.length - 1]).toBe('11 AM');
-    });
-
-    test('ACCESS-7 never shows an absence reason (D25)', () => {
-        const el = render(
-            data({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00', reason: 'PRIVATE-REASON' }] })
-        );
-        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
-    });
-
-    test('SHOW-7 a room with no age group shows that the ratio cannot be worked out', () => {
-        const input = data();
-        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
-        const el = render(input);
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('⚠ Ratio unknown');
-    });
-
-    test('renders nothing at all until it has a plan', () => {
-        const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
-        document.body.appendChild(el);
-        expect(el.shadowRoot.querySelector('.view')).toBeNull();
-    });
-
-    test('each room shows teachers present against required through the day', () => {
-        const el = render(data());
-        const tod = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] [data-kind="staffing"]')];
-        expect(tod.map((c) => c.textContent)).toEqual(['2 of 2', '2 of 1', '2 of 2']);
-        expect(tod[1].getAttribute('aria-label')).toBe('Toddlers: 2 of 1 teachers, 12:30 PM to 2:30 PM.');
-    });
-
-    test('one overlap only narrows the blocks that overlap, not the whole day', () => {
-        const input = data();
-        input.usualBlocks = [
-            { id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '12:00' },
-            { id: 'b2', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '11:30', end: '18:00' },
-            { id: 'b4', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b5', teacherId: 't-cara', kind: 'room', roomId: 'r-tod', weekday: 1, start: '14:00', end: '15:00' }
-        ];
-        const el = render(input);
-        const blocks = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-tod"] .block')];
-        expect(blocks.map((b) => [b.dataset.teacherId, b.style.width])).toEqual([
-            ['t-ana', '50%'],
-            ['t-ben', '50%'],
-            ['t-cara', '50%']
-        ]);
-        const lone = render({ ...input, usualBlocks: [input.usualBlocks[2]] });
-        expect(lone.shadowRoot.querySelector('.block').style.width).toBe('100%');
-    });
-
-    test('a double-booked teacher shows in both rooms, marked, instead of vanishing', () => {
-        const el = render(
-            data({
-                covers: [
-                    { id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' },
-                    { id: 'c2', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }
-                ]
-            })
-        );
-        for (const roomId of ['r-tod', 'r-pre']) {
-            const block = el.shadowRoot.querySelector(`.column[data-room-id="${roomId}"] .block[data-teacher-id="t-cara"]`);
-            expect(block.textContent.trim()).toBe('✕ Cara F.');
-            expect(block.getAttribute('aria-label')).toBe('Cara Float, 9:00 AM to 10:00 AM, double-booked');
-        }
-    });
-
-    test('the grid stretches to show time outside opening hours (D39)', () => {
-        const el = render(data({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '06:30', end: '07:00' }] }));
-        expect(all(el, '.hour')[0].textContent).toBe('6 AM');
-        const cover = el.shadowRoot.querySelector('.block[data-teacher-id="t-cara"]');
-        expect(cover.style.top).toBe('36px');
-        expect(cover.style.height).toBe('36px');
-    });
-
-    test('many rooms scroll sideways instead of wrapping under the time column', () => {
-        const input = data();
-        input.rooms = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `Room ${i}`, displayOrder: i, active: true, childCount: 4, ageGroupIds: ['tod'] }));
-        const el = render(input);
-        expect(el.shadowRoot.querySelector('.head').style.gridTemplateColumns).toBe('64px repeat(12, minmax(300px, 1fr))');
-        expect(el.shadowRoot.querySelector('.scroller')).not.toBeNull();
-    });
-
-    test('SHOW-6 SHOW-8 a room closed for the day says so; missing names never show an id or crash', () => {
-        const input = data({
-            center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }] }
-        });
-        input.rooms = input.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: undefined } : r));
-        input.teachers = input.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: '' } : t));
-        const el = render(input);
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toContain('Closed day');
-        expect(all(el, '.room-name').map((n) => n.textContent)).toContain('(no name)');
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ben"]').textContent.trim()).toBe('(no name)');
-        expect(el.shadowRoot.innerHTML).not.toContain('r-tod<');
-    });
-
-    test('edge cases: rooms or teachers not passed in, empty rooms, no age group, midnight hours', () => {
-        const input = data();
-        input.rooms = [
-            { id: 'r-tod', name: 'Toddlers', active: true, childCount: 8, ageGroupIds: ['tod'] },
-            { id: 'r-empty', name: 'Empty', active: true, childCount: 0, ageGroupIds: ['tod'] },
-            { id: 'r-q', name: 'Unknown', active: true, childCount: 5 }
-        ];
-        input.usualBlocks = [...input.usualBlocks, { id: 'b9', teacherId: 't-ghost', kind: 'room', roomId: 'r-q', weekday: 1, start: '08:00', end: '09:00' }];
-        input.teachers = [...input.teachers, { id: 't-ghost', name: 'Ghost', role: 'assistant', active: true }];
-        const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
-        el.plan = planDay(input, MONDAY);
-        el.rooms = input.rooms.slice(0, 2); // r-q is in the plan but not passed in
-        el.teachers = input.teachers.filter((t) => t.id !== 't-ghost');
-        document.body.appendChild(el);
-        expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['(no name)', 'Empty', 'Toddlers']);
-        expect(all(el, '.room-needs').map((n) => n.textContent)).toEqual(['⚠ Ratio unknown', 'needs 0', 'needs 2']);
-        const ghost = el.shadowRoot.querySelector('.block[data-teacher-id="t-ghost"]');
-        expect(ghost.textContent.trim()).toBe('(no name)');
-        const unknown = [...el.shadowRoot.querySelectorAll('.column[data-room-id="r-q"] [data-kind="staffing"]')];
-        expect(unknown.map((c) => c.textContent)).toEqual(['⚠ 0 of ?', '⚠ 1 of ?', '⚠ 0 of ?']);
-        const ana = el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]');
-        expect(ana.getAttribute('aria-label')).toBe('Ana Example (lead), 7:00 AM to 6:00 PM');
-
-        const night = render({ ...data(), center: { openTime: '00:00', closeTime: '24:00', openWeekdays: [1, 2, 3, 4, 5] } });
-        const hours = all(night, '.hour').map((n) => n.textContent);
-        expect(hours[0]).toBe('12 AM');
-        expect(hours[12]).toBe('12 PM');
-    });
-
-    test('with no rooms passed at all, the plan still draws safely', () => {
-        const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
-        el.plan = planDay(data(), MONDAY);
-        el.rooms = undefined;
-        el.teachers = undefined;
-        document.body.appendChild(el);
-        expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['(no name)', '(no name)']);
-    });
-
-    test('SHOW-9 a legend explains every mark, and opens and closes', async () => {
-        const el = render(data());
-        const toggle = el.shadowRoot.querySelector('.toolbar button');
-        expect(toggle.getAttribute('aria-expanded')).toBe('false');
-        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
-        toggle.click();
-        await Promise.resolve();
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        expect(all(el, '.legend li').map((li) => li.dataset.key)).toEqual(['staffing', 'under', 'unknown', 'cover', 'lead', 'double']);
-        toggle.click();
-        await Promise.resolve();
-        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
-    });
-});
-
-// Cases an adversarial test round found (2026-12-05).
-describe('daily view, break round', () => {
-    test('SHOW-8 a name of only spaces shows as (no name)', () => {
-        const input = data();
-        input.teachers = input.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: '   ' } : t));
-        const el = render(input);
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('(no name)');
-    });
-
-    test('SHOW-6 a center with no rooms says so instead of showing an empty grid', () => {
-        const el = render(data({ rooms: [], usualBlocks: [] }));
-        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No rooms set up yet.');
-        expect(el.shadowRoot.querySelector('.scroller')).toBeNull();
-    });
-
-    test('rooms with no display order sort by name with numbers in order', () => {
-        const rooms = ['Room 10', 'Room 2', 'Room 1'].map((name, i) => ({ id: `r${i}`, name, active: true, childCount: 0, ageGroupIds: ['pre'] }));
-        const el = render(data({ rooms, usualBlocks: [] }));
-        expect(all(el, '.room-name').map((n) => n.textContent)).toEqual(['Room 1', 'Room 2', 'Room 10']);
-    });
-
-    test('SHOW-8 two teachers who would share a short name keep their full names', () => {
-        const input = data();
-        input.teachers = input.teachers.map((t) => (t.id === 't-ben' ? { ...t, name: 'Ana Ebbington' } : t));
-        const el = render(input);
-        const labels = all(el, '.column[data-room-id="r-tod"] .block').map((b) => b.textContent.trim());
-        expect(labels).toEqual(['Ana Example', 'Ana Ebbington']);
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Dov T.');
-    });
-
-    test('a short under stretch does not cover the label after it', () => {
-        const input = data({
-            usualBlocks: [...data().usualBlocks, { id: 'k1', teacherId: 't-ben', kind: 'break', weekday: 1, start: '12:00', end: '12:05' }]
-        });
-        const el = render(input);
-        const cells = all(el, '.column[data-room-id="r-tod"] .staffing > *');
-        const i = cells.findIndex((c) => c.dataset.kind === 'under');
-        expect(cells[i].getAttribute('style')).toContain('height:6px');
-        expect(cells[i + 1].getAttribute('style')).toContain('padding-top:18px');
-    });
-
-    test('a short under stretch drops a label with too little room left, and the next button starts below it', () => {
-        // Toddlers needs 2: under 08:00-08:05, fine 08:05-08:10, under 08:10-08:15, fine after.
-        const brk = (id, start, end) => ({ id, teacherId: 't-ben', kind: 'break', weekday: 1, start, end });
-        const el = render(data({ usualBlocks: [...data().usualBlocks, brk('k1', '08:00', '08:05'), brk('k2', '08:10', '08:15')] }));
-        const cells = all(el, '.column[data-room-id="r-tod"] .staffing > *');
-        const i = cells.findIndex((c) => c.dataset.kind === 'under');
-        expect(cells[i + 1].textContent.trim()).toBe('');
-        expect(cells[i + 2].dataset.kind).toBe('under');
-        // The first button is drawn 24px tall; the second starts below it, not 12px into it.
-        const topOf = (c) => Number(/top:([\d.]+)px/.exec(c.getAttribute('style'))[1]);
-        expect(topOf(cells[i + 2])).toBe(topOf(cells[i]) + 24);
-    });
-
-    test('SHOW-6 rooms that exist but are all inactive say so', () => {
-        const input = data({ usualBlocks: [] });
-        input.rooms = input.rooms.map((r) => ({ ...r, active: false }));
-        const el = render(input);
-        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
-    });
-
-    test('SHOW-8 short names that clash in different rooms keep their full names', () => {
-        const input = data();
-        input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Ana Eastwood' } : t));
-        const el = render(input);
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('Ana Example');
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Ana Eastwood');
     });
 
     test('SHOW-7 a child count that cannot be judged is named as the cause, not the ratio', () => {
         const input = data();
-        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -8 } : r));
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -3 } : r));
         const el = render(input);
-        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('⚠ Child count unknown');
-        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
-        expect(cell.getAttribute('aria-label')).toContain("The child count can't be worked out.");
+        expect(head(el, 'r-pre').querySelector('.room-details').textContent).toBe('Child count unknown · Pre-K: 1 teacher to 10');
+        expect(texts([...head(el, 'r-pre').querySelectorAll('.status')])).toEqual(["? Need unknown: the child count can't be worked out"]);
+        const [note] = alertsOf(el, 'r-pre');
+        expect([note.tagName, note.textContent.trim()]).toEqual(['SPAN', '? Need unknown']);
+        expect(note.getAttribute('aria-label')).toBe('Pre-K: Need unknown, 7:00 AM to 6:00 PM.');
     });
 
-    test('SHOW-9 Escape closes the legend from anywhere in the view', async () => {
+    test('SHOW-7 a missing age group or a bad ratio makes the ratio the cause', () => {
+        const noGroup = data();
+        noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
+        const el = render(noGroup);
+        expect(head(el, 'r-pre').querySelector('.room-details').textContent).toBe('10 children · no age group');
+        expect(texts([...head(el, 'r-pre').querySelectorAll('.status')])).toEqual(["? Need unknown: the ratio can't be worked out"]);
+        const badRatio = data();
+        badRatio.ageGroups = badRatio.ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 }));
+        expect(texts([...head(render(badRatio), 'r-pre').querySelectorAll('.status')])).toEqual(["? Need unknown: the ratio can't be worked out"]);
+    });
+
+    test('SHOW-8 a blank or missing name shows as (no name), never an id', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-ana' ? { ...t, name: '   ' } : t));
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, name: '' } : r));
+        const el = render(input);
+        expect(head(el, 'r-tod').querySelector('.lane-person').textContent).toBe('(no name)');
+        expect(texts(all(el, '.room-name'))).toContain('(no name)');
+        expect(el.shadowRoot.querySelector('.view').textContent).not.toContain('t-ana');
+    });
+
+    test('SHOW-11 every mark on the board says what it is in words, so there is no legend (D55)', () => {
+        const input = data({
+            absences: [absent('t-ben', '09:00', '11:00')],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]
+        });
+        input.usualBlocks = [...input.usualBlocks, block('b5', 't-ana', 'break', '12:00', '12:30')];
+        const el = render(input);
+        for (const item of all(el, '.item')) expect(item.querySelector('.item-label').textContent).toMatch(/[A-Za-z]{3}/);
+        for (const alert of all(el, '.alert')) expect(alert.textContent).toMatch(/[A-Za-z]{3}/);
+        for (const status of all(el, '.status')) expect(status.textContent).toMatch(/[A-Za-z]{3}/);
+        expect(el.shadowRoot.querySelector('.legend, [data-legend-toggle]')).toBeNull();
+    });
+
+    test('SHOW-12 faint lines mark every hour and half hour, like a spreadsheet (D56)', () => {
         const el = render(data());
-        el.shadowRoot.querySelector('[data-legend-toggle]').click();
+        const lines = all(el, '.line');
+        expect(lines.filter((l) => l.className.includes('line_hour'))).toHaveLength(10);
+        expect(lines.filter((l) => l.className.includes('line_half'))).toHaveLength(11);
+        expect(lines[0].style.top).toBe(`${30 * 1.2}px`);
+        expect(el.shadowRoot.querySelector('.lines').getAttribute('aria-hidden')).toBe('true');
+    });
+
+    test('SHOW-13 the day in counts above the grid, and a filter for rooms that need attention', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        expect(texts(all(el, '.count'))).toEqual(['1 room under at some point', '0 rooms with no lead at some point', '1 teacher absent', '0 covers placed']);
+        expect(all(el, '.count').map((c) => c.className.includes('count_alert'))).toEqual([true, false, false, false]);
+        const filter = el.shadowRoot.querySelector('[data-filter]');
+        expect(filter.textContent.trim()).toBe('Only rooms that need attention');
+        expect(filter.getAttribute('aria-pressed')).toBe('false');
+        filter.click();
+        return Promise.resolve().then(() => {
+            expect(filter.getAttribute('aria-pressed')).toBe('true');
+            expect(texts(all(el, '.room-name'))).toEqual(['Toddlers']);
+            filter.click();
+        }).then(() => {
+            expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Pre-K']);
+        });
+    });
+
+    test('SHOW-13 with nothing to attend to, the filter says every room is fully staffed', async () => {
+        const el = render(data());
+        expect(texts([...head(el, 'r-pre').querySelectorAll('.status')])).toEqual(['✓ Fully staffed all day']);
+        el.shadowRoot.querySelector('[data-filter]').click();
         await Promise.resolve();
-        el.shadowRoot.querySelector('.block').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await Promise.resolve();
-        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
+        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('Every room is fully staffed today.');
     });
 
-    test('SHOW-7 a bad ratio is named as the cause', () => {
+    test('SHOW-13 the counts name rooms whose need can\'t be worked out', () => {
         const input = data();
-        input.ageGroups = input.ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 }));
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const el = render(input);
-        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
-        expect(cell.className).toContain('kv-alert');
-        expect(cell.getAttribute('aria-label')).toContain("The ratio can't be worked out.");
+        expect(texts(all(el, '.count'))).toContain("1 room whose need can't be worked out");
     });
 
-    test('SHOW-7 a missing age group makes the ratio the cause', () => {
+    test('SHOW-2 uses the center\'s own words (D48)', () => {
+        const input = data({ absences: [absent('t-ben', '09:00', '11:00')] });
+        input.usualBlocks = [...input.usualBlocks, block('b5', 't-ana', 'break', '12:00', '12:30')];
+        const el = render(input, { room: 'class', rooms: 'classes', under: 'short', lead: 'head teacher', break: 'rest', absent: 'away', cover: 'swap' });
+        expect(texts(all(el, '.count'))[0]).toBe('1 class short at some point');
+        expect(alertsOf(el, 'r-tod')[0].getAttribute('aria-label')).toBe('Toddlers: 1 short, 9:00 AM to 11:00 AM. Assign swap.');
+        expect(head(el, 'r-tod').querySelector('.lane-role').textContent).toBe('Head teacher');
+        expect(itemsOf(el, 'r-tod').map((i) => i.label)).toEqual(expect.arrayContaining(['Rest', 'Away']));
+        expect(el.shadowRoot.querySelector('[data-filter]').textContent.trim()).toBe('Only classes that need attention');
+    });
+
+    test('a double-booked teacher shows in both rooms, marked, instead of vanishing', () => {
         const input = data();
-        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: ['nope'] } : r));
+        input.usualBlocks = [...input.usualBlocks, block('b9', 't-ben', 'room', '09:00', '10:00', 'r-pre')];
         const el = render(input);
-        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
-        expect(cell.className).toContain('kv-alert');
-        expect(cell.getAttribute('aria-label')).toContain("The ratio can't be worked out.");
+        for (const roomId of ['r-tod', 'r-pre']) {
+            const ben = itemsOf(el, roomId).find((i) => i.sub.startsWith('Double-booked'));
+            expect(ben).toMatchObject({ teacherId: 't-ben', sub: 'Double-booked: Pre-K and Toddlers' });
+            expect(ben.className).toContain('item_conflict');
+        }
     });
 
-    test('an emoji in a last name is kept whole when shortened', () => {
-        const input = data();
-        input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Dov 😀Smith' } : t));
-        const el = render(input);
-        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Dov 😀.');
+    test('choosing a teacher asks to open them', () => {
+        const el = render(data());
+        const handler = jest.fn();
+        el.addEventListener('openteacher', handler);
+        el.shadowRoot.querySelector('.item[data-teacher-id="t-dov"]').click();
+        expect(handler.mock.calls[0][0].detail).toEqual({ teacherId: 't-dov' });
     });
 
-    test('a plan without a no-lead list still draws', () => {
+    test('the grid stretches to show time outside opening hours (D39)', () => {
         const input = data();
+        input.usualBlocks = [block('b1', 't-ana', 'room', '06:00', '18:00', 'r-tod'), ...input.usualBlocks.slice(1)];
+        expect(texts(all(render(input), '.hour'))[0]).toBe('6 AM');
+    });
+
+    test('many rooms scroll sideways, each a fixed width for its teachers, the header over the body', () => {
+        const el = render(data());
+        const headStyle = el.shadowRoot.querySelector('.head').style.gridTemplateColumns;
+        expect(headStyle).toBe('64px 314px 314px');
+        expect(el.shadowRoot.querySelector('.body').style.gridTemplateColumns).toBe(headStyle);
+    });
+
+    test('renders nothing until it has a plan, and gives back what it was given', () => {
         const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
-        const plan = planDay(input, MONDAY);
-        el.plan = { ...plan, rooms: plan.rooms.map((r) => ({ ...r, noLead: undefined })) };
+        document.body.appendChild(el);
+        expect(el.shadowRoot.querySelector('.view')).toBeNull();
+        const input = data();
         el.rooms = input.rooms;
         el.teachers = input.teachers;
+        el.ageGroups = input.ageGroups;
+        el.words = { room: 'class' };
+        expect([el.rooms, el.teachers, el.ageGroups, el.words]).toEqual([input.rooms, input.teachers, input.ageGroups, { room: 'class' }]);
+    });
+
+    test('with rooms, teachers and age groups not passed in, the plan still draws safely', () => {
+        const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
+        el.plan = planDay(data(), MONDAY);
         document.body.appendChild(el);
-        expect(all(el, '.lead-mark')).toHaveLength(0);
-        expect(all(el, '.block').length).toBeGreaterThan(0);
-    });
-
-    test('SHOW-9 the legend is a pop-up tied to its button, and Escape closes it', async () => {
-        const el = render(data());
-        const toggle = el.shadowRoot.querySelector('[data-legend-toggle]');
-        toggle.click();
-        await Promise.resolve();
-        const legend = el.shadowRoot.querySelector('.legend');
-        expect(toggle.getAttribute('aria-controls')).toBe(legend.id);
-        legend.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await Promise.resolve();
-        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe(toggle);
-    });
-});
-
-describe('daily view inputs', () => {
-    test('gives back what it was given', () => {
-        const input = data();
-        const words = { room: 'classroom' };
-        const el = render(input, words);
-        expect(el.plan.date).toBe(MONDAY);
-        expect(el.rooms).toEqual(input.rooms);
-        expect(el.teachers).toEqual(input.teachers);
-        expect(el.words).toEqual(words);
+        expect(texts(all(el, '.room-name'))).toEqual(['(no name)', '(no name)']);
+        expect(texts(all(el, '.lane-person'))).toContain('(no name)');
+        expect(texts(all(el, '.room-details'))).toContain('8 children · no age group');
     });
 });

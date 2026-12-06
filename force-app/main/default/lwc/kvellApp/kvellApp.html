@@ -8,7 +8,7 @@
         </nav>
         <div class="body">
             <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
-            <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} teachers={teachers} words={words} onassigncover={openCover}></c-kvell-daily-view>
+            <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} teachers={teachers} age-groups={ageGroups} words={words} onassigncover={openCover}></c-kvell-daily-view>
             <template lwc:if={hasPanel}>
                 <c-kvell-cover-panel
                     class="cover"

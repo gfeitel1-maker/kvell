@@ -1,23 +1,25 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
-import { PX_PER_MINUTE, NO_NAME, timeRange, hourLabels, shownNames, roomColumn } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, LANE_MIN_PX, timeRange, hourMarks, roomColumn, daySummary, needsAttention } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /**
- * The daily view (D42): one day, every room. Time runs down the left, rooms across the top (D31);
- * with many rooms the grid scrolls sideways instead of wrapping. It only shows what the coverage
- * rules worked out (`plan` from coverageRules.planDay); it decides nothing itself and never
- * suggests anyone (D23). Each room's column is laid out by kvellGrid; the layout is worked out
+ * The daily view (D42): one day, every room. Time runs down the left, rooms across the top (D31),
+ * with faint lines at each hour and half hour like a spreadsheet (D56); with many rooms the grid
+ * scrolls sideways instead of wrapping. Every mark says what it is in words, so there is no legend
+ * (D55). A summary above the grid counts the day's problems, and a filter shows only the rooms that
+ * need attention. It only shows what the coverage rules worked out (`plan` from planDay); it decides
+ * nothing itself and never suggests anyone (D23). Each room's column is laid out by kvellGrid,
  * once whenever an input changes, not on every render.
  *
- * Events: `assigncover` { roomId, start, end } when an "under" stretch is chosen;
+ * Events: `assigncover` { roomId, start, end } when a problem stretch is chosen;
  *         `openteacher` { teacherId } when a teacher is chosen.
  */
 export default class KvellDailyView extends LightningElement {
-    showLegend = false;
-    layout = { columns: [], hourLabels: [], gridStyle: '', bodyStyle: '' };
-    input = { plan: undefined, rooms: [], teachers: [], words: undefined };
+    onlyAttention = false;
+    layout = emptyLayout();
+    input = { plan: undefined, rooms: [], teachers: [], ageGroups: [], words: undefined, onlyAttention: false };
 
     @api
     get plan() {
@@ -41,6 +43,14 @@ export default class KvellDailyView extends LightningElement {
     }
     set teachers(value) {
         this.change('teachers', value);
+    }
+
+    @api
+    get ageGroups() {
+        return this.input.ageGroups;
+    }
+    set ageGroups(value) {
+        this.change('ageGroups', value);
     }
 
     @api
@@ -80,35 +90,21 @@ export default class KvellDailyView extends LightningElement {
         return `${Word('closedDay', this.words)}.`;
     }
 
-    get legendLabel() {
-        return this.showLegend ? 'Hide legend' : 'Legend';
+    get filterPressed() {
+        return String(this.onlyAttention);
     }
 
-    get legendExpanded() {
-        return String(this.showLegend);
+    get filterLabel() {
+        return `Only ${word('rooms', this.words)} that need attention`;
     }
 
-    get legendItems() {
-        const w = (k) => word(k, this.words);
-        return [
-            { key: 'staffing', symbol: '2 of 2', text: `${Word('teachers', this.words)} present of those the ${w('ratio')} needs` },
-            { key: 'under', symbol: '⚠', text: `${Word('under', this.words)}: fewer ${w('teachers')} than the ${w('ratio')} needs. Choose it to assign ${w('cover')}. Also marks a ${w('room')} whose need can't be worked out.` },
-            { key: 'unknown', symbol: '?', text: `Can't be worked out: the child count or the ${w('ratio')} is missing or unusable` },
-            { key: 'cover', symbol: '✓', text: `${Word('cover', this.words)}: placed in this ${w('room')} for the day` },
-            { key: 'lead', symbol: '◇', text: `No ${w('lead')} present` },
-            { key: 'double', symbol: '✕', text: `Double-booked: in two ${w('rooms')} at once, so counted in neither` }
-        ];
+    get allClearText() {
+        return `Every ${word('room', this.words)} is fully staffed today.`;
     }
 
-    toggleLegend() {
-        this.showLegend = !this.showLegend;
-    }
-
-    handleKeydown(event) {
-        if (event.key === 'Escape' && this.showLegend) {
-            this.showLegend = false;
-            this.template.querySelector('[data-legend-toggle]')?.focus();
-        }
+    toggleFilter() {
+        this.onlyAttention = !this.onlyAttention;
+        this.change('onlyAttention', this.onlyAttention);
     }
 
     handleAlert(event) {
@@ -121,29 +117,52 @@ export default class KvellDailyView extends LightningElement {
     }
 }
 
-/** Everything the template draws, from the four inputs. */
-function layOut({ plan, rooms, teachers, words }) {
-    if (!plan) return { columns: [], hourLabels: [], gridStyle: '', bodyStyle: '' };
+function emptyLayout() {
+    return { columns: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', summary: [], allClear: false };
+}
+
+/** Everything the template draws, from the inputs. */
+function layOut({ plan, rooms, teachers, ageGroups, words, onlyAttention }) {
+    if (!plan) return emptyLayout();
     const range = timeRange(plan);
-    const count = Math.max(1, plan.rooms.length);
-    // Wide enough for three teachers side by side, so names never break mid-word.
-    const gridStyle = `grid-template-columns:64px repeat(${count}, minmax(300px, 1fr))`;
     const byId = new Map((rooms ?? []).map((r) => [r.id, r]));
     const teachersById = new Map((teachers ?? []).map((t) => [t.id, t]));
-    const names = shownNames(plan, teachersById);
     const columns = plan.rooms
+        .filter((planned) => !onlyAttention || needsAttention(planned))
         .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
         .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
         .sort((a, b) => (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name))
         .map(({ planned, room, name }) => ({
             id: room.id,
             name,
-            ...roomColumn({ plan, planned, roomName: name, teachersById, names, range, words })
-        }));
+            ...roomColumn({ plan, planned, room, roomsById: byId, teachersById, ageGroups: ageGroups ?? [], range, words })
+        }))
+        .map((c) => ({ ...c, laneStyle: `grid-template-columns:repeat(${c.lanes}, minmax(0, 1fr))` }));
+    // Each room is wide enough for its teachers side by side, so names never break mid-word. Fixed
+    // widths keep the header's columns exactly over the body's.
+    const gridStyle = `grid-template-columns:64px ${columns.map((c) => `${Math.max(2, c.lanes) * LANE_MIN_PX + 122}px`).join(' ') || '1fr'}`;
+    const marks = hourMarks(range);
     return {
         columns,
-        hourLabels: hourLabels(range),
+        hourLabels: marks.labels,
+        hourLines: marks.lines,
         gridStyle,
-        bodyStyle: `${gridStyle};height:${(range.end - range.start) * PX_PER_MINUTE}px`
+        bodyStyle: `${gridStyle};height:${(range.end - range.start) * PX_PER_MINUTE}px`,
+        summary: summaryOf(daySummary(plan), words),
+        allClear: onlyAttention && columns.length === 0 && plan.rooms.length > 0
     };
+}
+
+/** The day in a line of counts; each says what it counts in words. */
+function summaryOf(counts, words) {
+    const w = (k) => word(k, words);
+    const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+    const items = [
+        { key: 'under', text: `${n(counts.roomsUnder, w('room'), w('rooms'))} ${w('under')} at some point`, alert: counts.roomsUnder > 0 },
+        { key: 'lead', text: `${n(counts.roomsNoLead, w('room'), w('rooms'))} with no ${w('lead')} at some point`, alert: counts.roomsNoLead > 0 },
+        { key: 'absent', text: `${n(counts.teachersAbsent, w('teacher'), w('teachers'))} ${w('absent')}`, alert: false },
+        { key: 'cover', text: `${n(counts.covers, w('cover'), `${w('cover')}s`)} placed`, alert: false }
+    ];
+    if (counts.roomsUnknown) items.splice(2, 0, { key: 'unknown', text: `${n(counts.roomsUnknown, w('room'), w('rooms'))} whose need can't be worked out`, alert: true });
+    return items.map((i) => ({ key: i.key, text: i.text, className: i.alert ? 'count count_alert' : 'count' }));
 }

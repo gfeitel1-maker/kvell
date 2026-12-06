@@ -180,7 +180,7 @@ function analyse(data, date) {
         closed: ctx.closed,
         hours: ctx.closed ? null : { open: toTime(ctx.open), close: toTime(ctx.close) },
         rooms: rooms.map((r) => publicRoom(r, ctx)),
-        teachers: ctx.teachers.map((t) => ({ teacherId: t.id, segments: segmentsOf(locations.get(t.id)) })),
+        teachers: ctx.teachers.map((t) => ({ teacherId: t.id, homeRoomId: homeRoomOf(ctx, t), segments: segmentsOf(locations.get(t.id)) })),
         problems: sortProblems(ctx.problems)
     };
     return { ctx, locations, rooms, plan };
@@ -430,6 +430,24 @@ function blockApplies(block, ctx) {
     if (block.effectiveFrom && ctx.date < block.effectiveFrom) return false;
     if (block.effectiveUntil && ctx.date > block.effectiveUntil) return false;
     return true;
+}
+
+/**
+ * The room a teacher's usual plan puts them in for longest today, whatever absences or covers do to
+ * it: the room whose column shows their day, breaks and time out included. Ties go to the first room
+ * by id. Null on a closed day, for an inactive teacher, or with no usual room block today.
+ */
+function homeRoomOf(ctx, teacher) {
+    if (ctx.closed || !teacher.active) return null;
+    const minutes = new Map();
+    for (const b of ctx.usualBlocks) {
+        if (b.teacherId !== teacher.id || b.kind !== 'room' || !blockApplies(b, ctx) || checkTimes(b.start, b.end)) continue;
+        if (!ctx.roomsById.get(b.roomId)?.active) continue;
+        minutes.set(b.roomId, (minutes.get(b.roomId) ?? 0) + toMinutes(b.end) - toMinutes(b.start));
+    }
+    let home = null;
+    for (const [roomId, m] of [...minutes].sort((a, b) => byKey(a[0], b[0]))) if (home === null || m > minutes.get(home)) home = roomId;
+    return home;
 }
 
 /**

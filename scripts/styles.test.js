@@ -7,7 +7,7 @@ const path = require('path');
 
 const lwc = path.join(__dirname, '..', 'force-app/main/default/lwc');
 const SHARED = path.join(lwc, 'kvellStyles', 'kvellStyles.css');
-const ALLOWED = new Set(['#f6f5f2', '#ffffff', '#2f5d8a', '#2b2a27', '#6b6862', '#dcd9d2']);
+const ALLOWED = new Set(['#f6f5f2', '#ffffff', '#2f5d8a', '#2b2a27', '#6b6862', '#dcd9d2', '#ecebe6']);
 const ALLOWED_RGBA = [/^rgba\(47, 93, 138, [0-9.]+\)$/, /^rgba\(43, 42, 39, [0-9.]+\)$/];
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/g;
 // CSS colour names a stray rule might use ("transparent" and "currentColor" are allowed).
