@@ -263,4 +263,15 @@ describe('Salesforce files', () => {
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
         expect(grants).toEqual(['Kvell_Admin.permissionset-meta.xml']);
     });
+
+    test('ACCESS-26 Kvell\'s email service runs its handler, takes no attachments, and drops mail whose sender can\'t be proved', () => {
+        expect(fs.readdirSync(path.join(root, 'emailservices'))).toEqual(['Kvell_Requests.xml-meta.xml']);
+        const service = parse(path.join(root, 'emailservices/Kvell_Requests.xml-meta.xml'));
+        expect([text(service, 'functionName'), text(service, 'apexClass'), text(service, 'isActive')]).toEqual(['Kvell_Requests', 'KvellRequestEmail', 'true']);
+        expect(text(service, 'attachmentOption')).toBe('None');
+        expect([text(service, 'isAuthenticationRequired'), text(service, 'authenticationFailureAction')]).toEqual(['true', 'Discard']);
+        expect(fs.existsSync(path.join(root, 'classes/KvellRequestEmail.cls'))).toBe(true);
+        // Its address is an org setting made in Setup (skills/deploy-to-org), never shipped.
+        expect(service.getElementsByTagName('emailServicesAddresses')).toHaveLength(0);
+    });
 });

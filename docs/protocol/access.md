@@ -20,3 +20,5 @@ accounts (D8).
 | ACCESS-20 | Kvell Admin MUST be able only to read and create history entries (R16, HIST-6), never edit or delete them, so the history can't be changed after the fact. | in force |
 | ACCESS-21 | Kvell Admin MUST be able only to read and create support logs (HIST-10), never edit or delete them. | in force |
 | ACCESS-22 | Kvell's door MUST refuse any change, and the history MUST NOT be read, by someone who can't keep the history (without Kvell Admin), in plain words, with nothing saved (ACCESS-5). | in force |
+| ACCESS-25 | Kvell's email address MUST take a request only from an active Salesforce user who holds Kvell Admin, matched by the email address on their user (compared without case), so a center's admins can forward without any other list to keep; it MUST save the request as the user the address runs as (user mode, ACCESS-5), so an address set to run as someone without Kvell Admin saves nothing. | in force |
+| ACCESS-26 | Kvell MUST NOT keep any attachment of a forwarded email: its email service MUST take no attachments, and the request MUST keep only the email's text. | in force |

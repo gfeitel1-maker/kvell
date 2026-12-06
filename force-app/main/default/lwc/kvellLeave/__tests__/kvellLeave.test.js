@@ -1027,10 +1027,10 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
     });
 });
 
-describe('LEAVE-14 forwarding and the teacher form say plainly they are not built yet', () => {
+describe('LEAVE-53 forwarded emails arrive here, and the teacher form says plainly it is not built yet', () => {
     test('where requests are chosen and where one is added', async () => {
         const el = render();
-        const said = 'Forwarding emails to Kvell and the teacher form are not built yet. For now, paste the email or choose its file.';
+        const said = "Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The teacher form is not built yet.";
         expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe(said);
         await click(el, '[data-action="add"]');
         expect(text($(el, '[data-panel="add"] [data-note="not-built"]'))).toBe(said);
@@ -1470,7 +1470,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe('Forwarding emails to Kvell and the educator form are not built yet. For now, paste the email or choose its file.');
+        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The educator form is not built yet.");
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');
@@ -2813,5 +2813,83 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         await setField(form, 'input[data-field="teacherId"]', 'zzz', 'input');
         await key(teacherBox(form), 'Enter');
         expect(chosenTeacher(form)).toBe('');
+    });
+});
+
+describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is when added, and stays unchecked', () => {
+    // As Kvell's email address keeps it (LEAVE-50): the subject, then the body with the forwarded lines.
+    const FORWARD = 'Subject: Fwd: Out tomorrow\n\nCan you add this?\n\n---------- Forwarded message ---------\nFrom: Ana Example <ana@center.test>\nTo: office@center.test\nSubject: Out tomorrow\n\nI am sick, out tomorrow from 1 to 5pm.';
+    const forwarded = (overrides = {}) => ({
+        id: 'rq-mail', teacherId: null, source: 'email', kind: null, status: 'new', text: FORWARD, from: 'office.admin@center.test',
+        startDate: null, endDate: null, start: null, end: null, checked: false, added: '2026-12-07T15:00:00.000Z', ...overrides
+    });
+    const withMail = (requests, centerOverrides = {}) => {
+        const data = center();
+        return { ...data, center: { ...data.center, ...centerOverrides }, requests: [...data.requests, ...requests] };
+    };
+    const when = (el, id) => text($(el, `.kv-row[data-id="${id}"] .kv-row-what span`));
+
+    test('the teacher, days, times and kind are read from the text, counting from the day it arrived, marked unchecked, and Accept saves them', async () => {
+        // Shown two days after it arrived: "tomorrow" is still the day after it arrived.
+        const el = render(withMail([forwarded()]), '2026-12-09');
+        const sent = saves(el);
+        const row = $(el, '.kv-row[data-id="rq-mail"]');
+        expect(text(row.querySelector('b'))).toBe('Ana Example');
+        expect([...row.querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Tue, Dec 8, 1:00 PM to 5:00 PM', 'Forwarded by email']);
+        expect(text(row.querySelector('.kv-tag'))).toBe('Sick');
+        await choose(el, 'rq-mail');
+        const form = panel(el, 'request');
+        expect(chosenTeacher(form)).toBe('t-ana');
+        expect(form.querySelector('input[data-field="startDate"]').value).toBe('2026-12-08');
+        expect(form.querySelector('input[data-field="start"]').value).toBe('13:00');
+        expect(form.querySelector('input[data-field="end"]').value).toBe('17:00');
+        expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
+        expect(text(form.querySelector('.panel-head + .kv-label'))).toBe('Forwarded by email · From ana@center.test');
+        await click(el, '[data-action="accept"]');
+        expect(sent()[0].changes.at(-1)).toMatchObject({
+            type: 'saveRecord',
+            kind: 'request',
+            record: { id: 'rq-mail', teacherId: 't-ana', kind: 'sick', startDate: '2026-12-08', start: '13:00', end: '17:00', status: 'accepted', checked: true }
+        });
+    });
+
+    test("the sender is the teacher's own From line, never the admin who forwarded it", async () => {
+        const stranger = forwarded({ id: 'rq-m2', text: 'Subject: Fwd: Off\n\n---------- Forwarded message ---------\nFrom: Someone <someone@else.test>\n\nOff Dec 9.' });
+        const bare = forwarded({ id: 'rq-m3', text: 'Out Dec 10, sick.' });
+        const el = render(withMail([stranger, bare]));
+        expect(text($(el, '.kv-row[data-id="rq-m2"] b'))).toBe('someone@else.test (no teacher matched)');
+        expect(text($(el, '.kv-row[data-id="rq-m3"] b'))).toBe('No teacher matched');
+        await choose(el, 'rq-m2');
+        expect(text(panel(el, 'request'))).toContain('No active teacher has the address someone@else.test.');
+        expect(text(panel(el, 'request'))).not.toContain('office.admin@center.test');
+    });
+
+    test("the day it arrived is the center's day, and a date alone, a time it can't read or a time zone it can't read still give an answer", () => {
+        // 03:00 on Dec 8 in UTC is still Dec 7 in New York: "tomorrow" is Dec 8.
+        const late = forwarded({ added: '2026-12-08T03:00:00.000Z' });
+        expect(when(render(withMail([late], { timeZone: 'America/New_York' })), 'rq-mail')).toBe('Tue, Dec 8, 1:00 PM to 5:00 PM');
+        expect(when(render(withMail([late], { timeZone: 'Not/A_Zone' })), 'rq-mail')).toBe('Wed, Dec 9, 1:00 PM to 5:00 PM');
+        expect(when(render(withMail([forwarded({ added: '2026-12-10' })])), 'rq-mail')).toBe('Fri, Dec 11, 1:00 PM to 5:00 PM');
+        expect(when(render(withMail([forwarded({ added: 'soon' })]), '2026-12-08'), 'rq-mail')).toBe('Wed, Dec 9, 1:00 PM to 5:00 PM');
+        expect(when(render(withMail([forwarded({ added: null })]), '2026-12-08'), 'rq-mail')).toBe('Wed, Dec 9, 1:00 PM to 5:00 PM');
+    });
+
+    test('once anything on it is saved, or it is checked, the saved request speaks for it', async () => {
+        const saved = forwarded({ id: 'rq-m4', teacherId: 't-ben', startDate: '2026-12-15', checked: true, kind: 'other' });
+        const checkedEmpty = forwarded({ id: 'rq-m5', checked: true });
+        const el = render(withMail([saved, checkedEmpty]));
+        expect(text($(el, '.kv-row[data-id="rq-m4"] b'))).toBe('Ben Sample');
+        expect(when(el, 'rq-m4')).toBe('Tue, Dec 15');
+        expect(when(el, 'rq-m5')).toBe('No dates yet');
+        await choose(el, 'rq-m4');
+        expect($(el, '[data-note="unchecked"]')).toBeNull();
+    });
+
+    test('two forwards of the same message are compared by the teacher read from them (LEAVE-25)', async () => {
+        const first = forwarded({ id: 'rq-m6', added: '2026-12-07T13:00:00.000Z' });
+        const again = forwarded({ id: 'rq-m7', added: '2026-12-07T14:00:00.000Z' });
+        const el = render(withMail([first, again]));
+        await choose(el, 'rq-m7');
+        expect(text($(el, '[data-note="related"]'))).toContain('This looks like the same message as the request added');
     });
 });
