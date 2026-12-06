@@ -17,6 +17,11 @@ export default class KvellHome extends LightningElement {
     input = { data: undefined, today: undefined, chosen: null };
     copied = '';
     fallback = '';
+    printing = false; // the daily plan is drawn, to print once it has rendered
+    toPrint = false;
+    afterPrint = () => {
+        this.printing = false;
+    };
 
     @api
     get data() {
@@ -56,6 +61,40 @@ export default class KvellHome extends LightningElement {
         if (roomId) detail.roomId = roomId;
         if (start) Object.assign(detail, { start, end });
         this.dispatchEvent(new CustomEvent('openday', { detail }));
+    }
+
+    connectedCallback() {
+        window.addEventListener('afterprint', this.afterPrint);
+    }
+
+    disconnectedCallback() {
+        window.removeEventListener('afterprint', this.afterPrint);
+    }
+
+    /** One of today's plan actions: copy the summary, or print the daily plan. */
+    planAction(event) {
+        if (event.currentTarget.dataset.action === 'print') this.printPlan();
+        else this.copySummary();
+    }
+
+    /**
+     * Print the daily plan (D43): draw it (hidden on screen), then open the browser's print once it
+     * has rendered. The home's own columns are hidden on paper; the plan is taken down after printing.
+     */
+    printPlan() {
+        // Already drawn (a browser that never said printing ended): print it again straight away.
+        if (this.printing) {
+            window.print();
+            return;
+        }
+        this.printing = true;
+        this.toPrint = true;
+    }
+
+    renderedCallback() {
+        if (!this.toPrint) return;
+        this.toPrint = false;
+        window.print();
     }
 
     /** Copy the day's summary (D43): covers and rooms under, no absence reasons. */

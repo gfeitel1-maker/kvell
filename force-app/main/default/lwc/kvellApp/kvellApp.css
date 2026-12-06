@@ -64,3 +64,17 @@
     margin: var(--kv-space-4);
     padding: var(--kv-space-5);
 }
+
+/* On paper, the screen's content alone: no list of screens or day buttons. */
+@media print {
+    .app {
+        display: block;
+        padding: 0;
+        background: var(--kv-white);
+    }
+
+    .nav,
+    .day-nav {
+        display: none;
+    }
+}

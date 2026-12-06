@@ -108,13 +108,13 @@ describe('home', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('SHOW-20 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email and print wait', async () => {
+    test('SHOW-20 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
         const writeText = jest.fn().mockResolvedValue();
         Object.assign(navigator, { clipboard: { writeText } });
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE' })],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '06:00', end: '10:00' }] }));
         const buttons = [...panel(el, 'plan').querySelectorAll('button')];
-        expect(buttons.map((b) => [b.dataset.action, b.disabled])).toEqual([['email', true], ['print', true], ['copy', false]]);
+        expect(buttons.map((b) => [b.dataset.action, b.disabled])).toEqual([['email', true], ['print', false], ['copy', false]]);
         buttons[2].click();
         await flush();
         await flush();
@@ -129,11 +129,44 @@ describe('home', () => {
         expect([...panel(el, 'plan').querySelectorAll('.kv-label')][0].textContent).toBe("Not built yet. You'll review each message before it sends.");
     });
 
+    test('SETUP-9 Print the daily plan draws the plan, hidden on screen, then opens the browser\'s print; it is taken down after', async () => {
+        const print = jest.fn();
+        window.print = print;
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })] }));
+        expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
+        const button = panel(el, 'plan').querySelector('[data-action="print"]');
+        expect([button.disabled, button.textContent]).toEqual([false, 'Print the daily plan']);
+        expect(button.nextElementSibling.textContent).toBe('One page per room: who is in it and its counts, no absence reasons');
+        button.click();
+        await flush();
+        const plan = el.shadowRoot.querySelector('c-kvell-print-plan');
+        expect(plan.className).toBe('print-plan');
+        expect([plan.today, plan.data]).toEqual([MONDAY, el.data]);
+        expect(print).toHaveBeenCalledTimes(1);
+        expect(plan.shadowRoot.querySelectorAll('section.room')).toHaveLength(2);
+        expect(el.shadowRoot.innerHTML + plan.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
+        // A browser that never says printing ended: a second press prints again at once.
+        button.click();
+        expect(print).toHaveBeenCalledTimes(2);
+        window.dispatchEvent(new Event('afterprint'));
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
+        button.click();
+        await flush();
+        expect(print).toHaveBeenCalledTimes(3);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellHome.css'), 'utf8');
+        expect(css).toMatch(/@media screen \{\s*\.print-plan \{\s*display: none;/);
+        expect(css).toMatch(/@media print \{[\s\S]*\.middle,\s*\.right \{\s*display: none;/);
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('afterprint'));
+    });
+
     test('SHOW-16 a closed day says so; today\'s groups give way; Loading while records load', () => {
         const closed = render(smallCenter(), '2026-12-12');
         expect(closed.shadowRoot.querySelector('.note').textContent).toBe('Closed day today.');
         expect([group(closed, 'coverage'), group(closed, 'requests'), group(closed, 'setup')]).toEqual([null, null, null]);
         expect(panel(closed, 'plan').querySelector('[data-action="copy"]').disabled).toBe(true);
+        expect(panel(closed, 'plan').querySelector('[data-action="print"]').disabled).toBe(true);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(notLoaded.shadowRoot.querySelector('.note').textContent).toBe('Loading…');
     });
