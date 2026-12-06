@@ -40,6 +40,10 @@
     padding: var(--kv-space-3) var(--kv-space-4);
 }
 
+.find {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
 .kv-field > label {
     font-weight: 600;
 }

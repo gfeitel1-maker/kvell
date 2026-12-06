@@ -53,6 +53,7 @@ export default class KvellRooms extends LightningElement {
     focusNext = null; // what to focus once the screen has drawn
     pending = null; // a save sent and not yet answered: { token, kind, name, known: ids of that kind before, sent: the draft sent, before: the baseline before it }
     wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
+    query = ''; // "Find by name" on the rooms list (ROOMS-15)
 
     /** New records never settle a save: only the answer to its token does (see `saved`). */
     @api
@@ -206,13 +207,31 @@ export default class KvellRooms extends LightningElement {
         return this.data?.ageGroups ?? [];
     }
 
-    // The page's own title already names the screen; each list says what it holds.
+    // The page's own title already names the screen; each list says what it holds and how many,
+    // as every list card does: "Rooms · 30" (U21).
     get roomsTitle() {
-        return `All ${word('rooms', this.words)}`;
+        return Word('rooms', this.words);
+    }
+
+    get roomsCount() {
+        return String(this.roomList.length);
+    }
+
+    // Read as "Rooms, 30", never "Rooms dot 30".
+    get roomsName() {
+        return `${this.roomsTitle}, ${this.roomsCount}`;
+    }
+
+    get ageGroupsName() {
+        return `${this.ageGroupsTitle}, ${this.ageGroupsCount}`;
     }
 
     get ageGroupsTitle() {
-        return `All ${ageGroupsWord(this.words)}`;
+        return AgeGroupsWord(this.words);
+    }
+
+    get ageGroupsCount() {
+        return String(this.groupList.length);
     }
 
     // No "a" or "an": the right one can't be told from the spelling ("a unit", "an hour room").
@@ -227,7 +246,8 @@ export default class KvellRooms extends LightningElement {
     get rooms() {
         const w = this.words;
         const groups = this.youngestFirst;
-        return sortRooms(this.roomList).map((room) => {
+        const wanted = this.query.trim().toLowerCase();
+        return sortRooms(this.roomList).filter((room) => !wanted || nameOf(room).toLowerCase().includes(wanted)).map((room) => {
             const name = nameOf(room);
             const chosen = this.isChosen('room', room.id);
             return {
@@ -243,11 +263,17 @@ export default class KvellRooms extends LightningElement {
     }
 
     get hasRooms() {
-        return this.roomList.length > 0;
+        return this.rooms.length > 0;
     }
 
     get noRoomsText() {
+        if (this.roomList.length) return `No ${word('room', this.words)} has a name with "${this.query.trim()}".`;
         return `No ${word('rooms', this.words)} set up yet. Add one to start.`;
+    }
+
+    /** Find by name: the rooms list keeps only the rooms whose name holds what is typed (ROOMS-15). */
+    search(event) {
+        this.query = event.target.value;
     }
 
     get ageGroups() {
@@ -315,6 +341,12 @@ export default class KvellRooms extends LightningElement {
     get editorKind() {
         if (!this.chosen.id) return '';
         return Word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
+    }
+
+    /** Save names what it saves (U16): "Save the room", "Save the new age group". */
+    get saveLabel() {
+        const what = word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
+        return this.chosen.id ? `Save the ${what}` : `Save the new ${what}`;
     }
 
     get closeLabel() {
@@ -486,11 +518,14 @@ export default class KvellRooms extends LightningElement {
 
     /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
     close() {
+        // A room still in the records whose row a search now hides gives its focus to the search (ROOMS-15).
+        const id = this.chosen?.kind === 'room' ? this.chosen.id : null;
+        const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
         this.chosen = null;
         this.draft = null;
         this.baseline = null;
         this.errors = {};
-        this.focusNext = this.opener;
+        this.focusNext = hidden ? '[data-search]' : this.opener;
         if (this.pending) this.status = ''; // a save no longer waited for leaves no "Saving …" behind
         this.pending = null;
         this.leaving = false;

@@ -10,8 +10,10 @@ const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
-// Words no screen uses yet, so Setup doesn't offer them (none now: messages are built, D86).
-const UNUSED_WORDS = [];
+// Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
+// the list of screens, the Time off screen and the home to take them; offered before then, renaming
+// one would change nothing.
+const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
 const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
 let tokens = 0; // each save's own token, so only the answer to it settles it
 const TIMES = ['openTime', 'closeTime']; // judged together, so changing one clears both their errors
@@ -20,6 +22,7 @@ const TIMES = ['openTime', 'closeTime']; // judged together, so changing one cle
 const WORD_HINTS = {
     rooms: 'more than one',
     teachers: 'more than one',
+    reasons: 'more than one',
     float: 'a teacher who moves between rooms',
     usualSchedule: "a teacher's regular week",
     absent: 'as in "2 teachers absent"',
@@ -113,6 +116,12 @@ function minutesOf(time) {
 
 function longDate(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't this year's (U11). */
+function shortDate(date, today) {
+    const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /** One time field: blank (a browser blanks a half-typed time) or off the 5-minute marks, in words; null when fine. */
@@ -243,34 +252,28 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- the list of sections ----------
 
-    // No plural is built from the center's word: "category" + "s" would read wrongly.
+    // The center's own plural, never one built from its word: "category" + "s" would read wrongly (U15).
     get reasonsTitle() {
-        return `${Word('absence', this.words)} ${word('reason', this.words)} list`;
+        return `${Word('absence', this.words)} ${word('reasons', this.words)}`;
     }
 
+    /** The sections, by name only: navigation, as the screens list is (SETUP-1, U5). */
     get sections() {
-        const changed = this.changedWords;
-        const reasons = this.source?.center?.absenceReasons?.length ?? 0;
-        const days = this.source?.center?.specialDays?.length ?? 0;
         return [
-            { key: 'center', label: 'The center', hint: this.source?.center?.name?.trim() || 'Name, hours, time zone' },
-            { key: 'words', label: 'Words', hint: changed ? `${changed} of the center's own` : "Kvell's words" },
-            { key: 'reasons', label: this.reasonsTitle, hint: reasons ? `${reasons} on the list` : 'None yet' },
-            { key: 'special', label: 'Special days', hint: days ? `${days} on the calendar` : 'None yet' },
-            { key: 'channels', label: Word('messages', this.words), hint: this.channelsHint }
+            { key: 'center', label: 'The center' },
+            { key: 'words', label: 'Words' },
+            { key: 'reasons', label: this.reasonsTitle },
+            { key: 'special', label: 'Special days' },
+            { key: 'channels', label: Word('messages', this.words) }
         ].map((s) => {
             const current = s.key === this.section;
             return {
                 ...s,
                 className: `section kv-focus${current ? ' kv-selected' : ''}`,
                 current: current ? 'true' : null,
-                unsaved: this.dirty[s.key] ? 'Not saved yet' : s.key === 'special' && this.special ? 'Editing, not saved yet' : ''
+                unsaved: this.dirty[s.key] || (s.key === 'special' && this.special) ? 'Not saved yet' : ''
             };
         });
-    }
-
-    get changedWords() {
-        return SHOWN_WORDS.filter((k) => typeof this.source?.words?.[k] === 'string' && this.source.words[k].trim()).length;
     }
 
     get isCenter() {
@@ -604,11 +607,6 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- messages: the center's channels (SETUP-12, R19, D29) ----------
 
-    get channelsHint() {
-        const on = (this.source?.center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
-        return on.length ? on.map((c) => CHANNEL_NAMES[c]).join(', ') : 'None set up';
-    }
-
     get channelsTitle() {
         return `How ${word('messages', this.words)} go to ${word('teachers', this.words)}`;
     }
@@ -697,7 +695,7 @@ export default class KvellSetup extends LightningElement {
             const label = d.label?.trim() || 'Special day';
             return {
                 id: d.id,
-                date: isDate(d.date) ? longDate(d.date) : d.date || 'No date',
+                date: isDate(d.date) ? shortDate(d.date, this.today) : d.date || 'No date',
                 label,
                 change: this.changeWords(d),
                 rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',

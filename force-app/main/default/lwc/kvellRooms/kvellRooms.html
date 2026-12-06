@@ -3,8 +3,14 @@
         <div class="lists">
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
                 <div class="list-head">
-                    <h2 class="kv-title" id="rooms-title">{roomsTitle}</h2>
+                    <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
+                </div>
+                <div class="find">
+                    <label class="kv-field">
+                        <span>Find by name</span>
+                        <input class="kv-input" type="search" data-search value={query} oninput={search} />
+                    </label>
                 </div>
                 <template lwc:if={hasRooms}>
                     <template for:each={rooms} for:item="room">
@@ -14,12 +20,12 @@
                         </button>
                     </template>
                 </template>
-                <p lwc:else class="kv-empty">{noRoomsText}</p>
+                <p lwc:else class="kv-empty" role="status">{noRoomsText}</p>
             </section>
 
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="list-head">
-                    <h2 class="kv-title" id="groups-title">{ageGroupsTitle}</h2>
+                    <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
                 </div>
                 <template lwc:if={hasAgeGroups}>
@@ -124,7 +130,7 @@
                     <p class="kv-label note">{neverDeletedNote}</p>
                 </template>
                 <div class="actions">
-                    <button type="submit" class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>Save</button>
+                    <button type="submit" class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>{saveLabel}</button>
                     <button lwc:if={hasChanges} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                     <span lwc:if={hasChanges} class="kv-label">Not saved yet</span>
                 </div>

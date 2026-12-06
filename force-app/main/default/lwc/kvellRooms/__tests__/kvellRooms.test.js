@@ -31,6 +31,8 @@ const rows = (el, list) => all(el, `[data-list="${list}"] button.kv-row`);
 const cells = (row) => [row.querySelector('b').textContent, row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag')?.textContent ?? ''];
 const chosenRows = (el, list) => rows(el, list).filter((r) => r.classList.contains('kv-selected'));
 const flush = () => Promise.resolve();
+/** A list card's heading as seen ("Rooms · 4") and as read (", 4" in place of the dot). */
+const heading = (h) => [h.textContent, h.getAttribute('aria-label')];
 const saved = (el) => {
     const handler = jest.fn();
     el.addEventListener('save', handler);
@@ -86,8 +88,8 @@ describe('rooms list', () => {
         // The same list as Teachers and Leave (D68): a row button each, its name in bold, never a table.
         expect(all(el, 'table')).toHaveLength(0);
         expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'kv-row kv-focus']));
-        // The list's heading doesn't repeat the page's title ("Rooms", the frame's h1).
-        expect(all(el, 'h2').map((h) => h.textContent)).toEqual(['All rooms', 'All age groups']);
+        // Each list card says what it holds and how many (U21), as every list card does.
+        expect(all(el, 'h2').map(heading)).toEqual([['Rooms · 4', 'Rooms, 4'], ['Age groups · 3', 'Age groups, 3']]);
     });
 
     test('ROOMS-1 odd values are shown as they are, never as a broken row', async () => {
@@ -734,8 +736,8 @@ describe('words and access', () => {
     test("ROOMS-12 every term comes from the center's words; a missing name shows as (no name)", async () => {
         const words = { room: 'class', rooms: 'classes', ageGroup: 'age band', ratio: 'ratio', nap: 'rest', teacher: 'educator' };
         const el = render(withExtras({ words, rooms: [...smallCenter().rooms, { id: 'r-x', name: '  ', active: true, childCount: 2, ageGroupIds: [] }] }));
-        expect($(el, '#rooms-title, [id^="rooms-title"]').textContent).toBe('All classes');
-        expect($(el, '[data-list="ageGroups"] h2').textContent).toBe('All age bands');
+        expect(heading($(el, '#rooms-title, [id^="rooms-title"]'))[0]).toBe('Classes · 3');
+        expect(heading($(el, '[data-list="ageGroups"] h2'))[0]).toBe('Age bands · 3');
         expect($(el, '[data-action="add-room"]').textContent).toBe('Add class');
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add age band');
         expect(cells(rows(el, 'rooms')[0])).toEqual(['(no name)', 'No age band · 2 children · no rest', '']);
@@ -774,7 +776,7 @@ describe('words and access', () => {
 
     test('ROOMS-12 a center\'s own plural for age groups is used where it is set (an irregular word)', async () => {
         const el = render(withExtras({ words: { ageGroup: 'child', ageGroups: ' children ' } }));
-        expect($(el, '[data-list="ageGroups"] h2').textContent).toBe('All children');
+        expect(heading($(el, '[data-list="ageGroups"] h2'))[0]).toBe('Children · 3');
         await chooseRoom(el, 'r-tod');
         expect($(el, 'fieldset legend').textContent).toBe('Children');
         await chooseGroup(el, 'tod');
@@ -785,7 +787,7 @@ describe('words and access', () => {
     test('ROOMS-12 plurals follow the word', () => {
         const el = render(withExtras({ words: { ageGroup: 'class', room: 'family', rooms: 'families' }, ageGroups: [] }));
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add class');
-        expect($(el, '[data-list="ageGroups"] h2').textContent).toBe('All classes');
+        expect(heading($(el, '[data-list="ageGroups"] h2'))[0]).toBe('Classes · 0');
         expect($(el, '[data-list] .kv-empty').textContent).toBe('No classes yet. Add one, then give each family its classes.');
     });
 
@@ -919,6 +921,55 @@ describe('words and access', () => {
     });
 });
 
+describe('rooms after the round 3 review', () => {
+    const search = async (el, text) => {
+        const input = $(el, '[data-search]');
+        input.value = text;
+        input.dispatchEvent(new CustomEvent('input'));
+        await flush();
+    };
+
+    test('ROOMS-15 Find by name keeps the rooms whose name holds what is typed, says when none does, and Close goes back to the search when it hides the row', async () => {
+        const el = render();
+        expect($(el, '[data-list="rooms"] [data-search]').closest('label').querySelector('span').textContent).toBe('Find by name');
+        await search(el, ' pre ');
+        expect(rows(el, 'rooms').map((r) => cells(r)[0])).toEqual(['Pre-K']);
+        // The count is of every room, not only those found.
+        expect(heading($(el, '[data-list="rooms"] h2'))[0]).toBe('Rooms · 4');
+        await chooseRoom(el, 'r-pre');
+        await search(el, 'tod');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-search]'));
+        await search(el, 'zzz');
+        expect([rows(el, 'rooms'), $(el, '[data-list="rooms"] .kv-empty').textContent, $(el, '[data-list="rooms"] .kv-empty').getAttribute('role')])
+            .toEqual([[], 'No room has a name with "zzz".', 'status']);
+        // Age groups are never filtered by it.
+        expect(rows(el, 'ageGroups')).toHaveLength(3);
+        // A row the search shows still gets its focus back.
+        await search(el, '');
+        await chooseRoom(el, 'r-tod');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(rows(el, 'rooms').find((r) => r.dataset.id === 'r-tod'));
+    });
+
+    test('ROOMS-3 Save names what it saves: the room, the age group, or a new one', async () => {
+        const el = render();
+        await chooseRoom(el, 'r-pre');
+        expect($(el, '[data-action="save"]').textContent).toBe('Save the room');
+        await chooseGroup(el, 'tod');
+        expect($(el, '[data-action="save"]').textContent).toBe('Save the age group');
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        expect($(el, '[data-action="save"]').textContent).toBe('Save the new room');
+        const renamed = render(withExtras({ words: { ageGroup: 'age band' } }));
+        renamed.shadowRoot.querySelector('[data-action="add-age-group"]').click();
+        await flush();
+        expect(renamed.shadowRoot.querySelector('[data-action="save"]').textContent).toBe('Save the new age band');
+    });
+});
+
 describe('the side panel', () => {
     test('ROOMS-2 below 1180px the panel is the shared drawer, open only while one is chosen, with no placeholder under the list', async () => {
         const el = render();
@@ -975,7 +1026,7 @@ describe('the side panel', () => {
         await type(el, 'childCount', 'x');
         await submit(el);
         expect(handler).not.toHaveBeenCalled();
-        expect($(el, '.actions').textContent).toBe('SaveCancelNot saved yet');
+        expect($(el, '.actions').textContent).toBe('Save the roomCancelNot saved yet');
         $(el, '[data-action="cancel"]').click();
         await flush();
         expect([$(el, '[data-field="name"]').value, $(el, '[data-field="childCount"]').value, errorOf(el, 'childCount')[0]]).toEqual(['Pre-K', '10', 'false']);

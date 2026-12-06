@@ -1,28 +1,16 @@
 @import 'c/kvellStyles';
 
-/* The sections on the left, the chosen one's form beside them (D68, D72). */
+/*
+ * The sections on the left, the chosen one's form beside them (D68, D72). The sections are navigation,
+ * not a list of items (the skill's side-panel rule), styled as the screens list is at every width:
+ * names only, each on one line, one height; chosen is shaded with a full outline (D73).
+ */
 .setup {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
-}
-
-/*
- * Below 1180px the form takes the full width, so a table or a row of boxes is never squeezed (the
- * skill's side-panel rule): the sections become one row of navigation above it, still shaded when chosen.
- */
-@media (max-width: 1179.98px) {
-    .setup {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .sections {
-        position: static;
-        grid-auto-flow: column;
-        grid-auto-columns: minmax(0, 1fr);
-    }
 }
 
 .sections {
@@ -33,16 +21,22 @@
     padding: var(--kv-space-2);
 }
 
-/* A section: its name and a quiet line. Chosen: shaded with a full outline (D73). */
+/* A section: its name, and "Not saved yet" at its right while it has changes not saved (SETUP-7). */
 .section {
-    display: grid;
-    gap: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0 var(--kv-space-2);
+    box-sizing: border-box;
     width: 100%;
+    min-height: 40px;
     padding: var(--kv-space-2) var(--kv-space-3);
     background: none;
     border: 0;
     border-radius: var(--kv-radius-small);
     font: inherit;
+    font-weight: 500;
     text-align: left;
     color: var(--kv-ink);
     cursor: pointer;
@@ -56,14 +50,36 @@
 
 .section.kv-selected {
     background-color: var(--kv-blue-tint);
-}
-
-.section-name {
     font-weight: 600;
+    color: var(--kv-blue);
 }
 
 .unsaved {
+    font-size: var(--kv-text-xs);
     font-style: italic;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+/*
+ * Below 1180px the form takes the full width, so a table or a row of boxes is never squeezed: the
+ * sections become one row of navigation above it, wrapping onto a second row rather than squeezing.
+ */
+@media (max-width: 1179.98px) {
+    .setup {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sections {
+        position: static;
+        display: flex;
+        flex-wrap: wrap;
+    }
+
+    .section {
+        width: auto;
+        white-space: nowrap;
+    }
 }
 
 .form {

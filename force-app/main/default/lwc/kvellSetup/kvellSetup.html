@@ -4,7 +4,6 @@
             <template for:each={sections} for:item="s">
                 <button key={s.key} class={s.className} aria-current={s.current} data-section={s.key} onclick={chooseSection}>
                     <span class="section-name">{s.label}</span>
-                    <span class="kv-label">{s.hint}</span>
                     <span lwc:if={s.unsaved} class="kv-label unsaved">{s.unsaved}</span>
                 </button>
             </template>
@@ -67,7 +66,7 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <button class="kv-button kv-focus" data-save="center" aria-label="Save the center" aria-disabled={savingCenter} onclick={saveCenter}>Save</button>
+                    <button class="kv-button kv-focus" data-save="center" aria-disabled={savingCenter} onclick={saveCenter}>Save the center</button>
                     <template lwc:if={sectionUnsaved}>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">Not saved yet</span>
@@ -100,7 +99,7 @@
                     </template>
                 </div>
                 <div class="actions">
-                    <button class="kv-button kv-focus" data-save="words" aria-label="Save the words" aria-disabled={savingWords} onclick={saveWords}>Save</button>
+                    <button class="kv-button kv-focus" data-save="words" aria-disabled={savingWords} onclick={saveWords}>Save the words</button>
                     <template lwc:if={sectionUnsaved}>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">Not saved yet</span>
@@ -141,7 +140,7 @@
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add-reason" onclick={addReason}>{addReasonLabel}</button>
                 </div>
                 <div class="actions">
-                    <button class="kv-button kv-focus" data-save="reasons" aria-label={saveReasonsLabel} aria-disabled={savingReasons} onclick={saveReasons}>Save</button>
+                    <button class="kv-button kv-focus" data-save="reasons" aria-disabled={savingReasons} onclick={saveReasons}>{saveReasonsLabel}</button>
                     <template lwc:if={sectionUnsaved}>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">Not saved yet</span>
@@ -178,7 +177,7 @@
                     <span lwc:if={errors.defaultChannel} id="defaultChannel-error" class="kv-error">{errors.defaultChannel}</span>
                 </div>
                 <div class="actions">
-                    <button class="kv-button kv-focus" data-save="channels" aria-label="Save the ways to send" aria-disabled={savingChannels} onclick={saveChannels}>Save</button>
+                    <button class="kv-button kv-focus" data-save="channels" aria-disabled={savingChannels} onclick={saveChannels}>Save the ways to send</button>
                     <template lwc:if={sectionUnsaved}>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
                         <span class="kv-label">Not saved yet</span>
@@ -249,7 +248,7 @@
                         </fieldset>
                     </div>
                     <div class="actions">
-                        <button class="kv-button kv-focus" data-save="special" aria-label="Save the special day" aria-disabled={savingSpecial} onclick={saveSpecial}>Save</button>
+                        <button class="kv-button kv-focus" data-save="special" aria-disabled={savingSpecial} onclick={saveSpecial}>Save the special day</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelSpecial}>Cancel</button>
                     </div>
                 </div>
