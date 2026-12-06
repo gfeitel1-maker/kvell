@@ -1,4 +1,4 @@
-import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText } from 'c/kvellGrid';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -151,5 +151,29 @@ describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
         expect(openWeekdays(undefined)).toEqual([1, 2, 3, 4, 5]);
         expect(openWeekdays({ openWeekdays: ['6', 1, 1, 3, 9, 'x'] })).toEqual([1, 3, 6]);
         expect(openWeekdays({ openWeekdays: [] })).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    });
+});
+
+describe('ACT-65 the same teacher for the room\'s other times under', () => {
+    // Ben is out 9:00 to 10:00 and 3:00 to 4:00 (Toddlers short twice); Cara floats all day.
+    const twice = (extra = {}) => smallCenter({
+        absences: [
+            { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' },
+            { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '15:00', end: '16:00' }
+        ],
+        ...extra
+    });
+    const covered = twice({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] });
+
+    test('ACT-65 only the room\'s times under that the facts show the teacher free for: on shift and in no room the whole time', () => {
+        expect(alsoCoverTimes(covered, planDay(covered, MONDAY), 'r-tod', 't-cara')).toEqual([{ start: '15:00', end: '16:00' }]);
+        // Dov is in Pre-K then: not free, so nothing is offered with him.
+        expect(alsoCoverTimes(covered, planDay(covered, MONDAY), 'r-tod', 't-dov')).toEqual([]);
+        // A time that would take Cara's break is never offered.
+        const busy = twice({ covers: covered.covers, usualBlocks: [...covered.usualBlocks, block('k1', 't-cara', 'break', '15:30', '16:00')] });
+        expect(alsoCoverTimes(busy, planDay(busy, MONDAY), 'r-tod', 't-cara')).toEqual([]);
+        // A room not in the plan, or no plan, offers nothing.
+        expect(alsoCoverTimes(covered, planDay(covered, MONDAY), 'r-gone', 't-cara')).toEqual([]);
+        expect(alsoCoverTimes(covered, undefined, 'r-tod', 't-cara')).toEqual([]);
     });
 });

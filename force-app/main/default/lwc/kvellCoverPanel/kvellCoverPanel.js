@@ -4,6 +4,11 @@ import { checkTimes } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
+// ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
+// Assign cover shares it) and never saved, so it is the admin's own note of who they have called.
+const asked = new Set();
+// An email address Kvell can open a message to: one @, no spaces, nothing that would add to the link.
+const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
 
 /**
  * Assign cover (R14): every active teacher, alphabetically, with plain facts about where they are
@@ -27,8 +32,18 @@ const focused = new WeakSet(); // panels that have taken focus once (not a field
  * Remove the mark, which asks first and sends `removefine` (ACT-60, ACT-61). Both bubble, so the
  * grid around the panel saves them through Kvell's door with the day's date.
  *
+ * Each teacher's row also says, as a fact, when choosing them would take their break or planning
+ * time ("Their break, 1:00 PM to 1:30 PM, would be lost", SHOW-86, D26); shows how to reach them
+ * from their record, their email and mobile as links, so the admin can call someone in (SHOW-85);
+ * and has "Asked, waiting", a tick for the admin alone, kept while this window is open and never
+ * saved (ACT-66). The list stays alphabetical and nobody is hidden (D23, D36).
+ *
+ * Opened in place on the grid it closes with Collapse; opened as a phone's full-screen sheet
+ * (`sheet`) it fills the screen and closes with Close (SHOW-88).
+ *
  * Inputs: `request` { roomId, start, end, assign?, fine? } (fine: the override marking the stretch,
- * as the plan lists it), `options` from coverageRules.coverOptions,
+ * as the plan lists it), `options` from coverageRules.coverOptions, `teachers` (their records, for
+ * how to reach them), `sheet` (true in a phone's sheet),
  * `covers` [{ id, name, start, end }] (the room's covers in the stretch), `rooms`, `words`,
  * `staffing` { have, need } (the stretch's teachers present and needed, for the summary line).
  * Events: `choose` { teacherId }, `remove` { coverId }, `close`, and, bubbling, `markfine`
@@ -41,6 +56,9 @@ export default class KvellCoverPanel extends LightningElement {
     @api rooms = [];
     @api words;
     @api staffing;
+    @api teachers = [];
+    @api sheet = false;
+    askedIds = [...asked]; // who is ticked "Asked, waiting", read again on each tick so the rows redraw
     search = ''; // what is typed in Find
     more = false; // more of the list lies below what shows
     confirming = null; // the cover whose Remove is being asked about
@@ -114,7 +132,17 @@ export default class KvellCoverPanel extends LightningElement {
 
     /** The panel, with the fade over its bottom edge while more of the list lies below. */
     get panelClass() {
-        return this.more ? 'panel kv-card kv-surface panel_more' : 'panel kv-card kv-surface';
+        return `panel kv-card kv-surface${this.isSheet ? ' panel_sheet' : ''}${this.more ? ' panel_more' : ''}`;
+    }
+
+    /** In a phone's full-screen sheet (SHOW-88), not in place on the grid. */
+    get isSheet() {
+        return this.sheet === true || this.sheet === '' || this.sheet === 'true';
+    }
+
+    /** Opened in place on the grid: its close is Collapse, with the drawn icon. */
+    get inPlace() {
+        return !this.isSheet;
     }
 
     // ---------- marking the room fine (D92, ACT-60, ACT-61) ----------
@@ -246,9 +274,9 @@ export default class KvellCoverPanel extends LightningElement {
         });
     }
 
-    /** It opened in place, widening the room's column, so closing it collapses the column. */
+    /** In place it widened the room's column, so closing collapses it; a phone's sheet closes (SHOW-88). */
     get closeLabel() {
-        return 'Collapse';
+        return this.isSheet ? 'Close' : 'Collapse';
     }
 
     get rows() {
@@ -262,12 +290,21 @@ export default class KvellCoverPanel extends LightningElement {
             // hears where they are and what choosing them would do with the button (ACT-19).
             const factsId = `facts-${o.teacherId}`;
             const effectsId = `effects-${o.teacherId}`;
+            const lostId = `lost-${o.teacherId}`;
+            const lost = o.facts
+                .filter((f) => f.status === 'break' || f.status === 'planning')
+                .map((f, i) => ({ key: `l${i}`, text: `Their ${word(f.status, this.words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
             return {
                 teacherId: o.teacherId,
                 factsId,
                 effectsId,
-                describedBy: effects.length > 0 ? `${factsId} ${effectsId}` : factsId,
+                lostId,
+                describedBy: [factsId, lost.length > 0 ? lostId : '', effects.length > 0 ? effectsId : ''].filter(Boolean).join(' '),
                 name,
+                lost,
+                hasLost: lost.length > 0,
+                ...this.contactOf(o.teacherId, name),
+                asked: this.askedIds.includes(o.teacherId),
                 // "Assign", as the panel is named: one word for the action on every screen (U15).
                 chooseLabel: `Assign ${name}`,
                 facts: o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` })),
@@ -275,6 +312,31 @@ export default class KvellCoverPanel extends LightningElement {
                 hasEffects: effects.length > 0
             };
         });
+    }
+
+    /** SHOW-85: their email and mobile from their record, each a link when it can be one. */
+    contactOf(teacherId, name) {
+        const record = (this.teachers ?? []).find((t) => t.id === teacherId) ?? {};
+        const email = typeof record.email === 'string' ? record.email.trim() : '';
+        const mobile = typeof record.mobile === 'string' ? record.mobile.trim() : '';
+        const dial = mobile.replace(/[^\d+]/g, '');
+        return {
+            email,
+            mobile,
+            hasContact: Boolean(email || mobile),
+            emailHref: EMAIL.test(email) ? `mailto:${email}` : null,
+            emailLabel: `Email ${name}, ${email}`,
+            mobileHref: /\d/.test(dial) ? `tel:${dial}` : null,
+            mobileLabel: `Call ${name}, ${mobile}`
+        };
+    }
+
+    /** ACT-66: "Asked, waiting" ticked or cleared, for this window only; nothing is sent. */
+    handleAsked(event) {
+        const id = event.target.dataset.asked;
+        if (event.target.checked) asked.add(id);
+        else asked.delete(id);
+        this.askedIds = [...asked];
     }
 
     get isEmpty() {

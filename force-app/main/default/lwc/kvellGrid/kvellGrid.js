@@ -1,4 +1,4 @@
-import { toMinutes } from 'c/coverageRules';
+import { toMinutes, coverOptions } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 
 /**
@@ -394,6 +394,24 @@ export function coverRemovedText({ teacher, room, on = '', start, end }, answer,
     if (answer.ok) return `Removed: ${teacher} is no longer ${word('covering', words)} ${room}${on}, ${spoken(start, end)}.`;
     const why = (typeof answer.error === 'string' ? answer.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be removed';
     return `${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed: ${why}.`;
+}
+
+/**
+ * ACT-65: after a cover saved, the same room's other times under that day for which the facts show
+ * the same teacher free: on shift and in no room for the whole of it. Never a time that would take
+ * their break or planning time, or one they aren't scheduled for, and never another teacher: Kvell
+ * only offers to repeat the admin's own choice (D23, D36). data and plan: the records held and the
+ * day planned from them; returns [{ start, end }] in the day's order.
+ */
+export function alsoCoverTimes(data, plan, roomId, teacherId) {
+    const room = plan?.rooms?.find((r) => r.roomId === roomId);
+    if (!room) return [];
+    return room.under
+        .filter((u) => {
+            const option = coverOptions(data, plan.date, roomId, u.start, u.end).find((o) => o.teacherId === teacherId);
+            return Boolean(option) && option.facts.every((f) => f.status === 'onShift');
+        })
+        .map((u) => ({ start: u.start, end: u.end }));
 }
 
 // ---------- names and time ----------

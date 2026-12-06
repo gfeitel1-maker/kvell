@@ -1,13 +1,14 @@
 <template>
     <div class="view kv-enter" lwc:if={hasPlan}>
         <template lwc:if={isClosed}>
-            <p class="closed kv-card kv-surface">{closedText}</p>
+            <p class="kv-card kv-surface kv-notice">{closedText}</p>
         </template>
         <template lwc:else>
-            <p lwc:if={hasNoRooms} class="closed kv-card kv-surface">{noRoomsText}</p>
+            <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
             <template lwc:else>
                 <div class="above">
-                    <button lwc:if={layout.under} class="skip kv-button kv-button_secondary kv-button_small kv-focus" onclick={goToUnder}>{layout.under}</button>
+                    <!-- Shown to everyone, above the grid (SHOW-87): it goes to the first stretch under. -->
+                    <button lwc:if={layout.under} class="skip kv-link" onclick={goToUnder}>{layout.under}</button>
                     <span lwc:if={shownText} class="shown kv-label" aria-hidden="true">{shownText}</span>
                 </div>
                 <div class={frameClass}>

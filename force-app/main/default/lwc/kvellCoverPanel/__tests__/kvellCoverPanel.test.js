@@ -112,7 +112,8 @@ describe('SHOW-1 assign cover in the one visual system', () => {
         const close = el.shadowRoot.querySelector('[data-close]');
         // Small, with the drawn collapse icon, as in the approved Option B head (U2).
         expect([close.className, close.textContent, close.querySelector('svg').getAttribute('aria-hidden')]).toEqual(['collapse kv-button kv-button_secondary kv-button_small kv-focus', 'Collapse', 'true']);
-        expect(el.shadowRoot.querySelector('header').className).toBe('panel-head kv-panel-head');
+        // The shared panel head (SHOW-80): no local copy of it.
+        expect(el.shadowRoot.querySelector('header').className).toBe('top kv-panel-head');
         const choose = [...el.shadowRoot.querySelectorAll('.option button')];
         expect([...new Set(choose.map((b) => b.className))]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');

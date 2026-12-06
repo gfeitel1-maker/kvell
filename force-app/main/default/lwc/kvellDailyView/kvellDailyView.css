@@ -13,12 +13,6 @@
     padding: var(--kv-space-4);
 }
 
-.closed {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
-}
-
 /* The room's name, what it needs and its day strip; the strips line up along the bottom of the head. */
 .room-head {
     display: flex;
@@ -107,29 +101,22 @@
     scroll-margin-top: 80px;
 }
 
-/* Above the grid: which rooms are in view while some are off to the side, and the button to the rooms under. */
+/* Above the grid: the link to the rooms under, shown to everyone (SHOW-87), on the left, and which
+   rooms are in view while some are off to the side, on the right. */
 .above {
-    position: relative;
     display: flex;
-    justify-content: flex-end;
-}
-
-.shown {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-4);
     padding-bottom: var(--kv-space-1);
 }
 
-/* Out of sight until it has keyboard focus, then over the grid's top left corner. */
 .skip {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 5;
+    font-size: var(--kv-text-sm);
 }
 
-/* Not clipped (a clipped box reads as cut off): unseen and not pressable until it has focus; still read aloud. */
-.skip:not(:focus) {
-    opacity: 0;
-    pointer-events: none;
+.shown {
+    margin-left: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

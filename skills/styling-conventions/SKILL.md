@@ -373,7 +373,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Empty states.** A list: `kv-empty`. A whole panel with nothing chosen: `<p class="kv-card kv-surface kv-empty">` (beside the list only, since the drawer hides it). A group with nothing in it: its title and a `kv-label` on one line (home `.group-head_empty`).
 
-**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". (Home, Daily view, a teacher's week and the frame still have local copies; see "Not to copy".)
+**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". (Home, a teacher's week and the frame still have local copies; see "Not to copy".)
 
 **The home** (D71, D72). A two-column grid (the list, then a 320px sticky actions column) of `kv-card kv-surface group`s with `.group-head`s and `kv-row`s carrying a 28px `.mark` in the coverage marks.
 
@@ -448,16 +448,15 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - Targets are at least 24px (WCAG 2.2, 2.5.8): `kv-link`, `kv-button_text`, and grid stretch buttons through `::before`.
 - Contrast: muted on white, grey and well is AA. Words on stripes use `kv-on-mark`.
 - Reduced motion: lifts, `kv-enter`, the drawer and `.expand` animations are off.
-- A skip button to the rooms under (`kvellDailyView .skip`) stays out of sight until focused.
+- The link to the rooms under (`kvellDailyView .skip`, a `kv-link` above the grid) is shown to everyone, not only to keyboard users (SHOW-87).
 
 ## Not to copy (drift being fixed)
 Delete each line here once it is fixed.
 - `‹`/`›` typed into link words (`kvellCalendar`): use `kv-link_back`/`kv-link_forward`.
 - `--kv-lift-shadow` against `--kv-shadow-lift`: two names for one plane (kvellHome's tests still look for `--kv-lift-shadow` on the chosen tab, so the merge goes with them).
-- Local list resets on `.column` (DailyView, TeacherWeek): `kv-grid` already does it.
-- `kvellCoverPanel` local `.panel-head`, and its Remove as a small outlined button: use the shared panel head and `kv-button_text`.
+- Local list resets on `.column` (TeacherWeek): `kv-grid` already does it.
 - `kvellTeacherWeek` local teacher marks (`seg_onShift`, `seg_away`, `seg_conflict`, `seg_absent` with borders) and its `.confirm`: use `kv-mark-shift`, `kv-mark-break`, `kv-mark-double`, `kv-mark-absent` and `kv-ask`.
-- Whole-screen messages copied locally (`kvellHome .note`, `kvellDailyView .closed`, `kvellTeacherWeek .missing`, `kvellApp .loading`): use `kv-notice`.
+- Whole-screen messages copied locally (`kvellHome .note`, `kvellTeacherWeek .missing`, `kvellApp .loading`): use `kv-notice`.
 - Group heads and list heads copied locally (`kvellHome`, `kvellCalendar`): use `kv-group-head` and `kv-list-head`.
 - Raw values and stray widths in the frame (`kvellNav` 9px and 7px, `kvellHome` 7px and 1180px, `kvellApp` 1179px, `kvellCalendar` 3px and 4px, `kvellSalesforceApp` 16px and 12px) and the grid's raw 4px corners.
 - `kvellSalesforceApp`'s error box: a bare `kv-card kv-alert` that lifts though nobody can press it.
