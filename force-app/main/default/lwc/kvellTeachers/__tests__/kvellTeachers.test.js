@@ -1650,7 +1650,7 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(styles).not.toMatch(/position: sticky|grid-template-columns: minmax\(0, 1fr\) 380px/);
         // The same width and narrow point as Rooms: both are the shared kv-split; the drawer itself is the shared kv-panel.
         const shared = cssOf('kvellStyles');
-        expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) 380px;/);
+        expect(shared).toMatch(/\.kv-split \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--kv-panel-width\);/);
         expect(shared).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.kv-split \{\s*grid-template-columns: minmax\(0, 1fr\);/);
         expect(shared).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;/);
         const el = render(center());

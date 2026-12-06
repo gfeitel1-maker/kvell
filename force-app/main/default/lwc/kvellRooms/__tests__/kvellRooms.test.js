@@ -980,7 +980,7 @@ describe('the side panel', () => {
         expect([$(el, 'aside').className, $(el, 'aside').getAttribute('aria-label')]).toEqual(['side kv-panel kv-panel-open', 'Pre-K']);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         const narrow = shared.slice(shared.indexOf('@media (max-width: 1179.98px)'));
-        expect(narrow).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;[^}]*right: 0;[^}]*width: min\(380px, 100%\);[^}]*overflow-y: auto;[^}]*box-shadow: var\(--kv-shadow-overlay/);
+        expect(narrow).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*position: fixed;[^}]*right: 0;[^}]*width: min\(var\(--kv-panel-width\), 100%\);[^}]*overflow-y: auto;[^}]*box-shadow: var\(--kv-shadow-overlay/);
         expect(narrow).toMatch(/\.kv-panel:not\(\.kv-panel-open\) > :not\(\.kv-status\) \{\s*display: none;/);
         expect(shared).toMatch(/\n\.kv-panel \{[^}]*position: sticky;[^}]*overflow-y: auto;/);
         // The age group editor's kind line, and a new one's title says what it is with no kind line.
