@@ -20,6 +20,7 @@
 
 .week-nav {
     display: inline-flex;
+    flex-wrap: wrap;
     gap: var(--kv-space-1);
 }
 
@@ -37,6 +38,7 @@
     margin: 0;
     padding: var(--kv-space-3) var(--kv-space-4);
     font-size: var(--kv-text-sm);
+    overflow-wrap: anywhere;
 }
 
 .fact dd {
@@ -47,38 +49,11 @@
     display: block;
 }
 
-/* With a narrow window the week scrolls sideways; days never wrap under the time gutter (D69). */
-.scroller {
-    overflow: auto;
-    max-height: calc(100vh - 240px);
-}
-
-.scroller:hover {
-    transform: none;
-    box-shadow: none;
-}
-
-.head,
-.body {
-    display: grid;
-}
-
-.head {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    background: var(--kv-white);
-    border-bottom: 1px solid var(--kv-line);
-}
-
-.gutter {
-    position: sticky;
-    left: 0;
-    z-index: 3;
-    background: var(--kv-white);
-    border-right: 1px solid var(--kv-line);
-}
-
+/*
+ * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
+ * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.
+ * Today is named with the shared Today pill, never shaded like the chosen item (D68, D73).
+ */
 .day-head {
     display: flex;
     flex-direction: column;
@@ -86,17 +61,6 @@
     padding: var(--kv-space-2);
     border-left: 1px solid var(--kv-line-faint);
     font-size: var(--kv-text-sm);
-}
-
-/* Today is named and its number sits in a filled blue circle, as on the calendar, so it never
-   looks like the chosen item (D68, D73). */
-.day-head_today .day-number {
-    min-width: 18px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    text-align: center;
 }
 
 .day-name {
@@ -118,51 +82,8 @@
     text-decoration: underline;
 }
 
-.today-tag {
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    font-size: var(--kv-text-xs);
-}
-
 .day-special {
     overflow-wrap: anywhere;
-}
-
-.body {
-    position: relative;
-}
-
-/* Faint lines at each hour, fainter at each half hour (D56). */
-.lines {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-}
-
-.line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    border-top: 1px solid var(--kv-line);
-}
-
-.line_half {
-    border-top-color: var(--kv-line-faint);
-}
-
-.hour {
-    position: absolute;
-    right: var(--kv-space-2);
-    transform: translateY(2px);
-}
-
-.column {
-    position: relative;
-    z-index: 1;
-    border-left: 1px solid var(--kv-line-faint);
 }
 
 .unloaded {
@@ -170,37 +91,4 @@
     top: var(--kv-space-2);
     left: var(--kv-space-2);
     right: var(--kv-space-2);
-}
-
-/* A stretch of the room's coverage, in the shared marks, as the day grid draws it. */
-.seg {
-    position: absolute;
-    left: var(--kv-space-1);
-    right: var(--kv-space-1);
-    box-sizing: border-box;
-    margin: 0;
-    border: 0;
-    padding: 2px var(--kv-space-2);
-    overflow: hidden;
-    font: inherit;
-    font-size: var(--kv-text-xs);
-    font-weight: 600;
-    line-height: 1.2;
-    text-align: left;
-    vertical-align: top;
-    color: var(--kv-ink);
-}
-
-.seg-label {
-    padding: 0 4px;
-    border-radius: 3px;
-    background: var(--kv-white);
-}
-
-button.seg {
-    min-height: 6px;
-}
-
-.seg.kv-mark-nolead {
-    border: 2px dashed var(--kv-blue);
 }

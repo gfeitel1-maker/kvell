@@ -32,7 +32,7 @@
                     </template>
                 </div>
                 <c-kvell-calendar lwc:if={isCalendar} data={data} today={today} onopenday={openDay}></c-kvell-calendar>
-                <c-kvell-rooms lwc:if={isRooms} data={data} today={today} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
+                <c-kvell-rooms lwc:if={isRooms} data={data} today={today} room-id={roomId} age-group-id={ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>

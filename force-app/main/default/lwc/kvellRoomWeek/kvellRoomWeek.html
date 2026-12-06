@@ -6,7 +6,7 @@
                 <span class="week-label" data-week>{view.weekLabel}</span>
                 <span class="week-nav" role="group" aria-label="Choose a week">
                     <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" disabled={isThisWeek} onclick={thisWeek}>This week</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={thisWeekDisabled} onclick={thisWeek}>This week</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
                 </span>
             </template>
@@ -34,13 +34,13 @@
             </dl>
 
             <p lwc:if={view.inactive} class="message kv-card kv-surface" role="status">{view.inactive}</p>
-            <div lwc:else class="scroller kv-card">
+            <div lwc:else class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={view.columns} for:item="day">
-                        <div key={day.date} class={day.headClass} data-date={day.date}>
+                        <div key={day.date} class="day-head" data-date={day.date}>
                             <button class="day-name kv-focus" aria-current={day.current} aria-label={day.openLabel} data-date={day.date} onclick={openDay}>
-                                <span class="day-weekday">{day.weekday} </span><span class="day-number">{day.number}</span><span lwc:if={day.isToday} class="today-tag"> Today</span>
+                                <span class="day-weekday">{day.weekday} </span><span class="day-number">{day.number}</span><span lwc:if={day.isToday} class="kv-today"> Today</span>
                             </button>
                             <span class="day-needs kv-label">{day.needs}</span>
                             <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
@@ -75,12 +75,12 @@
                                         data-end={seg.end}
                                         onclick={openStretch}
                                     >
-                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
                                     </button>
                                 </template>
                                 <template lwc:else>
                                     <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
-                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
                                     </span>
                                 </template>
                             </template>

@@ -84,7 +84,8 @@ export function roundUp({ data, today, chosen }) {
     const coverage = [];
     const noLeadRooms = [];
     const setup = [];
-    const fixInRooms = { key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms' };
+    // Fixing a setup need opens Rooms with the room or age group to fix chosen.
+    const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
@@ -109,7 +110,7 @@ export function roundUp({ data, today, chosen }) {
                 title: name,
                 detail: `Its need can't be worked out: ${planned.children === null ? 'the child count' : `the ${w('ratio')}`} needs fixing`,
                 tag: 'Setup',
-                actions: [fixInRooms, { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
+                actions: [fixInRooms({ roomId: planned.roomId }), { key: 'grid', label: 'Open in the grid', roomId: planned.roomId }]
             });
         }
     }
@@ -151,7 +152,7 @@ export function roundUp({ data, today, chosen }) {
                 title: g.name?.trim() || NO_NAME,
                 detail: `Its ${w('ratio')} isn't usable: children per ${w('teacher')} must be 1 or more`,
                 tag: 'Setup',
-                actions: [fixInRooms]
+                actions: [fixInRooms({ ageGroupId: g.id })]
             });
         }
     }

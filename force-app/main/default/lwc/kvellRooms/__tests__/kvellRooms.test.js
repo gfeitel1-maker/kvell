@@ -26,9 +26,9 @@ function withExtras(overrides = {}) {
 
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
-const rows = (el, list) => all(el, `[data-list="${list}"] button.row`);
+const rows = (el, list) => all(el, `[data-list="${list}"] button.kv-row`);
 /** A row as it reads: its name, its facts line, and its tag (if any). */
-const cells = (row) => [row.querySelector('b').textContent, row.querySelector('.facts').textContent, row.querySelector('.tag')?.textContent ?? ''];
+const cells = (row) => [row.querySelector('b').textContent, row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag')?.textContent ?? ''];
 const chosenRows = (el, list) => rows(el, list).filter((r) => r.classList.contains('kv-selected'));
 const flush = () => Promise.resolve();
 const saved = (el) => {
@@ -52,11 +52,11 @@ const submit = async (el) => {
     await flush();
 };
 const chooseRoom = async (el, id) => {
-    $(el, `[data-list="rooms"] button.row[data-id="${id}"]`).click();
+    $(el, `[data-list="rooms"] button.kv-row[data-id="${id}"]`).click();
     await flush();
 };
 const chooseGroup = async (el, id) => {
-    $(el, `[data-list="ageGroups"] button.row[data-id="${id}"]`).click();
+    $(el, `[data-list="ageGroups"] button.kv-row[data-id="${id}"]`).click();
     await flush();
 };
 const errorOf = (el, field) => {
@@ -79,7 +79,7 @@ describe('rooms list', () => {
         ]);
         // The same list as Teachers and Leave (D68): a row button each, its name in bold, never a table.
         expect(all(el, 'table')).toHaveLength(0);
-        expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'row kv-focus']));
+        expect(rows(el, 'rooms').map((r) => [r.tagName, r.className])).toEqual(Array(4).fill(['BUTTON', 'kv-row kv-focus']));
         // The list's heading doesn't repeat the page's title ("Rooms", the frame's h1).
         expect(all(el, 'h2').map((h) => h.textContent)).toEqual(['All rooms', 'All age groups']);
     });
@@ -108,21 +108,21 @@ describe('rooms list', () => {
             ['Pre-K', '1 to 10, nap same · used by 2 rooms', ''],
             ['Toddlers', '1 to 4, nap 1 to 8 · used by 2 rooms', '']
         ]);
-        expect(rows(el, 'ageGroups').map((r) => [r.tagName, r.className])).toEqual(Array(3).fill(['BUTTON', 'row kv-focus']));
+        expect(rows(el, 'ageGroups').map((r) => [r.tagName, r.className])).toEqual(Array(3).fill(['BUTTON', 'kv-row kv-focus']));
     });
 
     test('ROOMS-1 ROOMS-6 with nothing set up, each list says what to do', () => {
         const el = render({ center: {}, rooms: [], ageGroups: [] });
-        expect(all(el, '.empty').map((p) => p.textContent)).toEqual([
+        expect(all(el, '[data-list] .kv-empty').map((p) => p.textContent)).toEqual([
             'No rooms set up yet. Add one to start.',
             'No age groups yet. Add one, then give each room its age groups.'
         ]);
-        expect(all(el, 'button.row')).toHaveLength(0);
+        expect(all(el, 'button.kv-row')).toHaveLength(0);
     });
 
     test('ROOMS-1 data arriving without lists still renders, and no data renders nothing', async () => {
         const el = render({});
-        expect(all(el, '.empty')).toHaveLength(2);
+        expect(all(el, '[data-list] .kv-empty')).toHaveLength(2);
         el.data = undefined;
         await flush();
         expect($(el, '.rooms')).toBeNull();
@@ -153,10 +153,10 @@ describe('choosing and editing', () => {
         expect($(el, '.editor-empty').textContent).toBe('Choose one of the rooms or age groups to change it, or add one.');
         await chooseRoom(el, 'r-tod');
         const row = rows(el, 'rooms').find((r) => r.dataset.id === 'r-tod');
-        expect(row.className).toBe('row kv-focus kv-selected');
+        expect(row.className).toBe('kv-row kv-focus kv-selected');
         expect(chosenRows(el, 'rooms')).toEqual([row]);
-        expect($(el, 'button.row[data-id="r-tod"]').getAttribute('aria-pressed')).toBe('true');
-        expect($(el, 'button.row[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
+        expect($(el, 'button.kv-row[data-id="r-tod"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, 'button.kv-row[data-id="r-pre"]').getAttribute('aria-pressed')).toBe('false');
         expect($(el, 'form h2').textContent).toBe('Change room: Toddlers');
         expect($(el, 'aside form')).not.toBeNull();
         // Beside the lists: the screen is two columns, the lists first and the editor second; on a
@@ -173,21 +173,82 @@ describe('choosing and editing', () => {
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-selected \{[^}]*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
         expect(css).not.toMatch(/border-left\s*:|inset\s+\d+px\s+0\s+0/);
-        expect(css).toMatch(/\.row\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*\}/);
-        const chosenRules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(([, selector]) => selector.includes('kv-selected'));
-        expect(chosenRules.map(([, , body]) => body.trim())).toEqual(['background-color: var(--kv-blue-tint);']);
+        // The row, its shade and the outline are the shared list row's (.kv-row, .kv-selected): no local copy.
+        expect(shared).toMatch(/\.kv-row\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*\}/);
+        expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/kv-selected|\.row\b|\.tag\b|\.facts\b|\.status\b|\.empty\b/);
     });
 
     test('ROOMS-2 choosing an age group does the same in its own list', async () => {
         const el = render();
         await chooseGroup(el, 'tod');
         expect(chosenRows(el, 'ageGroups').map((r) => r.dataset.id)).toEqual(['tod']);
-        expect($(el, '[data-list="ageGroups"] button.row[data-id="tod"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '[data-list="ageGroups"] button.kv-row[data-id="tod"]').getAttribute('aria-pressed')).toBe('true');
         expect(chosenRows(el, 'rooms')).toHaveLength(0);
         expect($(el, 'form h2').textContent).toBe('Change age group: Toddlers');
         expect($(el, '[data-note="use"]').textContent).toBe('Used by Toddlers, Mixed.');
         await chooseGroup(el, 'inf');
         expect($(el, '[data-note="use"]').textContent).toBe('No room uses it yet.');
+    });
+});
+
+describe('asked for a room or age group', () => {
+    test('ROOMS-14 a roomId chooses that room with its editor open once it is in the records; focus stays where the frame put it', async () => {
+        const el = createElement('c-kvell-rooms', { is: KvellRooms });
+        el.roomId = 'r-mix';
+        el.ageGroupId = null;
+        expect([el.roomId, el.ageGroupId]).toEqual(['r-mix', null]);
+        el.data = withExtras();
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        expect(chosenRows(el, 'rooms').map((r) => [r.dataset.id, r.getAttribute('aria-pressed')])).toEqual([['r-mix', 'true']]);
+        expect($(el, 'form h2').textContent).toBe('Change room: Mixed');
+        expect($(el, '[data-field="name"]').value).toBe('Mixed');
+        expect(el.shadowRoot.activeElement).toBeNull();
+        expect([el.roomId, el.ageGroupId]).toEqual(['r-mix', null]);
+        // Closing it returns focus to its row, as if it had been chosen there.
+        $(el, '[data-action="cancel"]').click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="rooms"] button.kv-row[data-id="r-mix"]'));
+        expect(el.roomId).toBeNull();
+    });
+
+    test('ROOMS-14 an ageGroupId chooses that age group; one not yet in the records is chosen when it arrives, and a later choice stays', async () => {
+        const el = render();
+        el.ageGroupId = 'tod';
+        await flush();
+        expect(chosenRows(el, 'ageGroups').map((r) => r.dataset.id)).toEqual(['tod']);
+        expect($(el, 'form h2').textContent).toBe('Change age group: Toddlers');
+        expect([el.roomId, el.ageGroupId]).toEqual([null, 'tod']);
+
+        el.ageGroupId = 'twos';
+        el.roomId = null; // the frame sends both; a blank room doesn't cancel the age group asked for
+        await flush();
+        expect(el.ageGroupId).toBe('twos');
+        expect($(el, 'form h2').textContent).toBe('Change age group: Toddlers');
+        el.data = withExtras({ ageGroups: [...smallCenter().ageGroups, { id: 'twos', name: 'Twos', childrenPerTeacher: 6 }] });
+        await flush();
+        expect($(el, 'form h2').textContent).toBe('Change age group: Twos');
+
+        // Once chosen, new records don't pull the editor back to it.
+        await chooseRoom(el, 'r-pre');
+        el.data = withExtras();
+        await flush();
+        expect($(el, 'form h2').textContent).toBe('Change room: Pre-K');
+    });
+
+    test('ROOMS-14 one that never arrives chooses nothing, and clearing the ask forgets it', async () => {
+        const el = render();
+        el.roomId = 'gone';
+        await flush();
+        expect(chosenRows(el, 'rooms')).toHaveLength(0);
+        expect($(el, '.editor-empty')).not.toBeNull();
+        expect(el.roomId).toBe('gone');
+        el.roomId = '';
+        expect(el.roomId).toBeNull();
+        el.data = withExtras({ rooms: [{ id: 'gone', name: 'Back', active: true, childCount: 1 }] });
+        await flush();
+        expect($(el, '.editor-empty')).not.toBeNull();
     });
 
     test('ROOMS-3 the room editor holds every field and sends the room with its age groups', async () => {
@@ -213,12 +274,12 @@ describe('choosing and editing', () => {
             kind: 'room',
             record: { id: 'r-tod', name: 'Toddler room', displayOrder: null, childCount: 9, napStart: null, napEnd: null, active: true, ageGroupIds: ['inf', 'pre'] }
         });
-        expect($(el, '.status').textContent).toBe('Sent Toddler room to be saved. If Salesforce refuses it, the reason shows at the top of the page.');
+        expect($(el, '.kv-status').textContent).toBe('Sent Toddler room to be saved. If Salesforce refuses it, the reason shows at the top of the page.');
         expect($(el, 'form')).not.toBeNull();
         // The records come back (the save went through): the line has done its job; the editor stays.
         el.data = withExtras();
         await flush();
-        expect($(el, '.status').textContent).toBe('');
+        expect($(el, '.kv-status').textContent).toBe('');
         expect($(el, 'form h2').textContent).toBe('Change room: Toddlers');
     });
 
@@ -243,7 +304,7 @@ describe('choosing and editing', () => {
         expect($(el, 'form h2').textContent).toBe('Add room');
         expect($(el, '[data-field="name"]').value).toBe('Garden');
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBe('true');
-        expect($(el, '.status').textContent).toBe(
+        expect($(el, '.kv-status').textContent).toBe(
             'Sending Garden to be saved. If Salesforce refuses it, the reason shows at the top of the page and what you typed stays here to correct.'
         );
         await submit(el);
@@ -256,11 +317,11 @@ describe('choosing and editing', () => {
         expect($(el, 'form h2').textContent).toBe('Change room: Garden');
         expect(el.shadowRoot.activeElement).toBe($(el, 'form h2'));
         expect($(el, '[data-action="save"]').getAttribute('aria-disabled')).toBeNull();
-        expect($(el, '.status').textContent).toBe('Saved Garden.');
+        expect($(el, '.kv-status').textContent).toBe('Saved Garden.');
         expect(chosenRows(el, 'rooms').map((r) => r.dataset.id)).toEqual(['r-new']);
         $(el, '[data-action="cancel"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, 'button.row[data-id="r-new"]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, 'button.kv-row[data-id="r-new"]'));
     });
 
     test('ROOMS-3 a new room Salesforce refuses keeps everything typed, and Save works again', async () => {
@@ -475,7 +536,7 @@ describe('words and access', () => {
         const el = render(withExtras({ words: { ageGroup: 'class', room: 'family', rooms: 'families' }, ageGroups: [] }));
         expect($(el, '[data-action="add-age-group"]').textContent).toBe('Add class');
         expect($(el, '[data-list="ageGroups"] h2').textContent).toBe('All classes');
-        expect($(el, '.empty').textContent).toBe('No classes yet. Add one, then give each family its classes.');
+        expect($(el, '[data-list] .kv-empty').textContent).toBe('No classes yet. Add one, then give each family its classes.');
     });
 
     test('ROOMS-13 keyboard and screen reader: named buttons, labelled inputs, errors tied to fields, focus to the first error, Escape closes', async () => {
@@ -535,11 +596,11 @@ describe('words and access', () => {
         expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex')]).toEqual([heading, '-1']);
         $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, 'button.row[data-id="r-pre"]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, 'button.kv-row[data-id="r-pre"]'));
         await chooseGroup(el, 'tod');
         $(el, '[data-action="cancel"]').click();
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="ageGroups"] button.row[data-id="tod"]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="ageGroups"] button.kv-row[data-id="tod"]'));
         // Add: saving a new one keeps the editor open, focus on Save, until it arrives; then its
         // heading takes focus as its Change editor.
         $(el, '[data-action="add-age-group"]').click();
@@ -559,7 +620,7 @@ describe('words and access', () => {
         expect([$(el, '[data-field="childrenPerTeacher"]').value, $(el, '[data-field="napChildrenPerTeacher"]').value]).toEqual(['12', '']);
         $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="ageGroups"] button.row[data-id="g4"]'));
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-list="ageGroups"] button.kv-row[data-id="g4"]'));
         $(el, '[data-action="add-room"]').click();
         await flush();
         $(el, '[data-action="cancel"]').click();

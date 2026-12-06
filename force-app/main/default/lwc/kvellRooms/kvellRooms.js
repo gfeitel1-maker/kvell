@@ -23,7 +23,9 @@ import {
  * edits the form (after a refusal, shown at the top of the page), Save works again and nothing
  * typed is lost.
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`.
+ * Inputs: `data` (the rules input, docs/data.md), `today`, and optionally `roomId` or `ageGroupId`:
+ * that room or age group is chosen, its editor open, as soon as it is in the records (the home's
+ * "Fix it in Rooms" sends the one to fix). Focus stays where the frame puts it (the page's title).
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record } } (a room's
  * ageGroupIds set its links; no id creates it); `navigate` { screen: 'room', roomId } to open a
  * room's week.
@@ -40,6 +42,7 @@ export default class KvellRooms extends LightningElement {
     focusNext = null; // what to focus once the screen has drawn
     pending = null; // a new record sent to be saved: { kind, name, known: ids of that kind before }
     waiting = false; // Save waits for the records to come back
+    wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
 
     /**
      * New records mean a save went through (or other news): the "Sent" line has done its job. A new
@@ -54,14 +57,59 @@ export default class KvellRooms extends LightningElement {
         this.status = '';
         this.waiting = false;
         const made = this.pending && this.arrived(this.pending);
-        if (!made) return;
-        const room = this.pending.kind === 'room';
-        this.pending = null;
-        this.chosen = { kind: room ? 'room' : 'ageGroup', id: made.id };
-        this.draft = room ? roomDraft(made) : ageGroupDraft(made);
-        this.opener = `[data-list="${room ? 'rooms' : 'ageGroups'}"] button.row[data-id="${made.id}"]`;
-        this.focusNext = '[data-editor-title]';
-        this.status = `Saved ${nameOf(made)}.`;
+        if (made) {
+            const room = this.pending.kind === 'room';
+            this.pending = null;
+            this.chosen = { kind: room ? 'room' : 'ageGroup', id: made.id };
+            this.draft = room ? roomDraft(made) : ageGroupDraft(made);
+            this.opener = rowOf(this.chosen);
+            this.focusNext = '[data-editor-title]';
+            this.status = `Saved ${nameOf(made)}.`;
+        }
+        this.chooseWanted();
+    }
+
+    /** The room asked for (until it is chosen), or the room being changed. */
+    @api
+    get roomId() {
+        return this.idOf('room');
+    }
+    set roomId(value) {
+        this.want('room', value);
+    }
+
+    /** The age group asked for (until it is chosen), or the age group being changed. */
+    @api
+    get ageGroupId() {
+        return this.idOf('ageGroup');
+    }
+    set ageGroupId(value) {
+        this.want('ageGroup', value);
+    }
+
+    idOf(kind) {
+        const at = this.wanted ?? this.chosen;
+        return at?.kind === kind ? at.id : null;
+    }
+
+    want(kind, id) {
+        if (!id) {
+            if (this.wanted?.kind === kind) this.wanted = null;
+            return;
+        }
+        this.wanted = { kind, id };
+        this.chooseWanted();
+    }
+
+    /** Choose the room or age group asked for as soon as it is in the records, its editor open. */
+    chooseWanted() {
+        const wanted = this.wanted;
+        const room = wanted?.kind === 'room';
+        const record = wanted && (room ? this.findRoom(wanted.id) : this.findAgeGroup(wanted.id));
+        if (!record) return;
+        this.wanted = null;
+        this.open(wanted, room ? roomDraft(record) : ageGroupDraft(record), rowOf(wanted));
+        this.focusNext = null;
     }
 
     /** The record a pending save created: of its kind, not there before, with the name sent. */
@@ -292,12 +340,12 @@ export default class KvellRooms extends LightningElement {
 
     chooseRoom(event) {
         const room = this.findRoom(event.currentTarget.dataset.id);
-        this.open({ kind: 'room', id: room.id }, roomDraft(room), `[data-list="rooms"] button.row[data-id="${room.id}"]`);
+        this.open({ kind: 'room', id: room.id }, roomDraft(room), rowOf({ kind: 'room', id: room.id }));
     }
 
     chooseAgeGroup(event) {
         const group = this.findAgeGroup(event.currentTarget.dataset.id);
-        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), `[data-list="ageGroups"] button.row[data-id="${group.id}"]`);
+        this.open({ kind: 'ageGroup', id: group.id }, ageGroupDraft(group), rowOf({ kind: 'ageGroup', id: group.id }));
     }
 
     addRoom() {
@@ -386,7 +434,10 @@ export default class KvellRooms extends LightningElement {
 }
 
 /** A list row: a button like the Teachers and Leave rows (D68), shaded with a full outline when chosen (D73). */
-const rowClass = (chosen) => `row kv-focus${chosen ? ' kv-selected' : ''}`;
+/** The selector of a room's or age group's row button. */
+const rowOf = ({ kind, id }) => `[data-list="${kind === 'room' ? 'rooms' : 'ageGroups'}"] button.kv-row[data-id="${id}"]`;
+
+const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;
 
 const text = (v) => (v === null || v === undefined ? '' : String(v));
 

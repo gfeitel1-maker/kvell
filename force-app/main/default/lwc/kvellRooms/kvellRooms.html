@@ -9,15 +9,12 @@
                 <template lwc:if={hasRooms}>
                     <template for:each={rooms} for:item="room">
                         <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
-                            <span class="what">
-                                <b>{room.name}</b>
-                                <span class="facts">{room.facts}</span>
-                            </span>
-                            <span lwc:if={room.inactive} class="tag">Inactive</span>
+                            <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
+                            <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
                         </button>
                     </template>
                 </template>
-                <p lwc:else class="empty kv-label">{noRoomsText}</p>
+                <p lwc:else class="kv-empty">{noRoomsText}</p>
             </section>
 
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
@@ -28,19 +25,16 @@
                 <template lwc:if={hasAgeGroups}>
                     <template for:each={ageGroups} for:item="group">
                         <button key={group.id} class={group.className} aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>
-                            <span class="what">
-                                <b>{group.name}</b>
-                                <span class="facts">{group.facts}</span>
-                            </span>
+                            <span class="kv-row-what"><b>{group.name}</b><span>{group.facts}</span></span>
                         </button>
                     </template>
                 </template>
-                <p lwc:else class="empty kv-label">{noAgeGroupsText}</p>
+                <p lwc:else class="kv-empty">{noAgeGroupsText}</p>
             </section>
         </div>
 
         <aside class="side" aria-label="Editor">
-            <p class="kv-label status" role="status">{status}</p>
+            <p class="kv-status kv-label" role="status">{status}</p>
             <form lwc:if={hasEditor} class="kv-card kv-surface editor" novalidate onsubmit={save} onkeydown={handleKey}>
                 <div class="panel-head">
                     <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h2>
@@ -129,7 +123,7 @@
                     <button type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                 </div>
             </form>
-            <p lwc:else class="kv-card kv-surface editor-empty kv-label">{emptyEditorText}</p>
+            <p lwc:else class="kv-card kv-surface kv-empty editor-empty">{emptyEditorText}</p>
         </aside>
     </div>
 </template>

@@ -129,11 +129,13 @@ describe('home', () => {
             return [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.disabled, b.dataset.screen]);
         };
         expect(await actionsOf(0)).toEqual([['Fix it in Rooms', false, 'rooms'], ['Open in the grid', false, undefined]]);
+        panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
         expect(await actionsOf(1)).toEqual([['Change a usual schedule in Teachers', false, 'teachers'], ['Open in the grid', false, undefined]]);
         panel(el, 'chosen').querySelector('[data-action="teachers"]').click();
         expect(await actionsOf(2)).toEqual([['Fix it in Rooms', false, 'rooms']]);
         panel(el, 'chosen').querySelector('[data-action="rooms"]').click();
-        expect(went.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'teachers' }, { screen: 'rooms' }]);
+        // Rooms opens with the room or age group to fix chosen.
+        expect(went.mock.calls.map((c) => c[0].detail)).toEqual([{ screen: 'rooms', roomId: 'r-pre' }, { screen: 'teachers' }, { screen: 'rooms', ageGroupId: 'bad' }]);
         expect(panel(el, 'chosen').textContent).not.toMatch(/built/);
     });
 

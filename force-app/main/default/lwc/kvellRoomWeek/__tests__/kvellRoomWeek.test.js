@@ -45,6 +45,12 @@ describe("one room's week", () => {
         expect(all(el, '.line_half').length).toBeGreaterThan(5);
         expect($(el, '.head').getAttribute('style')).toContain('grid-template-columns:64px repeat(7, minmax(96px, 1fr))');
         expect($(el, '.body').getAttribute('style')).toContain(`height:${11 * 60 * 1.5}px`);
+        // The day grid's frame (kv-grid: sticky head, 24px stretch targets, one height), counts on
+        // the shared white backing, and no local copy of any of it.
+        expect($(el, '.scroller').className).toBe('scroller kv-card kv-surface kv-grid');
+        expect(all(el, '.seg-label').every((l) => l.classList.contains('kv-on-mark'))).toBe(true);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomWeek.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).not.toMatch(/\.(scroller|head|body|gutter|lines?|line_half|hour|column|seg|seg-label)\b(?!-)/);
     });
 
     test('ROOMS-8 each day is the room\'s coverage exactly as the day grid draws it, with its counts and needs', () => {
@@ -82,12 +88,20 @@ describe("one room's week", () => {
 
     test('ROOMS-8 previous and next week move a week at a time; This week comes back', async () => {
         const el = render();
-        expect($(el, '[data-nav="this"]').disabled).toBe(true);
+        // This week is shown: "This week" says it can't be used but stays focusable, so pressing it
+        // never drops focus (aria-disabled, as the grid's Today), and pressing it changes nothing.
+        const thisWeek = $(el, '[data-nav="this"]');
+        expect([thisWeek.disabled, thisWeek.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        thisWeek.focus();
+        thisWeek.click();
+        await flush();
+        expect(el.shadowRoot.activeElement).toBe(thisWeek);
+        expect($(el, '[data-week]').textContent).toBe('December 7 to 13, 2026');
         $(el, '[data-nav="next"]').click();
         await flush();
         expect($(el, '[data-week]').textContent).toBe('December 14 to 20, 2026');
-        expect($(el, '.today-tag')).toBeNull();
-        expect($(el, '[data-nav="this"]').disabled).toBe(false);
+        expect($(el, '.kv-today')).toBeNull();
+        expect($(el, '[data-nav="this"]').getAttribute('aria-disabled')).toBe('false');
         $(el, '[data-nav="previous"]').click();
         $(el, '[data-nav="previous"]').click();
         await flush();
@@ -352,13 +366,11 @@ describe("one room's week", () => {
         expect(all(el, '.day-name')[1].getAttribute('aria-label')).toBe('Tue 8 Today: open Tuesday, December 8 on the grid');
         expect(dayNames(el).slice(0, 2)).toEqual(['Mon 7', 'Tue 8 Today']);
         for (const b of all(el, '.day-name')) expect(b.getAttribute('aria-label').startsWith(`${b.textContent}:`)).toBe(true);
-        expect($(el, '.day-head_today')).not.toBeNull();
-        expect($(el, '.day-head_today .today-tag').textContent.trim()).toBe('Today');
-        // Today is named and its number circled, as on the calendar; never the chosen look (kv-selected, D73).
-        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomWeek.css'), 'utf8');
-        const todayRules = css.match(/\.day-head_today[^{]*\{[^}]*\}/g).join(' ');
-        expect(todayRules).toContain('.day-head_today .day-number');
-        expect(todayRules).not.toMatch(/blue-tint|box-shadow|outline/);
+        // Today is named with the shared Today pill, as on the day grid and the calendar; no filled
+        // number circle and no local copy of the pill, and never the chosen look (kv-selected, D73).
+        expect(all(el, '.kv-today').map((t) => [t.closest('.day-head').dataset.date, t.textContent.trim()])).toEqual([['2026-12-08', 'Today']]);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomWeek.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+        expect(css).not.toMatch(/today|day-number|border-radius|kv-blue\b|kv-white/);
         expect($(el, '.kv-selected')).toBeNull();
         expect(segs(el, '2026-12-12').every((s) => s.getAttribute('role') === 'note' && s.getAttribute('aria-label'))).toBe(true);
         expect($(el, '[role="group"]').getAttribute('aria-label')).toBe('Choose a week');

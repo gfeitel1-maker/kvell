@@ -67,8 +67,9 @@ export default class KvellRoomWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
-    get isThisWeek() {
-        return this.input.weeks === 0;
+    /** This week is already shown: "This week" can't be used, but keeps focus (aria-disabled, not disabled), as the grid's Today does. */
+    get thisWeekDisabled() {
+        return String(this.input.weeks === 0);
     }
 
     previousWeek() {
@@ -80,7 +81,7 @@ export default class KvellRoomWeek extends LightningElement {
     }
 
     thisWeek() {
-        this.change({ weeks: 0 });
+        if (this.input.weeks !== 0) this.change({ weeks: 0 });
     }
 
     backToRooms() {
@@ -152,7 +153,6 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         number: String(Number(date.slice(8))),
         isToday,
         current: isToday ? 'date' : null,
-        headClass: isToday ? 'day-head day-head_today' : 'day-head',
         // The name starts with the words shown (WCAG 2.5.3), so "click Mon 7" works by voice.
         openLabel: `${SHORT_DAYS[weekdayOf(date) - 1]} ${Number(date.slice(8))}${isToday ? ' Today' : ''}: open ${said} on the grid`
     };

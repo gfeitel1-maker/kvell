@@ -28,12 +28,12 @@ const SCREENS = ['home', 'day', 'calendar', 'rooms', 'teachers', 'leave', 'setup
  *           saved in order, each only after the one before it has saved, with one reload; the
  *           leave screen's Accept, and a teacher's usual schedule changed in one action). A change with a
  *           token is answered through `saved` { token, ok, error } once it and its reload are done.
- * Every screen may send `save`, `navigate` { screen, roomId?, teacherId?, requestId? } and
+ * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId? } and
  * `openday`; the leave screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, teacherId: null, requestId: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null };
     plan;
     options = [];
     focusTitle = false; // focus the new screen's title once drawn (after a move from inside a screen)
@@ -71,6 +71,10 @@ export default class KvellApp extends LightningElement {
 
     get roomId() {
         return this.state.roomId;
+    }
+
+    get ageGroupId() {
+        return this.state.ageGroupId;
     }
 
     get teacherId() {
@@ -211,9 +215,9 @@ export default class KvellApp extends LightningElement {
      * screen's title. The home is always about today. Whatever the screen shows must be held: the
      * day chosen for the grid, today's records for the rest (a room's week asks for its own).
      */
-    show({ screen, roomId, teacherId, requestId }, fromScreen) {
+    show({ screen, roomId, ageGroupId, teacherId, requestId }, fromScreen) {
         if (!SCREENS.includes(screen)) return;
-        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
+        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null });
         this.focusTitle = fromScreen;
         const { data, today, date } = this.state;
         if (!data || !today) return;

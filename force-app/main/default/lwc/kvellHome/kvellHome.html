@@ -37,7 +37,7 @@
                 <p class="kv-label detail">{view.chosen.detail}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                        data-room-id={action.roomId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                        data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
                 </template>
             </div>
             <div class="kv-card kv-surface panel" data-panel="plan">

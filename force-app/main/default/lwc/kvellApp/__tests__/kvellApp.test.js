@@ -426,6 +426,31 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-rooms')).not.toBeNull();
     });
 
+    test('ROOMS-14 SHOW-17 the home\'s Fix it in Rooms opens Rooms with that room or age group chosen; from the list of screens nothing is', async () => {
+        const data = smallCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
+        data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -1 } : r));
+        const el = render(data);
+        const fix = async (name) => {
+            const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
+            [...home.querySelectorAll('[data-group="setup"] button.kv-row')].find((r) => r.querySelector('b').textContent === name).click();
+            await flush();
+            home.querySelector('[data-panel="chosen"] [data-action="rooms"]').click();
+            await flush();
+            const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
+            return [rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form h2').textContent, el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')];
+        };
+        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Change room: Pre-K', true]);
+        go(el, 'home');
+        await flush();
+        expect(await fix('Mixed')).toEqual([null, 'bad', 'Change age group: Mixed', true]);
+        go(el, 'home');
+        await flush();
+        go(el, 'rooms');
+        await flush();
+        const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
+        expect([rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form')]).toEqual([null, null, null]);
+    });
+
     test('TEACH-17 TEACH-23 Record an absence on a teacher\'s week opens Leave with that teacher chosen in Record absence', async () => {
         const el = render();
         go(el, 'teacher', { teacherId: 't-ben' });
