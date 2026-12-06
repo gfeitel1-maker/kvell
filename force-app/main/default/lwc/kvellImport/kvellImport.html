@@ -5,7 +5,7 @@
         <template lwc:if={isChoosing}>
             <p class="intro">{intro}</p>
             <p class="kv-label">{sheetsHint}</p>
-            <div class="actions">
+            <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="choose" aria-disabled={readingNow} onclick={chooseFile}>Choose a file</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="template" onclick={downloadTemplate}>Download the template</button>
                 <span class="kv-label">Excel workbook (.xlsx) or .csv</span>
@@ -24,11 +24,11 @@
                 <p key={x.key} class="kv-label">{x.text}</p>
             </template>
 
-            <section lwc:if={hasQuestions} class="box questions" aria-labelledby="questions-title">
+            <section lwc:if={hasQuestions} class="kv-box kv-box_quiet box questions" aria-labelledby="questions-title">
                 <h4 id="questions-title" class="kv-title questions-title">{questionsTitle}</h4>
                 <template for:each={questions} for:item="q">
-                    <fieldset key={q.id} class="question" aria-describedby={q.legendId}>
-                        <legend class="question-text">{q.text}</legend>
+                    <fieldset key={q.id} class="kv-fieldset" aria-describedby={q.legendId}>
+                        <legend>{q.text}</legend>
                         <p id={q.legendId} class="kv-label">{q.rows}</p>
                         <div class="choices">
                             <template for:each={q.choices} for:item="c">
@@ -43,7 +43,7 @@
             </section>
 
             <template for:each={sections} for:item="s">
-                <section key={s.key} class="box sheet" aria-labelledby={s.titleId}>
+                <section key={s.key} class="kv-box box sheet" aria-labelledby={s.titleId}>
                     <div class="sheet-head">
                         <h4 id={s.titleId} class="kv-title">{s.title}</h4>
                         <span lwc:if={s.from} class="kv-label">{s.from}</span>
@@ -81,7 +81,7 @@
             </template>
 
             <p class="kv-label">Nothing is removed: {removedNote}</p>
-            <div class="actions">
+            <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="save" aria-disabled={saveDisabled} aria-describedby="save-hint" onclick={save}>Save the import</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="start-over" onclick={startOver}>Choose another file</button>
                 <span id="save-hint" class="kv-label save-hint">{saveHint}</span>
@@ -100,7 +100,7 @@
         <template lwc:if={isDone}>
             <h3 class="kv-title report-title" tabindex="-1">What the import saved</h3>
             <template for:each={report} for:item="r">
-                <section key={r.key} class="box">
+                <section key={r.key} class="kv-box box">
                     <h4 class="kv-title">{r.label}</h4>
                     <ul class="lines">
                         <template for:each={r.lines} for:item="l">
@@ -110,7 +110,7 @@
                 </section>
             </template>
             <p class="intro">{reportAgain}</p>
-            <div class="actions">
+            <div class="kv-actions actions">
                 <button class="kv-button kv-button_secondary kv-focus" data-action="again" onclick={startOver}>Import another file</button>
             </div>
         </template>

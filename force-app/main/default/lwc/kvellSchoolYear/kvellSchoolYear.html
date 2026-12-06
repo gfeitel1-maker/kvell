@@ -1,9 +1,9 @@
 <template>
     <div lwc:if={hasData} class="school-year kv-enter">
-        <div class="split">
+        <div class="kv-split">
             <div class="work">
                 <section class="kv-card kv-surface import" aria-labelledby="import-title">
-                    <div class="list-head"><h2 id="import-title" class="kv-title">Drop in the school's calendar</h2></div>
+                    <div class="kv-list-head"><h2 id="import-title" class="kv-title">Drop in the school's calendar</h2></div>
                     <div class="import-body">
                         <div class={dropClass} ondragenter={dragOver} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
                             <p class="drop-words">Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet saved as CSV.</p>
@@ -56,9 +56,9 @@
                                 </tbody>
                             </table>
                         </div>
-                        <div class="actions">
+                        <div class="kv-actions">
                             <template lwc:if={askingAdd}>
-                                <div class="confirm" role="group" aria-label={review.addLabel} onkeydown={addKey}>
+                                <div class="kv-ask confirm" role="group" aria-label={review.addLabel} onkeydown={addKey}>
                                     <p>{review.askText}</p>
                                     <button class="kv-button kv-button_small kv-focus" data-action="add-yes" onclick={addDays}>{review.yesLabel}</button>
                                     <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add-keep" onclick={keepChecking}>Keep checking</button>
@@ -73,7 +73,7 @@
                 </section>
 
                 <section class="kv-card kv-surface year" aria-labelledby="year-title">
-                    <div class="list-head year-head">
+                    <div class="kv-list-head year-head">
                         <h2 id="year-title" class="kv-title year-title" tabindex="-1" aria-live="polite">{yearTitle}</h2>
                         <span class="year-nav" role="group" aria-label="Choose a school year">
                             <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousYear}>Previous year</button>
@@ -131,7 +131,7 @@
                                     <template lwc:if={d.asking}>
                                         <span class="kv-label">Remove it?</span>
                                         <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
-                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep={d.id} onclick={keepSpecial}>Keep it</button>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep={d.id} onclick={keepSpecial}>Keep</button>
                                     </template>
                                     <template lwc:else>
                                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-change={d.id} data-id={d.id} aria-label={d.changeLabel} disabled={editing} onclick={changeSpecial}>Change</button>
@@ -142,45 +142,39 @@
                         </template>
                     </ul>
 
-                    <div lwc:if={editor} class="editor" role="group" aria-label={editorTitle}>
+                    <div lwc:if={editor} class="kv-box editor" role="group" aria-label={editorTitle}>
                         <h3 class="kv-title">{editorTitle}</h3>
                         <p lwc:if={hasErrors} class="kv-error" role="alert">{errorSummary}</p>
                         <p lwc:if={errors.date} id="special-date-error" class="kv-error focus-error" tabindex="-1">{errors.date}</p>
                         <div class="kv-field">
-                            <label class="kv-field">
-                                <span>Name (required)</span>
-                                <input class="kv-input" data-special="label" aria-required="true" value={editor.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editField} />
-                            </label>
+                            <label for="special-label-field">Name (required)</label>
+                            <input id="special-label-field" class="kv-input" data-special="label" aria-required="true" value={editor.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editField} />
                             <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
                         </div>
-                        <fieldset class="group" aria-describedby={described.change}>
-                            <legend class="kv-field"><span>What changes</span></legend>
+                        <fieldset class="kv-fieldset" aria-describedby={described.change}>
+                            <legend>What changes</legend>
                             <span lwc:if={errors.change} id="special-change-error" class="kv-error">{errors.change}</span>
                             <div class="checks">
                                 <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={editor.closed} aria-invalid={invalid.change} onchange={chooseClosed} />{closedChoice}</label>
                                 <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={editorOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
                             </div>
-                            <div lwc:if={editorOpen} class="pair">
+                            <div lwc:if={editorOpen} class="kv-pair">
                                 <div class="kv-field">
-                                    <label class="kv-field">
-                                        <span>Opens at</span>
-                                        <input class="kv-input" type="time" step="300" data-special="openTime" value={editor.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editField} />
-                                    </label>
+                                    <label for="special-openTime-field">Opens at</label>
+                                    <input id="special-openTime-field" class="kv-input" type="time" step="300" data-special="openTime" value={editor.openTime} aria-invalid={invalid.openTime} aria-describedby={described.openTime} oninput={editField} />
                                     <span id="special-openTime-hint" class="kv-label">Blank: the usual time</span>
                                     <span lwc:if={errors.openTime} id="special-openTime-error" class="kv-error">{errors.openTime}</span>
                                 </div>
                                 <div class="kv-field">
-                                    <label class="kv-field">
-                                        <span>Closes at</span>
-                                        <input class="kv-input" type="time" step="300" data-special="closeTime" value={editor.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editField} />
-                                    </label>
+                                    <label for="special-closeTime-field">Closes at</label>
+                                    <input id="special-closeTime-field" class="kv-input" type="time" step="300" data-special="closeTime" value={editor.closeTime} aria-invalid={invalid.closeTime} aria-describedby={described.closeTime} oninput={editField} />
                                     <span id="special-closeTime-hint" class="kv-label">Blank: the usual time</span>
                                     <span lwc:if={errors.closeTime} id="special-closeTime-error" class="kv-error">{errors.closeTime}</span>
                                 </div>
                             </div>
                         </fieldset>
-                        <fieldset class="group">
-                            <legend class="kv-field"><span>{roomsLegend}</span></legend>
+                        <fieldset class="kv-fieldset">
+                            <legend>{roomsLegend}</legend>
                             <p class="kv-label">{roomsHint}</p>
                             <span lwc:if={errors.rooms} id="special-rooms-error" class="kv-error">{errors.rooms}</span>
                             <div class="checks rooms">
@@ -189,12 +183,12 @@
                                 </template>
                             </div>
                         </fieldset>
-                        <div class="actions">
+                        <div class="kv-actions">
                             <button class="kv-button kv-focus" data-save="special" aria-disabled={savingSpecial} onclick={saveSpecial}>Save the special day</button>
                             <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelSpecial}>Cancel</button>
                         </div>
                     </div>
-                    <div lwc:else class="panel-actions">
+                    <div lwc:else class="kv-actions panel-actions">
                         <button class="kv-button kv-button_secondary kv-focus" data-action="add-special" onclick={addSpecial}>Add special day</button>
                         <button class="kv-link kv-link_forward kv-focus" data-action="setup" onclick={goToSetup}>The usual hours are in Setup</button>
                     </div>

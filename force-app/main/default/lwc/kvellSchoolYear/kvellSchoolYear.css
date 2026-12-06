@@ -9,20 +9,7 @@
     padding: var(--kv-space-4);
 }
 
-/* The work (the file and the year) beside the day's panel, as Rooms and Teachers do. */
-.split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: var(--kv-space-5);
-    align-items: start;
-}
-
-@media (max-width: 1179.98px) {
-    .split {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
+/* The work (the file and the year) beside the day's panel (kv-split), as Rooms and Teachers do. */
 .work {
     display: grid;
     gap: var(--kv-space-5);
@@ -34,16 +21,6 @@
     display: grid;
     min-width: 0;
     overflow-wrap: anywhere;
-}
-
-/* A card's header: what it holds, with its moves at the right. */
-.list-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-2) var(--kv-space-4);
-    padding: var(--kv-space-3) var(--kv-space-4);
 }
 
 /* ---------- dropping in the school's calendar ---------- */
@@ -176,30 +153,6 @@
     margin-top: var(--kv-space-1);
 }
 
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-}
-
-/* Asking first, on the line (never a modal): the question and its two answers. */
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-grey);
-}
-
-.confirm p {
-    flex-basis: 100%;
-    margin: 0;
-}
-
 /* ---------- the year ---------- */
 
 .year-nav {
@@ -262,7 +215,7 @@
     min-height: 28px;
     padding: 0;
     border: 1px solid var(--kv-line-faint);
-    border-radius: 4px;
+    border-radius: var(--kv-radius-mark);
     background: var(--kv-white);
     font: inherit;
     font-size: var(--kv-text-xs);
@@ -329,7 +282,7 @@ button.day.kv-selected {
     padding: 0;
     list-style: none;
     font-size: var(--kv-text-xs);
-    line-height: 1.25;
+    line-height: var(--kv-leading-tight);
 }
 
 .note-date {
@@ -368,13 +321,10 @@ button.day.kv-selected {
     margin-left: auto;
 }
 
-/* The special day being added or changed: an inner box in the panel, not a card. */
+/* The special day being added or changed: an inner box in the panel (kv-box), not a card. */
 .editor {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
 .editor .kv-title,
@@ -382,23 +332,9 @@ button.day.kv-selected {
     margin: 0;
 }
 
-.group {
+/* A group (kv-fieldset): its hint and error sit under its legend, outside it, so neither is read as the group's name. */
+.editor .kv-fieldset > .kv-label {
     margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-}
-
-.group legend {
-    padding: 0;
-    margin-bottom: var(--kv-space-2);
-}
-
-/* A group's error sits under its legend, outside it, so it isn't read as the group's name. */
-.group > .kv-error,
-.group > .kv-label {
-    display: block;
-    margin: 0 0 var(--kv-space-2);
 }
 
 .checks {
@@ -414,20 +350,8 @@ button.day.kv-selected {
     overflow-y: auto;
 }
 
-.pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--kv-space-3);
-    align-items: start;
-    margin-top: var(--kv-space-3);
-}
-
 .panel-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    gap: var(--kv-space-2);
 }
 
 @media (prefers-reduced-motion: reduce) {

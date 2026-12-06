@@ -66,7 +66,7 @@
     font-size: var(--kv-text-sm);
 }
 
-/* The two ways to fill a step, side by side, each an inner box (never a card in a card). */
+/* The two ways to fill a step, side by side, each an inner box (kv-box, never a card in a card). */
 .ways {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -79,21 +79,14 @@
     align-content: start;
     justify-items: start;
     gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
 .way .part {
     margin: 0;
 }
 
-.actions,
-.next {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
+/* The action rows (kv-actions) sit a little apart from what they act on. */
+.actions {
     padding-top: var(--kv-space-2);
 }
 

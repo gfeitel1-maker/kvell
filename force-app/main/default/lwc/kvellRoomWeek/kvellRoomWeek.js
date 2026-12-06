@@ -161,7 +161,7 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         isToday,
         current: isToday ? 'date' : null,
         // The name starts with the words shown (WCAG 2.5.3), so "click Mon, Dec 7" works by voice.
-        openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} on the grid`
+        openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} in Coverage`
     };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };

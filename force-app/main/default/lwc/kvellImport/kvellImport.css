@@ -23,44 +23,20 @@
     max-width: 68ch;
 }
 
-/* The main action first, then the others, then a quiet hint (as every form's actions row). */
+/* The action row (kv-actions) sits a little apart from what it acts on. */
 .actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
     padding-top: var(--kv-space-2);
 }
 
-/* An inner box: one sheet, the questions, or one part of the report (styling-conventions, "Inner boxes"). */
+/* An inner box (kv-box): one sheet, the questions, or one part of the report. */
 .box {
     display: grid;
     gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-white);
 }
 
-/* The questions ask the admin before anything saves, so they sit on the grey of a question (as .confirm). */
+/* The questions ask the admin before anything saves, so they sit on the grey of a question (kv-box_quiet). */
 .questions {
-    background: var(--kv-grey);
     gap: var(--kv-space-4);
-}
-
-.question {
-    display: grid;
-    gap: var(--kv-space-2);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
-}
-
-.question-text {
-    padding: 0;
-    font-size: var(--kv-text-sm);
-    font-weight: 600;
 }
 
 .choices {

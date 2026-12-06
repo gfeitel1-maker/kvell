@@ -53,29 +53,29 @@
                                 </template>
                             </ul>
                         </template>
-                        <div class="actions">
+                        <div class="kv-actions actions">
                             <button lwc:if={ready} class="kv-button kv-focus" data-action="finish" onclick={finish}>Open Today</button>
                         </div>
                     </template>
 
                     <div lwc:if={step.fromSheet} class="ways">
-                        <div class="way">
+                        <div class="kv-box way">
                             <h3 class="part">From a spreadsheet</h3>
                             <p class="kv-label">One workbook fills in {ageGroupsWord}, {roomsWord}, {teachersWord} and their week together.</p>
                             <button class="kv-button kv-focus" data-action="import" onclick={startImport}>Import from a spreadsheet</button>
                         </div>
-                        <div class="way">
+                        <div class="kv-box way">
                             <h3 class="part">By hand</h3>
                             <p class="kv-label">Add or change one at a time, then come back to Today.</p>
                             <button class="kv-link kv-link_forward kv-focus" data-action="by-hand" data-screen={step.byHand.screen} onclick={byHand}>{step.byHand.label}</button>
                         </div>
                     </div>
-                    <div lwc:elseif={step.byHand} class="actions">
+                    <div lwc:elseif={step.byHand} class="kv-actions actions">
                         <button class="kv-link kv-link_forward kv-focus" data-action="by-hand" data-screen={step.byHand.screen} onclick={byHand}>{step.byHand.label}</button>
                         <span class="kv-label">The spreadsheet doesn't hold the center's own details.</span>
                     </div>
 
-                    <div lwc:if={step.next} class="next">
+                    <div lwc:if={step.next} class="kv-actions next">
                         <button class="kv-button kv-button_secondary kv-focus" data-action="next" data-step={step.nextStep} onclick={goNext}>{step.next}</button>
                     </div>
                 </template>

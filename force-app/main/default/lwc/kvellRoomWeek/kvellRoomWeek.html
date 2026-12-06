@@ -12,12 +12,12 @@
             </template>
         </div>
 
-        <p lwc:if={view.missing} class="message kv-card kv-surface" role="status">{view.missing}</p>
+        <p lwc:if={view.missing} class="kv-card kv-surface kv-notice message" role="status">{view.missing}</p>
         <template lwc:else>
             <!-- The week's one header (U13): back, the week, then the room's facts in one muted line, as a teacher's week has. -->
             <p class="facts kv-label" data-facts>{view.header.line}</p>
 
-            <p lwc:if={view.inactive} class="message kv-card kv-surface" role="status">{view.inactive}</p>
+            <p lwc:if={view.inactive} class="kv-card kv-surface kv-notice message" role="status">{view.inactive}</p>
             <div lwc:else class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>

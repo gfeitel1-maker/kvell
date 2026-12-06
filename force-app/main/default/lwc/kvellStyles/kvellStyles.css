@@ -16,6 +16,8 @@
     --kv-line-faint: #ecebe6;
     --kv-radius: 12px;
     --kv-radius-small: 8px;
+    /* Small marks: a day in a month, a link's focus rounding (nested inside the 8px and 12px shapes). */
+    --kv-radius-mark: 4px;
     --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
     /* The sunken well (a segmented control's track, a closed day): the grey a step darker, mixed from the line. */
     --kv-well: color-mix(in srgb, var(--kv-line) 25%, var(--kv-grey));
@@ -138,7 +140,7 @@
     min-height: 24px;
     padding: 2px 0;
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--kv-radius-mark);
     background: none;
     font: inherit;
     font-weight: 600;
