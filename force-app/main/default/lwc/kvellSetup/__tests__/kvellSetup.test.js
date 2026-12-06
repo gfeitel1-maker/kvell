@@ -78,6 +78,8 @@ async function click(el, selector) {
 const errors = (el) => $$(el, '.kv-error').map((e) => e.textContent);
 const field = (el, name) => $(el, `[data-field="${name}"]`);
 const special = (el, name) => $(el, `[data-special="${name}"]`);
+/** The time zone the list shows: the option with the list's value. */
+const shownZone = (select) => [...select.options].filter((o) => o.value === select.value);
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
@@ -133,8 +135,9 @@ describe('setup', () => {
         await type(field(el, 'openTime'), '07:30');
         await tick($(el, '[data-day="6"]'), true);
         await tick($(el, '[data-day="1"]'), false);
-        // Typed in any case, saved by its full name as the browser spells it.
-        await type(field(el, 'timeZone'), ' america/chicago ');
+        // Chosen from the list by its plain name, saved by its full name.
+        expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Eastern (New York)']);
+        await type(field(el, 'timeZone'), 'America/Chicago');
         expect($(el, '[data-section="center"] .unsaved').textContent).toBe('Not saved yet');
         await click(el, '[data-save="center"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: {
@@ -149,13 +152,14 @@ describe('setup', () => {
     });
 
     test('SETUP-2 refused in words: a blank name, a missing or off-mark time, closing before opening, no open day, an unknown time zone', async () => {
-        const el = render();
+        // A time zone Kvell doesn't know can only come from the records; the list shows it as it is.
+        const el = render(center({ timeZone: 'Mars/Olympus' }));
         const sent = saves(el);
+        expect(shownZone(field(el, 'timeZone')).map((o) => [o.value, o.textContent])).toEqual([['Mars/Olympus', 'Mars/Olympus (as saved)']]);
         await type(field(el, 'name'), '   ');
         await type(field(el, 'openTime'), '');
         await type(field(el, 'closeTime'), '18:02');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
-        await type(field(el, 'timeZone'), 'Mars/Olympus');
         await click(el, '[data-save="center"]');
         expect(sent()).toEqual([]);
         expect(errors(el)).toEqual([
@@ -164,7 +168,7 @@ describe('setup', () => {
             'Enter a time.',
             'Use a time on a 5-minute mark, such as 7:30 or 7:35.',
             'Choose at least one day the center is open.',
-            '"Mars/Olympus" isn\'t a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.'
+            '"Mars/Olympus" isn\'t a time zone Kvell recognises. Choose the center\'s time zone from the list.'
         ]);
         expect($(el, '[role="alert"]').textContent).toBe('5 things to fix before saving.');
         expect(el.shadowRoot.activeElement).toBe(field(el, 'name'));
@@ -176,7 +180,8 @@ describe('setup', () => {
         await tick($(el, '[data-day="1"]'), true);
         await type(field(el, 'timeZone'), '');
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', "Enter the center's time zone, such as America/New_York."]);
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', "Choose the center's time zone."]);
+        expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Choose a time zone']);
         await type(field(el, 'openTime'), '7:00 AM');
         await type(field(el, 'timeZone'), 'UTC');
         await click(el, '[data-save="center"]');
@@ -185,23 +190,29 @@ describe('setup', () => {
     });
 
     test('SETUP-2 a short time zone such as EST, or a fixed offset such as Etc/GMT+5, is refused in words, since it can get daylight saving wrong', async () => {
-        const el = render();
+        // Such values can only come from the records, which the list shows as they are.
+        const el = render(center({ timeZone: 'EST' }));
         const sent = saves(el);
-        await type(field(el, 'timeZone'), 'EST');
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', '"EST" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.']);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', '"EST" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
         // A fixed offset has a slash but no daylight saving either.
-        await type(field(el, 'timeZone'), 'Etc/GMT+5');
+        const offset = render(center({ timeZone: 'Etc/GMT+5' }));
+        const offsetSent = saves(offset);
+        await click(offset, '[data-save="center"]');
+        expect(errors(offset)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
+        expect([sent(), offsetSent()]).toEqual([[], []]);
+        // Etc/UTC and "utc" are UTC: the list shows UTC, and saving sends its full name.
+        for (const held of ['Etc/UTC', 'utc']) {
+            const utc = render(center({ timeZone: held }));
+            const utcSent = saves(utc);
+            expect(shownZone(field(utc, 'timeZone')).map((o) => o.textContent)).toEqual(['UTC (no daylight saving)']);
+            await click(utc, '[data-save="center"]');
+            expect(utcSent()[0].record.timeZone).toBe('UTC');
+        }
+        // Picking another from the list clears the error.
+        await type(field(el, 'timeZone'), 'America/Phoenix');
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.']);
-        expect(sent()).toEqual([]);
-        await type(field(el, 'timeZone'), 'Etc/UTC');
-        await click(el, '[data-save="center"]');
-        expect(sent()[0].record.timeZone).toBe('UTC');
-        await answer(el, center({ timeZone: 'UTC' }));
-        await type(field(el, 'timeZone'), 'utc');
-        await click(el, '[data-save="center"]');
-        expect(sent()[1].record.timeZone).toBe('UTC');
+        expect(sent()[0].record.timeZone).toBe('America/Phoenix');
     });
 
     test('SETUP-2 a weekday the records hold that Kvell cannot read is shown as such and dropped on saving', async () => {
@@ -258,6 +269,11 @@ describe('setup', () => {
         const sent = saves(el);
         await open(el, 'words');
         await click(el, '[data-action="default-words"]');
+        // It asks first, and nothing changes until the admin says to put them back.
+        expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, el.shadowRoot.activeElement.dataset.action])
+            .toEqual(["Put Kvell's own word back in every box? Nothing is saved until you press Save.", 'classrooms', 'defaults-yes']);
+        await click(el, '[data-action="defaults-yes"]');
+        expect([$(el, '.confirm'), el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'default-words']);
         expect($(el, '[data-key="rooms"]').value).toBe('');
         expect($(el, '[role="status"]').textContent).toBe("Kvell's words are filled in. Save to use them.");
         expect(sent()).toEqual([]);
@@ -807,8 +823,9 @@ describe('setup', () => {
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
         const el = render();
         const described = (input) => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => $(el, `[id="${id}"]`).textContent);
-        expect(field(el, 'timeZone').closest('label').textContent).toBe('Time zone');
-        expect(described(field(el, 'timeZone'))).toEqual(['A time zone name, such as America/New_York, America/Chicago or America/Los_Angeles.']);
+        const zoneLabel = $(el, 'label[for]');
+        expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone', true]);
+        expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
         expect(field(el, 'name').getAttribute('aria-describedby')).toBeNull();
         await type(field(el, 'name'), '');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
@@ -828,8 +845,8 @@ describe('setup', () => {
         await type($(el, '[data-key="room"]'), 'r'.repeat(41));
         await type($(el, '[data-key="float"]'), 'f'.repeat(41));
         await click(el, '[data-save="words"]');
-        expect(described($(el, '[data-key="room"]'))).toEqual(['Use 40 characters or fewer.']);
-        expect(described($(el, '[data-key="float"]'))).toEqual(['a teacher who moves between rooms', 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", 'a teacher who moves between rooms', 'Use 40 characters or fewer.']);
         await open(el, 'reasons');
         await type($$(el, '.reason-input')[0], '');
         await type($(el, '.new-reason'), 'Sick');
@@ -1408,5 +1425,83 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(edge('last-child')).toBe('inset -2px 0 0 var(--kv-blue), inset 0 2px 0 var(--kv-blue), inset 0 -2px 0 var(--kv-blue)');
         expect(shared).toMatch(/tr\.kv-selected > \* \{\s*box-shadow: inset 0 2px 0 var\(--kv-blue\), inset 0 -2px 0 var\(--kv-blue\);/);
         expect(read('kvellSetup', 'kvellSetup.css')).not.toMatch(/\.kv-button\[|\.small\b/);
+    });
+});
+
+describe('setup after the round 1 review', () => {
+    test('SETUP-2 the time zone is a list: plain names first, then every other zone the browser knows', () => {
+        const el = render();
+        const select = field(el, 'timeZone');
+        expect(select.tagName).toBe('SELECT');
+        const first = [...select.children].filter((c) => c.tagName === 'OPTION').map((o) => [o.value, o.textContent]);
+        expect(first.slice(0, 3)).toEqual([['America/New_York', 'Eastern (New York)'], ['America/Chicago', 'Central (Chicago)'], ['America/Denver', 'Mountain (Denver)']]);
+        const other = [...select.querySelectorAll('optgroup option')].map((o) => [o.value, o.textContent]);
+        expect(other.length).toBeGreaterThan(100);
+        expect(other.find(([value]) => value === 'Europe/Isle_of_Man')).toEqual(['Europe/Isle_of_Man', 'Europe/Isle of Man']);
+        // A plain-named zone is listed once, never again among the others.
+        expect(other.some(([value]) => value === 'America/New_York')).toBe(false);
+    });
+
+    test('SETUP-2 a browser that can\'t list every zone still offers the plain names', () => {
+        const list = Intl.supportedValuesOf;
+        Intl.supportedValuesOf = undefined;
+        try {
+            const el = render();
+            expect([field(el, 'timeZone').querySelectorAll('optgroup option').length, field(el, 'timeZone').value]).toEqual([0, 'America/New_York']);
+        } finally {
+            Intl.supportedValuesOf = list;
+        }
+    });
+
+    test('SETUP-3 a word the center changed is marked under its box and read with it; the boxes line up', async () => {
+        const data = center();
+        data.words = { room: 'classroom', nap: 'nap' };
+        const el = render(data);
+        await open(el, 'words');
+        const changed = (key) => $(el, `[data-key="${key}"]`).closest('.word').querySelector('.changed');
+        expect(changed('room').textContent).toBe("Changed from Kvell's word");
+        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(changed('room').id);
+        // Kvell's own word typed back, or a blank, is not a change.
+        expect([changed('nap'), changed('teacher')]).toEqual([null, null]);
+        await type($(el, '[data-key="rooms"]'), 'classrooms');
+        expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", 'more than one']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
+        expect(css).toMatch(/\.words \{[^}]*align-items: start;/);
+        expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
+    });
+
+    test('SETUP-3 Back to Kvell\'s words sits apart from Save and asks first; Keep these or Escape keeps the words, back on the button', async () => {
+        const data = center();
+        data.words = { room: 'classroom' };
+        const el = render(data);
+        await open(el, 'words');
+        const reset = $(el, '[data-action="default-words"]');
+        expect([reset.className, reset.closest('.head') !== null, reset.closest('.actions')]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus', true, null]);
+        await click(el, '[data-action="default-words"]');
+        await click(el, '[data-action="defaults-keep"]');
+        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
+        await click(el, '[data-action="default-words"]');
+        $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+        await flush();
+        expect($(el, '.confirm')).not.toBeNull();
+        $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
+    });
+
+    test('SETUP-11 every Save reads "Save" and says what it saves in its spoken name; Add a special day is the secondary button', async () => {
+        const data = center();
+        data.words = { absence: 'leave', reason: 'cause' };
+        const el = render(data);
+        const save = (key) => [$(el, `[data-save="${key}"]`).textContent, $(el, `[data-save="${key}"]`).getAttribute('aria-label')];
+        expect(save('center')).toEqual(['Save', 'Save the center']);
+        await open(el, 'words');
+        expect(save('words')).toEqual(['Save', 'Save the words']);
+        await open(el, 'reasons');
+        expect(save('reasons')).toEqual(['Save', 'Save the leave cause list']);
+        await open(el, 'special');
+        expect($(el, '.add-special').className).toBe('kv-button kv-button_secondary kv-focus add-special');
+        await click(el, '.add-special');
+        expect([save('special'), $(el, '.add-special').className]).toEqual([['Save', 'Save the special day'], 'kv-button kv-button_secondary kv-focus add-special']);
     });
 });

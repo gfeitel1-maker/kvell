@@ -1,17 +1,26 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: the teachers on the left, the chosen one on the right (D72). */
+/*
+ * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in a
+ * fixed column on the right, and one column below 1180px with the editor under the list.
+ */
 .teachers {
     display: grid;
-    grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 380px;
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
 }
 
-@media (max-width: 900px) {
+/* Narrow: the editor drops below the list; choosing a teacher moves focus to its heading, bringing it into view. */
+@media (max-width: 1180px) {
     .teachers {
         grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side {
+        position: static;
+        max-height: none;
     }
 }
 
@@ -20,19 +29,41 @@
     overflow: hidden;
 }
 
+/* The list card's header: what it holds, with Add at its right, as on Rooms. */
 .list-head {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
 }
 
-.group-head,
-.panel-head {
+.find {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.group-head {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
+}
+
+/*
+ * An editor's header: its title, then its button at the right, on one line (as on Rooms). The title
+ * keeps at least 8rem, so a button too wide for the line moves under it rather than crush the title.
+ */
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.panel-head .kv-button {
+    flex: none;
 }
 
 .group-head {
@@ -45,12 +76,17 @@
     padding: 0 var(--kv-space-4) var(--kv-space-2);
 }
 
-/* A row is the shared list row (kv-row); a long name or email address wraps rather than spills. */
+/* A row is the shared list row (kv-row); a long name wraps rather than spills. */
 .teacher {
     overflow-wrap: anywhere;
 }
 
+/* The editor stays in view while the long list scrolls (as on Rooms and Leave); a long one scrolls inside itself. */
 .side {
+    position: sticky;
+    top: var(--kv-space-4);
+    max-height: calc(100vh - 2 * var(--kv-space-4));
+    overflow-y: auto;
     display: grid;
     gap: var(--kv-space-4);
     min-width: 0;
@@ -63,7 +99,14 @@
 }
 
 .panel-head .kv-title {
+    flex: 1 1 8rem;
+    min-width: 0;
     overflow-wrap: anywhere;
+    scroll-margin-top: var(--kv-space-4);
+}
+
+.save-note {
+    margin: 0;
 }
 
 .fields {
@@ -124,12 +167,16 @@
     list-style: none;
 }
 
-/* A block: its times, what it is, a quiet note, and its actions. Being changed: shaded with a full outline. */
+/*
+ * A block: its times, what it is, a quiet note, and its actions. The name keeps a real width; when
+ * the line is too narrow, Change and Remove wrap onto a line of their own rather than squeeze it.
+ * Being changed: shaded with a full outline.
+ */
 .block {
-    display: grid;
-    grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--kv-space-3);
+    gap: var(--kv-space-1) var(--kv-space-3);
     padding: var(--kv-space-1) var(--kv-space-2);
     border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
@@ -144,14 +191,26 @@
     background-color: var(--kv-blue-tint);
 }
 
+.when {
+    flex: none;
+}
+
 .block-what {
+    flex: 1 1 8rem;
+    min-width: 8rem;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
+.block-note:empty {
+    display: none;
+}
+
 .block-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--kv-space-1);
+    margin-left: auto;
 }
 
 .add {
@@ -174,10 +233,4 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: var(--kv-space-3);
-}
-
-@media (max-width: 640px) {
-    .block {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }

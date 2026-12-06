@@ -2,17 +2,20 @@
     <div class="teachers kv-enter" lwc:if={view.hasData}>
         <section class="list kv-card kv-surface" aria-label={view.listLabel}>
             <div class="list-head">
+                <h2 class="kv-title">{view.listTitle}</h2>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
+            </div>
+            <div class="find">
                 <label class="kv-field">
                     <span>{view.searchLabel}</span>
                     <input class="kv-input" type="search" data-search value={view.query} oninput={search} />
                 </label>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
                     <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
                         <div class="group-head">
-                            <h2 class="kv-title">{group.title}</h2>
+                            <h3 class="kv-title">{group.title}</h3>
                             <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
                         </div>
                         <p lwc:if={group.hint} class="kv-label hint">{group.hint}</p>
@@ -21,9 +24,7 @@
                                 <span class="kv-row-what">
                                     <b>{row.name}</b>
                                     <span class="facts">{row.facts}</span>
-                                    <span class="contact">{row.contact}</span>
                                 </span>
-                                <span class="kv-tag role">{row.role}</span>
                             </button>
                         </template>
                     </section>
@@ -37,7 +38,7 @@
             <template lwc:if={view.editor}>
                 <section class="kv-card kv-surface panel" data-panel="details" aria-label={view.editor.title}>
                     <div class="panel-head">
-                        <h2 class="kv-title">{view.editor.title}</h2>
+                        <h2 class="kv-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
                         <button lwc:if={view.schedule} class="kv-button kv-button_secondary kv-focus" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</button>
                     </div>
                     <div class="fields">
@@ -98,6 +99,7 @@
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
+                    <p class="kv-label save-note">{view.schedule.saveNote}</p>
                     <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>

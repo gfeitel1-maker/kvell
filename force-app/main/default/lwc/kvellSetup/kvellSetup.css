@@ -92,6 +92,36 @@
     grid-column: 1 / -1;
 }
 
+/* Words: every box the same height, lined up at the top of its row, whether or not it has a note below. */
+.words {
+    align-items: start;
+}
+
+.word {
+    align-content: start;
+}
+
+.changed {
+    font-weight: 600;
+}
+
+/* "Back to Kvell's words" asks first, on a quiet panel of its own. */
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-grey);
+}
+
+.confirm p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
 .group {
     margin: 0;
     padding: 0;

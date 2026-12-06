@@ -1,9 +1,12 @@
 @import 'c/kvellStyles';
 
-/* The house pattern (D72): the lists on the left, the chosen one's editor on the right. */
+/*
+ * The house pattern (D72): the lists on the left, the chosen one's editor in a fixed column on the
+ * right, the same width and stacking point as on Teachers and Leave.
+ */
 .rooms {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 380px;
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
@@ -17,6 +20,7 @@
 
     .side {
         position: static;
+        max-height: none;
     }
 }
 
@@ -27,9 +31,12 @@
     min-width: 0;
 }
 
+/* The editor stays in view while the lists scroll; a long one scrolls inside itself. */
 .side {
     position: sticky;
     top: var(--kv-space-4);
+    max-height: calc(100vh - 2 * var(--kv-space-4));
+    overflow-y: auto;
 }
 
 /* A long name without spaces wraps inside its row rather than running out of the card. */
@@ -46,16 +53,27 @@
     padding: var(--kv-space-3) var(--kv-space-4);
 }
 
+/*
+ * The editor's header, as on Teachers: its title, then "Open its week" at the right, on one line. The
+ * title keeps at least 8rem, so the button moves under it only when the line is too narrow for both.
+ */
 .panel-head {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
     flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
     gap: var(--kv-space-2);
 }
 
+.panel-head .kv-button {
+    flex: none;
+}
+
 .panel-head .kv-title {
+    flex: 1 1 8rem;
+    min-width: 0;
     overflow-wrap: anywhere;
+    scroll-margin-top: var(--kv-space-4);
 }
 
 .kv-field > label {
