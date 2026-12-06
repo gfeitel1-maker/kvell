@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('printed daily plan', () => {
-    test('SETUP-9 each room in display order, one to a page: what it needs, its stretches with counts and who is in it, covers placed', () => {
+    test('SETUP-9 each room in display order, one to a page: what it needs, its stretches with counts and who is in it, a cover marked beside its name', () => {
         const data = smallCenter({
             absences: [absent('t-ben', '09:00', '11:00')],
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '10:00', end: '11:00' }]
@@ -46,10 +46,12 @@ describe('printed daily plan', () => {
         ]);
         expect(tod.querySelectorAll('tbody th[scope="row"]')).toHaveLength(6);
         expect([...tod.querySelectorAll('tbody tr')].map((tr) => tr.className)).toEqual(['', 'problem', '', '', '', '']);
-        expect(text(tod, '.covers-head')).toBe('Cover placed');
-        expect([...tod.querySelectorAll('.covers li')].map((li) => li.textContent)).toEqual(['Cara Float, 10:00 AM to 11:00 AM']);
+        // U19: no separate list repeating the "(cover)" marks; titled, each room a heading, each table captioned.
+        expect(el.shadowRoot.querySelector('.covers')).toBeNull();
+        expect(text(el, 'h1')).toBe('Daily plan · Monday, December 7');
+        expect(tod.getAttribute('aria-labelledby')).toBe(tod.querySelector('h2').id);
+        expect([text(tod, 'caption'), tod.querySelector('caption').className]).toEqual(['Toddlers, Monday, December 7, 2026', 'sr']);
         expect(rows(pre)).toEqual([['7:00 AM to 6:00 PM', '1 of 1', 'Dov Test']]);
-        expect(pre.querySelector('.covers')).toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellPrintPlan.css'), 'utf8');
         // U15: Letter pages with margins, each room after the first on a new page, the same columns in every room.
         expect(css).toMatch(/@page \{\s*size: letter;\s*margin: 0\.5in;/);
@@ -86,8 +88,6 @@ describe('printed daily plan', () => {
         const [tod, pre, shut] = rooms(el);
         expect(rooms(el)).toHaveLength(3);
         expect(text(tod, 'thead th:last-child')).toBe('Staff');
-        expect(text(tod, '.covers-head')).toBe('Sub placed');
-        expect([...tod.querySelectorAll('.covers li')].map((li) => li.textContent)).toEqual(['Cara Float, 9:00 AM to 9:30 AM', 'Cara Float, 4:00 PM to 4:30 PM', 'Eve Spare, 4:00 PM to 4:30 PM']);
         expect(rows(tod).slice(0, 3)).toEqual([
             ['7:00 AM to 9:00 AM', '2 of 2', '(no name), Ana Example'],
             ['9:00 AM to 9:30 AM', '2 of 2, no head teacher', '(no name), Cara Float (sub)'],
@@ -116,7 +116,7 @@ describe('printed daily plan', () => {
 
     test('SETUP-9 a closed day, a day not loaded, no rooms, and no data each say so plainly', () => {
         const closed = render({ ...smallCenter(), words: { closedDay: 'snow day' } }, '2026-12-12');
-        expect([text(closed, 'h1'), text(closed, '.note'), rooms(closed).length]).toEqual(['Saturday, December 12, 2026', 'Snow day today.', 0]);
+        expect([text(closed, 'h1'), text(closed, '.big'), text(closed, '.note'), rooms(closed).length]).toEqual(['Daily plan · Saturday, December 12', 'Saturday, December 12, 2026', 'Snow day today.', 0]);
         expect(closed.shadowRoot.querySelector('.page-head .center')).toBeNull();
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");

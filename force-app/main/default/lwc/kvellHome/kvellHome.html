@@ -52,8 +52,10 @@
                 <div class="group-head"><h2 class="kv-title">Today's plan</h2></div>
                 <template for:each={view.plan} for:item="action">
                     <div key={action.key} class="plan-action">
-                        <button class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
-                        <span class="kv-label">{action.note}</span>
+                        <!-- Going to To send is a link (links go places, U8); the others do something here, so they are buttons. -->
+                        <button lwc:if={action.link} class="kv-link kv-link_forward kv-focus" data-action={action.key} onclick={planAction}>{action.label}</button>
+                        <button lwc:elseif={action.label} class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
+                        <span lwc:if={action.note} class="kv-label">{action.note}</span>
                     </div>
                 </template>
                 <p lwc:if={copied} class="kv-label" role="status">{copied}</p>

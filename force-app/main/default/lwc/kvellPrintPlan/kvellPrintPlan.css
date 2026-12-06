@@ -13,16 +13,23 @@
     margin: 0.5in;
 }
 
-/* Each room starts a new page; on screen (a preview) the rooms are spaced apart instead. */
+/*
+ * Each room starts a new page. Space and a rule part one room from the next (U19), so the plan still
+ * reads where page breaks aren't drawn (a print preview shown as one long page); on paper they sit at
+ * the top of each room's page. The plan is never shown on screen (SETUP-9), so it has no screen look.
+ */
 .room + .room {
     break-before: page;
     page-break-before: always;
+    margin-top: 24pt;
+    padding-top: 12pt;
+    border-top: 0.5pt solid var(--kv-line);
 }
 
-@media screen {
-    .room + .room {
-        margin-top: 24pt;
-    }
+/* "Daily plan · Monday, December 7" heads the first page, a step under a room's name. */
+.title {
+    margin: 0 0 12pt;
+    font-size: 14pt;
 }
 
 .page-head {
@@ -86,18 +93,4 @@
 
 .stretches tr {
     break-inside: avoid;
-}
-
-.covers {
-    margin-bottom: 12pt;
-}
-
-.covers-head {
-    margin: 12pt 0 4pt;
-    font-size: 12pt;
-}
-
-.covers ul {
-    margin: 0;
-    padding-left: 16pt;
 }

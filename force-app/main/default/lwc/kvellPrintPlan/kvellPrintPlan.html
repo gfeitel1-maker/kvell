@@ -1,20 +1,22 @@
 <template>
     <article lwc:if={view} class="print" aria-label="Daily plan">
+        <h1 class="title">{view.title}</h1>
         <template lwc:if={view.note}>
             <header class="page-head">
                 <p lwc:if={view.center} class="center">{view.center}</p>
-                <h1 class="big">{view.date}</h1>
+                <p class="big">{view.date}</p>
             </header>
             <p class="note">{view.note}</p>
         </template>
         <template for:each={view.rooms} for:item="room">
-            <section key={room.id} class="room" data-room-id={room.id}>
+            <section key={room.id} class="room" data-room-id={room.id} aria-labelledby={room.headingId}>
                 <header class="page-head">
                     <p class="center">{view.heading}</p>
-                    <h2 class="big">{room.name}</h2>
+                    <h2 id={room.headingId} class="big">{room.name}</h2>
                     <p class="needs">{room.needs}<template lwc:if={room.hours}>, {room.hours}</template></p>
                 </header>
                 <table lwc:if={room.hasRows} class="stretches">
+                    <caption class="sr">{room.caption}</caption>
                     <colgroup><col class="col-time" /><col class="col-count" /><col /></colgroup>
                     <thead>
                         <tr><th scope="col">Time</th><th scope="col">Count</th><th scope="col">{whoHead}</th></tr>
@@ -25,14 +27,6 @@
                         </template>
                     </tbody>
                 </table>
-                <div lwc:if={room.hasCovers} class="covers">
-                    <h3 class="covers-head">{coversHead}</h3>
-                    <ul>
-                        <template for:each={room.covers} for:item="cover">
-                            <li key={cover.key}>{cover.text}</li>
-                        </template>
-                    </ul>
-                </div>
             </section>
         </template>
     </article>

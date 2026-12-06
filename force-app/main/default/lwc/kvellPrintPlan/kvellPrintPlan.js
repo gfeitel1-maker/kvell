@@ -14,8 +14,9 @@ function toClock(minutes) {
  * Today's plan on paper (D43): the date, then each room in display order on its own page, with what
  * it needs ("Needs 2, 1 at nap", as the grid heads it), its coverage as stretches of the same
  * staffing with their counts, said as on the home ("2 of 2", "1 of 2 (1 under)")
- * and who is in it, and the covers placed in it. Time runs down the left of each room's table and
- * the room is named at the top (D69). Never an absence reason or a request's text (D25, ACCESS-7):
+ * and who is in it, a cover marked "(cover)" beside its name (U19: no separate list repeating them).
+ * Time runs down the left of each room's table, the room is named at the top as a heading and each
+ * table is captioned with its room and date (D69). Titled "Daily plan · Monday, December 7". Never an absence reason or a request's text (D25, ACCESS-7):
  * it reads only the rules' plan and names, which hold neither.
  *
  * Inputs: `data` (the rules input with its optional `range`), `today`.
@@ -32,7 +33,8 @@ export default class KvellPrintPlan extends LightningElement {
         const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
             .format(new Date(`${today}T00:00:00Z`));
         const center = data.center?.name?.trim() || '';
-        const base = { date, center, heading: center ? `${center} · ${date}` : date, rooms: [], note: '' };
+        const short = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${today}T00:00:00Z`));
+        const base = { date, center, title: `Daily plan · ${short}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
         if (plan.closed) return { ...base, note: `${Word('closedDay', words)} today.` };
@@ -44,23 +46,18 @@ export default class KvellPrintPlan extends LightningElement {
         const rooms = [...plan.rooms]
             .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(roomName(a.roomId), roomName(b.roomId)))
             .map((planned) => {
-                const room = { id: planned.roomId, name: roomName(planned.roomId), needs: 'Closed today', hours: '', rows: [], hasRows: false, covers: [], hasCovers: false };
+                const name = roomName(planned.roomId);
+                const room = { id: planned.roomId, name, headingId: `room-${planned.roomId}`, caption: `${name}, ${date}`, needs: 'Closed today', hours: '', rows: [], hasRows: false };
                 if (!planned.hours) return room;
                 const inRoom = plan.teachers.flatMap((t) =>
                     t.segments.filter((s) => s.place === 'room' && s.roomId === planned.roomId).map((s) => ({ ...s, teacherId: t.teacherId })));
-                const covers = inRoom.filter((s) => s.coverId);
                 const rows = stretches(planned, inRoom, w, teacherName);
                 return {
                     ...room,
                     needs: needsText(planned, words, roomsById.get(planned.roomId)),
                     hours: `open ${spoken(planned.hours.open, planned.hours.close)}`,
                     rows,
-                    hasRows: rows.length > 0,
-                    // In time order, then by name.
-                    covers: covers
-                        .sort((a, b) => toMinutes(a.start) - toMinutes(b.start) || byName(teacherName(a.teacherId), teacherName(b.teacherId)))
-                        .map((s) => ({ key: `${s.coverId}-${s.start}`, text: `${teacherName(s.teacherId)}, ${spoken(s.start, s.end)}` })),
-                    hasCovers: covers.length > 0
+                    hasRows: rows.length > 0
                 };
             });
         return { ...base, rooms, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
@@ -68,10 +65,6 @@ export default class KvellPrintPlan extends LightningElement {
 
     get whoHead() {
         return Word('teachers', this.data?.words);
-    }
-
-    get coversHead() {
-        return `${Word('cover', this.data?.words)} placed`;
     }
 }
 

@@ -1,11 +1,12 @@
 @import 'c/kvellStyles';
 
 /*
- * To send (R18, MSG-10): the house pattern, as on Teachers and Leave requests. Tabs switch the view
- * (To send, Sent and failed); the list sits on the left and the chosen message opens in the shared
- * side panel (kv-panel) on the right, which below 1180px is the shared drawer. The one loudest thing
- * is the list's "Send all by email"; in the panel, Send (or Mark as sent). Asking first ("Send 5
- * messages?", "Don't send this message?") is a question on the line, never a modal.
+ * To send (R18, MSG-10): the house pattern, as on Teachers and Time off. The shared tabs (kv-tabs)
+ * switch the view (To check, Sent and failed); the list sits on the left and the chosen message
+ * opens in the shared side panel (kv-panel) on the right, which below 1180px is the shared drawer.
+ * The one loudest thing is the list's "Email 2 messages"; in the panel, Send (or Mark as sent), in a
+ * footer that stays in view. Asking first ("Send 5 messages?", "Don't send this message?") is a
+ * question on the line, never a modal.
  */
 .tosend {
     display: grid;
@@ -13,46 +14,9 @@
     padding: var(--kv-space-4);
 }
 
-.tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    justify-self: start;
-    gap: var(--kv-space-1);
-    padding: var(--kv-space-1);
-    background: var(--kv-white);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius);
-}
-
-.tab {
-    display: inline-flex;
-    align-items: center;
-    font: inherit;
-    font-size: var(--kv-text-md);
-    font-weight: 600;
-    padding: var(--kv-space-2) var(--kv-space-4);
-    border: 0;
-    border-radius: var(--kv-radius-small);
-    background: transparent;
-    color: var(--kv-muted);
-    cursor: pointer;
-    transition: background-color var(--kv-motion), color var(--kv-motion);
-}
-
-.tab:hover {
-    color: var(--kv-ink);
-}
-
-.tab.kv-selected {
-    color: var(--kv-blue);
-}
-
+/* A count beside a title ("Monday, December 7 · 2"), quieter than it. */
 .count {
-    margin-left: var(--kv-space-2);
-    padding: 0 var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: 999px;
-    font-size: var(--kv-text-xs);
+    font-weight: 400;
 }
 
 .split {
@@ -73,12 +37,12 @@
     overflow: hidden;
 }
 
-/* The list's head: its name and what it is, with Send all at the right, wrapping under when narrow. */
+/* The list's head: its name and count, with "Email 2 messages" at the right, wrapping under when narrow. */
 .list-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
     gap: var(--kv-space-3);
     padding: var(--kv-space-3) var(--kv-space-4);
 }
@@ -90,12 +54,12 @@
     min-width: 0;
 }
 
-.intro,
-.hint {
+.intro {
     margin: 0;
 }
 
-.hint {
+/* Under the head, what the list is and how many can't go by email: one muted line in the card's body. */
+.list-head + .intro {
     padding: 0 var(--kv-space-4) var(--kv-space-3);
 }
 
@@ -189,6 +153,41 @@
 .kvell-text {
     display: grid;
     gap: var(--kv-space-1);
+}
+
+/* Kvell's newer text shows its first four lines until asked for in full (U9). */
+.text-block_short {
+    max-height: calc(4 * 1.45em);
+    overflow: hidden;
+}
+
+.toggle {
+    justify-self: start;
+}
+
+/*
+ * The panel's actions (U9): a footer that sticks to the bottom of the panel's own scroll, so Send is
+ * in view however long the texts are. It runs to the card's edges, with a line above it.
+ */
+.footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0 calc(-1 * var(--kv-space-4)) calc(-1 * var(--kv-space-4));
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
+    background: var(--kv-white);
+}
+
+.footer > p {
+    margin: 0;
+}
+
+.footer .confirm {
+    margin: 0;
 }
 
 /* A message's text as the teacher reads it: the body font, its own line breaks kept. */

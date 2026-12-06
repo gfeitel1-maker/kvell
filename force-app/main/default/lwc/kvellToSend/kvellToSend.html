@@ -1,24 +1,18 @@
 <template>
     <div class="tosend kv-enter" lwc:if={hasData}>
-        <div class="tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
-            <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>
-                To send<span lwc:if={draftsTab.count} class="count" aria-hidden="true">{draftsTab.count}</span><span class="sr">{draftsTab.countWords}</span>
-            </button>
-            <button id="tab-history" role="tab" class={historyTab.className} aria-selected={historyTab.selected} aria-controls="panel-messages" tabindex={historyTab.tabIndex} data-section="history" onclick={showSection}>
-                Sent and failed<span lwc:if={historyTab.count} class="count" aria-hidden="true">{historyTab.count}</span><span class="sr">{historyTab.countWords}</span>
-            </button>
+        <!-- The shared segmented control (U5); each tab's name is its words as shown, "To check · 2", never repeating the page title. -->
+        <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
+            <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
+            <button id="tab-history" role="tab" class={historyTab.className} aria-selected={historyTab.selected} aria-controls="panel-messages" tabindex={historyTab.tabIndex} data-section="history" onclick={showSection}>{historyTab.label}</button>
         </div>
 
         <div id="panel-messages" class="split" role="tabpanel" aria-labelledby={tabLabelledBy}>
-            <section lwc:if={isDrafts} class="kv-card kv-surface list" data-list="drafts" aria-label="To send">
+            <section lwc:if={isDrafts} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                 <div class="list-head">
-                    <div class="head-words">
-                        <h2 class="kv-title">{listTitle}</h2>
-                        <p class="kv-label intro">{introText}</p>
-                    </div>
+                    <h2 class="kv-title">{listTitle}</h2>
                     <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby="send-all-hint" onclick={askAll}>{sendAllLabel}</button>
                 </div>
-                <p lwc:if={sendAllHint} id="send-all-hint" class="kv-label hint">{sendAllHint}</p>
+                <p id="send-all-hint" class="kv-label intro">{introText}</p>
                 <div lwc:if={askingAll} class="confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
                     <span class="kv-title">{askAllText}</span>
                     <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>
@@ -28,8 +22,7 @@
                     <template for:each={groups} for:item="group">
                         <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
                             <div class="group-head">
-                                <h3 class="kv-title">{group.title}</h3>
-                                <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
+                                <h3 class="kv-title" aria-label={group.name}>{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span></h3>
                             </div>
                             <template for:each={group.rows} for:item="row">
                                 <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={choose}>
@@ -66,6 +59,7 @@
 
             <aside class={panelClass} aria-label="The chosen message" onkeydown={panelKey}>
                 <p class="kv-label kv-status status" role="status">{status}</p>
+                <p lwc:if={showPlaceholder} class="kv-card kv-surface kv-empty" data-panel="none">{placeholder}</p>
                 <template lwc:if={panel}>
                     <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
                         <div class="kv-panel-head">
@@ -97,7 +91,8 @@
                                 <p class="kv-warning note">The day changed since you edited this. Here is what Kvell would say now; your text is below.</p>
                                 <div class="kvell-text">
                                     <span class="kv-label">Kvell's new text</span>
-                                    <pre class="text-block">{panel.kvellText}</pre>
+                                    <pre id="kvell-text" class={panel.kvellTextClass} data-field="kvell-text">{panel.kvellText}</pre>
+                                    <button class="kv-button kv-button_text kv-focus toggle" data-action="show-kvell" aria-expanded={panel.kvellTextOpen} aria-controls="kvell-text" onclick={toggleKvellText}>{panel.kvellTextToggle}</button>
                                 </div>
                                 <div class="actions">
                                     <button class="kv-button kv-button_secondary kv-focus" data-action="use-kvell" disabled={panel.busy} onclick={useKvellText}>Use Kvell's text</button>
@@ -114,22 +109,25 @@
                                 <button class="kv-button kv-button_text kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
                             </div>
 
-                            <div class="actions send">
-                                <template lwc:if={panel.isEmail}>
-                                    <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} onclick={sendOne}>{panel.sendLabel}</button>
-                                </template>
-                                <template lwc:else>
-                                    <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
-                                    <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} onclick={markSent}>Mark as sent</button>
-                                </template>
-                                <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
-                            </div>
-                            <p lwc:if={panel.problem} class="kv-label" data-note="problem">{panel.problem}</p>
-                            <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
-                            <div lwc:if={panel.askingDiscard} class="confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>
-                                <span class="kv-title">{panel.discardQuestion}</span>
-                                <button class="kv-button kv-button_secondary kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
-                                <button class="kv-button kv-button_secondary kv-focus" data-action="discard-no" onclick={keepMessage}>Keep it</button>
+                            <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
+                            <div class="footer" data-panel="footer">
+                                <div class="actions send">
+                                    <template lwc:if={panel.isEmail}>
+                                        <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} onclick={sendOne}>{panel.sendLabel}</button>
+                                    </template>
+                                    <template lwc:else>
+                                        <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
+                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} onclick={markSent}>Mark as sent</button>
+                                    </template>
+                                    <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
+                                </div>
+                                <p lwc:if={panel.problem} class="kv-label" data-note="problem">{panel.problem}</p>
+                                <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
+                                <div lwc:if={panel.askingDiscard} class="confirm" role="group" aria-label={panel.discardQuestion} onkeydown={confirmKey}>
+                                    <span class="kv-title">{panel.discardQuestion}</span>
+                                    <button class="kv-button kv-button_secondary kv-focus" data-action="discard-yes" onclick={discard}>Don't send it</button>
+                                    <button class="kv-button kv-button_secondary kv-focus" data-action="discard-no" onclick={keepMessage}>Keep it</button>
+                                </div>
                             </div>
                         </template>
                         <template lwc:else>
