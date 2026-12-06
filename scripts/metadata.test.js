@@ -174,7 +174,7 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(24); // 15 in the loader (overrides among them) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        expect(queries.length).toBe(23); // 14 in the loader (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);

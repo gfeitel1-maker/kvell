@@ -83,14 +83,11 @@ private class KvellControllerTest {
         Map<String, List<SObject>> result;
         System.runAs(kvellAdmin) {
             List<Kvell_Cover__c> covers = new List<Kvell_Cover__c>();
-            List<Kvell_Daily_Count__c> counts = new List<Kvell_Daily_Count__c>();
             // the first day, the last day, the day before and the day after
             for (Date d : new List<Date>{ MONDAY, sunday, MONDAY.addDays(-1), sunday.addDays(1) }) {
                 covers.add(new Kvell_Cover__c(Teacher__c = ana.Id, Room__c = room.Id, Date__c = d, Start_Time__c = at(9, 0), End_Time__c = at(10, 0)));
-                counts.add(new Kvell_Daily_Count__c(Room__c = room.Id, Date__c = d, Count__c = 6));
             }
             insert covers;
-            insert counts;
             insert new List<Kvell_Usual_Block__c>{
                 // ended the day before the first date, and starting the day after the last
                 new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Break', Weekday__c = 'Tuesday',
@@ -114,10 +111,6 @@ private class KvellControllerTest {
         for (SObject c : result.get('covers')) coverDates.add((Date) c.get('Date__c'));
         Assert.areEqual(new Set<Date>{ MONDAY, sunday }, coverDates, 'covers the day before and after are left out');
         Assert.areEqual(2, result.get('covers').size());
-        Set<Date> countDates = new Set<Date>();
-        for (SObject c : result.get('dailyCounts')) countDates.add((Date) c.get('Date__c'));
-        Assert.areEqual(new Set<Date>{ MONDAY, sunday }, countDates, 'daily counts the day before and after are left out');
-        Assert.areEqual(2, result.get('dailyCounts').size());
         Set<String> blocks = new Set<String>();
         for (SObject b : result.get('usualBlocks')) blocks.add((String) b.get('Kind__c') + ' ' + (String) b.get('Weekday__c'));
         Assert.areEqual(new Set<String>{ 'Room Monday', 'Planning Wednesday', 'Planning Thursday' }, blocks,
@@ -125,6 +118,40 @@ private class KvellControllerTest {
         System.runAs(kvellAdmin) {
             Assert.isNotNull(KvellController.loadCenter(MONDAY, MONDAY.addDays(62)), '62 days apart is allowed');
         }
+    }
+
+    // DATA-25 DATA-26 R23 R24 R26
+    @IsTest
+    static void loadsRoomHoursAndRepeatsReachingTheDatesButNoDailyCounts() {
+        User kvellAdmin = admin();
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Map<String, List<SObject>> result;
+        System.runAs(kvellAdmin) {
+            update new Kvell_Room__c(Id = room.Id, Open_Time__c = at(6, 30), Close_Time__c = at(18, 30));
+            insert new List<Kvell_Special_Day__c>{
+                // began three weeks before and repeats into the dates asked for
+                new Kvell_Special_Day__c(Name = 'Friday early close', Date__c = MONDAY.addDays(-17), Close_Time__c = at(15, 30),
+                    Repeat_Until__c = MONDAY.addDays(60), Skipped_Dates__c = String.valueOf(MONDAY.addDays(4))),
+                // ended before them
+                new Kvell_Special_Day__c(Name = 'Old repeat', Date__c = MONDAY.addDays(-30), Closed__c = true, Repeat_Until__c = MONDAY.addDays(-2))
+            };
+            // Daily counts may sit in Salesforce, harmless: they are never loaded.
+            insert new Kvell_Daily_Count__c(Room__c = room.Id, Date__c = MONDAY, Count__c = 6);
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Kvell_Room__c loaded = (Kvell_Room__c) result.get('rooms')[0];
+        Assert.areEqual(at(6, 30), loaded.Open_Time__c);
+        Assert.areEqual(at(18, 30), loaded.Close_Time__c);
+        Set<String> names = new Set<String>();
+        for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
+        Assert.areEqual(new Set<String>{ 'Trip', 'Friday early close' }, names, 'a repeat reaching the dates loads; one ended before them does not');
+        for (SObject d : result.get('specialDays')) {
+            if (d.get('Name') == 'Friday early close') {
+                Assert.areEqual(MONDAY.addDays(60), (Date) d.get('Repeat_Until__c'));
+                Assert.areEqual(String.valueOf(MONDAY.addDays(4)), (String) d.get('Skipped_Dates__c'));
+            }
+        }
+        Assert.isFalse(result.containsKey('dailyCounts'), 'daily counts are not read (R26)');
     }
 
     // LEAVE-12

@@ -9,7 +9,6 @@ export function emptyExampleCenter() {
         words: {},
         ageGroups: [],
         rooms: [],
-        dailyCounts: [],
         teachers: [],
         usualBlocks: [],
         absences: [],

@@ -1,4 +1,4 @@
-import { toCenterData, wallClock, toRecordFields, apiNameOf } from 'c/kvellRecords';
+import { toCenterData, wallClock, toRecordFields, apiNameOf, describeChange } from 'c/kvellRecords';
 import { planDay } from 'c/coverageRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.
@@ -42,10 +42,10 @@ describe('Salesforce records to rules input', () => {
             timeZone: 'America/New_York',
             channels: [],
             defaultChannel: null,
-            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', roomIds: ['r1'] }]
+            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
-        expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['g1'] });
+        expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
         expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
         expect(data.teachers[1].qualifiedLead).toBe(false);
@@ -54,14 +54,35 @@ describe('Salesforce records to rules input', () => {
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
         expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick', requestId: undefined });
-        expect(data.dailyCounts[0]).toEqual({ id: 'd1', roomId: 'r1', date: MONDAY, count: 6, source: 'Registration' });
+    });
+
+    test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {
+        const data = toCenterData(records());
+        expect(data).not.toHaveProperty('dailyCounts');
+        expect(planDay(data, MONDAY).rooms[0].children).toBe(8);
+    });
+
+    test('DATA-25 a room\'s own hours and a special day\'s repeat are read and written like any other field', () => {
+        const raw = records();
+        raw.rooms[0] = { ...raw.rooms[0], Open_Time__c: '06:30:00.000Z', Close_Time__c: 23400000 };
+        raw.specialDays[0] = { ...raw.specialDays[0], Repeat_Until__c: '2027-01-04', Skipped_Dates__c: '2026-12-14, 2026-12-21;oops' };
+        const data = toCenterData(raw);
+        expect([data.rooms[0].openTime, data.rooms[0].closeTime]).toEqual(['06:30', '06:30']);
+        expect(data.center.specialDays[0].repeatUntil).toBe('2027-01-04');
+        expect(data.center.specialDays[0].skippedDates).toEqual(['2026-12-14', '2026-12-21', 'oops']);
+        expect(toRecordFields('room', { id: 'r1', openTime: '06:30', closeTime: null }).fields).toEqual({ Id: 'r1', Open_Time__c: '06:30:00.000Z', Close_Time__c: null });
+        expect(toRecordFields('specialDay', { id: 's1', repeatUntil: '2027-01-04', skippedDates: ['2026-12-14', '2026-12-21'] }).fields)
+            .toEqual({ Id: 's1', Repeat_Until__c: '2027-01-04', Skipped_Dates__c: '2026-12-14,2026-12-21' });
+        expect(toRecordFields('specialDay', { id: 's1', repeatUntil: null, skippedDates: [] }).fields).toEqual({ Id: 's1', Repeat_Until__c: null, Skipped_Dates__c: null });
+        // A repeat with nothing taken off, and a room with no hours of its own, read as such.
+        expect(toCenterData({ specialDays: [{ Id: 's2', Date__c: MONDAY, Skipped_Dates__c: 7 }] }).center.specialDays[0].skippedDates).toEqual([]);
     });
 
     test('DATA-1 records straight from Salesforce plan a day with no problems', () => {
         const plan = planDay(toCenterData(records()), MONDAY);
         expect(plan.problems).toEqual([]);
         expect(plan.rooms[0].hours).toEqual({ open: '07:00', close: '17:00' });
-        expect(plan.rooms[0].children).toBe(6);
+        expect(plan.rooms[0].children).toBe(8);
     });
 
     test('DATA-2 odd values pass through so the rules show them instead of hiding them', () => {
@@ -206,5 +227,18 @@ describe('rules input back to Salesforce records', () => {
         expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
+    });
+});
+
+describe('DATA-27 a day taken off a repeat is named as that day removed', () => {
+    test('the history says which day went and that the rest of the repeat stays', () => {
+        const data = { words: {}, center: { specialDays: [{ id: 's1', label: 'Friday early close', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'] }] } };
+        const skip = (skippedDates) => ({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', skippedDates } });
+        expect(describeChange(skip(['2026-12-25', '2026-12-18']), data).label).toBe('Removed Friday early close on Friday, December 18 only');
+        // Anything else changed on it is a change to the whole repeat, named by its first date.
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', closeTime: '15:00' } }, data).label).toBe('Changed Friday early close on Friday, December 11');
+        expect(describeChange(skip([]), data).label).toBe('Changed Friday early close on Friday, December 11');
+        // A special day not held (or held with no days off) is named all the same.
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's9', skippedDates: ['2026-12-18'] } }, { words: {} }).label).toBe('Removed the special day on Friday, December 18 only');
     });
 });

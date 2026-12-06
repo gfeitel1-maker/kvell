@@ -3,8 +3,8 @@
  * closer (10:00 to 6:00) and a teacher on a split shift (7:00 to 11:00, then 2:00 to 6:00, with the
  * middle of the day off). Two of the split-shift teachers work in one room in the morning and
  * another in the afternoon. Twos and Threes share one mixed-age room (the stricter ratio wins, D40).
- * The Early Room opens at 6:30 and the Late Room stays until 6:30 PM: outside the center's hours, so
- * Kvell shows those times as outside opening hours and doesn't judge ratio then (D39, D49).
+ * The Early Room opens at 6:30 and the Late Room stays until 6:30 PM, each on its own hours (R24),
+ * so Kvell judges their ratio then like any other open time.
  * Every name is invented.
  */
 import { DEMO_DATE } from '../syntheticCenter.js';
@@ -18,16 +18,17 @@ export function splitExampleCenter(day = DEMO_DATE) {
         { id: 'ag-thr', name: 'Threes', childrenPerTeacher: 10, napChildrenPerTeacher: 20 },
         { id: 'ag-pre', name: 'Pre-K', childrenPerTeacher: 12, napChildrenPerTeacher: 24 }
     ];
-    const room = (n, name, groups, childCount) => ({
-        id: `room-0${n}`, name, displayOrder: n, active: true, childCount, napStart: '12:30', napEnd: '14:30', ageGroupIds: groups
+    const room = (n, name, groups, childCount, hours = {}) => ({
+        id: `room-0${n}`, name, displayOrder: n, active: true, childCount, napStart: '12:30', napEnd: '14:30', ageGroupIds: groups, ...hours
     });
     const rooms = [
         room(1, 'Infants', ['ag-inf'], 8),
         room(2, 'Toddlers', ['ag-tod'], 12),
         room(3, 'Twos and Threes', ['ag-two', 'ag-thr'], 14),
         room(4, 'Pre-K', ['ag-pre'], 20),
-        room(5, 'Early Room', ['ag-thr'], 10),
-        room(6, 'Late Room', ['ag-thr'], 10)
+        // Their own hours (R24): a blank time is the center's.
+        room(5, 'Early Room', ['ag-thr'], 10, { openTime: '06:30' }),
+        room(6, 'Late Room', ['ag-thr'], 10, { closeTime: '18:30' })
     ];
     const { teachers, usualBlocks, person, block } = staffBuilder(130);
     const inRoom = (t, n, start, end) => block(t, 'room', start, end, { roomId: `room-0${n}` });

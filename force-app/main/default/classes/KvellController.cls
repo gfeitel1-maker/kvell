@@ -6,9 +6,10 @@
 public with sharing class KvellController {
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
-     * records whole, and the dated records (daily counts, absences, covers) in range. Special days
+     * records whole, and the dated records (absences, covers, overrides) in range. Special days
      * come from fromDate onward with no last date, so Setup can list, check and change one planned
-     * beyond the dates held (SETUP-13).
+     * beyond the dates held (SETUP-13), with any that repeat into the range from before it (R23).
+     * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
      */
     @AuraEnabled(cacheable=false)
     public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
@@ -26,7 +27,7 @@ public with sharing class KvellController {
             FROM Kvell_Age_Group__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('rooms', [
-            SELECT Id, Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c
+            SELECT Id, Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c, Open_Time__c, Close_Time__c
             FROM Kvell_Room__c WITH USER_MODE ORDER BY Id
         ]);
         result.put('roomAgeGroups', [
@@ -44,10 +45,6 @@ public with sharing class KvellController {
                 AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
             WITH USER_MODE ORDER BY Id
         ]);
-        result.put('dailyCounts', [
-            SELECT Id, Room__c, Date__c, Count__c, Source__c FROM Kvell_Daily_Count__c
-            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
-        ]);
         result.put('absences', [
             SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c, Request__c FROM Kvell_Absence__c
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
@@ -63,8 +60,8 @@ public with sharing class KvellController {
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         List<Kvell_Special_Day__c> specialDays = [
-            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c FROM Kvell_Special_Day__c
-            WHERE Date__c >= :fromDate WITH USER_MODE ORDER BY Id
+            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Special_Day__c
+            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set

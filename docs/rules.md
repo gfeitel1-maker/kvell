@@ -17,13 +17,13 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R3 | An absence removes the teacher from everything for its time | built |
 | R4 | A cover moves its teacher out of their usual place, breaks included | built |
 | R5 | An inactive teacher's blocks and covers count for nothing | built |
-| R6 | A room needs children ÷ children per teacher, rounded up; nap figure in the room's nap window | built |
+| R6 | A room needs its set child count ÷ children per teacher, rounded up; nap figure in the room's nap window. Its daily child count is retired (R26) | built |
 | R7 | Present = teachers placed in the room by usual blocks or covers, minus absent and moved | built |
 | R8 | Under = fewer present than required, as stretches with the shortfall | built |
 | R9 | Mixed-age rooms: the age group needing the most teachers wins | built |
 | R10 | Double-booked or duplicate placements, and a cover over a break, are problems | built |
 | R11 | End not after start is refused; outside opening hours is allowed and flagged | built |
-| R12 | Closed-day covers, inactive teachers or rooms, no age group, count over limit, bad ratio | built |
+| R12 | Closed-day covers, inactive teachers or rooms, no age group, a child count that can't be judged, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
 | R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
@@ -35,6 +35,10 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R20 | An override (the admin marking a room fine for a time on one date, D92) takes that room out of "under" for those times, within its open hours; its counts stay as they are; after the override ends the room is judged again, and nothing else (a cover, a changed schedule) removes it | built |
 | R21 | Each override is listed on its room with who marked it, its note and the time it is fine until (its end, or the room's closing if earlier); where two overlap, the one lasting longer is said; Assign cover's facts and effects are unchanged by it | built |
 | R22 | An override with unusable times, or for a room that is inactive or gone, changes nothing and is flagged; one on another date or a closed day marks nothing | built |
+| R23 | A special day MAY repeat every week on its date's weekday until a chosen last date (both ends included); each repeat is that day's special day, except a day taken off the repeat; a last date that isn't a real date, or is before the first, repeats nothing and is flagged on the first date | built |
+| R24 | A room MAY have its own opening and closing time, a blank one being the center's; the room is judged within its own hours (open from its opening, needing nobody after its closing), special days still narrow them, and hours that can't be used (off the 5-minute marks, closing not after opening) are flagged and the center's are used | built |
+| R25 | "Outside opening hours" follows the rooms: a room's usual block is judged against its room's own hours, other blocks against the center's widened to every room's; a special day against the hours of the rooms it names (the whole center: every room's); the day's hours run from the earliest open room to the latest | built |
+| R26 | Ratio is judged by each room's set child count only: a daily child count is never read, so it neither changes a room's need nor is flagged (D92 sets R6's daily count aside; a day with fewer children is the admin's override, R20) | built |
 
 ## Decided by Greg while building
 
@@ -46,6 +50,14 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Usual schedules on a closed day are not problems** (D50); only covers placed on it are.
 - **Special days** (D51): close the whole day, or open late or close early, for the whole center
   or for chosen rooms, like Shoresh's half-day groups.
+- **Each room its own hours** (confirmed for D95, spec section 10): a room may open earlier or
+  close later (or keep shorter hours) than the center; blank means the center's. The split-shift
+  center's Early Room opens at 6:30 and its Late Room closes at 6:30 PM, judged like any open time.
+- **Special days repeat weekly** (confirmed for D95, spec section 10): "every Friday closes at 3:30
+  until June 18" is one special day; one Friday can be taken off it, the rest staying.
+- **Daily child counts set aside** (D92): R6's daily count is retired (R26). Ratio is judged by the
+  room's set child count, and a day with fewer children is the admin's override (R20). Daily count
+  records already in Salesforce are left there, unread.
 
 ## Technical calls made while building (for review)
 
@@ -73,9 +85,16 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   nothing.
 - **Incoming data is checked, not trusted** (break round, 2026-12-05). Repeated ids are kept once
   and flagged; a missing "active" means active; a weekday sent as text is read as its number; a
-  blank daily count falls back to the upper limit; a count that isn't a whole number of zero or
-  more, an impossible weekday or date (the block then never applies), or a record naming an unknown
-  teacher is flagged. Assign cover refuses a room that doesn't exist or is inactive.
+  blank child count needs nobody; a count that isn't a whole number of zero or more, an impossible
+  weekday or date (the block then never applies), or a record naming an unknown teacher is flagged. Assign cover refuses a room that doesn't exist or is inactive.
+- **A room's own hours start from the room, then special days narrow them** (calendar round,
+  2026-12-06). A whole-center early close later than a room's own closing changes nothing for it; a
+  usual schedule shrinks only where a special day narrows the room's own hours, so a 6:30 opener in a
+  6:30 room is never cut to the center's 7:00. A special day that empties the center's own hours is
+  flagged once, not again for every room.
+- **A repeat's weekday is its first date's.** One special day repeats on one weekday; a calendar file
+  repeating on two weekdays becomes two repeats. A day taken off a repeat is kept on the special day
+  (its skipped dates), so removing it from the Calendar never deletes the rest.
 - **An unknown need hides "under" and "no lead".** When a room's child count or ratio can't be
   worked out, the room shows "?" and the problem, not shortfalls it can't judge (R6).
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
@@ -90,9 +109,8 @@ fields it uses.
 
 | Kind | Rule | Names | In plain words |
 |---|---|---|---|
-| badCount | R12 | daily count or room, and its room | A child count isn't a whole number of zero or more, so the room's need can't be worked out |
+| badCount | R12 | room | A room's child count isn't a whole number of zero or more, so its need can't be worked out |
 | badWeekday | R1 | usual block | A usual block's weekday isn't Monday to Sunday, so it never applies |
-| countOverLimit | R12 | room | Today's count is above the room's upper limit; it's used as given |
 | coverDuringAbsence | R3 | teacher, cover | A cover during its teacher's absence fills nothing |
 | coverInClosedRoom | R12 | cover | A cover in a room closed for the day can't apply |
 | coverNotNeeded | R13 | cover, times | Part of a cover the room doesn't need |
@@ -100,17 +118,17 @@ fields it uses.
 | coverOverBreak | R10 | teacher, cover, times | A cover over the teacher's own break or planning time, so it's lost |
 | doubleBooked | R10 | teacher, records, times | In two rooms at once, so counted in neither |
 | duplicate | R10, R12 | records, or a repeated record | The same thing entered twice; it counts once |
-| endNotAfterStart | R11, R22 | record | An end that isn't after its start, or a special day that would leave no hours |
+| endNotAfterStart | R11, R22, R24 | record | An end that isn't after its start, a room closing before it opens, or a special day that would leave no hours |
 | inactiveRoom | R12, R22 | record, room | A record uses a room that's inactive or doesn't exist |
 | inactiveTeacher | R5, R12 | teacher | An inactive teacher still has usual blocks or covers |
 | invalidRatio | R12 | room | An age group's children per teacher is below one, so it can't be used |
 | missingAgeGroup | R12 | room | A room names an age group that doesn't exist |
 | noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
-| notADate | R1 | usual block | A usual block's effective date isn't a real date, so it never applies |
-| notATime | R11, R22 | record | A time that isn't a time |
-| notOnFiveMinutes | R11, R22 | record | A time that isn't on a 5-minute mark |
+| notADate | R1, R23 | usual block or special day | A usual block's effective date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
+| notATime | R11, R22, R24 | record | A time that isn't a time |
+| notOnFiveMinutes | R11, R22, R24 | record | A time that isn't on a 5-minute mark |
 | nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |
-| outsideOpeningHours | R11 | record | Allowed, but outside opening hours (D39) |
+| outsideOpeningHours | R11, R25 | record | Allowed, but outside opening hours: its room's own, or the center's widened to every room's (D39) |
 | unknownTeacher | R12 | record | A record names a teacher who isn't on the list |
-| untilBeforeFrom | R1 | usual block | A usual block's "effective until" is before its "effective from" |
-| widensHours | R11 | special day | A special day that would open earlier or close later than usual |
+| untilBeforeFrom | R1, R23 | usual block or special day | A usual block's "effective until" is before its "effective from", or a special day's last repeat is before its first day |
+| widensHours | R11, R25 | special day | A special day that would open earlier or close later than the usual hours of what it applies to |

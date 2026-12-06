@@ -20,7 +20,6 @@ export function smallCenter(overrides = {}) {
             { id: 'r-tod', name: 'Toddlers', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['tod'] },
             { id: 'r-pre', name: 'Pre-K', displayOrder: 2, active: true, childCount: 10, ageGroupIds: ['pre'] }
         ],
-        dailyCounts: [],
         teachers: [
             { id: 't-ana', name: 'Ana Example', role: 'lead', active: true },
             { id: 't-ben', name: 'Ben Sample', role: 'assistant', active: true },
@@ -62,7 +61,6 @@ export function awkwardCenter() {
             { id: 'r-none', name: 'No age group', active: true, childCount: 4, ageGroupIds: [] },
             { id: 'r-shut', name: 'Closed today', active: true, childCount: 4, ageGroupIds: ['g'] }
         ],
-        dailyCounts: [],
         teachers: [
             { id: 'a', name: 'A', role: 'lead', active: true },
             { id: 'b', name: 'B', role: 'lead', active: true },

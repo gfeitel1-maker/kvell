@@ -24,9 +24,10 @@ const MESSAGE_KINDS = { New: 'new', Update: 'update' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
- * { centers, ageGroups, rooms, roomAgeGroups, dailyCounts, teachers, usualBlocks, absences, covers,
+ * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
  *   specialDays, specialDayRooms, overrides }. Any list may be missing.
- * Returns { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers, overrides, words }.
+ * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, words }.
+ * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * With more than one center record, the first by id is used (docs/data.md).
  */
 export function toCenterData(raw = {}) {
@@ -53,6 +54,9 @@ export function toCenterData(raw = {}) {
                 closed: Boolean(d.Closed__c),
                 openTime: wallClock(d.Open_Time__c),
                 closeTime: wallClock(d.Close_Time__c),
+                // R23, DATA-25: it repeats every week on its weekday until this date, except the days taken off it.
+                repeatUntil: d.Repeat_Until__c ?? null,
+                skippedDates: datesOf(d.Skipped_Dates__c),
                 roomIds: linked(list('specialDayRooms'), 'Special_Day__c', 'Room__c', d.Id)
             }))
         },
@@ -71,9 +75,11 @@ export function toCenterData(raw = {}) {
             childCount: r.Child_Count__c,
             napStart: wallClock(r.Nap_Start__c),
             napEnd: wallClock(r.Nap_End__c),
+            // R24, DATA-25: its own hours; blank means the center's.
+            openTime: wallClock(r.Open_Time__c),
+            closeTime: wallClock(r.Close_Time__c),
             ageGroupIds: linked(list('roomAgeGroups'), 'Room__c', 'Age_Group__c', r.Id)
         })),
-        dailyCounts: list('dailyCounts').map((c) => ({ id: c.Id, roomId: c.Room__c, date: c.Date__c, count: c.Count__c, source: c.Source__c })),
         teachers: list('teachers').map((t) => ({
             id: t.Id,
             name: t.Name,
@@ -180,6 +186,14 @@ function weekdayNumber(value) {
 }
 
 /**
+ * DATA-25: the days taken off a repeat, held in Salesforce as dates separated by commas
+ * ("2026-12-18,2027-01-01"). An odd entry passes through, so it matches no date and changes nothing.
+ */
+function datesOf(value) {
+    return typeof value === 'string' ? value.split(/[\s,;]+/).filter(Boolean) : [];
+}
+
+/**
  * A Salesforce Time as "HH:MM". It may arrive as "07:30:00.000Z" (no time zone is meant: a Time
  * field has none), "07:30:00", "07:30", or milliseconds after midnight. Blank stays null. A time
  * with seconds isn't trimmed to fit: it passes through so the rules refuse it (R11).
@@ -242,7 +256,8 @@ const FIELDS = {
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },
     room: {
         name: ['Name'], displayOrder: ['Display_Order__c'], active: ['Active__c'], childCount: ['Child_Count__c'],
-        napStart: ['Nap_Start__c', toTime], napEnd: ['Nap_End__c', toTime]
+        napStart: ['Nap_Start__c', toTime], napEnd: ['Nap_End__c', toTime],
+        openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
     },
     teacher: {
         name: ['Name'], role: ['Role__c', (r) => ROLE_NAMES[r] ?? r], active: ['Active__c'],
@@ -259,7 +274,8 @@ const FIELDS = {
     },
     cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
     specialDay: {
-        label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime]
+        label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
+        repeatUntil: ['Repeat_Until__c'], skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)]
     },
     request: {
         teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
@@ -379,8 +395,13 @@ function partLabel(part, data) {
             return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
         case 'usualBlock':
             return `Changed ${teacher}'s ${word('usualSchedule', words)}`;
-        case 'specialDay':
+        case 'specialDay': {
+            // DATA-27: a day taken off a repeat is said as that day removed, the rest staying.
+            const was = data?.center?.specialDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
+            const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
+            if (taken.length === 1) return `Removed ${recordName(part, data)}${onDay(taken[0])} only`;
             return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
+        }
         case 'center':
             return "Changed the center's settings";
         case 'override': {

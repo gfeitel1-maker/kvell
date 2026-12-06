@@ -50,7 +50,6 @@ function withRefIds(data) {
         rooms: ids(data.rooms, ['id', 'ageGroupIds']),
         teachers: ids(data.teachers, ['id']),
         usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
-        dailyCounts: ids(data.dailyCounts, ['roomId']),
         absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
         covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
     };

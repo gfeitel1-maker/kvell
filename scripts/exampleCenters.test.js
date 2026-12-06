@@ -164,7 +164,6 @@ function withRefIds(data) {
         rooms: ids(data.rooms, ['id', 'ageGroupIds']),
         teachers: ids(data.teachers, ['id']),
         usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
-        dailyCounts: ids(data.dailyCounts, ['roomId']),
         absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
         covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
     };
@@ -215,14 +214,19 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
         for (const date of WEEK) expect(kindsOn(data, date)).toEqual([]);
     });
 
-    test('split: the early and late rooms are outside opening hours, never under; the demo day leaves Pre-K short', () => {
+    test('split: the early and late rooms are open at their own hours (R24), covered and never outside them; the demo day leaves Pre-K short', () => {
         const data = exampleCenter('split');
+        const early = roomByName(data, 'Early Room');
+        const late = roomByName(data, 'Late Room');
         for (const date of [TUE, WED, THU, FRI]) {
             expect(underOn(data, date)).toEqual({});
-            const outside = planDay(data, date).problems.filter((p) => p.kind === 'outsideOpeningHours');
-            expect(kindsOn(data, date)).toEqual(['outsideOpeningHours']);
-            const blocks = outside.map((p) => data.usualBlocks.find((b) => b.id === p.recordId));
-            expect(blocks.map((b) => `${b.start}-${b.end}`).sort()).toEqual(['06:30-15:00', '10:00-18:30']);
+            expect(kindsOn(data, date)).toEqual([]);
+            const plan = planDay(data, date);
+            expect(plan.rooms.find((r) => r.roomId === early).hours).toEqual({ open: '06:30', close: '18:00' });
+            expect(plan.rooms.find((r) => r.roomId === late).hours).toEqual({ open: '07:00', close: '18:30' });
+            // Judged then: each needs a teacher in its own early or late time, and has one.
+            expect(plan.rooms.find((r) => r.roomId === early).staffing[0]).toMatchObject({ need: 1, have: 1, start: '06:30' });
+            expect(plan.rooms.find((r) => r.roomId === late).staffing.at(-1)).toMatchObject({ need: 1, have: 1, end: '18:30' });
         }
         // The Pre-K closer is out; the float covers 12:30 to 5:00, so the room is short either side.
         expect(underOn(data, MON)).toEqual({ 'Pre-K': ['10:30-12:30 x1', '17:00-18:00 x1'] });

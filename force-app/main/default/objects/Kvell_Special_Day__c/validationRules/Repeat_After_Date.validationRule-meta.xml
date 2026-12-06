@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Repeat_After_Date</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(ISBLANK(Repeat_Until__c)) &amp;&amp; Repeat_Until__c &lt;= Date__c</errorConditionFormula>
+    <errorDisplayField>Repeat_Until__c</errorDisplayField>
+    <errorMessage>The last day it repeats must be after its first day.</errorMessage>
+</ValidationRule>

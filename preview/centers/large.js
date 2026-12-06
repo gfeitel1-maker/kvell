@@ -4,9 +4,9 @@
  * whose usual week covers the Infant rooms' lunches, six floats on shift, and ten substitutes on
  * the staff list with no usual week (listed as floats: Kvell has no "substitute" role yet).
  *
- * Fridays close at 3:30 and South Pre-K 7 closes at 12:30 every Wednesday. Kvell has no repeating
- * special day, so each Friday and Wednesday from two weeks before the demo week to thirteen weeks
- * after is its own special day (D51). Every name is invented.
+ * Fridays close at 3:30 and South Pre-K 7 closes at 12:30 every Wednesday: two special days that
+ * repeat weekly (R23) from two weeks before the demo week to thirteen weeks after, the Friday one
+ * with one Friday taken off it (D51). Every name is invented.
  */
 import { DEMO_DATE } from '../syntheticCenter.js';
 import { staffBuilder, centerData, addDays, mondayOf, id, plus } from './people.js';
@@ -84,12 +84,12 @@ export function largeExampleCenter(day = DEMO_DATE) {
     const specialDays = [];
     const monday = mondayOf(day);
     const southPreK7 = rooms.find((r) => r.name === WEDNESDAY_ROOM).id;
-    for (let week = -2; week <= 13; week++) {
-        const wednesday = addDays(monday, week * 7 + 2);
-        const friday = addDays(monday, week * 7 + 4);
-        specialDays.push({ id: `sd-w${week + 2}`, date: wednesday, label: `${WEDNESDAY_ROOM} half day`, closeTime: WEDNESDAY_CLOSE, roomIds: [southPreK7] });
-        specialDays.push({ id: `sd-f${week + 2}`, date: friday, label: 'Friday early close', closeTime: FRIDAY_CLOSE, roomIds: [] });
-    }
+    const weeks = (weekday) => [addDays(monday, -14 + weekday - 1), addDays(monday, 13 * 7 + weekday - 1)];
+    const [firstWednesday, lastWednesday] = weeks(3);
+    const [firstFriday, lastFriday] = weeks(5);
+    specialDays.push({ id: 'sd-w', date: firstWednesday, repeatUntil: lastWednesday, skippedDates: [], label: `${WEDNESDAY_ROOM} half day`, closeTime: WEDNESDAY_CLOSE, roomIds: [southPreK7] });
+    // Five weeks on, a Friday is a full day after all: taken off the repeat, the rest stays.
+    specialDays.push({ id: 'sd-f', date: firstFriday, repeatUntil: lastFriday, skippedDates: [addDays(monday, 7 * 7 + 4)], label: 'Friday early close', closeTime: FRIDAY_CLOSE, roomIds: [] });
 
     // The demo day: four teachers out, two substitutes called in to cover.
     const t = (n) => id('t', n);

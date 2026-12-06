@@ -40,7 +40,7 @@ describe('room column layout', () => {
         const data = leadCenter({ absences: [
             { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '10:00' },
             { id: 'a2', teacherId: 't-ana', date: MONDAY, start: '09:00', end: '09:30' }
-        ], dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] });
+        ], rooms: leadCenter().rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount: 12 } : r)) });
         const planned = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'r-tod');
         const stretches = problemStretches(planned, { start: 420, end: 1080 });
         expect(stretches.slice(0, 3)).toEqual([

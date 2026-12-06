@@ -19,7 +19,6 @@ export const SLOT_MINUTES = 5;
 export const PROBLEM_KINDS = Object.freeze([
     'badCount',
     'badWeekday',
-    'countOverLimit',
     'coverDuringAbsence',
     'coverInClosedRoom',
     'coverNotNeeded',
@@ -166,10 +165,13 @@ const BREAKISH = new Set(['break', 'planning']);
  * Work out one date: where each teacher is, what each room needs, which rooms are under, and the
  * problems a person should see. Returns plain data; never changes its input.
  *
- * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers, overrides },
+ * data: { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides },
  * as described in docs/data.md ("Rules input"). An override ({ id, roomId, date, start, end, by,
  * note }) is the admin marking a room fine for a time on its date (R20 to R22, D92).
- * Absence reasons are never read here, so they can't reach any result (D25).
+ * A room may have its own openTime and closeTime (blank: the center's, R24). A special day may
+ * repeat weekly until repeatUntil, except its skippedDates (R23).
+ * Absence reasons are never read here, so they can't reach any result (D25). A daily child count
+ * (`dailyCounts`, once R6's) is never read: ratio is judged by each room's set child count (R26, D92).
  * Asking again for the same data set and date gives the same plan, worked out once.
  */
 export function planDay(data, date) {
@@ -213,7 +215,8 @@ function analyse(data, date) {
     const plan = {
         date,
         closed: ctx.closed,
-        hours: ctx.closed ? null : { open: toTime(ctx.open), close: toTime(ctx.close) },
+        // The hours the center is open that day, widened to any room open earlier or later on its own hours (R25).
+        hours: ctx.closed ? null : dayHours(ctx),
         rooms: rooms.map((r) => publicRoom(r, ctx)),
         teachers: ctx.teachers.map((t) => ({
             teacherId: t.id,
@@ -242,6 +245,7 @@ function prepare(data, date) {
     const rooms = uniqueById(early, data.rooms, 'room').map((r) => ({ ...r, active: r.active !== false }));
     const ageGroups = uniqueById(early, data.ageGroups, 'ageGroup');
     const ctx = {
+        center,
         date,
         weekday,
         // R2: a weekday the center isn't open (special days may close more, below).
@@ -258,7 +262,6 @@ function prepare(data, date) {
         roomsById: new Map(rooms.map((r) => [r.id, r])),
         teachers,
         teachersById: new Map(teachers.map((t) => [t.id, t])),
-        dailyCounts: new Map(),
         // Sorted by id so the result never depends on the order records arrive in. A weekday sent
         // as text ("1", as a picklist may send it) is read as the number.
         usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
@@ -277,11 +280,11 @@ function prepare(data, date) {
         if (!ctx.blocksByTeacher.has(b.teacherId)) ctx.blocksByTeacher.set(b.teacherId, []);
         ctx.blocksByTeacher.get(b.teacherId).push(b);
     }
-    checkDailyCounts(ctx, data.dailyCounts ?? []);
     checkUsualBlocks(ctx);
     checkTeacherLinks(ctx);
     const hoursRefused = checkTimes(center.openTime ?? '00:00', center.closeTime ?? '24:00');
     if (hoursRefused) problem(ctx, { rule: 'R11', kind: hoursRefused, recordKind: 'center' });
+    roomUsualHours(ctx);
     applySpecialDays(ctx, center.specialDays ?? []);
     checkOverrides(ctx);
     return ctx;
@@ -319,8 +322,9 @@ function uniqueById(ctx, records, recordKind) {
 }
 
 /**
- * R6, R12: a child count is a whole number, zero or more. Blank means "not given"; anything else
- * (text, negative, endless) can't be judged and is flagged. Returns a number, undefined or null.
+ * R6, R12: a room's child count is a whole number, zero or more. Blank means "not given" (needs
+ * nobody); anything else (text, negative, endless) can't be judged and is flagged. Returns a number,
+ * undefined or null.
  */
 function readCount(value) {
     if (value === undefined || value === null || Number.isNaN(value)) return undefined;
@@ -332,22 +336,6 @@ function readCount(value) {
 /** Digits sent as text ("4", " 4 ") become the number; anything else ("1e3", "0x10", true) is left as is to be refused. */
 function wholeNumber(value) {
     return typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value;
-}
-
-/** Today's daily counts by room. One per room: a second is flagged and the first by id is used. */
-function checkDailyCounts(ctx, counts) {
-    const rooms = new Set();
-    for (const c of sortRecords(counts.filter((x) => x.date === ctx.date))) {
-        if (rooms.has(c.roomId)) {
-            problem(ctx, { rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
-            continue;
-        }
-        rooms.add(c.roomId);
-        const count = readCount(c.count);
-        if (count === undefined) continue; // blank: the room's upper limit is used
-        if (count === null) problem(ctx, { rule: 'R12', kind: 'badCount', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
-        ctx.dailyCounts.set(c.roomId, count);
-    }
 }
 
 /**
@@ -389,11 +377,81 @@ function checkTeacherLinks(ctx) {
 }
 
 /**
+ * R23: whether a special day applies on a date: its own date, and when it repeats, every week on
+ * that weekday up to and including its repeat-until date, except the dates skipped (a single day
+ * taken off a repeat). A repeat-until that isn't a real date after its first date repeats nothing.
+ */
+export function specialDayOccurs(d, date) {
+    if ((d.skippedDates ?? []).includes(date)) return false;
+    if (d.date === date) return true;
+    if (!isDate(d.date) || !isDate(d.repeatUntil) || !isDate(date)) return false;
+    return date > d.date && date <= d.repeatUntil && weekdayOf(date) === weekdayOf(d.date);
+}
+
+/** R23: the special days that apply on a date, repeats included (each as itself). */
+export function specialDaysOn(specialDays, date) {
+    return (specialDays ?? []).filter((d) => specialDayOccurs(d, date));
+}
+
+/** R23: every date from `from` to `to` (both included) a special day applies on, repeats included. */
+export function specialDayDates(d, from, to) {
+    if (!isDate(d.date)) return [];
+    const last = isDate(d.repeatUntil) && d.repeatUntil > d.date ? d.repeatUntil : d.date;
+    const out = [];
+    for (let date = d.date; date <= last && date <= to; date = addDays(date, 7)) {
+        if (date >= from && specialDayOccurs(d, date)) out.push(date);
+    }
+    return out;
+}
+
+/**
+ * R24: a room's own usual hours, in minutes: its opening and closing time, a blank one being the
+ * center's. Null when it has neither (the center's hours apply); { refused } when they can't be used.
+ */
+function ownHours(center, room) {
+    if (!room.openTime && !room.closeTime) return null;
+    const open = room.openTime || center.openTime || '00:00';
+    const close = room.closeTime || center.closeTime || '24:00';
+    const refused = checkTimes(open, close);
+    return refused ? { refused } : { open: toMinutes(open), close: toMinutes(close) };
+}
+
+/**
+ * R24: each room's usual hours, before special days: its own, else the center's. Hours that can't be
+ * used (off the 5-minute marks, closing not after opening) are shown and the center's are used. The
+ * usual span is the center's hours widened to every active room's (R25).
+ */
+function roomUsualHours(ctx) {
+    ctx.roomUsual = new Map();
+    let open = ctx.usualOpen;
+    let close = ctx.usualClose;
+    for (const room of ctx.rooms.filter((r) => r.active)) {
+        const own = ownHours(ctx.center, room);
+        if (own?.refused) problem(ctx, { rule: 'R24', kind: own.refused, recordKind: 'room', recordId: room.id });
+        const hours = own && !own.refused ? own : { open: ctx.usualOpen, close: ctx.usualClose };
+        ctx.roomUsual.set(room.id, hours);
+        open = Math.min(open, hours.open);
+        close = Math.max(close, hours.close);
+    }
+    ctx.span = { open, close };
+}
+
+/** R24: a room's usual hours (the center's for a room that isn't active or known). */
+function usualOf(ctx, roomId) {
+    return ctx.roomUsual.get(roomId) ?? { open: ctx.usualOpen, close: ctx.usualClose };
+}
+
+/**
  * R2a: special days close the whole day, or open late or close early, for the whole center or for
- * chosen rooms (like Shoresh's half-day groups, D51).
+ * chosen rooms (like Shoresh's half-day groups, D51). R24: they narrow each room's own hours.
  */
 function applySpecialDays(ctx, specialDays) {
-    const today = specialDays.filter((d) => d.date === ctx.date).sort((a, b) => byKey(a.id, b.id));
+    // R23: a repeat-until that can't be used is shown on the special day's own date; it repeats nothing.
+    for (const d of specialDays.filter((x) => x.date === ctx.date && x.repeatUntil)) {
+        if (!isDate(d.repeatUntil)) problem(ctx, { rule: 'R23', kind: 'notADate', recordKind: 'specialDay', recordId: d.id });
+        else if (d.repeatUntil < d.date) problem(ctx, { rule: 'R23', kind: 'untilBeforeFrom', recordKind: 'specialDay', recordId: d.id });
+    }
+    const today = specialDaysOn(specialDays, ctx.date).sort((a, b) => byKey(a.id, b.id));
     const usable = today.filter((d) => {
         const refused = d.closed ? null : specialTimesRefused(d, ctx);
         if (refused) problem(ctx, { rule: 'R11', kind: refused, recordKind: 'specialDay', recordId: d.id });
@@ -408,32 +466,51 @@ function applySpecialDays(ctx, specialDays) {
     const narrow = (hours, d) => {
         if (d.closed) return { ...hours, closed: true };
         return {
-            closed: hours.closed,
+            ...hours,
             open: d.openTime ? Math.max(hours.open, toMinutes(d.openTime)) : hours.open,
             close: d.closeTime ? Math.min(hours.close, toMinutes(d.closeTime)) : hours.close
         };
     };
     // Special days that are each fine alone can together leave no hours: the day (or room) closes,
-    // and the special day that emptied it is shown, so the closing never goes unexplained.
+    // and the special day that emptied it is shown, so the closing never goes unexplained. One that
+    // emptied the center's own hours is said once, not again for each room.
+    const emptiedDay = new Set();
     const narrowAll = (start, days, roomId) => {
         let hours = start;
         for (const d of days) {
             const next = narrow(hours, d);
             if (!next.closed && next.close <= next.open) {
                 next.closed = true;
-                problem(ctx, { rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: d.id, ...(roomId ? { roomId } : {}) });
+                if (!roomId) emptiedDay.add(d.id);
+                if (!roomId || !emptiedDay.has(d.id)) problem(ctx, { rule: 'R11', kind: 'endNotAfterStart', recordKind: 'specialDay', recordId: d.id, ...(roomId ? { roomId } : {}) });
             }
             hours = next;
         }
         return hours;
     };
-    const day = narrowAll({ closed: ctx.closed, open: ctx.open, close: ctx.close }, usable.filter((x) => !(x.roomIds ?? []).length));
+    const wholeCenter = usable.filter((x) => !(x.roomIds ?? []).length);
+    const day = narrowAll({ closed: ctx.closed, open: ctx.usualOpen, close: ctx.usualClose, usualOpen: ctx.usualOpen, usualClose: ctx.usualClose }, wholeCenter);
     ctx.closed = day.closed;
     ctx.open = day.open;
     ctx.close = day.close;
     for (const room of ctx.rooms) {
-        ctx.roomHours.set(room.id, narrowAll({ ...day }, usable.filter((x) => (x.roomIds ?? []).includes(room.id)), room.id));
+        // R24: each room starts from its own usual hours; the center's special days, then its own, narrow them.
+        const usual = usualOf(ctx, room.id);
+        const start = { closed: day.closed, open: usual.open, close: usual.close, usualOpen: usual.open, usualClose: usual.close };
+        const mine = usable.filter((x) => (x.roomIds ?? []).includes(room.id));
+        ctx.roomHours.set(room.id, narrowAll(start, [...wholeCenter, ...mine], room.id));
     }
+}
+
+/**
+ * R25: the usual hours a special day is judged against: those of the rooms it names (their own, or
+ * the center's), or for the whole center, the center's hours widened to every room's.
+ */
+function specialSpan(d, ctx) {
+    const named = (d.roomIds ?? []).filter((id) => ctx.roomsById.get(id)?.active);
+    if (!named.length) return ctx.span;
+    const hours = named.map((id) => usualOf(ctx, id));
+    return { open: Math.min(...hours.map((h) => h.open)), close: Math.max(...hours.map((h) => h.close)) };
 }
 
 function specialTimesRefused(d, ctx) {
@@ -443,15 +520,29 @@ function specialTimesRefused(d, ctx) {
             ? 'nothingToChange'
             : checkTimes(d.openTime ?? '00:00', d.closeTime ?? '24:00');
     if (refused) return refused;
+    const span = specialSpan(d, ctx);
     // D51 narrows the day (close a day, open late, close early); it never widens it.
-    if ((d.openTime && toMinutes(d.openTime) < ctx.usualOpen) || (d.closeTime && toMinutes(d.closeTime) > ctx.usualClose)) {
+    if ((d.openTime && toMinutes(d.openTime) < span.open) || (d.closeTime && toMinutes(d.closeTime) > span.close)) {
         return 'widensHours';
     }
     // Opening at 7 PM on a day that closes at 6 PM leaves no hours: refused, not a quiet closed day.
-    const open = d.openTime ? toMinutes(d.openTime) : ctx.usualOpen;
-    const close = d.closeTime ? toMinutes(d.closeTime) : ctx.usualClose;
+    const open = d.openTime ? toMinutes(d.openTime) : span.open;
+    const close = d.closeTime ? toMinutes(d.closeTime) : span.close;
     if (close <= open) return 'endNotAfterStart';
     return null;
+}
+
+/** R25: the day's hours: the center's after its special days, widened to every open room's own. */
+function dayHours(ctx) {
+    let open = ctx.open;
+    let close = ctx.close;
+    for (const room of ctx.rooms) {
+        const h = ctx.roomHours.get(room.id);
+        if (!room.active || h.closed) continue;
+        open = Math.min(open, h.open);
+        close = Math.max(close, h.close);
+    }
+    return { open: toTime(open), close: toTime(close) };
 }
 
 /**
@@ -466,8 +557,10 @@ function teacherHours(ctx, blocks) {
         .map((id) => hoursFor(ctx, id));
     if (rooms.length === 0) return hoursFor(ctx);
     const open = rooms.filter((h) => !h.closed);
-    if (open.length === 0) return { closed: true, open: ctx.open, close: ctx.close };
-    return { closed: false, open: Math.min(...open.map((h) => h.open)), close: Math.max(...open.map((h) => h.close)) };
+    if (open.length === 0) return { ...hoursFor(ctx), closed: true };
+    const least = (key) => Math.min(...open.map((h) => h[key]));
+    const most = (key) => Math.max(...open.map((h) => h[key]));
+    return { closed: false, open: least('open'), close: most('close'), usualOpen: least('usualOpen'), usualClose: most('usualClose') };
 }
 
 /**
@@ -482,17 +575,21 @@ function shrinkHours(ctx, block, blocks, ownHours) {
     return ownHours;
 }
 
+/** A room's hours that day (R24), or the center's: { closed, open, close, usualOpen, usualClose } in minutes. */
 function hoursFor(ctx, roomId) {
-    return ctx.roomHours.get(roomId) ?? { closed: ctx.closed, open: ctx.open, close: ctx.close };
+    return ctx.roomHours.get(roomId) ?? { closed: ctx.closed, open: ctx.open, close: ctx.close, usualOpen: ctx.usualOpen, usualClose: ctx.usualClose };
 }
 
-/** The part of a usual block left after a special day narrows the hours. Null when nothing is left. */
+/**
+ * The part of a usual block left after a special day narrows the hours (from the room's own usual
+ * hours, R24). Null when nothing is left.
+ */
 function clipToSpecialHours(ctx, block, hours) {
     if (hours.closed) return null;
     let from = toMinutes(block.start);
     let to = toMinutes(block.end);
-    if (hours.open > ctx.usualOpen) from = Math.max(from, hours.open);
-    if (hours.close < ctx.usualClose) to = Math.min(to, hours.close);
+    if (hours.open > hours.usualOpen) from = Math.max(from, hours.open);
+    if (hours.close < hours.usualClose) to = Math.min(to, hours.close);
     return to > from ? [from / SLOT_MINUTES, to / SLOT_MINUTES] : null;
 }
 
@@ -513,7 +610,8 @@ function validRecord(ctx, record, recordKind, hours) {
         return false;
     }
     // R11: allowed outside opening hours, but shown. Usual blocks are judged against the usual hours,
-    // so a special day doesn't flag every teacher's weekly schedule (as with D50).
+    // so a special day doesn't flag every teacher's weekly schedule (as with D50); R25: a room block
+    // against its room's own hours, and other blocks against the center's widened to every room's.
     if (toMinutes(record.start) < hours.open || toMinutes(record.end) > hours.close) {
         problem(ctx, { rule: 'R11', kind: 'outsideOpeningHours', recordKind, recordId: record.id });
     }
@@ -589,7 +687,7 @@ function locateTeacher(ctx, teacher) {
     const ownHours = teacherHours(ctx, blocks);
     if (teacher.active) {
         for (const block of blocks) {
-            if (!validRecord(ctx, block, 'usualBlock', { open: ctx.usualOpen, close: ctx.usualClose })) continue;
+            if (!validRecord(ctx, block, 'usualBlock', block.kind === 'room' && ctx.roomsById.get(block.roomId)?.active ? usualOf(ctx, block.roomId) : ctx.span)) continue;
             if (block.kind === 'room') {
                 const room = ctx.roomsById.get(block.roomId);
                 if (!room || !room.active) {
@@ -730,16 +828,13 @@ function groupBy(items, keyOf) {
 
 // ---------- rooms ----------
 
-/** Children in a room today: the daily count if given, else the upper limit. Null when it can't be judged. */
+/**
+ * Children in a room: its set child count (D28), never a daily count (R26, D92: a day with fewer
+ * children is the admin's override, R20). Null when it can't be judged.
+ */
 function childrenIn(ctx, room) {
     const limit = readCount(room.childCount);
     if (limit === null) problem(ctx, { rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: room.id });
-    if (ctx.dailyCounts.has(room.id)) {
-        const daily = ctx.dailyCounts.get(room.id);
-        // R6, R12: a daily count above the upper limit is used as given, and flagged (D34).
-        if (daily !== null && typeof limit === 'number' && daily > limit) problem(ctx, { rule: 'R12', kind: 'countOverLimit', roomId: room.id });
-        return daily;
-    }
     return limit ?? (limit === null ? null : 0);
 }
 
@@ -947,8 +1042,7 @@ const RECORD_LISTS = { usualBlock: 'usualBlocks', absence: 'absences', cover: 'c
 
 /**
  * The teachers and rooms a problem is about, whatever fields it names them by: a teacher, a room,
- * a cover, or a record (usual block, absence, cover, daily count, room, teacher, age group, special
- * day). Screens use this to show a teacher's or a room's problems. `data` is what planDay was given.
+ * a cover, or a record (usual block, absence, cover, room, teacher, age group, special day). Screens use this to show a teacher's or a room's problems. `data` is what planDay was given.
  * Returns { teacherIds, roomIds }, each sorted, with no repeats.
  */
 export function problemSubjects(problem, data) {
@@ -978,7 +1072,7 @@ export function problemSubjects(problem, data) {
             case 'specialDay':
                 for (const roomId of (data.center?.specialDays ?? []).find((d) => d.id === id)?.roomIds ?? []) roomIds.add(roomId);
                 break;
-            default: // dailyCount names its room itself; center is about no one in particular
+            default: // the center is about no one in particular
         }
     };
     if (problem.teacherId) teacherIds.add(problem.teacherId);

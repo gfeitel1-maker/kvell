@@ -101,6 +101,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Room__c.Close_Time__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Room__c.Display_Order__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -116,6 +121,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Kvell_Room__c.Open_Time__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Kvell_Special_Day__c.Close_Time__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -127,6 +137,16 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Special_Day__c.Open_Time__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Special_Day__c.Repeat_Until__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Kvell_Special_Day__c.Skipped_Dates__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

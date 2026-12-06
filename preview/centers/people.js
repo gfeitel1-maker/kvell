@@ -89,7 +89,7 @@ export function staffBuilder(shift = 0) {
 }
 
 /** The parts every center has, empty, around the ones a center fills in. */
-export function centerData({ center, ageGroups, rooms, teachers, usualBlocks, absences = [], covers = [], dailyCounts = [] }) {
+export function centerData({ center, ageGroups, rooms, teachers, usualBlocks, absences = [], covers = [] }) {
     return {
         center: {
             timeZone: 'America/New_York',
@@ -101,7 +101,6 @@ export function centerData({ center, ageGroups, rooms, teachers, usualBlocks, ab
         },
         ageGroups,
         rooms,
-        dailyCounts,
         teachers,
         usualBlocks,
         absences,

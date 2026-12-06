@@ -22,7 +22,7 @@ export function refOf(id) {
 /** Every Kvell object, so a loader can tell whether an org already has any Kvell records. */
 export const KVELL_OBJECTS = [
     'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Teacher__c',
-    'Kvell_Usual_Block__c', 'Kvell_Daily_Count__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
+    'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
     'Kvell_Special_Day_Room__c'
 ];
 
@@ -75,7 +75,10 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
             Active__c: r.active,
             Child_Count__c: r.childCount,
             Nap_Start__c: time(r.napStart),
-            Nap_End__c: time(r.napEnd)
+            Nap_End__c: time(r.napEnd),
+            // R24: a room's own hours; blank is the center's.
+            Open_Time__c: time(r.openTime),
+            Close_Time__c: time(r.closeTime)
         }))],
         ['Kvell_Room_Age_Group__c', data.rooms.flatMap((r) => r.ageGroupIds.map((g) =>
             rec('Kvell_Room_Age_Group__c', `rag-${r.id}-${g}`, { Room__c: at(r.id), Age_Group__c: at(g) })))],
@@ -98,9 +101,6 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
             ...(b.effectiveFrom ? { Effective_From__c: on(b.effectiveFrom) } : {}),
             ...(b.effectiveUntil ? { Effective_Until__c: on(b.effectiveUntil) } : {})
         }))],
-        ['Kvell_Daily_Count__c', data.dailyCounts.map((d, i) => rec('Kvell_Daily_Count__c', `dc-${i + 1}`, {
-            Room__c: at(d.roomId), Date__c: on(d.date), Count__c: d.count, Source__c: d.source
-        }))],
         // Requests aren't loaded into an org, so the absences their Accept recorded stay out with them.
         ['Kvell_Absence__c', data.absences.filter((a) => !a.requestId).map((a) => rec('Kvell_Absence__c', a.id, {
             Teacher__c: at(a.teacherId), Date__c: on(a.date), Start_Time__c: time(a.start), End_Time__c: time(a.end), Reason__c: a.reason
@@ -109,7 +109,9 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
             Teacher__c: at(v.teacherId), Room__c: at(v.roomId), Date__c: on(v.date), Start_Time__c: time(v.start), End_Time__c: time(v.end)
         }))],
         ['Kvell_Special_Day__c', c.specialDays.map((d) => rec('Kvell_Special_Day__c', d.id, {
-            Name: d.label, Date__c: on(d.date), Closed__c: Boolean(d.closed), Open_Time__c: time(d.openTime), Close_Time__c: time(d.closeTime)
+            Name: d.label, Date__c: on(d.date), Closed__c: Boolean(d.closed), Open_Time__c: time(d.openTime), Close_Time__c: time(d.closeTime),
+            // R23: a weekly repeat, with the days taken off it.
+            Repeat_Until__c: d.repeatUntil ?? null, Skipped_Dates__c: (d.skippedDates ?? []).join(',') || null
         }))],
         ['Kvell_Special_Day_Room__c', c.specialDays.flatMap((d) => (d.roomIds ?? []).map((r) =>
             rec('Kvell_Special_Day_Room__c', `sdr-${d.id}-${r}`, { Special_Day__c: at(d.id), Room__c: at(r) })))]

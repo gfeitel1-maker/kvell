@@ -113,7 +113,6 @@ export function usualCenter() {
         },
         ageGroups,
         rooms,
-        dailyCounts: [],
         teachers,
         usualBlocks,
         absences: [],
@@ -125,8 +124,7 @@ export function usualCenter() {
 }
 
 /**
- * The demo Monday: some teachers out, some floats placed, one room closing early, and a daily count
- * from registration. Reasons are included to prove they never reach any screen but the absences table.
+ * The demo Monday: some teachers out, some floats placed and one room closing early. Reasons are included to prove they never reach any screen but the absences table.
  */
 export function demoCenter() {
     const data = usualCenter();
@@ -146,7 +144,6 @@ export function demoCenter() {
         { id: 'cv-03', teacherId: t(93), roomId: 'room-22', date: DEMO_DATE, start: '07:30', end: '12:30' }
     ];
     data.center.specialDays = [{ id: 'sd-01', date: DEMO_DATE, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
-    data.dailyCounts = [{ roomId: 'room-11', date: DEMO_DATE, count: 13, source: 'Registration (synthetic)' }];
     // Time-off requests waiting (D65): one forwarded by email with its date read as a guess (D66),
     // one pasted (the teacher form isn't built, LEAVE-14, so no request comes from it, U22), and one
     // that changes a request already accepted (LEAVE-25 to LEAVE-27): the absences on Dec 14 to 16
