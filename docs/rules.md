@@ -61,7 +61,9 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Incoming data is checked, not trusted** (break round, 2026-12-05). Repeated ids are kept once
   and flagged; a missing "active" means active; a weekday sent as text is read as its number; a
   blank daily count falls back to the upper limit; a count that isn't a whole number of zero or
-  more, an impossible weekday or date, or a record naming an unknown teacher is flagged. Assign
-  cover refuses a room that doesn't exist.
+  more, an impossible weekday or date (the block then never applies), or a record naming an unknown
+  teacher is flagged. Assign cover refuses a room that doesn't exist or is inactive.
+- **An unknown need hides "under" and "no lead".** When a room's child count or ratio can't be
+  worked out, the room shows "?" and the problem, not shortfalls it can't judge (R6).
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.

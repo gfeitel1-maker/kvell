@@ -6,6 +6,7 @@ const PX_PER_MINUTE = 1.2;
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const NO_NAME = '(no name)';
 const UNDER_MIN_PX = 24; // keep in step with .staff_under min-height
+const LABEL_MIN_PX = 14; // the least height a 0.75rem label can be read in
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /**
@@ -38,7 +39,10 @@ export default class KvellDailyView extends LightningElement {
     }
 
     get noRoomsText() {
-        return `No ${word('rooms', this.words)} set up yet.`;
+        // planDay leaves out inactive rooms, so rooms that exist but are all inactive say so.
+        return (this.rooms ?? []).length
+            ? `No active ${word('rooms', this.words)}.`
+            : `No ${word('rooms', this.words)} set up yet.`;
     }
 
     get closedText() {
@@ -103,6 +107,7 @@ export default class KvellDailyView extends LightningElement {
         if (!this.plan) return [];
         const byId = new Map((this.rooms ?? []).map((r) => [r.id, r]));
         const teachers = new Map((this.teachers ?? []).map((t) => [t.id, t]));
+        const shown = shownNames(this.plan, teachers);
         return this.plan.rooms
             .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId } }))
             .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }))
@@ -111,7 +116,7 @@ export default class KvellDailyView extends LightningElement {
                 id: room.id,
                 name,
                 needs: this.needsLabel(planned),
-                blocks: this.blocksFor(room.id, teachers),
+                blocks: this.blocksFor(room.id, teachers, shown),
                 staffing: this.staffingFor(planned, name),
                 leadMarks: this.leadMarksFor(planned, name)
             }));
@@ -120,14 +125,19 @@ export default class KvellDailyView extends LightningElement {
     needsLabel(planned) {
         if (!planned.hours) return Word('closedDay', this.words);
         const needs = [...new Set(planned.required.map((r) => r.need).filter((n) => n !== 0))];
-        if (needs.includes(null)) return `⚠ ${Word('ratio', this.words)} unknown`;
+        if (needs.includes(null)) return `⚠ ${this.unknownWhat(planned)} unknown`;
         if (needs.length === 0) return 'needs 0';
         const min = Math.min(...needs);
         const max = Math.max(...needs);
         return min === max ? `needs ${max}` : `needs ${min} to ${max}`;
     }
 
-    blocksFor(roomId, teachers) {
+    /** Why a room's need can't be worked out: its child count, or its ratio (no usable age group). */
+    unknownWhat(planned) {
+        return planned.children === null ? 'Child count' : Word('ratio', this.words);
+    }
+
+    blocksFor(roomId, teachers, shownName) {
         const segments = [];
         for (const t of this.plan.teachers) {
             for (const s of t.segments) {
@@ -137,20 +147,10 @@ export default class KvellDailyView extends LightningElement {
         }
         segments.sort((a, b) => a.from - b.from || a.teacherId.localeCompare(b.teacherId));
         assignLanes(segments);
-        const nameOf = (id) => teachers.get(id)?.name?.trim() || NO_NAME;
-        // Two different teachers who would both read "Avery B." keep their full names.
-        const fullNamesByShort = new Map();
-        for (const s of segments) {
-            const full = nameOf(s.teacherId);
-            const short = shortName(full);
-            if (!fullNamesByShort.has(short)) fullNamesByShort.set(short, new Set());
-            fullNamesByShort.get(short).add(full);
-        }
         return segments.map((s) => {
             const teacher = teachers.get(s.teacherId);
-            const name = nameOf(s.teacherId);
-            const short = shortName(name);
-            const shown = fullNamesByShort.get(short).size > 1 ? name : short;
+            const name = nameOf(teachers, s.teacherId);
+            const shown = shownName.get(s.teacherId);
             const isCover = Boolean(s.coverId);
             const isConflict = s.place === 'conflict';
             const lead = teacher?.role === 'lead' ? ` (${word('lead', this.words)})` : '';
@@ -182,6 +182,7 @@ export default class KvellDailyView extends LightningElement {
                 merged.push({ ...s, under, parts: [s] });
             }
         }
+        const range = this.range;
         let pushedTo = -Infinity; // where the last drawn "under" button really ends, in px
         return merged.map((s) => {
             const unknown = s.need === null;
@@ -195,7 +196,7 @@ export default class KvellDailyView extends LightningElement {
             let ariaLabel = `${roomName}: ${text} ${w('teachers')}, ${when}.`;
             if (unknown) {
                 label = minutes >= 15 ? `⚠ ${text}` : '⚠';
-                ariaLabel = `${roomName}: ${s.have} ${w('teachers')}, ${when}. The ${w('ratio')} can't be worked out.`;
+                ariaLabel = `${roomName}: ${s.have} ${w('teachers')}, ${when}. The ${this.unknownWhat(planned).toLowerCase()} can't be worked out.`;
             }
             if (s.under) {
                 const empty = s.parts.filter((p) => p.have === 0 && p.need > 0);
@@ -205,20 +206,28 @@ export default class KvellDailyView extends LightningElement {
                     ? `${roomName}: up to ${short} ${w('under')}, ${when}.${nobody} Assign ${w('cover')}.`
                     : `${roomName}: ${text} ${w('teachers')}, ${short} ${w('under')}, ${when}. Assign ${w('cover')}.`;
             }
-            const top = (toMinutes(s.start) - this.range.start) * PX_PER_MINUTE;
+            const top = (toMinutes(s.start) - range.start) * PX_PER_MINUTE;
             const height = minutes * PX_PER_MINUTE;
-            // A short "under" button is drawn taller than its stretch; push the next label clear of it.
-            const pad = s.under ? 0 : Math.max(0, Math.min(height, pushedTo - top));
-            if (s.under) pushedTo = top + Math.max(height, UNDER_MIN_PX);
+            // A short "under" button is drawn taller than its stretch. The next label is pushed clear
+            // of it (and dropped if too little is left to read); the next button starts below it.
+            const overlap = Math.max(0, pushedTo - top);
+            let style = this.position(s.start, s.end);
+            if (s.under) {
+                if (overlap) style = `top:${pushedTo}px;height:${Math.max(0, height - overlap)}px`;
+                pushedTo = Math.max(top, pushedTo) + Math.max(height - overlap, UNDER_MIN_PX);
+            } else if (overlap) {
+                style += `;padding-top:${Math.min(height, overlap)}px`;
+                if (height - overlap < LABEL_MIN_PX) label = '';
+            }
             return {
                 key: `staff-${s.start}`,
                 start: s.start,
                 end: s.end,
                 under: s.under,
-                label: pad >= height ? '' : label,
+                label,
                 ariaLabel,
                 className: s.under ? 'staff staff_under kv-alert kv-focus' : unknown ? 'staff kv-alert' : 'staff kv-muted',
-                style: `${this.position(s.start, s.end)}${pad ? `;padding-top:${pad}px` : ''}`
+                style
             };
         });
     }
@@ -281,6 +290,28 @@ function assignLanes(segments) {
         groupEnd = Math.max(groupEnd, s.to);
     }
     if (group.length) close();
+}
+
+function nameOf(teachers, id) {
+    return teachers.get(id)?.name?.trim() || NO_NAME;
+}
+
+/**
+ * The name each teacher shows on today's grid: short ("Avery B.") unless another teacher anywhere
+ * on the grid would read the same, in which case both keep their full names.
+ */
+function shownNames(plan, teachers) {
+    const ids = plan.teachers.filter((t) => t.segments.some((s) => s.place === 'room' || s.place === 'conflict')).map((t) => t.teacherId);
+    const fullByShort = new Map();
+    for (const id of ids) {
+        const short = shortName(nameOf(teachers, id));
+        if (!fullByShort.has(short)) fullByShort.set(short, new Set());
+        fullByShort.get(short).add(nameOf(teachers, id));
+    }
+    return new Map(ids.map((id) => {
+        const full = nameOf(teachers, id);
+        return [id, fullByShort.get(shortName(full)).size > 1 ? full : shortName(full)];
+    }));
 }
 
 /** "Avery Brookfield" becomes "Avery B." so three teachers fit side by side; the full name is still read out. */

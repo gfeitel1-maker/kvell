@@ -341,6 +341,52 @@ describe('daily view, break round', () => {
         expect(cells[i + 1].getAttribute('style')).toContain('padding-top:18px');
     });
 
+    test('a short under stretch drops a label with too little room left, and the next button starts below it', () => {
+        // Toddlers needs 2: under 08:00-08:05, fine 08:05-08:10, under 08:10-08:15, fine after.
+        const brk = (id, start, end) => ({ id, teacherId: 't-ben', kind: 'break', weekday: 1, start, end });
+        const el = render(data({ usualBlocks: [...data().usualBlocks, brk('k1', '08:00', '08:05'), brk('k2', '08:10', '08:15')] }));
+        const cells = all(el, '.column[data-room-id="r-tod"] .staffing > *');
+        const i = cells.findIndex((c) => c.dataset.kind === 'under');
+        expect(cells[i + 1].textContent.trim()).toBe('');
+        expect(cells[i + 2].dataset.kind).toBe('under');
+        // The first button is drawn 24px tall; the second starts below it, not 12px into it.
+        const topOf = (c) => Number(/top:([\d.]+)px/.exec(c.getAttribute('style'))[1]);
+        expect(topOf(cells[i + 2])).toBe(topOf(cells[i]) + 24);
+    });
+
+    test('rooms that exist but are all inactive say so', () => {
+        const input = data({ usualBlocks: [] });
+        input.rooms = input.rooms.map((r) => ({ ...r, active: false }));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.closed').textContent).toBe('No active rooms.');
+    });
+
+    test('short names that clash in different rooms keep their full names', () => {
+        const input = data();
+        input.teachers = input.teachers.map((t) => (t.id === 't-dov' ? { ...t, name: 'Ana Eastwood' } : t));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-ana"]').textContent.trim()).toBe('Ana Example');
+        expect(el.shadowRoot.querySelector('.block[data-teacher-id="t-dov"]').textContent.trim()).toBe('Ana Eastwood');
+    });
+
+    test('a child count that cannot be judged is named as the cause, not the ratio', () => {
+        const input = data();
+        input.rooms = input.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -8 } : r));
+        const el = render(input);
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('⚠ Child count unknown');
+        const cell = el.shadowRoot.querySelector('.column[data-room-id="r-pre"] [data-kind="staffing"]');
+        expect(cell.getAttribute('aria-label')).toContain("The child count can't be worked out.");
+    });
+
+    test('Escape closes the legend from anywhere in the view', async () => {
+        const el = render(data());
+        el.shadowRoot.querySelector('[data-legend-toggle]').click();
+        await Promise.resolve();
+        el.shadowRoot.querySelector('.block').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Promise.resolve();
+        expect(el.shadowRoot.querySelector('.legend')).toBeNull();
+    });
+
     test('a ratio that cannot be worked out is shown as a warning', () => {
         const input = data();
         input.rooms = [{ ...input.rooms[0], ageGroupIds: ['nope'] }, input.rooms[1]];

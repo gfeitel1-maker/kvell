@@ -713,6 +713,9 @@ describe('break round', () => {
         const plan = planDay(center({ rooms }), MONDAY);
         expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: 'r-pre' });
         expect(room(plan, 'r-pre').required.find((r) => r.start === '07:00').need).toBeNull();
+        for (const count of ['1e3', '0x10']) {
+            expect(kinds(planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count }] }), MONDAY))).toContain('badCount');
+        }
         expect(planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count: '4' }] }), MONDAY).rooms.find((r) => r.roomId === 'r-tod').children).toBe(4);
     });
 
@@ -722,6 +725,8 @@ describe('break round', () => {
         expect(room(plan, 'r-tod').children).toBe(12);
         expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd2' });
         expect(JSON.stringify(planDay(center({ dailyCounts: [...counts].reverse() }), MONDAY))).toBe(JSON.stringify(plan));
+        const blankFirst = planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count: '' }, { id: 'd2', roomId: 'r-tod', date: MONDAY, count: 5 }] }), MONDAY);
+        expect(blankFirst.problems).toContainEqual({ rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd2' });
     });
 
     test('R12 records naming a teacher who is not on the list are flagged', () => {
@@ -731,7 +736,7 @@ describe('break round', () => {
             covers: [allDay('c9', 't-ghost', 'r-pre')]
         }), MONDAY);
         for (const [recordKind, recordId] of [['usualBlock', 'b9'], ['absence', 'a9'], ['cover', 'c9']]) {
-            expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'inactiveTeacher', recordKind, recordId });
+            expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'unknownTeacher', recordKind, recordId });
         }
     });
 
@@ -744,6 +749,9 @@ describe('break round', () => {
     test('R10 identical breaks or on-shift blocks count once and are flagged', () => {
         const brk = { teacherId: 't-ana', kind: 'break', weekday: 1, start: '11:00', end: '11:30' };
         const plan = planDay(center({ usualBlocks: [...center().usualBlocks, { id: 'k1', ...brk }, { id: 'k2', ...brk }] }), MONDAY);
+        const once = planDay(center({ usualBlocks: [...center().usualBlocks, { id: 'k1', ...brk }] }), MONDAY);
+        expect(plan.rooms).toEqual(once.rooms);
+        expect(plan.teachers).toEqual(once.teachers);
         expect(plan.problems).toContainEqual({ rule: 'R10', kind: 'duplicate', teacherId: 't-ana', recordKind: 'usualBlock', recordIds: ['k1', 'k2'], start: '11:00', end: '11:30' });
     });
 
@@ -759,6 +767,13 @@ describe('break round', () => {
         expect(plan.problems).toContainEqual({ rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: 'w1' });
         expect(plan.problems).toContainEqual({ rule: 'R1', kind: 'untilBeforeFrom', recordKind: 'usualBlock', recordId: 'w2' });
         expect(plan.problems).toContainEqual({ rule: 'R1', kind: 'notADate', recordKind: 'usualBlock', recordId: 'w3' });
+        const late = { id: 'w4', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '09:00', end: '10:00', effectiveUntil: '2026-12-99' };
+        const lateDay = planDay(center({ usualBlocks: [...center().usualBlocks, late] }), MONDAY);
+        expect(segments(lateDay, 't-cara')).toEqual(segments(planDay(center(), MONDAY), 't-cara'));
+        const texts = planDay(center({ center: { ...center().center, openWeekdays: ['1', '2', '3', '4', '5'] } }), MONDAY);
+        expect(texts.closed).toBe(false);
+        const truthy = planDay(center({ usualBlocks: [{ ...center().usualBlocks[0], weekday: true }] }), MONDAY);
+        expect(truthy.problems).toContainEqual({ rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: 'b1' });
         expect(() => weekdayOf('2026-02-30')).toThrow();
         expect(() => weekdayOf('2026-13-45')).toThrow();
     });

@@ -1,10 +1,10 @@
 <template>
-    <div class="view" lwc:if={hasPlan}>
+    <div class="view" lwc:if={hasPlan} onkeydown={handleKeydown}>
         <template lwc:if={isClosed}>
             <p class="closed kv-card">{closedText}</p>
         </template>
         <template lwc:else>
-            <div class="toolbar" onkeydown={handleKeydown}>
+            <div class="toolbar">
                 <button
                     class="kv-button kv-button_secondary"
                     aria-expanded={legendExpanded}

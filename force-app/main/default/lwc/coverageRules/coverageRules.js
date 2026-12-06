@@ -137,7 +137,7 @@ function analyse(data, date) {
 function prepare(data, date) {
     const center = data.center ?? {};
     const weekday = weekdayOf(date);
-    const openWeekdays = new Set(center.openWeekdays ?? [1, 2, 3, 4, 5]);
+    const openWeekdays = new Set((center.openWeekdays ?? [1, 2, 3, 4, 5]).map(wholeNumber));
     const usualOpen = toMinutes(center.openTime ?? '00:00');
     const usualClose = toMinutes(center.closeTime ?? '24:00');
     const problems = [];
@@ -165,7 +165,7 @@ function prepare(data, date) {
         dailyCounts: new Map(),
         // Sorted by id so the result never depends on the order records arrive in. A weekday sent
         // as text ("1", as a picklist may send it) is read as the number.
-        usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: Number(b.weekday) })),
+        usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
         covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
         problems,
@@ -198,17 +198,24 @@ function uniqueById(ctx, records, recordKind) {
 function readCount(value) {
     if (value === undefined || value === null || Number.isNaN(value)) return undefined;
     if (typeof value === 'string' && !value.trim()) return undefined;
-    const n = typeof value === 'string' ? Number(value) : value;
+    const n = wholeNumber(value);
     return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/** Digits sent as text ("4", " 4 ") become the number; anything else ("1e3", "0x10", true) is left as is to be refused. */
+function wholeNumber(value) {
+    return typeof value === 'string' && /^\s*\d+\s*$/.test(value) ? Number(value) : value;
 }
 
 /** Today's daily counts by room. One per room: a second is flagged and the first by id is used. */
 function checkDailyCounts(ctx, counts) {
+    const rooms = new Set();
     for (const c of sortRecords(counts.filter((x) => x.date === ctx.date))) {
-        if (ctx.dailyCounts.has(c.roomId)) {
+        if (rooms.has(c.roomId)) {
             problem(ctx, { rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
             continue;
         }
+        rooms.add(c.roomId);
         const count = readCount(c.count);
         if (count === undefined) continue; // blank: the room's upper limit is used
         if (count === null) problem(ctx, { rule: 'R12', kind: 'badCount', recordKind: 'dailyCount', roomId: c.roomId, recordId: c.id });
@@ -225,14 +232,16 @@ function checkUsualBlocks(ctx) {
     const today = new Map();
     for (const b of ctx.usualBlocks) {
         const badDate = [b.effectiveFrom, b.effectiveUntil].some((d) => d && !isDate(d));
-        if (!(Number.isInteger(b.weekday) && b.weekday >= 1 && b.weekday <= 7)) {
-            problem(ctx, { rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: b.id });
-        } else if (badDate) {
-            problem(ctx, { rule: 'R1', kind: 'notADate', recordKind: 'usualBlock', recordId: b.id });
-        } else if (b.effectiveFrom && b.effectiveUntil && b.effectiveUntil < b.effectiveFrom) {
-            problem(ctx, { rule: 'R1', kind: 'untilBeforeFrom', recordKind: 'usualBlock', recordId: b.id });
+        let refused = null;
+        if (!(Number.isInteger(b.weekday) && b.weekday >= 1 && b.weekday <= 7)) refused = 'badWeekday';
+        else if (badDate) refused = 'notADate';
+        else if (b.effectiveFrom && b.effectiveUntil && b.effectiveUntil < b.effectiveFrom) refused = 'untilBeforeFrom';
+        if (refused) {
+            problem(ctx, { rule: 'R1', kind: refused, recordKind: 'usualBlock', recordId: b.id });
+            b.neverApplies = true;
         }
-        if (b.kind === 'room' || !blockApplies(b, ctx)) continue;
+        // Blocks of a teacher who is inactive or unknown are ignored and flagged once (R5, R12), not also as duplicates.
+        if (b.kind === 'room' || !blockApplies(b, ctx) || !ctx.teachersById.get(b.teacherId)?.active) continue;
         const key = `${b.teacherId}|${b.kind}|${b.start}|${b.end}`;
         if (today.has(key)) {
             problem(ctx, { rule: 'R10', kind: 'duplicate', teacherId: b.teacherId, recordKind: 'usualBlock', recordIds: [today.get(key), b.id], start: b.start, end: b.end });
@@ -247,7 +256,7 @@ function checkTeacherLinks(ctx) {
     const lists = [['usualBlock', ctx.usualBlocks], ['absence', ctx.absences], ['cover', ctx.covers]];
     for (const [recordKind, records] of lists) {
         for (const r of records) {
-            if (!ctx.teachersById.has(r.teacherId)) problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', recordKind, recordId: r.id });
+            if (!ctx.teachersById.has(r.teacherId)) problem(ctx, { rule: 'R12', kind: 'unknownTeacher', recordKind, recordId: r.id });
         }
     }
 }
@@ -361,6 +370,7 @@ function validRecord(ctx, record, recordKind, hours) {
 
 /** R1: a usual block applies when its weekday matches and the date is within its effective dates. */
 function blockApplies(block, ctx) {
+    if (block.neverApplies) return false;
     if (block.weekday !== ctx.weekday) return false;
     if (block.effectiveFrom && ctx.date < block.effectiveFrom) return false;
     if (block.effectiveUntil && ctx.date > block.effectiveUntil) return false;
@@ -772,9 +782,9 @@ function statusOf(segment, roomId) {
  */
 function effectsOf(work, teacher, chosenRoomId, start, end) {
     const { ctx, locations, rooms } = work;
-    const chosen = ctx.roomsById.get(chosenRoomId);
-    // A cover that couldn't apply changes nothing (closed day, missing, inactive or closed room).
-    if (ctx.closed || !chosen?.active || hoursFor(ctx, chosenRoomId).closed || !teacher.active) return [];
+    // A cover that couldn't apply changes nothing (closed day or closed room). coverOptions has
+    // already refused a missing or inactive room.
+    if (ctx.closed || hoursFor(ctx, chosenRoomId).closed || !teacher.active) return [];
     const byRoom = new Map(rooms.map((r) => [r.room.id, r]));
     const slots = locations.get(teacher.id);
     const worse = new Map();
