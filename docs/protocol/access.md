@@ -8,6 +8,8 @@ accounts (D8).
 | --- | --- | --- |
 | ACCESS-1 | Kvell MUST give access through one permission set, Kvell Admin, and MUST NOT grant anything to any profile or other permission set. | in force |
 | ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object but the history and the support log (ACCESS-20, ACCESS-21), and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
+| ACCESS-1 | Kvell MUST give people access through one permission set, Kvell Admin, and MUST NOT grant anything to any profile or other permission set, except Kvell Time Off Form, which is only for the guest user of the teacher form's site (ACCESS-28). | in force |
+| ACCESS-2 | Kvell Admin MUST grant read, create and edit on every Kvell object and access to every field that can carry it, so an admin never meets a field they can't see. | in force |
 | ACCESS-3 | Kvell Admin MUST NOT be able to delete teachers, rooms, age groups or the center; teachers and rooms are made inactive instead, so the history of past days survives. | in force |
 | ACCESS-4 | The Kvell tab MUST be shown only to people with Kvell Admin. | in force |
 | ACCESS-5 | Kvell's Apex MUST read and save as the signed-in person (user mode, with sharing), so someone without Kvell Admin can neither load nor save Kvell records. | in force |
@@ -22,3 +24,6 @@ accounts (D8).
 | ACCESS-22 | Kvell's door MUST refuse any change, and the history MUST NOT be read, by someone who can't keep the history (without Kvell Admin), in plain words, with nothing saved (ACCESS-5). | in force |
 | ACCESS-25 | Kvell's email address MUST take a request only from an active Salesforce user who holds Kvell Admin, matched by the email address on their user (compared without case), so a center's admins can forward without any other list to keep; it MUST save the request as the user the address runs as (user mode, ACCESS-5), so an address set to run as someone without Kvell Admin saves nothing. | in force |
 | ACCESS-26 | Kvell MUST NOT keep any attachment of a forwarded email: its email service MUST take no attachments, and the request MUST keep only the email's text. | in force |
+| ACCESS-28 | Kvell Time Off Form MUST grant only what sending a request needs: read and create on Kvell Request (Salesforce requires read for create), edit on the seven fields the form fills, the form's page and its Apex class. It MUST NOT grant anything on any other object, nor edit, delete, view all or modify all. | in force |
+| ACCESS-29 | The form's Apex MUST run with sharing as the site's guest and MUST save nothing unless the guest may create a request and every field it fills. Only its inner Guarded class MAY step outside the guest's access, to count today's form requests, find a teacher's Id by address and save the checked request; nothing it reads is returned to the page. | in force |
+| ACCESS-30 | The form's guest MUST NOT be able to read, change or delete any Kvell record: it has no access to any other object, and every Kvell object is private to people outside the org, with a guest's records owned by the site's default owner. | in force |
