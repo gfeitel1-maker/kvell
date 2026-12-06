@@ -56,8 +56,26 @@
 }
 
 /* What the grid says about a cover once its save is answered. */
+/* The grid's status line, then its ways on (To send, the next room under) as links (U12). */
+.day-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--kv-space-4);
+    padding: 0 var(--kv-space-4);
+}
+
+.day-status-row:has(.day-status:not(:empty)) {
+    padding-top: var(--kv-space-2);
+}
+
 .day-status {
-    padding: var(--kv-space-2) var(--kv-space-4) 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-ink);
+}
+
+.day-status-row > .kv-link {
+    font-size: var(--kv-text-sm);
 }
 
 /* The grid takes the width; Assign cover opens inside it, beside the chosen stretch (D79, D80). */

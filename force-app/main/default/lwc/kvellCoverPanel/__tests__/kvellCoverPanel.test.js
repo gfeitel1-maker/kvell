@@ -28,7 +28,8 @@ describe('assign cover panel', () => {
 
     test('R14 everyone active, alphabetically, nobody ranked or picked', () => {
         const el = render(data, request);
-        expect(el.shadowRoot.querySelector('h2.kv-title').textContent).toBe('Assign cover: Pre-K, 9:00 AM to 10:00 AM');
+        expect(el.shadowRoot.querySelector('h2.kv-panel-title').textContent).toBe('Pre-K');
+        expect(el.shadowRoot.querySelector('.kv-panel-kind').textContent).toBe('Assign cover · 9:00 AM to 10:00 AM');
         expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
         expect(all(el, '.option button').map((b) => b.textContent)).toEqual(['Assign', 'Assign', 'Assign', 'Assign']);
     });
@@ -95,11 +96,11 @@ describe('assign cover panel', () => {
         document.body.appendChild(el);
         expect(el.shadowRoot.querySelector('.option-name').textContent).toBe('(no name)');
         expect(factsOf(el, 'x')).toEqual(['In (no name), 9:00 AM to 10:00 AM']);
-        expect(el.shadowRoot.querySelector('h2.kv-title').textContent).toBe('Assign cover: (no name), ');
+        expect([el.shadowRoot.querySelector('h2').textContent, el.shadowRoot.querySelector('.kv-panel-kind').textContent]).toEqual(['(no name)', 'Assign cover']);
         const none = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
         none.options = null;
         document.body.appendChild(none);
-        expect(none.shadowRoot.querySelector('p').textContent).toBe('No active teachers.');
+        expect(none.shadowRoot.querySelector('.body p.kv-muted').textContent).toBe('No active teachers.');
     });
 });
 
@@ -109,7 +110,9 @@ describe('SHOW-1 assign cover in the one visual system', () => {
         const section = el.shadowRoot.querySelector('section');
         expect([section.className, section.getAttribute('role'), section.getAttribute('aria-label')]).toEqual(['panel kv-card kv-surface', 'region', 'Assign cover: Pre-K, 9:00 AM to 10:00 AM']);
         const close = el.shadowRoot.querySelector('[data-close]');
-        expect([close.className, close.textContent]).toEqual(['kv-button kv-button_secondary kv-focus', 'Collapse']);
+        // Small, with the drawn collapse icon, as in the approved Option B head (U2).
+        expect([close.className, close.textContent, close.querySelector('svg').getAttribute('aria-hidden')]).toEqual(['collapse kv-button kv-button_secondary kv-button_small kv-focus', 'Collapse', 'true']);
+        expect(el.shadowRoot.querySelector('header').className).toBe('panel-head kv-panel-head');
         const choose = [...el.shadowRoot.querySelectorAll('.option button')];
         expect([...new Set(choose.map((b) => b.className))]).toEqual(['kv-button kv-button_secondary kv-button_small kv-focus']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');
@@ -145,19 +148,31 @@ describe('ACT-19 each Assign button carries its teacher\'s facts and effects for
         expect(el.shadowRoot.querySelector('button[data-teacher-id="t-ana"]').getAttribute('aria-label')).toBe('Assign Ana Example');
     });
 
-    test('each consequence is one calm line after the warning symbol: no hatched box, no symbol typed in the words (U5)', () => {
+    test('each consequence is a problem tag with the drawn icon: no hatched box, no symbol typed in the words (U2, U5)', () => {
         const el = render(data, request);
         expect(new Set(all(el, '.effects').map((ul) => ul.className))).toEqual(new Set(['effects']));
-        expect(new Set(all(el, '.effects li').map((li) => li.className))).toEqual(new Set(['kv-warning']));
+        const tags = all(el, '.effects li');
+        expect(new Set(tags.map((li) => li.className))).toEqual(new Set(['effect']));
+        expect(tags.every((li) => li.querySelector('svg.icon').getAttribute('aria-hidden') === 'true')).toBe(true);
+        // The times sit apart, so they never wrap in the middle; a warning with no times has none.
+        expect(all(el, '.option[data-teacher-id="t-ana"] .effect .when').map((w) => w.textContent)).toEqual(['9:00 AM to 10:00 AM', '9:00 AM to 10:00 AM']);
+        expect(el.shadowRoot.querySelector('.option[data-teacher-id="t-dov"] .effect .when')).toBeNull();
         expect(el.shadowRoot.querySelector('.kv-alert')).toBeNull();
         expect(el.shadowRoot.textContent).not.toContain('⚠');
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellCoverPanel.css'), 'utf8');
+        expect(css).toMatch(/\.effect \{[^}]*border-radius: 999px;\s*background: var\(--kv-blue-50\);\s*color: var\(--kv-blue-deep\);/);
     });
 });
 
 describe('assign cover panel focus', () => {
-    test('opens with focus on it, so Escape works straight away', () => {
+    test('SHOW-32 opens with focus on Find, so typing and Escape work straight away; with nobody to choose, on Collapse', () => {
         const el = render(smallCenter(), { roomId: 'r-pre', start: '09:00', end: '10:00' });
-        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-close]'));
+        expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('[data-find]'));
+        const covers = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
+        covers.request = { roomId: 'r-pre', start: '09:00', end: '10:00', assign: false };
+        covers.covers = [{ id: 'c1', name: 'Cara Float', start: '09:00', end: '09:30' }];
+        document.body.appendChild(covers);
+        expect(covers.shadowRoot.activeElement).toBe(covers.shadowRoot.querySelector('[data-close]'));
     });
 });
 
@@ -186,7 +201,9 @@ describe('ACT-18 who is covering, and removing a cover', () => {
         el.rooms = data.rooms;
         el.words = { covering: 'subbing', cover: 'sub' };
         document.body.appendChild(el);
-        expect(el.shadowRoot.querySelector('h2').textContent).toBe('Who is subbing Pre-K, 9:00 AM to 10:00 AM');
+        expect([el.shadowRoot.querySelector('h2').textContent, el.shadowRoot.querySelector('.kv-panel-kind').textContent]).toEqual(['Pre-K', 'Who is subbing · 9:00 AM to 10:00 AM']);
+        expect(el.shadowRoot.querySelector('section').getAttribute('aria-label')).toBe('Who is subbing Pre-K, 9:00 AM to 10:00 AM');
+        expect(el.shadowRoot.querySelector('[data-find], [data-summary]')).toBeNull();
         expect(el.shadowRoot.querySelector('h3')).toBeNull();
         expect(all(el, '.option[data-teacher-id]').length).toBe(0);
         expect(el.shadowRoot.querySelector('p.kv-muted')).toBeNull();
@@ -200,7 +217,7 @@ describe('ACT-18 who is covering, and removing a cover', () => {
                 return flush();
             })
             .then(() => {
-                expect(el.shadowRoot.querySelector('h2').textContent).toBe('Assign sub: (no name), ');
+                expect([el.shadowRoot.querySelector('h2').textContent, el.shadowRoot.querySelector('.kv-panel-kind').textContent]).toEqual(['(no name)', 'Assign sub']);
             });
     });
 
@@ -249,6 +266,85 @@ describe('ACT-18 who is covering, and removing a cover', () => {
                 expect(q('[data-action="remove"]')).toBeNull();
                 q('section').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
                 expect(closed).toHaveBeenCalledTimes(1);
+            });
+    });
+});
+
+describe('SHOW-32 Assign cover as in the approved Option B (D80, U2)', () => {
+    const data = smallCenter();
+    const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
+    const flush = () => Promise.resolve();
+
+    test('a line says where the stretch stands and what one more teacher does, in the center\'s words', () => {
+        const el = render(data, request, { teacher: 'educator', teachers: 'educators' });
+        const summary = () => el.shadowRoot.querySelector('[data-summary]');
+        expect(summary()).toBeNull();
+        el.staffing = { have: 1, need: 2 };
+        return flush()
+            .then(() => {
+                expect(summary().textContent).toBe('1 of 2 now. One more educator makes it 2 of 2.');
+                el.staffing = { have: 0, need: 2 };
+                return flush();
+            })
+            .then(() => {
+                expect(summary().textContent).toBe('0 of 2 now. 2 more educators make it 2 of 2.');
+                el.staffing = { have: 2, need: 2 };
+                return flush();
+            })
+            .then(() => {
+                expect(summary().textContent).toBe('2 of 2 now.');
+                el.staffing = { have: 1, need: null };
+                return flush();
+            })
+            .then(() => {
+                expect(summary()).toBeNull();
+            });
+    });
+
+    test('Find narrows the teachers by name as the admin types, keeps them alphabetical and says how many are shown', () => {
+        const el = render(data, request);
+        const find = el.shadowRoot.querySelector('[data-find]');
+        const names = () => all(el, '.option-name').map((n) => n.textContent);
+        const shown = () => el.shadowRoot.querySelector('.shown').textContent;
+        expect([find.closest('label').textContent.trim(), find.type, shown()]).toEqual(['Find a teacher', 'search', '']);
+        expect(el.shadowRoot.querySelector('.shown').getAttribute('role')).toBe('status');
+        find.value = ' a ';
+        find.dispatchEvent(new CustomEvent('input'));
+        return flush()
+            .then(() => {
+                expect([names(), shown()]).toEqual([['Ana Example', 'Ben Sample', 'Cara Float'], '3 teachers shown']);
+                find.value = 'DOV';
+                find.dispatchEvent(new CustomEvent('input'));
+                return flush();
+            })
+            .then(() => {
+                expect([names(), shown()]).toEqual([['Dov Test'], '1 teacher shown']);
+                find.value = 'zz';
+                find.dispatchEvent(new CustomEvent('input'));
+                return flush();
+            })
+            .then(() => {
+                expect([names(), shown(), el.shadowRoot.querySelector('.no-match').textContent]).toEqual([[], '0 teachers shown', 'No teacher matches. Clear the search to see everyone.']);
+            });
+    });
+
+    test('a fade at the bottom while more of the list lies below', () => {
+        const el = render(data, request);
+        const body = el.shadowRoot.querySelector('.body');
+        const panel = el.shadowRoot.querySelector('section');
+        expect(panel.className).toBe('panel kv-card kv-surface');
+        Object.defineProperty(body, 'clientHeight', { configurable: true, value: 100 });
+        Object.defineProperty(body, 'scrollHeight', { configurable: true, value: 400 });
+        body.dispatchEvent(new CustomEvent('scroll'));
+        return flush()
+            .then(() => {
+                expect(panel.className).toBe('panel kv-card kv-surface panel_more');
+                body.scrollTop = 300;
+                body.dispatchEvent(new CustomEvent('scroll'));
+                return flush();
+            })
+            .then(() => {
+                expect(panel.className).toBe('panel kv-card kv-surface');
             });
     });
 });

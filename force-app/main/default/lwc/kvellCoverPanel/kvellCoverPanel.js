@@ -13,8 +13,16 @@ const focused = new WeakSet(); // panels that have taken focus once (not a field
  * in its row ("Remove this cover?" Remove / Keep); Keep sends nothing (ACT-18). A stretch chosen
  * only for its covers (request.assign false) shows just who is covering, with no teachers to choose.
  *
+ * As in the approved Option B (D80, U2): headed by the room, with what this is and when in a muted
+ * line and a small Collapse; a line saying where the stretch stands and what one more teacher does
+ * ("1 of 2 now. One more teacher makes it 2 of 2."); a Find field that narrows the teachers by name
+ * as the admin types (the list stays alphabetical, D23), taking focus when Assign cover opens and
+ * saying how many are shown; what choosing a teacher would do as a problem tag with the drawn icon;
+ * and a fade at the bottom while more of the list lies below.
+ *
  * Inputs: `request` { roomId, start, end, assign? }, `options` from coverageRules.coverOptions,
- * `covers` [{ id, name, start, end }] (the room's covers in the stretch), `rooms`, `words`.
+ * `covers` [{ id, name, start, end }] (the room's covers in the stretch), `rooms`, `words`,
+ * `staffing` { have, need } (the stretch's teachers present and needed, for the summary line).
  * Events: `choose` { teacherId }, `remove` { coverId } and `close`.
  */
 export default class KvellCoverPanel extends LightningElement {
@@ -23,6 +31,9 @@ export default class KvellCoverPanel extends LightningElement {
     @api covers = [];
     @api rooms = [];
     @api words;
+    @api staffing;
+    search = ''; // what is typed in Find
+    more = false; // more of the list lies below what shows
     confirming = null; // the cover whose Remove is being asked about
     focusNext = null; // where focus goes after the next render
 
@@ -36,6 +47,72 @@ export default class KvellCoverPanel extends LightningElement {
         return this.isAssign
             ? `Assign ${word('cover', this.words)}: ${this.roomName(roomId)}, ${when}`
             : `Who is ${word('covering', this.words)} ${this.roomName(roomId)}, ${when}`;
+    }
+
+    get roomTitle() {
+        return this.roomName(this.request?.roomId);
+    }
+
+    /** "Assign cover · 10:45 AM to 11:15 AM", or "Who is covering · …". */
+    get kindLine() {
+        const { start, end } = this.request ?? {};
+        const what = this.isAssign ? `Assign ${word('cover', this.words)}` : `Who is ${word('covering', this.words)}`;
+        return start && end ? `${what} · ${spoken(start, end)}` : what;
+    }
+
+    /** "1 of 2 now. One more teacher makes it 2 of 2.", or just where it stands when nobody is short. */
+    get summary() {
+        const { have, need } = this.staffing ?? {};
+        if (!Number.isInteger(have) || !Number.isInteger(need) || need <= 0) return '';
+        const now = `${have} of ${need} now.`;
+        const short = need - have;
+        if (short <= 0) return now;
+        const more = short === 1 ? `One more ${word('teacher', this.words)} makes` : `${short} more ${word('teachers', this.words)} make`;
+        return `${now} ${more} it ${need} of ${need}.`;
+    }
+
+    /** Only in Assign cover: who is covering alone has nothing to add. */
+    get summaryShown() {
+        return this.isAssign && Boolean(this.summary);
+    }
+
+    get hasOptions() {
+        return (this.options ?? []).length > 0;
+    }
+
+    get findLabel() {
+        return `Find ${aWord('teacher', this.words)}`;
+    }
+
+    /** Said while a search narrows the list: "3 teachers shown". */
+    get shownText() {
+        if (!this.search.trim()) return '';
+        const n = this.rows.length;
+        return `${n} ${word(n === 1 ? 'teacher' : 'teachers', this.words)} shown`;
+    }
+
+    get noMatches() {
+        return this.hasOptions && this.rows.length === 0;
+    }
+
+    get noMatchText() {
+        return `No ${word('teacher', this.words)} matches. Clear the search to see everyone.`;
+    }
+
+    /** The panel, with the fade over its bottom edge while more of the list lies below. */
+    get panelClass() {
+        return this.more ? 'panel kv-card kv-surface panel_more' : 'panel kv-card kv-surface';
+    }
+
+    handleFind(event) {
+        this.search = event.target.value;
+    }
+
+    /** Whether more of the list lies below, for the fade at the bottom. */
+    measure() {
+        const body = this.template.querySelector('.body');
+        const more = Boolean(body) && body.scrollTop + body.clientHeight < body.scrollHeight - 1;
+        if (more !== this.more) this.more = more;
     }
 
     get hasCovers() {
@@ -68,11 +145,12 @@ export default class KvellCoverPanel extends LightningElement {
     }
 
     get rows() {
-        return (this.options ?? []).map((o) => {
+        const typed = this.search.trim().toLowerCase();
+        return (this.options ?? []).filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed)).map((o) => {
             const name = o.name?.trim() || NO_NAME;
-            const effects = o.effects.map((e, i) => ({ key: `e${i}`, text: this.effectText(e) }));
+            const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...this.effectText(e) }));
             // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
-            if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}` });
+            if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}`, when: '' });
             // The Assign button is described by the teacher's facts and effects, so a screen reader
             // hears where they are and what choosing them would do with the button (ACT-19).
             const factsId = `facts-${o.teacherId}`;
@@ -124,20 +202,22 @@ export default class KvellCoverPanel extends LightningElement {
         }
     }
 
+    /** What choosing them would do, with its times apart so they never wrap in the middle (U2). */
     effectText(effect) {
         const room = this.roomName(effect.roomId);
         const when = spoken(effect.start, effect.end);
-        return effect.kind === 'under'
-            ? `${room} would be ${effect.short} ${word('under', this.words)}, ${when}`
-            : `${room} would have no ${word('lead', this.words)}, ${when}`;
+        const text = effect.kind === 'under' ? `${room} would be ${effect.short} ${word('under', this.words)}, ` : `${room} would have no ${word('lead', this.words)}, `;
+        return { text, when };
     }
 
     roomName(roomId) {
         return (this.rooms ?? []).find((r) => r.id === roomId)?.name?.trim() || NO_NAME;
     }
 
-    // The panel opens with focus on it, so Escape and the keyboard work straight away.
+    // The panel opens with focus in it, so Escape and the keyboard work straight away: on Find when
+    // there are teachers to choose from, else on Collapse. Opening never scrolls the grid by itself.
     renderedCallback() {
+        this.measure();
         if (this.focusNext) {
             const target = this.template.querySelector(this.focusNext);
             this.focusNext = null;
@@ -145,7 +225,7 @@ export default class KvellCoverPanel extends LightningElement {
         }
         if (focused.has(this)) return;
         focused.add(this);
-        this.template.querySelector('[data-close]')?.focus();
+        (this.template.querySelector('[data-find]') ?? this.template.querySelector('[data-close]'))?.focus({ preventScroll: true });
     }
 
     /** Remove asks first, in the cover's row. */

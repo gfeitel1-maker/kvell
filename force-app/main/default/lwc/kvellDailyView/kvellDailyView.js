@@ -34,9 +34,10 @@ const GAP_PX = 8;
  * { roomId, start, end } (the stretch whose details are open) and `now` ("10:20", the center's clock,
  * only when the day shown is today).
  * Events: `assigncover` { roomId, start, end } when an under or no-lead stretch is chosen;
+ * `openroom` { roomId } when a room's name is chosen (its week, U14);
  * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen;
  * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid.
- * Method: `focusStretch({ roomId, start, end })`.
+ * Methods: `focusStretch({ roomId, start, end })`; `openNextUnder(roomId)`.
  */
 export default class KvellDailyView extends LightningElement {
     layout = emptyLayout();
@@ -147,7 +148,16 @@ export default class KvellDailyView extends LightningElement {
         if (!expand || !scroller) return;
         const view = scroller.clientWidth - GUTTER_PX;
         const left = scroller.scrollLeft;
-        if (expand.left < left || expand.right > left + view) scroller.scrollLeft = expand.left;
+        // Sideways only as far as needed (U2): the rooms before it stay in view unless the widened
+        // column would be cut, and then only to the first column start that shows all of it.
+        if (expand.right > left + view) {
+            let start = 0;
+            for (const w of this.layout.widths) {
+                if (start >= expand.right - view || start >= expand.left) break;
+                start += w;
+            }
+            scroller.scrollLeft = Math.min(start, expand.left);
+        } else if (expand.left < left) scroller.scrollLeft = expand.left;
         // Down the grid: the stretch and its details wholly in view below the sticky head.
         const shown = this.template.querySelector('.expand').offsetHeight;
         const top = scroller.scrollTop;
@@ -219,6 +229,26 @@ export default class KvellDailyView extends LightningElement {
         return `${Word('closedDay', this.words)}.`;
     }
 
+    /** A room's name chosen: its week (U14). */
+    openRoom(event) {
+        this.dispatchEvent(new CustomEvent('openroom', { detail: { roomId: event.currentTarget.dataset.roomId } }));
+    }
+
+    /**
+     * Open the next stretch under after the room given, in the rooms' order and starting again from
+     * the first room (U12): as if it were chosen. Returns false when no room is under.
+     */
+    @api
+    openNextUnder(roomId) {
+        const under = [...this.template.querySelectorAll('button.seg[data-assign="true"]')];
+        if (!under.length) return false;
+        const order = this.layout.columns.map((c) => c.id);
+        const after = order.indexOf(roomId);
+        const next = under.find((b) => order.indexOf(b.dataset.roomId) > after) ?? under[0];
+        next.click();
+        return true;
+    }
+
     /** A stretch chosen: its details open in place, or, chosen again, they collapse. */
     handleStretch(event) {
         const { roomId, start, end, assign, expanded } = event.currentTarget.dataset;
@@ -247,7 +277,7 @@ export default class KvellDailyView extends LightningElement {
 }
 
 function emptyLayout() {
-    return { columns: [], lead: [], rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null };
+    return { columns: [], lead: [], chosen: null, rest: [], widths: [], under: '', hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', expand: null, nowLine: null };
 }
 
 const px = (n) => `${n}px`;
@@ -274,9 +304,13 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     let expand = null;
     const columns = sorted.map(({ planned, room: record, name }) => {
         const column = coverageColumn({ planned, room: record, roomName: name, range, words, covers: (covers ?? []).filter((c) => c.roomId === planned.roomId) });
+        let opened = false;
         const segments = column.segments.map((seg) => {
             const on = isChosen(record.id, seg);
-            return { ...seg, className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
+            // The details follow the first chosen stretch's button (U20).
+            const open = on && !opened;
+            opened = opened || on;
+            return { ...seg, open, className: on ? `${seg.className} kv-selected` : seg.className, expanded: seg.button ? String(on) : undefined };
         });
         // The chosen room widens even when no stretch matches the time chosen exactly, so its details always show.
         const wide = Boolean(chosen) && chosen.roomId === record.id;
@@ -294,7 +328,7 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
                 right: at + widthPx,
                 stretchTop,
                 top,
-                style: `left:${px(GUTTER_PX + at + columnPx + GAP_PX)};width:${px(extraPx - 2 * GAP_PX)};top:${px(top)};max-height:${px(Math.max(160, Math.min(tallest, height - top - GAP_PX)))}`
+                style: `left:${px(columnPx + GAP_PX)};width:${px(extraPx - 2 * GAP_PX)};top:${px(top)};max-height:${px(Math.max(160, Math.min(tallest, height - top - GAP_PX)))}`
             };
         }
         at += widthPx;
@@ -303,6 +337,8 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
             id: record.id,
             name,
             needs: column.needs,
+            needsShown: column.needsShown,
+            weekLabel: `${name}: open its week`,
             segments,
             strip: column.strip.parts,
             stripLabel: strip,
@@ -314,8 +350,16 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
         };
     });
     const widths = columns.map((c) => c.widthPx);
-    // Drawn in two runs around the open details, so they come straight after their room by keyboard.
-    const split = expand ? columns.findIndex((c) => c.id === expand.roomId) + 1 : columns.length;
+    // Drawn as the rooms before the chosen one, the chosen room (its stretches split around its
+    // details, right after the chosen stretch, U20), and the rest. A time that matches no single
+    // stretch puts the details after all of its room's stretches.
+    const chosenAt = expand ? columns.findIndex((c) => c.id === expand.roomId) : -1;
+    let chosenColumn = null;
+    if (chosenAt >= 0) {
+        const c = columns[chosenAt];
+        const cut = c.segments.findIndex((s) => s.open) + 1 || c.segments.length;
+        chosenColumn = { ...c, before: c.segments.slice(0, cut), after: c.segments.slice(cut) };
+    }
     // Fixed widths keep the header's columns exactly over the body's.
     const gridStyle = `grid-template-columns:${GUTTER_PX}px ${widths.map(px).join(' ')}`;
     const marks = hourMarks(range);
@@ -325,8 +369,9 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     const roomsWord = word(under === 1 ? 'room' : 'rooms', words);
     return {
         columns,
-        lead: columns.slice(0, split),
-        rest: columns.slice(split),
+        lead: chosenAt >= 0 ? columns.slice(0, chosenAt) : columns,
+        chosen: chosenColumn,
+        rest: chosenAt >= 0 ? columns.slice(chosenAt + 1) : [],
         widths,
         under: under ? `Go to the ${under} ${roomsWord} ${word('under', words)}` : '',
         // An hour label the now pill would sit on is left out, so the two never overlap.

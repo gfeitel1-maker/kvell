@@ -241,34 +241,28 @@ describe("one room's week", () => {
         expect(texts(all(el, '.day-needs')).filter((t) => t === 'Not loaded yet')).toHaveLength(0);
     });
 
-    test('ROOMS-9 the header gives the room\'s age groups and ratios, child count and nap window', () => {
+    test('ROOMS-9 one muted line under the week bar gives the room\'s age groups and ratios, child count and nap window, each once (U13)', () => {
         const el = render();
-        expect(all(el, '.fact').map((f) => [f.querySelector('dt').textContent, texts([...f.querySelectorAll('dd')])[0]])).toEqual([
-            ['Age group', 'Toddlers, 1 to 4, nap 1 to 8'],
-            ['Child count', '8 children'],
-            ['Nap window', 'Nap 12:30 PM to 2:30 PM']
-        ]);
-        const pre = render(smallCenter(), { roomId: 'r-pre' });
-        expect(texts(all(pre, '.fact dd'))).toEqual(['Pre-K, 1 to 10', '10 children', 'No nap']);
+        const facts = $(el, '[data-facts]');
+        expect([facts.tagName, facts.className, facts.textContent]).toEqual(['P', 'facts kv-label', 'Toddlers, 1 to 4, nap 1 to 8 · 8 children · Nap 12:30 PM to 2:30 PM']);
+        // Straight after the week bar, as a teacher's week gives its facts; no card of its own.
+        expect(facts.previousElementSibling.className).toBe('bar');
+        expect($(el, 'dl, .fact')).toBeNull();
+        expect($(render(smallCenter(), { roomId: 'r-pre' }), '[data-facts]').textContent).toBe('Pre-K, 1 to 10 · 10 children · No nap');
     });
 
-    test('ROOMS-12 a room with more than one age group is headed with the center\'s plural, never the singular', () => {
+    test('ROOMS-12 a room with more than one age group gives each in the fact line, in the Rooms screen\'s order (ROOMS-6)', () => {
         const data = smallCenter();
-        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['tod', 'pre'] } : r));
-        expect($(render(data), '.fact dt').textContent).toBe('Age groups');
-        const renamed = { ...data, words: { ageGroup: 'age band', ageGroups: 'age bands' } };
-        expect($(render(renamed), '.fact dt').textContent).toBe('Age bands');
-        expect($(render(renamed, { roomId: 'r-pre' }), '.fact dt').textContent).toBe('Age band');
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['pre', 'tod'] } : r));
+        expect($(render(data), '[data-facts]').textContent).toBe('Pre-K, 1 to 10; Toddlers, 1 to 4, nap 1 to 8 · 8 children · Nap 12:30 PM to 2:30 PM');
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: [] } : r));
+        expect($(render({ ...data, words: { ageGroup: 'class' } }), '[data-facts]').textContent).toBe('No class · 8 children · Nap 12:30 PM to 2:30 PM');
     });
 
-    test('ROOMS-12 a center that renames only the singular gets a plural made from it, not Kvell\'s default', () => {
-        const data = smallCenter();
-        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['tod', 'pre'] } : r));
-        expect($(render({ ...data, words: { ageGroup: 'class' } }), '.fact dt').textContent).toBe('Classes');
-    });
-
-    test('ROOMS-13 a day\'s name hovers with the shared kv-target, as a teacher\'s week does, with no hover of its own', () => {
-        expect(all(render(), '.day-name').every((b) => b.classList.contains('kv-target'))).toBe(true);
+    test('ROOMS-13 a day\'s name is a link, with the shared kv-link look and › when pointed at, as on a teacher\'s week (U13)', () => {
+        expect(all(render(), '.day-name').every((b) => b.classList.contains('kv-link') && !b.classList.contains('kv-target'))).toBe(true);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellRoomWeek.css'), 'utf8');
+        expect(css).toMatch(/\.day-name:hover::after \{\s*content: '\\203A';/);
     });
 
     test('ROOMS-10 choosing an under stretch opens that day with Assign cover for it; nobody is suggested', () => {
@@ -291,6 +285,16 @@ describe("one room's week", () => {
         expect(all(el, '[role="list"]').map((l) => [l.tagName, l.getAttribute('aria-label')])).toEqual(
             ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => ['UL', d])
         );
+    });
+
+    test('SHOW-31 a room\'s week shares the grid\'s look: a count under in a white pill with the drawn icon, closed time labelled (U3)', () => {
+        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
+        data.center = { ...data.center, openTime: '08:00' };
+        const el = render(data);
+        const under = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-under'));
+        expect([under.querySelector('.seg-label svg.seg-icon').getAttribute('aria-hidden'), under.textContent.trim()]).toEqual(['true', '1 of 2']);
+        const closed = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-closed'));
+        expect([closed.textContent.trim(), closed.getAttribute('aria-hidden'), closed.querySelector('.kv-on-mark')]).toEqual(['Closed', 'true', null]);
     });
 
     test('ROOMS-10 with the lead check on, a no-lead stretch (enough teachers, no lead) opens Assign cover too', () => {
@@ -380,8 +384,7 @@ describe("one room's week", () => {
         data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, name: ' ' } : r));
         const el = render(data);
         expect($(el, '[data-action="back"]').textContent).toBe('All classes');
-        expect(texts(all(el, '.fact dt'))).toEqual(['Age band', 'Child count', 'Rest window']);
-        expect(texts(all(el, '.fact dd'))).toEqual(['Toddlers, 1 to 4, rest 1 to 8', '8 children', 'Rest 12:30 PM to 2:30 PM']);
+        expect($(el, '[data-facts]').textContent).toBe('Toddlers, 1 to 4, rest 1 to 8 · 8 children · Rest 12:30 PM to 2:30 PM');
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
         expect(under.getAttribute('aria-label')).toBe('(no name), Monday, December 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');

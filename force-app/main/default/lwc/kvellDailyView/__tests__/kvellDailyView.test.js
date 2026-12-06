@@ -33,9 +33,36 @@ describe('daily view', () => {
         expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Pre-K']);
         const hours = texts(all(el, '.hour'));
         expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '5 PM']);
-        // The need drops at nap: said as "Needs 2, 1 at nap", since "1 to 2" reads like a ratio (U11).
-        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 1']);
-        expect(texts(all(render(data(), { nap: 'rest' }), '.room-needs'))[0]).toBe('Needs 2, 1 at rest');
+        // The need drops at nap: said as "Needs 2, 1 at nap", since "1 to 2" reads like a ratio (U11),
+        // and shown on one line as "Needs 2 · nap 1", so every head is the same height (U10).
+        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 2 · nap 1', 'Needs 1']);
+        expect(all(el, '.room-needs').every((n) => n.getAttribute('aria-hidden') === 'true')).toBe(true);
+        expect(texts(all(el, '.room-head .sr'))).toEqual(['Needs 2, 1 at nap', 'Needs 1']);
+        const rest = render(data(), { nap: 'rest' });
+        expect([texts(all(rest, '.room-needs'))[0], texts(all(rest, '.room-head .sr'))[0]]).toEqual(['Needs 2 · rest 1', 'Needs 2, 1 at rest']);
+    });
+
+    test('SHOW-3 each room\'s name is a link to its week (U14)', () => {
+        const el = render(data());
+        const open = jest.fn();
+        el.addEventListener('openroom', open);
+        const name = all(el, '.room-name')[1];
+        expect([name.tagName, name.className.includes('kv-link_forward'), name.getAttribute('aria-label')]).toEqual(['BUTTON', true, 'Pre-K: open its week']);
+        name.click();
+        expect(open.mock.calls[0][0].detail).toEqual({ roomId: 'r-pre' });
+    });
+
+    test('SHOW-31 a count under sits in a white pill with the drawn person icon; closed time tall enough says Closed (U3)', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
+        expect([under.querySelector('.seg-label svg.seg-icon').getAttribute('aria-hidden'), label(under)]).toEqual(['true', '1 of 2']);
+        expect(segs(el, 'r-tod').filter((s) => !marks(s).includes('kv-mark-under')).some((s) => s.querySelector('svg'))).toBe(false);
+        expect(shared).toMatch(/\.kv-grid \.seg\.kv-mark-under > \.seg-label \{[^}]*border-radius: 999px;\s*background: var\(--kv-white\);/);
+        // Opening at 8:00 with teachers there from 7:00: an hour of closed time, labelled, and still
+        // left out for a screen reader; a sliver too short to hold the word stays unlabelled.
+        const late = render(data({ center: { ...data().center, openTime: '08:00', closeTime: '17:50' } }));
+        const closed = segs(late, 'r-pre').filter((s) => marks(s).includes('kv-mark-closed'));
+        expect(closed.map((s) => [label(s), s.getAttribute('aria-hidden')])).toEqual([['Closed', 'true'], ['', 'true']]);
     });
 
     test('SHOW-3 SHOW-11 each room is one column of its coverage with its counts, no teachers (D67, D70)', () => {
@@ -354,10 +381,13 @@ describe('SHOW-32 choosing a stretch widens its room in place, beside the chosen
         expect(column(el, 'r-tod').className).toBe('column column_wide');
         expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-tod"]').className).toBe('room-head room-head_wide');
         const expand = el.shadowRoot.querySelector('.expand');
-        expect([expand.style.left, expand.style.width, expand.style.top]).toEqual(['176px', '400px', `${120 * 1.5}px`]);
+        // Placed from the room's column: beside the stretch (104px) with an 8px gap.
+        expect([expand.style.left, expand.style.width, expand.style.top]).toEqual(['112px', '400px', `${120 * 1.5}px`]);
         expect(expand.querySelector('slot[name="expand"]')).not.toBeNull();
-        // Straight after its room, before the rooms that follow, so the keyboard reaches it next.
-        expect([expand.previousElementSibling, expand.nextElementSibling]).toEqual([column(el, 'r-tod'), column(el, 'r-pre')]);
+        // In the room's own list, straight after the chosen stretch and before the stretches after it,
+        // so the keyboard and a screen reader reach it next (U20).
+        expect([expand.parentElement, expand.previousElementSibling.querySelector('button'), expand.nextElementSibling.querySelector('button')]).toEqual([column(el, 'r-tod'), chosen, null]);
+        expect(column(el, 'r-tod').nextElementSibling).toBe(column(el, 'r-pre'));
         expect(shared).toMatch(/\.kv-grid \.seg\.kv-selected,\s*\.kv-grid \.seg\.kv-selected:hover \{\s*z-index: 3;\s*background: var\(--kv-blue-50\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\), var\(--kv-shadow-lift\);/);
         el.chosen = null;
         await flush();
@@ -486,5 +516,48 @@ describe('SHOW-33 whole columns, snapped, with a cue while more lie to the right
         expect(shared).toMatch(/\.kv-grid \{[^}]*scroll-snap-type: x mandatory;\s*scroll-padding-left: 64px;/);
         expect(shared).toMatch(/\.kv-grid \.head > :not\(\.gutter\) \{\s*scroll-snap-align: start;/);
         expect(shared).toMatch(/\.kv-scroll-cue_right::after \{[^}]*linear-gradient\(to left/);
+    });
+});
+
+describe('SHOW-32 opening in place scrolls sideways only as far as needed (U2)', () => {
+    const three = () => {
+        const base = data({ absences: [absent('t-dov', '09:00', '10:00')] });
+        return { ...base, rooms: [...base.rooms, { id: 'r-inf', name: 'Infants', displayOrder: 3, active: true, childCount: 3, ageGroupIds: ['inf'] }] };
+    };
+    const open = async (width) => {
+        const el = render(three());
+        const scroller = el.shadowRoot.querySelector('.scroller');
+        Object.defineProperty(scroller, 'clientWidth', { configurable: true, value: width });
+        window.dispatchEvent(new Event('resize'));
+        await flush();
+        const left = jest.fn();
+        Object.defineProperty(scroller, 'scrollLeft', { set: left, get: () => 0, configurable: true });
+        el.chosen = { roomId: 'r-pre', start: '09:00', end: '10:00' };
+        await flush();
+        return left;
+    };
+
+    test('a widened column that fits as it is leaves the rooms before it in view', async () => {
+        // 3 columns of 500px; Pre-K widens by one whole column, to 500-1500px, and still fits.
+        expect(await open(64 + 1500)).not.toHaveBeenCalled();
+    });
+
+    test('one that would be cut moves only to the first column start that shows all of it', async () => {
+        // Two 150px columns fit in 300px; Pre-K (second) widens past the right edge, so the grid
+        // moves to the first column start that shows all of it, never further than Pre-K's own.
+        expect((await open(64 + 300)).mock.calls[0][0]).toBe(150);
+    });
+});
+
+describe('ACT-16 the next room under opens from the grid (U12)', () => {
+    test('openNextUnder opens the first stretch under after the room given, starting again from the first room', () => {
+        const el = render(data({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')] }));
+        const assign = jest.fn();
+        el.addEventListener('assigncover', assign);
+        expect(el.openNextUnder('r-tod')).toBe(true);
+        expect(assign.mock.calls[0][0].detail).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00' });
+        expect(el.openNextUnder('r-pre')).toBe(true);
+        expect(assign.mock.calls[1][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
+        expect(render(data()).openNextUnder('r-tod')).toBe(false);
     });
 });

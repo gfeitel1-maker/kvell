@@ -17,7 +17,9 @@ const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const column = (el, date) => $(el, `.column[data-date="${date}"]`);
-const segs = (el, date) => [...column(el, date).querySelectorAll('.seg')];
+// Where the teacher is; the closed time before opening and after closing is drawn but left out (aria-hidden).
+const segs = (el, date) => [...column(el, date).querySelectorAll('.seg:not([aria-hidden="true"])')];
+const closedBands = (el, date) => [...column(el, date).querySelectorAll('.seg[aria-hidden="true"]')];
 const shown = (el, date) => segs(el, date).map((s) => s.querySelector('.seg-label')?.textContent ?? '');
 const said = (el, date) => segs(el, date).map((s) => s.querySelector('.sr').textContent);
 const listen = (el, name) => {
@@ -45,8 +47,8 @@ describe('one teacher\'s week', () => {
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         // Today has one look on every week: the shared pill, in words (not a blue day name).
-        // A day heading hovers with the shared kv-target, as on one room's week (no local hover).
-        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-focus kv-target', 'Today']);
+        // A day heading is a link, with the shared kv-link look, as on one room's week (U13).
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-link kv-focus', 'Today']);
         expect($$(el, '.kv-today').length).toBe(1);
         expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
@@ -126,7 +128,7 @@ describe('one teacher\'s week', () => {
             'Monday, December 7, 4:00 PM to 6:00 PM: in Toddlers.'
         ]);
         expect(segs(el, MONDAY).map((s) => s.className)).toEqual([
-            'seg seg_room kv-mark-ok', 'seg seg_break kv-mark-away', 'seg seg_room kv-mark-ok', 'seg seg_planning kv-mark-away',
+            'seg seg_room kv-mark-ok', 'seg seg_break kv-mark-empty seg_away', 'seg seg_room kv-mark-ok', 'seg seg_planning kv-mark-empty seg_away',
             'seg seg_room kv-mark-ok', 'seg seg_absent kv-mark-closed', 'seg seg_room kv-mark-ok'
         ]);
         expect(segs(el, MONDAY)[1].getAttribute('style')).toBe('top:450px;height:45px');
@@ -607,5 +609,34 @@ describe('ACT-18 removing a cover from a teacher\'s week', () => {
         stale.click();
         await flush();
         expect($(el, '.confirm')).toBeNull();
+    });
+});
+
+describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
+    test('closed time before opening and after closing is the grey of closed time, left out for a screen reader; break and planning time are white with a line and their words', () => {
+        const data = smallCenter({
+            center: { ...smallCenter().center, openTime: '08:00', closeTime: '17:00' },
+            usualBlocks: [...smallCenter().usualBlocks, { id: 'b5', teacherId: 't-ana', kind: 'break', weekday: 1, start: '12:00', end: '12:30' }]
+        });
+        const el = render(data, 't-ana');
+        // The grid runs 7 AM to 6 PM (Ana works 7:00 to 6:00); the center is open 8:00 to 5:00.
+        expect(closedBands(el, MONDAY).map((b) => [b.className, b.getAttribute('style'), b.textContent])).toEqual([
+            ['seg kv-mark-closed', 'top:0px;height:90px', 'Closed'],
+            ['seg kv-mark-closed', 'top:900px;height:90px', 'Closed']
+        ]);
+        // A sliver too short for the word stays unlabelled.
+        const late = render(smallCenter({ center: { ...smallCenter().center, closeTime: '17:50' } }), 't-ana');
+        expect(closedBands(late, MONDAY).map((b) => b.textContent.trim())).toEqual(['']);
+        // A day with no usual blocks still shows its closed time, and still says Not scheduled.
+        expect([closedBands(el, TUESDAY).length, column(el, TUESDAY).querySelector('.note').textContent]).toEqual([2, 'Not scheduled']);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');
+        expect(css).toMatch(/\.seg\.seg_away \{\s*border: 1px solid var\(--kv-line\);/);
+        expect(segs(el, MONDAY).find((s) => s.className.includes('seg_break')).className).not.toContain('kv-mark-away');
+    });
+
+    test('TEACH-20 Make inactive is a quiet text action set apart; the everyday actions keep their buttons', () => {
+        const el = render(smallCenter(), 't-ana');
+        expect($(el, '[data-action="inactive"]').className).toBe('kv-button kv-button_text kv-focus apart');
+        expect([$(el, '[data-action="absence"]').className, $(el, '[data-action="schedule"]').className]).toEqual(['kv-button kv-focus', 'kv-button kv-button_secondary kv-focus']);
     });
 });
