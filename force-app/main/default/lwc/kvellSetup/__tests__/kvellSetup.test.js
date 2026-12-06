@@ -825,7 +825,9 @@ describe('setup', () => {
             if (section === 'special') await click(el, '[data-edit="x1"]');
             for (const b of $$(el, 'button')) expect([b.outerHTML.slice(0, 60), Boolean(b.getAttribute('aria-label') || b.textContent.trim())]).toEqual([b.outerHTML.slice(0, 60), true]);
             for (const i of $$(el, 'input')) expect([i.outerHTML.slice(0, 60), Boolean(i.closest('label'))]).toEqual([i.outerHTML.slice(0, 60), true]);
-            for (const b of $$(el, 'button, input')) expect(b.className).toContain('kv-focus');
+            // One focus look per control: buttons, checkboxes and radios take the ring; a field's own border shows its focus, so it takes no second ring.
+            for (const b of $$(el, 'button, input[type="checkbox"], input[type="radio"]')) expect(b.className).toContain('kv-focus');
+            for (const f of $$(el, '.kv-input, .kv-select, .kv-textarea')) expect([f.outerHTML.slice(0, 60), f.classList.contains('kv-focus')]).toEqual([f.outerHTML.slice(0, 60), false]);
         }
         await click(el, '[data-action="cancel"]');
         expect($$(el, '.days tbody tr').map((r) => [...r.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent))).toEqual([

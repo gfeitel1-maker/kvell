@@ -46,14 +46,16 @@
                     <h2 class="kv-title">Add a request</h2>
                     <label class="kv-field">
                         <span>Paste the message</span>
-                        <textarea class="kv-textarea message-input" data-field="text" oninput={editAddText}></textarea>
+                        <textarea class="kv-textarea message-input" data-field="text" aria-invalid={addView.textInvalid} aria-describedby="add-text-error" oninput={editAddText}></textarea>
+                        <span id="add-text-error" class="kv-error">{addView.textError}</span>
                     </label>
                     <label class="kv-field">
                         <span>Or choose its file (.txt or .eml)</span>
-                        <input class="kv-input kv-focus" type="file" accept=".txt,.eml,text/plain,message/rfc822" onchange={chooseFile} />
+                        <input class="kv-input" type="file" data-field="file" accept=".txt,.eml,text/plain,message/rfc822" aria-invalid={addView.fileInvalid} aria-describedby="add-file-error" onchange={chooseFile} />
+                        <span id="add-file-error" class="kv-error">{addView.fileError}</span>
                     </label>
                     <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
-                    <p lwc:if={addErrorText} class="kv-error" role="alert">{addErrorText}</p>
+                    <p lwc:if={addView.hasError} class="summary kv-label" role="alert">Check the marked field.</p>
                     <p class="kv-label">Kvell reads the sender, days, times and kind from it. You check them before accepting.</p>
                     <div class="actions">
                         <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Add request</button>
@@ -79,18 +81,19 @@
                         <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
                         <label class="kv-field">
                             <span>{detail.teacherLabel}</span>
-                            <select class="kv-select kv-focus" data-field="teacherId" onchange={editDraft}>
+                            <select class="kv-select" data-field="teacherId" aria-invalid={detail.teacherIdInvalid} aria-describedby="request-teacher-error" onchange={editDraft}>
                                 <option value="" selected={detail.noTeacherSelected}>Choose…</option>
                                 <template for:each={detail.teacherOptions} for:item="t">
                                     <option key={t.id} value={t.id} selected={t.selected}>{t.name}</option>
                                 </template>
                             </select>
+                            <span id="request-teacher-error" class="kv-error">{detail.teacherIdError}</span>
                         </label>
                         <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
                         <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
                         <label class="kv-field">
                             <span>Kind</span>
-                            <select class="kv-select kv-focus" data-field="kind" onchange={editDraft}>
+                            <select class="kv-select" data-field="kind" onchange={editDraft}>
                                 <template for:each={detail.kindOptions} for:item="k">
                                     <option key={k.key} value={k.key} selected={k.selected}>{k.label}</option>
                                 </template>
@@ -99,33 +102,38 @@
                         <div class="pair">
                             <label class="kv-field">
                                 <span>First day</span>
-                                <input class="kv-input kv-focus" type="date" data-field="startDate" value={draft.startDate} onchange={editDraft} />
+                                <input class="kv-input" type="date" data-field="startDate" value={draft.startDate} aria-invalid={detail.startDateInvalid} aria-describedby="request-start-date-error" onchange={editDraft} />
+                                <span id="request-start-date-error" class="kv-error">{detail.startDateError}</span>
                             </label>
                             <label class="kv-field">
                                 <span>Last day (if more than one)</span>
-                                <input class="kv-input kv-focus" type="date" data-field="endDate" value={draft.endDate} onchange={editDraft} />
+                                <input class="kv-input" type="date" data-field="endDate" value={draft.endDate} aria-invalid={detail.endDateInvalid} aria-describedby="request-end-date-error" onchange={editDraft} />
+                                <span id="request-end-date-error" class="kv-error">{detail.endDateError}</span>
                             </label>
                         </div>
                         <label class="kv-check">
                             <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={draft.wholeDay} onchange={editDraft} />
                             <span>Whole day</span>
                         </label>
-                        <div lwc:if={draftTimes} class="pair">
-                            <label class="kv-field">
-                                <span>From</span>
-                                <input class="kv-input kv-focus" type="time" step="300" data-field="start" value={draft.start} onchange={editDraft} />
-                            </label>
-                            <label class="kv-field">
-                                <span>To</span>
-                                <input class="kv-input kv-focus" type="time" step="300" data-field="end" value={draft.end} onchange={editDraft} />
-                            </label>
-                        </div>
+                        <template lwc:if={draftTimes}>
+                            <div class="pair">
+                                <label class="kv-field">
+                                    <span>From</span>
+                                    <input class="kv-input" type="time" step="300" data-field="start" value={draft.start} aria-invalid={detail.timesInvalid} aria-describedby="request-times-error" onchange={editDraft} />
+                                </label>
+                                <label class="kv-field">
+                                    <span>To</span>
+                                    <input class="kv-input" type="time" step="300" data-field="end" value={draft.end} aria-invalid={detail.timesInvalid} aria-describedby="request-times-error" onchange={editDraft} />
+                                </label>
+                            </div>
+                            <span id="request-times-error" class="kv-error">{detail.timesError}</span>
+                        </template>
                         <button lwc:if={detail.guessed} class="kv-button kv-button_secondary kv-focus" data-action="confirm" onclick={confirmGuess}>These are right</button>
                     </fieldset>
 
                     <ul lwc:if={detail.hasErrors} class="errors" role="alert">
                         <template for:each={detail.errors} for:item="e">
-                            <li key={e.key} class="kv-error">{e.text}</li>
+                            <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                         </template>
                     </ul>
                     <div lwc:if={detail.editable} class="actions">
@@ -150,7 +158,7 @@
                     <h2 class="kv-title">{absenceTitle}</h2>
                     <label class="kv-field filter">
                         <span>{absenceHeads.teacher}</span>
-                        <select class="kv-select kv-focus" data-filter="teacher" onchange={filterTeacher}>
+                        <select class="kv-select" data-filter="teacher" onchange={filterTeacher}>
                             <option value="" selected={allTeachersSelected}>Everyone</option>
                             <template for:each={teacherFilterOptions} for:item="t">
                                 <option key={t.id} value={t.id} selected={t.selected}>{t.name}</option>
@@ -204,38 +212,43 @@
                     <h2 class="kv-title">{recordTitle}</h2>
                     <label class="kv-field">
                         <span>{formView.searchLabel}</span>
-                        <input class="kv-input kv-focus" type="search" data-field="search" value={form.search} oninput={editForm} />
+                        <input class="kv-input" type="search" data-field="search" value={form.search} oninput={editForm} />
                     </label>
                     <label class="kv-field">
                         <span>{formView.teacherLabel}</span>
-                        <select class="kv-select kv-focus" data-field="teacherId" onchange={editForm}>
+                        <select class="kv-select" data-field="teacherId" aria-invalid={formView.teacherIdInvalid} aria-describedby="record-teacher-error" onchange={editForm}>
                             <option value="" selected={formView.noTeacherSelected}>Choose…</option>
                             <template for:each={formView.teacherOptions} for:item="t">
                                 <option key={t.id} value={t.id} selected={t.selected}>{t.name}</option>
                             </template>
                         </select>
+                        <span id="record-teacher-error" class="kv-error">{formView.teacherIdError}</span>
                     </label>
                     <label class="kv-field">
                         <span>Date</span>
-                        <input class="kv-input kv-focus" type="date" data-field="date" value={form.date} onchange={editForm} />
+                        <input class="kv-input" type="date" data-field="date" value={form.date} aria-invalid={formView.dateInvalid} aria-describedby="record-date-error" onchange={editForm} />
+                        <span id="record-date-error" class="kv-error">{formView.dateError}</span>
                     </label>
                     <label class="kv-check">
                         <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={form.wholeDay} onchange={editForm} />
                         <span>Whole day</span>
                     </label>
-                    <div lwc:if={formTimes} class="pair">
-                        <label class="kv-field">
-                            <span>From</span>
-                            <input class="kv-input kv-focus" type="time" step="300" data-field="start" value={form.start} onchange={editForm} />
-                        </label>
-                        <label class="kv-field">
-                            <span>To</span>
-                            <input class="kv-input kv-focus" type="time" step="300" data-field="end" value={form.end} onchange={editForm} />
-                        </label>
-                    </div>
+                    <template lwc:if={formTimes}>
+                        <div class="pair">
+                            <label class="kv-field">
+                                <span>From</span>
+                                <input class="kv-input" type="time" step="300" data-field="start" value={form.start} aria-invalid={formView.timesInvalid} aria-describedby="record-times-error" onchange={editForm} />
+                            </label>
+                            <label class="kv-field">
+                                <span>To</span>
+                                <input class="kv-input" type="time" step="300" data-field="end" value={form.end} aria-invalid={formView.timesInvalid} aria-describedby="record-times-error" onchange={editForm} />
+                            </label>
+                        </div>
+                        <span id="record-times-error" class="kv-error">{formView.timesError}</span>
+                    </template>
                     <label class="kv-field">
                         <span>{formView.reasonLabel}</span>
-                        <select class="kv-select kv-focus" data-field="reason" onchange={editForm}>
+                        <select class="kv-select" data-field="reason" onchange={editForm}>
                             <option value="" selected={formView.noReasonSelected}>None given</option>
                             <template for:each={formView.reasonOptions} for:item="r">
                                 <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
@@ -245,7 +258,7 @@
                     <p lwc:if={formView.noReasons} class="kv-label">{formView.noReasonsText}</p>
                     <ul lwc:if={formView.hasErrors} class="errors" role="alert">
                         <template for:each={formView.errors} for:item="e">
-                            <li key={e.key} class="kv-error">{e.text}</li>
+                            <li key={e.key} class="kv-error" data-fields={e.fields}>{e.text}</li>
                         </template>
                     </ul>
                     <button class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>Save</button>

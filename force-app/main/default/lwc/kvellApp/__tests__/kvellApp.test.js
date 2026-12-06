@@ -220,6 +220,25 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-teachers').shadowRoot.querySelector('[aria-pressed="true"]')).toBeNull();
     });
 
+    test('TEACH-23 LEAVE-23 "Record an absence" on a teacher\'s week opens Leave on recording an absence, with that teacher chosen', async () => {
+        const el = render();
+        go(el, 'teacher', { teacherId: 't-ben' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(leave.teacherId).toBe('t-ben');
+        const record = leave.shadowRoot.querySelector('[data-panel="record"]');
+        expect([leave.shadowRoot.querySelector('[data-section="absences"].switch').getAttribute('aria-pressed'), record.querySelector('select[data-field="teacherId"]').value]).toEqual(['true', 't-ben']);
+        expect(leave.shadowRoot.querySelector('select[data-filter="teacher"]').value).toBe('t-ben');
+        go(el, 'home');
+        await flush();
+        go(el, 'leave'); // from the list of screens, nobody is chosen and it opens on the requests
+        await flush();
+        const plain = el.shadowRoot.querySelector('c-kvell-leave');
+        expect([plain.teacherId, Boolean(plain.shadowRoot.querySelector('[data-section="requests"].split'))]).toEqual([null, true]);
+    });
+
     test('SHOW-21 a change from any screen is passed on to whatever holds the records', async () => {
         const el = render();
         const saved = jest.fn();

@@ -283,6 +283,11 @@
     list-style: none;
 }
 
+/* A field's error sits beside it and takes no room when there is none. */
+.kv-error:empty {
+    display: none;
+}
+
 .kv-button[disabled] {
     border-color: var(--kv-line);
     background: var(--kv-grey);

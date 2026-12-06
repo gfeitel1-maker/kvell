@@ -82,6 +82,14 @@ function deepText(node) {
     for (const child of node.childNodes ?? []) out += deepText(child);
     return out;
 }
+/**
+ * Every refusal shown, in order: each field's own error (beside it, LEAVE-24), then whatever the
+ * summary says about no one field. The summary's "Check the marked field" line is left out.
+ */
+function problems(el, scope = '') {
+    const fields = $$(el, `${scope} .kv-error[id]`).map(text).filter(Boolean);
+    return [...fields, ...$$(el, `${scope} .errors li:not([data-fields="true"])`).map(text)];
+}
 async function showAbsences(el) {
     await click(el, '[data-section="absences"].switch');
 }
@@ -249,12 +257,12 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
         const options = [...$(el, 'select[data-field="teacherId"]').options].map((o) => o.textContent);
         expect(options).toEqual(['Choose…', 'Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Choose the teacher it is from.']);
+        expect(problems(el)).toEqual(['Choose the teacher it is from.']);
         expect($(el, '.errors').getAttribute('role')).toBe('alert');
         expect(sent()).toEqual([]);
         await choose(el, 'rq-5');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Choose the teacher it is from.', 'Enter the first day.']);
+        expect(problems(el)).toEqual(['Choose the teacher it is from.', 'Enter the first day.']);
     });
 
     test('a request naming a teacher who is no longer active still shows them as chosen', async () => {
@@ -340,7 +348,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual([
+        expect(problems(el)).toEqual([
             'Wed, Dec 9: part of this is already recorded (9:00 AM to 11:00 AM). Change or remove that one in the absence records first, or change the times here.'
         ]);
         expect(sent()).toEqual([]);
@@ -428,7 +436,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Ana Example is no longer an active teacher. Choose who it is from.']);
+        expect(problems(el)).toEqual(['Ana Example is no longer an active teacher. Choose who it is from.']);
         expect(sent()).toEqual([]);
     });
 
@@ -457,7 +465,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const errorsAfter = async (sel, value) => {
             await setField(p, sel, value);
             await click(el, '[data-action="accept"]');
-            return $$(el, '.errors li').map(text);
+            return problems(el);
         };
         expect(await errorsAfter('input[data-field="start"]', '13:02')).toEqual(['Times must be on five-minute marks, like 9:05.']);
         expect(await errorsAfter('input[data-field="start"]', '18:00')).toEqual(['The end time must be after the start time.']);
@@ -482,7 +490,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['The first day is not a date.', 'The last day is not a date.']);
+        expect(problems(el)).toEqual(['The first day is not a date.', 'The last day is not a date.']);
         expect(sent()).toEqual([]);
     });
 
@@ -550,7 +558,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await setField(p, 'input[data-field="startDate"]', '2026-12-11');
         await setField(p, 'input[data-field="endDate"]', '2026-12-10');
         await click(el, '[data-action="save-changes"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['The last day is before the first day.']);
+        expect(problems(el)).toEqual(['The last day is before the first day.']);
         await setField(p, 'input[data-field="endDate"]', '2026-12-11');
         await setField(p, 'select[data-field="teacherId"]', 't-cara');
         await click(el, '[data-action="save-changes"]');
@@ -614,12 +622,11 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         const sent = saves(el);
         await click(el, '[data-action="add"]');
         await click(el, '[data-action="save-request"]');
-        expect(text($(el, '[data-panel="add"] .kv-error'))).toBe('Paste the message, or choose its file.');
-        expect($(el, '[data-panel="add"] .kv-error').getAttribute('role')).toBe('alert');
+        expect(problems(el, '[data-panel="add"]')).toEqual(['Paste the message, or choose its file.']);
         await setField(panel(el, 'add'), 'textarea', 'x'.repeat(32001), 'input');
-        expect($(el, '[data-panel="add"] .kv-error')).toBeNull();
+        expect(problems(el, '[data-panel="add"]')).toEqual([]);
         await click(el, '[data-action="save-request"]');
-        expect(text($(el, '[data-panel="add"] .kv-error'))).toBe('The message is longer than 32,000 characters. Paste only the part about the time off.');
+        expect(problems(el, '[data-panel="add"]')).toEqual(['The message is longer than 32,000 characters. Paste only the part about the time off.']);
         expect(sent()).toEqual([]);
         await click(el, '[data-action="cancel"]');
         expect(panel(el, 'add')).toBeNull();
@@ -656,18 +663,18 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect($(el, 'textarea').value).toBe('Out tomorrow');
         chooseFile(el, new File(['x'], 'photo.png', { type: 'image/png' }));
         await flush();
-        expect(text($(el, '[data-panel="add"] .kv-error'))).toBe('Choose a .txt or .eml file.');
+        expect(problems(el, '[data-panel="add"]')).toEqual(['Choose a .txt or .eml file.']);
         const big = new File(['x'], 'big.txt');
         Object.defineProperty(big, 'size', { value: 2 * 1024 * 1024 });
         chooseFile(el, big);
         await flush();
-        expect(text($(el, '[data-panel="add"] .kv-error'))).toBe('That file is larger than 1 MB. Paste the message instead.');
+        expect(problems(el, '[data-panel="add"]')).toEqual(['That file is larger than 1 MB. Paste the message instead.']);
         jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function fail() {
             this.onerror();
         });
         chooseFile(el, new File(['x'], 'broken.txt'));
         await flush();
-        expect(text($(el, '[data-panel="add"] .kv-error'))).toBe("That file couldn't be read. Paste the message instead.");
+        expect(problems(el, '[data-panel="add"]')).toEqual(["That file couldn't be read. Paste the message instead."]);
         chooseFile(el, null);
         await flush();
         expect($(el, 'textarea').value).toBe('Out tomorrow');
@@ -831,13 +838,13 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await setField(form, 'input[data-field="start"]', '10:00');
         await setField(form, 'input[data-field="end"]', '09:00');
         await click(el, '[data-action="save-absence"]');
-        expect($$(el, '[data-panel="record"] .errors li').map(text)).toEqual(['Choose who is absent.', 'Enter the date.', 'The end time must be after the start time.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Choose who is absent.', 'Enter the date.', 'The end time must be after the start time.']);
         await setField(form, 'select[data-field="teacherId"]', 't-ana');
         await setField(form, 'input[data-field="date"]', '2026-12-08');
         await setField(form, 'input[data-field="start"]', '10:30');
         await setField(form, 'input[data-field="end"]', '12:00');
         await click(el, '[data-action="save-absence"]');
-        expect($$(el, '[data-panel="record"] .errors li').map(text)).toEqual(['Ana Example is already absent at that time on Tue, Dec 8.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already absent at that time on Tue, Dec 8.']);
         expect(sent()).toEqual([]);
         await setField(form, 'input[data-field="start"]', '11:00');
         await click(el, '[data-action="save-absence"]');
@@ -886,13 +893,13 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await setField(form, 'select[data-field="teacherId"]', 't-ana');
         await setField(form, 'input[data-field="date"]', '2027-01-20');
         await click(el, '[data-action="save-absence"]');
-        expect($$(el, '[data-panel="record"] .errors li').map(text)).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. Press Save again in a moment.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. Press Save again in a moment.']);
         expect([sent(), asked()]).toEqual([[], ['2027-01-20']]);
         // Its records arrive, holding an absence that day: the clash is now seen.
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-20' }, absences: [{ id: 'j1', teacherId: 't-ana', date: '2027-01-20', start: null, end: null }] };
         await flush();
         await click(el, '[data-action="save-absence"]');
-        expect($$(el, '[data-panel="record"] .errors li').map(text)).toEqual(['Ana Example is already absent at that time on Wed, Jan 20.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already absent at that time on Wed, Jan 20.']);
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-20' }, absences: [] };
         await flush();
         await click(el, '[data-action="save-absence"]');
@@ -907,7 +914,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Mon, Jan 11 to Tue, Jan 12 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(problems(el)).toEqual(['Kvell is loading the absence records for Mon, Jan 11 to Tue, Jan 12 to check them against what is already recorded. Press Accept again in a moment.']);
         expect([sent(), asked()]).toEqual([[], ['2027-01-11 to 2027-01-12']]);
         el.data = { ...data, range: { from: '2027-01-01', to: '2027-02-11' }, absences: [{ id: 'j1', teacherId: 't-ana', date: '2027-01-11', start: null, end: null }] };
         await flush();
@@ -923,11 +930,11 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
         expect([sent(), asked()]).toEqual([[], ['2026-12-28 to 2027-01-05']]);
         // Still loading: pressed again, it says so again rather than giving up.
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
         // The load around the first day holds it to 31 days after: the next press accepts.
         el.data = { ...data, range: { from: '2026-12-01', to: '2027-01-28' } };
         await flush();
@@ -940,7 +947,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2027-01-28');
         await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-29');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Kvell is loading the absence records for Fri, Jan 29 to check them against what is already recorded. Press Accept again in a moment.']);
+        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 29 to check them against what is already recorded. Press Accept again in a moment.']);
     });
 
     test('Accept: a request longer than one load can hold is refused at once, saying what to do', async () => {
@@ -951,7 +958,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual([
+        expect(problems(el)).toEqual([
             "Kvell can't hold all of these days at once to check them against the absence records (it can hold Mon, Dec 28 to Thu, Jan 28). Shorten this request to those dates and accept it, then add the rest as a request of its own."
         ]);
         expect([sent(), asked()]).toEqual([[], []]);
@@ -1036,7 +1043,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         await setField(panel(el, 'record'), 'select[data-field="teacherId"]', 't-ana');
         await setField(panel(el, 'record'), 'input[data-field="date"]', '2026-12-08');
         await click(el, '[data-action="save-absence"]');
-        expect($$(el, '[data-panel="record"] .errors li').map(text)).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
+        expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
     });
 });
 
@@ -1089,6 +1096,169 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
     });
 });
 
+describe('LEAVE-23 given a teacher, the leave screen opens on recording their absence', () => {
+    test('the absences open with that teacher chosen in Record absence and in the list, even with nothing recorded', async () => {
+        const el = createElement('c-kvell-leave', { is: KvellLeave });
+        el.data = center();
+        el.today = MONDAY;
+        el.teacherId = 't-dov';
+        document.body.appendChild(el);
+        await flush();
+        expect(el.teacherId).toBe('t-dov');
+        expect([$(el, '[data-section="absences"].switch').getAttribute('aria-pressed'), Boolean(panel(el, 'record')), $(el, '[data-section="requests"].split')]).toEqual(['true', true, null]);
+        const form = panel(el, 'record');
+        expect([form.querySelector('select[data-field="teacherId"]').value, form.querySelector('select[data-field="teacherId"] option:checked').textContent]).toEqual(['t-dov', 'Dov Test']);
+        // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
+        const filter = $(el, 'select[data-filter="teacher"]');
+        expect([filter.value, filter.querySelector('option:checked').textContent]).toEqual(['t-dov', 'Dov Test']);
+        expect(text($(el, '[data-section="absences"] .empty'))).toBe('No absence records for this teacher in these dates.');
+        const sent = saves(el);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
+    });
+
+    test('with no teacher given it opens on the requests; an inactive teacher is not chosen and Save refuses in words', async () => {
+        const el = render();
+        el.teacherId = null;
+        await flush();
+        expect([el.teacherId, Boolean($(el, '[data-section="requests"].split'))]).toEqual([null, true]);
+        const data = center();
+        data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, active: false } : t));
+        const old = render(data);
+        old.teacherId = 't-dov';
+        await flush();
+        const sent = saves(old);
+        expect(panel(old, 'record').querySelector('select[data-field="teacherId"] option:checked').textContent).toBe('Choose…');
+        await click(old, '[data-action="save-absence"]');
+        expect([problems(old, '[data-panel="record"]'), sent()]).toEqual([['Choose who is absent.'], []]);
+    });
+});
+
+describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves there', () => {
+    const errorOf = (el, control) => [control.getAttribute('aria-invalid'), text($(el, `[id="${control.getAttribute('aria-describedby')}"]`))];
+    const summary = (el, scope) => $$(el, `${scope} [role="alert"] li, ${scope} p[role="alert"]`).map(text);
+
+    test('Record absence: each field marked and described by its error, a short summary, and focus on the first one', async () => {
+        const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        const field = (name) => form.querySelector(`[data-field="${name}"]`);
+        expect(errorOf(el, field('teacherId'))).toEqual(['false', '']);
+        await setField(form, 'input[data-field="date"]', '');
+        await setField(form, 'input[data-field="wholeDay"]', false);
+        await click(el, '[data-action="save-absence"]');
+        await flush();
+        expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
+            ['true', 'Choose who is absent.'],
+            ['true', 'Enter the date.'],
+            ['true', 'Enter a start and an end time, or choose whole day.'],
+            ['true', 'Enter a start and an end time, or choose whole day.']
+        ]);
+        expect(summary(el, '[data-panel="record"]')).toEqual(['Check the 3 marked fields.']);
+        expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
+        // Fixed fields lose their mark on the next press; a clash is the date's.
+        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await setField(form, 'input[data-field="date"]', '2026-12-08');
+        await setField(form, 'input[data-field="start"]', '10:30');
+        await setField(form, 'input[data-field="end"]', '12:00');
+        await click(el, '[data-action="save-absence"]');
+        await flush();
+        expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start'))]).toEqual([['false', ''], ['true', 'Ana Example is already absent at that time on Tue, Dec 8.'], ['false', '']]);
+        expect(summary(el, '[data-panel="record"]')).toEqual(['Check the marked field.']);
+        expect(el.shadowRoot.activeElement).toBe(field('date'));
+    });
+
+    test('a refusal about no one field (records still loading) is said in full in the summary and leaves focus where it is', async () => {
+        const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        await setField(form, 'select[data-field="teacherId"]', 't-ana');
+        await setField(form, 'input[data-field="date"]', '2027-01-20');
+        const save = $(el, '[data-action="save-absence"]');
+        save.focus();
+        save.click();
+        await flush();
+        await flush();
+        expect(summary(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. Press Save again in a moment.']);
+        expect($$(el, '[data-panel="record"] [aria-invalid="true"]')).toEqual([]);
+        expect(el.shadowRoot.activeElement).toBe(save);
+    });
+
+    test('Accept and Save changes: the teacher, days and times are marked; days partly recorded stay in the summary', async () => {
+        const el = render();
+        await choose(el, 'rq-5');
+        const p = panel(el, 'request');
+        const field = (name) => p.querySelector(`[data-field="${name}"]`);
+        await click(el, '[data-action="accept"]');
+        await flush();
+        expect([errorOf(el, field('teacherId')), errorOf(el, field('startDate')), errorOf(el, field('endDate'))]).toEqual([
+            ['true', 'Choose the teacher it is from.'],
+            ['true', 'Enter the first day.'],
+            ['false', '']
+        ]);
+        expect(summary(el, '[data-panel="request"]')).toEqual(['Check the 2 marked fields.']);
+        expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
+        await setField(p, 'input[data-field="startDate"]', '2026-12-10');
+        await setField(p, 'input[data-field="endDate"]', '2026-12-09');
+        await setField(p, 'input[data-field="wholeDay"]', false);
+        await setField(p, 'input[data-field="start"]', '10:00');
+        await setField(p, 'input[data-field="end"]', '09:00');
+        await click(el, '[data-action="save-changes"]');
+        await flush();
+        expect([errorOf(el, field('teacherId')), errorOf(el, field('endDate')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
+            ['false', ''],
+            ['true', 'The last day is before the first day.'],
+            ['true', 'The end time must be after the start time.'],
+            ['true', 'The end time must be after the start time.']
+        ]);
+        expect(el.shadowRoot.activeElement).toBe(field('endDate'));
+        // A day already partly recorded is about the request's days as a whole: summary only.
+        const data = center();
+        data.absences.push({ id: 'a-7', teacherId: 't-ana', date: '2026-12-09', start: '09:00', end: '11:00' });
+        data.requests[0] = { ...data.requests[0], start: null, end: null };
+        const other = render(data);
+        await choose(other, 'rq-1');
+        await click(other, '[data-action="accept"]');
+        expect([summary(other, '[data-panel="request"]').length, $$(other, '[data-panel="request"] [aria-invalid="true"]')]).toEqual([1, []]);
+    });
+
+    test('Add a request: the message box or the file chooser is marked and focused', async () => {
+        const el = render();
+        await click(el, '[data-action="add"]');
+        const box = $(el, 'textarea[data-field="text"]');
+        const file = $(el, 'input[data-field="file"]');
+        expect([errorOf(el, box), errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['false', ''], ['false', ''], []]);
+        await click(el, '[data-action="save-request"]');
+        await flush();
+        expect([errorOf(el, box), errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['true', 'Paste the message, or choose its file.'], ['false', ''], ['Check the marked field.']]);
+        expect(el.shadowRoot.activeElement).toBe(box);
+        Object.defineProperty(file, 'files', { value: [new File(['x'], 'photo.png')], configurable: true });
+        file.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await flush();
+        expect([errorOf(el, box), errorOf(el, file)]).toEqual([['false', ''], ['true', 'Choose a .txt or .eml file.']]);
+        expect(el.shadowRoot.activeElement).toBe(file);
+        await setField(panel(el, 'add'), 'textarea', 'Out tomorrow', 'input');
+        expect([errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['false', ''], []]);
+    });
+
+    test('fields show only their own focus look; buttons, checkboxes and the message take the ring', async () => {
+        const el = render();
+        const check = () => {
+            for (const f of $$(el, '.kv-input, .kv-select, .kv-textarea')) expect([f.outerHTML.slice(0, 60), f.classList.contains('kv-focus')]).toEqual([f.outerHTML.slice(0, 60), false]);
+            for (const c of $$(el, 'input[type="checkbox"]')) expect(c.classList.contains('kv-focus')).toBe(true);
+        };
+        await choose(el, 'rq-1');
+        check();
+        await click(el, '[data-action="add"]');
+        check();
+        await showAbsences(el);
+        await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
+        check();
+        expect($$(el, '.kv-input, .kv-select').length).toBeGreaterThan(5);
+    });
+});
+
 describe('LEAVE-21 odd or missing data never breaks the screen', () => {
     test('no data shows nothing; a center with no lists shows empty sections in words', async () => {
         const el = render(null, undefined);
@@ -1133,7 +1303,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(text(panel(el, 'request').querySelector('.kv-label'))).toBe('Pasted');
         await setField(panel(el, 'request'), 'select[data-field="teacherId"]', 't-ana');
         await click(el, '[data-action="accept"]');
-        expect($$(el, '.errors li').map(text)).toEqual(['Those times could not be read.']);
+        expect(problems(el)).toEqual(['Those times could not be read.']);
         // The request vanishing (removed elsewhere) goes back to choosing.
         el.data = { ...data, requests: [] };
         await flush();
