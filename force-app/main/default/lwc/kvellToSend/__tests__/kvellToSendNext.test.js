@@ -114,7 +114,7 @@ describe('MSG-30 Send and open next, so a run of messages goes in one pass', () 
 describe('MSG-31 the changed-since tag names who edited when two admins work', () => {
     const edited = (extra) => msg('m4', 't-dov', { kind: 'update', edited: true, changedSinceEdit: true, body: 'My words', kvellText: 'Kvell words', ...extra });
 
-    test('MSG-31 "since you edited it" for the signed-in admin, "since Dana edited it" for another, "since it was edited" when unknown', async () => {
+    test('MSG-31 "since you edited it" for the signed-in admin (or with one admin only), "since Dana edited it" for another, "since it was edited" when unknown', async () => {
         const mine = render(centerWith([edited({ editedBy: 'u-me', editedByName: 'Robin' })], { me: 'u-me' }));
         expect(text($(mine, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since you edited it');
         await click(mine, '.kv-row[data-id="m4"]');
@@ -123,8 +123,11 @@ describe('MSG-31 the changed-since tag names who edited when two admins work', (
         expect(text($(theirs, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since Dana edited it');
         const nameless = render(centerWith([edited({ editedBy: 'u-x' })], { me: 'u-me' }));
         expect(text($(nameless, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since another admin edited it');
-        const unknown = render(centerWith([edited({})]));
+        const unknown = render(centerWith([edited({})], { me: 'u-me' }));
         expect(text($(unknown, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since it was edited');
+        // With no one signed in (the preview, one admin only), an edit is always the admin's own.
+        const alone = render(centerWith([edited({ editedBy: 'u-x', editedByName: 'Dana' })]));
+        expect(text($(alone, '.kv-row[data-id="m4"] .kv-tag'))).toBe('Changed since you edited it');
     });
 
     test('MSG-31 saving one\'s own text records who edited it; using Kvell\'s text clears it', async () => {

@@ -92,11 +92,12 @@ export default class KvellToSend extends LightningElement {
 
     /**
      * Whose edit a newer change met (MSG-31): "you" for the signed-in admin's own, else the editor's
-     * first name, so two admins (D93) can tell; "it was edited" when who edited isn't known.
+     * first name, so two admins (D93) can tell; "it was edited" when who edited isn't known. With no
+     * signed-in admin at all (the preview, one admin only) every edit is the admin's own.
      */
     editedBy(m) {
         const me = this.source?.me;
-        if (m.editedBy && me && m.editedBy === me) return 'you edited it';
+        if (!me || (m.editedBy && m.editedBy === me)) return 'you edited it';
         if (m.editedBy) return `${m.editedByName?.trim() || 'another admin'} edited it`;
         return 'it was edited';
     }

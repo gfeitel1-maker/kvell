@@ -61,7 +61,7 @@
                     <div class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} maxlength="255" aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={editCenter} />
-                        <span id="kvellEmail-hint" class="kv-label">Where admins forward a teacher's email, so it arrives on Time off as a request. Whoever set up Kvell made it in Salesforce: Setup, Email Services, Kvell_Requests, under Email Addresses. It ends in apex.salesforce.com. Leave it blank until it exists.</span>
+                        <span id="kvellEmail-hint" class="kv-label">Where admins forward a teacher's email so it arrives on Time off as a request. Find it in Salesforce: Setup, Email Services, Kvell_Requests, under Email Addresses (it ends in apex.salesforce.com). Leave it blank until it exists.</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
                 </div>

@@ -69,7 +69,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
             ['m4', 'Dov Test', 'By email to t-dov@example.invalid'],
             ['m3', 'Cara Float', 'Copy it and send it yourself']
         ]);
-        expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since it was edited');
+        expect(text($('[data-id="m4"] .kv-tag'))).toBe('Changed since you edited it');
         expect($('[data-id="m4"] .kv-tag').className).toContain('kv-tag_problem');
         // U8: one name, read once as shown, never repeating the page title; the count beside the date.
         expect($$(el, '[role="tab"]').map((t) => [text(t), t.className, t.getAttribute('aria-label')])).toEqual([
