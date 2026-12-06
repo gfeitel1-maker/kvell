@@ -1,0 +1,15 @@
+@import 'c/kvellStyles';
+
+/*
+ * Kvell's one time field (U5): the shared label over the shared box, with its hint and error under
+ * it. A time is short, so the box needs no more than about 9rem, whatever column it sits in.
+ */
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.time {
+    max-width: 9rem;
+    font-variant-numeric: tabular-nums;
+}

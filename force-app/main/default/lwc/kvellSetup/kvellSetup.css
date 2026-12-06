@@ -60,9 +60,16 @@
     white-space: nowrap;
 }
 
+/* The short name of a long section ("Import"), shown only in the narrow row below. */
+.section-short {
+    display: none;
+}
+
 /*
  * Below 1180px the form takes the full width, so a table or a row of boxes is never squeezed: the
- * sections become one row of navigation above it, wrapping onto a second row rather than squeezing.
+ * sections become one line above it with the look of the shared tabs (kv-tabs, U15): the sunken
+ * track, muted names, the chosen one raised white. Never wrapping; a window too narrow for the line
+ * scrolls it sideways. The long "Import from a spreadsheet" is "Import" there.
  */
 @media (max-width: 1179.98px) {
     .setup {
@@ -72,12 +79,44 @@
     .sections {
         position: static;
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
+        justify-self: start;
+        max-width: 100%;
+        box-sizing: border-box;
+        gap: var(--kv-space-1);
+        padding: var(--kv-space-1);
+        overflow-x: auto;
+        border-color: transparent;
+        background: var(--kv-well);
     }
 
     .section {
+        flex: none;
         width: auto;
+        min-height: 0;
+        padding: var(--kv-space-2) var(--kv-space-4);
         white-space: nowrap;
+        font-weight: 600;
+        color: var(--kv-muted);
+    }
+
+    .section:hover {
+        background-color: transparent;
+        color: var(--kv-ink);
+    }
+
+    .section.kv-selected {
+        background-color: var(--kv-white);
+        color: var(--kv-ink);
+        box-shadow: var(--kv-shadow-lift);
+    }
+
+    .section-name_long {
+        display: none;
+    }
+
+    .section-short {
+        display: inline;
     }
 }
 

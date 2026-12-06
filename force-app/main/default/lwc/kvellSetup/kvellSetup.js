@@ -115,6 +115,7 @@ export default class KvellSetup extends LightningElement {
     special = null; // the special day being added or edited: a draft, with id when it exists
     removing = null; // the special day asking "Remove?"
     askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
+    wordsBefore = null; // the words draft before "Back to Kvell's words", for its Undo (U22)
     specialStart = null; // what the editor held when it opened (Escape closes it only unchanged)
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
@@ -224,12 +225,14 @@ export default class KvellSetup extends LightningElement {
             { key: 'reasons', label: this.reasonsTitle },
             { key: 'special', label: 'Special days' },
             { key: 'channels', label: Word('messages', this.words) },
-            { key: 'import', label: 'Import from a spreadsheet' }
+            { key: 'import', label: 'Import from a spreadsheet', short: 'Import' }
         ].map((s) => {
             const current = s.key === this.section;
             return {
                 ...s,
                 className: `section kv-focus${current ? ' kv-selected' : ''}`,
+                // A long name gives way to its short one in the narrow row (U15).
+                nameClass: s.short ? 'section-name section-name_long' : 'section-name',
                 current: current ? 'true' : null,
                 unsaved: this.dirty[s.key] || (s.key === 'special' && this.special) ? 'Not saved yet' : ''
             };
@@ -298,7 +301,10 @@ export default class KvellSetup extends LightningElement {
         const key = this.section;
         this.dirty = { ...this.dirty, [key]: false };
         if (key === 'reasons') this.newReason = '';
-        if (key === 'words') this.askingDefaults = false;
+        if (key === 'words') {
+            this.askingDefaults = false;
+            this.wordsBefore = null;
+        }
         this.refused = without(this.refused, key);
         this.errors = {};
         this.takeRecords();
@@ -418,6 +424,25 @@ export default class KvellSetup extends LightningElement {
     }
 
     /** "Back to Kvell's words" asks first, since it empties every box the center filled in. */
+    /** The words in the boxes that differ from Kvell's own: what "Back to Kvell's words" would empty. */
+    get changedWordCount() {
+        return this.wordRows.filter((row) => row.changed).length;
+    }
+
+    /** Offered only while there is a word of the center's own to put back (U22). */
+    get canPutWordsBack() {
+        return this.changedWordCount > 0;
+    }
+
+    get askingDefaultsExpanded() {
+        return this.askingDefaults ? 'true' : 'false';
+    }
+
+    get defaultsQuestion() {
+        const n = this.changedWordCount;
+        return `Put ${n === 1 ? "the center's 1 word" : `all ${n} of the center's words`} back to Kvell's? ${n === 1 ? 'It is' : 'They are'} lost once you save.`;
+    }
+
     askDefaultWords() {
         this.askingDefaults = true;
         this.focusAfter = '[data-action="defaults-yes"]';
@@ -434,18 +459,30 @@ export default class KvellSetup extends LightningElement {
     }
 
     editWord(event) {
+        this.wordsBefore = null;
         this.wordsDraft = { ...this.wordsDraft, [event.target.dataset.key]: event.target.value };
         this.markDirty('words');
         this.clearErrors([event.target.dataset.key]);
     }
 
+    /** Every box back to Kvell's word; nothing saved, and Undo puts the center's words back (U22). */
     defaultWords() {
         this.askingDefaults = false;
-        this.focusAfter = '[data-action="default-words"]';
+        this.wordsBefore = { draft: this.wordsDraft, dirty: Boolean(this.dirty.words) };
+        this.focusAfter = '[data-action="undo-defaults"]';
         this.wordsDraft = {};
         this.errors = {};
         this.markDirty('words');
-        this.status = "Kvell's words are filled in. Save to use them.";
+        this.status = "Kvell's words are filled in. Save to use them, or Undo.";
+    }
+
+    undoDefaultWords() {
+        const { draft, dirty } = this.wordsBefore;
+        this.wordsBefore = null;
+        this.wordsDraft = draft;
+        this.dirty = { ...this.dirty, words: dirty };
+        this.focusAfter = '[data-action="default-words"]';
+        this.status = "The center's words are back in their boxes.";
     }
 
     saveWords() {
@@ -458,6 +495,7 @@ export default class KvellSetup extends LightningElement {
             else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
         }
         if (this.refuse(errors)) return;
+        this.wordsBefore = null;
         this.send('words', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, words } }, (data) =>
             Object.keys(DEFAULT_WORDS).every((key) => {
                 const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
@@ -950,8 +988,9 @@ export default class KvellSetup extends LightningElement {
      */
     get described() {
         const at = this.isSpecial ? 'special-' : '';
-        const hinted = this.isSpecial ? ['openTime', 'closeTime', 'repeatUntil'] : ['timeZone', 'kvellEmail'];
-        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'date', 'label', 'change', 'channels', 'defaultChannel', 'repeatUntil'];
+        const hinted = this.isSpecial ? [] : ['timeZone', 'kvellEmail'];
+        // Times and dates are Kvell's own fields (U5), which hold their hint and error themselves.
+        const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'label', 'change', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {
             const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
             return [k, ids.join(' ') || null];
@@ -997,7 +1036,7 @@ export default class KvellSetup extends LightningElement {
         this.status = '';
         // The first field to fix takes focus, so a keyboard or screen reader user lands on it (or
         // on the message itself, when it is about no one field).
-        this.focusAfter = '[aria-invalid="true"], .focus-error';
+        this.focusAfter = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
         return true;
     }
 

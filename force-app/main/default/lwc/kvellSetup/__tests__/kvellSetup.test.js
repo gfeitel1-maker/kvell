@@ -61,9 +61,17 @@ async function open(el, section) {
     $(el, `[data-section="${section}"]`).click();
     await flush();
 }
+// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
 async function type(input, value) {
-    input.value = value;
-    input.dispatchEvent(new CustomEvent('input'));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent('input'));
+    }
     await flush();
 }
 async function tick(input, checked) {
@@ -75,9 +83,16 @@ async function click(el, selector) {
     $(el, selector).click();
     await flush();
 }
-const errors = (el) => $$(el, '.kv-error').map((e) => e.textContent);
+// Every error shown, in order, those inside Kvell's time and date fields included.
+const errors = (el) => $$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field')
+    .flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e]).map((x) => x.textContent));
 const field = (el, name) => $(el, `[data-field="${name}"]`);
 const special = (el, name) => $(el, `[data-special="${name}"]`);
+// The box itself: inside Kvell's time and date fields (U5), or the control as it is.
+const boxOf = (node) => node.shadowRoot?.querySelector('input') ?? node;
+// What must be filled: a box marked required for screen readers, or one of Kvell's fields set required.
+const required = (el, scope = '') => $$(el, `${scope}[aria-required="true"], ${scope}c-kvell-time-field, ${scope}c-kvell-date-field`)
+    .filter((i) => i.required || i.getAttribute('aria-required') === 'true');
 /** The time zone the list shows: the option with the list's value. */
 const shownZone = (select) => [...select.options].filter((o) => o.value === select.value);
 
@@ -90,7 +105,7 @@ describe('setup', () => {
         const el = render();
         const sections = $$(el, '.sections button');
         // Navigation, as the screens list is (U5): each section by its name only.
-        expect(sections.map((s) => [s.dataset.section, s.textContent])).toEqual([
+        expect(sections.map((s) => [s.dataset.section, s.querySelector('.section-name').textContent])).toEqual([
             ['center', 'The center'],
             ['words', 'Words'],
             ['reasons', 'Absence reasons'],
@@ -98,6 +113,8 @@ describe('setup', () => {
             ['channels', 'Messages'],
             ['import', 'Import from a spreadsheet']
         ]);
+        // U15: only the long name has a short one, for the narrow row.
+        expect(sections.map((s) => s.querySelector('.section-short')?.textContent ?? null)).toEqual([null, null, null, null, null, 'Import']);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
         expect($(el, '.form').getAttribute('aria-label')).toBe('The center');
@@ -112,7 +129,7 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections button').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet']);
+        expect($$(el, '.sections .section-name').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
@@ -175,7 +192,7 @@ describe('setup', () => {
         ]);
         expect($(el, '[role="alert"]').textContent).toBe('5 things to fix before saving.');
         expect(el.shadowRoot.activeElement).toBe(field(el, 'name'));
-        expect([field(el, 'name').getAttribute('aria-invalid'), field(el, 'timeZone').getAttribute('aria-invalid'), field(el, 'closeTime').getAttribute('aria-invalid')])
+        expect([field(el, 'name').getAttribute('aria-invalid'), field(el, 'timeZone').getAttribute('aria-invalid'), boxOf(field(el, 'closeTime')).getAttribute('aria-invalid')])
             .toEqual(['true', 'true', 'true']);
         await type(field(el, 'name'), 'Maple');
         await type(field(el, 'openTime'), '18:00');
@@ -185,7 +202,8 @@ describe('setup', () => {
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', "Choose the center's time zone."]);
         expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Choose a time zone']);
-        await type(field(el, 'openTime'), '7:00 AM');
+        // Text Kvell's time field can't read leaves no time (SETUP-77).
+        await type(field(el, 'openTime'), 'seven');
         await type(field(el, 'timeZone'), 'UTC');
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Enter a time.']);
@@ -279,11 +297,19 @@ describe('setup', () => {
         await click(el, '[data-action="default-words"]');
         // It asks first, and nothing changes until the admin says to put them back.
         expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, el.shadowRoot.activeElement.dataset.action])
-            .toEqual(["Put Kvell's own word back in every box? Nothing is saved until you press Save.", 'classrooms', 'defaults-yes']);
+            .toEqual(["Put the center's 1 word back to Kvell's? It is lost once you save.", 'classrooms', 'defaults-yes']);
         await click(el, '[data-action="defaults-yes"]');
-        expect([$(el, '.confirm'), el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'default-words']);
+        // U22: Undo takes focus and puts the center's words back; nothing was saved.
+        expect([$(el, '.confirm'), el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'undo-defaults']);
         expect($(el, '[data-key="rooms"]').value).toBe('');
-        expect($(el, '[role="status"]').textContent).toBe("Kvell's words are filled in. Save to use them.");
+        expect($(el, '[data-action="default-words"]')).toBeNull();
+        expect($(el, '[role="status"]').textContent).toBe("Kvell's words are filled in. Save to use them, or Undo.");
+        await click(el, '[data-action="undo-defaults"]');
+        expect([$(el, '[data-key="rooms"]').value, el.shadowRoot.activeElement.dataset.action, $(el, '[data-action="undo-defaults"]')]).toEqual(['classrooms', 'default-words', null]);
+        expect($(el, '[role="status"]').textContent).toBe("The center's words are back in their boxes.");
+        expect($(el, '[data-action="cancel-section"]')).toBeNull();
+        await click(el, '[data-action="default-words"]');
+        await click(el, '[data-action="defaults-yes"]');
         expect(sent()).toEqual([]);
         await type($(el, '[data-key="nap"]'), 'x'.repeat(41));
         await click(el, '[data-save="words"]');
@@ -592,7 +618,7 @@ describe('setup', () => {
             await click(el, '[data-save="special"]');
             expect([openTime, closeTime, errors(el).slice(1)]).toEqual([openTime, closeTime, expected]);
         }
-        expect(special(el, 'closeTime').getAttribute('aria-invalid')).toBe('true');
+        expect(boxOf(special(el, 'closeTime')).getAttribute('aria-invalid')).toBe('true');
         expect(sent()).toEqual([]);
         await type(special(el, 'openTime'), '17:55');
         await type(special(el, 'closeTime'), '');
@@ -832,7 +858,8 @@ describe('setup', () => {
 
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
         const el = render();
-        const described = (input) => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => $(el, `[id="${id}"]`).textContent);
+        const described = (input) => (boxOf(input).getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+            .map((id) => (input.shadowRoot ?? el.shadowRoot).querySelector(`[id="${id}"]`).textContent);
         const zoneLabel = $$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'timeZone').id);
         expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone (required)', true]);
         expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
@@ -1484,14 +1511,18 @@ describe('setup after the round 1 review', () => {
         expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
     });
 
-    test('SETUP-3 Back to Kvell\'s words sits apart from Save and asks first; Keep these or Escape keeps the words, back on the button', async () => {
+    test('SETUP-3 Back to Kvell\'s words is a quiet action beside Save that asks first; Keep these or Escape keeps the words, back on the button', async () => {
         const data = center();
-        data.words = { room: 'classroom' };
+        data.words = { room: 'classroom', rooms: 'classrooms' };
         const el = render(data);
         await open(el, 'words');
         const reset = $(el, '[data-action="default-words"]');
-        // A card action, so the regular size, in the section's header beside its title (U7, U22).
-        expect([reset.className, reset.closest('.kv-panel-head') !== null, reset.closest('.kv-actions')]).toEqual(['kv-button kv-button_secondary kv-focus', true, null]);
+        // U22: a quiet text action after Save, never the outlined button in the header where Add sits on other screens.
+        expect([reset.className, reset.closest('.kv-actions') !== null, reset.closest('.kv-panel-head'), reset.getAttribute('aria-expanded')])
+            .toEqual(['kv-button kv-button_text kv-focus', true, null, 'false']);
+        await click(el, '[data-action="default-words"]');
+        expect([$(el, '.confirm p').textContent, $(el, '[data-action="default-words"]').getAttribute('aria-expanded')])
+            .toEqual(["Put all 2 of the center's words back to Kvell's? They are lost once you save.", 'true']);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
@@ -1502,6 +1533,19 @@ describe('setup after the round 1 review', () => {
         $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
+        // Undo goes once a word is typed or the section is cancelled; with no word of the center's own, nothing is offered.
+        await click(el, '[data-action="default-words"]');
+        await click(el, '[data-action="defaults-yes"]');
+        await type($(el, '[data-key="nap"]'), 'rest');
+        expect($(el, '[data-action="undo-defaults"]')).toBeNull();
+        await type($(el, '[data-key="nap"]'), '');
+        expect($(el, '[data-action="default-words"]')).toBeNull();
+        await click(el, '[data-action="cancel-section"]');
+        expect($(el, '[data-key="room"]').value).toBe('classroom');
+        await click(el, '[data-action="default-words"]');
+        await click(el, '[data-action="defaults-yes"]');
+        await click(el, '[data-action="cancel-section"]');
+        expect([$(el, '[data-action="undo-defaults"]'), $(el, '[data-key="room"]').value]).toEqual([null, 'classroom']);
     });
 
     test('SETUP-11 every Save says what it saves ("Save the center"), as its name too; Add a special day is the secondary button', async () => {
@@ -1556,7 +1600,7 @@ describe('setup after the round 2 review', () => {
 
     test('SETUP-11 required fields say so in their label and to screen readers; Remove is a quiet text button, and every Add has no article', async () => {
         const el = render();
-        expect($$(el, '[aria-required="true"]').map((i) => i.dataset.field)).toEqual(['name', 'openTime', 'closeTime', 'timeZone']);
+        expect(required(el).map((i) => i.dataset.field)).toEqual(['name', 'openTime', 'closeTime', 'timeZone']);
         expect($(el, 'legend').textContent).toBe('Open on (required)');
         await open(el, 'reasons');
         expect($(el, '[data-remove-reason]').className).toBe('kv-button kv-button_text kv-focus');
@@ -1564,15 +1608,20 @@ describe('setup after the round 2 review', () => {
         await open(el, 'special');
         expect($(el, '.add-special').textContent).toBe('Add special day');
         await click(el, '.add-special');
-        expect($$(el, '.editor [aria-required="true"]').map((i) => i.dataset.special)).toEqual(['date', 'label']);
+        expect(required(el, '.editor ').map((i) => i.dataset.special)).toEqual(['date', 'label']);
         // Each section is headed like a side panel: its name at the panel-title size.
         expect($(el, '.kv-panel-head h2').className).toBe('kv-panel-title');
     });
 
-    test('SETUP-1 below 1180px the form takes the full width, the sections a row of navigation above it; long inputs stop at 28rem', () => {
+    test('SETUP-1 below 1180px the form takes the full width, the sections one line above it in the shared tabs\' look; long inputs stop at 28rem', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
-        // Navigation at every width (U5): one row of names, each on one line, wrapping rather than squeezed.
-        expect(css).toMatch(/@media \(max-width: 1179\.98px\) \{\s*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\.sections \{[^}]*display: flex;\s*flex-wrap: wrap;[^}]*\}\s*\.section \{\s*width: auto;\s*white-space: nowrap;/);
+        // U15: one line, never wrapping (scrolling sideways when too narrow), on the sunken track with the chosen one raised white.
+        const narrow = css.slice(css.indexOf('@media (max-width: 1179.98px)'));
+        expect(narrow).toMatch(/^@media \(max-width: 1179\.98px\) \{\s*\.setup \{\s*grid-template-columns: minmax\(0, 1fr\);\s*\}\s*\.sections \{[^}]*display: flex;\s*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*background: var\(--kv-well\);/);
+        expect(narrow).toMatch(/\.section \{[^}]*white-space: nowrap;/);
+        expect(narrow).toMatch(/\.section\.kv-selected \{\s*background-color: var\(--kv-white\);\s*color: var\(--kv-ink\);\s*box-shadow: var\(--kv-shadow-lift\);/);
+        expect(narrow).toMatch(/\.section-name_long \{\s*display: none;\s*\}\s*\.section-short \{\s*display: inline;/);
+        expect(css).toMatch(/\n\.section-short \{\s*display: none;/);
         // Every section the same height, as the screens list's rows are.
         expect(css).toMatch(/\n\.section \{[^}]*min-height: 40px;/);
         expect(css).toMatch(/\.wide \.kv-input,\s*\.wide \.kv-select \{\s*max-width: 28rem;/);

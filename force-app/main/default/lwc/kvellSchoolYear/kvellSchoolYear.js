@@ -507,9 +507,26 @@ export default class KvellSchoolYear extends LightningElement {
                 }
             }
             const said = notes.map((n) => ({ ...n, date: `${this.noteDate(n)} ` }));
-            out.push({ key: first, title: monthName(y, m), cells, notes: said, hasNotes: said.length > 0 });
+            out.push({ key: first, title: monthName(y, m), cells, notes: said });
         }
         return out;
+    }
+
+    /**
+     * The year's special days in words, in date order (U13): what each month listed under it before,
+     * now one list in the side panel (or under the year when the panel is a drawer), so every month
+     * keeps the same height and no legend is needed (D55).
+     */
+    get yearNotes() {
+        return this.months.flatMap((m) => m.notes);
+    }
+
+    get hasYearNotes() {
+        return this.yearNotes.length > 0;
+    }
+
+    get yearNotesTitle() {
+        return `Special days, ${this.yearTitle.replace(/^School year /, '')}`;
     }
 
     /** "Dec 7", "Dec 21 to 23", or for a repeat's days in the month, "Fridays, Dec 4 to 25". */
@@ -789,7 +806,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.errors = errors;
         if (Object.keys(errors).length) {
             this.status = '';
-            this.focusAfter = '[aria-invalid="true"], .focus-error';
+            this.focusAfter = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
             return;
         }
         const label = d.label.trim();
@@ -1006,12 +1023,8 @@ export default class KvellSchoolYear extends LightningElement {
             hasTime: kind === 'early' || kind === 'late',
             timeLabel: kind === 'early' ? 'Closes at' : 'Opens at',
             time,
-            timeId: `${key}-time`,
             kindId: `${key}-kind`,
             problem,
-            problemId: `${key}-problem`,
-            describedBy: [`${key}-said`, problem ? `${key}-problem` : null].filter(Boolean).join(' '),
-            invalid: problem ? 'true' : null,
             said: edit ? 'Changed by you' : 'Read from the file, not checked yet',
             saidId: `${key}-said`,
             guess: this.guessWords(kind, time),

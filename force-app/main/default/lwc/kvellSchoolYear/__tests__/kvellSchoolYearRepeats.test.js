@@ -32,11 +32,21 @@ async function click(el, s) {
     $(el, s).click();
     await flush();
 }
+// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
 async function type(input, value, kind = 'input') {
-    input.value = value;
-    input.dispatchEvent(new CustomEvent(kind));
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent(kind));
+    }
     await flush();
 }
+/** The repeat's errors, those inside Kvell's date field included. */
+const repeatErrors = (el) => $$(el, '.repeat .kv-error, .repeat c-kvell-date-field').flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e])).map((e) => e.textContent);
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
@@ -80,12 +90,13 @@ describe('SETUP-71 the Calendar shows each repeat on every day it applies', () =
         expect(day(el, '2027-02-05').className).not.toContain('day_early');
         expect(day(el, '2026-12-10').className).not.toContain('day_early');
         expect(day(el, '2026-12-11').getAttribute('aria-label')).toBe('Friday, December 11, 2026: Friday early close, closes 3:30 pm, every Friday until Fri, Jan 29, 2027 (1 day taken off)');
-        const notes = (month) => $$(el, `.month[data-month="${month}"] .note`).map((n) => n.textContent);
-        expect(notes('2026-12-01')).toEqual(['Fridays, Dec 4 to 18 Friday early close · Closes 3:30 PM']);
-        expect(notes('2027-01-01')).toEqual(['Fridays, Jan 1 to 29 Friday early close · Closes 3:30 PM']);
+        // Said once a month in the year's list of special days (U13).
+        const notes = (node, prefix) => $$(node, 'aside .year-notes .note').map((n) => n.textContent).filter((n) => n.includes(prefix));
+        expect(notes(el, 'Dec')).toEqual(['Fridays, Dec 4 to 18 Friday early close · Closes 3:30 PM']);
+        expect(notes(el, 'Jan')).toEqual(['Fridays, Jan 1 to 29 Friday early close · Closes 3:30 PM']);
         // A repeat with one day in the month is said by its date.
         const one = render(center([{ ...FRIDAYS, date: '2027-02-26', repeatUntil: '2027-03-26', skippedDates: [] }]));
-        expect($$(one, '.month[data-month="2027-02-01"] .note').map((n) => n.textContent)).toEqual(['Feb 26 Friday early close · Closes 3:30 PM']);
+        expect(notes(one, 'Feb')).toEqual(['Feb 26 Friday early close · Closes 3:30 PM']);
     });
 
     test('choosing a Friday lists the repeat, saying how it repeats', async () => {
@@ -146,12 +157,12 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every Friday');
         await tick($(el, '[data-special="repeats"]'), true);
         await click(el, '[data-save="special"]');
-        expect(text(el, '#special-repeatUntil-error') ?? $$(el, '.repeat .kv-error').map((e) => e.textContent)[0]).toBe('Choose the last day it repeats.');
+        expect(repeatErrors(el)).toEqual(['Choose the last day it repeats.']);
         expect(sent()).toEqual([]);
         await type($(el, '[data-special="repeatUntil"]'), '2026-12-11');
-        expect($$(el, '.repeat .kv-error')).toEqual([]);
+        expect(repeatErrors(el)).toEqual([]);
         await click(el, '[data-save="special"]');
-        expect($$(el, '.repeat .kv-error').map((e) => e.textContent)).toEqual(['Choose a day after Fri, Dec 11, 2026.']);
+        expect(repeatErrors(el)).toEqual(['Choose a day after Fri, Dec 11, 2026.']);
         await type($(el, '[data-special="repeatUntil"]'), '2027-06-18');
         await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18' } }]);

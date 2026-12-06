@@ -24,7 +24,7 @@ const rowOf = (el, id) => $(el, `.kv-row[data-id="${id}"]`);
 const factsOf = (el, id) => rowOf(el, id).querySelector('.facts').textContent;
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
 const daySection = (el, day) => $(el, `.day[data-day="${day}"]`);
-const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note').textContent]);
+const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note')?.textContent ?? '']);
 const listen = (el, name) => {
     const handler = jest.fn();
     el.addEventListener(name, handler);
@@ -53,14 +53,24 @@ async function type(el, selector, value, root) {
 
 const block = (id, teacherId, kind, weekday, start, end, extra = {}) => ({ id, teacherId, kind, weekday, start, end, ...extra });
 
-/** A block's Remove asks "Remove it?" first; answer Remove. */
-async function removeIt(button) {
-    const row = button.closest('.block');
-    button.click();
+/** Open a block in place with its Change (U7), unless it is open already; its form's Remove then. */
+async function openBlock(el, id) {
+    if (!$(el, `[data-form] [data-action="remove"][data-id="${id}"], [data-form] [data-action="remove-yes"][data-id="${id}"]`)) {
+        $(el, `[data-block="${id}"] [data-action="change"]`).click();
+        await flush();
+    }
+    return $(el, `[data-form] [data-action="remove"][data-id="${id}"]`);
+}
+
+/** A block's Remove, under its open Change form, asks "Remove it?" first; answer Remove. */
+async function removeIt(el, id) {
+    (await openBlock(el, id)).click();
     await flush();
-    row.querySelector('[data-action="remove-yes"]').click();
+    $(el, '[data-form] [data-action="remove-yes"]').click();
     await flush();
 }
+/** The ids of a day's blocks, in order. */
+const idsOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => li.dataset.block);
 
 /** Ana and Ben in Toddlers on Mondays and Tuesdays; Cara on shift; Dov in Pre-K; Eve inactive. */
 function center(overrides = {}) {
@@ -132,11 +142,13 @@ describe('the teachers list', () => {
     test('TEACH-1 every term is the center\'s own word', () => {
         const words = { teacher: 'educator', teachers: 'educators', room: 'classroom', rooms: 'classrooms', lead: 'head teacher', assistant: 'aide', float: 'floater', usualSchedule: 'regular week' };
         const el = render(center({ words }));
-        expect(group(el, 'placed').querySelector('h3').textContent).toBe('Placed in classrooms');
-        expect(group(el, 'unplaced').querySelector('h3').textContent).toBe('Not placed in classrooms');
+        expect(group(el, 'placed').querySelector('h3').textContent).toBe('Placed in classrooms · 3');
+        expect(group(el, 'unplaced').querySelector('h3').textContent).toBe('Not placed in classrooms · 1');
+        // U12: read as "Placed in classrooms, 3 educators", never "dot"; no lone number at the far right.
+        expect(group(el, 'placed').querySelector('h3').getAttribute('aria-label')).toBe('Placed in classrooms, 3 educators');
+        expect(group(el, 'placed').querySelector('.kv-group-head').children).toHaveLength(1);
         expect(group(el, 'unplaced').querySelector('.hint').textContent).toBe('No active classroom on their regular week.');
-        expect(group(el, 'placed').querySelector('.sr').textContent).toBe('3 educators');
-        expect(group(el, 'unplaced').querySelector('.sr').textContent).toBe('1 educator');
+        expect(group(el, 'unplaced').querySelector('h3').getAttribute('aria-label')).toBe('Not placed in classrooms, 1 educator');
         expect(factsOf(el, 't-ben')).toBe('Toddlers · Aide, qualified as head teacher');
         expect(factsOf(el, 't-cara')).toBe('No classroom · Floater');
         expect($(el, '[data-action="add"]').textContent).toBe('Add educator');
@@ -161,7 +173,7 @@ describe('the teachers list', () => {
         const el = render(data);
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Cara Float']);
-        expect([group(el, 'placed').querySelector('h3').textContent, group(el, 'unplaced').querySelector('h3').textContent]).toEqual(['Placed in rooms', 'Not placed in rooms']);
+        expect([group(el, 'placed').querySelector('h3').textContent, group(el, 'unplaced').querySelector('h3').textContent]).toEqual(['Placed in rooms · 2', 'Not placed in rooms · 2']);
     });
 
     test('TEACH-2 a room block in an inactive room or a room not on the list places nobody; an inactive room is still named, marked inactive', () => {
@@ -495,12 +507,15 @@ describe('a teacher\'s details', () => {
         daySection(el, '').querySelector('[data-action="change"]').click();
         await flush();
         await type(el, '[data-field="end"]', '10:30', $(el, '[data-form]'));
-        await removeIt(daySection(el, 2).querySelector('[data-action="remove"]'));
-        expect(status()).toBe("Removing it from today on. Your change to the block that isn't on a weekday wasn't saved.");
+        // U7: Remove is in a block's own open form, so opening another block says what went first.
+        await openBlock(el, idsOn(el, 2)[0]);
+        expect(status()).toBe("Your change to the block that isn't on a weekday wasn't saved.");
+        await removeIt(el, idsOn(el, 2)[0]);
+        expect(status()).toBe('Removing it from today on.');
         daySection(el, 1).querySelectorAll('[data-action="change"]')[1].click();
         await flush();
         await type(el, '[data-field="end"]', '12:45', $(el, '[data-form]'));
-        await removeIt(daySection(el, 1).querySelectorAll('[data-action="remove"]')[1]); // the block being changed: removing it is the answer
+        await removeIt(el, idsOn(el, 1)[1]); // the block being changed: removing it is the answer
         expect(status()).toBe('Removing it from today on.');
         daySection(el, 1).querySelector('[data-action="change"]').click();
         await flush();
@@ -990,11 +1005,15 @@ describe('the usual schedule', () => {
         };
         const said = (field) => {
             const control = form().querySelector(`[data-field="${field}"]`);
-            return [control.getAttribute('aria-invalid'), $(el, `[id="${control.getAttribute('aria-describedby')}"]`)?.textContent ?? ''];
+            const box = control.shadowRoot?.querySelector('input') ?? control;
+            const ids = box.getAttribute('aria-describedby');
+            return [box.getAttribute('aria-invalid'), ids ? (control.shadowRoot ?? el.shadowRoot).querySelector(`[id="${ids}"]`)?.textContent ?? '' : ''];
         };
         await save();
         expect(said('roomId')).toEqual(['true', 'Choose the room.']);
-        expect(said('start')).toEqual(['true', 'Give a start and an end time.']);
+        // Start and End share one error, said under End and marking both (SETUP-77's fields).
+        expect(said('start')).toEqual(['true', '']);
+        expect(said('end')).toEqual(['true', 'Give a start and an end time.']);
         await type(el, '[data-field="roomId"]', 'r-tod', form());
         await type(el, '[data-field="start"]', '10:00', form());
         await type(el, '[data-field="end"]', '09:00', form());
@@ -1095,8 +1114,10 @@ describe('the usual schedule', () => {
         await flush();
         $(el, '[data-action="save-block"]').click();
         await flush();
-        const start = $(el, '[data-field="start"]');
-        expect($(el, `[id="${start.getAttribute('aria-describedby')}"]`).textContent).toBe('Times must look like 9:00 AM.');
+        // The stored time shows as it is, so the admin sees what to fix; the shared error is under End.
+        const field = (name) => $(el, `[data-field="${name}"]`).shadowRoot;
+        expect(field('start').querySelector('input').value).toBe('7am');
+        expect([field('start').querySelector('input').getAttribute('aria-invalid'), field('end').querySelector('.kv-error').textContent]).toEqual(['true', 'Times must look like 9:00 AM.']);
         expect(saved).not.toHaveBeenCalled();
     });
 
@@ -1149,13 +1170,12 @@ describe('the usual schedule', () => {
         const el = render(data);
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
-        const [first, second] = daySection(el, 1).querySelectorAll('[data-action="remove"]');
-        expect(first.getAttribute('aria-label')).toBe('Remove Monday: Toddlers, 7:00 AM to 6:00 PM, from today on');
-        expect(second.getAttribute('aria-label')).toBe('Remove Monday: Break, 12:00 PM to 12:30 PM');
-        await removeIt(first);
+        expect((await openBlock(el, 'old')).getAttribute('aria-label')).toBe('Remove Monday: Toddlers, 7:00 AM to 6:00 PM, from today on');
+        expect((await openBlock(el, 'new')).getAttribute('aria-label')).toBe('Remove Monday: Break, 12:00 PM to 12:30 PM');
+        await removeIt(el, 'old');
         // A block already in use is removed from today on; one not started yet is removed outright.
         expect($(el, '.status').textContent).toBe('Removing it from today on.');
-        await removeIt(second);
+        await removeIt(el, 'new');
         expect($(el, '.status').textContent).toBe('Removing it.');
         expect(changes(saved)).toEqual([
             { type: 'saveRecord', kind: 'usualBlock', record: { id: 'old', effectiveUntil: YESTERDAY } },
@@ -1408,7 +1428,10 @@ describe('what these screens never show', () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-cara');
-        const invalid = (field, root = el.shadowRoot) => root.querySelector(`[data-field="${field}"]`).getAttribute('aria-invalid');
+        const invalid = (field, root = el.shadowRoot) => {
+            const node = root.querySelector(`[data-field="${field}"]`);
+            return (node.shadowRoot?.querySelector('input') ?? node).getAttribute('aria-invalid');
+        };
         await type(el, '[data-field="name"]', ' ');
         await type(el, '[data-field="email"]', 'cara-at-nowhere');
         $(el, '[data-action="save"]').click();
@@ -1517,14 +1540,14 @@ describe('what these screens never show', () => {
         await flush();
         expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'copy']);
         // "Remove it?" is kept, as Keep does, and the panel stays open.
-        row.querySelector('[data-action="remove"]').click();
+        (await openBlock(el, row.dataset.block)).click();
         await flush();
-        escape(row.querySelector('[data-action="remove-yes"]'), 'Tab');
+        escape($(el, '[data-form] [data-action="remove-yes"]'), 'Tab');
         await flush();
-        expect(row.querySelector('[data-action="remove-yes"]')).not.toBeNull();
-        escape(row.querySelector('[data-action="remove-yes"]'));
+        expect($(el, '[data-form] [data-action="remove-yes"]')).not.toBeNull();
+        escape($(el, '[data-form] [data-action="remove-yes"]'));
         await flush();
-        expect([row.querySelector('[data-action="remove-yes"]'), focused()]).toEqual([null, row.querySelector('[data-action="remove"]')]);
+        expect([$(el, '[data-form] [data-action="remove-yes"]'), focused()]).toEqual([null, $(el, '[data-form] [data-action="remove"]')]);
         expect(panel(el, 'details')).not.toBeNull();
         expect(saved).not.toHaveBeenCalled();
     });
@@ -1591,33 +1614,33 @@ describe('one pattern for every editor', () => {
         const el = render(center());
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
-        const row = daySection(el, 1).querySelector('.block');
-        row.querySelector('[data-action="remove"]').click();
+        const id = idsOn(el, 1)[0];
+        (await openBlock(el, id)).click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect(row.querySelector('.block-actions .kv-label').textContent).toBe('Remove it?');
-        expect([...row.querySelectorAll('.block-actions button')].map((b) => [b.textContent, b.className])).toEqual([
-            ['Change', 'kv-button kv-button_secondary kv-focus kv-button_small'],
+        const remove = () => $(el, '[data-form] .block-remove');
+        expect(remove().querySelector('.kv-label').textContent).toBe('Remove it?');
+        expect([...remove().querySelectorAll('button')].map((b) => [b.textContent, b.className])).toEqual([
             ['Remove', 'kv-button kv-focus kv-button_small'],
             ['Keep', 'kv-button kv-button_secondary kv-focus kv-button_small']
         ]);
         expect(el.shadowRoot.activeElement.dataset.action).toBe('remove-yes');
-        row.querySelector('[data-action="remove-keep"]').click();
+        $(el, '[data-action="remove-keep"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect(row.querySelector('[data-action="remove-yes"]')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe(row.querySelector('[data-action="remove"]'));
+        expect($(el, '[data-action="remove-yes"]')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-action="remove"]'));
         // Doing anything else meanwhile closes the question.
-        row.querySelector('[data-action="remove"]').click();
+        $(el, '[data-form] [data-action="remove"]').click();
         await flush();
         await type(el, '[data-field="mobile"]', '555-0101');
-        expect(row.querySelector('[data-action="remove-yes"]')).toBeNull();
+        expect($(el, '[data-action="remove-yes"]')).toBeNull();
     });
 
     test('TEACH-18 after a block is removed, focus lands on its day\'s add button, not the top of the page', async () => {
         const el = render(center());
         await choose(el, 't-ana');
-        await removeIt(daySection(el, 2).querySelector('[data-action="remove"]'));
+        await removeIt(el, idsOn(el, 2)[0]);
         expect(el.shadowRoot.activeElement).toBe(daySection(el, 2).querySelector('[data-action="add-block"]'));
     });
 
@@ -1679,38 +1702,99 @@ describe('the editor beside the list (round 1 review)', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-field="name"]'));
     });
 
-    test('TEACH-7 the usual schedule says how its changes are saved, and every Change and Remove names its weekday', async () => {
+    test('TEACH-7 every Change and Remove names its weekday; no note is needed to explain how changes are saved (U7)', async () => {
         const data = center({ usualBlocks: [...center().usualBlocks, block('odd', 't-ana', 'break', 9, '10:00', '10:15')] });
         const el = render(data);
         await choose(el, 't-ana');
-        expect(panel(el, 'schedule').querySelector('.save-note').textContent)
-            .toBe('Each change here is saved on its own, by its own Save or Remove. The Save above is for the details only.');
-        const labels = $$(el, '[data-panel="schedule"] [data-action="change"], [data-panel="schedule"] [data-action="remove"]').map((b) => b.getAttribute('aria-label'));
+        expect(panel(el, 'schedule').querySelector('.save-note')).toBeNull();
+        expect(panel(el, 'schedule').textContent).not.toContain('saved on its own');
+        const labels = $$(el, '[data-panel="schedule"] [data-action="change"]').map((b) => b.getAttribute('aria-label'));
         expect(labels).toContain('Change Tuesday: Toddlers, 7:00 AM to 6:00 PM');
-        expect(labels).toContain('Remove Not on a weekday: Break, 10:00 AM to 10:15 AM, from today on');
         expect(new Set(labels).size).toBe(labels.length);
+        expect((await openBlock(el, 'odd')).getAttribute('aria-label')).toBe('Remove Not on a weekday: Break, 10:00 AM to 10:15 AM, from today on');
     });
 
-    test('TEACH-7 a schedule block is what it is over its times, with Change and a quiet Remove at the right; "Add to" is a quiet text action', async () => {
+    test('TEACH-7 a schedule block is one line, what it is and its times, with one quiet Change; "Add to" is a quiet text action (U7)', async () => {
         const styles = cssOf('kvellTeachers');
-        // Two columns, the first able to shrink, so nothing pushes the buttons out of the panel (U1).
-        expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto;/);
-        expect(styles).toMatch(/\.block-main \{\s*display: grid;\s*min-width: 0;/);
+        // The first column able to shrink, so nothing pushes Change out of the panel (U1).
+        expect(styles).toMatch(/\.block \{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto auto;/);
+        expect(styles).toMatch(/\.block-main \{[^}]*min-width: 0;/);
         expect(styles).toMatch(/\.when \{\s*white-space: nowrap;/);
-        expect(styles).toMatch(/\.block_asking \.block-actions \{[^}]*grid-column: 1 \/ -1;/);
-        expect(styles).not.toMatch(/minmax\(150px, auto\)/);
+        expect(styles).toMatch(/\.block-remove \{[^}]*margin-left: auto;/);
         const el = render(center());
         await choose(el, 't-ana');
         const row = daySection(el, 1).querySelector('.block');
         expect([...row.querySelector('.block-main').children].map((c) => c.className)).toEqual(['block-what', 'when']);
-        expect([...row.querySelectorAll('.block-actions button')].map((b) => [b.textContent, b.className])).toEqual([
-            ['Change', 'kv-button kv-button_secondary kv-focus kv-button_small'],
-            ['Remove', 'kv-button kv-button_text kv-focus']
+        // One control per block: about one Tab stop each, never Change, Remove, Move… and Copy… on every row.
+        expect([...row.querySelectorAll('button')].map((b) => [b.textContent, b.className, b.getAttribute('aria-expanded')])).toEqual([
+            ['Change', 'kv-button kv-button_text kv-focus block-change', 'false']
         ]);
         expect(daySection(el, 1).querySelector('[data-action="add-block"]').className).toBe('kv-button kv-button_text kv-focus add');
-        row.querySelector('[data-action="remove"]').click();
+    });
+
+    test('TEACH-7 Change opens the block in place under its row: its fields, then Move to…, Copy to… and, apart at the end, Remove; Change again closes it (U7)', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        const [first, second] = idsOn(el, 1);
+        const change = () => $(el, `[data-block="${first}"] [data-action="change"]`);
+        change().click();
         await flush();
-        expect(row.className).toBe('block block_movable block_asking');
+        // The form is the very next item after its row, in the same list.
+        const row = $(el, `[data-block="${first}"]`);
+        expect(row.nextElementSibling.matches('[data-form]')).toBe(true);
+        expect(row.nextElementSibling.nextElementSibling.dataset.block).toBe(second);
+        expect([row.className.includes('kv-selected'), change().getAttribute('aria-expanded')]).toEqual([true, 'true']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-field="kind"]'));
+        const more = $(el, '[data-form] .block-more');
+        expect([...more.querySelectorAll('button')].map((b) => [b.textContent, b.className])).toEqual([
+            ['Move to…', 'kv-button kv-button_text kv-focus'],
+            ['Copy to…', 'kv-button kv-button_text kv-focus'],
+            ['Remove', 'kv-button kv-button_text kv-focus']
+        ]);
+        expect(more.querySelector('.block-remove').textContent).toBe('Remove');
+        // Move to… keeps the form in place, asking only the day and times, with no Move, Copy or Remove of its own.
+        more.querySelector('[data-action="move-block"]').click();
+        await flush();
+        expect([$(el, '[data-form] .form-title').textContent, $(el, '[data-form] .block-more')]).toEqual(['Move Toddlers', null]);
+        expect($(el, `[data-block="${first}"]`).nextElementSibling.matches('[data-form]')).toBe(true);
+        $(el, '[data-action="cancel-block"]').click();
+        await flush();
+        expect([$(el, '[data-form]'), el.shadowRoot.activeElement]).toEqual([null, change()]);
+        // Change again on the open block closes it, as Cancel does.
+        change().click();
+        await flush();
+        change().click();
+        await flush();
+        expect([$(el, '[data-form]'), el.shadowRoot.activeElement, change().getAttribute('aria-expanded')]).toEqual([null, change(), 'false']);
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('TEACH-7 a block saved says "Saved" on the row it landed on, until the next thing is opened (U7)', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        const id = idsOn(el, 1)[0];
+        $(el, `[data-block="${id}"] [data-action="change"]`).click();
+        await flush();
+        await type(el, '[data-field="end"]', '17:00', $(el, '[data-form]'));
+        $(el, '[data-action="save-block"]').click();
+        await flush();
+        // The holder saves it and reloads: the block now ends at 5:00 PM.
+        const record = changes(saved)[0];
+        const sent = record.type === 'saveRecords' ? record.changes[0].record : record.record;
+        el.data = { ...data, usualBlocks: [...data.usualBlocks.filter((b) => b.id !== id), { ...data.usualBlocks.find((b) => b.id === id), ...sent, id: 'b-new', effectiveFrom: MONDAY }] };
+        await flush();
+        await answer(el, saved);
+        await flush();
+        const marked = $(el, '.block_saved');
+        expect([marked.dataset.block, marked.querySelector('.block-saved').textContent, marked.querySelector('.when').textContent]).toEqual(['b-new', 'Saved', '7:00 AM to 5:00 PM']);
+        expect(el.shadowRoot.activeElement).toBe(marked.querySelector('[data-action="change"]'));
+        expect($$(el, '.block-saved')).toHaveLength(1);
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect($(el, '.block-saved')).toBeNull();
     });
 });
 

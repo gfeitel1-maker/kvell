@@ -257,9 +257,10 @@ export default class KvellRooms extends LightningElement {
                 name,
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                // Two facts and the nap, no ratio: the ratio is on the age group's own row (ROOMS-1);
-                // its own hours only when it has them (ROOMS-41).
-                facts: [groupNames(room, groups, w), childText(room.childCount), napShort(room, w), this.ownHoursText(room)].filter(Boolean).join(' · '),
+                // Its age groups head its group (U12), so the row says the child count and the nap, no
+                // ratio: the ratio is on the age group's own row (ROOMS-1); its own hours only when it has them (ROOMS-41).
+                group: groupNames(room, groups, w),
+                facts: [childText(room.childCount), napShort(room, w), this.ownHoursText(room)].filter(Boolean).join(' · '),
                 inactive: room.active === false
             };
         });
@@ -273,6 +274,27 @@ export default class KvellRooms extends LightningElement {
         const close = room.closeTime || center.closeTime;
         if (checkTimes(open, close)) return 'hours not usable';
         return `open ${clock(open)} to ${clock(close)}`;
+    }
+
+    /**
+     * The rooms gathered under their age groups (U12), each group headed with its name and count
+     * ("Infants · 4"): the groups in the order their first room comes, the rooms in display order
+     * inside them. A room with several age groups is under all of them together ("Toddlers, Twos").
+     */
+    get roomGroups() {
+        const groups = new Map();
+        for (const room of this.rooms) {
+            if (!groups.has(room.group)) groups.set(room.group, []);
+            groups.get(room.group).push(room);
+        }
+        return [...groups].map(([name, rooms], i) => ({
+            key: name,
+            name,
+            count: rooms.length,
+            spoken: `${name}, ${rooms.length}`,
+            headingId: `room-group-${i}`,
+            rooms
+        }));
     }
 
     get hasRooms() {
@@ -628,7 +650,7 @@ export default class KvellRooms extends LightningElement {
         if (!record) {
             this.status = '';
             // The first field in error in the form's own order, so focus never skips one.
-            [...this.template.querySelectorAll('[data-field]')].find((input) => errors[input.dataset.field]).focus();
+            [...this.template.querySelectorAll('form [data-field]')].find((input) => errors[input.dataset.field]).focus();
             return;
         }
         // The editor stays open with what was typed and Save waits until the answer to this token

@@ -1,0 +1,45 @@
+<template>
+    <div class="kv-field date" onfocusout={leave}>
+        <label for={inputId}>{label}</label>
+        <div class="box">
+            <input id={inputId} class="kv-input" type="text" autocomplete="off" spellcheck="false"
+                value={text} disabled={disabled} aria-required={ariaRequired} aria-invalid={invalid} aria-describedby={describedBy}
+                aria-haspopup="dialog" aria-expanded={expanded} aria-controls={dialogId}
+                oninput={typing} onchange={commit} onkeydown={key} onclick={clickBox} />
+            <button type="button" class="open kv-focus" tabindex="-1" disabled={disabled} aria-label={calendarLabel} title={calendarLabel} onmousedown={holdFocus} onclick={toggle}>
+                <span class="icon" aria-hidden="true"></span>
+            </button>
+        </div>
+        <span lwc:if={hint} id={hintId} class="kv-label">{hint}</span>
+        <span lwc:if={shownError} id={errorId} class="kv-error">{shownError}</span>
+        <div lwc:if={open} id={dialogId} class="calendar kv-popover" role="dialog" aria-label={calendarLabel} style={place} onmousedown={holdFocus} onkeydown={calendarKey}>
+            <div class="month-head">
+                <button type="button" class="kv-link kv-link_back kv-focus step" data-by="-1" aria-label="Previous month" onclick={moveMonth}></button>
+                <h3 class="month" aria-live="polite">{monthName}</h3>
+                <button type="button" class="kv-link kv-link_forward kv-focus step" data-by="1" aria-label="Next month" onclick={moveMonth}></button>
+            </div>
+            <table class="days" role="grid" aria-label={monthName}>
+                <thead>
+                    <tr>
+                        <template for:each={weekdays} for:item="w">
+                            <th key={w.full} scope="col" abbr={w.full}>{w.name}</th>
+                        </template>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template for:each={weeks} for:item="week">
+                        <tr key={week.key}>
+                            <template for:each={week.days} for:item="d">
+                                <td key={d.key}>
+                                    <button lwc:if={d.value} type="button" class={d.className} data-value={d.value} tabindex={d.tabindex}
+                                        aria-label={d.label} aria-pressed={d.selected} aria-current={d.current} disabled={d.disabled}
+                                        onclick={pick} onkeydown={dayKey}>{d.number}</button>
+                                </td>
+                            </template>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</template>
