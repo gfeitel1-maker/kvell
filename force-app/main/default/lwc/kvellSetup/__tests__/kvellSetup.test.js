@@ -95,7 +95,8 @@ describe('setup', () => {
             ['words', 'Words'],
             ['reasons', 'Absence reasons'],
             ['special', 'Special days'],
-            ['channels', 'Messages']
+            ['channels', 'Messages'],
+            ['import', 'Import from a spreadsheet']
         ]);
         expect([sections[0].className, sections[0].getAttribute('aria-current')]).toEqual(['section kv-focus kv-selected', 'true']);
         expect(sections[1].getAttribute('aria-current')).toBeNull();
@@ -111,7 +112,7 @@ describe('setup', () => {
 
     test('SETUP-1 with nothing set yet: no center, no words, no reasons, no special days', async () => {
         const el = render({ rooms: [] });
-        expect($$(el, '.sections button').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages']);
+        expect($$(el, '.sections button').map((s) => s.textContent)).toEqual(['The center', 'Words', 'Absence reasons', 'Special days', 'Messages', 'Import from a spreadsheet']);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'timeZone').value]).toEqual(['', '', '']);
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
@@ -1658,5 +1659,28 @@ describe('SETUP-50 Special days point at the Calendar', () => {
         expect(link.textContent).toBe("Set up the school year on the Calendar, or drop in the school's calendar");
         link.click();
         expect(go.mock.calls[0][0].detail).toEqual({ screen: 'calendar' });
+    });
+});
+
+describe('SETUP-64 Import from a spreadsheet is one of Setup\'s sections', () => {
+    test('SETUP-64 it shows the import, keeps it while another section is open, passes its saves on and counts a file read but not saved', async () => {
+        const el = render();
+        const sent = saves(el);
+        const importer = $(el, 'c-kvell-import');
+        expect($(el, '.import-section').hidden).toBe(true);
+        await open(el, 'import');
+        expect($(el, '.import-section').hidden).toBe(false);
+        expect($(el, '.import-section h2').textContent).toBe('Import from a spreadsheet');
+        expect([importer.data, importer.today]).toEqual([el.data, MONDAY]);
+        await open(el, 'words');
+        expect($(el, 'c-kvell-import')).toBe(importer);
+        // The import's saves go to the frame like every Setup save, with their own token, and the answer comes back to it.
+        const change = { type: 'saveRecords', changes: [], token: 'setup-99' };
+        importer.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+        expect(sent()).toEqual([{ type: 'saveRecords', changes: [] }]);
+        el.saved = { token: 'setup-99', ok: true };
+        await flush();
+        expect(importer.saved).toEqual({ token: 'setup-99', ok: true });
+        expect(el.hasUnsavedChanges()).toBe(false);
     });
 });

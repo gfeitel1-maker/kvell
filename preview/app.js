@@ -13,7 +13,10 @@ import { demoCenter, DEMO_DATE } from './syntheticCenter';
 import { saveChange, historyEntry, undoChange } from './applyChange';
 
 const ME = 'preview-you';
-let data = demoCenter();
+// ?center=empty: a center whose details are saved but that has no age groups, rooms or teachers yet,
+// so Kvell opens on the first setup (SETUP-60); the example files in preview/examples load it.
+const empty = new URLSearchParams(window.location.search).get('center') === 'empty';
+let data = empty ? emptyCenter() : demoCenter();
 let next = 1;
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
 const history = earlierToday(data); // newest first
@@ -66,6 +69,11 @@ app.addEventListener('save', (e) => {
     }
 });
 document.getElementById('app').appendChild(app);
+
+function emptyCenter() {
+    const { center, words } = demoCenter();
+    return { center: { ...center, specialDays: [] }, words, ageGroups: [], rooms: [], dailyCounts: [], teachers: [], usualBlocks: [], absences: [], covers: [], requests: [], messages: [] };
+}
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the
 // page opens, so the notice for changes made elsewhere (D93) can be seen.

@@ -18,6 +18,7 @@ it, and a check fails the build when one doesn't.
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
 | HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
+| IMPORT | Loading a center from a spreadsheet: the template, reading .xlsx and .csv, what it will do, questions, saving in order | [import.md](import.md) |
 | COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).
