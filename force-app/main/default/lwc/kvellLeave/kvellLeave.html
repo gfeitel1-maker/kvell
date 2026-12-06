@@ -138,7 +138,7 @@
                     <div lwc:if={detail.editable} class="actions">
                         <button class="kv-button kv-focus" data-action="accept" disabled={detail.saving} onclick={accept}>Accept</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="save-changes" disabled={detail.saveDisabled} onclick={saveDraft}>Save changes</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" onclick={setAside}>{detail.setAsideLabel}</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
                     </div>
                     <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord} (the center's own {reasonWord} when one matches).</p>
                 </div>

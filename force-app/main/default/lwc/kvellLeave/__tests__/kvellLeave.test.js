@@ -349,7 +349,8 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(text($(el, '.note span'))).toBe('Saving 1 day for Ana Example…');
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
-        expect($(el, '[data-action="accept"]').disabled).toBe(false);
+        // Accepted: shown so at once, so Accept isn't offered again even before the records reload.
+        expect($(el, '[data-action="accept"]')).toBeNull();
         const opened = jest.fn();
         el.addEventListener('openday', opened);
         await click(el, '[data-action="openday"]');
@@ -547,11 +548,6 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(await errorsAfter('input[data-field="endDate"]', '2027-03-01')).toEqual(['That is more than 60 days. Check the dates.']);
         await setField(p, 'input[data-field="endDate"]', '');
         expect(await errorsAfter('input[data-field="startDate"]', '2026-12-12')).toEqual(['The center is closed on every one of these days.']);
-        // Dec 8 holds 9:00 to 11:00 for Ana, which takes in 9:30 to 11:00.
-        await setField(p, 'input[data-field="wholeDay"]', false);
-        await setField(p, 'input[data-field="start"]', '09:30');
-        await setField(p, 'input[data-field="end"]', '11:00');
-        expect(await errorsAfter('input[data-field="startDate"]', '2026-12-08')).toEqual(['Every open day here is already in the absence records.']);
         expect(sent()).toEqual([]);
     });
 
@@ -1651,5 +1647,215 @@ describe('opened from a teacher\'s week', () => {
         none.teacherId = null;
         await flush();
         expect($(none, '[data-section="requests"]').getAttribute('aria-pressed')).toBe('true');
+    });
+});
+
+describe('LEAVE-11 an Accept is finished once, and only one saves at a time', () => {
+    const note = (el) => text($(el, '.note span'));
+
+    test('LEAVE-11 every open day already recorded marks the request accepted with nothing more recorded', async () => {
+        const data = center();
+        // Dec 8 holds 9:00 to 11:00 for Ana, which takes in 9:30 to 11:00.
+        data.requests[0] = { ...data.requests[0], startDate: '2026-12-08', start: '09:30', end: '11:00' };
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        expect(problems(el)).toEqual([]);
+        expect(sent()[0].changes).toEqual([{ type: 'saveRecord', kind: 'request', record: expect.objectContaining({ id: 'rq-1', status: 'accepted' }) }]);
+        expect(note(el)).toBe('Saving…');
+        await answer(el, sent()[0]);
+        expect(note(el)).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
+        expect($(el, '[data-action="openday"]')).toBeNull();
+    });
+
+    test('LEAVE-11 when the absences saved but the request did not, Accept again sends only the request', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        el.data = { ...data, absences: [...data.absences, { id: 'a-new', teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick' }] };
+        await answer(el, sent()[0], false, 'Request save failed.');
+        expect(note(el)).toMatch(/Accept again records the rest/);
+        await click(el, '[data-action="accept"]');
+        expect(problems(el)).toEqual([]);
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].changes).toEqual([{ type: 'saveRecord', kind: 'request', record: expect.objectContaining({ id: 'rq-1', status: 'accepted' }) }]);
+    });
+
+    test('LEAVE-11 two back-to-back absences together cover the time asked for', async () => {
+        const data = center();
+        data.requests[1] = { ...data.requests[1], teacherId: 't-ana', startDate: '2026-12-08', endDate: '2026-12-09', start: '13:00', end: '17:00' };
+        data.absences = [
+            { id: 'a-x', teacherId: 't-ana', date: '2026-12-08', start: '15:00', end: '17:00' },
+            { id: 'a-y', teacherId: 't-ana', date: '2026-12-08', start: '13:00', end: '15:00' }
+        ];
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        await click(el, '[data-action="accept"]');
+        expect(problems(el)).toEqual([]);
+        expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-09', 'accepted']);
+        // A gap between them (1-2:30 and 3-5) still leaves part unrecorded: refused.
+        data.absences[1] = { ...data.absences[1], end: '14:30' };
+        const gap = render(data);
+        await choose(gap, 'rq-2');
+        await click(gap, '[data-action="accept"]');
+        expect(problems(gap)).toEqual(['Tue, Dec 8: part of this is already recorded (3:00 PM to 5:00 PM). Change or remove that one in the absence records first, or change the times here.']);
+    });
+
+    test('LEAVE-11 after an Accepted answer whose reload failed, the request shows accepted and Accept is not offered again', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        await answer(el, sent()[0]); // the records held are not reloaded
+        expect($(el, '[data-action="accept"]')).toBeNull();
+        expect($(el, '[data-action="set-aside"]')).toBeNull();
+        expect(text($(el, '[data-note="accepted"]'))).toBe('Accepted: Wed, Dec 9, 1:00 PM to 5:00 PM. Its days are in the absence records.');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-5', 'rq-2']);
+        expect(sent()).toHaveLength(1);
+        // Once the records show it accepted, they speak for it again.
+        el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, status: 'accepted' } : r)) };
+        await flush();
+        expect($(el, '[data-action="accept"]')).toBeNull();
+        await click(el, '[data-filter="status"][data-key="accepted"]');
+        expect(rows(el).map((r) => r.dataset.id)).toEqual(['rq-1', 'rq-4']);
+    });
+
+    test('LEAVE-11 LEAVE-20 Accept on another request while one is still saving says so and sends nothing', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await click(el, '[data-action="accept"]');
+        await choose(el, 'rq-2');
+        await setField(panel(el, 'request'), 'select[data-field="teacherId"]', 't-cara');
+        await click(el, '[data-action="accept"]');
+        expect(sent()).toHaveLength(1);
+        expect(note(el)).toBe('Still saving the last Accept. Press Accept again once it says it is done.');
+    });
+});
+
+describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind', () => {
+    const note = (el) => text($(el, '.note span'));
+
+    test('LEAVE-12 Set aside and Save changes are unavailable while this request\'s Accept is saving', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'other');
+        await click(el, '[data-action="accept"]');
+        expect([$(el, '[data-action="set-aside"]').disabled, $(el, '[data-action="save-changes"]').disabled]).toEqual([true, true]);
+        // Even if pressed some other way, neither is sent.
+        $(el, '[data-action="set-aside"]').disabled = false;
+        $(el, '[data-action="save-changes"]').disabled = false;
+        await click(el, '[data-action="set-aside"]');
+        await click(el, '[data-action="save-changes"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, sent()[0], false, 'Nope');
+        expect([$(el, '[data-action="set-aside"]').disabled, $(el, '[data-action="save-changes"]').disabled]).toEqual([false, false]);
+    });
+
+    test('LEAVE-12 Set aside with changes not saved says so and stays; pressed again it goes ahead without them', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        const end = () => panel(el, 'request').querySelector('input[data-field="endDate"]').value;
+        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-24');
+        await click(el, '[data-action="set-aside"]');
+        expect(sent()).toEqual([]);
+        expect(note(el)).toBe("Some changes to this request aren't saved. Save changes first, or press Set aside again to go ahead without them.");
+        expect([end(), $(el, '[data-action="save-changes"]').disabled]).toEqual(['2026-12-24', false]);
+        await click(el, '[data-action="set-aside"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-2', status: 'setAside' } }]);
+        expect(note(el)).toBe('Set aside. Find it under Set aside.');
+        // The form shows what is saved, not the change left behind.
+        expect(end()).toBe('2026-12-23');
+        // Move back to new asks the same way.
+        await click(el, '[data-filter="status"][data-key="setAside"]');
+        await choose(el, 'rq-3');
+        await setField(panel(el, 'request'), 'select[data-field="kind"]', 'sick');
+        await click(el, '[data-action="set-aside"]');
+        expect(note(el)).toBe("Some changes to this request aren't saved. Save changes first, or press Move back to new again to go ahead without them.");
+    });
+});
+
+describe('LEAVE-13 only the latest file read fills the box', () => {
+    function chooseFile(el, file) {
+        const input = $(el, 'input[type="file"]');
+        Object.defineProperty(input, 'files', { value: [file], configurable: true });
+        input.dispatchEvent(new CustomEvent('change'));
+    }
+    /** File reads that finish only when released, in any order; null fails the read. */
+    function manualReader() {
+        const readers = [];
+        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function hold() {
+            readers.push(this);
+        });
+        return async (i, result) => {
+            const r = readers[i];
+            if (result === null) r.onerror();
+            else {
+                Object.defineProperty(r, 'result', { value: result });
+                r.onload();
+            }
+            await flush();
+        };
+    }
+
+    test('LEAVE-13 a file read that finishes after Cancel does not replace what was pasted next', async () => {
+        const release = manualReader();
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-action="add"]');
+        chooseFile(el, new File(['x'], 'old.eml'));
+        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-action="add"]');
+        await setField(panel(el, 'add'), 'textarea', 'From: ana@center.test\n\nSick Dec 9', 'input');
+        await release(0, 'From: ben@center.test\n\nVacation Dec 21-23');
+        await click(el, '[data-action="save-request"]');
+        expect(sent()[0].record).toMatchObject({ source: 'paste', text: 'From: ana@center.test\n\nSick Dec 9' });
+    });
+
+    test('LEAVE-13 of two files chosen quickly, the second is shown even if the first finishes last; a late failure says nothing', async () => {
+        const release = manualReader();
+        const el = render();
+        await click(el, '[data-action="add"]');
+        chooseFile(el, new File(['x'], 'first.txt'));
+        chooseFile(el, new File(['x'], 'second.txt'));
+        await release(1, 'Second file: out Dec 10');
+        await release(0, 'First file: out Dec 9');
+        expect($(el, 'textarea').value).toBe('Second file: out Dec 10');
+        expect(text($(el, '[data-panel="add"] p.kv-label'))).toBe('Read from second.txt. You can change the text before adding it.');
+        chooseFile(el, new File(['x'], 'third.txt'));
+        await setField(panel(el, 'add'), 'textarea', 'Typed instead', 'input');
+        await release(2, null);
+        expect(problems(el, '[data-panel="add"]')).toEqual([]);
+        expect($(el, 'textarea').value).toBe('Typed instead');
+    });
+});
+
+describe('LEAVE-16 a reason taken out of the list is not saved', () => {
+    test('LEAVE-16 a reason removed in Setup while chosen is cleared, and the absence saves with none given', async () => {
+        const data = center();
+        data.center.absenceReasons = ['Sick', 'Planned leave', 'Jury duty'];
+        const el = render(data);
+        const sent = saves(el);
+        await showAbsences(el);
+        const form = () => panel(el, 'record');
+        await setField(form(), 'select[data-field="teacherId"]', 't-ben');
+        await setField(form(), 'input[data-field="date"]', '2026-12-09');
+        await setField(form(), 'select[data-field="reason"]', 'Jury duty');
+        // A reload with the list unchanged keeps the choice.
+        el.data = { ...data };
+        await flush();
+        expect(form().querySelector('select[data-field="reason"]').value).toBe('Jury duty');
+        el.data = { ...data, center: { ...data.center, absenceReasons: ['Sick', 'Planned leave'] } };
+        await flush();
+        expect(form().querySelector('select[data-field="reason"]').value).toBe('');
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()[0].record).toMatchObject({ teacherId: 't-ben', date: '2026-12-09', reason: null });
     });
 });
