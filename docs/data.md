@@ -51,7 +51,8 @@ Message and change-history objects come with the messages and history work (R16,
 Three steps, each in one place:
 
 1. **`KvellController.loadCenter(fromDate, toDate)`** (Apex) queries, nothing else: the setup
-   records whole, and the dated records in range (up to two months). It runs as the signed-in
+   records whole, and the dated records in range (up to two months), except special days, which
+   come from the first date onward, however far ahead (SETUP-13). It runs as the signed-in
    admin, with sharing and field access applied (user mode).
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through

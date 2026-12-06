@@ -473,6 +473,17 @@ describe('setup', () => {
         expect($(el, '[data-confirm="s-mid"]').getAttribute('aria-label')).toBe('Yes, remove Late start');
         await click(el, '[data-keep="s-mid"]');
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-mid"]'));
+        // Escape keeps it too, as Keep it does; Escape on another row, or another key, leaves the question.
+        const key = (id, k) => $(el, `tr[data-id="${id}"] .row-actions`).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+        await click(el, '[data-remove="s-mid"]');
+        key('s-mid', 'Enter');
+        key('s-old', 'Escape');
+        await flush();
+        expect($(el, '[data-confirm="s-mid"]')).not.toBeNull();
+        $(el, '[data-confirm="s-mid"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect($(el, '[data-confirm="s-mid"]')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-mid"]'));
         expect(sent()).toEqual([]);
         await click(el, '[data-edit="s-mid"]');
         await click(el, '[data-remove="s-mid"]');
@@ -781,9 +792,12 @@ describe('setup', () => {
         await tick($(el, '.editor input[value="hours"]'), true);
         expect(described(special(el, 'openTime'))).toEqual(['Blank: the usual time']);
         await click(el, '[data-save="special"]');
+        // The answer is about the whole group of radios: the group carries the error, and every radio is marked.
         const hours = $(el, '.editor input[value="hours"]');
-        expect([hours.getAttribute('aria-invalid'), described(hours)])
-            .toEqual(['true', ['Choose closed all day, or an opening or closing time: a special day must change something.']]);
+        const closed = $(el, '.editor input[value="closed"]');
+        expect(described(hours.closest('fieldset'))).toEqual(['Choose closed all day, or an opening or closing time: a special day must change something.']);
+        expect([closed.getAttribute('aria-invalid'), hours.getAttribute('aria-invalid')]).toEqual(['true', 'true']);
+        expect([closed.getAttribute('aria-describedby'), hours.getAttribute('aria-describedby')]).toEqual([null, null]);
         expect(described(special(el, 'date'))).toEqual(['Choose a date.']);
         await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Odd');
@@ -993,6 +1007,59 @@ describe('setup, saving once and what the rules would refuse', () => {
         await flush();
         expect($(el, '.editor h3').textContent).toBe('Add a special day');
         expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-13 a special day planned beyond the dates held is listed, checked and saved once: Saved, never a second day', async () => {
+        const data = center();
+        data.range = { from: '2026-12-01', to: '2027-01-07' };
+        // The loader holds every special day from the first date held onward, however far ahead.
+        data.center.specialDays.push({ id: 's-break', date: '2027-02-15', label: 'Winter break', closed: true, roomIds: [] });
+        const el = render(data);
+        const sent = saves(el);
+        expect($(el, '[data-section="special"] .kv-label').textContent).toBe('4 on the calendar');
+        await open(el, 'special');
+        expect($$(el, '.days tbody tr').map((r) => r.dataset.id)).toEqual(['s-break', 's-new', 's-mid', 's-old']);
+        // Checked against the special days beyond the dates held too (D51).
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-02-15');
+        await type(special(el, 'label'), 'Snow');
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toContain('Winter break already closes the center that day: a special day must change something.');
+        await type(special(el, 'date'), '2027-03-01');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-03-01', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [] } }]);
+        const saved = center();
+        saved.range = data.range;
+        saved.center.specialDays.push(data.center.specialDays[3], { id: 's-snow', date: '2027-03-01', label: 'Snow', closed: true, roomIds: [] });
+        el.data = saved;
+        await flush();
+        expect(status(el)).toBe('Saved.');
+        expect($(el, '.editor')).toBeNull();
+        expect($(el, 'tr[data-id="s-snow"]')).not.toBeNull();
+        // Edited later, it is changed by its id, not made again.
+        await click(el, '[data-edit="s-snow"]');
+        await type(special(el, 'label'), 'Snow day');
+        await click(el, '[data-save="special"]');
+        expect(sent()[1].record).toMatchObject({ id: 's-snow', label: 'Snow day' });
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-13 a special day dated before the first date held is refused in words; the first date held is fine', async () => {
+        const data = center();
+        data.range = { from: '2026-12-01', to: '2027-01-07' };
+        const el = render(data);
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2026-11-30');
+        await type(special(el, 'label'), 'Old');
+        await click(el, '[data-save="special"]');
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Kvell holds special days from Tue, Dec 1, 2026 on: choose that date or a later one.']);
+        expect(el.shadowRoot.activeElement).toBe(special(el, 'date'));
+        expect(sent()).toEqual([]);
+        await type(special(el, 'date'), '2026-12-01');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
     });
 
     test('SETUP-7 Escape closes the special day editor only while nothing in it has changed', async () => {

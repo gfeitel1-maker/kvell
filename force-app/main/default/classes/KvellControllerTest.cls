@@ -93,6 +93,25 @@ private class KvellControllerTest {
             'set aside and new requests load whatever their dates; accepted ones only in the range');
     }
 
+    // SETUP-13
+    @IsTest
+    static void loadsEverySpecialDayFromTheFirstDateOnwardWithItsRooms() {
+        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
+        Kvell_Special_Day__c winterBreak = new Kvell_Special_Day__c(Name = 'Winter break', Date__c = MONDAY.addDays(120), Closed__c = true);
+        Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
+        insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
+        insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
+        Map<String, List<SObject>> result;
+        System.runAs(admin()) {
+            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Set<String> names = new Set<String>();
+        for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
+        Assert.areEqual(new Set<String>{ 'Trip', 'Winter break' }, names,
+            'special days load from the first date onward, however far ahead; not before it');
+        Assert.areEqual(2, result.get('specialDayRooms').size(), 'and their rooms with them');
+    }
+
     // ACT-3
     @IsTest
     static void refusesAMissingBackwardsOrTooLongRange() {
