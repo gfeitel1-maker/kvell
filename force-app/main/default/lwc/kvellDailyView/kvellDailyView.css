@@ -66,7 +66,7 @@
 .lines {
     position: absolute;
     inset: 0;
-    z-index: 2;
+    z-index: 0;
     pointer-events: none;
 }
 
@@ -112,10 +112,15 @@
     scroll-margin-top: 80px;
 }
 
-/* A count is read on its own stretch: under and no lead in blue, like their marks. */
-.seg.kv-mark-under,
-.seg.kv-mark-nolead {
-    color: var(--kv-blue);
+/* A count sits on a white backing so it reads on stripes and shading alike. */
+.seg-label {
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--kv-white);
+}
+
+.column {
+    z-index: 1;
 }
 
 button.seg {

@@ -29,6 +29,7 @@ export default class KvellHome extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, section: 'today', chosen: null };
     copied = '';
+    fallback = '';
 
     @api
     get data() {
@@ -74,6 +75,7 @@ export default class KvellHome extends LightningElement {
 
     choose(event) {
         this.copied = '';
+        this.fallback = '';
         this.change({ chosen: event.currentTarget.dataset.id });
     }
 
@@ -92,7 +94,8 @@ export default class KvellHome extends LightningElement {
             await navigator.clipboard.writeText(this.view.summaryText);
             this.copied = 'Copied.';
         } catch {
-            this.copied = "Couldn't copy here. Select the text and copy it instead.";
+            this.copied = "Couldn't copy here. The summary is below; select it and copy.";
+            this.fallback = this.view.summaryText;
         }
     }
 }
@@ -154,7 +157,7 @@ function roundUp({ data, today, section, chosen }) {
                 ]
             });
         }
-        if (stretches.some((s) => s.noLead) && !stretches.some((s) => s.short > 0)) noLeadRooms.push(name);
+        if (stretches.some((s) => s.noLead && !s.short)) noLeadRooms.push(name);
         if (stretches.some((s) => s.unknown)) {
             setup.push({
                 id: `unknown-${planned.roomId}`,
@@ -236,13 +239,13 @@ function roundUp({ data, today, section, chosen }) {
         pressed: String(Boolean(chosenItem && i.id === chosenItem.id)),
         markClass: `mark ${i.mark}`
     });
-    const groups = !plan
+    const groups = !open
         ? []
         : [
-              { key: 'coverage', title: 'Coverage today', count: coverage.length, rows: coverage.map(asRow), empty: open ? `✓ Every ${w('room')} is fully staffed today.` : '' },
+              { key: 'coverage', title: 'Coverage today', count: coverage.length, rows: coverage.map(asRow), empty: `✓ Every ${w('room')} is fully staffed today.` },
               { key: 'requests', title: 'Leave requests', count: 0, rows: [], empty: 'No requests yet. Forwarded emails, pasted requests and the teacher form will land here.' },
               { key: 'setup', title: 'Setup needs', count: setup.length, rows: setup.map(asRow), empty: 'Nothing missing.' }
-          ].map((g) => ({ ...g, hasRows: g.rows.length > 0 }));
+          ].map((g) => ({ ...g, hasRows: g.rows.length > 0, countWords: `${g.count} to look at` }));
 
     const needs = items.length;
     const nav = [
@@ -259,12 +262,16 @@ function roundUp({ data, today, section, chosen }) {
         ...n,
         className: `nav-item kv-focus${n.section && n.section === section ? ' kv-selected' : ''}`,
         current: n.section && n.section === section ? 'page' : null,
-        title: n.disabled ? NOT_BUILT : null
+        title: n.disabled ? NOT_BUILT : null,
+        // An unavailable screen says so in words, not by its grey alone.
+        hint: n.disabled ? NOT_BUILT : n.hint,
+        badge: n.disabled ? '' : n.badge
     }));
 
     const chosenView = chosenItem && {
         ...chosenItem,
-        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide`, title: a.disabled ? NOT_BUILT : null }))
+        actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} wide`, title: a.disabled ? NOT_BUILT : null })),
+        unbuilt: chosenItem.actions.some((a) => a.disabled) ? "Setup isn't built yet; fix this in the records for now." : ''
     };
 
     // Today's plan: the day summary (D43) to copy; emailing and printing aren't built yet.
@@ -276,8 +283,8 @@ function roundUp({ data, today, section, chosen }) {
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
-        { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: 'You review each message before it sends', disabled: true, title: NOT_BUILT },
-        { key: 'print', label: 'Print the daily plan', note: 'One page per room, no absence reasons', disabled: true, title: NOT_BUILT },
+        { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: `${NOT_BUILT}. You'll review each message before it sends.`, disabled: true, title: NOT_BUILT },
+        { key: 'print', label: 'Print the daily plan', note: `${NOT_BUILT}. One page per room, no absence reasons.`, disabled: true, title: NOT_BUILT },
         { key: 'copy', label: 'Copy a day summary', note: 'Covers and rooms under, for a message or the front desk', disabled: !open, title: null }
     ];
 
@@ -289,7 +296,7 @@ function roundUp({ data, today, section, chosen }) {
     const specials = new Map((data.center?.specialDays ?? []).map((d) => [d.date, d]));
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '' });
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', count: '', out: '' });
     }
 
     return {
@@ -323,12 +330,14 @@ function statusOf(planned) {
 /** One day of the week: its name and date, and a tile for each room in the shared marks. */
 function dayTile(date, plan, today, roomsById, words) {
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))) };
-    const className = `day kv-target kv-focus${date === today ? ' day_today' : ''}`;
-    if (!plan) return { ...base, className: `${className} day_dashed`, tiles: [], label: `${dateLabel(date)}: not loaded yet` };
-    if (plan.closed) return { ...base, className: `${className} kv-mark-closed day_dashed`, tiles: [], label: `${dateLabel(date)}: ${word('closedDay', words)}` };
+    const className = 'day kv-target kv-focus';
+    base.today = date === today;
+    const said = `${base.name} ${base.number}, ${dateLabel(date)}`;
+    if (!plan) return { ...base, className: `${className} day_dashed`, tiles: [], label: `${said}: not loaded yet` };
+    if (plan.closed) return { ...base, className: `${className} kv-mark-closed day_dashed`, tiles: [], label: `${said}: ${word('closedDay', words)}` };
     // planDay only lists rooms from the data, so every room has its record.
     const rooms = [...plan.rooms].sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0));
-    return { ...base, className, tiles: rooms.map((r) => ({ key: r.roomId, className: statusOf(r) })), label: `${dateLabel(date)}: ${countsLabel(daySummary(plan), words)}` };
+    return { ...base, className, tiles: rooms.map((r) => ({ key: r.roomId, className: statusOf(r) })), label: `${said}: ${countsLabel(daySummary(plan), words)}` };
 }
 
 function countsLabel(counts, words) {
@@ -339,9 +348,9 @@ function countsLabel(counts, words) {
 
 /** One day of the month (D58), in the shared marks by its problems, with a special day's corner. */
 function monthCell(date, plan, special, today, words) {
-    const base = { key: date, date, number: String(Number(date.slice(8))), count: '' };
+    const base = { key: date, date, number: String(Number(date.slice(8))), count: '', out: '' };
     let className = 'cell kv-target kv-focus';
-    let label = dateLabel(date);
+    let label = `${base.number}, ${dateLabel(date)}`;
     if (!plan) {
         className += ' cell_dashed';
         label += ': not loaded yet';
@@ -354,12 +363,16 @@ function monthCell(date, plan, special, today, words) {
             className += counts.roomsUnder > 2 ? ' kv-mark-under cell_heavy' : ' kv-mark-under';
             base.count = String(counts.roomsUnder);
         } else if (counts.roomsNoLead) className += ' kv-mark-nolead';
+        if (counts.teachersAbsent) base.out = `${counts.teachersAbsent} out`;
         label += `: ${countsLabel(counts, words)}`;
     }
     if (special) {
         className += ' cell_special';
         label += `. ${special.label?.trim() || 'Special day'}`;
     }
-    if (date === today) className += ' cell_today';
+    if (date === today) {
+        className += ' cell_today';
+        label = `Today, ${label}`;
+    }
     return { ...base, className, label };
 }

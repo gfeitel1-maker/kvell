@@ -17,12 +17,12 @@
 
         <section class="middle" aria-label="Needs attention">
             <template lwc:if={isToday}>
-                <p lwc:if={view.todayNote} class="kv-card note">{view.todayNote}</p>
+                <p lwc:if={view.todayNote} class="kv-card note" role="status">{view.todayNote}</p>
                 <template for:each={view.groups} for:item="group">
                     <div key={group.key} class="kv-card group" data-group={group.key}>
                         <div class="group-head">
                             <h2 class="kv-title">{group.title}</h2>
-                            <span class="kv-label">{group.count}</span>
+                            <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
                         </div>
                         <template lwc:if={group.hasRows}>
                             <template for:each={group.rows} for:item="row">
@@ -52,7 +52,7 @@
                     <div class="week">
                         <template for:each={view.week} for:item="day">
                             <button key={day.key} class={day.className} aria-label={day.label} title={day.label} data-date={day.date} onclick={openDay}>
-                                <span class="day-name">{day.name} {day.number}</span>
+                                <span class="day-name">{day.name} {day.number}<span lwc:if={day.today} class="today-tag">Today</span></span>
                                 <span class="tiles" aria-hidden="true">
                                     <template for:each={day.tiles} for:item="tile">
                                         <span key={tile.key} class={tile.className}></span>
@@ -71,6 +71,7 @@
                         <template for:each={view.month.days} for:item="cell">
                             <button key={cell.key} class={cell.className} aria-label={cell.label} title={cell.label} data-date={cell.date} onclick={openDay}>
                                 <span class="cell-number">{cell.number}</span>
+                                <span class="cell-out kv-label">{cell.out}</span>
                                 <span class="cell-count">{cell.count}</span>
                             </button>
                         </template>
@@ -83,6 +84,7 @@
             <div lwc:if={view.chosen} class="kv-card panel" data-panel="chosen">
                 <div class="group-head"><h2 class="kv-title">{view.chosen.title}</h2><span class="tag">{view.chosen.tag}</span></div>
                 <p class="kv-label detail">{view.chosen.detail}</p>
+                <p lwc:if={view.chosen.unbuilt} class="kv-label">{view.chosen.unbuilt}</p>
                 <template for:each={view.chosen.actions} for:item="action">
                     <button key={action.key} class={action.className} disabled={action.disabled} title={action.title} data-action={action.key}
                         data-room-id={action.roomId} data-start={action.start} data-end={action.end} onclick={openDay}>{action.label}</button>
@@ -97,6 +99,7 @@
                     </div>
                 </template>
                 <p lwc:if={copied} class="kv-label" role="status">{copied}</p>
+                <textarea lwc:if={fallback} class="fallback" readonly aria-label="Day summary">{fallback}</textarea>
             </div>
         </aside>
     </div>

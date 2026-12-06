@@ -40,10 +40,14 @@
                                         data-start={seg.start}
                                         data-end={seg.end}
                                         onclick={handleStretch}
-                                    >{seg.label}</button>
+                                    >
+                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                    </button>
                                 </template>
                                 <template lwc:else>
-                                    <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>{seg.label}</span>
+                                    <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
+                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                    </span>
                                 </template>
                             </template>
                         </div>

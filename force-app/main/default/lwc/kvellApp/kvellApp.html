@@ -17,6 +17,7 @@
         </nav>
         <div class="body">
             <template lwc:if={isHome}>
+                <p lwc:if={isWaiting} class="loading kv-card" role="status">Loading…</p>
                 <c-kvell-home class="day" data={data} today={today} onopenday={openDay}></c-kvell-home>
             </template>
             <template lwc:else>

@@ -49,6 +49,10 @@ export default class KvellApp extends LightningElement {
             .format(new Date(`${date}T00:00:00Z`));
     }
 
+    get isWaiting() {
+        return !this.state.data;
+    }
+
     get isHome() {
         return this.state.view === 'home';
     }
@@ -99,12 +103,17 @@ export default class KvellApp extends LightningElement {
         return this.state.request;
     }
 
-    /** Planning is redone only when the data or the date changes, not on every render. */
+    /**
+     * The day is planned only for the day view (the home plans its own days), and only again when
+     * the data, the date or the view changes; Assign cover's options only when its request does.
+     */
     update(changes) {
+        const before = this.state;
         this.state = { ...this.state, ...changes };
-        const { data, date, request } = this.state;
-        const held = data && date && (!data.range || (date >= data.range.from && date <= data.range.to));
-        this.plan = held ? planDay(data, date) : undefined;
+        const { data, date, request, view } = this.state;
+        const held = data && date && view === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
+        if (!held) this.plan = undefined;
+        else if (!this.plan || data !== before.data || date !== before.date || view !== before.view) this.plan = planDay(data, date);
         this.options = held && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
     }
 
