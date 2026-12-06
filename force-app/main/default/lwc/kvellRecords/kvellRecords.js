@@ -233,7 +233,8 @@ export function toRecordFields(kind, record) {
 /**
  * What to add and remove so a room's age groups (or a special day's rooms) become `wanted`:
  * { add: [{ apiName, fields }], remove: [link ids] }. `links` is data.links, read fresh. A link held
- * twice (nothing in Salesforce stops it) is removed down to one, so copies never build up.
+ * twice (a link made before keys, DATA-7) is removed down to one, so copies never build up.
+ * Each new link carries its key, "<parentId>:<childId>", which Salesforce holds unique (DATA-7).
  */
 export function linkChanges(kind, parentId, wanted, links) {
     const [list, parentKey, childKey, apiName, parentField, childField] =
@@ -243,7 +244,7 @@ export function linkChanges(kind, parentId, wanted, links) {
     const current = list.filter((l) => l[parentKey] === parentId);
     const want = new Set(wanted);
     return {
-        add: [...want].filter((id) => !current.some((l) => l[childKey] === id)).map((id) => ({ apiName, fields: { [parentField]: parentId, [childField]: id } })),
+        add: [...want].filter((id) => !current.some((l) => l[childKey] === id)).map((id) => ({ apiName, fields: { [parentField]: parentId, [childField]: id, Unique_Key__c: `${parentId}:${id}` } })),
         remove: current.filter((l, i) => !want.has(l[childKey]) || current.findIndex((k) => k[childKey] === l[childKey]) < i).map((l) => l.id)
     };
 }

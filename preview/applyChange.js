@@ -34,7 +34,18 @@ export function applyChange(data, change, newId) {
     throw new Error(`Not a change the preview knows: ${change.type}`);
 }
 
-function upsert(list, record, newId) {
+/**
+ * A room's age groups and a special day's rooms each held once, as Salesforce's link keys hold
+ * them (DATA-7): the same link asked for twice is one link.
+ */
+function oneOfEach(record) {
+    const out = { ...record };
+    for (const key of ['ageGroupIds', 'roomIds']) if (Array.isArray(out[key])) out[key] = [...new Set(out[key])];
+    return out;
+}
+
+function upsert(list, given, newId) {
+    const record = oneOfEach(given);
     if (record.id && list.some((r) => r.id === record.id)) return list.map((r) => (r.id === record.id ? { ...r, ...record } : r));
     return [...list, { ...record, id: record.id ?? newId }];
 }

@@ -40,6 +40,14 @@ describe('preview saves', () => {
         expect(accepted.requests).toEqual([{ id: 'q1', text: 'Out Tuesday', status: 'accepted' }]);
     });
 
+    test('DATA-7 the same link asked for twice is held once, as Salesforce\'s link keys hold it', () => {
+        const data = smallCenter();
+        const room = applyChange(data, { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', ageGroupIds: ['tod', 'tod'] } }, 'x');
+        expect(room.rooms.find((r) => r.id === 'r-pre').ageGroupIds).toEqual(['tod']);
+        const day = applyChange(data, { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: MONDAY, roomIds: ['r-pre', 'r-pre'] } }, 's1');
+        expect(day.center.specialDays[0].roomIds).toEqual(['r-pre']);
+    });
+
     test('a kind or change it doesn\'t know is refused, not guessed', () => {
         const data = smallCenter();
         expect(() => applyChange(data, { type: 'saveRecord', kind: 'payroll', record: {} }, 'x')).toThrow('Not a kind the preview saves: payroll');

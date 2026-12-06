@@ -206,7 +206,9 @@ export default class KvellSalesforceApp extends LightningElement {
         const held = values.Id ? await this.currentLinks(dayDate) : undefined;
         const { add, remove } = linkChanges(links[0], id, links[1], held);
         try {
-            for (const link of add) await createRecord(link);
+            // A link refused as a copy was just made by another admin saving at the same moment:
+            // it exists, so that is done (DATA-7), and the reload after the save shows it.
+            for (const link of add) await createRecord(link).catch(unlessCopy);
         } catch (e) {
             // A new special day whose rooms weren't all linked is taken away again (its links go
             // with it), because a closed day with no rooms reads as the whole center closed. If that
@@ -241,6 +243,22 @@ function windowAround(date) {
     const weekBack = addDays(date, -BEFORE);
     const monthStart = `${date.slice(0, 7)}-01`;
     return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
+}
+
+/**
+ * Passes over Salesforce's refusal of a duplicate value (a link's unique key, the only unique field
+ * a link has); any other failure is thrown on. The record service may put the code among the
+ * record's errors, the field's errors, or send a list as the body.
+ */
+function unlessCopy(error) {
+    const body = error?.body;
+    const entries = [
+        ...(body?.output?.errors ?? []),
+        ...Object.values(body?.output?.fieldErrors ?? {}).flat(),
+        ...(Array.isArray(body) ? body : [])
+    ];
+    if (entries.some((e) => e?.errorCode === 'DUPLICATE_VALUE')) return;
+    throw error;
 }
 
 /**
