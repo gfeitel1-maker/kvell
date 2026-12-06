@@ -1,0 +1,29 @@
+<template>
+    <section class="panel kv-card" role="dialog" aria-label={heading} onkeydown={handleKeydown}>
+        <header class="panel-head">
+            <h2 class="panel-title">{heading}</h2>
+            <button class="kv-button kv-button_secondary" data-close onclick={handleClose}>{closeLabel}</button>
+        </header>
+        <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
+        <ul class="options">
+            <template for:each={rows} for:item="row">
+                <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
+                    <div class="option-text">
+                        <span class="option-name">{row.name}</span>
+                        <ul class="facts kv-muted">
+                            <template for:each={row.facts} for:item="fact">
+                                <li key={fact.key}>{fact.text}</li>
+                            </template>
+                        </ul>
+                        <ul lwc:if={row.hasEffects} class="effects kv-alert">
+                            <template for:each={row.effects} for:item="effect">
+                                <li key={effect.key}>⚠ {effect.text}</li>
+                            </template>
+                        </ul>
+                    </div>
+                    <button class="kv-button kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
+                </li>
+            </template>
+        </ul>
+    </section>
+</template>

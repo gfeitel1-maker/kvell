@@ -4,6 +4,7 @@
  * the whole day again with the cover added.
  */
 import { usualCenter, demoCenter, DEMO_DATE } from '../preview/syntheticCenter';
+import { awkwardCenter } from '../preview/testCenters';
 import { planDay, coverOptions } from '../force-app/main/default/lwc/coverageRules/coverageRules';
 
 /** The slow, obviously correct way: plan the day again with the trial cover in it. */
@@ -102,51 +103,6 @@ describe('synthetic center', () => {
         }
     });
 
-    /**
-     * A small hand-made center with the awkward cases the synthetic one never has: two leads in one
-     * room, a room closed for the day, a room with no age group, a double-booked teacher, a teacher
-     * covering elsewhere already, a partial absence, a break, and a closed day.
-     */
-    function awkward() {
-        const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
-        return {
-            center: { openTime: '07:30', closeTime: '17:30', openWeekdays: [1, 2, 3, 4, 5],
-                specialDays: [{ id: 's1', date: DEMO_DATE, closed: true, roomIds: ['r-shut'] }, { id: 's2', date: '2026-12-14', closed: true }] },
-            ageGroups: [{ id: 'g', childrenPerTeacher: 4, napChildrenPerTeacher: 8 }],
-            rooms: [
-                { id: 'r-two', name: 'Two leads', active: true, childCount: 8, napStart: '12:00', napEnd: '13:00', ageGroupIds: ['g'] },
-                { id: 'r-one', name: 'One lead', active: true, childCount: 4, ageGroupIds: ['g'] },
-                { id: 'r-none', name: 'No age group', active: true, childCount: 4, ageGroupIds: [] },
-                { id: 'r-shut', name: 'Closed today', active: true, childCount: 4, ageGroupIds: ['g'] }
-            ],
-            dailyCounts: [],
-            teachers: [
-                { id: 'a', name: 'A', role: 'lead', active: true },
-                { id: 'b', name: 'B', role: 'lead', active: true },
-                { id: 'c', name: 'C', role: 'lead', active: true },
-                { id: 'd', name: 'D', role: 'assistant', active: true },
-                { id: 'e', name: 'E', role: 'float', active: true },
-                { id: 'f', name: 'F', role: 'assistant', active: true }
-            ],
-            usualBlocks: [
-                block('1', 'a', 'room', '07:30', '17:30', 'r-two'),
-                block('2', 'b', 'room', '07:30', '17:30', 'r-two'),
-                block('3', 'c', 'room', '07:30', '12:00', 'r-one'),
-                block('4', 'c', 'room', '12:00', '17:30', 'r-two'),
-                block('5', 'd', 'room', '07:30', '17:30', 'r-none'),
-                block('6', 'e', 'onShift', '07:30', '17:30'),
-                block('7', 'b', 'break', '10:00', '10:30'),
-                block('8', 'f', 'room', '07:30', '17:30', 'r-shut')
-            ],
-            absences: [{ id: 'x1', teacherId: 'a', date: DEMO_DATE, start: '09:00', end: '11:00' }],
-            covers: [
-                { id: 'y1', teacherId: 'e', roomId: 'r-one', date: DEMO_DATE, start: '08:00', end: '10:00' },
-                { id: 'y2', teacherId: 'd', roomId: 'r-one', date: DEMO_DATE, start: '14:00', end: '15:00' },
-                { id: 'y3', teacherId: 'd', roomId: 'r-two', date: DEMO_DATE, start: '14:00', end: '15:00' }
-            ]
-        };
-    }
-
     test.each([
         ['r-two', '07:30', '17:30', DEMO_DATE],
         ['r-one', '09:00', '13:00', DEMO_DATE],
@@ -155,7 +111,7 @@ describe('synthetic center', () => {
         ['r-one', '07:00', '08:00', DEMO_DATE],
         ['r-two', '09:00', '10:00', '2026-12-14']
     ])('R14 fast effects match replanning in awkward cases (%s %s-%s on %s)', (roomId, start, end, date) => {
-        const data = awkward();
+        const data = awkwardCenter();
         for (const option of coverOptions(data, date, roomId, start, end)) {
             expect([option.teacherId, fastEffects(option)]).toEqual([option.teacherId, slowEffects(data, option.teacherId, roomId, start, end, date)]);
         }

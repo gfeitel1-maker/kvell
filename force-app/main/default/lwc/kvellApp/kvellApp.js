@@ -1,0 +1,112 @@
+import { LightningElement, api } from 'lwc';
+import { planDay, coverOptions, addDays } from 'c/coverageRules';
+
+/**
+ * Kvell's screens without any Salesforce code: the chosen date, the toolbar, the daily view and
+ * the Assign cover panel. Whatever holds the records sits outside it and answers its events, so
+ * the same shell runs in Salesforce (kvellSalesforceApp) and in the local preview.
+ *
+ * Inputs: `data` (the rules input, docs/data.md, with the center's `words`, and optionally the
+ * `range` { from, to } of dates it holds records for) and `today`. A date outside the range shows
+ * "Loading" instead of a plan made without its absences and covers.
+ * Events: `needdata` { date } when another date is chosen, so the holder can load it;
+ *         `save` { change } when the admin makes a change. Changes so far:
+ *         { type: 'addCover', cover: { teacherId, roomId, date, start, end } }.
+ */
+export default class KvellApp extends LightningElement {
+    state = { data: undefined, today: undefined, date: undefined, request: null };
+    plan;
+    options = [];
+
+    @api
+    get data() {
+        return this.state.data;
+    }
+    set data(value) {
+        this.update({ data: value });
+    }
+
+    @api
+    get today() {
+        return this.state.today;
+    }
+    set today(value) {
+        this.update({ today: value, date: this.state.date ?? value });
+    }
+
+    get words() {
+        return this.state.data?.words;
+    }
+
+    get rooms() {
+        return this.state.data?.rooms ?? [];
+    }
+
+    get teachers() {
+        return this.state.data?.teachers ?? [];
+    }
+
+    get dateLabel() {
+        const date = this.state.date;
+        if (!date) return '';
+        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+            .format(new Date(`${date}T00:00:00Z`));
+    }
+
+    get isToday() {
+        return this.state.date === this.state.today;
+    }
+
+    get isLoading() {
+        return Boolean(this.state.data && this.state.date) && !this.plan;
+    }
+
+    get hasPanel() {
+        return Boolean(this.state.request);
+    }
+
+    get request() {
+        return this.state.request;
+    }
+
+    /** Planning is redone only when the data or the date changes, not on every render. */
+    update(changes) {
+        this.state = { ...this.state, ...changes };
+        const { data, date, request } = this.state;
+        const held = data && date && (!data.range || (date >= data.range.from && date <= data.range.to));
+        this.plan = held ? planDay(data, date) : undefined;
+        this.options = held && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
+    }
+
+    goTo(date) {
+        this.update({ date, request: null });
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
+    }
+
+    previousDay() {
+        this.goTo(addDays(this.state.date, -1));
+    }
+
+    nextDay() {
+        this.goTo(addDays(this.state.date, 1));
+    }
+
+    backToToday() {
+        this.goTo(this.state.today);
+    }
+
+    openCover(event) {
+        this.update({ request: { ...event.detail } });
+    }
+
+    closeCover() {
+        this.update({ request: null });
+    }
+
+    chooseCover(event) {
+        const { roomId, start, end } = this.state.request;
+        const cover = { teacherId: event.detail.teacherId, roomId, date: this.state.date, start, end };
+        this.update({ request: null });
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover } } }));
+    }
+}

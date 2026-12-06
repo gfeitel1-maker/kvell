@@ -12,3 +12,21 @@ The product decisions and the builders' spec live in the project wiki
 5 floats, and a demo Monday with absences, covers and a room closing early. Build the preview with
 `npm run preview:build`, then serve the `preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.
+In the preview you can move between days and assign cover; covers you choose last until the page
+is reloaded.
+
+## How the code fits together
+
+| Module (`force-app/main/default/lwc/`) | What it does |
+|---|---|
+| `coverageRules` | The rules: plans a day, lists cover options, says what a problem is about. Plain JavaScript, no Salesforce, reused by the Windows version |
+| `kvellRecords` | Salesforce records to the rules input (`docs/data.md`). The only code that knows field names |
+| `kvellApp` | The screens without Salesforce: chosen date, toolbar, daily view, Assign cover |
+| `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
+| `kvellDailyView` | The grid: rooms across, time down |
+| `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
+| `kvellCoverPanel` | Assign cover: everyone, alphabetically, with facts and effects |
+| `kvellWords`, `kvellStyles` | The center's words, and the one visual system |
+
+The preview (`preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
+saving is tried without an org. Test centers shared by every test are in `preview/testCenters.js`.

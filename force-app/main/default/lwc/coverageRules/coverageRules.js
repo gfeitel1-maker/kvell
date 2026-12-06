@@ -11,6 +11,38 @@
  */
 
 export const SLOT_MINUTES = 5;
+
+/**
+ * Every kind of problem planDay can report. docs/rules.md explains each in plain words, and a
+ * check keeps the two lists equal; reporting a kind not listed here is a programming error.
+ */
+export const PROBLEM_KINDS = Object.freeze([
+    'badCount',
+    'badWeekday',
+    'countOverLimit',
+    'coverDuringAbsence',
+    'coverInClosedRoom',
+    'coverNotNeeded',
+    'coverOnClosedDay',
+    'coverOverBreak',
+    'doubleBooked',
+    'duplicate',
+    'endNotAfterStart',
+    'inactiveRoom',
+    'inactiveTeacher',
+    'invalidRatio',
+    'missingAgeGroup',
+    'noAgeGroup',
+    'notADate',
+    'notATime',
+    'notOnFiveMinutes',
+    'nothingToChange',
+    'outsideOpeningHours',
+    'unknownTeacher',
+    'untilBeforeFrom',
+    'widensHours'
+]);
+const KNOWN_KINDS = new Set(PROBLEM_KINDS);
 const SLOTS = (24 * 60) / SLOT_MINUTES;
 
 // ---------- small helpers ----------
@@ -40,6 +72,25 @@ export function weekdayOf(date) {
     if (when.getUTCMonth() !== Number(match[2]) - 1 || when.getUTCDate() !== Number(match[3])) throw new Error(`Not a date: ${date}`);
     const day = when.getUTCDay();
     return day === 0 ? 7 : day;
+}
+
+/** The date n days after (or before) a date, with no time zone involved. */
+export function addDays(date, n) {
+    weekdayOf(date); // refuses anything that isn't a real date
+    const when = new Date(`${date}T00:00:00Z`);
+    when.setUTCDate(when.getUTCDate() + n);
+    return when.toISOString().slice(0, 10);
+}
+
+/**
+ * Today's date at the center, from the moment it is now (nowMs, as Date.now() gives it) and the
+ * center's time zone. The clock is passed in, so the rules never read it themselves.
+ */
+export function todayIn(timeZone, nowMs) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timeZone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' })
+        .formatToParts(new Date(nowMs));
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 /**
@@ -109,7 +160,8 @@ const BREAKISH = new Set(['break', 'planning']);
  * Work out one date: where each teacher is, what each room needs, which rooms are under, and the
  * problems a person should see. Returns plain data; never changes its input.
  *
- * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }
+ * data: { center, ageGroups, rooms, dailyCounts, teachers, usualBlocks, absences, covers }, as
+ * described in docs/data.md ("Rules input").
  * Absence reasons are never read here, so they can't reach any result (D25).
  */
 export function planDay(data, date) {
@@ -348,6 +400,9 @@ function clipToSpecialHours(ctx, block, hours) {
 }
 
 function problem(ctx, entry) {
+    // Can't happen from outside: it stops a new kind being added without listing (and explaining) it.
+    /* istanbul ignore next */
+    if (!KNOWN_KINDS.has(entry.kind)) throw new Error(`Unlisted problem kind: ${entry.kind}`);
     const key = JSON.stringify(entry);
     if (ctx.seen.has(key)) return;
     ctx.seen.add(key);
@@ -714,6 +769,53 @@ function sortProblems(problems) {
         .map((p) => ({ p, key: `${p.rule}|${p.kind}|${JSON.stringify(p)}` }))
         .sort((a, b) => byKey(a.key, b.key))
         .map((x) => x.p);
+}
+
+// ---------- what a problem is about ----------
+
+const RECORD_LISTS = { usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers' };
+
+/**
+ * The teachers and rooms a problem is about, whatever fields it names them by: a teacher, a room,
+ * a cover, or a record (usual block, absence, cover, daily count, room, teacher, age group, special
+ * day). Screens use this to show a teacher's or a room's problems. `data` is what planDay was given.
+ * Returns { teacherIds, roomIds }, each sorted, with no repeats.
+ */
+export function problemSubjects(problem, data) {
+    const teacherIds = new Set();
+    const roomIds = new Set();
+    const find = (list, id) => (data[list] ?? []).find((r) => r.id === id);
+    const fromRecord = (recordKind, id) => {
+        switch (recordKind) {
+            case 'usualBlock':
+            case 'absence':
+            case 'cover': {
+                const record = find(RECORD_LISTS[recordKind], id);
+                if (record?.teacherId) teacherIds.add(record.teacherId);
+                if (record?.roomId) roomIds.add(record.roomId);
+                break;
+            }
+            case 'teacher':
+                teacherIds.add(id);
+                break;
+            case 'room':
+                roomIds.add(id);
+                break;
+            case 'ageGroup':
+                for (const room of data.rooms ?? []) if ((room.ageGroupIds ?? []).includes(id)) roomIds.add(room.id);
+                break;
+            case 'specialDay':
+                for (const roomId of (data.center?.specialDays ?? []).find((d) => d.id === id)?.roomIds ?? []) roomIds.add(roomId);
+                break;
+            default: // dailyCount names its room itself; center is about no one in particular
+        }
+    };
+    if (problem.teacherId) teacherIds.add(problem.teacherId);
+    if (problem.roomId) roomIds.add(problem.roomId);
+    if (problem.coverId) fromRecord('cover', problem.coverId);
+    if (problem.recordKind && problem.recordId !== undefined) fromRecord(problem.recordKind, problem.recordId);
+    for (const id of problem.recordIds ?? []) fromRecord(problem.recordKind, id);
+    return { teacherIds: [...teacherIds].sort(byKey), roomIds: [...roomIds].sort(byKey) };
 }
 
 // ---------- finding cover ----------

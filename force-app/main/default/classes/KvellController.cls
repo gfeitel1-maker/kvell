@@ -1,0 +1,95 @@
+/**
+ * Loads a center's records for the Kvell screens. It only queries: kvellRecords (JavaScript) turns
+ * the records into what the coverage rules take, so the rules and their translation are tested
+ * without an org. Runs as the signed-in admin: sharing and field access apply (user mode).
+ */
+public with sharing class KvellController {
+    /**
+     * Everything needed to plan the dates from fromDate to toDate (both included): the setup
+     * records whole, and the dated records (daily counts, absences, covers, special days) in range.
+     */
+    @AuraEnabled(cacheable=false)
+    public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
+        if (fromDate == null || toDate == null || toDate < fromDate || fromDate.daysBetween(toDate) > 62) {
+            throw refusal('Choose a date range of up to two months.');
+        }
+        Map<String, List<SObject>> result = new Map<String, List<SObject>>();
+        result.put('centers', [
+            SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,
+                Absence_Reasons__c, Channels__c, Default_Channel__c
+            FROM Kvell_Center__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('ageGroups', [
+            SELECT Id, Name, Children_Per_Teacher__c, Nap_Children_Per_Teacher__c
+            FROM Kvell_Age_Group__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('rooms', [
+            SELECT Id, Name, Display_Order__c, Active__c, Child_Count__c, Nap_Start__c, Nap_End__c
+            FROM Kvell_Room__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('roomAgeGroups', [
+            SELECT Id, Room__c, Age_Group__c FROM Kvell_Room_Age_Group__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('teachers', [
+            SELECT Id, Name, Role__c, Active__c FROM Kvell_Teacher__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('usualBlocks', [
+            SELECT Id, Teacher__c, Kind__c, Room__c, Weekday__c, Start_Time__c, End_Time__c,
+                Effective_From__c, Effective_Until__c
+            FROM Kvell_Usual_Block__c
+            WHERE (Effective_From__c = null OR Effective_From__c <= :toDate)
+                AND (Effective_Until__c = null OR Effective_Until__c >= :fromDate)
+            WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('dailyCounts', [
+            SELECT Id, Room__c, Date__c, Count__c, Source__c FROM Kvell_Daily_Count__c
+            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('absences', [
+            SELECT Id, Teacher__c, Date__c, Start_Time__c, End_Time__c, Reason__c FROM Kvell_Absence__c
+            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('covers', [
+            SELECT Id, Teacher__c, Room__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+        ]);
+        List<Kvell_Special_Day__c> specialDays = [
+            SELECT Id, Name, Date__c, Closed__c, Open_Time__c, Close_Time__c FROM Kvell_Special_Day__c
+            WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
+        ];
+        result.put('specialDays', specialDays);
+        result.put('specialDayRooms', [
+            SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
+            WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id
+        ]);
+        return result;
+    }
+
+    /**
+     * Saves a cover the admin chose in Assign cover. Times arrive as "HH:MM". The rules have
+     * already shown its effects; validation rules still refuse impossible times (R11).
+     */
+    @AuraEnabled
+    public static Id addCover(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        Kvell_Cover__c cover = new Kvell_Cover__c(
+            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate,
+            Start_Time__c = wallClock(startTime), End_Time__c = wallClock(endTime)
+        );
+        insert as user cover;
+        return cover.Id;
+    }
+
+    private static Time wallClock(String value) {
+        if (value == null || !Pattern.matches('\\d{2}:\\d{2}', value)) {
+            throw refusal('Not a time: ' + value);
+        }
+        return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.right(2)), 0, 0);
+    }
+
+    /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
+    private static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
+    }
+}

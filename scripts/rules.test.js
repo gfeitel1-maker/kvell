@@ -18,3 +18,13 @@ describe('every built rule has a test', () => {
         expect(tests).toMatch(new RegExp(`test(\\.each\\([^)]*\\))?\\(\\s*['\`]${rule} `));
     });
 });
+
+const { PROBLEM_KINDS } = require('../force-app/main/default/lwc/coverageRules/coverageRules');
+const kindsSection = rulesDoc.slice(rulesDoc.indexOf('## Problem kinds'));
+const documented = [...kindsSection.matchAll(/^\| ([a-z][a-zA-Z]+) \| R/gm)].map((m) => m[1]);
+
+describe('every problem kind is explained', () => {
+    test('the rules page and the code list the same problem kinds', () => {
+        expect([...documented].sort()).toEqual([...PROBLEM_KINDS].sort());
+    });
+});

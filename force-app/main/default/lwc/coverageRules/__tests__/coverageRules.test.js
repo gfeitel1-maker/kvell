@@ -5,43 +5,12 @@ import {
     checkTimes,
     toMinutes,
     toTime,
-    weekdayOf
+    weekdayOf,
+    addDays,
+    todayIn
 } from 'c/coverageRules';
 
-// A made-up center. Every name here is invented.
-const MONDAY = '2026-12-07';
-const TUESDAY = '2026-12-08';
-
-function center(overrides = {}) {
-    const data = {
-        center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] },
-        ageGroups: [
-            { id: 'tod', name: 'Toddlers', childrenPerTeacher: 4, napChildrenPerTeacher: 8 },
-            { id: 'pre', name: 'Pre-K', childrenPerTeacher: 10, napChildrenPerTeacher: null },
-            { id: 'inf', name: 'Infants', childrenPerTeacher: 3, napChildrenPerTeacher: 3 }
-        ],
-        rooms: [
-            { id: 'r-tod', name: 'Toddlers', active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['tod'] },
-            { id: 'r-pre', name: 'Pre-K', active: true, childCount: 10, ageGroupIds: ['pre'] }
-        ],
-        dailyCounts: [],
-        teachers: [
-            { id: 't-ana', name: 'Ana Example', role: 'lead', active: true },
-            { id: 't-ben', name: 'Ben Sample', role: 'assistant', active: true },
-            { id: 't-cara', name: 'Cara Float', role: 'float', active: true },
-            { id: 't-dov', name: 'Dov Test', role: 'lead', active: true }
-        ],
-        usualBlocks: [
-            { id: 'b1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b2', teacherId: 't-ben', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b3', teacherId: 't-cara', kind: 'onShift', weekday: 1, start: '07:00', end: '18:00' },
-            { id: 'b4', teacherId: 't-dov', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00' }
-        ],
-        absences: [],
-        covers: []
-    };
-    return { ...data, ...overrides };
-}
+import { smallCenter as center, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);
@@ -776,6 +745,7 @@ describe('break round', () => {
         expect(truthy.problems).toContainEqual({ rule: 'R1', kind: 'badWeekday', recordKind: 'usualBlock', recordId: 'b1' });
         expect(() => weekdayOf('2026-02-30')).toThrow();
         expect(() => weekdayOf('2026-13-45')).toThrow();
+        expect(() => weekdayOf(undefined)).toThrow();
     });
 
     test('R11 a special day that alone leaves no hours is refused, not a quiet closed day', () => {
@@ -804,7 +774,24 @@ describe('break round', () => {
 
     test('R14 cover options refuse a room that does not exist; a teacher with no name sorts first', () => {
         expect(() => coverOptions(center(), MONDAY, 'r-nowhere', '09:00', '10:00')).toThrow('noSuchRoom');
-        const teachers = [...center().teachers, { id: 't-x', name: null, role: 'float', active: true }];
+        const teachers = [...center().teachers, { id: 't-x', name: null, role: 'float', active: true }, { id: 't-y', role: 'float', active: true }];
         expect(coverOptions(center({ teachers }), MONDAY, 'r-pre', '09:00', '10:00')[0].teacherId).toBe('t-x');
+    });
+});
+
+describe('calendar', () => {
+    test('days add across months and years with no time zone involved', () => {
+        expect(addDays(MONDAY, 1)).toBe(TUESDAY);
+        expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+        expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+        expect(addDays('2026-11-01', 7)).toBe('2026-11-08');
+        expect(() => addDays('2026-02-30', 1)).toThrow();
+    });
+
+    test("today is the center's date, from a clock passed in", () => {
+        const lateEvening = Date.UTC(2026, 11, 8, 2, 30); // 2:30 AM UTC on 8 December
+        expect(todayIn('America/New_York', lateEvening)).toBe('2026-12-07');
+        expect(todayIn('Asia/Jerusalem', lateEvening)).toBe('2026-12-08');
+        expect(todayIn(undefined, lateEvening)).toBe('2026-12-08');
     });
 });

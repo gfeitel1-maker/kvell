@@ -1,0 +1,25 @@
+<template>
+    <div class="app">
+        <nav class="toolbar" aria-label="Choose a day">
+            <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousDay}>‹ Previous day</button>
+            <h1 class="date">{dateLabel}</h1>
+            <button class="kv-button kv-button_secondary kv-focus" data-nav="today" disabled={isToday} onclick={backToToday}>Today</button>
+            <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextDay}>Next day ›</button>
+        </nav>
+        <div class="body">
+            <p lwc:if={isLoading} class="loading kv-card" role="status">Loading…</p>
+            <c-kvell-daily-view lwc:else class="day" plan={plan} rooms={rooms} teachers={teachers} words={words} onassigncover={openCover}></c-kvell-daily-view>
+            <template lwc:if={hasPanel}>
+                <c-kvell-cover-panel
+                    class="cover"
+                    request={request}
+                    options={options}
+                    rooms={rooms}
+                    words={words}
+                    onchoose={chooseCover}
+                    onclose={closeCover}
+                ></c-kvell-cover-panel>
+            </template>
+        </div>
+    </div>
+</template>

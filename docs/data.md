@@ -37,10 +37,45 @@ Message and change-history objects come with the messages and history work (R16,
 - **A cover can be moved to another teacher** without deleting it.
 - **Required:** the center's time zone, open weekdays and hours; each room's child count.
 - **Not prevented at the data level yet:** two daily counts for one room and date, the same age
-  group linked to a room twice, or more than one center record. The screens will prevent these,
-  and the loader uses the most recently changed record if they happen.
+  group linked to a room twice, or more than one center record. The screens will prevent these.
+  If they happen anyway, the rules use the first by id and show the repeat as a problem (R12);
+  with more than one center record, the first by id is used.
 - **Absence reason is text**, chosen in Kvell from the center's list, so a center can change its
   list without a Salesforce change.
 - **Nothing to deploy to yet (D19).** `scripts/metadata.test.js` checks what can be checked
   locally: well-formed files, names, relationships, validation rules naming real fields, and the
   admin permission set. Deploy errors only an org can find are **not yet checked**.
+
+## From records to the rules
+
+Three steps, each in one place:
+
+1. **`KvellController.loadCenter(fromDate, toDate)`** (Apex) queries, nothing else: the setup
+   records whole, and the dated records in range (up to two months). It runs as the signed-in
+   admin, with sharing and field access applied (user mode).
+2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
+   field names, picklist values and how Salesforce sends times. It passes odd values through
+   unchanged so the rules show them.
+3. **`coverageRules.planDay(data, date)`** works out the day.
+
+The Windows version (Part B) will replace steps 1 and 2 with its own loader and keep step 3.
+
+## Rules input
+
+What `planDay` and `coverOptions` take, whoever builds it. Times are "HH:MM" in the center's own
+wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
+
+| Key | Each record |
+|---|---|
+| `center` | `openTime`, `closeTime`, `openWeekdays` (list), `timeZone`, `specialDays`: `{ id, date, label, closed, openTime, closeTime, roomIds }` |
+| `ageGroups` | `{ id, name, childrenPerTeacher, napChildrenPerTeacher }` |
+| `rooms` | `{ id, name, displayOrder, active, childCount, napStart, napEnd, ageGroupIds }` |
+| `dailyCounts` | `{ id, roomId, date, count, source }` |
+| `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float', active }` |
+| `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift', roomId, weekday, start, end, effectiveFrom, effectiveUntil }` |
+| `absences` | `{ id, teacherId, date, start, end, reason }` (both times blank = whole day; the rules never read the reason) |
+| `covers` | `{ id, teacherId, roomId, date, start, end }` |
+| `words` | the center's renamed words (not read by the rules; for the screens) |
+
+A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped
+quietly (docs/rules.md, "Problem kinds").

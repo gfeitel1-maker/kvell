@@ -1,0 +1,47 @@
+@import 'c/kvellStyles';
+
+.panel {
+    padding: 16px;
+    max-height: calc(100vh - 160px);
+    overflow: auto;
+}
+
+.panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.panel-title {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.options,
+.facts,
+.effects {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.option {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--kv-line);
+}
+
+.option-name {
+    font-weight: 600;
+}
+
+.facts,
+.effects {
+    font-size: 0.85rem;
+    margin-top: 2px;
+}
