@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Body__c</fullName>
+    <description>The text that will be sent: Kvell's, or the admin's once they changed it. Never an absence reason (D25).</description>
+    <inlineHelpText>What the teacher will read.</inlineHelpText>
+    <label>Text</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>8</visibleLines>
+</CustomField>

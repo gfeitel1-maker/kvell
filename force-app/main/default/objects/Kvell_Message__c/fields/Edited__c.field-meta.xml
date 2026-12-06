@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Edited__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The admin changed the text, so Kvell no longer rewrites it (R18).</description>
+    <inlineHelpText>Ticked once an admin edits the text.</inlineHelpText>
+    <label>Edited</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

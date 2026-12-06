@@ -106,6 +106,9 @@ export function usualCenter() {
             openWeekdays: WEEKDAYS,
             timeZone: 'America/New_York',
             absenceReasons: ['Sick', 'Planned leave', 'Appointment', 'Family', 'Training'],
+            // How messages go to teachers (D29): Salesforce email, or copied by the admin; email unless a teacher prefers otherwise.
+            channels: ['email', 'copy'],
+            defaultChannel: 'email',
             specialDays: []
         },
         ageGroups,
@@ -116,6 +119,7 @@ export function usualCenter() {
         absences: [],
         covers: [],
         requests: [],
+        messages: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }
@@ -156,6 +160,32 @@ export function demoCenter() {
             text: 'Subject: Time off\n\nCould I take Mon Dec 14 to Wed Dec 16 off? Thank you!', startDate: '2026-12-14', endDate: '2026-12-16', start: null, end: null },
         { id: 'rq-04', teacherId: t(20), source: 'paste', kind: 'vacation', status: 'new', from: emailFor(19), added: '2026-12-06T16:30:00.000Z',
             text: 'Subject: Re: Time off\n\nSorry to change it: could I move that to Tue Dec 15 to Fri Dec 18 instead?', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null }
+    ];
+    // Messages to teachers (R18): the demo day's covers drafted, one edited by the admin and changed
+    // since, one to a float with no email address (so it can only be copied), and lately sent and
+    // failed ones. The words are what Kvell drafts; every address is unreachable.
+    const float3 = data.teachers.find((x) => x.id === t(93));
+    delete float3.email;
+    data.teachers.find((x) => x.id === t(95)).preferredChannel = 'copy';
+    const sign = '\n\nThank you,\nDemo Center (synthetic)';
+    const monday = 'Monday, December 7';
+    data.messages = [
+        { id: 'ms-01', teacherId: t(91), date: DEMO_DATE, status: 'sent', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
+            body: `Hi Morgan,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 5:30 PM: now covering Infants 1, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 5:30 PM: covering Infants 1${sign}`,
+            kvellText: '', before: '', edited: false, changedSinceEdit: false, sentAt: '2026-12-06T21:05:00.000Z', sentBy: 'Robin Admin', result: 'Sent by email.' },
+        { id: 'ms-02', teacherId: t(92), date: DEMO_DATE, status: 'draft', kind: 'new', channel: 'email', subject: `A change to your day on ${monday}`,
+            body: `Hi Noa,\n\nYou're covering Infants 3 on ${monday} from 7:30 AM until noon, then back on shift after your break. Thanks for helping out!${sign}`,
+            kvellText: `Hi Noa,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 12:00 PM: now covering Infants 3, instead of on shift\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Infants 3\n- 12:00 PM to 12:30 PM: break\n- 12:30 PM to 5:30 PM: on shift, not placed in a room${sign}`,
+            before: JSON.stringify([{ place: 'onShift', start: '07:30', end: '12:00' }, { place: 'break', start: '12:00', end: '12:30' }, { place: 'onShift', start: '12:30', end: '17:30' }]),
+            edited: true, changedSinceEdit: true, sentAt: null, sentBy: null, result: '' },
+        { id: 'ms-03', teacherId: t(93), date: DEMO_DATE, status: 'draft', kind: 'new', channel: 'copy', subject: `A change to your day on ${monday}`,
+            body: `Hi Oakley,\n\nThere's a change to your day on ${monday}.\n\nWhat changed:\n- 7:30 AM to 12:30 PM: now covering Threes 6, instead of on shift and on break\n\nWhere you are that day:\n- 7:30 AM to 12:30 PM: covering Threes 6\n- 12:30 PM to 12:45 PM: break\n- 12:45 PM to 5:30 PM: on shift, not placed in a room${sign}`,
+            kvellText: '', before: JSON.stringify([{ place: 'onShift', start: '07:30', end: '12:15' }, { place: 'break', start: '12:15', end: '12:45' }, { place: 'onShift', start: '12:45', end: '17:30' }]),
+            edited: false, changedSinceEdit: false, sentAt: null, sentBy: null, result: '' },
+        { id: 'ms-04', teacherId: t(94), date: '2026-12-04', status: 'failed', kind: 'new', channel: 'email', subject: 'A change to your day on Friday, December 4',
+            body: `Hi Parker,\n\nThere's a change to your day on Friday, December 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
+            kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: '2026-12-03T22:40:00.000Z', sentBy: 'Robin Admin',
+            result: "Salesforce's daily email limit for this org is used up, so nothing was sent. Try again tomorrow, or copy the message and send it yourself." }
     ];
     for (const [i, date] of ['2026-12-14', '2026-12-15', '2026-12-16'].entries()) {
         data.absences.push({ id: `ab-${String(8 + i).padStart(2, '0')}`, teacherId: t(20), date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-03' });

@@ -2,7 +2,7 @@
  * The preview's stand-in for saving (preview/applyChange.js): each change kvellApp sends lands in
  * the local center data the way Salesforce would hold it after a save and a reload.
  */
-import { applyChange } from '../preview/applyChange';
+import { applyChange, saveChange } from '../preview/applyChange';
 import { smallCenter, MONDAY } from '../preview/testCenters';
 
 describe('preview saves', () => {
@@ -70,4 +70,30 @@ describe('preview saves', () => {
         expect(() => applyChange(data, { type: 'removeRecord', kind: 'center', id: 'c' }, 'x')).toThrow('Not a kind the preview removes: center');
         expect(() => applyChange(data, { type: 'sendMessage' }, 'x')).toThrow('Not a change the preview knows: sendMessage');
     });
+
+    test('MSG-1 MSG-12 the preview drafts messages as Salesforce does, and never sends one', () => {
+        const data = { ...smallCenter(), messages: [] };
+        data.teachers = data.teachers.map((t) => (t.id === 't-cara' ? { ...t, email: 'cara@example.invalid' } : t));
+        data.center = { ...data.center, channels: ['email', 'copy'], defaultChannel: 'email' };
+        const cover = { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' };
+        const drafted = saveChange(data, { type: 'addCover', cover }, 'n1', '2026-12-06T12:00:00.000Z', '2026-12-06');
+        expect(drafted.messages.map((m) => [m.id, m.teacherId, m.status, m.channel])).toEqual([['n1-m1', 't-cara', 'draft', 'email']]);
+        expect(saveChange(data, { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', childCount: 30 } }, 'n2', null, '2026-12-06').messages).toEqual([]);
+        const withMore = { ...drafted, messages: [...drafted.messages,
+            { id: 'b', teacherId: 't-ben', status: 'draft', channel: 'email' },
+            { id: 'c', teacherId: 't-ana', status: 'draft', channel: 'copy' },
+            { id: 'd', teacherId: 't-ana', status: 'sent', channel: 'copy', sentAt: 'before' },
+            { id: 'e', teacherId: 't-dov', status: 'draft', channel: 'email' }] };
+        const sent = applyChange(withMore, { type: 'sendMessages', ids: ['n1-m1', 'b', 'c', 'd'] }, 'x', '2026-12-06T13:00:00.000Z');
+        expect(sent.messages.map((m) => [m.id, m.status, m.result ?? '', m.sentAt])).toEqual([
+            ['n1-m1', 'sent', 'Preview only: nothing was really sent.', '2026-12-06T13:00:00.000Z'],
+            ['b', 'failed', 'No email address for this teacher. Add one on Teachers, or copy the message.', '2026-12-06T13:00:00.000Z'],
+            ['c', 'sent', 'Copied and sent by the admin.', '2026-12-06T13:00:00.000Z'],
+            ['d', 'sent', '', 'before'],
+            ['e', 'draft', '', undefined]
+        ]);
+        expect(applyChange({ ...smallCenter() }, { type: 'sendMessages', ids: ['z'] }, 'x').messages).toEqual([]);
+        expect(applyChange({ ...smallCenter(), messages: [{ id: 'z', status: 'draft', channel: 'copy' }] }, { type: 'sendMessages', ids: ['z'] }, 'x').messages[0].sentAt).toBeNull();
+    });
 });
+

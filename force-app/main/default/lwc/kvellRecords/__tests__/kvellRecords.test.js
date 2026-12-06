@@ -40,12 +40,14 @@ describe('Salesforce records to rules input', () => {
             closeTime: '18:00',
             openWeekdays: [1, 2, 3, 4, 5],
             timeZone: 'America/New_York',
+            channels: [],
+            defaultChannel: null,
             specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
         expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
-        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100' });
+        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
         expect(data.teachers[1].qualifiedLead).toBe(false);
         expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
@@ -133,6 +135,37 @@ describe('DATA-7 LEAVE-27 a change to a request is stored as links: the request 
         });
         expect(toRecordFields('request', { id: 'q2', replacesId: null }).fields).toEqual({ Id: 'q2', Replaces__c: null });
         expect(toRecordFields('absence', { teacherId: 't2', date: MONDAY, requestId: 'q1' }).fields).toEqual({ Teacher__c: 't2', Date__c: MONDAY, Request__c: 'q1' });
+    });
+});
+
+describe('DATA-9 messages to teachers and the center\'s channels are read and written like any other record', () => {
+    test('channels, a teacher\'s own channel and messages become the rules\' names, and go back as Salesforce\'s', () => {
+        const raw = records();
+        raw.centers[0].Channels__c = 'Salesforce Email;Copy;Teams';
+        raw.centers[0].Default_Channel__c = 'Salesforce Email';
+        raw.teachers[0].Preferred_Channel__c = 'Copy';
+        raw.messages = [
+            { Id: 'm1', Teacher__c: 't1', Date__c: MONDAY, Subject__c: 'A change', Body__c: 'Hi Ana', Kvell_Text__c: 'Hi Ana', Before__c: '[]', Status__c: 'Draft',
+                Channel__c: 'Salesforce Email', Kind__c: 'Update', Edited__c: true, Changed_Since_Edit__c: false },
+            { Id: 'm2', Teacher__c: 't2', Date__c: MONDAY, Status__c: 'Sent', Channel__c: 'Copy', Sent_At__c: '2026-12-06T21:05:00.000Z', Sent_By__r: { Name: 'Robin Admin' }, Result__c: 'Copied' },
+            { Id: 'm3', Teacher__c: 't2', Date__c: MONDAY, Status__c: 'Held', Channel__c: 'Fax' }
+        ];
+        const data = toCenterData(raw);
+        expect([data.center.channels, data.center.defaultChannel, data.teachers[0].preferredChannel]).toEqual([['email', 'copy', 'teams'], 'email', 'copy']);
+        expect(data.messages[0]).toEqual({ id: 'm1', teacherId: 't1', date: MONDAY, subject: 'A change', body: 'Hi Ana', kvellText: 'Hi Ana', before: '[]', status: 'draft',
+            channel: 'email', kind: 'update', edited: true, changedSinceEdit: false, sentAt: null, sentBy: null, result: '' });
+        expect(data.messages[1]).toMatchObject({ status: 'sent', channel: 'copy', kind: 'new', subject: '', body: '', sentAt: '2026-12-06T21:05:00.000Z', sentBy: 'Robin Admin', result: 'Copied' });
+        expect([data.messages[2].status, data.messages[2].channel]).toEqual(['Held', 'Fax']);
+        expect(toCenterData({}).messages).toEqual([]);
+        expect(toRecordFields('center', { id: 'c1', channels: ['email', 'copy'], defaultChannel: 'copy' }).fields).toEqual({ Id: 'c1', Channels__c: 'Salesforce Email;Copy', Default_Channel__c: 'Copy' });
+        expect(toRecordFields('teacher', { id: 't1', preferredChannel: null }).fields).toEqual({ Id: 't1', Preferred_Channel__c: null });
+        expect(toRecordFields('teacher', { preferredChannel: 'email' }).fields).toEqual({ Preferred_Channel__c: 'Salesforce Email' });
+        expect(toRecordFields('message', { teacherId: 't1', date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'S', body: 'B', kvellText: 'B', before: '[]', edited: false, changedSinceEdit: false })).toEqual({
+            apiName: 'Kvell_Message__c',
+            fields: { Teacher__c: 't1', Date__c: MONDAY, Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Salesforce Email', Subject__c: 'S', Body__c: 'B', Kvell_Text__c: 'B', Before__c: '[]', Edited__c: false, Changed_Since_Edit__c: false }
+        });
+        expect(toRecordFields('message', { id: 'm1', status: 'discarded', kind: 'update', result: null, sentBy: 'never written' }).fields).toEqual({ Id: 'm1', Status__c: 'Discarded', Kind__c: 'Update', Result__c: null });
+        expect(toRecordFields('message', { status: 'held', channel: 'fax' }).fields).toEqual({ Status__c: 'held', Channel__c: 'fax' });
     });
 });
 

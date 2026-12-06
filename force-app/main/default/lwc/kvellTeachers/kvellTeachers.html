@@ -83,6 +83,15 @@
                                 aria-invalid={view.editor.mobileInvalid} aria-describedby="mobile-error" onchange={editField} />
                             <span id="mobile-error" class="kv-error">{view.editor.mobileError}</span>
                         </label>
+                        <label class="kv-field wide">
+                            <span>{view.editor.channelLabel}</span>
+                            <select class="kv-select" data-field="preferredChannel" data-value={view.editor.draft.preferredChannel} aria-describedby="channel-hint" onchange={editField}>
+                                <template for:each={view.editor.channels} for:item="channel">
+                                    <option key={channel.key} value={channel.value} selected={channel.selected}>{channel.label}</option>
+                                </template>
+                            </select>
+                            <span id="channel-hint" class="kv-label">{view.editor.channelHint}</span>
+                        </label>
                         <div class="kv-field wide">
                             <label class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-field="active" checked={view.editor.draft.active}

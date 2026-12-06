@@ -1,0 +1,222 @@
+@import 'c/kvellStyles';
+
+/*
+ * To send (R18, MSG-10): the house pattern, as on Teachers and Leave requests. Tabs switch the view
+ * (To send, Sent and failed); the list sits on the left and the chosen message opens in the shared
+ * side panel (kv-panel) on the right, which below 1180px is the shared drawer. The one loudest thing
+ * is the list's "Send all by email"; in the panel, Send (or Mark as sent). Asking first ("Send 5
+ * messages?", "Don't send this message?") is a question on the line, never a modal.
+ */
+.tosend {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-1);
+    background: var(--kv-white);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius);
+}
+
+.tab {
+    display: inline-flex;
+    align-items: center;
+    font: inherit;
+    font-size: var(--kv-text-md);
+    font-weight: 600;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: transparent;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+
+.tab:hover {
+    color: var(--kv-ink);
+}
+
+.tab.kv-selected {
+    color: var(--kv-blue);
+}
+
+.count {
+    margin-left: var(--kv-space-2);
+    padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+}
+
+.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+
+@media (max-width: 1179.98px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.list {
+    display: grid;
+    overflow: hidden;
+}
+
+/* The list's head: its name and what it is, with Send all at the right, wrapping under when narrow. */
+.list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.head-words {
+    display: grid;
+    gap: var(--kv-space-1);
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.intro,
+.hint {
+    margin: 0;
+}
+
+.hint {
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    margin: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.group-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-5) var(--kv-space-4) var(--kv-space-2);
+    border-top: 1px solid var(--kv-line);
+}
+
+.message {
+    overflow-wrap: anywhere;
+}
+
+/* A sent or failed message: its row, with Retry on the line for a failed one (the one rule). */
+.history-row {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+/* The line between rows is the whole row's, so it runs under Retry too. */
+.history-row .kv-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-top: 0;
+}
+
+.retry {
+    flex: none;
+    margin-right: var(--kv-space-4);
+}
+
+.result {
+    color: var(--kv-blue);
+}
+
+.side {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.channels {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+.legend {
+    padding: 0;
+    margin-bottom: var(--kv-space-1);
+}
+
+.since {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-well);
+}
+
+/* A warning in the panel reads at the secondary size, so the teacher's name stays the loudest line. */
+.note {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    line-height: 1.45;
+}
+
+.kvell-text {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* A message's text as the teacher reads it: the body font, its own line breaks kept. */
+.text-block {
+    margin: 0;
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.body {
+    min-height: 14rem;
+    line-height: 1.45;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.empty {
+    margin: 0;
+}

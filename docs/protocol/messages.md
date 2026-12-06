@@ -1,0 +1,26 @@
+# MSG: messages to teachers
+
+Part of [Kvell's protocol](README.md). Teachers are told when a change moves them (D27); Kvell drafts
+each message, and the admin reviews, changes and sends it (D30); how it goes depends on the center's
+channels (D29, D86). The coverage rules' R18 and R19 ([../rules.md](../rules.md)) are built by these
+statements. Who a change moves and what to say is worked out in plain JavaScript
+(`kvellMessages`, on top of `coverageRules`), so the Windows version can reuse it.
+
+| ID | Statement | Status |
+| --- | --- | --- |
+| MSG-1 | Once a change has saved and the records have loaded again, Kvell MUST compare each teacher's day before and after the change (where they are, minute by minute) and draft a message only for a teacher whose day on a date, today or later, really changed; what didn't save MUST NOT be told. Nothing is ever sent by drafting (D30). | in force |
+| MSG-2 | What MAY move a teacher: a cover added, changed or removed (its teacher on its date), a usual-schedule block added, changed or ended (its teacher), and a special day added, changed or removed (anyone working that date). Every other change, a child count above all, MUST draft nothing (R18). | in force |
+| MSG-3 | A usual-schedule change MUST be told for each matching weekday from today through the next 6 days (7 days in all), one message per teacher and date; later weeks follow the new usual schedule without a message. | in force |
+| MSG-4 | A new message MUST go by the teacher's own channel when the center has it set up and Kvell can send by it, otherwise by the center's default, otherwise Copy; Email with no address on the teacher MUST be Copy (R19). | in force |
+| MSG-5 | There MUST be at most one unsent message per teacher and date: a further change MUST change its text, unless the admin edited it, in which case Kvell MUST leave the admin's text, keep its own new text beside it and mark it "Changed since you edited", so the admin can use Kvell's text or keep theirs (R18). A message that failed counts as unsent and goes back to a draft. | in force |
+| MSG-6 | A message MUST compare the teacher's day with how it was when the message began, so a change undone before sending leaves nothing to tell: the draft MUST be marked discarded; an edited one MUST instead be marked "Changed since you edited", with Kvell's text saying the day is back to how it was. | in force |
+| MSG-7 | After a message about a teacher's date has been sent, a further change MUST draft a new message of the kind "update" (R18). | in force |
+| MSG-8 | A message MUST be plain and short, in the center's words: a greeting with the teacher's first name, the date, what changed (each changed stretch: where they are now, instead of where they were), where they are that day with times, and the center's name. It MUST NOT include any absence reason (D25); a teacher absent part of the day is told only that they are marked absent then. | in force |
+| MSG-9 | A message that can't go by email (Email isn't set up for the center, or the teacher has no address) MUST say why in words, with a way to add the address on Teachers, and MUST still be possible to copy and mark as sent; Kvell MUST NOT try to email it. | in force |
+| MSG-10 | To send MUST be a screen in the list of screens, with the number of drafts beside it; it MUST list the drafts grouped by date, each with its teacher, how it goes and a tag when it is an update or changed since the admin edited it, and open the chosen one in the right-hand panel (its channel, its text to change and save, Send or Copy the text and Mark as sent, and Don't send). Today's plan MUST offer "Email changes to" the number of teachers with a draft, which opens To send; with none it MUST be unavailable and say why. | in force |
+| MSG-11 | Kvell MUST load every draft, whatever its date, and every message sent or failed in the last 30 days, never a discarded one, as the signed-in admin (user mode). | in force |
+| MSG-12 | Only the admin MUST send: Send, Send all and Mark as sent call Kvell's Apex, which sends by Salesforce email from the org to the teacher's address (Email) or records that the admin sent it their own way (Copy); a message already sent or discarded MUST NOT be sent again, and someone without Kvell Admin MUST be refused in words. The preview MUST never send anything. | in force |
+| MSG-13 | Before sending, Kvell MUST check that Salesforce's daily email limit leaves room for every email in the batch; when it doesn't, it MUST send none of them and each MUST fail saying the daily limit is used up and to try tomorrow or copy it. | in force |
+| MSG-14 | Every send MUST be recorded on its message: sent or failed, by which channel, who sent it and when, and why it failed in words an admin can act on; a failed message MUST be shown (Sent and failed, with its reason and Retry), never hidden (R19). | in force |
+| MSG-15 | "Send all by email" MUST send only the drafts that can go by email, MUST ask first ("Send 5 messages?", Escape or "Not yet" keeping them), and MUST say how many went and how many didn't; the drafts to copy MUST stay listed. | in force |
+| MSG-16 | "Don't send" MUST ask first and MUST mark the message discarded, kept in Salesforce; Kvell MUST NOT delete a message (ACCESS-9). | in force |

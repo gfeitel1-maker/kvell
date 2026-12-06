@@ -149,6 +149,43 @@
                 </div>
             </template>
 
+            <template lwc:if={isChannels}>
+                <div class="kv-panel-head"><h2 class="kv-panel-title">{channelsTitle}</h2></div>
+                <p class="kv-label intro">{channelsNote}</p>
+                <fieldset class="group channels" aria-describedby={described.channels}>
+                    <legend>Ways to send (required)</legend>
+                    <template for:each={channelRows} for:item="c">
+                        <div key={c.key} class="kv-field channel">
+                            <label class="kv-check">
+                                <input type="checkbox" class="kv-focus" data-channel={c.key} checked={c.checked} disabled={c.disabled}
+                                    aria-invalid={invalid.channels} aria-describedby={c.hintId} onchange={toggleChannel} />
+                                <span>{c.label}</span>
+                            </label>
+                            <span id={c.hintId} class="kv-label">{c.hint}</span>
+                        </div>
+                    </template>
+                    <span lwc:if={errors.channels} id="channels-error" class="kv-error">{errors.channels}</span>
+                </fieldset>
+                <div class="kv-field">
+                    <label class="kv-field">
+                        <span>The default way (required)</span>
+                        <select class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel}>
+                            <template for:each={defaultChannelChoices} for:item="c">
+                                <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
+                            </template>
+                        </select>
+                    </label>
+                    <span lwc:if={errors.defaultChannel} id="defaultChannel-error" class="kv-error">{errors.defaultChannel}</span>
+                </div>
+                <div class="actions">
+                    <button class="kv-button kv-focus" data-save="channels" aria-label="Save the ways to send" aria-disabled={savingChannels} onclick={saveChannels}>Save</button>
+                    <template lwc:if={sectionUnsaved}>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-section" onclick={cancelSection}>Cancel</button>
+                        <span class="kv-label">Not saved yet</span>
+                    </template>
+                </div>
+            </template>
+
             <template lwc:if={isSpecial}>
                 <div class="kv-panel-head">
                     <h2 class="kv-panel-title">Special days</h2>

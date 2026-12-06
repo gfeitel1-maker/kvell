@@ -510,6 +510,20 @@ h3[tabindex='-1']:focus-visible {
     font-size: var(--kv-text-xs);
     color: var(--kv-muted);
 }
+/*
+ * A problem tag (the skill's Tags): a light blue fill, blue words and the warning symbol, never a
+ * warning colour (D59, D62). A message that failed, or changed since the admin edited it (MSG-5).
+ */
+.kv-tag_problem {
+    border-color: var(--kv-blue);
+    background: var(--kv-blue-tint);
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+.kv-tag_problem::before {
+    content: '\26A0\FE0E  ';
+    content: '\26A0\FE0E  ' / '';
+}
 
 /* Words on a striped or hatched mark sit on a white backing, so they read at AA contrast. */
 .kv-on-mark {

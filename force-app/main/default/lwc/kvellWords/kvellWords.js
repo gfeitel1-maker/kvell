@@ -25,7 +25,8 @@ export const DEFAULT_WORDS = Object.freeze({
     under: 'under',
     problem: 'problem',
     closedDay: 'closed day',
-    message: 'message'
+    message: 'message',
+    messages: 'messages'
 });
 
 /** The center's word for a term, falling back to the default. */

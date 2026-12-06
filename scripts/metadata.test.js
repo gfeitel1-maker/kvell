@@ -61,11 +61,11 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('every relationship points at a Kvell object that exists', () => {
+    test('every relationship points at a Kvell object that exists, or at the Salesforce user who sent a message', () => {
         const names = new Set(objects.map((o) => o.api));
         for (const o of objects) {
             for (const f of o.fields.filter((x) => ['Lookup', 'MasterDetail'].includes(text(x.doc, 'type')))) {
-                expect([f.file, names.has(text(f.doc, 'referenceTo'))]).toEqual([f.file, true]);
+                expect([f.file, names.has(text(f.doc, 'referenceTo')) || (o.api === 'Kvell_Message__c' && f.file === 'Sent_By__c.field-meta.xml' && text(f.doc, 'referenceTo') === 'User')]).toEqual([f.file, true]);
             }
         }
     });
@@ -157,12 +157,14 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(15); // 13 in the loader (requests twice: those in view, then the earlier ones they change), and addCover's checks that the teacher and room exist
+        expect(queries.length).toBe(19); // 14 in the loader (requests twice: those in view, then the earlier ones they change), addCover's checks that the teacher and room exist, and sendMessages' messages, teachers and center
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
-            const known = new Set(['Id', 'Name', 'CreatedDate', ...o.fields.map((f) => f.file.replace('.field-meta.xml', ''))]);
+            // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name).
+            const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').map((f) => f.file.replace('__c.field-meta.xml', '__r.Name'));
+            const known = new Set(['Id', 'Name', 'CreatedDate', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
             }
@@ -170,7 +172,7 @@ describe('Salesforce files', () => {
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
         expect(access).toEqual(['KvellController']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
-        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true]]);
+        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true], ['update', true]]);
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
     });
 

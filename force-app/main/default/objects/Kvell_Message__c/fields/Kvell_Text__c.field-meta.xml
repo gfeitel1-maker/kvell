@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Kvell_Text__c</fullName>
+    <description>Kvell's own latest wording, kept beside an admin's edited text so both can be shown when the day changed since the edit (R18).</description>
+    <inlineHelpText>What Kvell would say now.</inlineHelpText>
+    <label>Kvell Text</label>
+    <length>32768</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>8</visibleLines>
+</CustomField>

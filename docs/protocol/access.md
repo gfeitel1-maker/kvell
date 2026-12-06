@@ -14,6 +14,6 @@ accounts (D8).
 | ACCESS-6 | Kvell MUST NOT have a field for weekly hours, pay or HR records (D5). | in force |
 | ACCESS-7 | An absence's reason MUST NOT be shown anywhere but the leave screen's absences list (D25, LEAVE-15): not on the grid, in Assign cover, on the home or in a plan. | in force |
 | ACCESS-8 | Teachers MUST NOT be able to sign in to Kvell or receive anything from it except the messages an admin reviews and sends (D4, D27, D30). | planned |
-| ACCESS-9 | Kvell Admin MAY delete only what a screen removes: absences, covers (ACT-18), usual blocks, special days, and the links between rooms and age groups and between special days and rooms. It MUST NOT be able to delete daily counts or requests, which no screen removes. | in force |
+| ACCESS-9 | Kvell Admin MAY delete only what a screen removes: absences, covers (ACT-18), usual blocks, special days, and the links between rooms and age groups and between special days and rooms. It MUST NOT be able to delete daily counts, requests or messages to teachers, which no screen removes (a message not sent is marked discarded, MSG-16). | in force |
 | ACCESS-10 | Admins MUST reach Kvell through its own Salesforce app, Kvell, in the App Launcher: standard navigation, Kvell blue, and the Kvell tab as its only tab. | in force |
 | ACCESS-11 | The Kvell app MUST be shown only to people with Kvell Admin, and Kvell MUST NOT make it anyone's default app. | in force |

@@ -285,6 +285,36 @@ describe('a teacher\'s details', () => {
         expect($(el, '.status').textContent).toBe('Saving Ana Renamed.');
     });
 
+    test('TEACH-25 how a teacher gets messages: the center\'s default or a channel set up; one not set up shows as it is', async () => {
+        const data = center();
+        data.center = { ...data.center, channels: ['email', 'copy', 'teams'], defaultChannel: 'email' };
+        data.teachers = data.teachers.map((t) => (t.id === 't-dov' ? { ...t, preferredChannel: 'vonage' } : t));
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        const options = () => [...$(el, '[data-field="preferredChannel"]').options].map((o) => [o.value, o.textContent]);
+        const shown = () => $(el, '[data-field="preferredChannel"]').value;
+        expect(options()).toEqual([['', "The center's default (Email)"], ['email', 'Email'], ['copy', 'Copy']]);
+        expect(shown()).toBe('');
+        expect($(el, '[data-field="preferredChannel"]').closest('label').querySelector('span').textContent).toBe('How they get messages');
+        expect($(el, '[id^="channel-hint"]').textContent).toBe('How Ana Example gets messages about changes. Email needs an email address; without one, Kvell offers the text to copy.');
+        await type(el, '[data-field="preferredChannel"]', 'copy');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ana', preferredChannel: 'copy' });
+        await choose(el, 't-dov');
+        expect([options().at(-1), shown()]).toEqual([['vonage', 'Vonage (not set up)'], 'vonage']);
+        await type(el, '[data-field="preferredChannel"]', '');
+        $(el, '[data-action="save"]').click();
+        await flush();
+        expect(changes(saved)[1].record).toMatchObject({ id: 't-dov', preferredChannel: null });
+        const none = render(smallCenter());
+        await choose(none, 't-ana');
+        expect([...none.shadowRoot.querySelector('[data-field="preferredChannel"]').options].map((o) => o.textContent)).toEqual(["The center's default (Copy)"]);
+        await type(none, '[data-field="name"]', '');
+        expect(none.shadowRoot.querySelector('[id^="channel-hint"]').textContent).toMatch(/^How this teacher gets messages/);
+    });
+
     test('TEACH-4 moving to another teacher without saving shows that teacher\'s own role, not the one picked before', async () => {
         const el = render(center());
         const saved = listen(el, 'save');

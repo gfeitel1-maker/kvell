@@ -244,7 +244,7 @@ describe('home', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('SHOW-23 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
+    test('SHOW-23 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); with nothing drafted, email waits', async () => {
         const writeText = jest.fn().mockResolvedValue();
         Object.assign(navigator, { clipboard: { writeText } });
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE' })],
@@ -263,10 +263,24 @@ describe('home', () => {
         expect(panel(el, 'plan').querySelector('[role="status"]').textContent).toBe("Couldn't copy here. The summary is below; select it and copy.");
         expect(panel(el, 'plan').querySelector('textarea').value).toBe(writeText.mock.calls[0][0]);
         expect(panel(el, 'plan').querySelector('textarea').className).toBe('kv-textarea');
-        expect([...panel(el, 'plan').querySelectorAll('.kv-label')].map((l) => l.textContent).filter((t) => /^(Not built|Covers)/.test(t))).toEqual([
-            "Not built yet. You'll review each message before it sends.",
+        expect([...panel(el, 'plan').querySelectorAll('.kv-label')].map((l) => l.textContent).filter((t) => /^(Nothing to send|Covers)/.test(t))).toEqual([
+            'Nothing to send. Kvell drafts a message when a change moves a teacher.',
             'Covers and rooms under, for a message or the front desk'
         ]);
+    });
+
+    test('MSG-10 "Email changes to" counts the teachers with a message waiting and opens To send; nothing goes from here', async () => {
+        const draft = (id, teacherId, status = 'draft') => ({ id, teacherId, date: MONDAY, status, channel: 'copy', body: 'Hi' });
+        const el = render(smallCenter({ messages: [draft('m1', 't-ana'), draft('m2', 't-ana', 'draft'), draft('m3', 't-ben'), draft('m4', 't-cara', 'sent')] }));
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        const email = panel(el, 'plan').querySelector('[data-action="email"]');
+        expect([email.textContent, email.disabled, email.nextElementSibling.textContent]).toEqual(['Email changes to 2 teachers', false, 'Opens To send, where you check each message before it goes']);
+        email.click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend' });
+        const one = render(smallCenter({ messages: [draft('m1', 't-ana')], words: { teacher: 'educator', message: 'note' } }));
+        expect(panel(one, 'plan').querySelector('[data-action="email"]').textContent).toBe('Email changes to 1 educator');
+        expect(panel(one, 'plan').querySelector('[data-action="email"]').nextElementSibling.textContent).toBe('Opens To send, where you check each note before it goes');
     });
 
     test('SETUP-9 Print the daily plan draws the plan, hidden on screen, then opens the browser\'s print; it is taken down after', async () => {
@@ -351,7 +365,7 @@ describe('home', () => {
         const plan = panel(short, 'plan');
         expect(plan.querySelector('[data-action="print"]').nextElementSibling.textContent).toMatch(/^One page per class:/);
         expect(plan.querySelector('[data-action="copy"]').nextElementSibling.textContent).toBe('Subs and classes short, for a message or the front desk');
-        expect(plan.querySelector('[data-action="email"]').textContent).toBe("Email today's changes to educators");
+        expect(plan.querySelector('[data-action="email"]').textContent).toBe('Email changes to educators');
         const fine = render(smallCenter({ words }));
         expect(group(fine, 'coverage').querySelector('.empty').textContent).toBe('✓ Every class is fully staffed today.');
         const lead = leadCenter({ words, absences: [absent('t-ana', '13:00', '13:30')] });

@@ -1,8 +1,11 @@
 import { LightningElement } from 'lwc';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import addCover from '@salesforce/apex/KvellController.addCover';
+import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
 import { toCenterData, toRecordFields, linkChanges } from 'c/kvellRecords';
+import { draftsFor } from 'c/kvellMessages';
+import { word } from 'c/kvellWords';
 import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
 
 const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
@@ -157,7 +160,8 @@ export default class KvellSalesforceApp extends LightningElement {
      * shows as what was made. The refusal outlasts the reload, which would otherwise clear it.
      */
     async save(change) {
-        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord'].includes(change.type)) return;
+        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages'].includes(change.type)) return;
+        const before = this.data; // the records as they were, to tell whom the change moves (R18)
         let failed = null; // { error }: a rejection may carry no value at all
         this.error = undefined;
         try {
@@ -169,7 +173,8 @@ export default class KvellSalesforceApp extends LightningElement {
                     if (c.type === 'removeRecord') await deleteRecord(c.id);
                     else await this.saveRecord(c.kind, c.record);
                 }
-            } else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
+            } else if (change.type === 'sendMessages') await sendMessages({ messageIds: change.ids });
+            else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
             else await deleteRecord(change.id);
         } catch (e) {
             failed = { error: e };
@@ -188,8 +193,31 @@ export default class KvellSalesforceApp extends LightningElement {
             await this.load(this.centeredOn(this.failed));
             await this.settled();
         }
+        const drafting = await this.draftMessages(before, change);
         if (failed) this.error = messageOf(failed.error);
+        if (drafting) this.error = this.error ? `${this.error} ${drafting}` : drafting;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
+    }
+
+    /**
+     * R18, MSG-1: once a change and its reload are done, the teachers it moved get a draft message,
+     * or their unsent one changes, worked out by comparing the records before and after (kvellMessages),
+     * so only what really saved is told, even after a refusal part way. The drafts save through the
+     * record service, and the records load again so To send shows them. Nothing is sent (D30).
+     * Returns what to tell the admin when a draft couldn't be saved, or ''.
+     */
+    async draftMessages(before, change) {
+        const drafts = draftsFor({ before, after: this.data, change, today: this.today });
+        if (!drafts.length) return '';
+        let problem = '';
+        try {
+            for (const d of drafts) await this.saveRecord(d.kind, d.record);
+        } catch (e) {
+            problem = `The change is saved, but a ${word('message', this.data?.words)} to a ${word('teacher', this.data?.words)} couldn't be drafted: ${messageOf(e).trim().replace(/[.!]*$/, '.')}`;
+        }
+        await this.load(this.centeredOn());
+        await this.settled();
+        return problem;
     }
 
     /** Create or update one record; a room's age groups and a special day's rooms are links. */

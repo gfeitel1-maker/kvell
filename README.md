@@ -13,7 +13,8 @@ The product decisions and the builders' spec live in the project wiki
 `npm run preview:build`, then serve the `preview` folder (the project's `kvell-preview` launch
 setting does this on port 5310). Every name in it is invented.
 In the preview you can move between days and assign cover; covers you choose last until the page
-is reloaded.
+is reloaded. A change that moves a teacher drafts a message in To send, as in Salesforce; the
+preview never sends anything.
 
 ## How the code fits together
 
@@ -27,6 +28,8 @@ is reloaded.
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellCoverPanel` | Assign cover: everyone, alphabetically, with facts and effects |
+| `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `coverageRules`, reused by the Windows version |
+| `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWords`, `kvellStyles` | The center's words, and the one visual system |
 
 The preview (`preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
@@ -37,6 +40,17 @@ saving is tried without an org. Test centers shared by every test are in `previe
 Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in `skills/`:
 `deploy-to-org` (deploy and run the Apex tests) and `load-demo-center` (fill an empty org with the
 made-up demo center, from `preview/demoRecords.js`).
+
+## Sending messages from Salesforce
+
+To send emails teachers through Salesforce's own email (`KvellController.sendMessages`), from the
+org, to each teacher's Email. Two things in the org decide whether it can:
+- **Email deliverability** (Setup, Deliverability) must allow all email. Developer Edition and new
+  orgs often start at "System email only", and then every message fails saying so.
+- **Salesforce's daily email limit** for the org (it depends on the edition; check it in the org).
+  Kvell checks there is room before sending a batch, and when there isn't, sends none and says so.
+
+A message that can't go by email can always be copied and marked as sent.
 
 ## Licence
 
