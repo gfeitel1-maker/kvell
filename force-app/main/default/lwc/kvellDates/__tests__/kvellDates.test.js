@@ -484,3 +484,109 @@ describe('ROOMS-8 TEACH-13 a week is named by its dates the same way on both wee
         expect(weekLabel('2026-12-28', '2027-01-03')).toBe('December 28, 2026 to January 3, 2027');
     });
 });
+
+// Sunday December 6, Wednesday December 9 and Wednesday December 30, 2026 (the year's end).
+const SUN = '2026-12-06';
+const WED = '2026-12-09';
+const YEAR_END = '2026-12-30';
+
+describe('LEAVE-2 the days people say without a date', () => {
+    test('"next Tuesday" is the Tuesday of next week (weeks run Monday to Sunday), still a guess to check', () => {
+        expect(dates('Out next Tuesday', SUN)).toEqual(['2026-12-08', null]);
+        expect(dates('Out next Tuesday', WED)).toEqual(['2026-12-15', null]);
+        expect(dates('Out next Tuesday', YEAR_END)).toEqual(['2027-01-05', null]);
+        // Monday: "next Friday" is next week's, not this week's.
+        expect(dates('Out next Friday')).toEqual(['2026-12-18', null]);
+        expect(read('Out next Tuesday', WED)).toMatchObject({ scattered: false });
+    });
+
+    test('"next week" and "all next week" are Monday to Friday of next week', () => {
+        for (const text of ['I am out next week', 'Out all next week', 'I need the whole of next week off']) {
+            expect(dates(text, SUN)).toEqual(['2026-12-07', '2026-12-11']);
+            expect(dates(text, WED)).toEqual(['2026-12-14', '2026-12-18']);
+            expect(dates(text, YEAR_END)).toEqual(['2027-01-04', '2027-01-08']);
+        }
+    });
+
+    test('"next week" is the center\'s open days when they are known', () => {
+        // Open Tuesday to Saturday, given out of order and with a repeat.
+        expect(readRequest('Out next week', WED, [], null, [6, 2, 3, 4, 5, 2])).toMatchObject({ startDate: '2026-12-15', endDate: '2026-12-19' });
+        expect(readRequest('Out next week', WED, [], null, [3])).toMatchObject({ startDate: '2026-12-16', endDate: null });
+        // Nothing usable reads as Monday to Friday.
+        for (const open of [[], [0, 8, 'Mon', 2.5], 'Mon-Fri']) expect(readRequest('Out next week', WED, [], null, open)).toMatchObject({ startDate: '2026-12-14', endDate: '2026-12-18' });
+    });
+
+    test('"next week" talked about with no sign anyone is away is not a day off', () => {
+        expect(dates('Can we talk next week about my schedule?', WED)).toEqual([null, null]);
+        expect(dates('Out Friday. See you next week', WED)).toEqual(['2026-12-11', null]);
+        expect(dates('Out tomorrow, back next week', WED)).toEqual(['2026-12-10', null]);
+    });
+
+    test('a weekday with "next week" in the same sentence is in next week', () => {
+        expect(dates('Out Tuesday next week', SUN)).toEqual(['2026-12-08', null]);
+        expect(dates('Out Tuesday next week')).toEqual(['2026-12-15', null]);
+        expect(dates('Next week I am out Monday and Tuesday', WED)).toEqual(['2026-12-14', '2026-12-15']);
+        expect(dates('Out Monday through Wednesday next week', YEAR_END)).toEqual(['2027-01-04', '2027-01-06']);
+        // "except Tuesday" doesn't narrow the week.
+        expect(dates('Out next week except Tuesday', WED)).toEqual(['2026-12-14', '2026-12-18']);
+        // "sat" as a word is not a weekday narrowing it.
+        expect(dates('I sat down and decided I need next week off', WED)).toEqual(['2026-12-14', '2026-12-18']);
+    });
+
+    test('"this Friday" is the next Friday on or after today', () => {
+        expect(dates('Out this Friday', SUN)).toEqual(['2026-12-11', null]);
+        expect(dates('Out this Friday', WED)).toEqual(['2026-12-11', null]);
+        expect(dates('Out this Friday', YEAR_END)).toEqual(['2027-01-01', null]);
+    });
+
+    test('"the 14th and 15th" and "14th-15th" are a range', () => {
+        for (const text of ['Out the 14th and 15th', 'Out 14th-15th', 'Out the 14th and the 15th']) {
+            expect(dates(text, SUN)).toEqual(['2026-12-14', '2026-12-15']);
+            expect(dates(text, WED)).toEqual(['2026-12-14', '2026-12-15']);
+            expect(dates(text, YEAR_END)).toEqual(['2027-01-14', '2027-01-15']);
+        }
+        expect(dates('Out the 31st and 1st', YEAR_END)).toEqual(['2026-12-31', '2027-01-01']);
+        // A number that isn't written as a day isn't listed.
+        expect(read('Out the 14th, 2 kids sick', WED)).toMatchObject({ startDate: '2026-12-14', endDate: null, scattered: false });
+    });
+
+    test('"Monday through Wednesday" is a range', () => {
+        expect(dates('Out Monday through Wednesday', SUN)).toEqual(['2026-12-07', '2026-12-09']);
+        expect(dates('Out Monday through Wednesday', WED)).toEqual(['2026-12-14', '2026-12-16']);
+        expect(dates('Out Monday through Wednesday', YEAR_END)).toEqual(['2027-01-04', '2027-01-06']);
+        expect(dates('Out next Monday to next Wednesday', WED)).toEqual(['2026-12-14', '2026-12-16']);
+        // A week is not the end of a range.
+        expect(dates('Out Monday to next week', WED)).toEqual(['2026-12-14', null]);
+        expect(read('Out Monday and next week', WED)).toMatchObject({ startDate: '2026-12-14', endDate: null, scattered: false });
+    });
+
+    test('"the rest of the week" is today to the last open day of this week', () => {
+        expect(dates('Sick, out the rest of the week', WED)).toEqual(['2026-12-09', '2026-12-11']);
+        expect(dates('Sick, out for rest of this week', YEAR_END)).toEqual(['2026-12-30', '2027-01-01']);
+        expect(dates('Sick, out the rest of the week', '2026-12-11')).toEqual(['2026-12-11', null]);
+        // A center open on Saturday: Saturday is the last day.
+        expect(readRequest('Out the rest of the week', WED, [], null, [1, 2, 3, 4, 5, 6])).toMatchObject({ startDate: '2026-12-09', endDate: '2026-12-12' });
+    });
+
+    test('"out until Thursday" and "not back until next week" still name the last day off', () => {
+        expect(dates('Out until Thursday', SUN)).toEqual([null, '2026-12-10']);
+        expect(dates('Out until Thursday', WED)).toEqual([null, '2026-12-10']);
+        expect(dates('Out until Thursday', YEAR_END)).toEqual([null, '2026-12-31']);
+        expect(dates("Won't be back until next week", WED)).toEqual([null, '2026-12-13']);
+    });
+});
+
+describe('LEAVE-5 the days people say without a date', () => {
+    test('"tomorrow and Wednesday" is a range when in a row, otherwise the first day and the note to check', () => {
+        expect(read('Out tomorrow and Wednesday')).toMatchObject({ startDate: '2026-12-08', endDate: '2026-12-09', scattered: false });
+        expect(read('Out tomorrow and Wednesday', SUN)).toMatchObject({ startDate: '2026-12-07', endDate: null, scattered: true });
+        expect(read('Out tomorrow and Wednesday', WED)).toMatchObject({ startDate: '2026-12-10', endDate: null, scattered: true });
+        expect(read('Out tomorrow and Wednesday', YEAR_END)).toMatchObject({ startDate: '2026-12-31', endDate: null, scattered: true });
+        expect(read('Out the 14th and 16th', WED)).toMatchObject({ startDate: '2026-12-14', endDate: null, scattered: true });
+    });
+
+    test('"the rest of the week" with no open day left this week stays empty', () => {
+        expect(dates('Sick, out the rest of the week', SUN)).toEqual([null, null]);
+        expect(dates('Sick, out the rest of the week', '2026-12-12')).toEqual([null, null]);
+    });
+});

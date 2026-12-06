@@ -24,6 +24,8 @@ const DATE = new RegExp(
         // "Monday the 14th", "Mon, Dec 14", "Mon 12/14": a date written after the weekday decides it.
         `(?<wd>(?:(?<wdNext>next|this)\\s+)?(?<wdN>${WEEKDAY})s?(?![a-z])\\.?(?:,?\\s+(?:(?<wdM>${MONTH})\\s+(?<wdMD>\\d{1,2})${ORD}(?:,?\\s*(?<wdY>\\d{4})(?!\\d))?|(?<wdNM>\\d{1,2})\\/(?<wdND>\\d{1,2})(?:\\/(?<wdNY>\\d{4}|\\d{2}))?|the\\s+(?<wdTD>\\d{1,2})${ORD}|(?<wdOD>\\d{1,2})(?:st|nd|rd|th))(?![\\d:/a-z]))?)`,
         '(?<rel>the day after tomorrow|day after tomorrow|tomorrow|today)(?![a-z])',
+        // "next week", "all next week", "the rest of the week": the center's open days in that week.
+        '(?<span>(?<spanAll>(?:all|the\\s+whole)\\s+(?:of\\s+)?)?next\\s+week|(?:the\\s+)?rest\\s+of\\s+(?:the|this)\\s+week)(?![a-z])',
         '(?<ord>(?:the\\s+)?(?<ordD>\\d{1,2})(?:st|nd|rd|th)(?![a-z]))'
     ].join('|')})`,
     'g'
@@ -49,8 +51,18 @@ const BARE_BEFORE = /(?<![\d/:.,])(\d{1,2})\s*(?:-|–|—|to|through|thru|until
 const WORD_WEEKDAYS = ['sat', 'sun'];
 const WEEKDAY_CUE = /(?:\b(?:on|this|next|until|till|til|thru|through|from|by|to)\s+|[-–—]\s*)$/;
 const SENTENCE_START = /(?:^|[.!?]\s+|\n\s*)$/;
+// "next week" and "the rest of the week" are said about other things too ("can we talk next week?"):
+// they are days off only in a sentence that says someone is away.
+const AWAY = /\b(?:out|off|away|absent|leave|vacation|trip|holiday|sick|ill|miss|missing|cover|back|until|till)\b|(?:not|n't|cannot)\s+(?:be\s+)?(?:in|com|make|there|work)/;
+const NEXT_WEEK = /\bnext\s+week(?![a-z])/g;
+const SEE_YOU = /\bsee you\s*$/;
+// "out next week except Tuesday": a weekday after these is not the day off.
+const EXCEPT = /\b(?:except|but|besides|other than|apart from|not)\s+(?:on\s+)?$/;
+const MONDAY_TO_FRIDAY = [1, 2, 3, 4, 5];
 // Not the start of a range of times ("Dec 9, 1-5pm").
 const LISTED_DAY = new RegExp(`(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)(\\d{1,2})${ORD}(?![\\d:/a-z])(?!\\s*(?:a\\.?m|p\\.?m))(?!\\s*(?:-|–|—|to)\\s*\\d)`, 'y');
+// "the 14th and 15th": with no month, only a day written with "th" ("and 2 kids" is not a day).
+const LISTED_ORDINAL = /(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?![\d:/a-z])/y;
 // Between days listed in full ("Dec 9 and Dec 11", "Thursday, Friday"); dates with their month may
 // also be listed one to a line, with or without a bullet ("•", "*"; "-" would be a range).
 const LIST_SEP = /\s*,\s*(?:and\s+)?|\s+and\s+/y;
@@ -124,12 +136,52 @@ function partsOf(g, base) {
         if (g.wdNM) return { month: Number(g.wdNM), day: Number(g.wdND), year: g.wdNY ? fullYear(g.wdNY) : null };
         if (g.wdTD || g.wdOD) return { day: Number(g.wdTD ?? g.wdOD) };
         const target = WEEKDAYS.indexOf(g.wdN.slice(0, 3)) + 1;
-        let ahead = (target - weekdayOf(base) + 7) % 7;
-        if (ahead === 0 && g.wdNext === 'next') ahead = 7;
-        return { date: addDays(base, ahead) };
+        // "next Tuesday" is the Tuesday of next week (weeks run Monday to Sunday).
+        if (g.wdNext === 'next') return { date: addDays(mondayAfter(base), target - 1) };
+        return { date: addDays(base, (target - weekdayOf(base) + 7) % 7) };
     }
     if (g.rel) return { date: addDays(base, g.rel === 'today' ? 0 : g.rel === 'tomorrow' ? 1 : 2) };
     return { day: Number(g.ordD) };
+}
+
+/** The Monday that starts the week after this date's (weeks run Monday to Sunday). */
+const mondayAfter = (date) => addDays(date, 8 - weekdayOf(date));
+
+/** A weekday alone ("Monday", "tues"), with no "next" or "this" and no date after it. */
+const plainWeekday = (g) => Boolean(g.wd && !g.wdNext && !g.wdMD && !g.wdNM && !g.wdTD && !g.wdOD);
+
+/**
+ * "next week" (or "all next week"): the open days of next week, first to last; "the rest of the
+ * week": the open days left in this week from `base` on, or null when none are left. `open` is the
+ * center's open weekdays, Monday (1) to Sunday (7), in order.
+ */
+function weekSpan(g, base, open) {
+    const weekday = weekdayOf(base);
+    if (g.span.includes('next')) {
+        const monday = mondayAfter(base);
+        return [addDays(monday, open[0] - 1), addDays(monday, open.at(-1) - 1)];
+    }
+    const left = open.filter((d) => d >= weekday);
+    return left.length ? [addDays(base, left[0] - weekday), addDays(base, left.at(-1) - weekday)] : null;
+}
+
+/** Where the sentence holding `index` starts and ends (at ".", "!", "?" or a new line). */
+function sentenceAround(text, index) {
+    const marks = ['.', '!', '?', '\n'];
+    const start = Math.max(...marks.map((c) => text.lastIndexOf(c, index - 1))) + 1;
+    const ends = marks.map((c) => text.indexOf(c, index)).filter((i) => i >= 0);
+    return [start, ends.length ? Math.min(...ends) : text.length];
+}
+
+/** Whether a weekday alone, read as a day, is between `from` and `to` (not after "except"). */
+function weekdayBetween(text, from, to, original) {
+    const scan = new RegExp(DATE.source, 'g');
+    scan.lastIndex = from;
+    for (let m = scan.exec(text); m && m.index < to; m = scan.exec(text)) {
+        const excepted = EXCEPT.test(text.slice(Math.max(0, m.index - 14), m.index));
+        if (plainWeekday(m.groups) && !excepted && !isDoubtfulWeekday(m.groups, text, m.index, original, false)) return true;
+    }
+    return false;
 }
 
 /** The date of some parts, the first one on or after `from` unless a year is given. */
@@ -158,6 +210,7 @@ function isDoubtfulWeekday(g, text, index, original, startsRange) {
 
 /** How a date is written, for lists: only dates written the same way are listed together. */
 function dateKind(g) {
+    if (g.span) return 'span';
     if (g.rel) return 'relative';
     if (g.md || g.dm || g.num || g.wdMD || g.wdNM) return 'dated';
     return g.wd && !g.wdTD && !g.wdOD ? 'weekday' : 'day';
@@ -172,11 +225,13 @@ function listedAfter(text, at, g, start, first, base, original) {
     const listed = [];
     let previous = first;
     for (;;) {
-        LISTED_DAY.lastIndex = at;
-        const bare = start.month ? LISTED_DAY.exec(text) : null;
+        // "Dec 9, 10 and 11" lists days of its month; "the 14th and 15th" days written with "th".
+        const listedDay = start.month ? LISTED_DAY : kind === 'day' ? LISTED_ORDINAL : null;
+        if (listedDay) listedDay.lastIndex = at;
+        const bare = listedDay?.exec(text);
         if (bare) {
             listed.push(resolve({ day: Number(bare[1]), month: start.month, year: start.year }, first));
-            at = LISTED_DAY.lastIndex;
+            at = listedDay.lastIndex;
             continue;
         }
         LIST_SEP.lastIndex = at;
@@ -186,9 +241,11 @@ function listedAfter(text, at, g, start, first, base, original) {
         const from = at + sep[0].length;
         DATE.lastIndex = from;
         const next = DATE.exec(text);
-        if (next?.index !== from || dateKind(next.groups) !== kind || isDoubtfulWeekday(next.groups, text, from, original, false)) break;
-        // A weekday is the next one after the day before it; "tomorrow" counts from the day it was sent.
-        const date = resolve(partsOf(next.groups, kind === 'weekday' ? previous : base), first);
+        // "tomorrow and Wednesday": a weekday may follow a word like "tomorrow".
+        const fits = next?.index === from && (dateKind(next.groups) === kind || (kind === 'relative' && dateKind(next.groups) === 'weekday'));
+        if (!fits || isDoubtfulWeekday(next.groups, text, from, original, false)) break;
+        // A weekday alone is the next one after the day before it; "tomorrow" and "next Tuesday" count from the day it was sent.
+        const date = resolve(partsOf(next.groups, plainWeekday(next.groups) ? addDays(previous, 1) : base), first);
         listed.push(date);
         previous = date ?? previous;
         at = from + next[0].length;
@@ -200,15 +257,35 @@ function listedAfter(text, at, g, start, first, base, original) {
  * Every date mentioned, in order, each with the end of its range if it has one; `scattered` when
  * days that aren't in a row are listed after it ("Dec 9 and 11").
  */
-function findDates(text, base, original) {
+function findDates(text, base, original, open) {
     const found = [];
+    // "Tuesday next week", "next week I'm out Monday and Tuesday": a weekday alone in a sentence
+    // that says "next week" (not "back next week" or "see you next week") is in next week.
+    const nextWeek = [...text.matchAll(NEXT_WEEK)]
+        .filter((m) => {
+            const before = text.slice(Math.max(0, m.index - 30), m.index);
+            return !RETURN.test(before) && !SEE_YOU.test(before);
+        })
+        .map((m) => sentenceAround(text, m.index));
+    const inNextWeek = (i) => nextWeek.some(([from, to]) => i >= from && i < to);
     DATE.lastIndex = 0;
     let match;
     while ((match = DATE.exec(text))) {
         const g = match.groups;
         let index = match.index;
         let end = index + match[0].length;
-        let start = partsOf(g, base);
+        if (g.span) {
+            DATE.lastIndex = end;
+            const [from, to] = sentenceAround(text, index);
+            const span = weekSpan(g, base, open);
+            // "next week I'm out Tuesday": the weekday says which day; "all next week" is the whole week.
+            const narrowed = !g.spanAll && g.span.includes('next') && weekdayBetween(text, from, to, original);
+            if (span && !narrowed && AWAY.test(text.slice(from, to))) {
+                found.push({ index, end, ...around(text, index, false), scattered: false, kind: 'span', startDate: span[0], endDate: span[1] > span[0] ? span[1] : null });
+            }
+            continue;
+        }
+        let start = partsOf(g, plainWeekday(g) && inNextWeek(index) ? mondayAfter(base) : base);
         let last = null;
         let lastWeekday = null;
         let scattered = false;
@@ -227,7 +304,8 @@ function findDates(text, base, original) {
         if (join) {
             DATE.lastIndex = end + join[0].length;
             next = DATE.exec(text);
-            if (next?.index !== end + join[0].length) next = null;
+            // "from Monday to next week" is not a range read.
+            if (next?.index !== end + join[0].length || next.groups.span) next = null;
         }
         // "Sat-Sun" starts a range to another day; "sat through today" is not a sign of one.
         if (isDoubtfulWeekday(g, text, index, original, Boolean(next && !next.groups.rel))) {
@@ -238,7 +316,8 @@ function findDates(text, base, original) {
             const after = end + join[0].length;
             if (next) {
                 last = partsOf(next.groups, base);
-                if (next.groups.wd && last.date) lastWeekday = next.groups;
+                // "Friday to Monday" counts on from the Friday; "next Monday to next Wednesday" from today.
+                if (plainWeekday(next.groups)) lastWeekday = next.groups;
                 end = after + next[0].length;
             } else {
                 BARE_DAY.lastIndex = after;
@@ -266,17 +345,20 @@ function findDates(text, base, original) {
         // "the 21st to 23rd of December": the first day takes the month the last one names.
         if (last && !start.month && !start.date && last.month) Object.assign(start, { month: last.month, year: last.year });
         DATE.lastIndex = end;
-        const before = text.slice(Math.max(0, index - 30), index);
-        const returning = RETURN.test(before);
-        const until = !last && UNTIL.test(before);
-        const backUntil = until && BACK_UNTIL.test(before);
         const first = resolve(start, base);
         if (!first) continue;
         // "Friday to Monday": the Monday after that Friday.
         const through = last ? resolve(lastWeekday ? partsOf(lastWeekday, first) : last, first) : null;
-        found.push({ index, end, returning, until, backUntil, scattered, kind: dateKind(g), startDate: first, endDate: through && through > first ? through : null });
+        found.push({ index, end, ...around(text, index, Boolean(last)), scattered, kind: dateKind(g), startDate: first, endDate: through && through > first ? through : null });
     }
     return found;
+}
+
+/** What the words just before a date say: a return ("back on"), or a last day ("until") unless it starts a range. */
+function around(text, index, ranged) {
+    const before = text.slice(Math.max(0, index - 30), index);
+    const until = !ranged && UNTIL.test(before);
+    return { returning: RETURN.test(before), until, backUntil: until && BACK_UNTIL.test(before) };
 }
 
 /** Hours as written to "HH:MM": with am or pm, or alone (9 to 11 is morning, 1 to 6 afternoon). */
@@ -363,9 +445,13 @@ function isDate(value) {
  * - scattered: true when days that aren't in a row are listed ("Dec 9 and 11", "Dec 9 and Dec 11",
  *   "Monday and Wednesday"): only the first is read, for the admin to check. "sat" and "sun" are
  *   read as days only with a sign they are one ("on sat", "Sat-Sun", "next sun", "Sat the 12th", or capitalised mid-sentence).
+ * - "next Tuesday" is the Tuesday of next week (weeks run Monday to Sunday); "next week" and "all
+ *   next week" are the first to last of `openDays` next week (the center's open weekdays, Monday
+ *   (1) to Sunday (7); Monday to Friday when not given), and "the rest of the week" from the day to
+ *   the last of them this week, read only in a sentence that says someone is away.
  * Anything it can't read is null. `today` is "YYYY-MM-DD"; teachers have { id, email }.
  */
-export function readRequest(text, today, teachers, closes) {
+export function readRequest(text, today, teachers, closes, openDays) {
     const guess = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
     if (typeof text !== 'string' || !text.trim()) return guess;
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -392,7 +478,8 @@ export function readRequest(text, today, teachers, closes) {
     // The date sent with the From line chosen (the teacher's own email), else the first one given.
     const sentOn = (list) => list.map(headerDate).find((d) => d && d <= today);
     const base = (chosen && sentOn(chosen.sent)) ?? sentOn(sent) ?? today;
-    const all = findDates(words, base, original);
+    const open = Array.isArray(openDays) ? [...new Set(openDays)].filter((d) => Number.isInteger(d) && d >= 1 && d <= 7).sort((a, b) => a - b) : [];
+    const all = findDates(words, base, original, open.length ? open : MONDAY_TO_FRIDAY);
     const dates = all.filter((d) => !d.returning);
     // A date written out in the message ("Tuesday Dec 8") beats a word like "tomorrow" or "Monday"
     // in a subject line, which is often written in a hurry (S3).
