@@ -46,10 +46,6 @@ export default class KvellApp extends LightningElement {
         return this.state.data?.teachers ?? [];
     }
 
-    get ageGroups() {
-        return this.state.data?.ageGroups ?? [];
-    }
-
     get dateLabel() {
         const date = this.state.date;
         if (!date) return '';

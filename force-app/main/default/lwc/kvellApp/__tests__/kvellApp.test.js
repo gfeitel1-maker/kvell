@@ -61,7 +61,7 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('c-kvell-cover-panel')).toBeNull();
     });
 
-    test('ACT-5 closing the panel, or moving to another day, puts it away', async () => {
+    test('ACT-5 SHOW-15 closing the panel, or moving to another day, puts it away', async () => {
         const el = render();
         const saved = jest.fn();
         el.addEventListener('save', saved);

@@ -11,48 +11,10 @@
     font-size: 1.1rem;
 }
 
-/* The day at a glance, and the filter for rooms that need attention. */
-.summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
-.counts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.count {
-    padding: 6px 12px;
-    background: var(--kv-white);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    font-size: 0.85rem;
-}
-
-.count_alert {
-    border: 2px solid var(--kv-blue);
-    color: var(--kv-blue);
-    font-weight: 600;
-}
-
-.filter[aria-pressed='true'] {
-    background: var(--kv-blue);
-    color: var(--kv-white);
-}
-
 /* With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31). */
 .scroller {
     overflow: auto;
-    max-height: calc(100vh - 200px);
+    max-height: calc(100vh - 160px);
     background: var(--kv-white);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius);
@@ -83,10 +45,18 @@
 .room-head {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 6px;
     padding: 10px 4px 6px;
     border-left: 1px solid var(--kv-line);
     font-size: 0.8rem;
+}
+
+.room-title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 4px;
 }
 
 .room-name {
@@ -94,20 +64,9 @@
     font-size: 1rem;
 }
 
-.room-needs {
-    font-weight: 600;
-}
-
-.status_alert {
-    color: var(--kv-blue);
-    font-weight: 600;
-}
-
 /* Each lane's teacher, named once at the top like a spreadsheet's column headings. */
 .lane-names {
     display: grid;
-    margin-top: 6px;
-    margin-right: 114px;
 }
 
 .lane-name {
@@ -156,46 +115,25 @@
 
 .column {
     position: relative;
-    display: grid;
-    grid-template-columns: 1fr 110px;
-    gap: 4px;
     border-left: 1px solid var(--kv-line);
-    padding: 0 4px;
+    margin: 0 4px;
 }
 
-.lanes,
-.alerts {
-    position: relative;
-}
-
+/* A teacher's lane: white with their name while in the room (D63). */
 .item {
     position: absolute;
     box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
     padding: 4px 6px;
     border: 3px solid transparent;
     background-clip: padding-box;
-    font: inherit;
     font-size: 0.8rem;
+    font-weight: 600;
     line-height: 1.2;
-    text-align: left;
     color: var(--kv-ink);
     overflow: hidden;
     overflow-wrap: break-word;
-    cursor: pointer;
 }
 
-.item-label {
-    font-weight: 600;
-}
-
-.item-sub {
-    font-size: 0.75rem;
-}
-
-/* In the room: a white card. */
 .item_here {
     background-color: var(--kv-white);
     outline: 1px solid var(--kv-line);
@@ -212,27 +150,9 @@
     color: var(--kv-blue);
 }
 
-/* Away from the room (break, planning, absent, elsewhere): quiet, dashed, words in grey. */
-.item_break,
-.item_absent,
+/* Away from the room: grey shading, no words; the why is on hover (D63). */
 .item_away {
-    color: var(--kv-muted);
-    outline: 1px dashed var(--kv-line);
-    outline-offset: -3px;
-    border-radius: var(--kv-radius-small);
-}
-
-.item_break {
-    background: repeating-linear-gradient(135deg, var(--kv-grey), var(--kv-grey) 4px, var(--kv-white) 4px, var(--kv-white) 8px);
-    background-clip: padding-box;
-}
-
-.item_absent {
     background-color: var(--kv-grey);
-}
-
-.item_absent .item-label {
-    text-decoration: line-through;
 }
 
 .item_conflict {
@@ -242,22 +162,35 @@
     color: var(--kv-blue);
 }
 
-.alert {
+/* Problems: blue shade with a pattern across the room, so colour is never the only sign (D62). */
+.band {
     position: absolute;
     left: 0;
     right: 0;
+    z-index: 1;
     box-sizing: border-box;
-    min-height: 30px;
-    padding: 4px 6px;
+    min-height: 6px;
+    padding: 0;
+    margin: 0;
+    border: 0;
     font: inherit;
-    font-size: 0.75rem;
-    line-height: 1.2;
-    text-align: left;
-    border-radius: var(--kv-radius-small);
-    overflow: hidden;
 }
 
-button.alert {
+/* Under: a strong wash with diagonal stripes and a solid edge. */
+.band_under {
+    background: repeating-linear-gradient(45deg, var(--kv-blue-wash), var(--kv-blue-wash) 6px, var(--kv-blue-tint) 6px, var(--kv-blue-tint) 12px);
+    border-left: 4px solid var(--kv-blue);
     cursor: pointer;
-    z-index: 1;
+}
+
+/* No lead: a light wash with a dashed edge. */
+.band_nolead {
+    background: var(--kv-blue-tint);
+    border-left: 4px dashed var(--kv-blue);
+    cursor: pointer;
+}
+
+/* Need unknown: grey stripes; nothing to assign. */
+.band_unknown {
+    background: repeating-linear-gradient(-45deg, var(--kv-line), var(--kv-line) 4px, transparent 4px, transparent 10px);
 }
