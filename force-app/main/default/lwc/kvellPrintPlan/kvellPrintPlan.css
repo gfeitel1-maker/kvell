@@ -94,3 +94,62 @@
 .stretches tr {
     break-inside: avoid;
 }
+
+/* Which rooms are on the paper, when only the changed ones are (SETUP-75), said under the title. */
+.scope {
+    margin: -6pt 0 12pt;
+}
+
+/*
+ * SETUP-76: the day on one page. Short parts (who is out, the covers, the rooms under), then every
+ * room in a line, set a step smaller and tighter than a room's page so a center of 30 rooms fits one
+ * Letter page.
+ */
+.sheet {
+    font-size: 9pt;
+}
+
+.sheet .title {
+    margin-bottom: 6pt;
+}
+
+.sheet .page-head {
+    margin-bottom: 8pt;
+    padding-bottom: 4pt;
+}
+
+.sheet .big {
+    font-size: 14pt;
+}
+
+.part {
+    margin-bottom: 8pt;
+}
+
+.part-title {
+    margin: 0 0 2pt;
+    font-size: 11pt;
+}
+
+.part-text {
+    margin: 0;
+}
+
+.part-list {
+    margin: 0;
+    padding-left: 14pt;
+}
+
+.col-room {
+    width: 12em;
+}
+
+.day-rooms th,
+.day-rooms td {
+    padding: 1.5pt 4pt;
+}
+
+.day-rooms tbody th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}

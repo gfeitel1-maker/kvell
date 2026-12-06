@@ -37,9 +37,15 @@ saving is tried without an org. Test centers shared by every test are in `previe
 
 ## In Salesforce
 
-Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in `skills/`:
-`deploy-to-org` (deploy and run the Apex tests) and `load-demo-center` (fill an empty org with the
-made-up demo center, from `preview/demoRecords.js`).
+Kvell's own org has the CLI alias `kvell`. Repeatable steps are skill folders in `skills/`, each a
+`SKILL.md` with plain steps any agent can follow:
+- `add-protocol-statement`: add or change a protocol statement together with the test that proves it.
+- `deploy-to-org`: deploy to the org and run the Apex tests.
+- `load-demo-center`: fill an empty org with the made-up demo center, from `preview/demoRecords.js`.
+- `visual-design`: the design rules, steps and review checklist, with `shoot.mjs` to screenshot every screen.
+- `styling-conventions`: the catalogue of tokens, shared classes and layout patterns to use.
+- `morning-test`: measure a real sick-call morning end to end in the preview.
+- `operate-kvell`: operate Kvell as the admin through the AI connector.
 
 ## Sending messages from Salesforce
 

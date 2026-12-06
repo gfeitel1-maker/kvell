@@ -185,11 +185,11 @@ describe('SHOW-1 one visual system', () => {
  * calendar are being fixed apart). Take a file off its list when it is fixed; never add a new one.
  */
 const PENDING = {
-    rawValues: ['kvellApp.css', 'kvellCalendar.css', 'kvellHome.css', 'kvellNav.css', 'kvellSalesforceApp.css'],
-    breakpoints: ['kvellApp.css', 'kvellHome.css'],
-    listResets: ['kvellTeacherWeek.css'],
+    rawValues: ['kvellApp.css'],
+    breakpoints: ['kvellApp.css'],
+    listResets: [],
     copies: [],
-    bareCards: ['kvellSalesforceApp.html']
+    bareCards: []
 };
 const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const htmlFiles = fs
@@ -287,7 +287,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
 
     test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
         const shadowOk = (value) => value.split(/,(?![^(]*\))/).map((v) => v.trim()).every((v) =>
-            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay|lift-shadow)\)$/.test(v) || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-[a-z0-9-]+\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
+            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay)\)$/.test(v) || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-[a-z0-9-]+\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             const bad = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/box-shadow\s*:\s*([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => !shadowOk(v));
             expect([path.basename(file), bad]).toEqual([path.basename(file), []]);

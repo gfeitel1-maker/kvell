@@ -45,8 +45,8 @@ const SNAP_MINUTES = 5;
  * heading is chosen; `needdata` { date }, once per date, with the first day of the week shown that
  * the records don't cover (the frame passes it on); `save` { change: { type: 'saveRecord', kind:
  * 'teacher', record: { id, active: false }, token } } or { change: { type: 'removeRecord', kind:
- * 'cover', id, token } } or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, token },
- * TEACH-42), each settled when `saved` answers its token.
+ * 'cover', id, token } } or a usual block moved or copied ({ type: 'saveRecord' | 'saveRecords', …, how: 'move' | 'copy', token },
+ * TEACH-42; `how` names it "Moved" or "Copied" in the history, HIST-6), each settled when `saved` answers its token.
  */
 export default class KvellTeacherWeek extends LightningElement {
     input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
@@ -312,7 +312,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const token = `teacher-week-${++tokens}`;
         this.pendingMove = { token, done: moved.done, failed: moved.failed };
         this.status = moved.said;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...moved.change, token } } }));
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...moved.change, how: copy ? 'copy' : 'move', token } } }));
     }
 
     // ---------- a block's Move… and Copy… (TEACH-43), the route without dragging ----------
@@ -509,19 +509,20 @@ function placeOf(seg, words, roomsById) {
                 ? { kind: 'cover', label: `${Word('covering', words)} ${room(seg.roomId)}`, said: `${word('covering', words)} ${room(seg.roomId)}`, mark: 'kv-mark-cover' }
                 : { kind: 'room', label: room(seg.roomId), said: `in ${room(seg.roomId)}`, mark: 'kv-mark-ok' };
         case 'break':
-            // White with a line and its label (U13): grey means closed time on every week and the grid.
-            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-empty seg_away' };
+            // The shared marks for where a teacher is, as Coverage's Teachers view draws them (U13, SHOW-42):
+            // a break is white with a line and muted words; grey means closed time on every week and the grid.
+            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-break' };
         case 'planning':
-            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-empty seg_away' };
+            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-break' };
         case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-empty' };
+            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-shift' };
         case 'absent':
-            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
+            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-absent' };
         default: {
             const names = seg.roomIds.map(room).join(' and ');
-            // Counted in no room, so the plain mark of being in no room, with its own outline: never
-            // the striped "under" mark, which means a room under ratio everywhere else.
-            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-empty' };
+            // Counted in no room: the shared double-booked problem mark (deep blue outline all round and
+            // the drawn warning icon, D59, D62), never the striped "under" mark kept for a room under ratio.
+            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-double' };
         }
     }
 }

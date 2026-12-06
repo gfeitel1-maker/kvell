@@ -2,10 +2,11 @@ import { createElement } from 'lwc';
 import KvellPrintPlan from 'c/kvellPrintPlan';
 import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
-function render(data, today = MONDAY) {
+function render(data, today = MONDAY, which) {
     const el = createElement('c-kvell-print-plan', { is: KvellPrintPlan });
     el.data = data;
     el.today = today;
+    if (which) el.which = which;
     document.body.appendChild(el);
     return el;
 }
@@ -129,5 +130,72 @@ describe('printed daily plan', () => {
         const empty = createElement('c-kvell-print-plan', { is: KvellPrintPlan });
         document.body.appendChild(empty);
         expect(empty.shadowRoot.querySelector('article')).toBeNull();
+    });
+});
+
+describe('printing only what changed, or the day on one page', () => {
+    test('SETUP-75 only the rooms with changes or covers, each still on its own page, with how many of how many said under the title', () => {
+        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
+        const el = render(data, MONDAY, 'changed');
+        expect(rooms(el).map((r) => r.dataset.roomId)).toEqual(['r-tod']);
+        expect([text(el, 'h1'), text(el, '.scope')]).toEqual(['Daily plan · Monday, December 7', 'Only rooms with changes or covers: 1 of 2 rooms']);
+        const calm = render(smallCenter({ words: { rooms: 'classes', room: 'class', cover: 'sub' } }), MONDAY, 'changed');
+        expect([rooms(calm).length, text(calm, '.scope'), text(calm, '.note')]).toEqual([0, 'Only classes with changes or subs: 0 of 2 classes', 'No classes with changes or subs today.']);
+        const one = smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] });
+        one.rooms = one.rooms.slice(0, 1);
+        expect(text(render(one, MONDAY, 'changed'), '.scope')).toBe('Only rooms with changes or covers: 1 of 1 room');
+        // Every room, the default, says nothing about scope.
+        expect(render(data).shadowRoot.querySelector('.scope')).toBeNull();
+    });
+
+    test('SETUP-76 the day on one page: who is out (never why), the covers, the rooms under and every room in a line', () => {
+        const data = smallCenter({
+            absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '06:00', end: '10:00' }]
+        });
+        data.center = { ...data.center, name: 'Maple Street Early Learning' };
+        const el = render(data, MONDAY, 'summary');
+        expect(rooms(el)).toHaveLength(0);
+        const part = (key) => el.shadowRoot.querySelector(`[data-part="${key}"]`);
+        expect([text(el, 'h1'), text(el, '.center'), text(el, '.big')]).toEqual(['Day summary · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026']);
+        expect([text(part('out'), 'h2'), text(part('out'), 'p')]).toEqual(['Absent today', 'Ben Sample']);
+        expect([text(part('covers'), 'h2'), [...part('covers').querySelectorAll('li')].map((li) => li.textContent)]).toEqual(['Covers', ['Cara Float in Pre-K, 7:00 AM to 10:00 AM']]);
+        expect([text(part('under'), 'h2'), [...part('under').querySelectorAll('li')].map((li) => li.textContent)]).toEqual(['Rooms under', ['Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM']]);
+        const table = part('rooms').querySelector('table');
+        expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual(['Room', 'Needs', 'Today']);
+        expect(rows(part('rooms'))).toEqual([
+            ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample'],
+            ['Pre-K', 'Needs 1', 'Fully staffed; covering: Cara Float']
+        ]);
+        expect([...table.querySelectorAll('tbody tr')].map((tr) => tr.className)).toEqual(['problem', '']);
+        expect([text(table, 'caption'), table.querySelector('caption').className]).toEqual(['Every room, Monday, December 7, 2026', 'sr']);
+        expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE');
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellPrintPlan.css'), 'utf8');
+        expect(css).toMatch(/\.sheet \{\s*font-size: 9pt;/);
+    });
+
+    test('SETUP-76 a quiet day says so in the center\'s words; a closed day and a day not loaded say so plainly', () => {
+        const words = { absent: 'away', cover: 'sub', rooms: 'classes', room: 'class', under: 'short', closedDay: 'snow day' };
+        const el = render(smallCenter({ words }), MONDAY, 'summary');
+        const part = (key) => el.shadowRoot.querySelector(`[data-part="${key}"]`);
+        expect([text(part('out'), 'h2'), text(part('out'), 'p'), text(part('covers'), 'h2'), text(part('covers'), 'p'), text(part('under'), 'h2'), text(part('under'), 'p')])
+            .toEqual(['Away today', 'Nobody', 'Subs', 'No subs placed.', 'Classes short', 'Every class is fully staffed.']);
+        expect(text(part('rooms'), 'thead th')).toBe('Class');
+        const closed = render({ ...smallCenter(), words }, '2026-12-12', 'summary');
+        expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center')]).toEqual(['Day summary · Saturday, December 12', 'Snow day today.', null]);
+        const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } }, MONDAY, 'summary');
+        expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");
+        const none = render({ ...smallCenter(), rooms: [] }, MONDAY, 'summary');
+        expect(none.shadowRoot.querySelector('[data-part="rooms"]')).toBeNull();
+        const empty = createElement('c-kvell-print-plan', { is: KvellPrintPlan });
+        empty.which = 'summary';
+        document.body.appendChild(empty);
+        expect(empty.shadowRoot.querySelector('article')).toBeNull();
+    });
+
+    test('SHOW-91 with the lead check off, a lead out prints no "no lead"; turned on, it does', () => {
+        const absences = [absent('t-ana', '09:00', '10:00')];
+        expect(render(smallCenter({ absences })).shadowRoot.innerHTML).not.toMatch(/lead/i);
+        expect(render(leadCenter({ absences })).shadowRoot.innerHTML).toContain('no lead');
     });
 });

@@ -26,6 +26,7 @@ export default class KvellHome extends LightningElement {
     copied = '';
     fallback = '';
     printing = false; // the daily plan is drawn, to print once it has rendered
+    printChoice = null; // what to print, as chosen (SETUP-75); null is the default: the changed rooms when there are any
     toPrint = false;
     afterPrint = () => {
         this.printing = false;
@@ -73,9 +74,35 @@ export default class KvellHome extends LightningElement {
         return Boolean(this.view.chosen) && !this.phone;
     }
 
-    /** On a phone the messages waiting sit near the top, so Today's plan leaves them out. */
+    /**
+     * On a phone the messages waiting and Record absence sit near the top, so Today's plan leaves them
+     * out. Print carries its choices (SETUP-75, SETUP-76), the one chosen checked, its button and note
+     * naming what will print.
+     */
     get planShown() {
-        return this.phone ? this.view.plan.filter((a) => a.key !== 'email') : this.view.plan;
+        const plan = this.phone ? this.view.plan.filter((a) => a.key !== 'email' && a.key !== 'absence') : this.view.plan;
+        return plan.map((a) => {
+            if (!a.choices) return a;
+            const chosen = this.chosenPrint;
+            const summary = chosen === 'summary';
+            return {
+                ...a,
+                label: summary ? a.summaryLabel : a.label,
+                note: summary ? a.summaryNote : a.note,
+                choices: a.choices.map((c) => ({ ...c, checked: c.value === chosen, id: `print-${c.value}` }))
+            };
+        });
+    }
+
+    /** What Print prints: the choice made, while it is still offered, else the first offered. */
+    get chosenPrint() {
+        const print = this.view.plan.find((a) => a.key === 'print');
+        if (!print) return 'all';
+        return print.choices.some((c) => c.value === this.printChoice) ? this.printChoice : print.defaultChoice;
+    }
+
+    choosePrint(event) {
+        this.printChoice = event.currentTarget.value;
     }
 
     /** A teacher found in Record absence (SHOW-69): Time off's Record absence, with them chosen. */
@@ -139,8 +166,18 @@ export default class KvellHome extends LightningElement {
     planAction(event) {
         const action = event.currentTarget.dataset.action;
         if (action === 'email') this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
+        else if (action === 'absence') this.startAbsence();
         else if (action === 'print') this.printPlan();
         else this.copySummary();
+    }
+
+    /**
+     * SHOW-90: Record an absence opens Time off's Record absence dated today, with the center's "Sick"
+     * reason chosen when its list has one (the frame hands both on; the home never shows the reason).
+     */
+    startAbsence() {
+        const action = this.view.plan.find((a) => a.key === 'absence');
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence: { date: this.input.today, reason: action.reason } } }));
     }
 
     /**

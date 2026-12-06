@@ -1,6 +1,6 @@
 import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, problemWords } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
@@ -63,6 +63,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const planOf = (date) => (held(date) ? planDay(data, date) : null);
     const plan = planOf(today);
     const open = Boolean(plan && !plan.closed);
+    // D74: no lead is never shown, in marks or words, while the center's lead check is off (SHOW-91).
+    const leadCheck = data.center?.leadRequired === true;
     const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
     const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
@@ -109,7 +111,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
                 ]
             });
         }
-        if (stretches.some((s) => s.noLead && !s.short)) {
+        if (leadCheck && stretches.some((s) => s.noLead && !s.short)) {
             noLeadRooms.push(name);
             coverageRooms.add(planned.roomId);
         }
@@ -154,7 +156,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Setup needs from the records themselves: a room with no lead on its usual schedule today (only
     // when the center asks for a lead, R13a, D74), and an age group whose ratio can't be used.
     const leadsHome = new Set(plan ? plan.teachers.filter((t) => teachersById.get(t.teacherId)?.role === 'lead').map((t) => t.homeRoomId) : []);
-    for (const { planned } of data.center?.leadRequired === true ? ordered : []) {
+    for (const { planned } of leadCheck ? ordered : []) {
         if (!leadsHome.has(planned.roomId) && planned.required.some((q) => q.need > 0)) {
             setup.push({
                 id: `nolead-home-${planned.roomId}`,
@@ -257,8 +259,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
+        absenceAction(data),
         emailAction(data, w),
-        { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`, disabled: !open, title: null },
+        printAction(data, today, open, ordered.length),
         { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
     ];
 
@@ -276,7 +279,147 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         chosen: chosenView,
         plan: dayPlan,
         summaryText,
-        ...(calendar ? calendarOf(data, today, planOf, weeks, months) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
+        ...(calendar ? calendarOf(data, today, planOf, weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
+    };
+}
+
+/**
+ * SHOW-90: "Record an absence" in Today's plan, for the sick call that starts most mornings: it opens
+ * Time off's Record absence dated today, with the center's own "Sick" reason chosen when its list has
+ * one (spelled any way). The reason is only handed on to the form: the home never shows it (D25).
+ */
+function absenceAction(data) {
+    const sick = (data.center?.absenceReasons ?? []).find((r) => typeof r === 'string' && r.trim().toLowerCase() === 'sick');
+    return { key: 'absence', label: `Record ${aWord('absence', data.words)}`, note: "Opens Time off with today's date", reason: sick ? sick.trim() : '', disabled: false, title: null };
+}
+
+/**
+ * SETUP-75, SETUP-76: the daily plan's choices on paper. With any room changed today: only those rooms
+ * (the default), every room, or the whole day on one page; with none, every room or the one page.
+ * Each room still prints on its own page (SETUP-9).
+ */
+function printAction(data, today, open, roomCount) {
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const changed = open ? changedRooms(data, today).length : 0;
+    const choices = [
+        changed && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural(w('cover'))} (${changed})` },
+        { value: 'all', label: `Every ${w('room')} (${roomCount})` },
+        { value: 'summary', label: 'A one-page day summary' }
+    ].filter(Boolean);
+    return {
+        key: 'print',
+        label: 'Print the daily plan',
+        note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`,
+        summaryLabel: 'Print the day summary',
+        summaryNote: `One page: who is ${w('absent')}, each ${w('cover')} and every ${w('room')}'s day; no ${w('absence')} ${w('reason')} shown`,
+        choices,
+        defaultChoice: choices[0].value,
+        disabled: !open,
+        title: null
+    };
+}
+
+const changedByData = new WeakMap();
+
+/**
+ * SETUP-75: the rooms whose day differs from the usual one, in display order: a cover placed in it, a
+ * teacher missing from it (absent, or gone to cover elsewhere), a time marked fine (D92), or a stretch
+ * under, so nothing the admin must see is left off the paper. A missing teacher's room is the room of
+ * their usual block in force today over the time they are absent or covering, so the day is planned
+ * only once (ACT-15). Plain JavaScript, kept per data set.
+ */
+export function changedRooms(data, today) {
+    if (!data || !today) return [];
+    if (!changedByData.has(data)) changedByData.set(data, new Map());
+    const kept = changedByData.get(data);
+    if (!kept.has(today)) kept.set(today, findChanged(data, today));
+    return kept.get(today);
+}
+
+function findChanged(data, today) {
+    if (data.range && (today < data.range.from || today > data.range.to)) return [];
+    const plan = planDay(data, today);
+    if (plan.closed) return [];
+    const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
+    const covered = new Set(plan.teachers.flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => s.roomId)));
+    const left = new Set(awayFrom(data, today, plan, true).keys());
+    const fine = new Set((data.overrides ?? []).filter((o) => o.date === today).map((o) => o.roomId));
+    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const name = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
+    return plan.rooms
+        .filter((r) => covered.has(r.roomId) || left.has(r.roomId) || fine.has(r.roomId) || problemStretches(r, day).some((s) => s.short > 0))
+        .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(name(a.roomId), name(b.roomId)))
+        .map((r) => r.roomId);
+}
+
+/**
+ * Who is missing from which room today: room id → the ids of teachers whose usual room block in force
+ * today puts them there while they are absent (or, with `covering`, also covering another room).
+ */
+function awayFrom(data, today, plan, covering) {
+    const weekday = weekdayOf(today);
+    const usual = new Map();
+    for (const b of data.usualBlocks ?? []) {
+        if (b.kind !== 'room' || Number(b.weekday) !== weekday || (b.effectiveFrom && b.effectiveFrom > today) || (b.effectiveUntil && b.effectiveUntil < today)) continue;
+        usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
+    }
+    const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
+    const away = new Map();
+    for (const t of plan.teachers) {
+        for (const s of t.segments.filter((x) => x.place === 'absent' || (covering && x.coverId))) {
+            for (const b of usual.get(t.teacherId) ?? []) {
+                if (b.roomId !== s.roomId && overlaps(b, s)) away.set(b.roomId, new Set([...(away.get(b.roomId) ?? []), t.teacherId]));
+            }
+        }
+    }
+    return away;
+}
+
+/**
+ * SETUP-76: the day on one page, for the front desk or a wall: who is out (names only, never a reason,
+ * D25), each cover placed, each room under with its stretches (as the home says them), and every room
+ * in display order with what it needs and its day in a few words. null while the day isn't loaded.
+ */
+export function daySheet(data, today) {
+    if (!data || !today || (data.range && (today < data.range.from || today > data.range.to))) return null;
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const plan = planDay(data, today);
+    if (plan.closed) return { closed: true, out: [], covers: [], under: [], rooms: [] };
+    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
+    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+    const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
+    const clip = (s) => spoken(toClock(Math.max(toMinutes(s.start), day.start)), toClock(Math.min(toMinutes(s.end), day.end)));
+    const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(byName);
+    const away = awayFrom(data, today, plan, false);
+    const covers = plan.teachers
+        .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId)}, ${clip(s)}` })))
+        .sort((a, b) => byName(a.who, b.who) || a.start.localeCompare(b.start));
+    const rooms = [...plan.rooms]
+        .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(roomName(a.roomId), roomName(b.roomId)))
+        .map((planned) => {
+            const name = roomName(planned.roomId);
+            if (!planned.hours) return { id: planned.roomId, name, needs: 'Closed today', today: 'Closed today', under: '', problem: false };
+            const stretches = problemStretches(planned, day);
+            const short = stretches.filter((s) => s.short > 0);
+            const unknown = stretches.some((s) => s.unknown);
+            const by = [...new Set(covers.filter((c) => c.roomId === planned.roomId).map((c) => c.who))];
+            const covering = by.length ? `; ${w('covering')}: ${by.join(', ')}` : '';
+            const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(byName);
+            const outHere = missing.length ? `; ${w('absent')}: ${missing.join(', ')}` : '';
+            const under = short.length ? underLine(short, planned, words) : '';
+            const said = under || (unknown ? "Need can't be worked out" : 'Fully staffed');
+            return { id: planned.roomId, name, needs: needsText(planned, words, roomsById.get(planned.roomId)), today: `${said}${outHere}${covering}`, under, problem: Boolean(under) || unknown };
+        });
+    return {
+        closed: false,
+        out,
+        covers: covers.map((c, i) => ({ key: `c${i}`, text: c.text })),
+        under: rooms.filter((r) => r.under).map((r) => ({ key: r.id, text: `${r.name}: ${r.under}` })),
+        rooms
     };
 }
 
@@ -317,7 +460,7 @@ function monthAfter(date, n) {
  * `months` on from it) (D58). Every special day on a date is named, not only the last one listed.
  * `shown` is the first and last date drawn, so the screen can ask for any it doesn't hold.
  */
-function calendarOf(data, today, planOf, weeks, months) {
+function calendarOf(data, today, planOf, weeks, months, leadCheck) {
     const words = data.words;
     // R23: a repeat is each of its days' special day.
     const specials = {
@@ -328,12 +471,14 @@ function calendarOf(data, today, planOf, weeks, months) {
     };
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     const sunday = addDays(monday, 6);
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, words));
+    // A day's counts, with no lead left out while the lead check is off (D74, SHOW-91).
+    const counted = (plan) => ({ ...daySummary(plan), ...(leadCheck ? {} : { roomsNoLead: 0 }) });
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, words, counted));
     const month = monthAfter(today, months);
     const first = `${month}-01`;
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
+        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words, counted) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
     }
     const inMonth = days.filter((d) => d.number);
     const ends = [monday, sunday, inMonth[0].date, inMonth[inMonth.length - 1].date].sort();
@@ -368,7 +513,7 @@ function markOf(counts, heavy) {
  * rooms are under (or "All covered"), any with no lead, and a closed or special day's name; the
  * day itself in the shared marks by its problems, as the month marks it.
  */
-function dayTile(date, plan, special, today, words) {
+function dayTile(date, plan, special, today, words, counted) {
     const w = (k) => word(k, words);
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), special: special ? specialName(special) : '' };
     let className = 'day kv-target kv-focus';
@@ -384,7 +529,7 @@ function dayTile(date, plan, special, today, words) {
         label += `: ${w('closedDay')}`;
         facts = lines([Word('closedDay', words)]);
     } else {
-        const counts = daySummary(plan);
+        const counts = counted(plan);
         className += markOf(counts, 'day_heavy');
         // The same short words as the month ("3 under", U18); the full words are in its label and title.
         facts = lines([counts.teachersAbsent ? `${counts.teachersAbsent} ${w('absent')}` : '', ...roomFacts(counts, words, true)]);
@@ -421,7 +566,7 @@ function countsLabel(counts, words) {
  * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
  * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
  */
-function monthCell(date, plan, special, today, words) {
+function monthCell(date, plan, special, today, words, counted) {
     const base = { key: date, date, number: String(Number(date.slice(8))), today: date === today };
     let className = 'cell kv-target kv-focus';
     const facts = [];
@@ -433,7 +578,7 @@ function monthCell(date, plan, special, today, words) {
         className += ' kv-mark-closed';
         label += `: ${word('closedDay', words)}`;
     } else {
-        const counts = daySummary(plan);
+        const counts = counted(plan);
         className += markOf(counts, 'cell_heavy');
         if (counts.teachersAbsent) facts.push(`${counts.teachersAbsent} ${word('absent', words)}`);
         if (counts.roomsUnder) facts.push(`${counts.roomsUnder} ${word('under', words)}`);

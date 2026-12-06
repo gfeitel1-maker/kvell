@@ -71,6 +71,8 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
 
 ## Tokens (all in kvellStyles.css)
 
+This table names only tokens that exist; the full catalogue with every use is `skills/styling-conventions/SKILL.md`, and `scripts/styles.test.js` fails a token used but not defined. To add one, add it to `:host` in kvellStyles.css with a comment naming the decision it serves, then to both skills.
+
 ### Spacing (4px base)
 | Token | Size |
 |---|---|
@@ -79,16 +81,14 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
 | `--kv-space-3` | 12px |
 | `--kv-space-4` | 16px |
 | `--kv-space-5` | 24px |
-| `--kv-space-6` | 32px |
-| `--kv-space-7` | 48px |
 
 Use them like this:
 - Inside a row: 4 to 8px.
 - Row padding: 12px top and bottom, 16px at the sides.
 - Card padding: 16px.
-- Between cards in a column: 24px.
+- Between cards in a column: 16px; between a list and its side panel: 24px.
 - Between the page header and the content: 24px.
-- Above a new section heading: 32px.
+- Above a new section heading: 24px, more than below it.
 
 ### Row heights
 - Rows are 40px by default and 32px in compact mode.
@@ -100,30 +100,30 @@ Use one sans family, the system stack already in `--kv-font`, which is Segoe UI 
 
 | Token | Size | Used for |
 |---|---|---|
-| `--kv-text-xs` | 0.75rem | counts on the grid, tags |
-| `--kv-text-sm` | 0.875rem | secondary lines, tables |
+| `--kv-text-xs` | 0.75rem | counts on the grid, tags, labels |
+| `--kv-text-sm` | 0.85rem | secondary lines, tables, small buttons |
 | `--kv-text-md` | 1rem | body, card titles at weight 600 |
-| `--kv-text-lg` | 1.2rem | panel titles at weight 600 |
-| `--kv-text-xl` | 1.44rem | page titles at weight 650 |
+| `--kv-text-lg` | 1.2rem | panel titles and the page title at weight 600 |
 
-- Line height is 1.25 for headings and 1.45 for body text.
+- Line height is `--kv-leading-tight` (1.25) for headings and `--kv-leading` (1.45) for long text.
+- Weights on screen are 400 and 600 only; 700 is for paper (the printed plan).
 - Use tabular numerals everywhere: `font-variant-numeric: tabular-nums` on `:host`.
 - Never go below 0.75rem.
 - No all-caps labels, and no letter-spacing tricks.
 
 ### Radii
-- 12px for cards and panels (D46).
-- 8px for buttons, inputs and chips.
-- 4px for grid stretches and small marks.
+- `--kv-radius` (12px) for cards and panels (D46).
+- `--kv-radius-small` (8px) for buttons, inputs and chips.
+- `--kv-radius-mark` (4px) for grid stretches and small marks.
 - Fully round (999px) only for count badges and the Today pill.
 - Nested shapes use a smaller radius than the shape around them.
 
 ### Elevation
 | Level | Look | Used for |
 |---|---|---|
-| 0, sunken | `--kv-well` (#efede8), no shadow | the grid's background, the panel area, a segmented control's track |
+| 0, sunken | `--kv-well`, no shadow | the grid's background, the panel area, a segmented control's track |
 | 1, surface | white with a 1px `--kv-line` border, no shadow (D46) | cards, columns |
-| 2, lifted | `--kv-shadow-lift`: two soft layers with a real downward offset | hover on things that can be pressed, the chosen stretch while its panel is open |
+| 2, lifted | `--kv-shadow-lift`: two soft layers with a real downward offset | hover on things that can be pressed, the chosen tab, the chosen stretch while it is open |
 | 3, overlay | `--kv-shadow-overlay` | popovers, the narrow-screen panel drawer, a dragged item |
 
 - No zero-offset glows.
@@ -137,30 +137,29 @@ Every colour comes from the grey, the white or the blue.
 | Role | Token | Value |
 |---|---|---|
 | canvas | `--kv-grey` | #f6f5f2 |
-| sunken well | `--kv-well` | #efede8 |
-| card header band | `--kv-subtle` | #fbfaf8 |
+| sunken well | `--kv-well` | line 25% into grey (about #efeeea) |
 | surface | `--kv-white` | #ffffff |
 | line | `--kv-line` | #dcd9d2 |
 | faint line | `--kv-line-faint` | #ecebe6 |
 | text | `--kv-ink` | #2b2a27 |
 | secondary text | `--kv-muted` | #6b6862 (AA on white, grey and well) |
 | action, focus, chosen outline | `--kv-blue` | #2f5d8a |
-| button hover | `--kv-blue-hover` | #274f76 |
-| problem ink and outline | `--kv-blue-deep` | #1f3f5f |
+| problem ink and outline | `--kv-blue-deep` | blue 70% into ink (about #2e4e6c) |
 
-Blue tints, written as solid colours rather than see-through ones:
-- `--kv-blue-50` #eef3f8: chosen fill, quiet covered
-- `--kv-blue-100` #dde7f1: covered
-- `--kv-blue-200` #b8cbe0: the stripes in the under pattern
+Blue tints, mixed from the one blue (never a fourth colour):
+- `--kv-blue-tint` (blue at 10%): the chosen fill on rows, nav and buttons, the cover mark, the problem tag
+- `--kv-blue-wash` (blue at 30%): the stripes of the under mark outside the grid
+- `--kv-blue-50` (about #eef2f6): the chosen grid stretch
+- `--kv-blue-100` (about #dee5ec): the covered part of a room's day strip
+- `--kv-blue-200` (about #c1cedc): the stripes of a stretch under, on the grid
 
 The one restrained accent for problems is deep blue plus the diagonal pattern plus an icon. D59 and D62 rule out a fourth colour.
 
 ### Motion
 | Token | Duration | Used for |
 |---|---|---|
-| `--kv-motion-fast` | 120ms | press and hover colour |
-| `--kv-motion` | 160ms | routine state changes |
-| `--kv-motion-panel` | 220ms | a panel or popover opening |
+| `--kv-motion` | 160ms | hover, press, colour and routine state changes |
+| `--kv-motion-panel` | 220ms | a panel, drawer or in-place expansion opening |
 
 - Ease out (decelerate). Never bounce.
 - Exits are faster than entrances.
@@ -178,7 +177,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
   - Pressed: scale to 0.98 for 100ms.
 - **Link-style action:** going to another screen ("Open its week", "‹ All teachers") is a text link in blue with an arrow, never a button. Buttons do things; links go places.
 - **Card (D46):**
-  - White, with an optional header band (`.kv-card-head`): `--kv-subtle` background, a bottom line, the title on the left and the count or action on the right.
+  - White, headed by `kv-list-head` (the title on the left, the count or action on the right).
   - Never put a card inside a card.
   - A card that is a working surface does not lift (`.kv-surface`).
 - **Rows:**

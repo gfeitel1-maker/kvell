@@ -610,7 +610,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
         const home = el.shadowRoot.querySelector('c-kvell-home');
-        expect(home.shadowRoot.querySelector('.note')).toBeNull();
+        expect(home.shadowRoot.querySelector('.kv-notice')).toBeNull();
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'home').badge).toBeUndefined();
     });
 

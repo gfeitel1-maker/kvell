@@ -125,7 +125,7 @@
     overflow: hidden;
     padding: 2px var(--kv-space-1);
     border: 1px solid var(--kv-line);
-    border-radius: 4px;
+    border-radius: var(--kv-radius-mark);
     font: inherit;
     font-size: var(--kv-text-xs);
     text-align: left;
@@ -152,6 +152,7 @@
 .cell-facts {
     display: flex;
     flex-direction: column;
+    box-sizing: border-box;
     max-width: 100%;
     min-width: 0;
 }

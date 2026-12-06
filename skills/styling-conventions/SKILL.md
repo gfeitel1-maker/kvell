@@ -24,7 +24,7 @@ If this file disagrees with kvellStyles.css, the CSS is the truth. Fix this file
 
 ## Tokens
 
-All tokens are defined on `:host` at the top of kvellStyles.css. There are no others (styles.test.js fails a token used but not defined, or defined but never used). Some tokens are named in visual-design but are **not defined**: `--kv-space-6`, `--kv-space-7`, `--kv-text-xl`, `--kv-subtle`, `--kv-blue-hover`, `--kv-motion-fast`. Don't use them. To add one, follow the checklist at the end.
+All tokens are defined on `:host` at the top of kvellStyles.css. There are no others (styles.test.js fails a token used but not defined, or defined but never used). visual-design's tables name only these tokens; nothing else is defined (no 32px or 48px space, no extra-large type, no separate header band, button-hover or fast-motion token), so don't invent one. To add one, follow the checklist at the end.
 
 ### Colour
 | Token | Value | Use it for |
@@ -53,11 +53,10 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 | `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, setup sections, inner boxes, combobox options, calendar day tiles. |
 | `--kv-radius-mark` | 4px | Small marks: a day in the Calendar's months, a link's focus rounding. The grid's stretches still write 4px raw (see "Not to copy"). |
 | (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
-| `--kv-lift-shadow` | 0 2px 8px ink 12% | Hover lift on `kv-card` and `kv-button`, and the chosen tab. |
-| `--kv-shadow-lift` | two layers, ink 10% and 16% | The lifted plane on the grid: an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
+| `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on `kv-card` and `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
 | `--kv-shadow-overlay` | two layers, ink 8% and 28% | The drawer (`kv-panel-open` below 1180px) and `kv-popover`. Use it for anything floating. |
 
-There are two lift tokens doing one job (see "Not to copy"). Until they are merged, use `--kv-shadow-lift` for anything new that lifts, and `--kv-shadow-overlay` for anything that floats over the page.
+Use `--kv-shadow-lift` for anything that lifts and `--kv-shadow-overlay` for anything that floats over the page. There are no other shadows (styles.test.js fails any other value).
 
 ### Spacing, type and motion (D68)
 | Token | Value | Typical use |
@@ -96,7 +95,7 @@ grid lines 0; grid column 1; a stretch button 1; an under stretch on hover 2; th
 Each class has a job. Use the class that matches the job. Don't restyle it locally to get a different look; if a job has no class, see the checklist.
 
 ### Surfaces
-**`kv-card`**: a white card with a thin line border and 12px corners. On hover it lifts (translateY -1px plus `--kv-lift-shadow`), so a card alone is something you can press.
+**`kv-card`**: a white card with a thin line border and 12px corners. On hover it lifts (translateY -1px plus `--kv-shadow-lift`), so a card alone is something you can press.
 **`kv-surface`**: add it to every card that is a working surface (a list, a form, a panel, a message). It turns the hover lift off. In practice **every card in Kvell is `kv-card kv-surface`**. A bare `kv-card` lifts, so use one only on a card that is itself one big pressable thing (none exist today).
 ```html
 <section class="kv-card kv-surface list" aria-label="Rooms">…</section>
@@ -140,7 +139,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 **`kv-panel-link`**: the same link under a panel's title ("Open its week"). It only places and sizes the shared link: write `<a href="#" class="kv-link kv-link_forward kv-focus kv-panel-link">Open its week</a>` (`--kv-text-sm`, as wide as its words). Never type the arrow.
 
 ### Tabs: switching the whole view
-**`kv-tabs`** (the track) holds **`kv-tab`** buttons. It is a segmented control on the sunken well with no border. The chosen tab is raised white with ink words and `--kv-lift-shadow`, chosen **by `aria-selected="true"`, never by `kv-selected`**, so it never looks like a chosen item or filter chip. Use the ARIA tabs pattern with roving tabindex and arrow keys.
+**`kv-tabs`** (the track) holds **`kv-tab`** buttons. It is a segmented control on the sunken well with no border. The chosen tab is raised white with ink words and `--kv-shadow-lift`, chosen **by `aria-selected="true"`, never by `kv-selected`**, so it never looks like a chosen item or filter chip. Use the ARIA tabs pattern with roving tabindex and arrow keys.
 ```html
 <div class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
     <button id="tab-requests" role="tab" class="kv-tab kv-focus" aria-selected={requestsTab.selected}
@@ -191,7 +190,7 @@ get todayClass() { return `kv-button kv-button_secondary kv-button_small kv-focu
 | `kv-mark-ok` | covered | white with a 1px line ring (quiet) |
 | `kv-mark-empty` | nothing there, or a teacher on shift in no room | plain white |
 | `kv-mark-under` | under ratio: the loudest thing | diagonal blue stripes plus a blue ring. On the grid: blue-200 stripes, a 2px blue-deep ring and blue-deep words. |
-| `kv-mark-nolead` | no lead (D74 turned this check off; still emitted by kvellRoundUp) | blue tint with a 2px dashed blue border |
+| `kv-mark-nolead` | no lead, only while a center's lead check is on (D74 turned it off; SHOW-91: never shown while off) | blue tint with a 2px dashed blue border |
 | `kv-mark-unknown` | need not known or not loaded | muted dots on white |
 | `kv-mark-closed` | closed | plain grey (no hatch, D63) |
 | `kv-mark-away` | time away (break, planning) | faint line grey |
@@ -206,7 +205,7 @@ Where a teacher is, on a teacher's time grid (Coverage's Teachers view; U13), wi
 | `kv-mark-absent` | absent (never the reason, D25) | grey with a 1px muted ring, its words muted |
 | `kv-mark-double` | double-booked: a problem | white, a 2px deep blue ring, deep blue words and the drawn warning icon before them (D59, D62) |
 
-The words go on `<span class="seg-label kv-on-mark">`. A teacher's week (`kvellTeacherWeek`) still draws its own versions (see "Not to copy").
+The words go on `<span class="seg-label kv-on-mark">`. Coverage's Teachers view and a teacher's week (`kvellTeacherWeek`) both use these marks.
 
 The hatch only ever means under. Every mark also carries words: a visible count on `kv-on-mark`, a `title` for hover, and screen-reader text (`.sr` or `aria-label`), so colour is never the only sign (D55, D61).
 
@@ -373,9 +372,9 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Empty states.** A list: `kv-empty`. A whole panel with nothing chosen: `<p class="kv-card kv-surface kv-empty">` (beside the list only, since the drawer hides it). A group with nothing in it: its title and a `kv-label` on one line (home `.group-head_empty`).
 
-**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". (Home, a teacher's week and the frame still have local copies; see "Not to copy".)
+**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). (Daily view and the frame still have local copies; see "Not to copy".)
 
-**The home** (D71, D72). A two-column grid (the list, then a 320px sticky actions column) of `kv-card kv-surface group`s with `.group-head`s and `kv-row`s carrying a 28px `.mark` in the coverage marks.
+**The home** (D71, D72). A two-column grid (the list, then a 320px sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it adds the local `group-head_empty`), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's "What to print" is a `kv-fieldset` of `kv-check` radios over the Print button.
 
 **The calendar** (D58). Week and month cards. A day is a `kv-target kv-focus` button tile with the coverage marks; its facts are `kv-label`s on one `kv-on-mark` backing. Today is `kv-today`.
 
@@ -452,14 +451,8 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 
 ## Not to copy (drift being fixed)
 Delete each line here once it is fixed.
-- `‹`/`›` typed into link words (`kvellCalendar`): use `kv-link_back`/`kv-link_forward`.
-- `--kv-lift-shadow` against `--kv-shadow-lift`: two names for one plane (kvellHome's tests still look for `--kv-lift-shadow` on the chosen tab, so the merge goes with them).
-- Local list resets on `.column` (TeacherWeek): `kv-grid` already does it.
-- `kvellTeacherWeek` local teacher marks (`seg_onShift`, `seg_away`, `seg_conflict`, `seg_absent` with borders) and its `.confirm`: use `kv-mark-shift`, `kv-mark-break`, `kv-mark-double`, `kv-mark-absent` and `kv-ask`.
-- Whole-screen messages copied locally (`kvellHome .note`, `kvellTeacherWeek .missing`, `kvellApp .loading`): use `kv-notice`.
-- Group heads and list heads copied locally (`kvellHome`, `kvellCalendar`): use `kv-group-head` and `kv-list-head`.
-- Raw values and stray widths in the frame (`kvellNav` 9px and 7px, `kvellHome` 7px and 1180px, `kvellApp` 1179px, `kvellCalendar` 3px and 4px, `kvellSalesforceApp` 16px and 12px) and the grid's raw 4px corners.
-- `kvellSalesforceApp`'s error box: a bare `kv-card kv-alert` that lifts though nobody can press it.
+- Whole-screen messages copied locally (`kvellDailyView .closed`, `kvellApp .loading`): use `kv-notice`.
+- Raw values in the frame (`kvellApp`, still on the styles test's PENDING list) and the grid's raw 4px corners.
 
 ## Before you add a style
 1. **Name the job** in one sentence ("a quiet action in a row", "a count beside a tab name").

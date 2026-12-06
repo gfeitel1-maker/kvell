@@ -82,7 +82,7 @@ describe('home', () => {
     test('SHOW-17 with only accepted or set-aside requests, the group says there are none new', () => {
         const el = render(smallCenter({ requests: [{ id: 'q3', status: 'accepted' }, { id: 'q4', status: 'setAside' }] }));
         // An empty group is one line: its title and what that means, with no count (U24).
-        const head = group(el, 'requests').querySelector('.group-head');
+        const head = group(el, 'requests').querySelector('.kv-list-head');
         expect([rowsOf(el, 'requests'), head.querySelector('h2').textContent, head.querySelector('.empty').textContent, group(el, 'requests').querySelector('[aria-hidden]')])
             .toEqual([[], 'Time off requests', 'No new requests.', null]);
     });
@@ -271,7 +271,8 @@ describe('home', () => {
             covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '06:00', end: '10:00' }] }));
         // With nothing drafted there is no link to To send, only a line saying why (MSG-10).
         const buttons = [...panel(el, 'plan').querySelectorAll('button')];
-        expect(buttons.map((b) => [b.dataset.action, b.disabled])).toEqual([['print', false], ['copy', false]]);
+        expect(buttons.map((b) => [b.dataset.action, b.disabled])).toEqual([['absence', false], ['print', false], ['copy', false]]);
+        buttons.shift();
         buttons[1].click();
         await flush();
         await flush();
@@ -315,9 +316,10 @@ describe('home', () => {
         await flush();
         const plan = el.shadowRoot.querySelector('c-kvell-print-plan');
         expect(plan.className).toBe('print-plan');
-        expect([plan.today, plan.data]).toEqual([MONDAY, el.data]);
+        expect([plan.today, plan.data, plan.which]).toEqual([MONDAY, el.data, 'changed']);
         expect(print).toHaveBeenCalledTimes(1);
-        expect(plan.shadowRoot.querySelectorAll('section.room')).toHaveLength(2);
+        // SETUP-75: by default only the room whose day changed (Ben is out of Toddlers), still one to a page.
+        expect(plan.shadowRoot.querySelectorAll('section.room')).toHaveLength(1);
         expect(el.shadowRoot.innerHTML + plan.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
         // A browser that never says printing ended: a second press prints again at once.
         button.click();
@@ -353,14 +355,14 @@ describe('home', () => {
 
     test('SHOW-16 a closed day says so; today\'s coverage gives way while requests and setup needs stay; Loading while records load', () => {
         const closed = render(smallCenter(), '2026-12-12');
-        expect(closed.shadowRoot.querySelector('.note').textContent).toBe('Closed day today.');
+        expect(closed.shadowRoot.querySelector('.kv-notice').textContent).toBe('Closed day today.');
         expect(group(closed, 'coverage')).toBeNull();
         expect([group(closed, 'requests').querySelector('.empty').textContent, group(closed, 'setup').querySelector('.empty').textContent]).toEqual(['No new requests.', 'Nothing missing.']);
         expect(panel(closed, 'chosen')).toBeNull();
         expect(panel(closed, 'plan').querySelector('[data-action="copy"]').disabled).toBe(true);
         expect(panel(closed, 'plan').querySelector('[data-action="print"]').disabled).toBe(true);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        expect(notLoaded.shadowRoot.querySelector('.note').textContent).toBe('Loading…');
+        expect(notLoaded.shadowRoot.querySelector('.kv-notice').textContent).toBe('Loading…');
         expect(group(notLoaded, 'coverage')).toBeNull();
     });
 
@@ -386,7 +388,7 @@ describe('home', () => {
         expect(plan.querySelector('[data-action="print"]').nextElementSibling.textContent).toMatch(/^One page per class:/);
         expect(plan.querySelector('[data-action="copy"]').nextElementSibling.textContent).toBe('Subs and classes short, for a message or the front desk');
         expect(plan.querySelector('[data-action="email"]')).toBeNull();
-        expect([...plan.querySelectorAll('.kv-label')].map((l) => l.textContent)[0]).toBe('No messages to check. Kvell drafts one when a change moves an educator.');
+        expect([...plan.querySelectorAll('.kv-label')].map((l) => l.textContent)[1]).toBe('No messages to check. Kvell drafts one when a change moves an educator.');
         const fine = render(smallCenter({ words }));
         expect(group(fine, 'coverage').querySelector('.empty').textContent).toBe('✓ Every class is fully staffed today.');
         const lead = leadCenter({ words, absences: [absent('t-ana', '13:00', '13:30')] });
@@ -483,9 +485,78 @@ describe('home', () => {
         const tabs = shared.match(/\n\.kv-tabs \{([^}]*)\}/)[1];
         const chosen = shared.match(/\.kv-tab\[aria-selected='true'\] \{([^}]*)\}/)[1];
         expect([/background: var\(--kv-well\);/.test(tabs), /border:/.test(tabs)]).toEqual([true, false]);
-        expect([/background: var\(--kv-white\);/.test(chosen), /box-shadow: var\(--kv-lift-shadow\);/.test(chosen), /--kv-blue/.test(chosen)]).toEqual([true, true, false]);
+        expect([/background: var\(--kv-white\);/.test(chosen), /box-shadow: var\(--kv-shadow-lift\);/.test(chosen), /--kv-blue/.test(chosen)]).toEqual([true, true, false]);
     });
 
+});
+
+describe('Today\'s plan: Record an absence and what to print', () => {
+    test('SHOW-90 Record an absence comes first and opens Time off\'s Record absence dated today, with the center\'s Sick reason handed on, never shown', () => {
+        const data = smallCenter();
+        data.center = { ...data.center, absenceReasons: ['Vacation', 'Sick'] };
+        const el = render(data);
+        const button = panel(el, 'plan').querySelector('button');
+        expect([button.dataset.action, button.textContent, button.className, button.nextElementSibling.textContent])
+            .toEqual(['absence', 'Record an absence', 'kv-button kv-button_secondary kv-focus full-width', "Opens Time off with today's date"]);
+        const went = jest.fn();
+        el.addEventListener('navigate', went);
+        button.click();
+        expect(went.mock.calls[0][0].detail).toEqual({ screen: 'leave', recordAbsence: { date: MONDAY, reason: 'Sick' } });
+        expect(panel(el, 'plan').textContent).not.toContain('Sick');
+        const plain = render(smallCenter({ words: { absence: 'out day' } }));
+        const other = jest.fn();
+        plain.addEventListener('navigate', other);
+        const record = panel(plain, 'plan').querySelector('[data-action="absence"]');
+        record.click();
+        expect([record.textContent, other.mock.calls[0][0].detail.recordAbsence.reason]).toEqual(['Record an out day', '']);
+    });
+
+    test('SETUP-75 SETUP-76 What to print: the changed rooms by default, every room or the day on one page, each printed as chosen', async () => {
+        const print = jest.fn();
+        window.print = print;
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        const plan = panel(el, 'plan');
+        const fieldset = plan.querySelector('fieldset');
+        expect([fieldset.className, fieldset.querySelector('legend').textContent, fieldset.disabled]).toEqual(['kv-fieldset print-what', 'What to print', false]);
+        const radios = () => [...plan.querySelectorAll('input[type="radio"]')];
+        expect(radios().map((r) => [r.value, r.checked, r.className, r.name, r.parentElement.className, r.nextElementSibling.textContent])).toEqual([
+            ['changed', true, 'kv-focus', 'print-what', 'kv-check', 'Only rooms with changes or covers (1)'],
+            ['all', false, 'kv-focus', 'print-what', 'kv-check', 'Every room (2)'],
+            ['summary', false, 'kv-focus', 'print-what', 'kv-check', 'A one-page day summary']
+        ]);
+        const button = () => plan.querySelector('[data-action="print"]');
+        radios()[1].checked = true;
+        radios()[1].dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect([radios().map((r) => r.checked), button().textContent]).toEqual([[false, true, false], 'Print the daily plan']);
+        button().click();
+        await flush();
+        const drawn = el.shadowRoot.querySelector('c-kvell-print-plan');
+        expect([drawn.which, drawn.shadowRoot.querySelectorAll('section.room').length]).toEqual(['all', 2]);
+        window.dispatchEvent(new Event('afterprint'));
+        await flush();
+        radios()[2].checked = true;
+        radios()[2].dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect([button().textContent, button().nextElementSibling.textContent])
+            .toEqual(['Print the day summary', "One page: who is absent, each cover and every room's day; no absence reason shown"]);
+        button().click();
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-print-plan').which).toBe('summary');
+        expect(print).toHaveBeenCalledTimes(2);
+        window.dispatchEvent(new Event('afterprint'));
+        // The changed rooms chosen again, then nothing is changed any more: the choice falls back to every room.
+        radios()[0].checked = true;
+        radios()[0].dispatchEvent(new CustomEvent('change'));
+        el.data = smallCenter();
+        await flush();
+        expect(radios().map((r) => [r.value, r.checked])).toEqual([['all', true], ['summary', false]]);
+        const calm = render(smallCenter());
+        expect([...panel(calm, 'plan').querySelectorAll('input')].map((r) => [r.value, r.checked])).toEqual([['all', true], ['summary', false]]);
+        // A closed day: the choices and Print can't be used.
+        const closed = render(smallCenter(), '2026-12-12');
+        expect([panel(closed, 'plan').querySelector('fieldset').disabled, panel(closed, 'plan').querySelector('[data-action="print"]').disabled]).toEqual([true, true]);
+    });
 });
 
 describe('home on a phone', () => {

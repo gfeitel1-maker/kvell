@@ -456,6 +456,11 @@ export function describeChange(change, data) {
         const known = parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean);
         const teachers = [...new Set(known.map((id) => nameOf(data?.teachers, id)))];
         if (!teachers.length) teachers.push(nameOf(data?.teachers, null));
+        // A block dragged or moved by Move… or Copy… (TEACH-40, TEACH-43) says so: "Moved a block in Ana Example's usual schedule".
+        if (change.how === 'move' || change.how === 'copy') {
+            const copied = change.how === 'copy';
+            return { label: `${copied ? 'Copied' : 'Moved'} a block in ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: copied ? 'Added' : 'Changed' };
+        }
         return { label: `Changed ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: 'Changed' };
     }
     const first = partLabel(parts[0], data);
