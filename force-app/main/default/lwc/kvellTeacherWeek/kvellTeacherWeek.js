@@ -36,6 +36,7 @@ export default class KvellTeacherWeek extends LightningElement {
     status = '';
     focusNext = null; // where focus goes after the next render
     asked = null; // the last date asked for, so each is asked for once
+    pendingInactive = null; // the teacher sent to be made inactive, until the records show it
 
     renderedCallback() {
         const date = this.view.firstUnloaded;
@@ -56,6 +57,20 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set data(value) {
         this.change({ data: value });
+        this.answerInactive();
+    }
+
+    /**
+     * Records arriving after Make inactive say what is now true: the teacher is inactive, or still
+     * active (the save was refused, or hasn't landed yet), so the status never stays at "Making".
+     */
+    answerInactive() {
+        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === this.pendingInactive);
+        if (!teacher) return;
+        if (teacher.active === false) {
+            this.pendingInactive = null;
+            this.status = `${this.view.name} is now inactive.`;
+        } else this.status = `${this.view.name} is still active.`;
     }
 
     @api
@@ -74,6 +89,7 @@ export default class KvellTeacherWeek extends LightningElement {
         // Another teacher starts again at the week containing today.
         this.asking = false;
         this.status = '';
+        this.pendingInactive = null;
         this.change({ teacherId: value, offset: 0 });
     }
 
@@ -126,6 +142,7 @@ export default class KvellTeacherWeek extends LightningElement {
         this.focusNext = '[data-action="schedule"]';
         this.asking = false;
         this.status = `Making ${this.view.name} inactive.`;
+        this.pendingInactive = this.input.teacherId;
     }
 
     /** Back to the Teachers screen, with this teacher chosen when they are on the list. */
@@ -278,7 +295,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
                 const from = Math.max(toMinutes(s.start), range.start);
                 const to = Math.min(toMinutes(s.end), range.end);
                 const place = placeOf(s, words, roomsById);
-                const said = `${fullDate}, ${spoken(s.start, s.end)}: ${place.said}.`;
+                // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
+                const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
+                const said = `${fullDate}, ${when}: ${place.said}.`;
                 column.segments.push({
                     key: `${day.date}-${s.start}`,
                     className: `seg seg_${place.kind} ${place.mark}`,

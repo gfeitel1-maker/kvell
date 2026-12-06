@@ -349,6 +349,38 @@ describe('one teacher\'s week', () => {
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
     });
 
+    test('SHOW-10 a whole-day absence is read aloud as all day, never 12:00 AM to 12:00 AM', () => {
+        const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ana', date: MONDAY }] }), 't-ana');
+        expect(said(el, MONDAY)).toEqual(['Monday, December 7, all day: absent.']);
+        expect(segs(el, MONDAY)[0].getAttribute('title')).toBe('Monday, December 7, all day: absent.');
+    });
+
+    test('TEACH-20 after Make inactive, the records arriving say whether the teacher is still active or now inactive', async () => {
+        const el = render(smallCenter(), 't-ana');
+        el.data = smallCenter();
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        $(el, '[data-action="inactive"]').click();
+        await flush();
+        $(el, '[data-action="inactive-yes"]').click();
+        await flush();
+        expect($(el, '.status').textContent).toBe('Making Ana Example inactive.');
+        // Refused (or not landed yet): the records come back with Ana still active.
+        el.data = smallCenter();
+        await flush();
+        expect($(el, '.status').textContent).toBe('Ana Example is still active.');
+        expect($(el, '[data-action="inactive"]')).not.toBeNull();
+        // Saved: the records show Ana inactive; later records leave the status alone.
+        const inactive = smallCenter();
+        inactive.teachers = inactive.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t));
+        el.data = inactive;
+        await flush();
+        expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
+        el.data = { ...inactive };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Ana Example is now inactive.');
+    });
+
     test('TEACH-20 "Make inactive" asks first, then sends only active set to false; never a deletion', async () => {
         const el = render(smallCenter(), 't-ben');
         const saved = listen(el, 'save');

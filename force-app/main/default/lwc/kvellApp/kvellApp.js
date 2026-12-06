@@ -53,8 +53,13 @@ export default class KvellApp extends LightningElement {
     get today() {
         return this.state.today;
     }
+    /**
+     * A new today (a reload after midnight) moves the chosen day with it, unless the grid is showing
+     * a day the admin chose: Grid from any other screen then opens the new today (SHOW-16).
+     */
     set today(value) {
-        this.update({ today: value, date: this.state.date ?? value });
+        const { date, today, screen } = this.state;
+        this.update({ today: value, date: date === undefined || (date === today && screen !== 'day') ? value : date });
     }
 
     get words() {
@@ -265,6 +270,8 @@ export default class KvellApp extends LightningElement {
     /**
      * The day is planned only for the grid (other screens plan their own days), and only again when
      * the data, the date or the screen changes; Assign cover's options only when its request does.
+     * When new records leave Assign cover's room inactive or gone, Assign cover closes and focus goes
+     * to the screen's title, so the frame keeps working (SHOW-26).
      */
     update(changes) {
         const before = this.state;
@@ -273,7 +280,15 @@ export default class KvellApp extends LightningElement {
         const held = data && date && screen === 'day' && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
-        this.options = held && request ? coverOptions(data, date, request.roomId, request.start, request.end) : [];
+        this.options = [];
+        if (!held || !request) return;
+        try {
+            this.options = coverOptions(data, date, request.roomId, request.start, request.end);
+        } catch (e) {
+            if (!String(e?.message).startsWith('Refused:')) throw e;
+            this.state = { ...this.state, request: null };
+            this.focusTitle = true;
+        }
     }
 
     goTo(date) {

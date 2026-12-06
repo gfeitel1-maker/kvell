@@ -251,6 +251,12 @@ describe("one room's week", () => {
         expect($(render(renamed, { roomId: 'r-pre' }), '.fact dt').textContent).toBe('Age band');
     });
 
+    test('ROOMS-12 a center that renames only the singular gets a plural made from it, not Kvell\'s default', () => {
+        const data = smallCenter();
+        data.rooms = data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, ageGroupIds: ['tod', 'pre'] } : r));
+        expect($(render({ ...data, words: { ageGroup: 'class' } }), '.fact dt').textContent).toBe('Classes');
+    });
+
     test('ROOMS-13 a day\'s name hovers with the shared kv-target, as a teacher\'s week does, with no hover of its own', () => {
         expect(all(render(), '.day-name').every((b) => b.classList.contains('kv-target'))).toBe(true);
     });
