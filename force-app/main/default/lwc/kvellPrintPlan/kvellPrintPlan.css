@@ -1,0 +1,77 @@
+@import 'c/kvellStyles';
+
+/* Paper: dark text on white, from the shared tokens; one room to a page, to post at its door. */
+.print {
+    color: var(--kv-ink);
+    background: var(--kv-white);
+    font-size: 11pt;
+}
+
+.room {
+    break-after: page;
+    page-break-after: always;
+}
+
+.room:last-child {
+    break-after: auto;
+    page-break-after: auto;
+}
+
+.page-head {
+    margin-bottom: 12pt;
+    padding-bottom: 6pt;
+    border-bottom: 1pt solid var(--kv-ink);
+}
+
+.center,
+.needs,
+.note {
+    margin: 0;
+}
+
+.big {
+    margin: 2pt 0;
+    font-size: 18pt;
+    overflow-wrap: anywhere;
+}
+
+.stretches {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.stretches th,
+.stretches td {
+    padding: 4pt 6pt;
+    border-bottom: 0.5pt solid var(--kv-line);
+    text-align: left;
+    vertical-align: top;
+}
+
+.stretches thead th {
+    border-bottom: 1pt solid var(--kv-ink);
+}
+
+.stretches tbody th {
+    white-space: nowrap;
+    font-weight: 400;
+}
+
+/* A stretch to act on is bold and says so in words, never told by colour alone. */
+.problem td {
+    font-weight: 700;
+}
+
+.stretches tr {
+    break-inside: avoid;
+}
+
+.covers-head {
+    margin: 12pt 0 4pt;
+    font-size: 12pt;
+}
+
+.covers ul {
+    margin: 0;
+    padding-left: 16pt;
+}

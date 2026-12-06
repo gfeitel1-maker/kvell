@@ -45,7 +45,7 @@
                 <div class="group-head"><h2 class="kv-title">Today's plan</h2></div>
                 <template for:each={view.plan} for:item="action">
                     <div key={action.key} class="plan-action">
-                        <button class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={copySummary}>{action.label}</button>
+                        <button class="kv-button kv-button_secondary kv-focus wide" disabled={action.disabled} title={action.title} data-action={action.key} onclick={planAction}>{action.label}</button>
                         <span class="kv-label">{action.note}</span>
                     </div>
                 </template>
@@ -53,5 +53,6 @@
                 <textarea lwc:if={fallback} class="fallback" readonly aria-label="Day summary">{fallback}</textarea>
             </div>
         </aside>
+        <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today}></c-kvell-print-plan>
     </div>
 </template>

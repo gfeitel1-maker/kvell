@@ -146,3 +146,22 @@
     margin-bottom: var(--kv-space-2);
 }
 
+
+/* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */
+@media screen {
+    .print-plan {
+        display: none;
+    }
+}
+
+@media print {
+    .home {
+        display: block;
+        padding: 0;
+    }
+
+    .middle,
+    .right {
+        display: none;
+    }
+}

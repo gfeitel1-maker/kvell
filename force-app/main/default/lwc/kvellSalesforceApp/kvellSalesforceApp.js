@@ -81,33 +81,28 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * Covers go through Kvell's Apex (its refusals in their own words); every other record through
      * Salesforce's record service, which applies each admin's access and the validation rules.
-     * Then the records are loaded again, so every screen shows what Salesforce now holds.
+     * Several records (saveRecords: the leave screen's Accept) save in order, each only after the
+     * one before. Then the records are loaded again, refused or not, so every screen shows what
+     * Salesforce now holds: a refusal leaves the records as they were, and a save done only in part
+     * shows as what was made. The refusal outlasts the reload, which would otherwise clear it.
      */
     async save(change) {
+        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord'].includes(change.type)) return;
         let failed = null; // { error }: a rejection may carry no value at all
         this.error = undefined;
         try {
             if (change.type === 'addCover') {
                 const { teacherId, roomId, date, start, end } = change.cover;
                 await addCover({ teacherId, roomId, coverDate: date, startTime: start, endTime: end });
-                await this.load(date);
             } else if (change.type === 'saveRecords') {
-                // In order, each only after the one before has saved (Accept: the request last). A
-                // failure stops there; the records are reloaded either way, so what did save shows.
-                try {
-                    for (const c of change.changes) await this.saveRecord(c.kind, c.record);
-                } catch (e) {
-                    failed = { error: e };
-                }
-                await this.load(this.centeredOn());
-            } else if (change.type === 'saveRecord' || change.type === 'removeRecord') {
-                if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
-                else await deleteRecord(change.id);
-                await this.load(this.centeredOn());
-            }
+                for (const c of change.changes) await this.saveRecord(c.kind, c.record);
+            } else if (change.type === 'saveRecord') await this.saveRecord(change.kind, change.record);
+            else await deleteRecord(change.id);
         } catch (e) {
             failed = { error: e };
         }
+        const around = change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
+        await this.load(around);
         if (failed) this.error = messageOf(failed.error);
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
     }
