@@ -18,7 +18,7 @@ const NO_NAME = '(no name)';
  * Inputs: `data` (the rules input with `messages`), `today`, `saved` { token, ok, error }.
  * Events: `save` { change } with { type: 'sendMessages', ids, token } or { type: 'saveRecord',
  * kind: 'message', record, token }; `navigate` { screen, teacherId } (a teacher's details, to add an
- * email address).
+ * email address). `messageId`: a message to open (Today's failed send, U3), on its own tab.
  */
 export default class KvellToSend extends LightningElement {
     @api today;
@@ -33,6 +33,25 @@ export default class KvellToSend extends LightningElement {
     kvellTextOpen = false; // Kvell's newer text shown in full, not only its first lines (U9)
     source;
     _saved;
+    wantedMessage = null; // a message asked for (messageId), opened once the records hold it
+
+    /** U3: a message asked for by Today (one that failed to send) opens on its tab, chosen. */
+    @api
+    get messageId() {
+        return this.wantedMessage;
+    }
+    set messageId(value) {
+        this.wantedMessage = value || null;
+        this.takeWantedMessage();
+    }
+
+    takeWantedMessage() {
+        const m = this.messages.find((x) => x.id === this.wantedMessage);
+        if (!m || m.status === 'discarded') return;
+        this.wantedMessage = null;
+        this.section = m.status === 'draft' ? 'drafts' : 'history';
+        this.openMessage(m.id);
+    }
 
     @api
     get data() {
@@ -40,6 +59,7 @@ export default class KvellToSend extends LightningElement {
     }
     set data(value) {
         this.source = value;
+        this.takeWantedMessage();
         // A message no longer listed (sent from elsewhere, discarded) closes its panel.
         if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close();
     }
@@ -282,8 +302,20 @@ export default class KvellToSend extends LightningElement {
 
     // ---------- Send all ----------
 
+    /** What "Email 2 messages" sends: drafts that can go by email, never one waiting for its text to be chosen (U2). */
     get ready() {
-        return this.drafts.filter((m) => this.route(m).canEmail);
+        return this.drafts.filter((m) => this.route(m).canEmail && !m.changedSinceEdit);
+    }
+
+    get chooseFirstText() {
+        return "Choose Use Kvell's text or Keep mine first.";
+    }
+
+    /** U2: a message changed since it was edited waits for the admin to pick a text; said, and nothing goes. */
+    waitsForText(m) {
+        if (!m.changedSinceEdit) return false;
+        this.status = this.chooseFirstText;
+        return true;
     }
 
     /** "Email 2 messages": what pressing it does, with how many (U8). */
@@ -297,10 +329,14 @@ export default class KvellToSend extends LightningElement {
     }
 
     get sendAllHint() {
-        const left = this.drafts.length - this.ready.length;
         if (!this.drafts.length) return '';
-        if (!this.ready.length) return `None of these can go by email. Open each one to copy it.`;
-        return left ? `${left} to copy yourself.` : '';
+        const choosing = this.drafts.filter((m) => m.changedSinceEdit && this.route(m).canEmail).length;
+        const copy = this.drafts.filter((m) => !this.route(m).canEmail).length;
+        const parts = [];
+        if (!this.ready.length && !choosing) parts.push('None of these can go by email. Open each one to copy it.');
+        else if (copy) parts.push(`${copy} to copy yourself.`);
+        if (choosing) parts.push(`${choosing} to choose a text for first.`);
+        return parts.join(' ');
     }
 
     get showSendAll() {
@@ -422,7 +458,11 @@ export default class KvellToSend extends LightningElement {
             subject: m.subject,
             changed: open && this.draftText !== null && this.draftText !== m.body,
             changedSinceEdit: open && m.changedSinceEdit,
-            changedNote: `The day changed since ${this.editedBy(m)}. Here is what Kvell would say now; the edited text is below.`,
+            changedTag: `Changed since ${this.editedBy(m)}`,
+            changedNote: 'Here is what Kvell would say now. The edited text is below.',
+            // U2: nothing goes until the admin picks a text, so the old one is never sent by one click.
+            chooseFirst: open && m.changedSinceEdit ? 'true' : null,
+            chooseHintId: open && m.changedSinceEdit ? 'choose-text-hint' : null,
             // MSG-30: with another draft after this one, Send (or Mark as sent) can open it next.
             hasNext: m.status === 'draft' && Boolean(this.nextAfter(m.id)),
             nextLabel: m.channel === 'email' ? 'Send and open next' : 'Mark as sent and open next',
@@ -514,6 +554,7 @@ export default class KvellToSend extends LightningElement {
 
     sendChosen(andNext) {
         const m = this.chosen;
+        if (this.waitsForText(m)) return;
         if (this.draftText !== null && this.draftText.trim() !== m.body) {
             this.status = 'Save the text first, or cancel your changes, so the teacher gets what you see.';
             return;
@@ -524,10 +565,10 @@ export default class KvellToSend extends LightningElement {
     retry(event) {
         const id = event.currentTarget.dataset.id;
         const m = this.messages.find((x) => x.id === id);
-        if (!this.route(m).canEmail && m.channel === 'email') {
+        if ((!this.route(m).canEmail && m.channel === 'email') || m.changedSinceEdit) {
             // It would fail the same way: open it, where it can be copied instead.
             this.chosenId = id;
-            this.status = this.route(m).problem;
+            this.status = m.changedSinceEdit ? this.chooseFirstText : this.route(m).problem;
             this.focusAfter = '[data-panel-title]';
             return;
         }
@@ -551,6 +592,7 @@ export default class KvellToSend extends LightningElement {
 
     markChosen(andNext) {
         const m = this.chosen;
+        if (this.waitsForText(m)) return;
         if (this.draftText !== null && this.draftText.trim() !== m.body) {
             this.status = 'Save the text first, or cancel your changes, so the record matches what you sent.';
             return;

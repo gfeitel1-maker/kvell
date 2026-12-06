@@ -198,6 +198,10 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             actions: [{ key: 'request', label: 'Open in Time off', primary: true, screen: 'leave', requestId: r.id }]
         }));
 
+    // Messages (U3, U8): the drafts waiting to be checked in To send (R18), as one row, and each
+    // message that failed to send, never hidden (R19, MSG-14), each opening in To send.
+    const messages = messageRows(data, teacherName);
+
     // Updates: who's out and who's covering today, as one line each.
     const out = (open ? plan.teachers : []).filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent'));
     const covering = (open ? plan.teachers : []).filter((t) => t.segments.some((s) => s.coverId));
@@ -220,7 +224,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         });
     }
 
-    const items = [...coverage, ...requests, ...setup];
+    const items = [...coverage, ...requests, ...messages.rows, ...setup];
     const chosenItem = items.find((i) => i.id === chosen) ?? items[0] ?? null;
     const asRow = (i) => ({
         ...i,
@@ -236,13 +240,15 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const groups = [
         open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: `✓ Every ${w('room')} is fully staffed today.` },
         { key: 'requests', title: 'Time off requests', rows: requests, empty: 'No new requests.' },
+        { key: 'messages', title: Word('messages', words), rows: messages.rows, empty: messages.empty, said: messages.count },
         { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
     ]
         .filter(Boolean)
         .map((g) => {
-            // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches.
-            const count = g.key === 'coverage' ? `${coverageRooms.size} ${w(coverageRooms.size === 1 ? 'room' : 'rooms')}` : String(g.rows.length);
-            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: `${g.title}, ${count} to look at` };
+            // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
+            // messages by what they wait for: "· 2 to check, 1 failed".
+            const count = g.key === 'coverage' ? `${coverageRooms.size} ${w(coverageRooms.size === 1 ? 'room' : 'rooms')}` : g.said ?? String(g.rows.length);
+            return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: g.said ? `${g.title}, ${count}` : `${g.title}, ${count} to look at` };
         });
 
     const chosenView = chosenItem && {
@@ -250,7 +256,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} full-width` }))
     };
 
-    // Today's plan: the messages to teachers waiting in To send (R18), the day summary (D43) to copy, and the daily plan to print.
+    // Today's plan (U8): the daily plan to print and the day summary (D43) to copy, nothing else.
     const summaryText = !open
         ? ''
         : [
@@ -259,10 +265,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
     const dayPlan = [
-        absenceAction(data),
-        emailAction(data, w),
         printAction(data, today, open, ordered.length),
-        { key: 'copy', label: 'Copy a day summary', note: `${plural(Word('cover', words))} and ${w('rooms')} ${w('under')}, for a message or the front desk`, disabled: !open, title: null }
+        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural(w('cover'))} and ${w('rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
     ];
 
     return {
@@ -278,19 +282,20 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         hasUpdates: updates.length > 0,
         chosen: chosenView,
         plan: dayPlan,
+        absenceReason: sickReason(data),
         summaryText,
         ...(calendar ? calendarOf(data, today, planOf, weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
 
 /**
- * SHOW-90: "Record an absence" in Today's plan, for the sick call that starts most mornings: it opens
- * Time off's Record absence dated today, with the center's own "Sick" reason chosen when its list has
- * one (spelled any way). The reason is only handed on to the form: the home never shows it (D25).
+ * SHOW-90: Record absence on Today, for the sick call that starts most mornings: it opens Time off's
+ * Record absence dated today, with the center's own "Sick" reason chosen when its list has one
+ * (spelled any way). The reason is only handed on to the form: the home never shows it (D25).
  */
-function absenceAction(data) {
+function sickReason(data) {
     const sick = (data.center?.absenceReasons ?? []).find((r) => typeof r === 'string' && r.trim().toLowerCase() === 'sick');
-    return { key: 'absence', label: `Record ${aWord('absence', data.words)}`, note: "Opens Time off with today's date", reason: sick ? sick.trim() : '', disabled: false, title: null };
+    return sick ? sick.trim() : '';
 }
 
 /**
@@ -310,9 +315,9 @@ function printAction(data, today, open, roomCount) {
     return {
         key: 'print',
         label: 'Print the daily plan',
-        note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`,
+        note: `Prints one page per ${w('room')}, with no ${w('absence')} ${w('reason')}.`,
         summaryLabel: 'Print the day summary',
-        summaryNote: `One page: who is ${w('absent')}, each ${w('cover')} and every ${w('room')}'s day; no ${w('absence')} ${w('reason')} shown`,
+        summaryNote: `Prints the day on one page, with no ${w('absence')} ${w('reason')}.`,
         choices,
         defaultChoice: choices[0].value,
         disabled: !open,
@@ -424,13 +429,39 @@ export function daySheet(data, today) {
 }
 
 /**
- * MSG-10: "Check 2 messages in To send", counting the drafts waiting, a link to To send (it only goes
- * there; nothing goes from here, D30). With none waiting there is no link, only a line saying why.
+ * MSG-10, U3, U8: Today's messages group. The drafts waiting are one row ("2 messages to check", who
+ * they are for), opening To send; each message that failed to send is a row of its own (who, for
+ * which day, and why), opening To send's Sent and failed with it chosen. Nothing goes from here (D30).
+ * With none, the group is one line saying why.
  */
-function emailAction(data, w) {
-    const n = (data.messages ?? []).filter((m) => m.status === 'draft').length;
-    if (!n) return { key: 'email', link: false, label: '', note: `No ${w('messages')} to check. Kvell drafts one when a change moves ${aWord('teacher', data.words)}.`, disabled: true, title: null };
-    return { key: 'email', link: true, label: `Check ${n} ${n === 1 ? w('message') : w('messages')} in To send`, note: '', disabled: false, title: null };
+function messageRows(data, teacherName) {
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const all = data.messages ?? [];
+    const drafts = all.filter((m) => m.status === 'draft');
+    const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
+    const rows = [];
+    if (drafts.length) {
+        const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(byName);
+        rows.push({
+            id: 'messages-check',
+            title: `${drafts.length} ${w(drafts.length === 1 ? 'message' : 'messages')} to check`,
+            detail: `For ${names.join(', ')}`,
+            actions: [{ key: 'tosend', label: 'Check in To send', screen: 'tosend' }]
+        });
+    }
+    for (const m of failed) {
+        rows.push({
+            id: `message-failed-${m.id}`,
+            title: `${teacherName(m.teacherId)}: failed to send`,
+            detail: `For ${shortDate(m.date)}. ${String(m.result ?? '').trim() || "It didn't send."}`,
+            actions: [{ key: 'failed', label: 'Open in To send', screen: 'tosend', messageId: m.id }]
+        });
+    }
+    const parts = [];
+    if (drafts.length) parts.push(`${drafts.length} to check`);
+    if (failed.length) parts.push(`${failed.length} failed`);
+    return { rows, count: parts.join(', '), empty: `None to check. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
 }
 
 /**

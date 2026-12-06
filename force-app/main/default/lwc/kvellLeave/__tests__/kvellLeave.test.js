@@ -321,7 +321,7 @@ describe('LEAVE-8 a message shows only on this screen, like a reason', () => {
 });
 
 describe('LEAVE-9 what was read from a message is marked until checked (D66)', () => {
-    test('a pasted, uploaded or emailed request is marked, with a thin outline headed by the words (not the dashed problem look)', async () => {
+    test('a pasted, uploaded or emailed request is marked, in a quiet grey box headed by the words (not the dashed problem look, not the chosen blue, U23)', async () => {
         const el = render();
         await choose(el, 'rq-1');
         expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
@@ -330,6 +330,9 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         expect($(el, 'fieldset .guess')).toBe($(el, 'fieldset legend').nextElementSibling);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellLeave.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
         expect(css.match(/\.fields_guessed \{[^}]*\}/)[0]).not.toMatch(/dashed/);
+        // U23: a grey line on the sunken well, never the blue outline that means chosen (D73), and no inner divider.
+        expect(css.match(/\.fields_guessed \{([^}]*)\}/)[1].replace(/\s+/g, ' ').trim()).toBe('border-color: var(--kv-line); background: var(--kv-well);');
+        expect(css).not.toMatch(/\.fields_guessed > \.guess/);
         expect($(el, 'input[data-field="startDate"]').value).toBe('2026-12-09');
         expect($(el, 'input[data-field="start"]').value).toBe('13:00');
         expect($(el, 'input[data-field="wholeDay"]').checked).toBe(false);
@@ -879,7 +882,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         // Pressed again: Add a request opens, and the corrections are dropped, never saved.
         await click(el, '[data-action="add"]');
         expect(Boolean(panel(el, 'add'))).toBe(true);
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-panel="add"] [data-action="close-panel"]');
         expect($(el, 'input[data-field="end"]').value).toBe('17:00');
         expect($(el, '[data-action="save-changes"]')).toBeNull();
         expect(sent()).toEqual([]);
@@ -900,6 +903,15 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
 });
 
 describe('LEAVE-13 Add a request: paste it or choose its file', () => {
+    test('LEAVE-13 U20 the panel is "New request", its one button "Read the message", and Close puts it away, with no Cancel', async () => {
+        const el = render();
+        await click(el, '[data-action="add"]');
+        const add = panel(el, 'add');
+        expect([text(add.querySelector('h2')), text(add.querySelector('[data-action="save-request"]')), add.querySelector('[data-action="close-panel"]').getAttribute('aria-label'), add.querySelector('[data-action="cancel"]')])
+            .toEqual(['New request', 'Read the message', 'Close New request', null]);
+        expect($$(el, 'button').filter((b) => text(b) === 'Add request').length).toBe(1);
+    });
+
     test('pasted text is saved as a new request with what was read from it', async () => {
         const data = center();
         const el = render(data);
@@ -951,7 +963,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect(await add({ ...data, center: { ...data.center, closeTime: undefined } })).toMatchObject({ startDate: '2026-12-10', start: null, end: null });
     });
 
-    test('nothing pasted, or too much, is refused in words; Cancel closes it', async () => {
+    test('nothing pasted, or too much, is refused in words; Close closes it', async () => {
         const el = render();
         const sent = saves(el);
         await click(el, '[data-action="add"]');
@@ -962,7 +974,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         await click(el, '[data-action="save-request"]');
         expect(problems(el, '[data-panel="add"]')).toEqual(['The message is longer than 32,000 characters. Paste only the part about the time off.']);
         expect(sent()).toEqual([]);
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-panel="add"] [data-action="close-panel"]');
         expect(panel(el, 'add')).toBeNull();
     });
 
@@ -1041,7 +1053,7 @@ describe('LEAVE-15 the absences list', () => {
     test('newest first, with date, teacher, time or whole day, and reason: the only place a reason shows', async () => {
         const el = render();
         await showAbsences(el);
-        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Teacher', 'Time', 'Reason', 'Actions']);
+        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Teacher', 'Time', 'Reason']);
         expect($$(el, 'tbody tr').map((tr) => [...tr.querySelectorAll('td')].slice(0, 4).map(text))).toEqual([
             ['Tue, Dec 8', 'Ana Example', '9:00 AM to 11:00 AM', 'Sick'],
             ['Mon, Dec 7', 'Ben Sample', 'Whole day', REASON],
@@ -1050,12 +1062,12 @@ describe('LEAVE-15 the absences list', () => {
         expect($(el, '[role="tab"][data-section="absences"]').getAttribute('aria-selected')).toBe('true');
     });
 
-    test('U8 U24 the list has the house head (its name, count and Record absence), a caption, and an Actions column', async () => {
+    test('U8 U24 the list has the house head (its name, count and Record absence) and a caption; no column of buttons (U9)', async () => {
         const el = render();
         await showAbsenceList(el);
         const head = $(el, '[data-section="absences"] .kv-list-head');
         expect([text(head.querySelector('h2')), text(head.querySelector('button')), head.querySelector('button').className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
-        expect([text($(el, 'caption')), $(el, 'caption').className, $(el, 'thead th:last-child span').className]).toEqual(['Absence records, latest date first', 'sr', 'sr']);
+        expect([text($(el, 'caption')), $(el, 'caption').className, $$(el, 'tbody tr')[0].querySelectorAll('button').length]).toEqual(['Absence records, latest date first', 'sr', 1]);
         // The filter sits in the card's body, under the head.
         expect(filterBox(el).closest('.filters')).not.toBeNull();
     });
@@ -1448,28 +1460,55 @@ describe('SHOW-92 asked by Today, Time off opens Record absence dated today with
     });
 });
 
+describe('SHOW-92 a teacher found on Today comes chosen in Record absence (U8)', () => {
+    test('SHOW-92 the teacher found is chosen, with today\'s date and the reason, and focus goes on to the date; someone not active is not chosen', async () => {
+        const el = render();
+        el.recordAbsence = { date: MONDAY, reason: 'Sick', teacherId: 't-ben' };
+        await flush();
+        await flush();
+        const form = panel(el, 'record');
+        expect([chosenTeacher(form), form.querySelector('[data-field="date"]').value, form.querySelector('[data-field="reason"]').value, el.shadowRoot.activeElement === form.querySelector('[data-field="date"]')])
+            .toEqual(['t-ben', MONDAY, 'Sick', true]);
+        const gone = render();
+        gone.recordAbsence = { date: MONDAY, reason: '', teacherId: 't-nobody' };
+        await flush();
+        expect([chosenTeacher(panel(gone, 'record')), gone.shadowRoot.activeElement === teacherBox(panel(gone, 'record'))]).toEqual(['', true]);
+    });
+});
+
 describe('LEAVE-17 removing an absence asks first', () => {
-    test('Remove asks; Keep leaves it; Remove again removes it', async () => {
+    test('LEAVE-16 U9 a row is chosen to open it in the side panel; Remove there asks first, Keep or Escape leaves it, Remove removes it', async () => {
         const el = render();
         const sent = saves(el);
         await showAbsences(el);
-        const ask = $(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
-        expect(ask.getAttribute('aria-label')).toBe("Remove Ben Sample's absence on Mon, Dec 7");
-        ask.click();
+        // The whole row is pressable; its one Tab stop is the teacher's name.
+        $(el, 'tr[data-id="a-1"] td').click();
         await flush();
-        expect($(el, 'tr[data-id="a-1"]').className).toBe('kv-selected');
-        expect(text($(el, 'tr[data-id="a-1"] .end'))).toBe('Remove it?RemoveKeep');
-        await click(el, 'tr[data-id="a-1"] [data-action="keep"]');
-        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).toBeNull();
-        expect(sent()).toEqual([]);
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
+        const form = () => panel(el, 'record');
+        expect([text(form().querySelector('h2')), $(el, 'tr[data-id="a-1"]').className]).toEqual(['Ben Sample', 'kv-selected']);
+        const ask = form().querySelector('[data-action="ask-remove"]');
+        expect([ask.getAttribute('aria-label'), ask.className]).toEqual(["Remove Ben Sample's absence on Mon, Dec 7", 'kv-button kv-button_text kv-focus remove']);
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        expect([text(form().querySelector('.kv-ask p')), form().querySelector('.kv-ask').getAttribute('aria-label'), el.shadowRoot.activeElement === form().querySelector('[data-action="remove"]')]).toEqual(['Remove this absence?', 'Remove this absence?', true]);
+        await click(el, '[data-panel="record"] [data-action="keep"]');
+        expect([form().querySelector('.kv-ask'), el.shadowRoot.activeElement === form().querySelector('[data-action="ask-remove"]'), sent()]).toEqual([null, true, []]);
+        // Escape on the question keeps it, and keeps the panel open.
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        form().querySelector('[data-action="remove"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flush();
+        expect([form().querySelector('.kv-ask'), text(form().querySelector('h2')), sent()]).toEqual([null, 'Ben Sample', []]);
+        // Changing the filter drops the question.
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
         await pickFilter(el, '');
-        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).toBeNull();
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
-        await click(el, 'tr[data-id="a-1"] [data-action="remove"]');
+        expect(form().querySelector('.kv-ask')).toBeNull();
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        await click(el, '[data-panel="record"] [data-action="remove"]');
         expect(sent()).toEqual([{ type: 'removeRecord', kind: 'absence', id: 'a-1' }]);
         expect(text($(el, '.note span'))).toBe('Absence removed.');
-        expect($(el, '[data-action="openday"]')).toBeNull();
+        expect([form(), $(el, '[data-action="openday"]')]).toEqual([null, null]);
+        // Recording a new one offers no Remove.
+        await click(el, '[data-action="record"]');
+        expect(form().querySelector('[data-action="ask-remove"]')).toBeNull();
     });
 });
 
@@ -1497,7 +1536,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe("Accept records the time off for each open day, with the kind as its why (the center's own why when one matches).");
         await showAbsences(el);
         expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
-        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why', 'Actions']);
+        expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why']);
         expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record time off');
         expect(text(panel(el, 'record').querySelector('.combo label'))).toBe('Educator (required)');
         await pickTeacher(panel(el, 'record'), 't-ana');
@@ -1529,7 +1568,8 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         await click(el, '[data-action="add"]');
         check(el);
         await showAbsences(el);
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
         await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
         check(el);
     }
@@ -1560,13 +1600,14 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '.note'));
         await showAbsences(el);
         // Remove asks in place of the button pressed, so focus moves to its answer; Keep brings it back.
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
-        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="remove"]'));
-        await click(el, 'tr[data-id="a-1"] [data-action="keep"]');
-        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="ask-remove"]'));
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
-        await click(el, 'tr[data-id="a-1"] [data-action="remove"]');
-        expect(el.shadowRoot.activeElement).toBe($(el, '.note'));
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-panel="record"] [data-action="remove"]'));
+        await click(el, '[data-panel="record"] [data-action="keep"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-panel="record"] [data-action="ask-remove"]'));
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        await click(el, '[data-panel="record"] [data-action="remove"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="record"]'));
     });
 
     const key = async (node, k) => {
@@ -1574,7 +1615,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         await flush();
     };
 
-    test('Escape closes Add a request, with focus back on Add a request; Cancel does the same', async () => {
+    test('Escape closes Add a request, with focus back on Add a request; Close does the same', async () => {
         const el = render();
         await click(el, '[data-action="add"]');
         const box = panel(el, 'add').querySelector('textarea');
@@ -1585,26 +1626,19 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         expect(panel(el, 'pick')).not.toBeNull();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
         await click(el, '[data-action="add"]');
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-panel="add"] [data-action="close-panel"]');
         expect(panel(el, 'add')).toBeNull();
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add"]'));
     });
 
-    test('Escape on "Remove it?" keeps the absence, as Keep does, with focus back on its Remove', async () => {
+    test('Escape in the editor closes it, with focus back on the row\'s name; other keys do nothing', async () => {
         const el = render();
-        const sent = saves(el);
         await showAbsences(el);
-        await click(el, 'tr[data-id="a-1"] [data-action="ask-remove"]');
-        await key($(el, 'tr[data-id="a-1"] [data-action="remove"]'), 'Tab');
-        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).not.toBeNull();
-        // Escape in another row's cell asks nothing of this one.
-        await key($(el, 'tr[data-id="a-3"] [data-action="ask-remove"]'), 'Escape');
-        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).not.toBeNull();
-        await key($(el, 'tr[data-id="a-1"] [data-action="remove"]'), 'Escape');
-        expect($(el, 'tr[data-id="a-1"] [data-action="remove"]')).toBeNull();
-        expect($(el, 'tr[data-id="a-1"]').className).toBe('');
-        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="ask-remove"]'));
-        expect(sent()).toEqual([]);
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        await key(panel(el, 'record').querySelector('input[data-field="date"]'), 'Tab');
+        expect(panel(el, 'record')).not.toBeNull();
+        await key(panel(el, 'record').querySelector('input[data-field="date"]'), 'Escape');
+        expect([panel(el, 'record'), el.shadowRoot.activeElement === $(el, 'tr[data-id="a-1"] [data-action="change"]')]).toEqual([null, true]);
     });
 });
 
@@ -2076,13 +2110,13 @@ describe('LEAVE-13 only the latest file read fills the box', () => {
         };
     }
 
-    test('LEAVE-13 a file read that finishes after Cancel does not replace what was pasted next', async () => {
+    test('LEAVE-13 a file read that finishes after Close does not replace what was pasted next', async () => {
         const release = manualReader();
         const el = render();
         const sent = saves(el);
         await click(el, '[data-action="add"]');
         chooseFile(el, new File(['x'], 'old.eml'));
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-panel="add"] [data-action="close-panel"]');
         await click(el, '[data-action="add"]');
         await setField(panel(el, 'add'), 'textarea', 'From: ana@center.test\n\nSick Dec 9', 'input');
         await release(0, 'From: ben@center.test\n\nVacation Dec 21-23');
@@ -2506,14 +2540,14 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
 });
 
 describe('LEAVE-13 while Add a request is open, no request shows as chosen (U18)', () => {
-    test('the chosen row loses its shade and pressed state when Add opens, and gets them back on Cancel', async () => {
+    test('the chosen row loses its shade and pressed state when Add opens, and gets them back on Close', async () => {
         const el = render();
         await choose(el, 'rq-1');
         const pressed = () => rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true' || r.classList.contains('kv-selected')).map((r) => r.dataset.id);
         expect(pressed()).toEqual(['rq-1']);
         await click(el, '[data-action="add"]');
         expect([pressed(), Boolean(panel(el, 'add'))]).toEqual([[], true]);
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-panel="add"] [data-action="close-panel"]');
         expect([pressed(), Boolean(panel(el, 'request'))]).toEqual([['rq-1'], true]);
         // Choosing it again while adding also brings it back.
         await click(el, '[data-action="add"]');
@@ -2683,14 +2717,16 @@ describe('LEAVE-16 required fields say so, and Remove is quieter than Change (U2
         expect([text(form.querySelector('.combo label')), teacherBox(form).getAttribute('aria-required')]).toEqual(['Teacher (required)', 'true']);
         const date = form.querySelector('input[data-field="date"]');
         expect([text(date.closest('label').querySelector('span')), date.getAttribute('aria-required'), text($(el, '[id="' + date.getAttribute('aria-describedby').split(' ')[0] + '"]'))]).toEqual(['Date (required)', 'true', 'Mon, Dec 7']);
-        expect([$(el, 'tr[data-id="a-1"] [data-action="change"]').className, $(el, 'tr[data-id="a-1"] [data-action="ask-remove"]').className]).toEqual([
-            'kv-button kv-button_secondary kv-focus kv-button_small',
-            'kv-button kv-button_text kv-focus'
+        // U9: the row's one button is its teacher's name; Remove is in the editor, quiet and set apart from Save.
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        expect([$(el, 'tr[data-id="a-1"] [data-action="change"]').className, $(el, '[data-panel="record"] [data-action="ask-remove"]').className]).toEqual([
+            'pick kv-focus',
+            'kv-button kv-button_text kv-focus remove'
         ]);
     });
 });
 
-describe('LEAVE-16 a recorded absence can be changed in the editor, and the editor has Save and Cancel (U19)', () => {
+describe('LEAVE-16 a recorded absence can be changed in the editor, which has Save and Close (U19, U20)', () => {
     test('Change opens the row in the editor, shaded; Save sends the change to that absence, said in words', async () => {
         const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
         const sent = saves(el);
@@ -2733,27 +2769,19 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ana Example is already absent at that time on Tue, Dec 8.'], []]);
     });
 
-    test('Cancel leaves a change as it was with focus back on its Change; for a new one it empties the form', async () => {
+    test('Close leaves a change as it was with focus back on its row; the editor has no Cancel (U20)', async () => {
         const el = render();
         const sent = saves(el);
         await showAbsences(el);
         await click(el, 'tr[data-id="a-1"] [data-action="change"]');
         await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
-        await click(el, '[data-action="cancel-absence"]');
-        expect([text(panel(el, 'record').querySelector('h2')), chosenTeacher(panel(el, 'record')), panel(el, 'record').querySelector('input[data-field="wholeDay"]').checked, sent()]).toEqual([
-            'Record absence',
-            '',
-            true,
-            []
-        ]);
-        expect(el.shadowRoot.activeElement).toBe($(el, 'tr[data-id="a-1"] [data-action="change"]'));
-        // A new one: what was typed goes, the date stays.
-        const form = panel(el, 'record');
-        await pickTeacher(form, 't-ben');
-        await setField(form, 'input[data-field="date"]', '2026-12-09');
-        await click(el, '[data-action="cancel-absence"]');
-        expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('input[data-field="date"]').value]).toEqual(['', '', '2026-12-09']);
-        // Save is the content-width main button beside Cancel, as in the other editors.
+        expect(panel(el, 'record').querySelector('[data-action="cancel-absence"]')).toBeNull();
+        await click(el, '[data-action="close-panel"]');
+        expect([panel(el, 'record'), sent(), el.shadowRoot.activeElement === $(el, 'tr[data-id="a-1"] [data-action="change"]')]).toEqual([null, [], true]);
+        // Opened again, it is as saved.
+        await click(el, 'tr[data-id="a-1"] [data-action="change"]');
+        expect(panel(el, 'record').querySelector('input[data-field="wholeDay"]').checked).toBe(true);
+        // Save is the content-width main button, as in the other editors.
         expect($(el, '[data-action="save-absence"]').parentElement.className).toBe('kv-actions');
     });
 
@@ -2771,9 +2799,9 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, and the edit
         expect(sent()[0].record).toEqual({ id: 'a-1', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null });
         // Removing the absence being changed, here or elsewhere, puts the editor back to recording.
         await click(el, 'tr[data-id="a-3"] [data-action="change"]');
-        await click(el, 'tr[data-id="a-3"] [data-action="ask-remove"]');
-        await click(el, 'tr[data-id="a-3"] [data-action="remove"]');
-        expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record absence');
+        await click(el, '[data-panel="record"] [data-action="ask-remove"]');
+        await click(el, '[data-panel="record"] [data-action="remove"]');
+        expect(panel(el, 'record')).toBeNull();
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
         el.data = { ...data, absences: data.absences.filter((a) => a.id !== 'a-2') };
         await flush();

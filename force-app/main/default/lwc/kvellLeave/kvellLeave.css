@@ -142,15 +142,12 @@
     gap: var(--kv-space-3);
 }
 
-/* Read from the message, not checked yet (D66): a thin blue outline all round with the "?" line as
-   its header (U8). Dashed and hatched stays for problems (kv-alert), which a guess is not. */
+/* Read from the message, not checked yet (D66): the box sits in the sunken well with its usual grey
+   line, headed by the "?" line (U23). A blue outline means chosen (D73), and dashed and hatched
+   stays for problems (kv-alert), which a guess is neither; no inner divider, so it is one box. */
 .fields_guessed {
-    border-color: var(--kv-blue);
-}
-
-.fields_guessed > .guess {
-    padding-bottom: var(--kv-space-2);
-    border-bottom: 1px solid var(--kv-line);
+    border-color: var(--kv-line);
+    background: var(--kv-well);
 }
 
 .guess {
@@ -218,17 +215,28 @@
     overflow-wrap: anywhere;
 }
 
-.end {
-    text-align: right;
+/*
+ * U9: an absence row is chosen to open it in the side panel (the one rule), the whole row pressable;
+ * its teacher's name is the row's button for the keyboard, read as plain words in the row.
+ */
+.kv-table tbody tr[data-id] {
+    cursor: pointer;
 }
 
-.end > * + * {
-    margin-left: var(--kv-space-2);
+.pick {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
 }
 
-/* Remove (the shared quiet text button) is set apart from Change (U22). */
-.end > .kv-button_text {
-    margin-left: var(--kv-space-4);
+/* Remove, quiet and set apart from Save at the end of the line (U22); it asks first. */
+.remove {
+    margin-left: auto;
 }
 
 /* What a change will do, listed in its ask-first box (kv-ask) before anything is done (LEAVE-27). */
