@@ -462,6 +462,11 @@
     z-index: 1;
     min-height: 6px;
     overflow: visible;
+    /* Its words sit at the top, as on a stretch that isn't a button (a button centres them). */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
 }
 .kv-grid button.seg::before {
     content: '';
