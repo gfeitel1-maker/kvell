@@ -22,15 +22,28 @@ const WORD_HINTS = {
     problem: 'something to look at'
 };
 
-/** Is this a time zone the browser (and so Kvell's "today") recognises? */
-function knownTimeZone(timeZone) {
+/**
+ * The time zone's full name as the browser (and so Kvell's "today") knows it, such as
+ * "America/New_York" for "america/new_york"; null when it isn't one.
+ */
+function canonicalTimeZone(timeZone) {
     try {
-        new Intl.DateTimeFormat('en-US', { timeZone });
-        return true;
+        return new Intl.DateTimeFormat('en-US', { timeZone }).resolvedOptions().timeZone;
     } catch {
-        return false;
+        return null;
     }
 }
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
+
+/** The center's open weekdays, Monday (1) to Sunday (7); no days set reads as Monday to Friday (R2). */
+function openWeekdaysOf(center) {
+    return [...(center?.openWeekdays ?? WEEKDAYS_DEFAULT)].filter((n) => ALL_WEEKDAYS.includes(n));
+}
+
+const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sorted = (list) => [...list].sort();
 
 function isDate(value) {
     try {
@@ -82,11 +95,14 @@ export default class KvellSetup extends LightningElement {
     dirty = { center: false, words: false, reasons: false };
     errors = {};
     status = '';
-    saving = false;
     special = null; // the special day being added or edited: a draft, with id when it exists
     removing = null; // the special day asking "Remove?"
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
+    unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
+    // Saves sent and not yet seen in the records, by section: { matches(data), done() }. A section
+    // stays "not saved yet" until its saved values come back, so a refused save loses nothing.
+    pending = {};
     source;
 
     @api
@@ -95,23 +111,39 @@ export default class KvellSetup extends LightningElement {
     }
     set data(value) {
         this.source = value;
+        this.settlePending(value);
         const center = value?.center ?? {};
         if (!this.dirty.center) {
+            const openWeekdays = openWeekdaysOf(center);
+            this.unknownWeekdays = openWeekdays.length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
             this.centerDraft = {
                 name: center.name ?? '',
                 openTime: center.openTime ?? '',
                 closeTime: center.closeTime ?? '',
-                // No days set reads as Monday to Friday, as the rules read it (R2).
-                openWeekdays: [...(center.openWeekdays ?? [1, 2, 3, 4, 5])],
+                openWeekdays,
                 timeZone: center.timeZone ?? ''
             };
         }
         if (!this.dirty.words) this.wordsDraft = { ...(value?.words ?? {}) };
         if (!this.dirty.reasons) this.reasonsDraft = (center.absenceReasons ?? []).map((text) => this.row(text));
-        if (this.saving) {
-            this.saving = false;
-            this.status = 'Saved.';
+    }
+
+    /**
+     * Records arrived while saves were waiting: a save whose values are now in the records is
+     * saved; any other is not (Salesforce may have refused it), and its draft stays to try again.
+     */
+    settlePending(value) {
+        const waiting = Object.entries(this.pending);
+        if (!waiting.length) return;
+        const left = {};
+        for (const [key, p] of waiting) {
+            if (p.matches(value ?? {})) p.done();
+            else left[key] = p;
         }
+        this.pending = left;
+        this.status = Object.keys(left).length
+            ? 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.'
+            : 'Saved.';
     }
 
     row(text) {
@@ -132,8 +164,9 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- the list of sections ----------
 
+    // No plural is built from the center's word: "category" + "s" would read wrongly.
     get reasonsTitle() {
-        return `${Word('absence', this.words)} ${word('reason', this.words)}s`;
+        return `${Word('absence', this.words)} ${word('reason', this.words)} list`;
     }
 
     get sections() {
@@ -186,7 +219,15 @@ export default class KvellSetup extends LightningElement {
 
     get weekdays() {
         const open = new Set(this.centerDraft.openWeekdays);
-        return WEEKDAYS.map((name, i) => ({ key: String(i + 1), name, checked: open.has(i + 1) }));
+        // The group's error marks its first box, so focus lands there and the error is read with it.
+        const problem = this.errors.openWeekdays;
+        return WEEKDAYS.map((name, i) => ({
+            key: String(i + 1),
+            name,
+            checked: open.has(i + 1),
+            invalid: problem && i === 0 ? 'true' : null,
+            describedBy: problem && i === 0 ? 'openWeekdays-error' : null
+        }));
     }
 
     editCenter(event) {
@@ -208,7 +249,8 @@ export default class KvellSetup extends LightningElement {
         const d = this.centerDraft;
         const errors = {};
         const name = d.name.trim();
-        const timeZone = d.timeZone.trim();
+        const typed = d.timeZone.trim();
+        const timeZone = canonicalTimeZone(typed);
         if (!name) errors.name = 'Give the center a name.';
         const openProblem = timeProblem(d.openTime);
         const closeProblem = timeProblem(d.closeTime);
@@ -216,12 +258,19 @@ export default class KvellSetup extends LightningElement {
         if (closeProblem) errors.closeTime = closeProblem;
         if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
         if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
-        if (!timeZone) errors.timeZone = "Enter the center's time zone, such as America/New_York.";
-        else if (!knownTimeZone(timeZone)) errors.timeZone = `"${timeZone}" isn't a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.`;
+        if (!typed) errors.timeZone = "Enter the center's time zone, such as America/New_York.";
+        else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Use a name such as America/New_York or America/Chicago.`;
+        // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
+        else if (!typed.includes('/') && timeZone !== 'UTC') errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Use a full name such as America/New_York.`;
         if (this.refuse(errors)) return;
+        // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         if (this.centerId) record.id = this.centerId;
-        this.send('center', { type: 'saveRecord', kind: 'center', record });
+        this.send('center', { type: 'saveRecord', kind: 'center', record }, (data) => {
+            const c = data.center ?? {};
+            return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone
+                && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
+        });
     }
 
     // ---------- words ----------
@@ -231,6 +280,9 @@ export default class KvellSetup extends LightningElement {
             key,
             label: fallback.charAt(0).toUpperCase() + fallback.slice(1),
             hint: WORD_HINTS[key] ?? '',
+            hintId: `${key}-hint`,
+            errorId: `${key}-error`,
+            describedBy: [WORD_HINTS[key] ? `${key}-hint` : null, this.errors[key] ? `${key}-error` : null].filter(Boolean).join(' ') || null,
             value: this.wordsDraft[key] ?? '',
             placeholder: fallback,
             error: this.errors[key] ?? '',
@@ -260,7 +312,11 @@ export default class KvellSetup extends LightningElement {
             else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
         }
         if (this.refuse(errors)) return;
-        this.send('words', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, words } });
+        this.send('words', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, words } }, (data) =>
+            Object.keys(DEFAULT_WORDS).every((key) => {
+                const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
+                return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
+            }));
     }
 
     // ---------- absence reasons ----------
@@ -276,6 +332,8 @@ export default class KvellSetup extends LightningElement {
             first: i === 0,
             last: i === last,
             error: this.errors[r.key] ?? '',
+            errorId: `${r.key}-error`,
+            describedBy: this.errors[r.key] ? `${r.key}-error` : null,
             invalid: this.errors[r.key] ? 'true' : null
         }));
     }
@@ -305,6 +363,7 @@ export default class KvellSetup extends LightningElement {
 
     editNewReason(event) {
         this.newReason = event.target.value;
+        if (this.newReason.trim()) this.markDirty('reasons');
     }
 
     newReasonKey(event) {
@@ -358,6 +417,8 @@ export default class KvellSetup extends LightningElement {
     saveReasons() {
         if (this.needsCenter()) return;
         const errors = {};
+        // A reason typed but not added would otherwise be dropped without a word.
+        if (this.newReason.trim()) errors.newReason = `Add this ${word('reason', this.words)} or clear it before saving.`;
         const seen = new Set();
         for (const r of this.reasonsDraft) {
             const text = r.text.trim();
@@ -368,7 +429,8 @@ export default class KvellSetup extends LightningElement {
         }
         if (this.refuse(errors)) return;
         const absenceReasons = this.reasonsDraft.map((r) => r.text.trim());
-        this.send('reasons', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, absenceReasons } });
+        this.send('reasons', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, absenceReasons } }, (data) =>
+            sameList(data.center?.absenceReasons ?? [], absenceReasons));
     }
 
     // ---------- special days ----------
@@ -383,7 +445,7 @@ export default class KvellSetup extends LightningElement {
 
     get specialRows() {
         const dateOf = (d) => d.date ?? '';
-        const days = [...(this.source.center?.specialDays ?? [])].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
+        const days = [...this.specialDays].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
         return days.map((d) => {
             const editing = this.special?.id === d.id;
             const label = d.label?.trim() || 'Special day';
@@ -472,7 +534,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     editSpecial(event) {
-        const d = this.source.center.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
+        const d = this.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
         this.special = {
             id: d.id,
             original: d.label?.trim() || 'Special day',
@@ -518,7 +580,8 @@ export default class KvellSetup extends LightningElement {
         const d = this.special;
         const errors = {};
         const label = d.label.trim();
-        if (!isDate(d.date)) errors.date = 'Choose a date.';
+        const closedAlready = isDate(d.date) ? this.alreadyClosed(d) : 'Choose a date.';
+        if (closedAlready) errors.date = closedAlready;
         if (!label) errors.label = 'Give it a name, such as Staff training.';
         else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
         if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
@@ -532,9 +595,41 @@ export default class KvellSetup extends LightningElement {
             roomIds: d.roomIds
         };
         if (d.id) record.id = d.id;
-        this.special = null;
-        this.focusAfter = '.add-special';
-        this.send('special', { type: 'saveRecord', kind: 'specialDay', record });
+        // The editor stays open until the special day is in the records, so a refused save loses nothing.
+        const before = new Set(this.specialDays.map((x) => x.id));
+        const matches = (data) => (data.center?.specialDays ?? []).some((x) =>
+            (d.id ? x.id === d.id : !before.has(x.id))
+            && x.date === record.date
+            && (x.label ?? '').trim() === label
+            && Boolean(x.closed) === record.closed
+            && (x.openTime ?? null) === record.openTime
+            && (x.closeTime ?? null) === record.closeTime
+            && sameList(sorted(x.roomIds ?? []), sorted(record.roomIds)));
+        this.send('special', { type: 'saveRecord', kind: 'specialDay', record }, matches, () => {
+            if (this.special !== d) return;
+            this.special = null;
+            this.focusAfter = '.add-special';
+        });
+    }
+
+    get specialDays() {
+        return this.source.center?.specialDays ?? [];
+    }
+
+    /**
+     * D51: a special day must change something, so not one on a day the center is already closed:
+     * a weekday it never opens, or a date another special day already closes for these rooms.
+     */
+    alreadyClosed(d) {
+        const day = weekdayOf(d.date);
+        if (!openWeekdaysOf(this.source.center).includes(day)) {
+            return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
+        }
+        const other = this.specialDays.find((x) => x.id !== d.id && x.closed && x.date === d.date
+            && (!(x.roomIds ?? []).length || (d.roomIds.length > 0 && d.roomIds.every((r) => x.roomIds.includes(r)))));
+        if (!other) return null;
+        const what = (other.roomIds ?? []).length ? `those ${word('rooms', this.words)}` : 'the center';
+        return `${other.label?.trim() || 'Another special day'} already closes ${what} that day: a special day must change something.`;
     }
 
     /**
@@ -588,7 +683,7 @@ export default class KvellSetup extends LightningElement {
         this.removing = null;
         if (this.special?.id === id) this.special = null;
         this.focusAfter = '.add-special';
-        this.send('special', { type: 'removeRecord', kind: 'specialDay', id });
+        this.send(`remove-${id}`, { type: 'removeRecord', kind: 'specialDay', id }, (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id), () => {});
     }
 
     // ---------- shared ----------
@@ -596,6 +691,22 @@ export default class KvellSetup extends LightningElement {
     /** aria-invalid for each field with something to fix. */
     get invalid() {
         return Object.fromEntries(Object.keys(this.errors).map((k) => [k, 'true']));
+    }
+
+    /**
+     * aria-describedby for each field: its hint, if it has one, then its error, if any (ids
+     * `<field>-hint` and `<field>-error`, with `special-` before them in the special day's editor).
+     * Hints and errors sit outside the label, so they describe the field rather than become part of
+     * its name.
+     */
+    get described() {
+        const at = this.isSpecial ? 'special-' : '';
+        const hinted = this.isSpecial ? ['openTime', 'closeTime'] : ['timeZone'];
+        const fields = ['name', 'openTime', 'closeTime', 'openWeekdays', 'timeZone', 'newReason', 'date', 'label', 'change'];
+        return Object.fromEntries(fields.map((k) => {
+            const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
+            return [k, ids.join(' ') || null];
+        }));
     }
 
     get sectionTitle() {
@@ -627,15 +738,24 @@ export default class KvellSetup extends LightningElement {
         this.errors = errors;
         if (!Object.keys(errors).length) return false;
         this.status = '';
-        // The first field to fix takes focus, so a keyboard or screen reader user lands on it.
-        this.focusAfter = '[aria-invalid="true"]';
+        // The first field to fix takes focus, so a keyboard or screen reader user lands on it (or
+        // on the message itself, when it is about no one field).
+        this.focusAfter = '[aria-invalid="true"], .focus-error';
         return true;
     }
 
-    send(section, change) {
-        this.dirty = { ...this.dirty, [section]: false };
+    /**
+     * Ask the app to save. The section stays marked unsaved, its draft kept, until records arrive
+     * that `matches`; then `done` runs (by default: the mark clears, unless the draft changed since).
+     */
+    send(key, change, matches, done) {
+        const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft' };
+        const draft = this[drafts[key]];
+        const finish = done ?? (() => {
+            if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
+        });
+        this.pending = { ...this.pending, [key]: { matches, done: finish } };
         this.errors = {};
-        this.saving = true;
         this.status = 'Saving…';
         this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }

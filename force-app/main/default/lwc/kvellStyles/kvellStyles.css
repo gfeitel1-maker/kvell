@@ -179,6 +179,12 @@
     border-color: var(--kv-blue);
     box-shadow: 0 0 0 2px var(--kv-blue-tint);
 }
+/* The same grey hint text in every browser, at AA contrast (muted on white is about 5.6:1). */
+.kv-input::placeholder,
+.kv-textarea::placeholder {
+    color: var(--kv-muted);
+    opacity: 1;
+}
 .kv-textarea {
     min-height: 96px;
     resize: vertical;

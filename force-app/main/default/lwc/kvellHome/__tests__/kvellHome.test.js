@@ -136,7 +136,7 @@ describe('home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
         const button = panel(el, 'plan').querySelector('[data-action="print"]');
         expect([button.disabled, button.textContent]).toEqual([false, 'Print the daily plan']);
-        expect(button.nextElementSibling.textContent).toBe('One page per room: who is in it and its counts, no absence reasons');
+        expect(button.nextElementSibling.textContent).toBe('One page per room: who is in it and its counts; no absence reason shown');
         button.click();
         await flush();
         const plan = el.shadowRoot.querySelector('c-kvell-print-plan');
@@ -159,6 +159,22 @@ describe('home', () => {
         expect(css).toMatch(/@media print \{[\s\S]*\.middle,\s*\.right \{\s*display: none;/);
         document.body.removeChild(el);
         window.dispatchEvent(new Event('afterprint'));
+    });
+
+    test('SETUP-9 print is not offered on a closed day or a day not loaded yet; the app\'s title bar is hidden on paper', () => {
+        const print = jest.fn();
+        window.print = print;
+        const closed = render(smallCenter(), '2026-12-12');
+        const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
+        for (const el of [closed, notLoaded]) {
+            const button = panel(el, 'plan').querySelector('[data-action="print"]');
+            expect(button.disabled).toBe(true);
+            button.click();
+            expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
+        }
+        expect(print).not.toHaveBeenCalled();
+        const app = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellApp', 'kvellApp.css'), 'utf8');
+        expect(app).toMatch(/@media print \{[\s\S]*\.nav,\s*\.toolbar \{\s*display: none;/);
     });
 
     test('SHOW-16 a closed day says so; today\'s groups give way; Loading while records load', () => {

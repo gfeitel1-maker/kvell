@@ -104,6 +104,17 @@
     margin-bottom: var(--kv-space-2);
 }
 
+/* A group's error sits under its legend, outside it, so it isn't read as the group's name. */
+.group > .kv-error {
+    display: block;
+    margin-bottom: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+}
+
+.unknown-days {
+    margin: var(--kv-space-2) 0 0;
+}
+
 .checks {
     display: flex;
     flex-wrap: wrap;

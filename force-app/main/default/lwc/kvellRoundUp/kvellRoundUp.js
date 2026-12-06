@@ -180,7 +180,7 @@ export function roundUp({ data, today, chosen }) {
           ].join('\n');
     const dayPlan = [
         { key: 'email', label: `Email today's changes to ${w('teachers')}`, note: `${NOT_BUILT}. You'll review each message before it sends.`, disabled: true, title: NOT_BUILT },
-        { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts, no ${w('absence')} ${w('reason')}s`, disabled: !open, title: null },
+        { key: 'print', label: 'Print the daily plan', note: `One page per ${w('room')}: who is in it and its counts; no ${w('absence')} ${w('reason')} shown`, disabled: !open, title: null },
         { key: 'copy', label: 'Copy a day summary', note: 'Covers and rooms under, for a message or the front desk', disabled: !open, title: null }
     ];
 

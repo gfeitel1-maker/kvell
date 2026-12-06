@@ -65,7 +65,7 @@
     padding: var(--kv-space-5);
 }
 
-/* On paper, the screen's content alone: no list of screens or day buttons. */
+/* On paper, the screen's content alone: no list of screens, screen title or day buttons. */
 @media print {
     .app {
         display: block;
@@ -74,7 +74,7 @@
     }
 
     .nav,
-    .day-nav {
+    .toolbar {
         display: none;
     }
 }
