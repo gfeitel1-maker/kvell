@@ -108,7 +108,7 @@ describe('home', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-REASON');
     });
 
-    test('SHOW-20 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
+    test('SHOW-22 today\'s plan copies a day summary of rooms under and covers, never a reason (D43); email waits', async () => {
         const writeText = jest.fn().mockResolvedValue();
         Object.assign(navigator, { clipboard: { writeText } });
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE' })],

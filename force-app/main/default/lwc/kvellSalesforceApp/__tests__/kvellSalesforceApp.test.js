@@ -53,6 +53,31 @@ describe('Kvell in Salesforce', () => {
         expect(app(el).today).toBe('2026-12-07');
     });
 
+    test("ACT-1 on a month's last evening, when UTC is already on the 1st, the center's whole month is loaded too", async () => {
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 1, 1, 0)); // Monday 30 November, 8 PM in New York
+        const el = render();
+        await flush();
+        expect(loadCenter.mock.calls.map((c) => c[0])).toEqual([
+            { fromDate: '2026-11-24', toDate: '2027-01-01' },
+            { fromDate: '2026-11-01', toDate: '2026-12-31' }
+        ]);
+        expect(app(el).today).toBe('2026-11-30');
+        expect(app(el).data.range).toEqual({ from: '2026-11-01', to: '2026-12-31' });
+    });
+
+    test("ACT-1 a screen's own dates asked for during the first load are kept, not replaced by today's month", async () => {
+        Date.now.mockReturnValue(Date.UTC(2026, 11, 1, 1, 0));
+        let finishFirst;
+        loadCenter.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+        const el = render();
+        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+        await flush();
+        finishFirst(RECORDS);
+        await flush();
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).data.range).toEqual({ from: '2027-01-25', to: '2027-03-04' });
+    });
+
     test('ACT-2 ACT-3 loads again only when a date outside what it holds is chosen', async () => {
         const el = render();
         await flush();
@@ -277,6 +302,36 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             await flush();
             expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: 'Failed to fetch' });
             expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Failed to fetch');
+        });
+
+        test('ACT-13 a load asked for during a save\'s reload is waited for: the answer and the next change come only once records read after the save are held', async () => {
+            const el = render();
+            await flush();
+            const finish = [];
+            loadCenter.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
+            const withAbsence = { ...RECORDS, absences: [{ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09' }] };
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
+            const next = { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } };
+            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: next } }));
+            await flush();
+            expect(finish).toHaveLength(1); // the Accept's own reload
+            app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+            finish[0](RECORDS);
+            await flush();
+            // The Accept's reload was overtaken, so nothing is answered and the next change waits.
+            expect(app(el).saved).toBeUndefined();
+            expect(updateRecord).toHaveBeenCalledTimes(1);
+            app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-06-01' } }));
+            finish[1](RECORDS);
+            await flush();
+            expect(app(el).saved).toBeUndefined();
+            finish[2](withAbsence);
+            await flush();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
+            expect(app(el).data.absences.map((a) => a.id)).toEqual(['a1']);
+            // Only now does the next change run, from records read after the Accept.
+            expect(updateRecord).toHaveBeenLastCalledWith({ fields: { Id: 'r1' } });
+            expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g1' } });
         });
 
         test('saves run one at a time: a save sent just before an Accept reloads before the Accept starts', async () => {

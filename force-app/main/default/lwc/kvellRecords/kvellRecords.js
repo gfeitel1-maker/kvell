@@ -181,8 +181,8 @@ function toTime(value) {
 const FIELDS = {
     center: {
         name: ['Name'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
-        openWeekdays: ['Open_Weekdays__c', (days) => days.map((d) => WEEKDAY_NAMES[d]).join(';')],
-        timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w ?? {})],
+        openWeekdays: ['Open_Weekdays__c', (days) => days.map((d) => WEEKDAY_NAMES[d] ?? d).join(';')],
+        timeZone: ['Time_Zone__c'], words: ['Words__c', (w) => JSON.stringify(w)],
         absenceReasons: ['Absence_Reasons__c', (list) => list.join('\n')], leadRequired: null
     },
     ageGroup: { name: ['Name'], childrenPerTeacher: ['Children_Per_Teacher__c'], napChildrenPerTeacher: ['Nap_Children_Per_Teacher__c'] },

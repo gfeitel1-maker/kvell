@@ -22,18 +22,41 @@ export default class KvellSalesforceApp extends LightningElement {
     loading = null; // the range being loaded, so repeated clicks don't load it again
     saved; // the answer to the last change sent with a token: { token, ok, error }
     queue = Promise.resolve(); // changes are saved one at a time, each with its reload
+    newest = null; // the newest load's promise, so a save can wait for whichever load ends last
 
     connectedCallback() {
-        // UTC's date is within a day of the center's, close enough to choose what to load.
-        this.load(todayIn(undefined, Date.now()));
+        this.openOnToday();
     }
 
-    async load(date) {
-        // From the first of the month, so the home's month (D58) is whole.
-        const weekBack = addDays(date, -BEFORE);
-        const monthStart = `${date.slice(0, 7)}-01`;
-        const from = monthStart < weekBack ? monthStart : weekBack;
-        const to = addDays(date, AFTER);
+    /**
+     * The first load centres on UTC's date, because the center's time zone arrives with its records.
+     * On the last evening of a month in the Americas UTC is already on the 1st, so the center's month
+     * (D58) isn't whole: then load once more around the center's today.
+     */
+    async openOnToday() {
+        const utc = todayIn(undefined, Date.now());
+        await this.load(utc);
+        // Only when what is held is still this load's (a screen may have asked for other dates meanwhile).
+        const held = this.data?.range;
+        if (held && this.centeredOn() === utc && `${this.today.slice(0, 7)}-01` < held.from) await this.load(this.today);
+    }
+
+    load(date) {
+        this.newest = this.read(date);
+        return this.newest;
+    }
+
+    /** Waits until the newest load has finished, including one started while waiting. */
+    async settled() {
+        let current;
+        do {
+            current = this.newest;
+            await current; // read() never rejects
+        } while (current !== this.newest);
+    }
+
+    async read(date) {
+        const { from, to } = windowAround(date);
         const ticket = ++this.latest;
         this.loading = { from, to };
         try {
@@ -103,6 +126,9 @@ export default class KvellSalesforceApp extends LightningElement {
         }
         const around = change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
         await this.load(around);
+        // A load asked for meanwhile (a screen that needs other dates) supersedes this one; wait for
+        // it too, so the answer and the next change see records read after this change.
+        await this.settled();
         if (failed) this.error = messageOf(failed.error);
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? messageOf(failed.error) : null };
     }
@@ -119,10 +145,17 @@ export default class KvellSalesforceApp extends LightningElement {
         for (const linkId of remove) await deleteRecord(linkId);
     }
 
-    /** The date the records held are centred on, so a reload keeps the same window (today before any). */
+    /** The date the records held are centred on, so a reload keeps the same window. Only once records are held. */
     centeredOn() {
-        return this.data?.range ? addDays(this.data.range.to, -AFTER) : this.today;
+        return addDays(this.data.range.to, -AFTER);
     }
+}
+
+/** The dates loaded around `date`: a week before, or from the first of its month (so the home's month, D58, is whole) if earlier. */
+function windowAround(date) {
+    const weekBack = addDays(date, -BEFORE);
+    const monthStart = `${date.slice(0, 7)}-01`;
+    return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
 }
 
 /** Salesforce's own words for what went wrong: a refusal, a validation rule, or a field error. */

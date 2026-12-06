@@ -76,6 +76,23 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(data, MONDAY).problems).toContainEqual({ rule: 'R11', kind: 'notATime', recordKind: 'usualBlock', recordId: 'b4' });
     });
 
+    test('DATA-2 odd request picklists and two centers with one id pass through as they came', () => {
+        const raw = records();
+        raw.requests[0] = { ...raw.requests[0], Source__c: 'Fax', Kind__c: 'Jury duty', Status__c: 'Pending' };
+        raw.requests.push({ Id: 'q2', Teacher__c: 't1', Source__c: '', Kind__c: null });
+        const data = toCenterData(raw);
+        expect(data.requests[0]).toMatchObject({ source: 'Fax', kind: 'Jury duty', status: 'Pending' });
+        expect([data.requests[1].source, data.requests[1].kind, data.requests[1].status]).toEqual(['', null, undefined]);
+        expect(toCenterData({ centers: [{ Id: 'c1', Name: 'A' }, { Id: 'c1', Name: 'B' }] }).center.name).toBe('A');
+    });
+
+    test('DATA-2 odd values are written back as they are, never dropped or fixed', () => {
+        expect(toRecordFields('usualBlock', { kind: 'Nap duty', weekday: 'Funday', start: '' }).fields).toEqual({ Kind__c: 'Nap duty', Weekday__c: 'Funday', Start_Time__c: null });
+        expect(toRecordFields('request', { source: 'fax', kind: 'jury', status: 'pending' }).fields).toEqual({ Source__c: 'fax', Kind__c: 'jury', Status__c: 'pending' });
+        expect(toRecordFields('center', { openWeekdays: [1, 'Funday', 3] }).fields.Open_Weekdays__c).toBe('Monday;Funday;Wednesday');
+        expect(toRecordFields('teacher', { role: 'principal' }).fields.Role__c).toBe('principal');
+    });
+
     test('DATA-3 a Salesforce time in any of the forms it arrives in', () => {
         expect(wallClock('07:30:00.000Z')).toBe('07:30');
         expect(wallClock('07:30:00')).toBe('07:30');
@@ -125,12 +142,17 @@ describe('rules input back to Salesforce records', () => {
             Id: 'c1', Open_Weekdays__c: 'Monday;Tuesday;Wednesday', Words__c: '{"room":"class"}', Absence_Reasons__c: 'Sick\nTraining', Time_Zone__c: 'America/Chicago'
         });
         expect(toRecordFields('center', { words: null }).fields).toEqual({ Words__c: null });
+        expect(toRecordFields('center', { name: 'Demo', openTime: '', closeTime: '18:00', words: {} }).fields).toEqual({
+            Name: 'Demo', Open_Time__c: null, Close_Time__c: '18:00:00.000Z', Words__c: '{}'
+        });
+        expect(toRecordFields('absence', { teacherId: 't1', date: MONDAY, start: '', end: null, reason: 'Sick' }).fields).toEqual({
+            Teacher__c: 't1', Date__c: MONDAY, Start_Time__c: null, End_Time__c: null, Reason__c: 'Sick'
+        });
         expect(toRecordFields('request', { status: 'setAside', source: 'paste', kind: 'vacation', startDate: '2026-12-21' }).fields).toEqual({
             Status__c: 'Set aside', Source__c: 'Paste', Kind__c: 'Vacation', Start_Date__c: '2026-12-21'
         });
         expect(toRecordFields('specialDay', { label: 'Trip', date: '2026-12-08', closed: false, closeTime: '13:00' }).fields).toEqual({ Name: 'Trip', Date__c: '2026-12-08', Closed__c: false, Close_Time__c: '13:00:00.000Z' });
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
-        expect(toRecordFields('teacher', { role: 'principal' }).fields.Role__c).toBe('principal');
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
     });
 

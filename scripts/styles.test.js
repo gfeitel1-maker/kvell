@@ -18,6 +18,23 @@ const NAMED = ['red', 'green', 'orange', 'yellow', 'purple', 'pink', 'black', 'g
 // A colour name used as a value: after a colon, before the end of the declaration.
 const NAMED_VALUE = new RegExp(`(color|background|fill|stroke|border|outline|shadow)[a-z-]*\\s*:[^;{}"'\`]*(?<![\\w-])(${NAMED.join('|')})(?![\\w-])`, 'i');
 
+// A thick border on one side only (D73): faint 1px lines and transparent borders (a corner triangle) are allowed.
+const SIDE_BORDER = /border-(?:left|right|inline-start|inline-end)\s*:\s*(?:[2-9]|\d{2,})px\s+\w+\s+(?!transparent)[^;}]*/g;
+
+/** The sides an inset box-shadow value draws on: a spread draws all four, an offset one side each. */
+function insetSides(value) {
+    const sides = new Set();
+    for (const shadow of value.split(/,(?![^(]*\))/).map((v) => v.trim()).filter((v) => /^inset\b/.test(v))) {
+        const [x = 0, y = 0, , spread = 0] = (shadow.match(/-?\d+(?:\.\d+)?(?:px)?(?=\s|$)/g) ?? []).map(parseFloat);
+        if (spread > 0) ['left', 'right', 'top', 'bottom'].forEach((side) => sides.add(side));
+        if (x > 0) sides.add('left');
+        if (x < 0) sides.add('right');
+        if (y > 0) sides.add('top');
+        if (y < 0) sides.add('bottom');
+    }
+    return sides;
+}
+
 const cssFiles = fs
     .readdirSync(lwc)
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.css')).map((f) => path.join(lwc, dir, f)));
@@ -62,6 +79,28 @@ describe('SHOW-1 one visual system', () => {
         expect(NAMED_VALUE.test('outline: 2px solid orange;')).toBe(true);
         expect(NAMED_VALUE.test('background: var(--kv-white);')).toBe(false);
         expect(NAMED_VALUE.test('border: 2px solid transparent;')).toBe(false);
+    });
+
+    test('D73 no style marks a chosen item with a single edge: a highlight is a shade and a full outline', () => {
+        for (const file of cssFiles) {
+            const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            const bars = [...css.matchAll(SIDE_BORDER)].map((m) => m[0]);
+            const shadows = [...css.matchAll(/box-shadow\s*:([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => insetSides(v).size === 1);
+            expect([path.basename(file), bars, shadows]).toEqual([path.basename(file), [], []]);
+        }
+    });
+
+    test('the single-edge check catches an edge bar however it is written, and allows outlines and faint lines', () => {
+        expect('border-left: 3px solid var(--kv-blue);'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-inline-start:4px solid var(--kv-blue)'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-right: 12px solid var(--kv-blue);'.match(SIDE_BORDER)).not.toBeNull();
+        expect('border-left: 1px solid var(--kv-line-faint);'.match(SIDE_BORDER)).toBeNull();
+        expect('border-left: 10px solid transparent;'.match(SIDE_BORDER)).toBeNull();
+        expect([...insetSides('inset 3px 0 var(--kv-blue)')]).toEqual(['left']);
+        expect([...insetSides('inset -2px 0 0 var(--kv-blue)')]).toEqual(['right']);
+        expect(insetSides('inset 0 0 0 2px var(--kv-blue)').size).toBe(4);
+        expect(insetSides('inset 0 2px var(--kv-blue), inset 0 -2px var(--kv-blue)').size).toBe(2);
+        expect(insetSides('0 1px 2px rgba(43, 42, 39, 0.2)').size).toBe(0);
     });
 
     test('every screen imports the shared style file', () => {
