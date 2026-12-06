@@ -41,10 +41,14 @@ export function Word(key, centerWords) {
     return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-/** The center's word with "a" or "an" before it, so a renamed term still reads ("an area"). */
+/**
+ * The center's word with "a" or "an" before it, so a renamed term still reads ("an area"). A vowel
+ * said like "you" or "won" takes "a" ("a usual schedule", "a unit", "a one-room program").
+ */
 export function aWord(key, centerWords) {
     const w = word(key, centerWords);
-    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+    const an = /^[aeiou]/i.test(w) && !/^(u[nst][aeiou]|use|uk|eu|ew|one)/i.test(w);
+    return `${an ? 'an' : 'a'} ${w}`;
 }
 
 /** Read the center's Words__c JSON safely; a broken value falls back to the defaults. */

@@ -26,6 +26,7 @@
 }
 
 .day {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--kv-space-2);
@@ -37,14 +38,10 @@
     text-align: left;
 }
 
-/* Today is named, so it never looks like the chosen item or a hover. */
-.today-tag {
-    margin-left: var(--kv-space-2);
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    font-size: var(--kv-text-xs);
+/* Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. */
+.day-name .kv-today,
+.cell-number + .kv-today {
+    margin-left: var(--kv-space-1);
 }
 
 .day_dashed {
@@ -54,6 +51,13 @@
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
+}
+
+/* Who is out and a special day's name, each on its own line, its backing hugging the words. */
+.day-out,
+.day-special {
+    align-self: flex-start;
+    overflow-wrap: anywhere;
 }
 
 .tiles {
@@ -118,7 +122,8 @@
     border-style: dashed;
 }
 
-/* A special day: a small blue corner. */
+/* A special day: a small blue corner, in the week and the month. */
+.day_special::after,
 .cell_special::after {
     content: '';
     position: absolute;
@@ -130,17 +135,6 @@
 
 .cell_outside {
     visibility: hidden;
-}
-
-/* Today: its number in a filled blue circle, unlike a heavy day's outline. */
-.cell_today .cell-number {
-    display: inline-block;
-    min-width: 18px;
-    padding: 0 3px;
-    border-radius: 999px;
-    background: var(--kv-blue);
-    color: var(--kv-white);
-    text-align: center;
 }
 
 .cell-out {
