@@ -204,6 +204,22 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('.title').textContent).toBe('Teacher');
     });
 
+    test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
+        const el = render();
+        go(el, 'teacher', { teacherId: 't-ben' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="schedule"]').click();
+        await flush();
+        const teachers = el.shadowRoot.querySelector('c-kvell-teachers');
+        expect(teachers.teacherId).toBe('t-ben');
+        expect(teachers.shadowRoot.querySelector('.row[data-id="t-ben"]').getAttribute('aria-pressed')).toBe('true');
+        go(el, 'home');
+        await flush();
+        go(el, 'teachers'); // from the list of screens, nobody is chosen
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teachers').shadowRoot.querySelector('[aria-pressed="true"]')).toBeNull();
+    });
+
     test('SHOW-21 a change from any screen is passed on to whatever holds the records', async () => {
         const el = render();
         const saved = jest.fn();

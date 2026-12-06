@@ -140,15 +140,6 @@
     width: 100%;
 }
 
-.kv-button[disabled] {
-    border-color: var(--kv-line);
-    background: var(--kv-grey);
-    color: var(--kv-muted);
-    cursor: default;
-    transform: none;
-    box-shadow: none;
-}
-
 .plan-action {
     display: grid;
     gap: 2px;

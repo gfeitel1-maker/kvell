@@ -1,10 +1,256 @@
 @import 'c/kvellStyles';
 
-.screen {
+.week {
+    display: grid;
+    gap: var(--kv-space-3);
     padding: var(--kv-space-4);
 }
 
-.placeholder {
-    margin: 0;
+.missing {
+    display: grid;
+    gap: var(--kv-space-3);
+    justify-items: start;
     padding: var(--kv-space-5);
+}
+
+.missing p {
+    margin: 0;
+}
+
+/* What they are, the week shown, moving between weeks, and the one main action. */
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.who {
+    display: grid;
+    gap: calc(var(--kv-space-1) / 2);
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.facts {
+    font-size: var(--kv-text-sm);
+}
+
+.inactive {
+    font-weight: 600;
+}
+
+.week-label {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-ink);
+}
+
+.week-nav {
+    display: inline-flex;
+    gap: var(--kv-space-2);
+}
+
+.actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+/* Asked before a teacher is made inactive, like the copy question on the Teachers screen. */
+.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+}
+
+.confirm p {
+    flex: 1 1 260px;
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+/* Always in the page (a live region hidden while empty may not be announced); empty, it takes no height. */
+.status {
+    margin: 0;
+}
+
+/* A day's problems for this teacher, under its heading, so a blank day says why. */
+.problems-gutter {
+    padding: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.day-problems {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: var(--kv-space-2);
+    list-style: none;
+    border-top: 1px solid var(--kv-line-faint);
+    border-left: 1px solid var(--kv-line-faint);
+}
+
+.problem {
+    max-width: 22ch;
+    color: var(--kv-ink);
+}
+
+/* The week: time down the left, days across the top (D69), like the grid. */
+.scroller {
+    overflow: auto;
+    max-height: calc(100vh - 200px);
+}
+
+.head,
+.body {
+    display: grid;
+    min-width: max-content;
+}
+
+.head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--kv-white);
+    border-bottom: 1px solid var(--kv-line);
+}
+
+.gutter {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--kv-white);
+    border-right: 1px solid var(--kv-line);
+}
+
+/* A day's heading opens that day on the grid. Today is named in words and marked aria-current, not shaded as chosen (D73). */
+.day-head {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(var(--kv-space-1) / 2);
+    min-width: 0;
+    padding: var(--kv-space-2);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--kv-line-faint);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+.day-head:hover {
+    background-color: var(--kv-grey);
+}
+
+.day-head_today .day-name {
+    color: var(--kv-blue);
+}
+
+.day-name {
+    font-weight: 600;
+}
+
+.today-tag {
+    padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-blue);
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-xs);
+    color: var(--kv-blue);
+}
+
+.body {
+    position: relative;
+}
+
+/* Faint lines at each hour, fainter at each half hour (D56). */
+.lines {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--kv-line);
+}
+
+.line_half {
+    border-top-color: var(--kv-line-faint);
+}
+
+.hour {
+    position: absolute;
+    right: var(--kv-space-2);
+    transform: translateY(2px);
+}
+
+.column {
+    position: relative;
+    z-index: 1;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-left: 1px solid var(--kv-line-faint);
+}
+
+.note {
+    padding: var(--kv-space-2);
+}
+
+/* Where the teacher is for a stretch, in the shared marks, always with its words. */
+.seg {
+    position: absolute;
+    left: var(--kv-space-1);
+    right: var(--kv-space-1);
+    box-sizing: border-box;
+    padding: calc(var(--kv-space-1) / 2) var(--kv-space-2);
+    overflow: hidden;
+    border-radius: var(--kv-radius-small);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--kv-ink);
+}
+
+.seg_onShift {
+    border: 1px solid var(--kv-line);
+}
+
+/* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */
+.seg_absent {
+    border: 1px dashed var(--kv-muted);
+}
+
+.seg_whole {
+    border-radius: 0;
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+/* Words sit on a white backing so they read on stripes and shading alike. */
+.seg-label {
+    padding: 0 var(--kv-space-1);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    overflow-wrap: anywhere;
+}
+
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }

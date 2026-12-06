@@ -1,14 +1,310 @@
 import { LightningElement, api } from 'lwc';
+import { planDay, addDays, weekdayOf, toMinutes, problemSubjects } from 'c/coverageRules';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken } from 'c/kvellGrid';
+import { word, Word } from 'c/kvellWords';
+
+const ROLES = ['lead', 'assistant', 'float'];
+const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
+const DEFAULT_HOURS = ['07:00', '18:00'];
 
 /**
- * One teacher's week. Placeholder until it is built (D77).
+ * One teacher's week (D42), like Shoresh's Activity view: the days of the week containing today
+ * across the top, time down the left with a line at each hour and half hour (D56, D69). Each day
+ * shows where the teacher is, as the coverage rules worked it out (planDay's teacher segments): in
+ * a room, covering, on a break, in planning time, on shift, absent (never the reason, D25) or
+ * double-booked, each in words, never by colour alone. A day's problems for this teacher (a usual
+ * block in an inactive room, an inactive teacher's schedule) are said under its heading, so a blank
+ * day says why. Previous and next week. Actions: Record an absence, Change usual schedule, and Make
+ * inactive (asked first). Assign as cover and their messages come later (TEACH planned rows).
  *
- * Inputs: `data` (the rules input, docs/data.md), `today`. `teacherId`.
- * Events (every screen): `save` { change } with a change the app passes on (kvellApp), `navigate`
- * { screen, roomId?, teacherId? }, `openday` { date, roomId?, start?, end? }.
+ * Inputs: `data` (the rules input, docs/data.md, with the `range` of dates it holds records for),
+ * `today`, `teacherId`. A date outside the range says it isn't loaded rather than showing a plan
+ * made without its absences and covers.
+ * Events: `navigate` { screen: 'leave' | 'teachers', teacherId? }; `openday` { date } when a day's
+ * heading is chosen; `save` { change: { type: 'saveRecord', kind: 'teacher', record: { id, active: false } } }.
  */
 export default class KvellTeacherWeek extends LightningElement {
-    @api data;
-    @api today;
-    @api teacherId;
+    input = { data: undefined, today: undefined, teacherId: undefined, offset: 0 };
+    view = buildWeek(this.input);
+    asking = false; // the Make inactive question is open
+    status = '';
+    focusNext = null; // where focus goes after the next render
+
+    renderedCallback() {
+        if (this.focusNext) {
+            const target = this.template.querySelector(this.focusNext);
+            this.focusNext = null;
+            if (target) target.focus();
+        }
+    }
+
+    @api
+    get data() {
+        return this.input.data;
+    }
+    set data(value) {
+        this.change({ data: value });
+    }
+
+    @api
+    get today() {
+        return this.input.today;
+    }
+    set today(value) {
+        this.change({ today: value });
+    }
+
+    @api
+    get teacherId() {
+        return this.input.teacherId;
+    }
+    set teacherId(value) {
+        // Another teacher starts again at the week containing today.
+        this.asking = false;
+        this.status = '';
+        this.change({ teacherId: value, offset: 0 });
+    }
+
+    change(changes) {
+        this.input = { ...this.input, ...changes };
+        this.view = buildWeek(this.input);
+    }
+
+    previousWeek() {
+        this.change({ offset: this.input.offset - 1 });
+    }
+
+    nextWeek() {
+        this.change({ offset: this.input.offset + 1 });
+    }
+
+    thisWeek() {
+        this.change({ offset: 0 });
+    }
+
+    recordAbsence() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', teacherId: this.input.teacherId } }));
+    }
+
+    changeSchedule() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers', teacherId: this.input.teacherId } }));
+    }
+
+    askInactive() {
+        this.focusNext = '[data-action="inactive-yes"]';
+        this.asking = true;
+        this.status = '';
+    }
+
+    cancelInactive() {
+        this.focusNext = '[data-action="inactive"]';
+        this.asking = false;
+    }
+
+    /** An inactive teacher is kept with their past days; nobody is deleted (ACCESS-3). */
+    makeInactive() {
+        const record = { id: this.input.teacherId, active: false };
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record } } }));
+        this.focusNext = '[data-action="schedule"]';
+        this.asking = false;
+        this.status = `Making ${this.view.name} inactive.`;
+    }
+
+    backToTeachers() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+    }
+
+    openDay(event) {
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: event.currentTarget.dataset.date } }));
+    }
+}
+
+function isWeekday(n) {
+    return Number.isInteger(n) && n >= 1 && n <= 7;
+}
+
+function wholeNumber(value) {
+    return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+}
+
+function nameOf(record) {
+    return record?.name?.trim() || NO_NAME;
+}
+
+/** The center's word with "a" or "an" before it, so a renamed term still reads ("an educator"). */
+function aWord(key, words) {
+    const w = word(key, words);
+    return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+}
+
+function format(date, options) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Where the teacher is in one stretch, shown and said in the center's words. */
+function placeOf(seg, words, roomsById) {
+    const room = (id) => nameOf(roomsById.get(id));
+    switch (seg.place) {
+        case 'room':
+            return seg.coverId
+                ? { kind: 'cover', label: `${Word('covering', words)} ${room(seg.roomId)}`, said: `${word('covering', words)} ${room(seg.roomId)}`, mark: 'kv-mark-cover' }
+                : { kind: 'room', label: room(seg.roomId), said: `in ${room(seg.roomId)}`, mark: 'kv-mark-ok' };
+        case 'break':
+            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-away' };
+        case 'planning':
+            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-away' };
+        case 'onShift':
+            return { kind: 'onShift', label: 'On shift', said: `on shift, not in ${aWord('room', words)}`, mark: 'kv-mark-empty' };
+        case 'absent':
+            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-closed' };
+        default: {
+            const names = seg.roomIds.map(room).join(' and ');
+            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-under' };
+        }
+    }
+}
+
+/** A problem the coverage rules found for this teacher, in the center's words; null for any other kind. */
+function problemText(p, data, words, roomsById) {
+    const schedule = word('usualSchedule', words);
+    if (p.kind === 'inactiveTeacher') return p.coverId ? `Inactive, so their ${word('cover', words)} doesn't count.` : `Inactive, so their ${schedule} doesn't count.`;
+    if (p.kind !== 'inactiveRoom') return null;
+    const record = (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId);
+    const room = roomsById.get(record.roomId);
+    const what = p.recordKind === 'cover' ? word('cover', words) : schedule;
+    if (!room) return `Their ${what} names ${aWord('room', words)} that isn't on the list, so it doesn't count.`;
+    return `${nameOf(room)} is inactive, so their ${what} there doesn't count.`;
+}
+
+/** Everything the template draws, from the inputs. */
+export function buildWeek({ data, today, teacherId, offset }) {
+    if (!data || !today) return { ready: false };
+    const words = data.words;
+    const teacher = (data.teachers ?? []).find((t) => t.id === teacherId);
+    if (!teacher) {
+        return {
+            ready: true,
+            unknown: true,
+            weekAria: `One ${word('teacher', words)}'s week`,
+            unknownText: `This ${word('teacher', words)} isn't on the list. They may have been removed from the records, or the link is out of date.`,
+            backLabel: `Back to ${word('teachers', words)}`
+        };
+    }
+    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
+    const open = [...new Set((data.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(wholeNumber).filter(isWeekday))].sort((a, b) => a - b);
+    const weekdays = open.length ? open : [1, 2, 3, 4, 5, 6, 7];
+    const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
+
+    const days = weekdays.map((weekday) => {
+        const date = addDays(weekStart, weekday - 1);
+        const day = { weekday, date, state: 'open', segments: [], hours: null };
+        if (!held(date)) return { ...day, state: 'notLoaded' };
+        let plan;
+        try {
+            plan = planDay(data, date);
+        } catch {
+            return { ...day, state: 'unworkable' };
+        }
+        if (plan.closed) return { ...day, state: 'closed' };
+        const mine = plan.teachers.find((t) => t.teacherId === teacherId);
+        const problems = plan.problems
+            .filter((p) => problemSubjects(p, data).teacherIds.includes(teacherId))
+            .map((p) => problemText(p, data, words, roomsById))
+            .filter(Boolean);
+        return { ...day, hours: plan.hours, segments: mine.segments, problems: [...new Set(problems)] };
+    });
+
+    // The span to draw: the center's hours on any open day, stretched to show the teacher working
+    // outside them; absences don't stretch it (a whole-day absence runs midnight to midnight).
+    let start = Infinity;
+    let end = -Infinity;
+    const take = (from, to) => {
+        start = Math.min(start, toMinutes(from));
+        end = Math.max(end, toMinutes(to));
+    };
+    for (const day of days) {
+        if (day.hours) take(day.hours.open, day.hours.close);
+        for (const s of day.segments) if (s.place !== 'absent') take(s.start, s.end);
+    }
+    if (start === Infinity) take(...DEFAULT_HOURS);
+    const range = { start: Math.floor(start / 60) * 60, end: Math.ceil(end / 60) * 60 };
+    const height = (range.end - range.start) * PX_PER_MINUTE;
+    const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
+
+    const columns = days.map((day) => {
+        const fullDate = format(day.date, { weekday: 'long', month: 'long', day: 'numeric' });
+        const isToday = day.date === today;
+        const column = {
+            key: day.date,
+            date: day.date,
+            name: format(day.date, { weekday: 'short' }),
+            number: format(day.date, { month: 'short', day: 'numeric' }),
+            isToday,
+            ariaCurrent: isToday ? 'date' : null,
+            headClass: `day-head kv-focus${isToday ? ' day-head_today' : ''}`,
+            // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
+            headHint: `, ${fullDate}: open this day on the grid`,
+            listLabel: fullDate,
+            problemsLabel: `${fullDate}: ${word('problem', words)}s`,
+            problems: (day.problems ?? []).map((text, i) => ({ key: `${day.date}-p${i}`, text })),
+            segments: [],
+            note: ''
+        };
+        const whole = (kind, text) => {
+            column.segments.push({ key: `${day.date}-${kind}`, className: `seg seg_whole kv-mark-${kind === 'notLoaded' ? 'unknown' : 'closed'}`, style: at(range.start, range.end), label: text, said: `${fullDate}: ${text}` });
+        };
+        if (day.state === 'closed') whole('closed', `${Word('closedDay', words)}`);
+        else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet. Open the day to load it.');
+        else if (day.state === 'unworkable') whole('unworkable', "Can't be worked out: check the center's opening hours in Setup.");
+        else {
+            for (const s of day.segments) {
+                const from = Math.max(toMinutes(s.start), range.start);
+                const to = Math.min(toMinutes(s.end), range.end);
+                const place = placeOf(s, words, roomsById);
+                const said = `${fullDate}, ${spoken(s.start, s.end)}: ${place.said}.`;
+                column.segments.push({
+                    key: `${day.date}-${s.start}`,
+                    className: `seg seg_${place.kind} ${place.mark}`,
+                    style: at(from, to),
+                    label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? place.label : '',
+                    said,
+                    title: said
+                });
+            }
+            if (!column.segments.length && !column.problems.length) column.note = 'Not scheduled';
+        }
+        return column;
+    });
+
+    const marks = hourMarks(range);
+    const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr))`;
+    const role = ROLES.includes(teacher.role) ? Word(teacher.role, words) : teacher.role ? String(teacher.role) : 'No role';
+    const facts = [role];
+    if (teacher.qualifiedLead) facts.push(`qualified as ${word('lead', words)}`);
+    const lastDate = addDays(weekStart, 6);
+    const active = teacher.active !== false;
+    const named = teacher.name?.trim();
+    return {
+        ready: true,
+        unknown: false,
+        name: nameOf(teacher),
+        weekAria: named ? `${named}'s week` : `One ${word('teacher', words)}'s week`,
+        actionsLabel: `Actions for ${nameOf(teacher)}`,
+        scheduleLabel: `Change ${word('usualSchedule', words)}`,
+        canDeactivate: active,
+        inactiveQuestion: `Make ${nameOf(teacher)} inactive? Their ${word('usualSchedule', words)} stops counting; their past days are kept and nobody is deleted.`,
+        hasProblems: columns.some((c) => c.problems.length),
+        problemsWord: `${Word('problem', words)}s`,
+        facts: facts.join(' · '),
+        inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
+        weekLabel: `${format(weekStart, { month: 'long', day: 'numeric' })} to ${format(lastDate, { month: 'long', day: 'numeric', year: 'numeric' })}`,
+        isThisWeek: offset === 0,
+        absenceLabel: `Record ${aWord('absence', words)}`,
+        columns,
+        hourLabels: marks.labels,
+        hourLines: marks.lines,
+        gridStyle: columnsTemplate,
+        bodyStyle: `${columnsTemplate};height:${height}px`
+    };
 }
