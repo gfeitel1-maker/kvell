@@ -1646,3 +1646,17 @@ describe('SHOW-35 the frame asks before leaving Setup with changes not saved', (
         expect(el.hasUnsavedChanges()).toBe(true);
     });
 });
+
+describe('SETUP-50 Special days point at the Calendar', () => {
+    test('SETUP-50 the section links to the Calendar, where the school year is set up (D91)', async () => {
+        const el = render();
+        const go = jest.fn();
+        el.addEventListener('navigate', go);
+        await open(el, 'special');
+        const link = $(el, '[data-action="calendar"]');
+        expect(link.className).toBe('kv-link kv-link_forward kv-focus to-calendar');
+        expect(link.textContent).toBe("Set up the school year on the Calendar, or drop in the school's calendar");
+        link.click();
+        expect(go.mock.calls[0][0].detail).toEqual({ screen: 'calendar' });
+    });
+});

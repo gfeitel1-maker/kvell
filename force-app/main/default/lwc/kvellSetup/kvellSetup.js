@@ -1,13 +1,13 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, toMinutes, weekdayOf } from 'c/coverageRules';
+import { checkTimes } from 'c/coverageRules';
 import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
-import { NO_NAME, clock } from 'c/kvellGrid';
+import { NO_NAME } from 'c/kvellGrid';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
+import { specialDayProblems, specialDayWords, closedLabel, openWeekdaysOf, isDate, timeProblem } from 'c/kvellSchoolYear';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
-const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
@@ -66,24 +66,9 @@ function otherTimeZones() {
     return all.filter((zone) => !plain.has(zone));
 }
 
-const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 
-/** The center's open weekdays, Monday (1) to Sunday (7); no days set reads as Monday to Friday (R2). */
-function openWeekdaysOf(center) {
-    return [...(center?.openWeekdays ?? WEEKDAYS_DEFAULT)].filter((n) => ALL_WEEKDAYS.includes(n));
-}
-
 /** The object without one key. */
-const named = (x) => x.label?.trim() || 'another special day';
-const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
-
-/** "Snow already closes", or "Snow and Early close already close": the special days named, with the verb to match. */
-function already(days, one, many) {
-    const names = days.map(named);
-    return names.length === 1 ? `${names[0]} already ${one}` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} already ${many}`;
-}
-
 function without(object, key) {
     const left = { ...object };
     delete left[key];
@@ -96,39 +81,10 @@ const sorted = (list) => [...list].sort();
 /** What a special day's editor holds, to tell whether anything was changed since it opened. */
 const snapshot = (d) => JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, sorted(d.roomIds)]);
 
-function isDate(value) {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/** Minutes after midnight, or null for a blank or broken time. */
-function minutesOf(time) {
-    try {
-        return toMinutes(time);
-    } catch {
-        return null;
-    }
-}
-
-function longDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}
-
 /** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't this year's (U11). */
 function shortDate(date, today) {
     const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** One time field: blank (a browser blanks a half-typed time) or off the 5-minute marks, in words; null when fine. */
-function timeProblem(time) {
-    const refused = checkTimes(time, '24:00');
-    if (refused === 'notOnFiveMinutes') return 'Use a time on a 5-minute mark, such as 7:30 or 7:35.';
-    return refused ? 'Enter a time.' : null;
 }
 
 /**
@@ -697,7 +653,7 @@ export default class KvellSetup extends LightningElement {
                 id: d.id,
                 date: isDate(d.date) ? shortDate(d.date, this.today) : d.date || 'No date',
                 label,
-                change: this.changeWords(d),
+                change: specialDayWords(d, this.words),
                 rooms: (d.roomIds ?? []).length ? d.roomIds.map((id) => this.roomName(id)).join(', ') : 'Whole center',
                 past: Boolean(this.today && isDate(d.date) && d.date < this.today),
                 className: editing ? 'kv-selected' : '',
@@ -707,18 +663,6 @@ export default class KvellSetup extends LightningElement {
                 confirmLabel: `Yes, remove ${label}`
             };
         });
-    }
-
-    /** What a special day changes, in words: closed all day, opens late, closes early. */
-    changeWords(d) {
-        if (d.closed) return `${Word('closedDay', this.words)} (closed all day)`;
-        const open = minutesOf(d.openTime);
-        const close = minutesOf(d.closeTime);
-        const parts = [];
-        if (open !== null) parts.push(`opens ${clock(d.openTime)}`);
-        if (close !== null) parts.push(`closes ${clock(d.closeTime)}`);
-        const said = parts.join(', ');
-        return said ? said.charAt(0).toUpperCase() + said.slice(1) : 'Changes nothing';
     }
 
     get hasSpecialDays() {
@@ -734,7 +678,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get closedLabel() {
-        return `${Word('closedDay', this.words)}: closed all day`;
+        return closedLabel(this.words);
     }
 
     // Read only while a special day is being added or edited.
@@ -759,12 +703,6 @@ export default class KvellSetup extends LightningElement {
             invalid: problem && i === 0 ? 'true' : null,
             describedBy: problem && i === 0 ? 'special-rooms-error' : null
         }));
-    }
-
-    /** The chosen rooms that are no longer in use, or no longer there. */
-    unusableRooms(d) {
-        const rooms = this.roomsById;
-        return d.roomIds.filter((id) => !rooms.has(id) || rooms.get(id).active === false);
     }
 
     /** A special day's Save is waiting for its answer. */
@@ -798,6 +736,11 @@ export default class KvellSetup extends LightningElement {
 
     get roomsHint() {
         return `Tick the ${word('rooms', this.words)} it applies to. None ticked means the whole center.`;
+    }
+
+    /** The Calendar is where the school year is set up (D91, SETUP-50): a link, since it goes to another screen. */
+    openCalendar() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'calendar' } }));
     }
 
     addSpecial() {
@@ -863,22 +806,9 @@ export default class KvellSetup extends LightningElement {
 
     saveSpecial() {
         const d = this.special;
-        const errors = {};
+        // The same checks as the Calendar's (SETUP-6, SETUP-13), against the other special days that date.
+        const errors = specialDayProblems(d, { data: this.source, words: this.words, others: this.otherSpecialDays(d) });
         const label = d.label.trim();
-        const dateProblem = isDate(d.date) ? this.beforeHeld(d.date) ?? this.alreadyClosed(d) : 'Choose a date.';
-        if (dateProblem) errors.date = dateProblem;
-        if (!label) errors.label = 'Give it a name, such as Staff training.';
-        else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
-        if (!d.closed) Object.assign(errors, this.specialTimeProblems(d));
-        // Times that are fine on their own may still change nothing, given the other special days that date.
-        if (!d.closed && !Object.keys(errors).length) {
-            const same = this.alreadyShortened(d);
-            if (same) errors.change = same;
-        }
-        // The rules treat a special day for a room no longer in use as a problem (R12), so it isn't saved.
-        const unusable = this.unusableRooms(d).map((id) => this.roomName(id));
-        if (unusable.length === 1) errors.rooms = `${unusable[0]} is no longer in use: untick it to save.`;
-        else if (unusable.length) errors.rooms = `${unusable.join(', ')} are no longer in use: untick them to save.`;
         if (this.refuse(errors)) return;
         const record = {
             date: d.date,
@@ -930,105 +860,6 @@ export default class KvellSetup extends LightningElement {
             .filter(([key, p]) => key.startsWith('special:') && key !== `special:${d.token}` && !p.change.record.id && !p.matches(this.source ?? {}))
             .map(([key, p]) => ({ ...p.change.record, id: key }));
         return [...this.specialDays, ...waiting].filter((x) => x.id !== d.id && x.date === d.date);
-    }
-
-    /**
-     * SETUP-13: the records hold every special day from the first date held onward, however far
-     * ahead, but none before it. One dated earlier couldn't be checked against the others, nor seen
-     * once saved, so it isn't saved.
-     */
-    beforeHeld(date) {
-        const from = this.source.range?.from;
-        if (!isDate(from) || date >= from) return null;
-        return `Kvell holds special days from ${longDate(from)} on: choose that date or a later one.`;
-    }
-
-    /**
-     * D51: a special day must change something, so not one on a day the center is already closed:
-     * a weekday it never opens, or a date the other special days, between them, already close for
-     * these rooms (for the whole center: one that closes the whole center).
-     */
-    alreadyClosed(d) {
-        const day = weekdayOf(d.date);
-        if (!openWeekdaysOf(this.source.center).includes(day)) {
-            return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
-        }
-        const others = this.otherSpecialDays(d).filter((x) => x.closed);
-        const whole = others.find((x) => !(x.roomIds ?? []).length);
-        if (whole) return sentence(`${named(whole)} already closes the center that day`);
-        if (!d.roomIds.length) return null;
-        const closing = others.filter((x) => x.roomIds.some((r) => d.roomIds.includes(r)));
-        if (!d.roomIds.every((r) => closing.some((x) => x.roomIds.includes(r)))) return null;
-        return sentence(`${already(closing, 'closes', 'close')} those ${word('rooms', this.words)} that day`);
-    }
-
-    /**
-     * D51: a special day that only changes the hours must narrow them further than the other special
-     * days on that date already do, for at least one of its rooms (for the whole center: than the
-     * whole-center ones do). A room another special day already closes isn't changed either.
-     */
-    alreadyShortened(d) {
-        const center = this.source.center ?? {};
-        const usualOpen = minutesOf(center.openTime) ?? 0;
-        const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
-        const open = d.openTime ? toMinutes(d.openTime) : usualOpen;
-        const close = d.closeTime ? toMinutes(d.closeTime) : usualClose;
-        const others = this.otherSpecialDays(d);
-        const applies = (x, room) => !(x.roomIds ?? []).length || (room !== null && x.roomIds.includes(room));
-        const used = new Set();
-        for (const room of d.roomIds.length ? d.roomIds : [null]) {
-            const mine = others.filter((x) => applies(x, room));
-            const closing = mine.filter((x) => x.closed);
-            if (closing.length) {
-                closing.forEach((x) => used.add(x));
-                continue;
-            }
-            const opens = mine.filter((x) => minutesOf(x.openTime) !== null);
-            const closes = mine.filter((x) => minutesOf(x.closeTime) !== null);
-            const latestOpen = Math.max(usualOpen, ...opens.map((x) => minutesOf(x.openTime)));
-            const earliestClose = Math.min(usualClose, ...closes.map((x) => minutesOf(x.closeTime)));
-            if (open > latestOpen || close < earliestClose) return null;
-            [...opens, ...closes].forEach((x) => used.add(x));
-        }
-        const days = [...used];
-        const verb = days.some((x) => x.closed) ? ['closes or shortens', 'close or shorten'] : ['shortens', 'shorten'];
-        const what = d.roomIds.length ? `the hours of those ${word('rooms', this.words)}` : "the center's hours";
-        return sentence(`${already(days, ...verb)} ${what} that day at least as much`);
-    }
-
-    /**
-     * R11, D51: a special day changes something, on 5-minute marks, close after open, within the
-     * center's usual hours (it narrows a day, never widens it), and leaves some open hours.
-     */
-    specialTimeProblems(d) {
-        const errors = {};
-        if (!d.openTime && !d.closeTime) {
-            errors.change = 'Choose closed all day, or an opening or closing time: a special day must change something.';
-            return errors;
-        }
-        for (const field of ['openTime', 'closeTime']) {
-            const problem = d[field] ? timeProblem(d[field]) : null;
-            if (problem) errors[field] = problem;
-        }
-        if (errors.openTime || errors.closeTime) return errors;
-        const center = this.source.center ?? {};
-        const usualOpen = minutesOf(center.openTime) ?? 0;
-        const usualClose = minutesOf(center.closeTime) ?? 24 * 60;
-        const open = d.openTime ? toMinutes(d.openTime) : null;
-        const close = d.closeTime ? toMinutes(d.closeTime) : null;
-        if (open !== null && open < usualOpen) errors.openTime = `The center usually opens at ${clock(center.openTime)}. A special day can open later, not earlier.`;
-        if (close !== null && close > usualClose) errors.closeTime = `The center usually closes at ${clock(center.closeTime)}. A special day can close earlier, not later.`;
-        if (errors.openTime || errors.closeTime) return errors;
-        if ((open ?? usualOpen) === usualOpen && (close ?? usualClose) === usualClose) {
-            errors.change = 'Those are the usual hours: a special day must change something.';
-            return errors;
-        }
-        if ((close ?? usualClose) <= (open ?? usualOpen)) {
-            errors.closeTime = open !== null && close !== null
-                ? 'Closing must be after opening.'
-                : `That leaves no open hours. To close for the day, choose "${this.closedLabel}".`;
-        }
-        return errors;
     }
 
     askRemove(event) {
