@@ -1,10 +1,165 @@
 @import 'c/kvellStyles';
 
-.screen {
+/* The house pattern (D72): the lists on the left, the chosen one's editor on the right. */
+.rooms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: var(--kv-space-5);
+    align-items: start;
     padding: var(--kv-space-4);
 }
 
-.placeholder {
+@media (max-width: 1180px) {
+    .rooms {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.lists,
+.side {
+    display: grid;
+    gap: var(--kv-space-4);
+    min-width: 0;
+}
+
+.side {
+    position: sticky;
+    top: var(--kv-space-4);
+}
+
+.list {
+    overflow: hidden;
+}
+
+.list-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.kv-table th[scope='row'] {
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border-bottom: 1px solid var(--kv-line-faint);
+    font-size: var(--kv-text-sm);
+    font-weight: 400;
+    text-align: left;
+    color: var(--kv-ink);
+}
+
+/* A row's name is the button that chooses it; the whole row then shades with a full outline (D73). */
+.name {
+    display: block;
+    width: 100%;
+    min-height: 32px;
+    padding: var(--kv-space-1) var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.name:hover {
+    text-decoration: underline;
+}
+
+.group {
+    display: block;
+}
+
+.kv-field > label {
+    font-weight: 600;
+}
+
+.nowrap {
+    white-space: nowrap;
+}
+
+.tag {
+    display: inline-block;
+    padding: 2px var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+.small {
+    padding: 4px 10px;
+    font-size: var(--kv-text-xs);
+    white-space: nowrap;
+}
+
+.empty {
     margin: 0;
-    padding: var(--kv-space-5);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.status {
+    margin: 0;
+}
+
+.status:empty {
+    display: none;
+}
+
+.editor {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.editor-empty {
+    margin: 0;
+    padding: var(--kv-space-4);
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+
+.groups {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+.legend {
+    padding: 0 var(--kv-space-1);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.note {
+    margin: 0;
+}
+
+.actions {
+    display: flex;
+    gap: var(--kv-space-2);
+}
+
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }

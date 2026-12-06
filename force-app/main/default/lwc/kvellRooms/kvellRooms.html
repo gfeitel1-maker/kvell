@@ -1,5 +1,169 @@
 <template>
-    <section class="screen kv-enter" aria-label="Rooms and age groups">
-        <p class="placeholder kv-card">Rooms and age groups: not built yet.</p>
-    </section>
+    <div class="rooms kv-enter" lwc:if={hasData}>
+        <div class="lists">
+            <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
+                <div class="list-head">
+                    <h2 class="kv-title" id="rooms-title">{roomsTitle}</h2>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
+                </div>
+                <div lwc:if={hasRooms} class="table-scroll">
+                    <table class="kv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{head.room}</th>
+                                <th scope="col">{head.ageGroups}</th>
+                                <th scope="col">Child count</th>
+                                <th scope="col">{head.nap}</th>
+                                <th scope="col">Active</th>
+                                <th scope="col"><span class="sr">Week</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={rooms} for:item="room">
+                                <tr key={room.id} class={room.rowClass} data-id={room.id}>
+                                    <th scope="row">
+                                        <button class="name kv-focus" aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>{room.name}</button>
+                                    </th>
+                                    <td>
+                                        <template for:each={room.ageGroups} for:item="group">
+                                            <span key={group.key} class="group">{group.text}</span>
+                                        </template>
+                                    </td>
+                                    <td class="nowrap">{room.children}</td>
+                                    <td>{room.nap}</td>
+                                    <td><span lwc:if={room.inactive} class="tag">{room.active}</span><span lwc:else>{room.active}</span></td>
+                                    <td>
+                                        <button class="kv-button kv-button_secondary kv-focus small" data-action="open-week" data-id={room.id}
+                                            aria-label={room.openLabel} onclick={openWeek}>Open its week</button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <p lwc:else class="empty kv-label">{noRoomsText}</p>
+            </section>
+
+            <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
+                <div class="list-head">
+                    <h2 class="kv-title" id="groups-title">{ageGroupsTitle}</h2>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
+                </div>
+                <div lwc:if={hasAgeGroups} class="table-scroll">
+                    <table class="kv-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">{head.ageGroup}</th>
+                                <th scope="col">{head.perTeacher}</th>
+                                <th scope="col">{head.napPerTeacher}</th>
+                                <th scope="col">{head.rooms}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={ageGroups} for:item="group">
+                                <tr key={group.id} class={group.rowClass} data-id={group.id}>
+                                    <th scope="row">
+                                        <button class="name kv-focus" aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>{group.name}</button>
+                                    </th>
+                                    <td>{group.ratio}</td>
+                                    <td>{group.napRatio}</td>
+                                    <td>{group.using}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+                <p lwc:else class="empty kv-label">{noAgeGroupsText}</p>
+            </section>
+        </div>
+
+        <aside class="side" aria-label="Editor">
+            <p class="kv-label status" role="status">{status}</p>
+            <form lwc:if={hasEditor} class="kv-card kv-surface editor" novalidate onsubmit={save} onkeydown={handleKey}>
+                <h2 class="kv-title">{editorTitle}</h2>
+                <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
+                <div class="kv-field">
+                    <label for="field-name">{fields.name.label}</label>
+                    <input id="field-name" class="kv-input" type="text" maxlength="80" data-field="name" value={fields.name.value}
+                        aria-invalid={fields.name.invalid} aria-describedby={fields.name.describedBy} oninput={edit} />
+                    <span lwc:if={fields.name.error} class="kv-error" id={fields.name.errorId}>{fields.name.error}</span>
+                </div>
+                <template lwc:if={isRoomEditor}>
+                    <div class="pair">
+                        <div class="kv-field">
+                            <label for="field-childCount">{fields.childCount.label}</label>
+                            <input id="field-childCount" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="childCount" value={fields.childCount.value}
+                                aria-invalid={fields.childCount.invalid} aria-describedby={fields.childCount.describedBy} oninput={edit} />
+                            <span lwc:if={fields.childCount.error} class="kv-error" id={fields.childCount.errorId}>{fields.childCount.error}</span>
+                            <span lwc:if={fields.childCount.hint} class="kv-label" id={fields.childCount.hintId}>{fields.childCount.hint}</span>
+                        </div>
+                        <div class="kv-field">
+                            <label for="field-displayOrder">{fields.displayOrder.label}</label>
+                            <input id="field-displayOrder" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="displayOrder" value={fields.displayOrder.value}
+                                aria-invalid={fields.displayOrder.invalid} aria-describedby={fields.displayOrder.describedBy} oninput={edit} />
+                            <span lwc:if={fields.displayOrder.error} class="kv-error" id={fields.displayOrder.errorId}>{fields.displayOrder.error}</span>
+                            <span lwc:if={fields.displayOrder.hint} class="kv-label" id={fields.displayOrder.hintId}>{fields.displayOrder.hint}</span>
+                        </div>
+                    </div>
+                    <div class="pair">
+                        <div class="kv-field">
+                            <label for="field-napStart">{fields.napStart.label}</label>
+                            <input id="field-napStart" class="kv-input" type="time" step="300" data-field="napStart" value={fields.napStart.value}
+                                aria-invalid={fields.napStart.invalid} aria-describedby={fields.napStart.describedBy} oninput={edit} />
+                            <span lwc:if={fields.napStart.error} class="kv-error" id={fields.napStart.errorId}>{fields.napStart.error}</span>
+                            <span lwc:if={fields.napStart.hint} class="kv-label" id={fields.napStart.hintId}>{fields.napStart.hint}</span>
+                        </div>
+                        <div class="kv-field">
+                            <label for="field-napEnd">{fields.napEnd.label}</label>
+                            <input id="field-napEnd" class="kv-input" type="time" step="300" data-field="napEnd" value={fields.napEnd.value}
+                                aria-invalid={fields.napEnd.invalid} aria-describedby={fields.napEnd.describedBy} oninput={edit} />
+                            <span lwc:if={fields.napEnd.error} class="kv-error" id={fields.napEnd.errorId}>{fields.napEnd.error}</span>
+                            <span lwc:if={fields.napEnd.hint} class="kv-label" id={fields.napEnd.hintId}>{fields.napEnd.hint}</span>
+                        </div>
+                    </div>
+                    <fieldset class="groups">
+                        <legend class="legend">{ageGroupLegend}</legend>
+                        <template for:each={ageGroupChoices} for:item="choice">
+                            <label key={choice.id} class="kv-check">
+                                <input type="checkbox" class="kv-focus" data-id={choice.id} checked={choice.checked} onchange={toggleAgeGroup} />
+                                <span>{choice.label}</span>
+                            </label>
+                        </template>
+                        <span lwc:if={noAgeGroupNote} class="kv-label note" data-note="no-age-group">{noAgeGroupNote}</span>
+                        <span lwc:if={mixedNote} class="kv-label note">{mixedNote}</span>
+                    </fieldset>
+                    <label class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-field="active" checked={draftActive} aria-describedby="hint-active" onchange={edit} />
+                        <span>Active</span>
+                    </label>
+                    <span class="kv-label" id="hint-active">{activeHint}</span>
+                </template>
+                <template lwc:else>
+                    <div class="kv-field">
+                        <label for="field-childrenPerTeacher">{fields.childrenPerTeacher.label}</label>
+                        <input id="field-childrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="childrenPerTeacher"
+                            value={fields.childrenPerTeacher.value} aria-invalid={fields.childrenPerTeacher.invalid}
+                            aria-describedby={fields.childrenPerTeacher.describedBy} oninput={edit} />
+                        <span lwc:if={fields.childrenPerTeacher.error} class="kv-error" id={fields.childrenPerTeacher.errorId}>{fields.childrenPerTeacher.error}</span>
+                        <span class="kv-label" id={fields.childrenPerTeacher.hintId}>{fields.childrenPerTeacher.hint}</span>
+                    </div>
+                    <div class="kv-field">
+                        <label for="field-napChildrenPerTeacher">{fields.napChildrenPerTeacher.label}</label>
+                        <input id="field-napChildrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="napChildrenPerTeacher"
+                            value={fields.napChildrenPerTeacher.value} aria-invalid={fields.napChildrenPerTeacher.invalid}
+                            aria-describedby={fields.napChildrenPerTeacher.describedBy} oninput={edit} />
+                        <span lwc:if={fields.napChildrenPerTeacher.error} class="kv-error" id={fields.napChildrenPerTeacher.errorId}>{fields.napChildrenPerTeacher.error}</span>
+                        <span class="kv-label" id={fields.napChildrenPerTeacher.hintId}>{fields.napChildrenPerTeacher.hint}</span>
+                    </div>
+                    <p lwc:if={ageGroupUse} class="kv-label note" data-note="use">{ageGroupUse}</p>
+                    <p class="kv-label note">{neverDeletedNote}</p>
+                </template>
+                <div class="actions">
+                    <button type="submit" class="kv-button kv-focus" data-action="save">Save</button>
+                    <button type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                </div>
+            </form>
+            <p lwc:else class="kv-card kv-surface editor-empty kv-label">{emptyEditorText}</p>
+        </aside>
+    </div>
 </template>

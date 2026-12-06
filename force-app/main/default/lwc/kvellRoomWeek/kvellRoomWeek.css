@@ -1,10 +1,208 @@
 @import 'c/kvellStyles';
 
-.screen {
+.week {
+    display: grid;
+    gap: var(--kv-space-4);
     padding: var(--kv-space-4);
 }
 
-.placeholder {
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.week-label {
+    flex: 1;
+    font-weight: 600;
+}
+
+.week-nav {
+    display: inline-flex;
+    gap: var(--kv-space-1);
+}
+
+.kv-button[disabled] {
+    border-color: var(--kv-line);
+    background: var(--kv-grey);
+    color: var(--kv-muted);
+    cursor: default;
+    transform: none;
+    box-shadow: none;
+}
+
+.message {
     margin: 0;
     padding: var(--kv-space-5);
+    font-size: var(--kv-text-md);
+}
+
+/* The room's facts, one line: age groups and ratios, child count, nap window. */
+.facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-5);
+    margin: 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+}
+
+.fact dd {
+    margin: 2px 0 0;
+}
+
+.group {
+    display: block;
+}
+
+/* With a narrow window the week scrolls sideways; days never wrap under the time gutter (D69). */
+.scroller {
+    overflow: auto;
+    max-height: calc(100vh - 240px);
+}
+
+.scroller:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.head,
+.body {
+    display: grid;
+}
+
+.head {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background: var(--kv-white);
+    border-bottom: 1px solid var(--kv-line);
+}
+
+.gutter {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--kv-white);
+    border-right: 1px solid var(--kv-line);
+}
+
+.day-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--kv-space-2);
+    border-left: 1px solid var(--kv-line-faint);
+    font-size: var(--kv-text-sm);
+}
+
+/* Today: lightly shaded with a full outline (D73), and says "Today" in words. */
+.day-head_today {
+    background-color: var(--kv-blue-tint);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.day-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+}
+
+.day-name:hover {
+    text-decoration: underline;
+}
+
+.today {
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    color: var(--kv-blue);
+}
+
+.day-special {
+    overflow-wrap: anywhere;
+}
+
+.body {
+    position: relative;
+}
+
+/* Faint lines at each hour, fainter at each half hour (D56). */
+.lines {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--kv-line);
+}
+
+.line_half {
+    border-top-color: var(--kv-line-faint);
+}
+
+.hour {
+    position: absolute;
+    right: var(--kv-space-2);
+    transform: translateY(2px);
+}
+
+.column {
+    position: relative;
+    z-index: 1;
+    border-left: 1px solid var(--kv-line-faint);
+}
+
+.unloaded {
+    position: absolute;
+    top: var(--kv-space-2);
+    left: var(--kv-space-2);
+    right: var(--kv-space-2);
+}
+
+/* A stretch of the room's coverage, in the shared marks, as the day grid draws it. */
+.seg {
+    position: absolute;
+    left: var(--kv-space-1);
+    right: var(--kv-space-1);
+    box-sizing: border-box;
+    margin: 0;
+    border: 0;
+    padding: 2px var(--kv-space-2);
+    overflow: hidden;
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+    vertical-align: top;
+    color: var(--kv-ink);
+}
+
+.seg-label {
+    padding: 0 4px;
+    border-radius: 3px;
+    background: var(--kv-white);
+}
+
+button.seg {
+    min-height: 6px;
+}
+
+.seg.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
 }
