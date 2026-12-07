@@ -1,5 +1,5 @@
 // Autosave for one editor (D108). Every name here is invented.
-import { start, resume, typed, finish, answer, isWaiting, notSaved, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
 import { edit, edited } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', napStart: '', napEnd: '' };
@@ -34,11 +34,16 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(out.st.errors).toEqual({ childCount: 'A whole number.' });
         expect(out.st.ed.draft.childCount).toBe('many');
         expect(notSaved(out.st)).toBe(true);
-        // Typing in that field clears its error; cancel puts back what is saved.
-        expect(typed(out.st, 'childCount', '1').errors).toEqual({});
+        expect(heldReason(out.st)).toBe('invalid');
+        // Typing in that field clears its error but stays held until finished; cancel puts back what is saved.
+        expect(typed(out.st, 'childCount', '1')).toMatchObject({ errors: {}, held: 'invalid' });
+        expect(heldReason(finish(typed(out.st, 'childCount', '1'), opts).st)).toBe('');
+        expect(heldReason(finish(typed(out.st, 'childCount', '12'), opts).st)).toBe(''); // typed back to what is saved
         const back = cancel(out.st);
         expect(back.ed.draft).toBe(ROOM);
         expect(back.errors).toEqual({});
+        expect(heldReason(back)).toBe('');
+        expect(heldReason(null)).toBe('');
     });
 
     test('a check that gives no record and no errors sends nothing', () => {
@@ -70,6 +75,7 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(refused.st.status).toBe("Pre-K wasn't saved. What you typed is still here.");
         expect(refused.st.ed.draft.childCount).toBe('14');
         expect(notSaved(refused.st)).toBe(true);
+        expect(heldReason(refused.st)).toBe('refused');
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
         expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved. What you typed is still here.");
     });

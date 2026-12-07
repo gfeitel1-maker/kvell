@@ -167,8 +167,8 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * A teacher or room chosen in the search (SHOW-65): their week. With changes here not saved it
-     * says so and stays, as choosing a screen does (SHOW-35).
+     * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
+     * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35).
      */
     openFound(event) {
         const { kind, id } = event.detail;
@@ -229,8 +229,8 @@ export default class KvellApp extends LightningElement {
     firstRun = false; // the first setup shows on Today: the center had no rooms or no teachers (SETUP-60)
     firstRunFinished = false; // Open Today was pressed: the first setup doesn't come back in this tab
 
-    leaveNote = ''; // said when a screen is chosen in the list while Setup, Rooms or Teachers has changes not saved
-    leavingTo = null; // that screen: chosen again, the frame goes there without the changes (SHOW-35)
+    leaveNote = ''; // said when a screen is chosen while an import is still saving (SHOW-35)
+    leavingTo = null; // that screen: chosen again, the frame goes there, stopping the import part way
     _saved;
 
     /**
@@ -629,8 +629,8 @@ export default class KvellApp extends LightningElement {
     /**
      * A screen chosen in the list of screens: focus moves to the new screen's title, so it never
      * stays in the list looking like a second chosen screen, and the keyboard goes on into the screen.
-     * While Setup, Rooms or Teachers has changes not saved, the frame says so and stays; that screen
-     * chosen again goes there without them, as "Open their week" does (SHOW-35, TEACH-4).
+     * Nothing asks about changes not saved: they save as the admin works (D108, SHOW-134). Only an
+     * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
      */
     chooseScreen(event) {
         const { screen } = event.detail;
@@ -640,16 +640,16 @@ export default class KvellApp extends LightningElement {
         this.show(event.detail);
     }
 
-    /** While Setup, Rooms or Teachers has changes not saved, the first choice of `key` says so and stays (SHOW-35). */
+    /** While an import is still saving (Today's first setup, Setup), the first choice of `key` says so and stays (SHOW-35). */
     mustStay(key, label) {
         const tag = screenOf(this.screen)?.editor;
         const editor = tag && this.template.querySelector(tag);
-        if (!editor?.hasUnsavedChanges() || this.leavingTo === key) return false;
+        if (!editor?.isStillSaving?.() || this.leavingTo === key) return false;
         // From the phone's menu (now closed), focus goes back to Menu, under the note.
         if (this.phone) this.focusNext = 'menu-button';
         else if (this.focusNext === 'menu-button') this.focusNext = null;
         this.leavingTo = key;
-        this.leaveNote = `Some changes here aren't saved. Save them first, or choose ${label} again to leave without them.`;
+        this.leaveNote = `The import is still saving. Wait for it to finish, or choose ${label} again to leave and stop it part way.`;
         return true;
     }
 

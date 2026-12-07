@@ -6,8 +6,8 @@ import { Word } from 'c/kvellWords';
  * (where it sits in the list of screens, a line between groups; none for a screen reached only
  * from another, which marks `within` as current), `component` (the screen's component, given the
  * navigation fields), `takes` (the navigation fields it is given: a field another screen sends
- * that its screen doesn't take is dropped), `editor` (the component that can hold changes not
- * saved, SHOW-35) and `title` (when the title isn't the label).
+ * that its screen doesn't take is dropped), `editor` (the component that can hold an import still
+ * saving, the one thing leaving asks about, SHOW-35) and `title` (when the title isn't the label).
  *
  * The template still needs one `lwc:if` per screen, each attribute reading `target`.
  */
@@ -15,8 +15,8 @@ export const SCREENS = [
     { key: 'home', label: 'Today', group: 1, editor: 'c-kvell-first-run', takes: [], title: ({ firstRun }) => (firstRun ? 'Set up Kvell' : 'Today') },
     { key: 'day', label: 'Coverage', group: 1, takes: [] },
     { key: 'calendar', label: 'Calendar', group: 1, takes: [] },
-    { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', editor: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },
-    { key: 'teachers', label: (words) => Word('teachers', words), group: 2, component: 'c-kvell-teachers', editor: 'c-kvell-teachers', takes: ['teacherId'] },
+    { key: 'rooms', label: (words) => Word('rooms', words), group: 2, component: 'c-kvell-rooms', takes: ['roomId', 'ageGroupId'] },
+    { key: 'teachers', label: (words) => Word('teachers', words), group: 2, component: 'c-kvell-teachers', takes: ['teacherId'] },
     // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
     { key: 'leave', label: 'Time off', group: 2, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
     // Today's failed message asks To send to open it (MSG-14, U3).

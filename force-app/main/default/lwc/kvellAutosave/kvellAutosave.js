@@ -15,7 +15,10 @@
  *   for a refusal are shown once, by the frame, and the draft keeps what was typed.
  *
  * An editor is a plain value, never changed in place:
- *   { ed, errors, saves, again, status }
+ *   { ed, errors, saves, again, status, held }
+ * `held` says why changes are held unsent: '' (none), 'invalid' (they can't be saved yet: errors
+ * shown) or 'refused' (Salesforce refused them). While held, the editor shows "Not saved yet" with
+ * Cancel, and Try again when refused; typing keeps it held until the next finish.
  *
  *   start(values)                      -> an editor with nothing changed
  *   resume(ed)                         -> an editor around a kept draft
@@ -33,6 +36,7 @@
  *                                         finished meanwhile: call finish once the screen has
  *                                         settled (a new record found, kvellSaveTracker's madeBy)
  *   isWaiting(st)                      -> a save of this editor waits
+ *   heldReason(st)                     -> '' | 'invalid' | 'refused'
  *   notSaved(st)                       -> changes held that aren't saved (nor waiting): the
  *                                         "Not saved yet" marker, Cancel and keeping the draft
  *   cancel(st)                         -> the draft as saved, errors gone
@@ -50,11 +54,11 @@ export const SAVED = 'Saved.';
 export const NOT_SAVED_YET = 'Not saved yet';
 
 export function start(values) {
-    return { ed: edited(values), errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '' };
+    return { ed: edited(values), errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
 }
 
 export function resume(ed) {
-    return { ed, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '' };
+    return { ed, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
 }
 
 export function typed(st, field, value, groups = []) {
@@ -62,13 +66,13 @@ export function typed(st, field, value, groups = []) {
 }
 
 export function finish(st, { check, change, about = {}, prefix = 'save', name = '' }) {
-    if (!hasChanges(st.ed)) return { st: st.again ? { ...st, again: false } : st, change: null };
+    if (!hasChanges(st.ed)) return { st: st.again || st.held ? { ...st, again: false, held: '' } : st, change: null };
     const { errors, record } = check(st.ed.draft);
-    if (hasErrors(errors) || !record) return { st: { ...st, errors: errors ?? NO_ERRORS, status: '' }, change: null };
+    if (hasErrors(errors) || !record) return { st: { ...st, errors: errors ?? NO_ERRORS, status: '', held: 'invalid' }, change: null };
     if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true }, change: null };
     const { ed, before } = sent(st.ed);
     const out = send(st.saves, change(record), { ...about, name, before, draft: st.ed.draft }, prefix);
-    return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING }, change: out.change };
+    return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING, held: '' }, change: out.change };
 }
 
 export function answer(st, saved) {
@@ -78,7 +82,7 @@ export function answer(st, saved) {
     if (settled.ok) return { st: { ...st, saves, again: false, status: SAVED }, settled: { ...settled, again } };
     const who = settled.name || 'That change';
     return {
-        st: { ...st, saves, again: false, ed: refused(st.ed, settled.before), status: `${who} wasn't saved. What you typed is still here.` },
+        st: { ...st, saves, again: false, ed: refused(st.ed, settled.before), status: `${who} wasn't saved. What you typed is still here.`, held: 'refused' },
         settled: { ...settled, again: false }
     };
 }
@@ -87,12 +91,16 @@ export function isWaiting(st) {
     return Boolean(st) && waiting(st.saves);
 }
 
+export function heldReason(st) {
+    return st?.held ?? '';
+}
+
 export function notSaved(st) {
     return Boolean(st) && hasChanges(st.ed) && !waiting(st.saves);
 }
 
 export function cancel(st) {
-    return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false };
+    return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false, held: '' };
 }
 
 /** The records brought `stored`; a typed draft changed by someone else says so ("Pre-K was changed elsewhere; check before saving."). */

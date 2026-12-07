@@ -126,14 +126,14 @@ describe('SETUP-62 each step is filled by hand or from the spreadsheet, and can 
         el.saved = { token: 'import-7', ok: true };
         await flush();
         expect(importer.saved).toEqual({ token: 'import-7', ok: true });
-        expect(el.hasUnsavedChanges()).toBe(false);
-        importer.hasUnsavedChanges = () => true;
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving()).toBe(false);
+        importer.isStillSaving = () => true;
+        expect(el.isStillSaving()).toBe(true);
         expect($(el, '[data-action="back"]').textContent).toBe('Back to Age groups');
         $(el, '[data-action="back"]').click();
         await flush();
         expect($(el, 'c-kvell-import')).toBeNull();
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
         // The teachers step goes to Teachers; the center to Setup, saying the spreadsheet doesn't hold it.
         $$(el, '.kv-row')[3].click();
         await flush();

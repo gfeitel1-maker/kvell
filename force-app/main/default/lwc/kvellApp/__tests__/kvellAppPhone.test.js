@@ -51,21 +51,26 @@ describe('search at the top', () => {
         expect([q(el, '.title').textContent, q(el, 'c-kvell-room-week').roomId]).toEqual(['Pre-K', 'r-pre']);
     });
 
-    test('SHOW-65 SHOW-35 with changes not saved, a search choice says so and stays; the same choice again goes', async () => {
+    test('SHOW-65 SHOW-35 a search choice goes at once, even with something typed; only an import still saving says so and stays', async () => {
         const el = render();
         go(el, 'setup');
         await flush();
-        q(el, 'c-kvell-setup').hasUnsavedChanges = () => true;
+        q(el, 'c-kvell-setup').isStillSaving = () => true;
         const search = () => q(el, 'c-kvell-search.search');
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-tod' } }));
         await flush();
-        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Setup', "Some changes here aren't saved. Save them first, or choose Toddlers again to leave without them."]);
+        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Setup', 'The import is still saving. Wait for it to finish, or choose Toddlers again to leave and stop it part way.']);
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
         await flush();
-        expect(q(el, '.leave-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Ana Example again to leave without them.");
+        expect(q(el, '.leave-status').textContent).toBe('The import is still saving. Wait for it to finish, or choose Ana Example again to leave and stop it part way.');
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
         await flush();
         expect(q(el, '.title').textContent).toBe('Ana Example');
+        go(el, 'rooms');
+        await flush();
+        search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-tod' } }));
+        await flush();
+        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Toddlers', '']);
     });
 
     test('SHOW-67 Ctrl+K or Cmd+K puts focus in the search from anywhere; other keys are left alone', async () => {
@@ -152,7 +157,7 @@ describe('the frame on a phone', () => {
         expect([q(el, '.side').className, search.shadowRoot.activeElement]).toEqual(['side side_open', search.shadowRoot.querySelector('input')]);
         go(el, 'setup');
         await flush();
-        q(el, 'c-kvell-setup').hasUnsavedChanges = () => true;
+        q(el, 'c-kvell-setup').isStillSaving = () => true;
         q(el, '.menu-button').click();
         await flush();
         go(el, 'rooms');

@@ -68,10 +68,13 @@ export default class KvellImport extends LightningElement {
         else this.nextPhase(PHASES.indexOf(name) + 1);
     }
 
-    /** A plan read but not saved counts as unsaved changes, so the frame asks before leaving (SHOW-35). */
+    /**
+     * An import still saving: leaving would stop it part way, so the frame asks first (SHOW-35,
+     * IMPORT-14). A file read and not saved asks nothing (D108); it is read again when chosen again.
+     */
     @api
-    hasUnsavedChanges() {
-        return this.stage === 'review' || this.stage === 'saving';
+    isStillSaving() {
+        return this.stage === 'saving';
     }
 
     get words() {

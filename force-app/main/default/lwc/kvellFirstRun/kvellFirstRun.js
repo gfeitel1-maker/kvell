@@ -228,10 +228,10 @@ export default class KvellFirstRun extends LightningElement {
         this.dispatchEvent(new CustomEvent('finish'));
     }
 
-    /** Leaving with a spreadsheet read but not saved counts as unsaved changes (SHOW-35). */
+    /** Leaving while a spreadsheet is still saving would stop it part way: the frame asks first (SHOW-35). */
     @api
-    hasUnsavedChanges() {
-        return Boolean(this.importing && this.template.querySelector('c-kvell-import')?.hasUnsavedChanges());
+    isStillSaving() {
+        return Boolean(this.importing && this.template.querySelector('c-kvell-import')?.isStillSaving());
     }
 
     renderedCallback() {
