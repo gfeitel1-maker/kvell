@@ -18,7 +18,9 @@ const LISTS = {
     Kvell_Absence__c: 'absences',
     Kvell_Cover__c: 'covers',
     Kvell_Special_Day__c: 'specialDays',
-    Kvell_Special_Day_Room__c: 'specialDayRooms'
+    Kvell_Special_Day_Room__c: 'specialDayRooms',
+    Kvell_Program__c: 'programs',
+    Kvell_Program_Day__c: 'programDays'
 };
 
 /** What the Apex loader would return once Salesforce saved these records: the reference is the Id. */
@@ -40,7 +42,7 @@ function asLoaded(files) {
 function withRefIds(data) {
     const ids = (list, keys) => list.map((x) => {
         const out = { ...x };
-        for (const k of keys) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
+        for (const k of keys) if (out[k] !== undefined && out[k] !== null) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
         return out;
     });
     return {
@@ -51,7 +53,9 @@ function withRefIds(data) {
         teachers: ids(data.teachers, ['id']),
         usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
         absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
-        covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
+        covers: ids(data.covers, ['id', 'teacherId', 'roomId', 'programId']),
+        programs: ids(data.programs ?? [], ['id', 'roomId', 'ageGroupId']),
+        programDays: ids(data.programDays ?? [], ['id', 'programId'])
     };
 }
 
@@ -62,7 +66,7 @@ describe('demo records', () => {
         const loaded = toCenterData(asLoaded(files));
         const expected = withRefIds(demoCenter());
         for (const date of [DEMO_DATE, '2026-12-08']) {
-            expect(planDay(expected, date).rooms).toHaveLength(30);
+            expect(planDay(expected, date).rooms.filter((r) => r.kind === 'room')).toHaveLength(30);
             expect(planDay(loaded, date)).toEqual(planDay(expected, date));
         }
     });
@@ -89,9 +93,12 @@ describe('demo records', () => {
 
     test('the demo day can be moved to another date, and plans the same there', () => {
         const moved = demoTreeFiles(demoCenter(), { date: '2027-01-04' });
-        const dates = moved.flatMap((f) => f.records.map((r) => r.Date__c)).filter(Boolean);
+        const dates = moved.filter((f) => f.sobject !== 'Kvell_Program_Day__c').flatMap((f) => f.records.map((r) => r.Date__c)).filter(Boolean);
         expect(dates.length).toBeGreaterThan(0);
         expect(new Set(dates)).toEqual(new Set(['2027-01-04']));
+        // DATA-32: a special program's days move with it, whole weeks: the family gym stays on that week's Saturday and the next.
+        const days = moved.filter((f) => f.sobject === 'Kvell_Program_Day__c').flatMap((f) => f.records).map((r) => [r.Date__c, r.Repeat_Until__c]);
+        expect(days).toEqual([['2027-01-09', '2027-01-16'], ['2027-01-04', null]]);
         const there = planDay(toCenterData(asLoaded(moved)), '2027-01-04').rooms;
         expect(there).toEqual(planDay(withRefIds(demoCenter()), DEMO_DATE).rooms);
     });

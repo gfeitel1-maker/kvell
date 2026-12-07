@@ -10,6 +10,11 @@ module.exports = {
     testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js'],
     // Agents' worktrees live under .claude/worktrees; their copies must never run here.
     testPathIgnorePatterns: [...(jestConfig.testPathIgnorePatterns ?? []), '<rootDir>/.claude/'],
+    // CI's shared machines run slowly at times; the 5-second default cut off passing tests there.
+    testTimeout: 30000,
+    // A worker keeps every file's memory (5.6 GB after five files), which got CI's machine stopped;
+    // a fresh worker once it holds 1 GB keeps runs light there and on the shared Mac.
+    workerIdleMemoryLimit: '1GB',
     coverageThreshold: {
         global: { branches: 90, functions: 95, lines: 95, statements: 95 }
     }

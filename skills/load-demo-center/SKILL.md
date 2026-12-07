@@ -22,13 +22,14 @@ example center is invented (`preview/centers/`, DATA-20); never load real staff 
 2. **Choose the demo day.** It defaults to the coming Monday (today, if today is Monday). It must
    be a real date, Monday to Friday; the loader refuses anything else before it sends a record.
    Absences, covers, a daily count and a field trip land on that day; every other weekday shows the
-   usual week.
+   usual week. The demo center's special programs (D106) move with it: an after-school club on the
+   demo day, and a family gym on that week's Saturday and the next.
    Every center but `demo` is built around that day: its absences land on it, and the dates that
    depend on it (the messy center's teacher starting next week, the large center's Fridays and
    Wednesdays) are counted from its week.
 3. **Load.** From the repo folder: `node --no-warnings scripts/load-demo.mjs [center] [YYYY-MM-DD]`,
    for example `node --no-warnings scripts/load-demo.mjs small 2027-01-04`. With no center it loads
-   `demo`. Done means a line starting `Loaded N of N records.` (1274 for `demo`). For `empty` it
+   `demo`. Done means a line starting `Loaded N of N records.` (1279 for `demo`). For `empty` it
    only checks the org has no Kvell records and says `Nothing to load`.
 4. **If it refuses** ("the org already has … record(s)"), the org has Kvell records, perhaps from
    an earlier load. The loader only adds records, never changes or deletes them; ask the person

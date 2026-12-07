@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { addDays, weekdayOf, planDay } from 'c/coverageRules';
-import { NO_NAME, spoken } from 'c/kvellGrid';
+import { addDays, weekdayOf, planDay, specialDaysOn } from 'c/coverageRules';
+import { NO_NAME, spoken, placesById } from 'c/kvellGrid';
+import { word, Word } from 'c/kvellWords';
 
 const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1 };
@@ -13,6 +14,10 @@ const ROOMS_LISTED = 3;
  * shared marks by its problems and in words (how many are out, how many rooms are under or "All
  * covered", special days named), so no legend is needed (D55). Coverage's own Previous / Today /
  * Next moves `date` (SHOW-41); choosing a day opens it.
+ *
+ * A day with a special program running (D106) says so ("1 special program"); a closed day with one
+ * is no longer just "Closed day": "Closed day", "1 special program" and, when it is short, "1 under",
+ * striped like any day under, with the program listed by name and time in the week (SHOW-119).
  *
  * Inputs: `data`, `today`, `date` (the date Coverage shows; today when not given), `view` ('week',
  * the default, or 'month'). Events: `openday` { date }; `needdata` { date, to } with the first and
@@ -114,7 +119,10 @@ export default class KvellCalendar extends LightningElement {
     /** The month's days: one Tab stop (roving), the arrow keys moving between them (U18). */
     get monthDays() {
         const stop = this.stopIn(this.view.month.days.filter((d) => d.number));
-        return this.view.month.days.map((d) => ({ ...d, className: d.number ? `${d.className}${this.pastClass(d)}` : d.className, tabIndex: d.date === stop.date ? '0' : '-1' }));
+        return this.view.month.days.map((d) => {
+            const day = d.number ? this.withPrograms(d, false) : d;
+            return { ...day, className: d.number ? `${day.className}${this.pastClass(d)}` : d.className, tabIndex: d.date === stop.date ? '0' : '-1' };
+        });
     }
 
     /**
@@ -126,7 +134,8 @@ export default class KvellCalendar extends LightningElement {
     get weekDays() {
         const days = this.view.week;
         const stop = this.stopIn(days);
-        return days.map((d) => {
+        return days.map((tile) => {
+            const d = this.withPrograms(tile, true);
             const under = this.roomsUnder(d.date);
             const listed = under.slice(0, ROOMS_LISTED).map((r) => ({ key: r.id, name: r.name, time: r.time }));
             const said = under.length ? `. Under: ${under.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
@@ -151,8 +160,10 @@ export default class KvellCalendar extends LightningElement {
         const range = data.range;
         if (range && (date < range.from || date > range.to)) return [];
         const plan = planDay(data, date);
-        if (plan.closed) return [];
-        const rooms = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+        // A closed day lists only the special programs running on it (R30).
+        if (plan.closed && !plan.programsOnly) return [];
+        // The rooms and the special programs, programs after the rooms (R27).
+        const rooms = placesById(data);
         const name = (id) => rooms.get(id)?.name?.trim() || NO_NAME;
         return plan.rooms
             .filter((r) => r.under.length)
@@ -168,6 +179,41 @@ export default class KvellCalendar extends LightningElement {
                 const more = others ? ` and ${others} more ${others === 1 ? 'time' : 'times'}` : '';
                 return { id: r.roomId, name: name(r.roomId), time: `${spoken(times[0].start, times[0].end)}${more}` };
             });
+    }
+
+    /**
+     * SHOW-119: a day's tile (week) or cell (month) with the special programs running on it. An open
+     * day adds "1 special program" (its rooms' count already holds a program short, R27); a closed
+     * day with programs (R30) says "Closed day" (the week), how many programs, and how many are
+     * short ("1 under"), striped as a day under when one is. A day not loaded, or with none, is as it was.
+     */
+    withPrograms(day, isWeek) {
+        const { data } = this.input;
+        const range = data?.range;
+        if (!data || (range && (day.date < range.from || day.date > range.to))) return day;
+        const plan = planDay(data, day.date);
+        const programs = plan.rooms.filter((r) => r.kind === 'program');
+        if (!programs.length) return day;
+        const words = data.words;
+        const counted = `${programs.length} ${word(programs.length === 1 ? 'program' : 'programs', words)}`;
+        const line = (text, i) => ({ key: `p${i}`, text });
+        if (!plan.closed) {
+            // In the month a special day's name is the cell's last line, so the programs go before it.
+            const at = !isWeek && specialDaysOn(data.center?.specialDays, day.date).length ? day.facts.length - 1 : day.facts.length;
+            const facts = [...day.facts.slice(0, at), line(counted, 0), ...day.facts.slice(at)];
+            const [head, ...rest] = day.label.split('. ');
+            return { ...day, facts, label: [`${head}. ${counted}`, ...rest].join('. ') };
+        }
+        const short = programs.filter((r) => r.under.length).length;
+        // The week says "Closed day" in words (its special day's name has its own line); the month keeps any special day's name after.
+        const before = isWeek ? [Word('closedDay', words)] : [];
+        const after = isWeek ? [] : day.facts.map((f) => f.text);
+        const facts = [...before, counted, short ? `${short} ${word('under', words)}` : '', ...after].filter(Boolean).map(line);
+        const className = short ? day.className.replace(' kv-mark-closed', ' kv-mark-under') : day.className;
+        const status = short ? `${short} ${word('under', words)}` : 'All covered';
+        // The label keeps the date and "closed day" it starts with, then the programs, then any special day's name.
+        const [head, ...rest] = day.label.split('. ');
+        return { ...day, className, facts, label: [`${head}. ${counted}, ${status}`, ...rest].join('. ') };
     }
 
     /** Arrow keys move a day (in the month also a week), Home and End to the first and last day. */

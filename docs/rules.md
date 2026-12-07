@@ -39,6 +39,13 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R24 | A room MAY have its own opening and closing time, a blank one being the center's; the room is judged within its own hours (open from its opening, needing nobody after its closing), special days still narrow them, and hours that can't be used (off the 5-minute marks, closing not after opening) are flagged and the center's are used | built |
 | R25 | "Outside opening hours" follows the rooms: a room's usual block is judged against its room's own hours, other blocks against the center's widened to every room's; a special day against the hours of the rooms it names (the whole center: every room's); the day's hours run from the earliest open room to the latest | built |
 | R26 | Ratio is judged by each room's set child count only: a daily child count is never read, so it neither changes a room's need nor is flagged (D92 sets R6's daily count aside; a day with fewer children is the admin's override, R20) | built |
+| R27 | A special program (D106) MAY be placed on a date, repeating weekly until a last date except days taken off (as R23); on each date it falls on, an active program is one more entry of the day's rooms, after the real rooms (kind "program", its id as roomId, with its name, its place: its room's name or the place typed, and its hours: the day's own, else the program's usual hours); an inactive program runs nowhere. Real rooms are kind "room" | built |
+| R28 | A program needs, during its hours only, the staff it says it needs, or its age group's ratio for its children (rounded up, as R6, no nap figure); one naming both or neither, a count that isn't a whole number of zero or more, or an age group missing or with an unusable ratio needs "?" and is flagged | built |
+| R29 | Only covers staff a program, never usual schedules: a cover naming a program counts toward it as a room cover counts toward a room (counts, under, not needed, Assign cover's facts and effects, teachers' segments), and its teacher is not in their own room then; a cover naming both a room and a program, or a program not running that day, staffs nothing and is flagged | built |
+| R30 | A program runs on a closed day: the center stays closed (the closed-day sentence still applies), the day's rooms hold only the programs running (`programsOnly`), their covers count and are not covers on a closed day, and a cover in a room still is | built |
+| R31 | A program day naming a program that isn't there, a second day of one program on one date (the first by id runs), times that can't be used (the day's own or the program's), or a last repeat that isn't a date after the first is flagged; one with unusable times doesn't run | built |
+| R32 | The day's hours widen to every program running; on a closed day with programs running, the day's hours are the programs' own, earliest start to latest end | built |
+| R33 | The lead check (R13a) never applies to a special program: a program's noLead is always empty, even when the center asks for a lead, so nothing counts or lists a program for leads, a cover there is never kept for its lead (R13), and choosing a lead from a program loses it nothing | built |
 
 ## Decided by Greg while building
 
@@ -100,6 +107,15 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.
 
+- **Special programs are entries of the day's rooms** (D106, R27 to R32). A program running that day
+  has the same shape as a room (roomId is the program's id; required, staffing, under, noLead,
+  overrides), plus kind "program", programId, programDayId, name, place, staffNeeded and ageGroupId,
+  so counts, Assign cover and teachers' days work unchanged. A program's noLead is always empty (R33). A program's problems name it by
+  programId (and recordKind "program" or "programDay"), never as a room. Programs come after the
+  rooms, by start time, then name. A program held in a room doesn't change that room's own need.
+  `programsOn(data, date)` gives the day's program entries, and `programDayDates` /
+  `programDayOccurs` the dates a program day falls on (R23's repeat, shared).
+
 ## Problem kinds
 
 Every kind of problem the rules report (`PROBLEM_KINDS` in the code), what it names, and what it
@@ -109,7 +125,7 @@ fields it uses.
 
 | Kind | Rule | Names | In plain words |
 |---|---|---|---|
-| badCount | R12 | room | A room's child count isn't a whole number of zero or more, so its need can't be worked out |
+| badCount | R12, R28 | room or program | A room's or program's child count (or a program's staff needed) isn't a whole number of zero or more, so its need can't be worked out |
 | badWeekday | R1 | usual block | A usual block's weekday isn't Monday to Sunday, so it never applies |
 | coverDuringAbsence | R3 | teacher, cover | A cover during its teacher's absence fills nothing |
 | coverInClosedRoom | R12 | cover | A cover in a room closed for the day can't apply |
@@ -117,18 +133,22 @@ fields it uses.
 | coverOnClosedDay | R12 | cover | A cover on a closed day can't apply |
 | coverOverBreak | R10 | teacher, cover, times | A cover over the teacher's own break or planning time, so it's lost |
 | doubleBooked | R10 | teacher, records, times | In two rooms at once, so counted in neither |
-| duplicate | R10, R12 | records, or a repeated record | The same thing entered twice; it counts once |
-| endNotAfterStart | R11, R22, R24 | record | An end that isn't after its start, a room closing before it opens, or a special day that would leave no hours |
+| duplicate | R10, R12, R31 | records, or a repeated record | The same thing entered twice (or one program placed twice on one date); it counts once |
+| endNotAfterStart | R11, R22, R24, R31 | record | An end that isn't after its start, a room closing before it opens, or a special day that would leave no hours |
 | inactiveRoom | R12, R22 | record, room | A record uses a room that's inactive or doesn't exist |
 | inactiveTeacher | R5, R12 | teacher | An inactive teacher still has usual blocks or covers |
-| invalidRatio | R12 | room | An age group's children per teacher is below one, so it can't be used |
-| missingAgeGroup | R12 | room | A room names an age group that doesn't exist |
+| invalidRatio | R12, R28 | room or program | An age group's children per teacher is below one, so it can't be used |
+| missingAgeGroup | R12, R28 | room or program | A room names an age group that doesn't exist |
 | noAgeGroup | R6, R12 | room | A room has no usable age group, so its need shows "?" |
-| notADate | R1, R23 | usual block or special day | A usual block's effective date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
-| notATime | R11, R22, R24 | record | A time that isn't a time |
-| notOnFiveMinutes | R11, R22, R24 | record | A time that isn't on a 5-minute mark |
+| notADate | R1, R23, R31 | usual block, special day or program day | A usual block's effective date isn't a real date, so it never applies; or a special day's last repeat isn't a date, so it doesn't repeat |
+| notATime | R11, R22, R24, R31 | record | A time that isn't a time |
+| notOnFiveMinutes | R11, R22, R24, R31 | record | A time that isn't on a 5-minute mark |
 | nothingToChange | R11 | special day | A special day that neither closes nor changes the hours |
-| outsideOpeningHours | R11, R25 | record | Allowed, but outside opening hours: its room's own, or the center's widened to every room's (D39) |
+| outsideOpeningHours | R11, R25 | record | Allowed, but outside opening hours: its room's own (a program's: its hours that day), or the center's widened to every room's (D39) |
+| programNotRunning | R29 | cover, program | A cover names a special program that doesn't run that day (not placed on it, inactive or gone), so it staffs nothing |
+| twoPlaces | R29 | cover | A cover names both a room and a special program, so it staffs neither |
+| unclearNeed | R28 | program | A special program names both how many staff it needs and an age group, or neither, so its need shows "?" |
+| unknownProgram | R31 | program day | A program day names a special program that isn't there |
 | unknownTeacher | R12 | record | A record names a teacher who isn't on the list |
-| untilBeforeFrom | R1, R23 | usual block or special day | A usual block's "effective until" is before its "effective from", or a special day's last repeat is before its first day |
+| untilBeforeFrom | R1, R23, R31 | usual block, special day or program day | A usual block's "effective until" is before its "effective from", or a special day's last repeat is before its first day |
 | widensHours | R11, R25 | special day | A special day that would open earlier or close later than the usual hours of what it applies to |

@@ -13,9 +13,11 @@ Kvell's records, as built in `force-app/main/default/objects/`. The spec's data 
 | `Kvell_Teacher__c` | Role, active, email, mobile, preferred channel | none |
 | `Kvell_Usual_Block__c` | Kind, room, weekday, start, end, effective from and until | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
-| `Kvell_Cover__c` | Room, date, start, end | Teacher |
+| `Kvell_Cover__c` | Room or special program (exactly one), date, start, end | Teacher |
 | `Kvell_Special_Day__c` | Date, closed all day, opens, closes | none |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
+| `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | none |
+| `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Program (lookup, restrict delete) |
 
 Message and change-history objects come with the messages and history work (R16, R18).
 
@@ -35,6 +37,10 @@ Message and change-history objects come with the messages and history work (R16,
 - **Teachers, rooms, age groups and the center can't be deleted by the admin permission set.**
   They are deactivated instead, so a teacher's past usual weeks, absences and covers survive.
 - **A cover can be moved to another teacher** without deleting it.
+- **A special program's days are a lookup, not master-detail** (D106): a program a day or a cover
+  names can't be deleted from under it. Kvell's door removes a program's days with it (each in the
+  history, so Undo brings them back) and refuses to remove a program a cover staffs (ACT-68). Like
+  special days, any admin may change or remove any program or program day (ACCESS-37).
 - **Required:** the center's time zone, open weekdays and hours; each room's child count.
 - **Not prevented at the data level yet:** two daily counts for one room and date, the same age
   group linked to a room twice, or more than one center record. The screens will prevent these.
@@ -75,7 +81,9 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `teachers` | `{ id, name, role: 'lead' / 'assistant' / 'float', active }` |
 | `usualBlocks` | `{ id, teacherId, kind: 'room' / 'break' / 'planning' / 'onShift', roomId, weekday, start, end, effectiveFrom, effectiveUntil }` |
 | `absences` | `{ id, teacherId, date, start, end, reason }` (both times blank = whole day; the rules never read the reason) |
-| `covers` | `{ id, teacherId, roomId, date, start, end }` |
+| `covers` | `{ id, teacherId, roomId, date, start, end }`, or `programId` in place of `roomId` for a cover of a special program (R29) |
+| `programs` | `{ id, name, active, roomId, place, start, end, ageGroupId, childCount, staffNeeded }`: a special program (D106); either `ageGroupId` with `childCount`, or `staffNeeded` (R28) |
+| `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
 
 A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped

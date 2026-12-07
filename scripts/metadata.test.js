@@ -148,7 +148,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
+        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -182,7 +182,7 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(23); // 14 in the loader (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        expect(queries.length).toBe(26); // 16 in the loader (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room (or special program) exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
@@ -202,12 +202,59 @@ describe('Salesforce files', () => {
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
     });
 
-    test('ACCESS-9 a special day can be removed by any admin, whoever made it (two admins, D93); no other object grants that', () => {
+    test('ACCESS-9 ACCESS-37 a special day, a special program and its days can be removed by any admin, whoever made them (two admins, D93); no other object grants that', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        const centers = ['Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
         const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
-        expect(modifyAll).toEqual(['Kvell_Special_Day__c']);
-        // Salesforce grants Modify All only with View All; special days are open to every admin anyway.
-        expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object'))).toEqual(['Kvell_Special_Day__c']);
+        expect(modifyAll.sort()).toEqual(centers);
+        // Salesforce grants Modify All only with View All; these are open to every admin anyway.
+        expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object')).sort()).toEqual(centers);
+        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c']) {
+            const p = perms.find((x) => text(x, 'object') === api);
+            const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete'].map((g) => text(p, g));
+            expect([api, grants]).toEqual([api, ['true', 'true', 'true', 'true']]);
+        }
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1];
+        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c']) expect(allowed).toContain(api);
+    });
+
+    test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {
+        const fieldsOf = (api) => objects.find((o) => o.api === api).fields.map((f) => f.file.replace('.field-meta.xml', '')).sort();
+        const rulesOf = (api) => objects.find((o) => o.api === api).rules.map((r) => r.file.replace('.validationRule-meta.xml', '')).sort();
+        const field = (api, name) => objects.find((o) => o.api === api).fields.find((f) => f.file === `${name}.field-meta.xml`).doc;
+        expect(fieldsOf('Kvell_Program__c')).toEqual(['Active__c', 'Age_Group__c', 'Child_Count__c', 'End_Time__c', 'Place__c', 'Room__c', 'Staff_Needed__c', 'Start_Time__c']);
+        expect(fieldsOf('Kvell_Program_Day__c')).toEqual(['Date__c', 'End_Time__c', 'Program__c', 'Repeat_Until__c', 'Skipped_Dates__c', 'Start_Time__c']);
+        expect(rulesOf('Kvell_Program__c')).toEqual(['End_After_Start', 'Need_One_Way', 'On_Five_Minutes', 'Room_Or_Place']);
+        expect(rulesOf('Kvell_Program_Day__c')).toEqual(['End_After_Start', 'On_Five_Minutes', 'Repeat_After_Date']);
+        expect(text(field('Kvell_Program__c', 'Active__c'), 'defaultValue')).toBe('true');
+        expect([text(field('Kvell_Program__c', 'Place__c'), 'type'), text(field('Kvell_Program__c', 'Place__c'), 'length')]).toEqual(['Text', '80']);
+        // A program a day or a cover names can't be deleted from under them; the door removes its days first (ACT-68).
+        for (const [api, name, target] of [['Kvell_Program_Day__c', 'Program__c', 'Kvell_Program__c'], ['Kvell_Cover__c', 'Program__c', 'Kvell_Program__c'], ['Kvell_Program__c', 'Room__c', 'Kvell_Room__c'], ['Kvell_Program__c', 'Age_Group__c', 'Kvell_Age_Group__c']]) {
+            const f = field(api, name);
+            expect([api, name, text(f, 'type'), text(f, 'referenceTo'), text(f, 'deleteConstraint')]).toEqual([api, name, 'Lookup', target, 'Restrict']);
+        }
+        expect(text(field('Kvell_Program_Day__c', 'Program__c'), 'required')).toBe('true');
+        const need = objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file.startsWith('Need_One_Way'));
+        expect(text(need.doc, 'errorConditionFormula')).toMatch(/^ISBLANK\(Staff_Needed__c\) = ISBLANK\(Age_Group__c\)/);
+    });
+
+    test('DATA-37 a special program needs a room or a place (one of the two), and an age group needs a child count of 1 or more', () => {
+        const rule = (name) => objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
+        expect(text(rule('Room_Or_Place'), 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Place__c)');
+        expect(text(rule('Room_Or_Place'), 'errorMessage')).toBe('Choose a room or type a place, one of the two.');
+        expect(text(rule('Need_One_Way'), 'errorConditionFormula')).toBe('ISBLANK(Staff_Needed__c) = ISBLANK(Age_Group__c) || (NOT(ISBLANK(Age_Group__c)) && (ISBLANK(Child_Count__c) || Child_Count__c < 1))');
+        expect(text(rule('Need_One_Way'), 'active')).toBe('true');
+    });
+
+    test('ACCESS-38 a cover names exactly one room or one special program: Salesforce refuses anything else, and so does the door in words', () => {
+        const cover = objects.find((o) => o.api === 'Kvell_Cover__c');
+        expect(text(cover.fields.find((f) => f.file === 'Room__c.field-meta.xml').doc, 'required')).toBe('false');
+        const rule = cover.rules.find((r) => r.file === 'Room_Or_Program.validationRule-meta.xml');
+        expect(text(rule.doc, 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Program__c)');
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        expect(apex).toContain("if (roomId != null && programId != null) throw refusal('A cover is for one room or one special program, not both.');");
+        expect(apex).toContain("if (roomId == null && programId == null) throw refusal('Choose a room.');");
     });
 
     test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {

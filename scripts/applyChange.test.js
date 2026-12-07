@@ -3,7 +3,7 @@
  * the local center data the way Salesforce would hold it after a save and a reload.
  */
 import { applyChange, saveChange, historyEntry, undoChange } from '../preview/applyChange';
-import { smallCenter, MONDAY } from '../preview/testCenters';
+import { smallCenter, programCenter, MONDAY } from '../preview/testCenters';
 
 describe('preview saves', () => {
     test('a cover, a new record and an edited one; the input is never changed', () => {
@@ -133,5 +133,31 @@ describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
         expect([back.center.openTime, back.words]).toEqual(['07:00', {}]);
         expect(back.center.specialDays).toEqual([]);
         expect(historyEntry(data, { type: 'saveRecord', kind: 'room', record: { name: 'Twos' } }, 'n5').records).toEqual([{ kind: 'room', op: 'create', id: 'n5' }]);
+    });
+});
+
+describe('special programs in the preview (D106)', () => {
+    test('ACT-69 a special program and a day it is placed on are saved and removed as Salesforce would hold them', () => {
+        const data = programCenter();
+        const added = applyChange(data, { type: 'saveRecord', kind: 'program', record: { name: 'Story Hour', place: 'Library', start: '10:00', end: '11:00', staffNeeded: 1 } }, 'n1');
+        expect(added.programs.at(-1)).toEqual({ id: 'n1', name: 'Story Hour', place: 'Library', start: '10:00', end: '11:00', staffNeeded: 1 });
+        const placed = applyChange(added, { type: 'saveRecord', kind: 'programDay', record: { programId: 'n1', date: '2026-12-19' } }, 'n2');
+        expect(placed.programDays.at(-1)).toEqual({ id: 'n2', programId: 'n1', date: '2026-12-19' });
+        const moved = applyChange(placed, { type: 'saveRecord', kind: 'programDay', record: { id: 'n2', skippedDates: ['2026-12-19'] } }, 'n3');
+        expect(moved.programDays.at(-1).skippedDates).toEqual(['2026-12-19']);
+        expect(applyChange(moved, { type: 'removeRecord', kind: 'programDay', id: 'n2' }, 'n4').programDays.map((d) => d.id)).toEqual(['pd-gym', 'pd-club']);
+        expect(data.programs).toHaveLength(2);
+    });
+
+    test('ACT-68 a special program removed takes its days with it, and Undo puts both back', () => {
+        const data = programCenter();
+        const change = { type: 'removeRecord', kind: 'program', id: 'p-gym' };
+        const entry = historyEntry(data, change, 'n1');
+        const after = applyChange(data, change, 'n1');
+        expect([after.programs.map((p) => p.id), after.programDays.map((d) => d.id)]).toEqual([['p-club'], ['pd-club']]);
+        expect(entry.label).toBe('Removed the special program Saturday Family Gym and every day it was placed on');
+        const back = applyChange(after, undoChange(entry), 'n2');
+        expect(back.programs.map((p) => p.id).sort()).toEqual(['p-club', 'p-gym']);
+        expect(back.programDays.find((d) => d.id === 'pd-gym')).toEqual(data.programDays[0]);
     });
 });

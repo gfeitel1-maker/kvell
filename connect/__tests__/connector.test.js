@@ -93,7 +93,7 @@ describe('API-5 names and inputs are Kvell\'s exactly, never guessed', () => {
     test('a name not in Kvell is refused with the names that are; letter case and spaces don\'t matter', async () => {
         const { call } = setup();
         expect((await call('read_teacher_week', { teacher: 'Ana' })).text).toBe('No teacher is called "Ana" in Kvell. The teachers are: Ana Example, Ben Sample, Cara Float, Dov Test, Eve Gone.');
-        expect((await call('read_room_week', { room: 'Toddlers' })).text).toBe('No room is called "Toddlers" in Kvell. The rooms are: Infants 3, Old Room, Toddlers 1.');
+        expect((await call('read_room_week', { room: 'Toddlers' })).text).toBe('No room or special program is called "Toddlers" in Kvell. The rooms are: Infants 3, Old Room, Toddlers 1. The special programs are: none yet.');
         expect((await call('read_teacher_week', { teacher: '  ana   EXAMPLE ' })).error).toBeUndefined();
     });
 

@@ -13,7 +13,7 @@
 
 .side {
     position: sticky;
-    top: var(--kv-space-4);
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
 }
 
 /* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
@@ -243,7 +243,7 @@
 
     .toolbar {
         position: sticky;
-        top: 0;
+        top: var(--kv-host-top, 0px);
         align-items: center;
         gap: var(--kv-space-1) var(--kv-space-3);
         padding: var(--kv-space-2) var(--kv-space-3);

@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
-import { NO_NAME, clock } from 'c/kvellGrid';
+import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { word, Word, aWord } from 'c/kvellWords';
+import { plural as pluralOf } from 'c/kvellRoomFacts';
+import { NO_NAME, clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -301,6 +302,125 @@ function markOf(days) {
     return '';
 }
 
+// ---------- special programs (D106): set up once on the Calendar, then placed on days ----------
+
+const COUNT_MAX = 999;
+const isWhole = (v) => /^\d+$/.test(String(v ?? '').trim()) && Number(v) >= 1 && Number(v) <= COUNT_MAX;
+
+/** A special program's name, or "(no name)". */
+function programName(p) {
+    return p?.name?.trim() || NO_NAME;
+}
+
+/**
+ * SETUP-82: what a special program is, after its name: "Gym · 9:00 AM to 12:00 PM · needs 2", the
+ * day's own hours when given ({ start, end }). The same line Coverage's helpers write (programLine).
+ */
+export function programFacts(data, programId, hours) {
+    const p = (data?.programs ?? []).find((x) => x.id === programId);
+    const line = programLine(data, programId, hours);
+    const name = programName(p);
+    return line.startsWith(`${name} · `) ? line.slice(name.length + 3) : '';
+}
+
+/** The hours a program's day runs: its own, each blank one the program's usual time (R27). */
+export function placedHours(day, program) {
+    return { start: day?.start || program?.start || '', end: day?.end || program?.end || '' };
+}
+
+/**
+ * SETUP-83: everything wrong with a special program before it is saved, in words, by field: name,
+ * where (a room or a place, never both), roomId, place, start, end (its usual hours), who (an age
+ * group with how many children, or how many staff it needs, never both), ageGroupId, childCount,
+ * staffNeeded. Empty when it can be saved.
+ */
+export function programProblems(d, { data, words }) {
+    const errors = {};
+    const name = (d.name ?? '').trim();
+    if (!name) errors.name = 'Give it a name, such as Saturday Family Gym.';
+    else if (name.length > LABEL_MAX) errors.name = `Use ${LABEL_MAX} characters or fewer.`;
+    else if ((data?.programs ?? []).some((p) => p.id !== d.id && programName(p).toLowerCase() === name.toLowerCase())) {
+        errors.name = `There is already ${aWord('program', words)} called ${name}.`;
+    }
+    if (d.where === 'room') {
+        const room = (data?.rooms ?? []).find((r) => r.id === d.roomId);
+        if (!room) errors.roomId = `Choose ${aWord('room', words)}.`;
+        else if (room.active === false) errors.roomId = `${roomNameIn(data, room.id)} is no longer in use: choose another.`;
+    } else if (d.where === 'place') {
+        const place = (d.place ?? '').trim();
+        if (!place) errors.place = 'Type where it is, such as Gym.';
+        else if (place.length > LABEL_MAX) errors.place = `Use ${LABEL_MAX} characters or fewer.`;
+    } else errors.where = `Choose ${aWord('room', words)} or another place.`;
+    for (const field of ['start', 'end']) {
+        if (!d[field]) errors[field] = field === 'start' ? 'Enter when it usually starts.' : 'Enter when it usually ends.';
+        else {
+            const problem = timeProblem(d[field]);
+            if (problem) errors[field] = problem;
+        }
+    }
+    if (!errors.start && !errors.end && toMinutes(d.end) <= toMinutes(d.start)) errors.end = 'It must end after it starts.';
+    if (d.who === 'group') {
+        const group = (data?.ageGroups ?? []).find((g) => g.id === d.ageGroupId);
+        if (!group) errors.ageGroupId = 'Choose an age group.';
+        if (!isWhole(d.childCount)) errors.childCount = `Enter how many children, a whole number from 1 to ${COUNT_MAX}.`;
+    } else if (d.who === 'staff') {
+        if (!isWhole(d.staffNeeded)) errors.staffNeeded = `Enter how many staff it needs, a whole number from 1 to ${COUNT_MAX}.`;
+    } else errors.who = 'Choose an age group with how many children, or how many staff it needs.';
+    return errors;
+}
+
+/** SETUP-84: the record a program's draft saves: exactly one of room or place, and of age group (with children) or staff. */
+export function programRecord(d) {
+    const record = {
+        name: d.name.trim(),
+        active: d.active !== false,
+        roomId: d.where === 'room' ? d.roomId : null,
+        place: d.where === 'place' ? d.place.trim() : null,
+        start: d.start,
+        end: d.end,
+        ageGroupId: d.who === 'group' ? d.ageGroupId : null,
+        childCount: d.who === 'group' ? Number(d.childCount) : null,
+        staffNeeded: d.who === 'staff' ? Number(d.staffNeeded) : null
+    };
+    if (d.id) record.id = d.id;
+    return record;
+}
+
+/**
+ * SETUP-87: everything wrong with placing a program on a day, in words, by field: programId, date,
+ * start, end, repeatUntil. Blank times are the program's usual ones; it can't be placed on a date
+ * before the records held, nor on a date that program already runs (its other days, repeats included).
+ */
+export function placementProblems(d, { data, words }) {
+    const errors = {};
+    const program = (data?.programs ?? []).find((p) => p.id === d.programId);
+    if (!program) errors.programId = `Choose ${aWord('program', words)}.`;
+    if (!isDate(d.date)) errors.date = 'Choose a date.';
+    else {
+        const from = data?.range?.from;
+        if (isDate(from) && d.date < from) errors.date = `Kvell holds days from ${longDate(from)} on: choose that date or a later one.`;
+    }
+    for (const field of ['start', 'end']) {
+        const problem = d[field] ? timeProblem(d[field]) : null;
+        if (problem) errors[field] = problem;
+    }
+    if (program && !errors.start && !errors.end) {
+        const { start, end } = placedHours(d, program);
+        if (minutesOf(start) !== null && minutesOf(end) !== null && toMinutes(end) <= toMinutes(start)) {
+            errors[d.end ? 'end' : 'start'] = d.start && d.end ? 'It must end after it starts.' : `It must end after it starts: it usually runs ${spoken(program.start, program.end)}.`;
+        }
+    }
+    if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
+    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${longDate(d.date)}.`;
+    if (program && !errors.date && !errors.repeatUntil) {
+        const mine = programDayDates({ date: d.date, repeatUntil: d.repeats ? d.repeatUntil : null, skippedDates: d.skippedDates ?? [] }, d.date, d.repeats ? d.repeatUntil : d.date);
+        const others = (data?.programDays ?? []).filter((x) => x.programId === d.programId && x.id !== d.id);
+        const clash = mine.find((date) => others.some((x) => programDayOccurs(x, date)));
+        if (clash) errors.date = `${programName(program)} is already on ${longDate(clash)}.`;
+    }
+    return errors;
+}
+
 const KINDS = [
     { value: 'closed', label: 'Closed' },
     { value: 'early', label: 'Early release' },
@@ -349,6 +469,15 @@ export default class KvellSchoolYear extends LightningElement {
     focusDate = null; // the year's one Tab stop, once the admin has moved it
     focusAfter = null;
     asked = '';
+    programId = null; // the special program whose editor is in the panel ('new' for one being added)
+    program = null; // its draft
+    programStart = null; // what the draft held when it opened
+    programErrors = {};
+    removingProgram = false; // the program asking "Remove it?"
+    placing = null; // a program being placed on a day, or a placed day being changed
+    placingStart = null;
+    placeErrors = {};
+    removingPlaced = null; // the placed day asking "Remove it?"
 
     @api
     get data() {
@@ -389,7 +518,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** An open editor or a file's list not added yet: the frame asks before leaving (SHOW-35). */
     @api
     hasUnsavedChanges() {
-        return Boolean(this.editor) || Boolean(this.file && this.importView.events.length);
+        return Boolean(this.editor) || Boolean(this.file && this.importView.events.length) || this.programChanged || this.placingChanged;
     }
 
     get hasData() {
@@ -464,9 +593,48 @@ export default class KvellSchoolYear extends LightningElement {
         return map;
     }
 
+    get programs() {
+        return this.source?.programs ?? [];
+    }
+
+    get programDays() {
+        return this.source?.programDays ?? [];
+    }
+
+    /**
+     * SETUP-88: the special programs placed in the school year shown, by date: each active program's
+     * days, repeats included and days taken off left out (R27), with the hours that day runs.
+     */
+    get programsByDate() {
+        const programs = new Map(this.programs.filter((p) => p.active !== false).map((p) => [p.id, p]));
+        const map = new Map();
+        for (const day of this.programDays) {
+            const program = programs.get(day.programId);
+            if (!program) continue;
+            for (const date of programDayDates(day, this.from, this.to)) {
+                if (!map.has(date)) map.set(date, []);
+                map.get(date).push({ day, program, hours: placedHours(day, program) });
+            }
+        }
+        for (const list of map.values()) list.sort((a, b) => (minutesOf(a.hours.start) ?? 0) - (minutesOf(b.hours.start) ?? 0) || byName(programName(a.program), programName(b.program)));
+        return map;
+    }
+
+    /** A day that can be chosen: one the center opens, or one a special program runs on (D106: it can run on a closed day). */
+    choosable(d, programDates = this.programsByDate) {
+        return Boolean(d) && d >= this.from && d <= this.to && (this.openDays.includes(weekdayOf(d)) || programDates.has(d));
+    }
+
+    /** "Saturday Family Gym, 9:00 AM to 12:00 PM": a program placed on a day, in a few words. */
+    placedWords(p) {
+        const { start, end } = p.hours;
+        return minutesOf(start) !== null && minutesOf(end) !== null ? `${programName(p.program)}, ${spoken(start, end)}` : programName(p.program);
+    }
+
     /** The one day of the year that is a Tab stop: the one moved to, else the chosen day, else today, else the first open day (U18). */
     get tabStop() {
-        const open = (d) => d && d >= this.from && d <= this.to && this.openDays.includes(weekdayOf(d));
+        const programDates = this.programsByDate;
+        const open = (d) => this.choosable(d, programDates);
         if (open(this.focusDate)) return this.focusDate;
         if (open(this.chosen)) return this.chosen;
         if (open(this.today)) return this.today;
@@ -493,6 +661,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** Twelve months, September to August: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
     get months() {
         const byDate = this.byDate;
+        const programDates = this.programsByDate;
         const stop = this.tabStop;
         const out = [];
         for (let i = 0; i < 12; i++) {
@@ -502,12 +671,17 @@ export default class KvellSchoolYear extends LightningElement {
             const cells = [];
             for (let b = 1; b < weekdayOf(first); b++) cells.push({ key: `${first}-blank-${b}`, blank: true });
             const notes = [];
+            const programNotes = [];
             for (let d = first; d.slice(5, 7) === pad(m); d = plusDays(d, 1)) {
                 const days = byDate.get(d) ?? [];
-                const open = this.openDays.includes(weekdayOf(d));
-                const mark = open ? markOf(days) : '';
+                const placed = programDates.get(d) ?? [];
+                const centerOpen = this.openDays.includes(weekdayOf(d));
+                // SETUP-88: a day a special program runs on can be chosen, even one the center never opens.
+                const open = centerOpen || placed.length > 0;
+                const mark = centerOpen ? markOf(days) : '';
                 const isToday = d === this.today;
-                const label = `${fullDate(d)}${isToday ? ', today' : ''}: ${open ? this.dayWords(days) : 'the center is closed on these days'}`;
+                const programWords = placed.map((p) => `${word('program', this.words)}: ${this.placedWords(p)}`).join('; ');
+                const label = `${fullDate(d)}${isToday ? ', today' : ''}: ${centerOpen ? this.dayWords(days) : 'the center is closed on these days'}${programWords ? `; ${programWords}` : ''}`;
                 cells.push({
                     key: d,
                     date: d,
@@ -516,10 +690,19 @@ export default class KvellSchoolYear extends LightningElement {
                     label,
                     tabIndex: d === stop ? '0' : '-1',
                     className: open
-                        ? `day kv-focus${mark ? ` day_${mark}` : ''}${isToday ? ' day_today' : ''}${d === this.chosen ? ' kv-selected' : ''}`
+                        ? `day kv-focus${centerOpen ? '' : ' day_off'}${mark ? ` day_${mark}` : ''}${placed.length ? ' day_program' : ''}${isToday ? ' day_today' : ''}${d === this.chosen ? ' kv-selected' : ''}`
                         : `day day_off${isToday ? ' day_today' : ''}`,
                     current: d === this.chosen ? 'date' : null
                 });
+                // SETUP-89: a program's days in the month, one line for each day placed (a repeat's days on one line).
+                for (const p of placed) {
+                    const text = this.placedWords(p);
+                    const run = repeats(p.day) ? programNotes.find((n) => n.repeatOf === p.day.id) : null;
+                    if (run) {
+                        run.last = d;
+                        run.count++;
+                    } else programNotes.push({ key: `${d}-${p.day.id}`, first: d, last: d, text, count: 1, repeatOf: repeats(p.day) ? p.day.id : null });
+                }
                 for (const s of days) {
                     const text = this.line(s);
                     // A run of open days with the same special day (a week's break) is one line, and
@@ -534,9 +717,27 @@ export default class KvellSchoolYear extends LightningElement {
                 }
             }
             const said = notes.map((n) => ({ ...n, date: `${this.noteDate(n)} ` }));
-            out.push({ key: first, title: monthName(y, m), cells, notes: said });
+            const programSaid = programNotes.map((n) => ({ ...n, date: `${n.first === n.last ? shortDate(n.first) : this.noteDate(n)} ` }));
+            out.push({ key: first, title: monthName(y, m), cells, notes: said, programNotes: programSaid });
         }
         return out;
+    }
+
+    /** SETUP-89: the special programs placed in the school year, in date order, under the special days. */
+    get yearProgramNotes() {
+        return this.months.flatMap((m) => m.programNotes);
+    }
+
+    get hasYearProgramNotes() {
+        return this.yearProgramNotes.length > 0;
+    }
+
+    get yearNotesHint() {
+        return `Choose a day to see its special days, to add one, or to place ${aWord('program', this.words)}.`;
+    }
+
+    get yearProgramsTitle() {
+        return `${Word('programs', this.words)}, ${this.yearTitle.replace(/^School year /, '')}`;
     }
 
     /**
@@ -577,7 +778,8 @@ export default class KvellSchoolYear extends LightningElement {
     moveInYear(event) {
         const at = event.target.dataset?.date;
         if (!at) return;
-        const open = (d) => d >= this.from && d <= this.to && this.openDays.includes(weekdayOf(d));
+        const programDates = this.programsByDate;
+        const open = (d) => this.choosable(d, programDates);
         const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
         let next = null;
         if (step) {
@@ -608,24 +810,52 @@ export default class KvellSchoolYear extends LightningElement {
             this.focusAfter = '.kv-panel [data-save="special"]';
             return;
         }
+        if (this.busyElsewhere(date)) return;
+        this.closeProgram();
+        this.placing = null;
         this.chosen = date;
         this.focusDate = date;
         this.removing = null;
+        this.removingPlaced = null;
         this.errors = {};
         this.status = '';
         this.focusAfter = '.kv-panel-title';
     }
 
+    /** A program's editor or a placing with changes stays until saved or cancelled; says so and keeps it. */
+    busyElsewhere(date) {
+        if (this.placingChanged && !(date && date === this.chosen)) {
+            this.status = `Save or cancel the ${word('program', this.words)} being placed first.`;
+            this.focusAfter = '.kv-panel [data-save="placing"]';
+            return true;
+        }
+        if (this.programChanged) {
+            this.status = `Save or cancel the ${word('program', this.words)} open in the panel first.`;
+            this.focusAfter = '.kv-panel [data-save="program"]';
+            return true;
+        }
+        return false;
+    }
+
+    get panelOpen() {
+        return Boolean(this.chosen || this.programId);
+    }
+
     get panelClass() {
-        return `side kv-panel${this.chosen ? ' kv-panel-open' : ''}`;
+        return `side kv-panel${this.panelOpen ? ' kv-panel-open' : ''}`;
     }
 
     get panelLabel() {
+        if (this.programId) return `${this.programTitle}: details`;
         return this.chosen ? `${fullDate(this.chosen)}: details` : 'A day\'s details';
     }
 
     get chosenTitle() {
-        return fullDate(this.chosen);
+        return this.chosen ? fullDate(this.chosen) : this.programTitle;
+    }
+
+    get closeLabel() {
+        return this.chosen ? 'Close the day\'s details' : `Close the ${word('program', this.words)}`;
     }
 
     get chosenDays() {
@@ -657,21 +887,56 @@ export default class KvellSchoolYear extends LightningElement {
         return this.chosenDays.length > 0;
     }
 
-    /** The day's kind line: how many special days, or the usual hours. */
+    /** The day's kind line: how many special days and special programs, or the usual hours. */
     get chosenKind() {
+        if (this.programId) return this.programKind;
         const n = this.chosenDays.length;
-        if (n) return plural(n, 'special day', 'special days');
+        const programs = this.chosenPrograms.length;
+        const many = programs ? plural(programs, word('program', this.words), word('programs', this.words)) : '';
+        if (programs && !this.chosenCenterOpen) return [Word('closedDay', this.words), n ? plural(n, 'special day', 'special days') : '', many].filter(Boolean).join(' · ');
+        if (n) return [plural(n, 'special day', 'special days'), many].filter(Boolean).join(' · ');
         const c = this.center;
-        return minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? `Open as usual, ${clock(c.openTime)} to ${clock(c.closeTime)}` : 'Open as usual';
+        const usual = minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? `Open as usual, ${clock(c.openTime)} to ${clock(c.closeTime)}` : 'Open as usual';
+        return many ? `${usual} · ${many}` : usual;
     }
 
     get chosenPast() {
         return Boolean(this.chosen && this.chosen < this.today);
     }
 
+    /** Whether the center opens on the chosen day: a weekday it opens, not closed all day by a special day for the whole center. */
+    get chosenCenterOpen() {
+        if (!this.chosen || !this.openDays.includes(weekdayOf(this.chosen))) return false;
+        return markOf(this.byDate.get(this.chosen) ?? []) !== 'closed';
+    }
+
+    /** SETUP-90: on a closed day with a special program running, the closed-day sentence (D104), then that the programs still run. */
+    get chosenClosedText() {
+        if (!this.chosen || this.chosenCenterOpen || !this.chosenPrograms.length) return '';
+        const many = this.chosenPrograms.length > 1;
+        return `${closedDayText(this.source, this.chosen, this.today)} ${many ? `Its ${word('programs', this.words)} still run.` : `The ${word('program', this.words)} still runs.`}`;
+    }
+
+    /** SETUP-90: a special day can be added only on a weekday the center opens (SETUP-6). */
+    get canAddSpecial() {
+        return Boolean(this.chosen && this.openDays.includes(weekdayOf(this.chosen)));
+    }
+
     closePanel() {
         if (this.editor) {
             this.status = 'Save or cancel the special day first.';
+            return;
+        }
+        if (this.placingChanged || this.programChanged) {
+            this.status = `Save or cancel the ${word('program', this.words)} first.`;
+            return;
+        }
+        this.placing = null;
+        this.removingPlaced = null;
+        if (this.programId) {
+            const id = this.programId;
+            this.closeProgram();
+            this.focusAfter = id === 'new' ? '[data-action="add-program"]' : `[data-program="${id}"]`;
             return;
         }
         const date = this.chosen;
@@ -680,10 +945,15 @@ export default class KvellSchoolYear extends LightningElement {
         this.focusAfter = `.day[data-date="${date}"]`;
     }
 
-    /** Escape closes the panel and returns focus to the day; with something typed in the editor it does nothing (Cancel throws it away). */
+    /** Escape closes the panel and returns focus to the day; with something typed in an editor it does nothing (Cancel throws it away). */
     panelKey(event) {
-        if (event.key !== 'Escape' || !this.chosen || this.removing) return;
+        if (event.key !== 'Escape' || !this.panelOpen || this.removing || this.removingPlaced || this.removingProgram) return;
         if (this.editor && JSON.stringify(this.editorSnapshot) !== this.editorStart) return;
+        if (this.placingChanged || this.programChanged) return;
+        if (this.placing) {
+            this.cancelPlacing();
+            return;
+        }
         this.editor = null;
         this.errors = {};
         this.closePanel();
@@ -714,7 +984,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get editing() {
-        return Boolean(this.editor);
+        return Boolean(this.editor || this.placing);
     }
 
     get editorTitle() {
@@ -907,6 +1177,711 @@ export default class KvellSchoolYear extends LightningElement {
 
     goToSetup() {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup' } }));
+    }
+
+    // ---------- special programs: the list and the editor (SETUP-82 to SETUP-85, D106) ----------
+
+    get programsTitle() {
+        return Word('programs', this.words);
+    }
+
+    get addProgramLabel() {
+        return `Add ${word('program', this.words)}`;
+    }
+
+    get programsEmpty() {
+        return `No ${word('programs', this.words)} yet. Add one, such as a weekend family gym, then place it on days.`;
+    }
+
+    /** How many dates a placed day stands for (a repeat's every week, less the days taken off). */
+    placedCount(day, from = day.date, to = day.repeatUntil && day.repeatUntil > day.date ? day.repeatUntil : day.date) {
+        return isDate(day.date) ? programDayDates(day, from, to).length : 0;
+    }
+
+    /** SETUP-82: the center's special programs, active first, then by name: what each is, and its days this school year. */
+    get programRows() {
+        return [...this.programs]
+            .sort((a, b) => Number(a.active === false) - Number(b.active === false) || byName(programName(a), programName(b)))
+            .map((p) => {
+                const days = this.programDays.filter((d) => d.programId === p.id);
+                const dates = days.flatMap((d) => programDayDates(d, this.from, this.to)).sort();
+                const next = dates.find((d) => d >= this.today);
+                const placed = dates.length
+                    ? `${plural(dates.length, 'day', 'days')} this school year${next ? (next === this.today ? ', the next is today' : `, next ${shortDate(next)}`) : ''}`
+                    : 'Not placed on any day this school year';
+                const chosen = this.programId === p.id;
+                return {
+                    id: p.id,
+                    name: programName(p),
+                    facts: programFacts(this.source, p.id),
+                    placed,
+                    inactive: p.active === false,
+                    pressed: String(chosen),
+                    className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
+                };
+            });
+    }
+
+    get hasPrograms() {
+        return this.programs.length > 0;
+    }
+
+    /** A program's draft from its record; a new one has nothing chosen (D102) and is active. */
+    programDraft(p) {
+        if (!p) return { name: '', where: '', roomId: '', place: '', start: '', end: '', who: '', ageGroupId: '', childCount: '', staffNeeded: '', active: true };
+        const has = (v) => v !== null && v !== undefined && v !== '';
+        return {
+            id: p.id,
+            name: p.name ?? '',
+            where: p.roomId ? 'room' : has(p.place) ? 'place' : '',
+            roomId: p.roomId ?? '',
+            place: p.place ?? '',
+            start: p.start ?? '',
+            end: p.end ?? '',
+            who: has(p.staffNeeded) ? 'staff' : p.ageGroupId ? 'group' : '',
+            ageGroupId: p.ageGroupId ?? '',
+            childCount: has(p.childCount) ? String(p.childCount) : '',
+            staffNeeded: has(p.staffNeeded) ? String(p.staffNeeded) : '',
+            active: p.active !== false
+        };
+    }
+
+    /** Whether something else open in the panel must be saved or cancelled before a program opens. */
+    blockedForProgram() {
+        if (this.editor) {
+            this.status = 'Save or cancel the special day open in the panel first.';
+            this.focusAfter = '.kv-panel [data-save="special"]';
+            return true;
+        }
+        return this.busyElsewhere(null);
+    }
+
+    addProgram() {
+        if (this.blockedForProgram()) return;
+        this.openProgram('new', this.programDraft(null));
+    }
+
+    chooseProgram(event) {
+        const id = event.currentTarget.dataset.program;
+        if (id === this.programId) return;
+        if (this.blockedForProgram()) return;
+        this.openProgram(id, this.programDraft(this.programs.find((p) => p.id === id)));
+    }
+
+    openProgram(id, draft) {
+        this.chosen = null;
+        this.removing = null;
+        this.placing = null;
+        this.removingPlaced = null;
+        this.programId = id;
+        this.program = draft;
+        this.programStart = JSON.stringify(draft);
+        this.programErrors = {};
+        this.removingProgram = false;
+        this.status = '';
+        this.focusAfter = '.kv-panel-title';
+    }
+
+    closeProgram() {
+        this.programId = null;
+        this.program = null;
+        this.programStart = null;
+        this.programErrors = {};
+        this.removingProgram = false;
+    }
+
+    get programChanged() {
+        return Boolean(this.program) && JSON.stringify(this.program) !== this.programStart;
+    }
+
+    get heldProgram() {
+        return this.programs.find((p) => p.id === this.programId) ?? null;
+    }
+
+    get isNewProgram() {
+        return this.programId === 'new';
+    }
+
+    get programTitle() {
+        if (this.isNewProgram) return this.addProgramLabel;
+        return programName(this.heldProgram);
+    }
+
+    get programKind() {
+        if (this.isNewProgram) return 'Not saved yet';
+        return `${Word('program', this.words)}${this.heldProgram?.active === false ? ', inactive' : ''}`;
+    }
+
+    get whereRoom() {
+        return this.program.where === 'room';
+    }
+
+    get wherePlace() {
+        return this.program.where === 'place';
+    }
+
+    get whoGroup() {
+        return this.program.who === 'group';
+    }
+
+    get whoStaff() {
+        return this.program.who === 'staff';
+    }
+
+    get whereRoomLabel() {
+        return `In ${aWord('room', this.words)}`;
+    }
+
+    get roomLabel() {
+        return `${Word('room', this.words)} (required)`;
+    }
+
+    get chooseRoomLabel() {
+        return `Choose ${aWord('room', this.words)}`;
+    }
+
+    /** The rooms in use, in display order, and the one held if it is no longer in use. */
+    get programRoomOptions() {
+        const rooms = (this.source.rooms ?? [])
+            .filter((r) => r.active !== false || r.id === this.program.roomId)
+            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(roomNameIn(this.source, a.id), roomNameIn(this.source, b.id)));
+        return rooms.map((r) => ({ id: r.id, name: r.active === false ? `${roomNameIn(this.source, r.id)} (not in use)` : roomNameIn(this.source, r.id), selected: r.id === this.program.roomId }));
+    }
+
+    get programGroupOptions() {
+        return [...(this.source.ageGroups ?? [])]
+            .sort((a, b) => byName(a.name ?? '', b.name ?? ''))
+            .map((g) => ({ id: g.id, name: g.name?.trim() || NO_NAME, selected: g.id === this.program.ageGroupId }));
+    }
+
+    get noRoomChosen() {
+        return !this.program.roomId;
+    }
+
+    get noGroupChosen() {
+        return !this.program.ageGroupId;
+    }
+
+    get programInvalid() {
+        return Object.fromEntries(Object.keys(this.programErrors).map((k) => [k, 'true']));
+    }
+
+    get programDescribed() {
+        const ids = (k, hint) => [hint ? `program-${k}-hint` : null, this.programErrors[k] ? `program-${k}-error` : null].filter(Boolean).join(' ') || null;
+        return { name: ids('name'), place: ids('place'), roomId: ids('roomId'), where: ids('where'), who: ids('who'), ageGroupId: ids('ageGroupId'), childCount: ids('childCount'), staffNeeded: ids('staffNeeded', true), active: 'program-active-hint' };
+    }
+
+    get hasProgramErrors() {
+        return Object.keys(this.programErrors).length > 0;
+    }
+
+    get programErrorSummary() {
+        const n = Object.keys(this.programErrors).length;
+        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+    }
+
+    get programSaveLabel() {
+        return `Save the ${word('program', this.words)}`;
+    }
+
+    get savingProgram() {
+        return this.pending.program ? 'true' : null;
+    }
+
+    editProgram(event) {
+        const field = event.target.dataset.program;
+        const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+        this.program = { ...this.program, [field]: value };
+        const related = {
+            where: ['where', 'roomId', 'place'],
+            roomId: ['roomId', 'where'],
+            place: ['place', 'where'],
+            start: ['start', 'end'],
+            end: ['start', 'end'],
+            who: ['who', 'ageGroupId', 'childCount', 'staffNeeded'],
+            ageGroupId: ['ageGroupId', 'who'],
+            childCount: ['childCount', 'who'],
+            staffNeeded: ['staffNeeded', 'who']
+        }[field] ?? [field];
+        if (related.some((k) => k in this.programErrors)) this.programErrors = Object.fromEntries(Object.entries(this.programErrors).filter(([k]) => !related.includes(k)));
+    }
+
+    cancelProgram() {
+        const id = this.programId;
+        this.placing = null;
+        this.closeProgram();
+        this.focusAfter = id === 'new' ? '[data-action="add-program"]' : `[data-program="${id}"]`;
+    }
+
+    /** SETUP-84: saved with a token of its own, settled only by the answer to it and the records holding it. */
+    saveProgram() {
+        if (this.pending.program) {
+            this.status = 'Still saving…';
+            return;
+        }
+        const d = this.program;
+        const errors = programProblems(d, { data: this.source, words: this.words });
+        this.programErrors = errors;
+        if (Object.keys(errors).length) {
+            this.status = '';
+            this.focusAfter = '.program-form [aria-invalid="true"], .program-form [data-invalid="true"]';
+            return;
+        }
+        const record = programRecord(d);
+        const before = new Set(this.programs.map((p) => p.id));
+        const norm = (v) => (v === '' || v === undefined ? null : v);
+        const num = (v) => (norm(v) === null ? null : Number(v));
+        const same = (x) => (x.name ?? '').trim() === record.name && (x.active !== false) === record.active && norm(x.roomId) === record.roomId
+            && norm(typeof x.place === 'string' ? x.place.trim() : x.place) === record.place && x.start === record.start && x.end === record.end
+            && norm(x.ageGroupId) === record.ageGroupId && num(x.childCount) === record.childCount && num(x.staffNeeded) === record.staffNeeded;
+        const find = (data) => (data.programs ?? []).find((x) => (d.id ? x.id === d.id : !before.has(x.id)) && same(x));
+        const id = this.programId;
+        this.send('program', { type: 'saveRecord', kind: 'program', record }, (data) => Boolean(find(data)), () => {
+            const saved = find(this.source ?? {});
+            if (this.programId === id && saved) {
+                // A new program stays open as itself, ready to be placed on days.
+                this.programId = saved.id;
+                this.program = this.programDraft(saved);
+                this.programStart = JSON.stringify(this.program);
+                if (id === 'new') this.focusAfter = '[data-action="place-day"]';
+            }
+            this.status = id === 'new' ? `Saved ${record.name}. Place it on the days it runs.` : `Saved ${record.name}.`;
+        }, (why) => {
+            this.status = `${record.name} wasn't saved: ${why}. Your changes are still here to try again.`;
+        });
+    }
+
+    /** SETUP-85: the covers placed for the program open in the panel (in the records held). */
+    get programCovers() {
+        return (this.source?.covers ?? []).filter((c) => c.programId && c.programId === this.programId);
+    }
+
+    get canRemoveProgram() {
+        return !this.isNewProgram && !this.programCovers.length;
+    }
+
+    get showRemoveProgram() {
+        return this.canRemoveProgram && !this.removingProgram && !this.placing;
+    }
+
+    get programCoversNote() {
+        if (this.isNewProgram || !this.programCovers.length) return '';
+        return `It has ${plural(this.programCovers.length, 'cover', 'covers')} placed, so it can't be removed. Untick Active to stop it running.`;
+    }
+
+    get removeProgramAsk() {
+        const n = this.programDays.filter((d) => d.programId === this.programId).reduce((sum, d) => sum + this.placedCount(d), 0);
+        return `Remove ${this.programTitle}${n ? ` and the ${plural(n, 'day', 'days')} it is placed on` : ''}? Undo brings ${n ? 'them' : 'it'} back.`;
+    }
+
+    get removeProgramLabel() {
+        return `Remove the ${word('program', this.words)}`;
+    }
+
+    askRemoveProgram() {
+        this.removingProgram = true;
+        this.focusAfter = '[data-confirm-program]';
+    }
+
+    keepProgram() {
+        this.removingProgram = false;
+        this.focusAfter = '[data-action="remove-program"]';
+    }
+
+    removeProgramKey(event) {
+        if (event.key === 'Escape' && this.removingProgram) {
+            event.stopPropagation();
+            this.keepProgram();
+        }
+    }
+
+    removeProgram() {
+        const id = this.programId;
+        const name = this.programTitle;
+        this.removingProgram = false;
+        this.send(`remove-program-${id}`, { type: 'removeRecord', kind: 'program', id }, (data) => !(data.programs ?? []).some((p) => p.id === id), () => {
+            if (this.programId === id) {
+                this.placing = null;
+                this.closeProgram();
+            }
+            this.status = `Removed ${name}.`;
+            this.focusAfter = '[data-action="add-program"]';
+        }, (why) => {
+            this.status = `${name} wasn't removed: ${why}.`;
+        });
+    }
+
+    /** SETUP-85: the program's placed days, first date first: "Sat, Dec 12, every Saturday until Sat, Dec 19, 2026". */
+    get programPlacedRows() {
+        if (this.isNewProgram) return [];
+        const program = this.heldProgram;
+        return this.programDays
+            .filter((d) => d.programId === this.programId && isDate(d.date))
+            .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+            .map((d) => {
+                const own = d.start || d.end ? `, ${spoken(placedHours(d, program).start, placedHours(d, program).end)}` : '';
+                return { id: d.id, text: `${shortDate(d.date)}${repeats(d) ? `, ${repeatWords(d)}` : ''}${own}` };
+            });
+    }
+
+    get hasProgramPlaced() {
+        return this.programPlacedRows.length > 0;
+    }
+
+    get canPlaceFromProgram() {
+        return !this.isNewProgram && this.heldProgram?.active !== false && !this.placing;
+    }
+
+    get placeDayLabel() {
+        return 'Place it on a day';
+    }
+
+    // ---------- placing a special program on days (SETUP-86, SETUP-87, SETUP-90, SETUP-91) ----------
+
+    /** SETUP-90: the special programs running on the chosen day, each with where, its hours, what it needs and how it repeats. */
+    get chosenPrograms() {
+        if (!this.chosen) return [];
+        const short = shortDate(this.chosen);
+        return (this.programsByDate.get(this.chosen) ?? []).map((p) => {
+            const name = programName(p.program);
+            const again = repeats(p.day);
+            const facts = programFacts(this.source, p.program.id, p.hours);
+            const weekday = WEEKDAYS[weekdayOf(p.day.date) - 1];
+            // ACT-75: the covers that go with each way of removing it, named in the question.
+            const only = this.coversTakenOff(p.day, [this.chosen]);
+            const every = this.coversTakenOff(p.day, this.placedDates(p.day));
+            const takes = (label, covers) => (covers.length ? `${label} takes its ${this.coversCount(covers)} with it: ${this.coversList(covers)}.` : '');
+            const coversNote = again
+                ? [takes(`Only ${short}`, only), takes(`Every ${weekday}`, every)].filter(Boolean).join(' ')
+                : every.length ? `Its ${this.coversCount(every)} ${every.length === 1 ? 'goes' : 'go'} with it: ${this.coversList(every)}.` : '';
+            return {
+                id: p.day.id,
+                name,
+                facts: again ? `${facts} · ${repeatWords(p.day)}` : facts,
+                repeats: again,
+                asking: this.removingPlaced === p.day.id,
+                showActions: !this.placing && this.removingPlaced !== p.day.id,
+                className: `kv-row kv-row_still${this.placing?.id === p.day.id ? ' kv-selected' : ''}`,
+                onlyLabel: `Only ${short}`,
+                everyLabel: `Every ${weekday}`,
+                onlyAria: `Take ${name} off ${fullDate(this.chosen)} only; the rest of the repeat stays`,
+                everyAria: `Remove ${name} on every ${weekday} it repeats`,
+                confirmLabel: `Yes, remove ${name} from ${fullDate(this.chosen)}`,
+                changeLabel: `Change ${name} on ${fullDate(this.chosen)}`,
+                removeLabel: `Remove ${name} from ${fullDate(this.chosen)}`,
+                coversNote
+            };
+        });
+    }
+
+    /** Every date a placed day runs on: its date, and each week it repeats, days taken off left out (R27). */
+    placedDates(day) {
+        return programDayDates(day, day.date, repeats(day) ? day.repeatUntil : day.date);
+    }
+
+    /**
+     * ACT-75: the covers placed for a program (in the records held) on the dates a removal takes off it,
+     * a date another of its placed days still runs on left out; by date, then teacher.
+     */
+    coversTakenOff(day, dates) {
+        const others = this.programDays.filter((x) => x.id !== day.id && x.programId === day.programId);
+        const off = new Set(dates.filter((date) => !others.some((o) => programDayOccurs(o, date))));
+        const teacher = (id) => (this.source?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
+        return (this.source?.covers ?? [])
+            .filter((c) => c.programId === day.programId && off.has(c.date))
+            .map((c) => ({ ...c, who: teacher(c.teacherId) }))
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.who.localeCompare(b.who) || String(a.start).localeCompare(String(b.start)));
+    }
+
+    /** "1 cover", "3 covers", in the center's words. */
+    coversCount(covers) {
+        const w = word('cover', this.words);
+        return `${covers.length} ${covers.length === 1 ? w : pluralOf(w)}`;
+    }
+
+    /** Who and which day: "Ana Ruiz, Sat, Dec 19; Ben Sample, Sat, Dec 26", the first three and how many more. */
+    coversList(covers) {
+        const shown = covers.slice(0, 3).map((c) => `${c.who}, ${shortDate(c.date)}`).join('; ');
+        return covers.length > 3 ? `${shown}; and ${covers.length - 3} more` : shown;
+    }
+
+    /** With special programs listed too, the day's special days get their own heading. */
+    get showSpecialDaysTitle() {
+        return this.hasChosenDays && this.hasChosenPrograms;
+    }
+
+    get hasChosenPrograms() {
+        return this.chosenPrograms.length > 0;
+    }
+
+    get placeProgramLabel() {
+        return `Place ${aWord('program', this.words)}`;
+    }
+
+    /** SETUP-86: from a chosen day: the date is that day, and no program is chosen until the admin chooses one (D102). */
+    placeProgram() {
+        if (this.editor || this.placing) return;
+        this.openPlacing({ programId: '', date: this.chosen, fixedProgram: false, fixedDate: true, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'day' });
+    }
+
+    /** SETUP-86: from a program's panel: the program is that one, and the date is the admin's to choose. */
+    placeFromProgram() {
+        if (this.programChanged) {
+            this.status = `Save or cancel the changes to the ${word('program', this.words)} first.`;
+            this.focusAfter = '.kv-panel [data-save="program"]';
+            return;
+        }
+        this.openPlacing({ programId: this.programId, date: '', fixedProgram: true, fixedDate: false, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'program' });
+    }
+
+    changePlaced(event) {
+        if (this.editor || this.placing) return;
+        const day = this.programDays.find((d) => d.id === event.currentTarget.dataset.id);
+        this.openPlacing({ id: day.id, programId: day.programId, date: day.date, fixedProgram: true, fixedDate: true, start: day.start || '', end: day.end || '',
+            repeats: repeats(day), repeatUntil: day.repeatUntil || '', skippedDates: day.skippedDates ?? [], from: 'day' });
+    }
+
+    openPlacing(draft) {
+        this.placing = { ...draft, token: ++tokens };
+        this.placingStart = JSON.stringify(this.placing);
+        this.placeErrors = {};
+        this.removingPlaced = null;
+        this.removing = null;
+        this.status = '';
+        this.focusAfter = '.placing-title';
+    }
+
+    get placingChanged() {
+        return Boolean(this.placing) && JSON.stringify(this.placing) !== this.placingStart;
+    }
+
+    get placingProgram() {
+        return this.programs.find((p) => p.id === this.placing?.programId) ?? null;
+    }
+
+    get placingTitle() {
+        const p = this.placing;
+        const name = programName(this.placingProgram);
+        if (p.id) return `Change ${name} on ${shortDate(p.date)}`;
+        return p.fixedProgram ? `Place ${name} on a day` : this.placeProgramLabel;
+    }
+
+    get placingProgramLabel() {
+        return `${Word('program', this.words)} (required)`;
+    }
+
+    get choosePlacingLabel() {
+        return `Choose ${aWord('program', this.words)}`;
+    }
+
+    /** The active programs, by name; nothing chosen at first (D102). */
+    get placingOptions() {
+        return this.programs
+            .filter((p) => p.active !== false)
+            .sort((a, b) => byName(programName(a), programName(b)))
+            .map((p) => ({ id: p.id, name: programName(p), selected: p.id === this.placing.programId }));
+    }
+
+    get noPlacingProgram() {
+        return !this.placing.programId;
+    }
+
+    /** While a program is being placed from its own panel, its editor steps aside for one line of what it is. */
+    get showProgramForm() {
+        return !this.placing;
+    }
+
+    get programSummary() {
+        return programFacts(this.source, this.programId);
+    }
+
+    get showPlacingSelect() {
+        return !this.placing.fixedProgram && this.hasPlacingOptions;
+    }
+
+    get showNoPrograms() {
+        return !this.placing.fixedProgram && !this.hasPlacingOptions;
+    }
+
+    get placingDateField() {
+        return !this.placing.fixedDate;
+    }
+
+    /** The day's actions show while nothing is being placed. */
+    get dayActions() {
+        return !this.placing;
+    }
+
+    get hasPlacingOptions() {
+        return this.placingOptions.length > 0;
+    }
+
+    get noProgramsToPlace() {
+        return this.hasPrograms
+            ? `Every ${word('program', this.words)} is inactive. Tick Active on one under ${Word('programs', this.words)} to place it.`
+            : `No ${word('programs', this.words)} yet. Add one under ${Word('programs', this.words)} first, then place it here.`;
+    }
+
+    get placingStartHint() {
+        const p = this.placingProgram;
+        return p && minutesOf(p.start) !== null ? `Blank: ${clock(p.start)}, its usual time` : 'Blank: its usual time';
+    }
+
+    get placingEndHint() {
+        const p = this.placingProgram;
+        return p && minutesOf(p.end) !== null ? `Blank: ${clock(p.end)}, its usual time` : 'Blank: its usual time';
+    }
+
+    get placingRepeatLabel() {
+        return repeatChoice(this.placing.date);
+    }
+
+    get placingRepeatNote() {
+        const held = this.programDays.find((d) => d.id === this.placing.id);
+        return held && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(held.date)}.` : '';
+    }
+
+    get placingSaveLabel() {
+        return this.placing.id ? 'Save the change' : `Place the ${word('program', this.words)}`;
+    }
+
+    get savingPlacing() {
+        return this.pending.placing ? 'true' : null;
+    }
+
+    get hasPlaceErrors() {
+        return Object.keys(this.placeErrors).length > 0;
+    }
+
+    get placeErrorSummary() {
+        const n = Object.keys(this.placeErrors).length;
+        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+    }
+
+    get placeInvalid() {
+        return Object.fromEntries(Object.keys(this.placeErrors).map((k) => [k, 'true']));
+    }
+
+    get placeDescribed() {
+        return { programId: this.placeErrors.programId ? 'place-program-error' : null };
+    }
+
+    editPlacing(event) {
+        const field = event.target.dataset.place;
+        this.placing = { ...this.placing, [field]: event.target.value };
+        const related = { programId: ['programId', 'date', 'start', 'end'], date: ['date', 'repeatUntil'], start: ['start', 'end'], end: ['start', 'end'], repeatUntil: ['repeatUntil', 'date'] }[field] ?? [field];
+        if (related.some((k) => k in this.placeErrors)) this.placeErrors = Object.fromEntries(Object.entries(this.placeErrors).filter(([k]) => !related.includes(k)));
+    }
+
+    togglePlacingRepeat(event) {
+        this.placing = { ...this.placing, repeats: event.target.checked };
+        if ('repeatUntil' in this.placeErrors || 'date' in this.placeErrors) this.placeErrors = Object.fromEntries(Object.entries(this.placeErrors).filter(([k]) => !['repeatUntil', 'date'].includes(k)));
+    }
+
+    cancelPlacing() {
+        const from = this.placing?.from;
+        this.placing = null;
+        this.placeErrors = {};
+        this.focusAfter = from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
+    }
+
+    /** SETUP-86: a placing saved with a token of its own, as kind 'programDay', settled by the answer and the records holding it. */
+    savePlacing() {
+        if (this.pending.placing) {
+            this.status = 'Still saving…';
+            return;
+        }
+        const d = this.placing;
+        const errors = placementProblems(d, { data: this.source, words: this.words });
+        this.placeErrors = errors;
+        if (Object.keys(errors).length) {
+            this.status = '';
+            this.focusAfter = '.placing [aria-invalid="true"], .placing [data-invalid="true"]';
+            return;
+        }
+        const held = this.programDays.find((x) => x.id === d.id);
+        const record = d.id ? { id: d.id } : { programId: d.programId, date: d.date };
+        Object.assign(record, { start: d.start || null, end: d.end || null }, repeatFields(d, held));
+        const until = d.repeats ? d.repeatUntil : null;
+        const before = new Set(this.programDays.map((x) => x.id));
+        const holds = (data) => (data.programDays ?? []).some((x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.programId === d.programId && x.date === d.date
+            && (x.start || null) === record.start && (x.end || null) === record.end && (x.repeatUntil || null) === until);
+        const name = programName(this.placingProgram);
+        const when = `${shortDate(d.date)}${until ? `, every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${longDate(until)}` : ''}`;
+        this.send('placing', { type: 'saveRecord', kind: 'programDay', record }, holds, () => {
+            if (this.placing?.token === d.token) {
+                this.placing = null;
+                this.focusAfter = d.from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
+            }
+            this.status = d.id ? `Saved ${name} on ${when}.` : `Placed ${name} on ${when}.`;
+        }, (why) => {
+            this.status = `${name} wasn't ${d.id ? 'saved' : 'placed'}: ${why}. Your changes are still here to try again.`;
+        });
+    }
+
+    askRemovePlaced(event) {
+        if (this.placing) return;
+        this.removingPlaced = event.currentTarget.dataset.id;
+        this.focusAfter = `[data-confirm-placed="${this.removingPlaced}"]`;
+    }
+
+    keepPlaced() {
+        const id = this.removingPlaced;
+        this.removingPlaced = null;
+        this.focusAfter = `[data-remove-placed="${id}"]`;
+    }
+
+    removePlacedKey(event) {
+        if (event.key === 'Escape' && this.removingPlaced) {
+            event.stopPropagation();
+            this.keepPlaced();
+        }
+    }
+
+    /** SETUP-91: removing a placed day: every day it repeats, or the only one. */
+    removePlaced(event) {
+        const { id } = event.currentTarget.dataset;
+        const day = this.programDays.find((x) => x.id === id);
+        const name = programName(this.programs.find((p) => p.id === day?.programId));
+        const date = this.chosen;
+        // ACT-75: the covers on the dates taken off go in the same all-or-nothing save, so Undo brings them all back.
+        const covers = this.coversTakenOff(day, this.placedDates(day));
+        const removed = { type: 'removeRecord', kind: 'programDay', id };
+        const change = covers.length ? { type: 'saveRecords', changes: [removed, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : removed;
+        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
+        const withCovers = covers.length ? `, with its ${this.coversCount(covers)}` : '';
+        this.removingPlaced = null;
+        this.focusAfter = '.kv-panel-title';
+        this.send(`remove-placed-${id}`, change, (data) => !(data.programDays ?? []).some((x) => x.id === id) && gone(data), () => {
+            this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${withCovers}.` : `Removed ${name} from ${shortDate(date)}${withCovers}.`;
+        }, (why) => {
+            this.status = `${name} wasn't removed: ${why}.`;
+        });
+    }
+
+    /** SETUP-91: one day taken off a repeat, kept on the placed day as a day taken off, so the rest of the repeat stays (R27, as R23). */
+    removePlacedOne(event) {
+        const { id } = event.currentTarget.dataset;
+        const day = this.programDays.find((x) => x.id === id);
+        const name = programName(this.programs.find((p) => p.id === day?.programId));
+        const date = this.chosen;
+        const skippedDates = [...new Set([...(day.skippedDates ?? []), date])].sort();
+        // ACT-75: that day's covers go with it, in the same all-or-nothing save.
+        const covers = this.coversTakenOff(day, [date]);
+        const saved = { type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } };
+        const change = covers.length ? { type: 'saveRecords', changes: [saved, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : saved;
+        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
+        const withCovers = covers.length ? ` with its ${this.coversCount(covers)}` : '';
+        this.removingPlaced = null;
+        this.focusAfter = '.kv-panel-title';
+        this.send(`remove-placed-${id}`, change,
+            (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && gone(data),
+            () => {
+                this.status = `Took ${name} off ${shortDate(date)}${withCovers}; the rest of the repeat stays.`;
+            },
+            (why) => {
+                this.status = `${name} wasn't taken off ${shortDate(date)}: ${why}.`;
+            });
     }
 
     // ---------- the school's calendar, dropped in ----------

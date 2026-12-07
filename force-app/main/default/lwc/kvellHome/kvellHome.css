@@ -47,7 +47,7 @@
 
 .right {
     position: sticky;
-    top: var(--kv-space-4);
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
 }
 
 .middle,

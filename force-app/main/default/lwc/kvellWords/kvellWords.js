@@ -31,6 +31,9 @@ export const DEFAULT_WORDS = Object.freeze({
     under: 'under',
     problem: 'problem',
     closedDay: 'closed day',
+    // D106: a program the center staffs now and then, placed on days (a weekend family gym).
+    program: 'special program',
+    programs: 'special programs',
     message: 'message',
     messages: 'messages'
 });

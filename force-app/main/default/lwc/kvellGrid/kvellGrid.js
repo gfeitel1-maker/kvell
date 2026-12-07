@@ -65,7 +65,8 @@ export function hourMarks(range) {
 export function daySummary(plan) {
     return {
         roomsUnder: plan.rooms.filter((r) => r.under.length > 0).length,
-        roomsNoLead: plan.rooms.filter((r) => r.noLead.length > 0).length,
+        // R33: a special program is never counted for leads.
+        roomsNoLead: plan.rooms.filter((r) => r.kind !== 'program' && r.noLead.length > 0).length,
         roomsUnknown: plan.rooms.filter((r) => r.required.some((q) => q.need === null)).length,
         teachersAbsent: plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).length,
         teachersCovering: plan.teachers.filter((t) => t.segments.some((s) => s.coverId)).length
@@ -88,6 +89,8 @@ export function needsAttention(planned) {
  * (D103), and strip is the room's whole day in a thin line (D80), from dayStrip.
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
+    // A special program (D106, R27) isn't open or closed: outside its hours it isn't running.
+    const program = planned.kind === 'program';
     const w = (k) => word(k, words);
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
     const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
@@ -133,7 +136,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
-    if (open > range.start) add(range.start, open, ['closed'], 'not open yet', false);
+    if (open > range.start) add(range.start, open, ['closed'], program ? 'not running yet' : 'not open yet', false);
 
     // Each five minutes: need, teachers present, and whether a lead is there.
     const slots = Math.max(0, (close - open) / STEP);
@@ -166,7 +169,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const fine = overrides.get(fineId[i]) ?? null;
         if (n === null) {
             kinds.push('unknown');
-            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
         } else {
             // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
             parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
@@ -186,7 +189,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), count, fine);
         i = j;
     }
-    if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
+    if (close < range.end) add(close, range.end, ['closed'], program ? 'finished' : 'closed', false);
     return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
 }
 
@@ -407,13 +410,22 @@ export function problemStretches(planned, range) {
 }
 
 /**
+ * What can't be worked out when a need is unknown: the child count, the ratio, or for a special
+ * program counted in staff (or naming both or neither, R28) the staff it needs.
+ */
+function unknownWhat(planned, words) {
+    if (planned.kind === 'program' && (!planned.ageGroupId || planned.staffNeeded !== null)) return 'staff it needs';
+    return planned.children === null ? 'child count' : word('ratio', words);
+}
+
+/**
  * A problem stretch in words, its count first as the grid shows it (D70): "1 of 2 (1 under)", or
  * "1 under" / "up to 2 under" when the count changes within it, "no lead", "Need unknown: …".
  */
 export function problemWords(stretch, planned, words) {
     const w = (k) => word(k, words);
     const parts = [];
-    if (stretch.unknown) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+    if (stretch.unknown) parts.push(`Need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
     if (stretch.short && typeof stretch.have === 'number' && typeof stretch.need === 'number') parts.push(`${stretch.have} of ${stretch.need} (${stretch.short} ${w('under')})`);
     else if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);
@@ -476,4 +488,71 @@ function hourLabel(minutes) {
     const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
     const twelve = h % 12 === 0 ? 12 : h % 12;
     return `${twelve} ${suffix}`;
+}
+
+// ---------- special programs (D106) ----------
+
+// A special program, looked up where a room is: after every room in display order.
+const PROGRAM_ORDER = Number.MAX_SAFE_INTEGER;
+const placesCache = new WeakMap();
+
+/**
+ * R27: every room and special program by id, a program standing in as a room ({ id, name, kind:
+ * 'program', active, displayOrder after every room, ageGroupIds, childCount, place }), because the
+ * day's rooms (plan.rooms) hold the programs running too. A screen looks a plan entry up here, so a
+ * program has a name and sorts after the rooms. Worked out once per data set.
+ */
+export function placesById(data) {
+    if (data && typeof data === 'object' && placesCache.has(data)) return placesCache.get(data);
+    const places = new Map((data?.rooms ?? []).map((r) => [r.id, r]));
+    for (const p of data?.programs ?? []) {
+        if (places.has(p.id)) continue;
+        places.set(p.id, {
+            id: p.id,
+            name: p.name,
+            kind: 'program',
+            active: p.active !== false,
+            displayOrder: PROGRAM_ORDER,
+            ageGroupIds: p.ageGroupId ? [p.ageGroupId] : [],
+            childCount: p.childCount ?? null,
+            place: programPlace(data, p)
+        });
+    }
+    if (data && typeof data === 'object') placesCache.set(data, places);
+    return places;
+}
+
+/** R27: a room's or a special program's name, as the center wrote it. */
+export function placeName(data, id) {
+    return placesById(data).get(id)?.name?.trim() || NO_NAME;
+}
+
+/** Where a special program is: its room's name, or the place typed (blank when neither). */
+function programPlace(data, p) {
+    if (p.roomId) return (data?.rooms ?? []).find((r) => r.id === p.roomId)?.name?.trim() || '';
+    return typeof p.place === 'string' ? p.place.trim() : '';
+}
+
+/**
+ * A special program in one plain line: "Saturday Family Gym · Gym · 9:00 AM to 12:00 PM · needs 2",
+ * or for an age group "After-School Club · Pre-K 1 · 3:30 PM to 6:00 PM · Pre-K, 12 children". Times
+ * are the program's usual hours, or `hours` ({ start, end }, a day's own) when given. A part not set
+ * is left out.
+ */
+export function programLine(data, programId, hours) {
+    const p = (data?.programs ?? []).find((x) => x.id === programId);
+    if (!p) return NO_NAME;
+    const parts = [p.name?.trim() || NO_NAME];
+    const where = programPlace(data, p);
+    if (where) parts.push(where);
+    const start = hours?.start || p.start;
+    const end = hours?.end || p.end;
+    if (start && end && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)) parts.push(spoken(start, end));
+    if (p.staffNeeded !== null && p.staffNeeded !== undefined && p.staffNeeded !== '') parts.push(`needs ${p.staffNeeded}`);
+    else if (p.ageGroupId) {
+        const group = (data?.ageGroups ?? []).find((g) => g.id === p.ageGroupId)?.name?.trim() || NO_NAME;
+        const n = Number(p.childCount);
+        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
+    }
+    return parts.join(' · ');
 }

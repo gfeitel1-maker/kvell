@@ -1,5 +1,6 @@
-import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
+import { programWhere } from 'c/kvellRoundUp';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -35,6 +36,8 @@ export function dayOf(data, teacherId, date) {
         if (s.roomId) seg.roomId = s.roomId;
         if (s.roomIds) seg.roomIds = [...s.roomIds];
         if (s.coverId) seg.covering = true;
+        // MSG-40: time in a special program keeps where the program is, so moving it is a change to tell.
+        if (s.roomId && isProgram(data, s.roomId)) seg.at = programWhere(data, s.roomId);
         const last = out[out.length - 1];
         if (last && last.end === seg.start && sameKind(last, seg)) last.end = seg.end;
         else out.push(seg);
@@ -43,7 +46,13 @@ export function dayOf(data, teacherId, date) {
 }
 
 function sameKind(a, b) {
-    return a.place === b.place && a.roomId === b.roomId && Boolean(a.covering) === Boolean(b.covering) && (a.roomIds ?? []).join() === (b.roomIds ?? []).join();
+    return a.place === b.place && a.roomId === b.roomId && Boolean(a.covering) === Boolean(b.covering) && (a.roomIds ?? []).join() === (b.roomIds ?? []).join()
+        && (a.at ?? null) === (b.at ?? null);
+}
+
+/** A special program's id, standing where a room's does (R27, R29). */
+function isProgram(data, id) {
+    return !(data.rooms ?? []).some((r) => r.id === id) && (data.programs ?? []).some((p) => p.id === id);
 }
 
 /** Two days are the same when every stretch is. */
@@ -81,6 +90,17 @@ export function touchedBy(change, before, today) {
             }
         }
         return out;
+    }
+    if (kind === 'programDay' || kind === 'program') {
+        // MSG-37: a special program's day placed, moved or taken off, or the program itself changed
+        // (its hours, made inactive, removed), may move whoever covers it on each of its days in the coming week.
+        const was = (list, x) => (list ?? []).find((d) => d.id === x);
+        const days = (d) => (d?.date ? [d.date, ...programDayDates(d, today, addDays(today, USUAL_DAYS - 1))] : []);
+        const programDays = kind === 'programDay'
+            ? [was(before?.programDays, id), now && { ...was(before?.programDays, id), ...now }]
+            : (before?.programDays ?? []).filter((d) => d.programId === id);
+        const dates = [...new Set(programDays.flatMap(days))].filter((date) => date >= today && date < addDays(today, USUAL_DAYS));
+        return dates.map((date) => ({ teacherId: null, date }));
     }
     if (kind === 'specialDay') {
         const was = (before?.center?.specialDays ?? []).find((d) => d.id === id);
@@ -189,13 +209,16 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     const lines = [`Hi ${first},`, ''];
     lines.push(kind === 'update' ? `Another change to your day on ${day}.` : `There's a change to your day on ${day}.`);
     const changed = changes(was, now).map((c) => {
-        const after = c.now ? placeText(c.now, data, true) : 'not on the plan';
-        const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'not on the plan')))];
+        // Never "instead of not on the plan": time newly on the plan says so after it.
+        if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(c.now, data, true)} (you weren't on the plan then)`;
+        const after = c.now ? placeText(c.now, data, true) : 'off the plan';
+        const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'off the plan')))];
         return `${times(c)}: now ${after}, instead of ${listed(before)}`;
     });
     if (changed.length) lines.push('', 'What changed:', ...changed.map((l) => `- ${l}`));
     lines.push('');
-    if (plan.closed) lines.push(`The center is closed that day.`);
+    // MSG-36: on a closed day with a special program running, where they are in it is still told.
+    if (plan.closed && !(plan.programsOnly && now.length)) lines.push(`The center is closed that day.`);
     else if (!now.length) lines.push(`You aren't on the plan that day.`);
     else lines.push('Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`));
     lines.push('', 'Thank you,', (data.center?.name ?? '').trim() || 'Kvell');
@@ -242,8 +265,16 @@ function listed(items) {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function roomName(data, roomId) {
-    return (data.rooms ?? []).find((r) => r.id === roomId)?.name?.trim() || `${aWord('room', data.words)} no longer listed`;
+function roomName(data, roomId, at) {
+    // A special program's id stands where a room's does (R27, R29): its name is said, then where it is
+    // (MSG-36): "Saturday Family Gym in the Gym".
+    const room = (data.rooms ?? []).find((r) => r.id === roomId);
+    if (room) return room.name?.trim() || `${aWord('room', data.words)} no longer listed`;
+    const program = (data.programs ?? []).find((p) => p.id === roomId);
+    if (!program) return `${aWord('room', data.words)} no longer listed`;
+    // MSG-40: where it was when the stretch was kept (`at`), so a program moved says both places.
+    const where = typeof at === 'string' ? at : programWhere(data, program.id);
+    return `${program.name?.trim() || `${aWord('program', data.words)} no longer listed`}${where ? ` ${where}` : ''}`;
 }
 
 /** Where a stretch puts the teacher, in the center's words: "in Infants 1", "covering Twos 2", "on break". */
@@ -251,7 +282,7 @@ function placeText(s, data, sentence) {
     const words = data.words;
     switch (s.place) {
         case 'room':
-            return s.covering ? `${word('covering', words)} ${roomName(data, s.roomId)}` : `${sentence ? 'in ' : ''}${roomName(data, s.roomId)}`;
+            return s.covering ? `${word('covering', words)} ${roomName(data, s.roomId, s.at)}` : `${sentence ? 'in ' : ''}${roomName(data, s.roomId, s.at)}`;
         case 'break':
             return `${sentence ? 'on ' : ''}${word('break', words)}`;
         case 'planning':

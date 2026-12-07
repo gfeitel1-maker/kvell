@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Program__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <description>The special program placed on this day.</description>
+    <inlineHelpText>The program that runs this day.</inlineHelpText>
+    <label>Program</label>
+    <referenceTo>Kvell_Program__c</referenceTo>
+    <relationshipLabel>Program Days</relationshipLabel>
+    <relationshipName>Program_Days</relationshipName>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

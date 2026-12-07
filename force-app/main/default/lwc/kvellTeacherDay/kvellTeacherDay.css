@@ -90,3 +90,9 @@
 .hour_hidden {
     visibility: hidden;
 }
+
+/* A closed day with a special program running (TEACH-54): the sentence, then the teachers in it under it. */
+.closed-day + .frame,
+.closed-day + .closed {
+    margin-top: var(--kv-space-3);
+}

@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes } from 'c/coverageRules';
-import { word, Word, closedDaySentence } from 'c/kvellWords';
+import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken, clock } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -118,6 +118,11 @@ export default class KvellTeacherDay extends LightningElement {
         return Boolean(this.input.plan.closed);
     }
 
+    /** TEACH-54: the teachers' columns, on an open day and on a closed day with a special program running (R30). */
+    get gridShown() {
+        return !this.input.plan.closed || Boolean(this.input.plan.programsOnly);
+    }
+
     /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
     get closedSentence() {
         const { plan, words } = this.input;
@@ -144,11 +149,17 @@ export default class KvellTeacherDay extends LightningElement {
 const px = (n) => `${n}px`;
 
 /** Where a teacher is for one stretch, shown and said in the center's words. */
-function placeOf(seg, words, roomName) {
+function placeOf(seg, words, roomName, isProgram) {
     switch (seg.place) {
         case 'room':
             return seg.coverId
-                ? { kind: 'cover', label: `${Word('covering', words)} ${roomName(seg.roomId)}`, said: `${word('covering', words)} ${roomName(seg.roomId)}`, mark: 'kv-mark-cover' }
+                ? {
+                    kind: 'cover',
+                    label: `${Word('covering', words)} ${roomName(seg.roomId)}`,
+                    // TEACH-54: time in a special program is named for it, and said to be one.
+                    said: `${word('covering', words)} ${roomName(seg.roomId)}${isProgram(seg.roomId) ? `, ${aWord('program', words)}` : ''}`,
+                    mark: 'kv-mark-cover'
+                }
                 : { kind: 'room', label: roomName(seg.roomId), said: `in ${roomName(seg.roomId)}`, mark: 'kv-mark-ok' };
         case 'break':
             return { kind: 'away', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-break' };
@@ -168,8 +179,9 @@ function placeOf(seg, words, roomName) {
 /** Everything the template draws, from the inputs. */
 function layOut({ plan, teachers, rooms, words, now, width }) {
     const empty = { columns: [], groups: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', nowLine: null };
-    if (!plan || plan.closed) return empty;
+    if (!plan || (plan.closed && !plan.programsOnly)) return empty;
     const roomsById = new Map((rooms ?? []).map((r) => [r.id, r]));
+    const isProgram = (id) => roomsById.get(id)?.kind === 'program';
     const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
     const recordsById = new Map((teachers ?? []).map((t) => [t.id, t]));
     // The rooms in the center's order (display order, then name), as the Rooms view shows them.
@@ -193,7 +205,9 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
     const groups = [];
     const columns = working.map((t, i) => {
         const first = i === 0 || working[i - 1].home !== t.home;
-        if (first) groups.push({ key: `g-${t.home ?? 'none'}`, name: t.home ? roomName(t.home) : `No usual ${word('room', words)}`, from: i + 2, to: i + 2 });
+        // On a closed day only special programs run, so nobody has a usual room: they are grouped under the programs (TEACH-54).
+        const none = plan.programsOnly ? Word('programs', words) : `No usual ${word('room', words)}`;
+        if (first) groups.push({ key: `g-${t.home ?? 'none'}`, name: t.home ? roomName(t.home) : none, from: i + 2, to: i + 2 });
         groups.at(-1).to = i + 3;
         const segments = [];
         // Before opening and after closing: the grey of closed time alone, no word in it, as on the
@@ -207,7 +221,7 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
             const from = Math.max(toMinutes(s.start), absent ? open : range.start);
             const to = Math.min(toMinutes(s.end), absent ? close : range.end);
             if (to <= from) continue;
-            const place = placeOf(s, words, roomName);
+            const place = placeOf(s, words, roomName, isProgram);
             // A stretch from midnight to midnight (a whole-day absence) is read as all day (SHOW-10).
             const when = s.start === '00:00' && s.end === '24:00' ? 'all day' : spoken(s.start, s.end);
             const said = `${t.name}, ${when}: ${place.said}.`;

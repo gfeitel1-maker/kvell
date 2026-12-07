@@ -6,6 +6,7 @@
  * Every name is invented (syntheticCenter.js). Nothing here talks to Salesforce.
  */
 import { DEMO_DATE } from './syntheticCenter.js';
+import { addDays } from '../force-app/main/default/lwc/coverageRules/coverageRules.js';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const KINDS = { room: 'Room', break: 'Break', planning: 'Planning', onShift: 'On Shift' };
@@ -23,7 +24,7 @@ export function refOf(id) {
 export const KVELL_OBJECTS = [
     'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Teacher__c',
     'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
-    'Kvell_Special_Day_Room__c'
+    'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c'
 ];
 
 /**
@@ -53,6 +54,9 @@ function time(value) {
  */
 export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center.name ?? 'Demo Center (synthetic)', timeZone = data.center.timeZone ?? 'America/New_York' } = {}) {
     const on = (d) => (d === DEMO_DATE ? date : d);
+    // A special program's days move with the demo day, whole weeks and all (the demo week's Saturday stays its Saturday).
+    const shift = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${DEMO_DATE}T00:00:00Z`)) / 86400000);
+    const moved = (d) => (d ? addDays(d, shift) : null);
     const rec = (type, id, fields) => ({ attributes: { type, referenceId: refOf(id) }, ...fields });
     const at = (id) => `@${refOf(id)}`;
     const c = data.center;
@@ -105,8 +109,26 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
         ['Kvell_Absence__c', data.absences.filter((a) => !a.requestId).map((a) => rec('Kvell_Absence__c', a.id, {
             Teacher__c: at(a.teacherId), Date__c: on(a.date), Start_Time__c: time(a.start), End_Time__c: time(a.end), Reason__c: a.reason
         }))],
+        // DATA-32: special programs and the days they are placed on, before the covers that staff them.
+        ['Kvell_Program__c', (data.programs ?? []).map((p) => rec('Kvell_Program__c', p.id, {
+            Name: p.name,
+            Active__c: p.active !== false,
+            ...(p.roomId ? { Room__c: at(p.roomId) } : { Place__c: p.place || null }),
+            Start_Time__c: time(p.start),
+            End_Time__c: time(p.end),
+            ...(p.ageGroupId ? { Age_Group__c: at(p.ageGroupId), Child_Count__c: p.childCount } : { Staff_Needed__c: p.staffNeeded })
+        }))],
+        ['Kvell_Program_Day__c', (data.programDays ?? []).map((d) => rec('Kvell_Program_Day__c', d.id, {
+            Program__c: at(d.programId),
+            Date__c: moved(d.date),
+            Repeat_Until__c: moved(d.repeatUntil),
+            Skipped_Dates__c: (d.skippedDates ?? []).map(moved).join(',') || null,
+            Start_Time__c: time(d.start),
+            End_Time__c: time(d.end)
+        }))],
         ['Kvell_Cover__c', data.covers.map((v) => rec('Kvell_Cover__c', v.id, {
-            Teacher__c: at(v.teacherId), Room__c: at(v.roomId), Date__c: on(v.date), Start_Time__c: time(v.start), End_Time__c: time(v.end)
+            Teacher__c: at(v.teacherId), ...(v.programId ? { Program__c: at(v.programId) } : { Room__c: at(v.roomId) }),
+            Date__c: on(v.date), Start_Time__c: time(v.start), End_Time__c: time(v.end)
         }))],
         ['Kvell_Special_Day__c', c.specialDays.map((d) => rec('Kvell_Special_Day__c', d.id, {
             Name: d.label, Date__c: on(d.date), Closed__c: Boolean(d.closed), Open_Time__c: time(d.openTime), Close_Time__c: time(d.closeTime),

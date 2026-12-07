@@ -9,7 +9,7 @@
  */
 import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME } from 'c/kvellGrid';
+import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, placeName, programLine } from 'c/kvellGrid';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { requestReason } from 'c/kvellDates';
@@ -95,7 +95,21 @@ function findNamed(records, given, singular, plural) {
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
 const teacherArg = (session, given) => findNamed(session.data.teachers, given, word('teacher', session.data.words), word('teachers', session.data.words));
-const roomArg = (session, given) => findNamed(session.data.rooms, given, word('room', session.data.words), word('rooms', session.data.words));
+/**
+ * API-23: where a cover goes: a room or a special program, by its name exactly (D106). Refused with
+ * both lists when nothing matches, or when a room and a program share the name.
+ */
+function placeArg(session, given) {
+    const data = session.data;
+    const words = data.words;
+    const rooms = (data.rooms ?? []).map((r) => ({ ...r, kind: 'room' }));
+    const programs = (data.programs ?? []).map((p) => ({ ...p, kind: 'program' }));
+    const found = [...rooms, ...programs].filter((r) => norm(r.name) === norm(given));
+    if (found.length === 1) return found[0];
+    if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
+    const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(byName).join(', ') || 'none yet';
+    throw new Refusal(`No ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell. The ${word('rooms', words)} are: ${names(rooms)}. The ${word('programs', words)} are: ${names(programs)}.`);
+}
 
 // ---------- reads ----------
 
@@ -108,18 +122,30 @@ async function readDay(session, args) {
     const plan = planDay(data, date);
     const view = roundUp({ data, today: date });
     const lines = [heading(session, date)];
-    if (plan.closed) {
-        lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`);
+    // API-21: the special programs running that day, each in one line, even on a closed day (R30).
+    const programs = plan.rooms.filter((r) => r.kind === 'program');
+    const programLines = programs.map((r) => `- ${programLine(data, r.programId, { start: r.hours.open, end: r.hours.close })}`);
+    const programsRunning = programs.length ? ['', `${Word('programs', words)} running`, ...programLines] : [];
+    if (plan.closed && plan.programsOnly) {
+        // API-22: a closed day with a special program running: the closed-day sentence, the programs,
+        // and those needing a look, as Today lists them.
+        lines.push(`${closedDayText(data, date, session.today())} Only the ${w('programs')} below run; nobody else is planned in.`, ...programsRunning);
+        const coverage = view.groups.find((g) => g.key === 'coverage');
+        lines.push('', `${Word('programs', words)} needing a look ${coverage.count}`);
+        if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
+        else lines.push(`- Every ${w('program')} is fully staffed.`);
+    } else if (plan.closed) {
+        lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`, ...programsRunning);
     } else {
-        lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`);
+        lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`, ...programsRunning);
         const coverage = view.groups.find((g) => g.key === 'coverage');
         lines.push('', `${Word('rooms', words)} needing a look ${coverage.count}`);
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('room')} is fully staffed.`);
     }
-    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byName(nameOf(data.rooms, a.roomId), nameOf(data.rooms, b.roomId)) || String(a.start).localeCompare(String(b.start)));
+    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byName(placeName(data, a.programId ?? a.roomId), placeName(data, b.programId ?? b.roomId)) || String(a.start).localeCompare(String(b.start)));
     lines.push('', `${Word('cover', words)}s`);
-    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${nameOf(data.rooms, c.roomId)}, ${spoken(c.start, c.end)}`) : [`- None.`]));
+    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`) : [`- None.`]));
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
@@ -138,7 +164,7 @@ const placeText = (seg, data) => {
     const words = data.words;
     switch (seg.place) {
         case 'room':
-            return seg.covering ? `${Word('covering', words)} ${nameOf(data.rooms, seg.roomId)}` : `In ${nameOf(data.rooms, seg.roomId)}`;
+            return seg.covering ? `${Word('covering', words)} ${placeName(data, seg.roomId)}` : `In ${placeName(data, seg.roomId)}`;
         case 'absent':
             return Word('absent', words);
         case 'break':
@@ -148,7 +174,7 @@ const placeText = (seg, data) => {
         case 'onShift':
             return `On shift, not in ${word('room', words) === 'room' ? 'a room' : `a ${word('room', words)}`}`;
         default:
-            return `Double-booked (${list((seg.roomIds ?? []).map((id) => nameOf(data.rooms, id)))})`;
+            return `Double-booked (${list((seg.roomIds ?? []).map((id) => placeName(data, id)))})`;
     }
 };
 
@@ -181,21 +207,25 @@ async function readTeacherWeek(session, args) {
 async function readRoomWeek(session, args) {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
-    const room = roomArg(session, args.room);
+    // API-23: a special program is read by its name too, its days it doesn't run said as such.
+    const room = placeArg(session, args.room);
+    const program = room.kind === 'program';
     const words = data.words;
-    const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${word('room', words)})` : ''}`];
+    const what = word(program ? 'program' : 'room', words);
+    const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${what})` : ''}`];
+    const at = (c) => (program ? c.programId === room.id : !c.programId && c.roomId === room.id);
     for (const day of weekOf(date)) {
         const planned = planDay(data, day).rooms.find((r) => r.roomId === room.id);
         if (!planned?.hours) {
-            lines.push(`- ${shortDate(day)}: Closed`);
+            lines.push(`- ${shortDate(day)}: ${program ? 'Not running' : 'Closed'}`);
             continue;
         }
         const range = { start: toMinutes(planned.hours.open), end: toMinutes(planned.hours.close) };
         const problems = problemStretches(planned, range).map((s) => `${problemWords(s, planned, words)}, ${spoken(s.start, s.end)}`);
-        const covers = (data.covers ?? []).filter((c) => c.date === day && c.roomId === room.id).map((c) => `${nameOf(data.teachers, c.teacherId)} ${word('covering', words)} ${spoken(c.start, c.end)}`);
-        lines.push(`- ${shortDate(day)}: ${needsText(planned, words, room)}, open ${spoken(planned.hours.open, planned.hours.close)}. ${problems.length ? problems.join('; ') : 'Fully staffed'}.${covers.length ? ` ${list(covers)}.` : ''}`);
+        const covers = (data.covers ?? []).filter((c) => c.date === day && at(c)).map((c) => `${nameOf(data.teachers, c.teacherId)} ${word('covering', words)} ${spoken(c.start, c.end)}`);
+        lines.push(`- ${shortDate(day)}: ${needsText(planned, words, program ? undefined : room)}, ${program ? 'runs' : 'open'} ${spoken(planned.hours.open, planned.hours.close)}. ${problems.length ? problems.join('; ') : 'Fully staffed'}.${covers.length ? ` ${list(covers)}.` : ''}`);
     }
-    lines.push('', `This is the ${word('room', words)} as Kvell's coverage rules work it out from the records now. It is not a suggestion of who should cover.`);
+    lines.push('', `This is the ${what} as Kvell's coverage rules work it out from the records now. It is not a suggestion of who should cover.`);
     return { text: lines.join('\n') };
 }
 
@@ -209,9 +239,9 @@ const factText = (fact, data) => {
         case 'inThisRoom':
             return `Already in this ${word('room', words)}`;
         case 'inRoom':
-            return `In ${nameOf(data.rooms, fact.roomId)}`;
+            return `In ${placeName(data, fact.roomId)}`;
         case 'covering':
-            return `${Word('covering', words)} ${nameOf(data.rooms, fact.roomId)}`;
+            return `${Word('covering', words)} ${placeName(data, fact.roomId)}`;
         case 'break':
             return `On ${word('break', words)}`;
         case 'planning':
@@ -227,7 +257,7 @@ const factText = (fact, data) => {
 function optionText(o, data) {
     const words = data.words;
     const facts = o.facts.map((f) => `${factText(f, data)}, ${spoken(f.start, f.end)}`);
-    const effects = o.effects.map((e) => (e.kind === 'under' ? `${nameOf(data.rooms, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${nameOf(data.rooms, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
+    const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
     if (o.facts.some((f) => f.status === 'absent')) effects.push(`Choosing them fills nothing while they are ${word('absent', words)}`);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;
 }
@@ -238,10 +268,15 @@ async function stretchOptions(session, args) {
     const start = timeArg(args.start, 'start');
     const end = timeArg(args.end, 'end');
     const data = await session.load(date);
-    const room = roomArg(session, args.room);
+    const room = placeArg(session, args.room);
     const problem = timeProblem(start, end);
     if (problem) throw new Refusal(problem);
-    if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
+    if (room.kind === 'program') {
+        // API-23: a special program is covered only on a day it runs, within its hours there.
+        const running = planDay(data, date).rooms.find((r) => r.kind === 'program' && r.programId === room.id);
+        if (room.active === false) throw new Refusal(`${room.name.trim()} isn't an active ${word('program', data.words)}, so nobody can cover it.`);
+        if (!running) throw new Refusal(`${room.name.trim()} doesn't run on ${shortDate(date)}, so nobody can cover it then.`);
+    } else if (!room.active) throw new Refusal(`${room.name.trim()} isn't an active ${word('room', data.words)}, so nobody can cover it.`);
     return { date, room, start, end, data, options: coverOptions(data, date, room.id, start, end) };
 }
 
@@ -373,7 +408,9 @@ async function assignCover(session, args, ctx) {
     const teacher = teacherArg(session, args.teacher);
     const option = options.find((o) => o.teacherId === teacher.id);
     if (!option) throw new Refusal(`${teacher.name.trim()} isn't one of the ${word('teachers', data.words)} Assign cover lists (only active ${word('teachers', data.words)} can cover).`);
-    const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, roomId: room.id, date, start, end } }, ctx);
+    // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
+    const place = room.kind === 'program' ? { programId: room.id } : { roomId: room.id };
+    const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } }, ctx);
     const shown = `What Assign cover showed for them: ${optionText(option, data).slice(option.name.trim().length + 2)}.`;
     const answer = await afterChange(session, result, `${teacher.name.trim()} is now ${word('covering', data.words)} ${room.name.trim()}, ${spoken(start, end)}. ${shown}`, date);
     return answer;
@@ -384,11 +421,13 @@ async function removeCover(session, args, ctx) {
     const start = timeArg(args.start, 'start');
     const data = await session.load(date);
     const teacher = teacherArg(session, args.teacher);
-    const room = roomArg(session, args.room);
+    // API-24: a cover in a special program is found by the program's name too.
+    const room = placeArg(session, args.room);
     const words = data.words;
-    const theirs = (data.covers ?? []).filter((c) => c.date === date && c.teacherId === teacher.id && c.roomId === room.id && (!start || c.start === start));
+    const at = (c) => (room.kind === 'program' ? c.programId === room.id : !c.programId && c.roomId === room.id);
+    const theirs = (data.covers ?? []).filter((c) => c.date === date && c.teacherId === teacher.id && at(c) && (!start || c.start === start));
     if (theirs.length !== 1) {
-        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${nameOf(data.rooms, c.roomId)}, ${spoken(c.start, c.end)}`);
+        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`);
         if (theirs.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('cover', words)} in ${room.name.trim()} on ${shortDate(date)}: ${list(theirs.map((c) => spoken(c.start, c.end)))}. Say which by its start time.`);
         throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${word('cover', words)}s: ${that.length ? that.join('; ') : 'none'}.`);
     }
@@ -533,24 +572,24 @@ async function sendMessages(session, args, ctx) {
 const DATE = { type: 'string', description: 'A date like 2026-12-08, or today or tomorrow (the center\'s clock).' };
 const TIME = (what) => ({ type: 'string', description: `${what}, on a 24-hour clock like 09:30, on five-minute marks.` });
 const TEACHER = { type: 'string', description: 'The teacher\'s full name exactly as Kvell has it.' };
-const ROOM = { type: 'string', description: 'The room\'s name exactly as Kvell has it.' };
+const PLACE = { type: 'string', description: 'The room\'s or special program\'s name exactly as Kvell has it.' };
 const FIRST_DAY = { type: 'string', description: 'The request\'s first day, like 2026-12-08.' };
 
 export const TOOLS = [
     {
         name: 'read_day', title: 'Read a day', params: { date: DATE }, required: [], run: readDay,
-        description: 'The center\'s day: opening hours, rooms needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
+        description: 'The center\'s day: opening hours, the special programs running (on a closed day too), rooms and programs needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
     },
     {
         name: 'read_teacher_week', title: 'Read a teacher\'s week', params: { teacher: TEACHER, date: DATE }, required: ['teacher'], run: readTeacherWeek,
         description: 'Where one teacher is each day, Monday to Sunday of the week holding the date: in which room, covering, on break, planning or absent, with times. It is where Kvell has them from their usual schedule, covers and absences. It is not their hours or pay, and it never shows an absence reason.'
     },
     {
-        name: 'read_room_week', title: 'Read a room\'s week', params: { room: ROOM, date: DATE }, required: ['room'], run: readRoomWeek,
-        description: 'One room\'s week, Monday to Sunday of the week holding the date: what it needs, its stretches short and who covers in it each day. It is the room as the coverage rules work it out now. It is not a suggestion of who should cover.'
+        name: 'read_room_week', title: 'Read a room\'s week', params: { room: PLACE, date: DATE }, required: ['room'], run: readRoomWeek,
+        description: 'One room\'s or special program\'s week, Monday to Sunday of the week holding the date: what it needs, its stretches short and who covers in it each day (a program: the days it runs). It is the room as the coverage rules work it out now. It is not a suggestion of who should cover.'
     },
     {
-        name: 'read_cover_options', title: 'Read who could cover', params: { room: ROOM, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['room', 'date', 'start', 'end'], run: readCoverOptions,
+        name: 'read_cover_options', title: 'Read who could cover', params: { room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['room', 'date', 'start', 'end'], run: readCoverOptions,
         description: 'Every active teacher, alphabetically, with where they are during that stretch and what choosing them would do to other rooms, as Kvell\'s Assign cover lists them. It is not a ranking or a recommendation: Kvell never suggests who should cover; the person chooses.'
     },
     {
@@ -573,12 +612,12 @@ export const TOOLS = [
     },
     {
         name: 'assign_cover', title: 'Assign a cover', change: true,
-        params: { teacher: TEACHER, room: ROOM, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['teacher', 'room', 'date', 'start', 'end'], run: assignCover,
-        description: 'Places a teacher the person chose in a room for a stretch, as Assign cover does; Kvell checks it again and drafts the teacher a message in To send. It saves one cover. It is never Kvell\'s choice, and it sends nothing.'
+        params: { teacher: TEACHER, room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['teacher', 'room', 'date', 'start', 'end'], run: assignCover,
+        description: 'Places a teacher the person chose in a room, or in a special program on a day it runs, for a stretch, as Assign cover does; Kvell checks it again and drafts the teacher a message in To send. It saves one cover. It is never Kvell\'s choice, and it sends nothing.'
     },
     {
         name: 'remove_cover', title: 'Remove a cover', change: true,
-        params: { teacher: TEACHER, room: ROOM, date: DATE, start: TIME('The cover\'s start, when they have more than one there that day') }, required: ['teacher', 'room', 'date'], run: removeCover,
+        params: { teacher: TEACHER, room: PLACE, date: DATE, start: TIME('The cover\'s start, when they have more than one there that day') }, required: ['teacher', 'room', 'date'], run: removeCover,
         description: 'Removes one cover, as Remove on the grid does, and drafts the teacher a message in To send. It removes one cover. It does not remove an absence, and it sends nothing.'
     },
     {

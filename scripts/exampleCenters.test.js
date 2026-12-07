@@ -19,7 +19,7 @@ const roomByName = (data, name) => data.rooms.find((r) => r.name === name).id;
 function underOn(data, date) {
     const out = {};
     for (const r of planDay(data, date).rooms) {
-        if (r.under.length) out[data.rooms.find((x) => x.id === r.roomId).name] = r.under.map((u) => `${u.start}-${u.end} x${u.short}`);
+        if (r.under.length) out[r.kind === 'program' ? r.name : data.rooms.find((x) => x.id === r.roomId).name] = r.under.map((u) => `${u.start}-${u.end} x${u.short}`);
     }
     return out;
 }
@@ -136,7 +136,8 @@ describe('each center has the unevenness it was made for (D95)', () => {
 function asLoaded(files) {
     const lists = { Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
         Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Daily_Count__c: 'dailyCounts', Kvell_Absence__c: 'absences',
-        Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms' };
+        Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms',
+        Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays' };
     const raw = {};
     for (const f of files) {
         for (const { attributes, ...fields } of f.records) {
@@ -154,7 +155,7 @@ function asLoaded(files) {
 function withRefIds(data) {
     const ids = (list, keys) => list.map((x) => {
         const out = { ...x };
-        for (const k of keys) if (out[k] !== undefined) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
+        for (const k of keys) if (out[k] !== undefined && out[k] !== null) out[k] = Array.isArray(out[k]) ? out[k].map(refOf) : refOf(out[k]);
         return out;
     });
     return {
@@ -165,7 +166,9 @@ function withRefIds(data) {
         teachers: ids(data.teachers, ['id']),
         usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
         absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
-        covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
+        covers: ids(data.covers, ['id', 'teacherId', 'roomId', 'programId']),
+        programs: ids(data.programs ?? [], ['id', 'roomId', 'ageGroupId']),
+        programDays: ids(data.programDays ?? [], ['id', 'programId'])
     };
 }
 
@@ -198,10 +201,12 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
         const data = exampleCenter(key);
         for (const date of WEEK) {
             const plan = planDay(data, date);
-            expect(plan.rooms).toHaveLength(data.rooms.filter((r) => r.active).length);
+            // A closed day with a special program running holds only the programs (R30).
+            expect(plan.rooms.filter((r) => r.kind === 'room')).toHaveLength(plan.programsOnly ? 0 : data.rooms.filter((r) => r.active).length);
             expect(plan.closed).toBe(date >= addDays(DEMO_DATE, 5));
         }
-        for (const date of WEEK.slice(5)) expect(underOn(data, date)).toEqual({});
+        // At the weekend nothing is under but a special program nobody covers yet (the demo center's family gym, DATA-32).
+        for (const date of WEEK.slice(5)) expect(underOn(data, date)).toEqual(key === 'demo' && date === WEEK[5] ? { 'Saturday Family Gym': ['09:00-12:00 x2'] } : {});
     });
 
     test('small: the Toddlers 2 assistant\'s morning out on the demo day, and Preschool 1 short on Tuesday and Thursday mornings', () => {
@@ -266,6 +271,23 @@ describe('DATA-22 the coverage rules run over every day of the week for every ex
             expect(planDay(data, date).rooms).toEqual([]);
             expect(planDay(data, date).problems).toEqual([]);
         }
+    });
+});
+
+describe('DATA-32 the demo center has one special program of each kind (D106)', () => {
+    test('a family gym in the gym on two Saturdays needing 2, not yet covered, and an after-school club in a room, covered', () => {
+        const data = exampleCenter('demo');
+        const saturdays = planDay(data, WEEK[5]);
+        expect([saturdays.closed, saturdays.programsOnly]).toEqual([true, true]);
+        expect(saturdays.rooms).toEqual([expect.objectContaining({ kind: 'program', name: 'Saturday Family Gym', place: 'Gym', hours: { open: '09:00', close: '12:00' }, staffNeeded: 2 })]);
+        expect(planDay(data, addDays(WEEK[5], 7)).rooms.map((r) => r.name)).toEqual(['Saturday Family Gym']);
+        expect(planDay(data, addDays(WEEK[5], 14)).programsOnly).toBeUndefined();
+        const club = planDay(data, MON).rooms.find((r) => r.kind === 'program');
+        expect(club).toMatchObject({ name: 'After-School Club', place: 'Pre-K 1', children: 12, ageGroupId: 'ag-pre', hours: { open: '15:30', close: '17:30' } });
+        expect(club.staffing).toEqual([{ need: 1, have: 1, start: '15:30', end: '17:30' }]);
+        expect(planDay(data, TUE).rooms.some((r) => r.kind === 'program')).toBe(false);
+        // Every other center has none.
+        for (const key of KEYS.filter((k) => k !== 'demo')) expect(exampleCenter(key).programs ?? []).toEqual([]);
     });
 });
 

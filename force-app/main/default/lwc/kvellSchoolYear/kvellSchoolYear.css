@@ -267,6 +267,33 @@ button.day:hover {
 }
 
 /*
+ * SETUP-88: a special program placed on the day (D106): a short blue bar under the number, in words
+ * on hover and to screen readers. Beside a special day's dot, the dot moves left and the bar right.
+ * On a day the center never opens, the number stays quiet; the bar makes it a day to choose.
+ */
+.day_program::before {
+    content: '';
+    position: absolute;
+    bottom: 4px;
+    left: calc(50% - 5px);
+    width: 10px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+}
+.day_program.day_rooms::before,
+.day_program.day_early::before,
+.day_program.day_late::before {
+    left: calc(50% - 1px);
+}
+.day_program.day_rooms::after,
+.day_program.day_early::after,
+.day_program.day_late::after {
+    left: calc(50% - 7px);
+    margin-left: 0;
+}
+
+/*
  * Today: a bold blue number, said in words on hover and to screen readers. Never a filled tile, so
  * today never looks chosen before anyone chooses it (D102); any special day's mark stays under it.
  */
@@ -395,6 +422,99 @@ button.day.kv-selected {
 
 .panel-actions {
     justify-content: space-between;
+}
+
+/* ---------- special programs (D106) ---------- */
+
+/* SETUP-82: the center's special programs, a list card under the year; each row opens its editor in the panel. */
+.programs {
+    display: grid;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.program-list {
+    display: grid;
+}
+
+/* SETUP-89: the year's special programs, under its special days in the same card. */
+.year-programs-title {
+    margin-top: var(--kv-space-3);
+}
+
+.year-notes-narrow .year-programs-title {
+    padding: 0 var(--kv-space-4);
+}
+
+.program-notes {
+    margin: 0;
+}
+
+/* SETUP-90: the closed-day sentence on a closed day a special program runs on (D104). */
+.closed-note {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+.day-programs-title,
+.special-days-title,
+.placed-title {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+.program-day-list .kv-row {
+    flex-wrap: wrap;
+}
+
+.covers-note {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* SETUP-83: a special program's editor, straight in the panel as Rooms' editor is. */
+.program-form {
+    display: grid;
+    gap: var(--kv-space-3);
+}
+
+.program-form > .kv-error,
+.program-form .kv-fieldset > span.kv-error {
+    margin: 0;
+}
+
+.staff-field {
+    max-width: 12rem;
+}
+
+.active-hint,
+.program-summary,
+.placed-none,
+.covers-held,
+.no-programs {
+    margin: 0;
+}
+
+/* SETUP-85: the days it is placed on, in words. */
+.placed-list {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0 0 0 var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+}
+
+.confirm-program p {
+    margin: 0;
+}
+
+/* SETUP-86: placing a special program on a day: an inner box in the panel, as the special day's editor. */
+.placing {
+    align-content: start;
+}
+
+.placing-title {
+    margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

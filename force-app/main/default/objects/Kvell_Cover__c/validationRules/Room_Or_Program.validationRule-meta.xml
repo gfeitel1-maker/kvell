@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Room_Or_Program</fullName>
+    <active>true</active>
+    <errorConditionFormula>ISBLANK(Room__c) = ISBLANK(Program__c)</errorConditionFormula>
+    <errorDisplayField>Room__c</errorDisplayField>
+    <errorMessage>A cover is for one room or one special program.</errorMessage>
+</ValidationRule>

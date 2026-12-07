@@ -27,8 +27,9 @@ const MESSAGE_KINDS = { New: 'new', Update: 'update' };
 /**
  * raw: the record lists as the Apex loader returns them:
  * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
- *   specialDays, specialDayRooms, overrides }. Any list may be missing.
- * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, words }.
+ *   specialDays, specialDayRooms, overrides, programs, programDays }. Any list may be missing.
+ * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs,
+ * programDays, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * With more than one center record, the first by id is used (docs/data.md).
  */
@@ -116,13 +117,37 @@ export function toCenterData(raw = {}) {
             // The request whose Accept recorded it, so a change to that request can update it (LEAVE-27).
             requestId: a.Request__c
         })),
+        // DATA-31: a cover is for a room (roomId) or a special program (programId), never both.
         covers: list('covers').map((c) => ({
             id: c.Id,
             teacherId: c.Teacher__c,
-            roomId: c.Room__c,
+            ...(c.Program__c ? { programId: c.Program__c } : {}),
+            ...(c.Room__c || !c.Program__c ? { roomId: c.Room__c } : {}),
             date: c.Date__c,
             start: wallClock(c.Start_Time__c),
             end: wallClock(c.End_Time__c)
+        })),
+        // DATA-29: special programs (D106), set up once, and the days they are placed on (R27).
+        programs: list('programs').map((p) => ({
+            id: p.Id,
+            name: p.Name,
+            active: p.Active__c,
+            roomId: p.Room__c ?? null,
+            place: p.Place__c ?? '',
+            start: wallClock(p.Start_Time__c),
+            end: wallClock(p.End_Time__c),
+            ageGroupId: p.Age_Group__c ?? null,
+            childCount: p.Child_Count__c ?? null,
+            staffNeeded: p.Staff_Needed__c ?? null
+        })),
+        programDays: list('programDays').map((d) => ({
+            id: d.Id,
+            programId: d.Program__c,
+            date: d.Date__c,
+            repeatUntil: d.Repeat_Until__c ?? null,
+            skippedDates: datesOf(d.Skipped_Dates__c),
+            start: wallClock(d.Start_Time__c),
+            end: wallClock(d.End_Time__c)
         })),
         // Rooms the admin marked fine for a time (D92, R20): who marked it is Salesforce's own record of
         // who made it, by first name as Kvell names people elsewhere ("Marked fine by Dana").
@@ -233,6 +258,8 @@ const API_NAMES = {
     request: 'Kvell_Request__c',
     message: 'Kvell_Message__c',
     override: 'Kvell_Override__c',
+    program: 'Kvell_Program__c',
+    programDay: 'Kvell_Program_Day__c',
     roomAgeGroup: 'Kvell_Room_Age_Group__c',
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
@@ -283,7 +310,17 @@ const FIELDS = {
         teacherId: ['Teacher__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], reason: ['Reason__c'],
         requestId: ['Request__c']
     },
-    cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
+    cover: { teacherId: ['Teacher__c'], roomId: ['Room__c'], programId: ['Program__c'], date: ['Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime] },
+    // DATA-30: a special program and the days it is placed on (D106).
+    program: {
+        name: ['Name'], active: ['Active__c'], roomId: ['Room__c', (v) => v || null], place: ['Place__c', (v) => v || null],
+        start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime], ageGroupId: ['Age_Group__c', (v) => v || null],
+        childCount: ['Child_Count__c'], staffNeeded: ['Staff_Needed__c']
+    },
+    programDay: {
+        programId: ['Program__c'], date: ['Date__c'], repeatUntil: ['Repeat_Until__c'],
+        skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime]
+    },
     specialDay: {
         label: ['Name'], date: ['Date__c'], closed: ['Closed__c'], openTime: ['Open_Time__c', toTime], closeTime: ['Close_Time__c', toTime],
         repeatUntil: ['Repeat_Until__c'], skippedDates: ['Skipped_Dates__c', (list) => (list.length ? list.join(',') : null)]
@@ -332,9 +369,13 @@ export function apiNameOf(kind) {
 
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
-    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms'
+    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
+    program: 'Setup', programDay: 'Setup'
 };
-const HELD = { ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests', message: 'messages', dailyCount: 'dailyCounts', override: 'overrides' };
+const HELD = {
+    ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
+    message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays'
+};
 const LINK_KINDS = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomIds', 'specialDayRooms'] };
 
 /** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
@@ -355,6 +396,8 @@ function partsOf(change) {
 }
 
 const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
+/** Where a cover is: its special program's name, else its room's (DATA-31). */
+const placeOf = (r, data) => (r.programId ? nameOf(data?.programs, r.programId) : nameOf(data?.rooms, r.roomId));
 
 /** The record a part is about: what was sent over what is held, so a change names what it changes. */
 function heldRecord(part, data) {
@@ -374,7 +417,9 @@ export function recordName(part, data) {
     const teacher = nameOf(data?.teachers, r.teacherId);
     switch (part.kind) {
         case 'cover':
-            return `${teacher}'s ${word('cover', words)} in ${nameOf(data?.rooms, r.roomId)}`;
+            return `${teacher}'s ${word('cover', words)} in ${placeOf(r, data)}`;
+        case 'programDay':
+            return `${nameOf(data?.programs, r.programId)}${onDay(r.date)}`;
         case 'absence':
             return `${teacher}'s ${word('absence', words)}`;
         case 'usualBlock':
@@ -402,7 +447,31 @@ function partLabel(part, data) {
     const teacher = nameOf(data?.teachers, r.teacherId);
     switch (part.kind) {
         case 'cover':
-            return `${verb} ${aWord('cover', words)}, ${teacher} in ${nameOf(data?.rooms, r.roomId)}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+            return `${verb} ${aWord('cover', words)}, ${teacher} in ${placeOf(r, data)}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        case 'program':
+            // HIST-15: "Added a special program, Saturday Family Gym".
+            if (verb === 'Added') return `Added ${aWord('program', words)}, ${recordName(part, data)}`;
+            // HIST-17: a change says it is to a special program, and making one inactive or active again says so.
+            if (verb === 'Changed') {
+                const held = data?.programs?.find((p) => p.id === part.record?.id);
+                const active = part.record?.active;
+                if (held && typeof active === 'boolean' && active !== (held.active !== false)) return `Made the ${word('program', words)} ${recordName(part, data)} ${active ? 'active again' : 'inactive'}`;
+                return `Changed the ${word('program', words)} ${recordName(part, data)}`;
+            }
+            {
+                // HIST-18: removing a special program removes its days with it, and says so.
+                const placed = (data?.programDays ?? []).some((d) => d.programId === part.id);
+                return `Removed the ${word('program', words)} ${recordName(part, data)}${placed ? ' and every day it was placed on' : ''}`;
+            }
+        case 'programDay': {
+            // HIST-15: "Placed Saturday Family Gym on Saturday, December 12"; a day taken off a repeat is that day removed (as DATA-27).
+            const program = nameOf(data?.programs, r.programId);
+            const was = data?.programDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
+            const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
+            if (taken.length === 1) return `Took ${program} off${onDay(taken[0])} only`;
+            if (verb === 'Added') return `Placed ${program}${onDay(r.date)}${r.repeatUntil ? `, every week until${onDay(r.repeatUntil).replace(/^ on/, '')}` : ''}`;
+            return verb === 'Removed' ? `Took ${program} off${onDay(r.date)}` : `Changed ${program}${onDay(r.date)}`;
+        }
         case 'absence':
             return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
         case 'usualBlock':
@@ -441,7 +510,7 @@ export function describeChange(change, data) {
     const words = data?.words;
     if (change?.type === 'addCover') {
         const c = change.cover;
-        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${nameOf(data?.rooms, c.roomId)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
+        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
     }
     if (change?.type === 'sendMessages') {
         const n = change.ids?.length ?? 0;
@@ -481,7 +550,9 @@ export function describeChange(change, data) {
  */
 export function toDoorSteps(change, data) {
     if (change?.type === 'addCover') {
-        const { teacherId, roomId, date, start, end } = change.cover;
+        const { teacherId, roomId, programId, date, start, end } = change.cover;
+        // ACT-67: a cover for a special program names it instead of a room.
+        if (programId) return [{ op: 'cover', ref: 'cover', teacherId, programId, date, start, end }];
         return [{ op: 'cover', ref: 'cover', teacherId, roomId, date, start, end }];
     }
     const steps = [];
