@@ -39,7 +39,7 @@ describe('Coverage\'s Teachers view', () => {
         ]);
         expect(stretches(el, 't-ana')).toEqual([
             ['seg seg_room kv-mark-ok', 'Toddlers', 'Ana Example, 7:00 AM to 12:00 PM: in Toddlers.'],
-            ['seg seg_away kv-mark-break', 'Break', 'Ana Example, 12:00 PM to 12:30 PM: on break.'],
+            ['seg seg_break kv-mark-break', 'Break', 'Ana Example, 12:00 PM to 12:30 PM: on break.'],
             ['seg seg_room kv-mark-ok', 'Toddlers', 'Ana Example, 12:30 PM to 6:00 PM: in Toddlers.']
         ]);
         // Absent is shaded and never says why (D25); a cover is marked as one.
@@ -49,7 +49,7 @@ describe('Coverage\'s Teachers view', () => {
             ['seg seg_cover kv-mark-cover', 'Covering Toddlers', 'Cara Float, 9:00 AM to 10:00 AM: covering Toddlers.'],
             ['seg seg_onShift kv-mark-shift', 'On shift', 'Cara Float, 10:00 AM to 6:00 PM: on shift, in no room.']
         ]);
-        expect(stretches(el, 't-dov')[1]).toEqual(['seg seg_away kv-mark-break', 'Planning time', 'Dov Test, 3:00 PM to 4:00 PM: planning time.']);
+        expect(stretches(el, 't-dov')[1]).toEqual(['seg seg_planning kv-mark-break', 'Planning time', 'Dov Test, 3:00 PM to 4:00 PM: planning time.']);
         // The words shown are on hover too; no counts anywhere (they are the Rooms view's).
         expect(column(el, 't-ana').querySelector('li:not([aria-hidden])').title).toBe('Ana Example, 7:00 AM to 12:00 PM: in Toddlers.');
         expect(el.shadowRoot.textContent).not.toMatch(/ of \d|Private reason/);

@@ -164,7 +164,7 @@ describe('daily view', () => {
         expect(shared).toMatch(/\.kv-mark-unknown \{\s*background: radial-gradient/);
         const noGroup = data();
         noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
-        expect(segs(render(noGroup), 'r-pre')[0].getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: the ratio can't be worked out.");
+        expect(segs(render(noGroup), 'r-pre')[0].getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: it has no age group.");
     });
 
     test('SHOW-11 SHOW-30 every stretch keeps its count, shown when pointed at or focused on one under 24px (D70, U24)', () => {

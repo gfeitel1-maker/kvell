@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem, longDate } from 'c/kvellMessages';
 
 let tokens = 0; // each change's own token, so only the answer to it settles it
@@ -154,7 +154,7 @@ export default class KvellToSend extends LightningElement {
 
     /** "1 message" or "5 messages", in the center's words. */
     count(n) {
-        return `${n} ${n === 1 ? word('message', this.words) : word('messages', this.words)}`;
+        return count(n, 'message', this.words);
     }
 
     // ---------- tabs ----------

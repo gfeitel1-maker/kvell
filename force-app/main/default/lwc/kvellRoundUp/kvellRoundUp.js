@@ -1,8 +1,7 @@
-import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, nextOpenDay, usualRoomBlocks } from 'c/coverageRules';
-import { word, Word, aWord } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, closedDayText } from 'c/kvellGrid';
+import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, nextOpenDay, usualRoomBlocks, isUsableRatio } from 'c/coverageRules';
+import { word, Word, aWord, plural, count } from 'c/kvellWords';
+import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, closedDayText, needUnknownWords } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId } from 'c/coveragePlaces';
-import { plural } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -87,14 +86,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Fixing a setup need opens Rooms with the room or age group to fix chosen.
     const fixInRooms = (chosen) => ({ key: 'rooms', label: `Fix it in ${Word('rooms', words)}`, screen: 'rooms', ...chosen });
     const fixOnCalendar = { key: 'calendar', label: 'Fix it on the Calendar', screen: 'calendar' };
-    const groupsById = new Map((data.ageGroups ?? []).map((g) => [g.id, g]));
-    // Why a room's need is unknown: its child count, an age group's ratio, or no age group at all.
-    const unknownWhy = (planned) => {
-        if (planned.kind === 'program') return programUnknownWhy(planned, groupsById, words);
-        if (planned.children === null) return 'the child count needs fixing';
-        const hasGroup = (roomsById.get(planned.roomId)?.ageGroupIds ?? []).some((id) => groupsById.has(id));
-        return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}`;
-    };
+    // Why a room's or program's need is unknown: the plan says (R6, R12, R28); this only words it.
+    const unknownWhy = (planned) => needUnknownWords(planned, words).fix;
     for (const { planned } of ordered) {
         const name = roomName(planned.roomId);
         const stretches = problemStretches(planned, day);
@@ -154,7 +147,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             id: 'nolead',
             mark: 'kv-mark-nolead',
             title: `No ${w('lead')} at times`,
-            detail: `${noLeadRooms.length} ${w(noLeadRooms.length === 1 ? 'room' : 'rooms')}: ${noLeadRooms.length > 3 ? `${shown} and ${noLeadRooms.length - 3} more` : shown}`,
+            detail: `${count(noLeadRooms.length, 'room', words)}: ${noLeadRooms.length > 3 ? `${shown} and ${noLeadRooms.length - 3} more` : shown}`,
             tag: '',
             actions: [{ key: 'grid', label: 'Open in Coverage' }]
         });
@@ -180,7 +173,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         }
     }
     for (const g of data.ageGroups ?? []) {
-        if (!(typeof g.childrenPerTeacher === 'number' && g.childrenPerTeacher >= 1)) {
+        if (!isUsableRatio(g.childrenPerTeacher)) {
             setup.push({
                 id: `ratio-${g.id}`,
                 mark: 'kv-mark-unknown',
@@ -220,14 +213,14 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     if (out.length) {
         updates.push({
             key: 'out',
-            title: `${out.length} ${w(out.length === 1 ? 'teacher' : 'teachers')} ${w('absent')} today`,
+            title: `${count(out.length, 'teacher', words)} ${w('absent')} today`,
             detail: out.map((t) => teacherName(t.teacherId)).sort(byName).join(', ')
         });
     }
     if (covering.length) {
         updates.push({
             key: 'covering',
-            title: `${covering.length} ${w(covering.length === 1 ? 'teacher' : 'teachers')} ${w('covering')} today`,
+            title: `${count(covering.length, 'teacher', words)} ${w('covering')} today`,
             detail: covering
                 .map((t) => `${teacherName(t.teacherId)} in ${[...new Set(t.segments.filter((s) => s.coverId).map((s) => roomName(s.roomId)))].join(', ')}`)
                 .sort(byName)
@@ -282,7 +275,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
           ].join('\n');
     const dayPlan = [
         printAction(data, today, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length),
-        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural(w('cover'))} and ${w(programsOnly ? 'programs' : 'rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
+        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural('cover', words)} and ${w(programsOnly ? 'programs' : 'rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
     ];
 
     return {
@@ -339,7 +332,7 @@ function printAction(data, today, open, roomCount, programCount = 0) {
     const page = !programCount ? w('room') : !roomCount ? w('program') : `${w('room')} or ${w('program')}`;
     const choices = [
         // With only programs to print (a closed day), every program is the same as the changed ones.
-        changed && roomCount && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural(w('cover'))} (${changed})` },
+        changed && roomCount && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural('cover', words)} (${changed})` },
         { value: 'all', label: every },
         { value: 'summary', label: 'A one-page day summary' }
     ].filter(Boolean);
@@ -464,7 +457,6 @@ export function daySheet(data, today) {
  */
 function messageRows(data, teacherName) {
     const words = data.words;
-    const w = (k) => word(k, words);
     const all = data.messages ?? [];
     const drafts = all.filter((m) => m.status === 'draft');
     const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
@@ -473,7 +465,7 @@ function messageRows(data, teacherName) {
         const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(byName);
         rows.push({
             id: 'messages-check',
-            title: `${drafts.length} ${w(drafts.length === 1 ? 'message' : 'messages')} to check`,
+            title: `${count(drafts.length, 'message', words)} to check`,
             detail: `For ${names.join(', ')}`,
             actions: [{ key: 'tosend', label: 'Check in To send', screen: 'tosend' }]
         });
@@ -625,7 +617,7 @@ function roomFacts(counts, words, short = false) {
 /** A day's counts in words, as the week's tile says them: its rooms, then who is out when anyone is. */
 function countsLabel(counts, words) {
     const w = (k) => word(k, words);
-    const absent = counts.teachersAbsent ? `, ${counts.teachersAbsent} ${w(counts.teachersAbsent === 1 ? 'teacher' : 'teachers')} ${w('absent')}` : '';
+    const absent = counts.teachersAbsent ? `, ${count(counts.teachersAbsent, 'teacher', words)} ${w('absent')}` : '';
     return `${roomFacts(counts, words).join(', ')}${absent}`;
 }
 
@@ -694,9 +686,8 @@ export function programsRunText(data, plan) {
  * 1 special program"; none is "0 rooms", or "0 special programs" when only programs run (`onlyPrograms`).
  */
 function placesSaid(rooms, programs, words, onlyPrograms = false) {
-    const w = (k) => word(k, words);
-    const r = `${rooms} ${w(rooms === 1 ? 'room' : 'rooms')}`;
-    const p = `${programs} ${w(programs === 1 ? 'program' : 'programs')}`;
+    const r = count(rooms, 'room', words);
+    const p = count(programs, 'program', words);
     if (!programs) return onlyPrograms && !rooms ? p : r;
     return rooms ? `${r} and ${p}` : p;
 }
@@ -763,14 +754,4 @@ function programRecordNeeds(data, today, plan, planOf, teacherName, fixOnCalenda
         });
     }
     return needs;
-}
-
-/** Why a special program's need can't be worked out (R28), as the home says it. */
-function programUnknownWhy(planned, groupsById, words) {
-    const w = (k) => word(k, words);
-    const unclear = (planned.staffNeeded !== null && planned.staffNeeded !== undefined) === Boolean(planned.ageGroupId);
-    if (unclear) return `give it either how many staff it needs or ${aWord('ageGroup', words)} with how many children`;
-    if (planned.ageGroupId && !groupsById.has(planned.ageGroupId)) return `its ${w('ageGroup')} isn't on the list; choose another`;
-    if (planned.ageGroupId) return `the ${w('ratio')} needs fixing`;
-    return 'the number of staff it needs must be a whole number';
 }

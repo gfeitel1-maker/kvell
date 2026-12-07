@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes, dayStatus } from 'c/coverageRules';
 import { sortPlaces } from 'c/coveragePlaces';
-import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
+import { whereWords } from 'c/kvellWhere';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken, clock } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -149,32 +150,9 @@ export default class KvellTeacherDay extends LightningElement {
 
 const px = (n) => `${n}px`;
 
-/** Where a teacher is for one stretch, shown and said in the center's words. */
+/** Where a teacher is for one stretch, shown and said in the center's words, as every screen says it (kvellWhere). */
 function placeOf(seg, words, roomName, isProgram) {
-    switch (seg.place) {
-        case 'room':
-            return seg.coverId
-                ? {
-                    kind: 'cover',
-                    label: `${Word('covering', words)} ${roomName(seg.roomId)}`,
-                    // TEACH-54: time in a special program is named for it, and said to be one.
-                    said: `${word('covering', words)} ${roomName(seg.roomId)}${isProgram(seg.roomId) ? `, ${aWord('program', words)}` : ''}`,
-                    mark: 'kv-mark-cover'
-                }
-                : { kind: 'room', label: roomName(seg.roomId), said: `in ${roomName(seg.roomId)}`, mark: 'kv-mark-ok' };
-        case 'break':
-            return { kind: 'away', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-break' };
-        case 'planning':
-            return { kind: 'away', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-break' };
-        case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-shift' };
-        case 'absent':
-            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-absent' };
-        default: {
-            const names = (seg.roomIds ?? []).map(roomName).join(' and ');
-            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-double' };
-        }
-    }
+    return whereWords(seg, words, { name: roomName, isProgram });
 }
 
 /** Everything the template draws, from the inputs. */

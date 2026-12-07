@@ -1,7 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes, dayStatus } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
-import { plural } from 'c/kvellRoomFacts';
+import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { changedRooms, daySheet, programsRunText, programWhere } from 'c/kvellRoundUp';
@@ -55,10 +54,10 @@ export default class KvellPrintPlan extends LightningElement {
             dayNote: day.note,
             outHead: `${Word('absent', words)} today`,
             out: day.out.length ? day.out.join(', ') : 'Nobody',
-            coversHead: plural(Word('cover', words)),
+            coversHead: Plural('cover', words),
             covers: day.covers,
             hasCovers: day.covers.length > 0,
-            noCovers: `No ${plural(w('cover'))} placed.`,
+            noCovers: `No ${plural('cover', words)} placed.`,
             underHead: `${Word('rooms', words)} ${w('under')}`,
             under: day.under,
             hasUnder: day.under.length > 0,
@@ -116,12 +115,12 @@ export default class KvellPrintPlan extends LightningElement {
                 };
             });
         if (only) {
-            const scope = `Only ${w('rooms')} with changes or ${plural(w('cover'))}`;
+            const scope = `Only ${w('rooms')} with changes or ${plural('cover', words)}`;
             // Out of how many, rooms and special programs each named (SHOW-123): "4 of 30 rooms and 1 special program".
             const programs = plan.rooms.filter((r) => r.kind === 'program').length;
             const roomCount = plan.rooms.length - programs;
-            const of = [roomCount && `${roomCount} ${w(roomCount === 1 ? 'room' : 'rooms')}`, programs && `${programs} ${w(programs === 1 ? 'program' : 'programs')}`].filter(Boolean).join(' and ') || `0 ${w('rooms')}`;
-            return { ...base, rooms, dayNote, scope: `${scope}: ${rooms.length} of ${of}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
+            const of = [roomCount && count(roomCount, 'room', words), programs && count(programs, 'program', words)].filter(Boolean).join(' and ') || count(0, 'room', words);
+            return { ...base, rooms, dayNote, scope: `${scope}: ${rooms.length} of ${of}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural('cover', words)} today.` };
         }
         return { ...base, rooms, dayNote, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
     }

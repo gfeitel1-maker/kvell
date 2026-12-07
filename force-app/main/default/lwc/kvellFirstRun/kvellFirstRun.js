@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, count } from 'c/kvellWords';
 
 const LISTED = 6; // names listed before "and n more"
 const STEPS = ['center', 'ageGroups', 'rooms', 'teachers', 'done'];
@@ -94,12 +94,11 @@ export default class KvellFirstRun extends LightningElement {
         const blocks = d.usualBlocks ?? [];
         const noWeek = teachers.filter((t) => t.role !== 'substitute' && !blocks.some((b) => b.teacherId === t.id && (!b.effectiveUntil || !this.today || b.effectiveUntil >= this.today)));
         if (noWeek.length) missing.teachers.push(`${names(noWeek)} ${noWeek.length === 1 ? 'has' : 'have'} no ${this.w('usualSchedule')}.`);
-        const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
         const summary = {
             center: c.name?.trim() ?? '',
-            ageGroups: count(groups.length, this.w('ageGroup'), this.w('ageGroups')),
-            rooms: count(rooms.length, this.w('room'), this.w('rooms')),
-            teachers: count(teachers.length, this.w('teacher'), this.w('teachers'))
+            ageGroups: count(groups.length, 'ageGroup', this.words),
+            rooms: count(rooms.length, 'room', this.words),
+            teachers: count(teachers.length, 'teacher', this.words)
         };
         return { missing, held, summary };
     }

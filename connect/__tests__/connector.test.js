@@ -189,17 +189,25 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect((await call('read_room_week', { room: 'Old Room' })).text).toContain('Old Room\'s week (not an active room)\n- Mon, Dec 7: Closed');
     });
 
-    test('who could cover is every active teacher alphabetically, with facts and effects as Assign cover, never ranked (D23)', async () => {
+    test('R14 SHOW-100 SHOW-101 who could cover is every active teacher grouped by the facts and alphabetical within each group, with facts and effects as Assign cover, never ranked (D23, D98)', async () => {
         const { org, call } = setup();
         org.records.absences.push({ Id: 'a-2', Teacher__c: 't-dov', Date__c: '2026-12-07', Start_Time__c: '13:00:00.000Z', End_Time__c: '14:00:00.000Z' });
         org.records.usualBlocks.push({ Id: 'bx', Teacher__c: 't-cara', Kind__c: 'Break', Weekday__c: 'Monday', Start_Time__c: '13:00:00.000Z', End_Time__c: '13:30:00.000Z' });
         const text = (await call('read_cover_options', { room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text;
         const rows = text.split('\n').filter((l) => l.startsWith('- '));
-        expect(rows.map((r) => r.slice(2).split(':')[0])).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
-        expect(rows[0]).toBe('- Ana Example: Already in this room, 1:00 PM to 3:00 PM');
-        expect(rows[1]).toBe('- Ben Sample: Absent, 1:00 PM to 3:00 PM. Choosing them fills nothing while they are absent');
-        expect(rows[2]).toBe('- Cara Float: On break, 1:00 PM to 1:30 PM; On shift, not in a room, 1:30 PM to 3:00 PM');
-        expect(rows[3]).toContain('In Infants 3, 2:00 PM to 3:00 PM. Infants 3 would be 1 under, 2:00 PM to 3:00 PM');
+        // The groups in Assign cover's order, each headed as the panel heads it, with how many are in it.
+        expect(text.split('\n').filter((l) => l.includes(' then · '))).toEqual([
+            'On a break or planning time then · 1 teacher',
+            'In another room then · 1 teacher',
+            'Already in this room then · 1 teacher',
+            'Absent then · 1 teacher'
+        ]);
+        expect(rows.map((r) => r.slice(2).split(':')[0])).toEqual(['Cara Float', 'Dov Test', 'Ana Example', 'Ben Sample']);
+        // A partial fit is said part by part, as the panel says it (SHOW-101).
+        expect(rows[0]).toBe('- Cara Float: On break 1:00 PM to 1:30 PM, then free');
+        expect(rows[1]).toBe('- Dov Test: Absent 1:00 PM to 2:00 PM, then in Infants 3. Infants 3 would be 1 under, 2:00 PM to 3:00 PM; Choosing them fills nothing while they are absent');
+        expect(rows[2]).toBe('- Ana Example: Already in this room, 1:00 PM to 3:00 PM');
+        expect(rows[3]).toBe('- Ben Sample: Absent, 1:00 PM to 3:00 PM. Choosing them fills nothing while they are absent');
         expect(text).toContain('It is not a ranking or a suggestion');
         org.records.covers.push({ Id: 'cv1', Teacher__c: 't-cara', Room__c: 'r2', Date__c: '2026-12-08', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' });
         org.records.usualBlocks = org.records.usualBlocks.filter((b) => b.Teacher__c !== 't-ana');
@@ -213,8 +221,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
             { Id: 'bq', Teacher__c: 't-dov', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Wednesday', Start_Time__c: '09:30:00.000Z', End_Time__c: '10:00:00.000Z' }
         );
         const wednesday = (await call('read_cover_options', { room: 'Toddlers 1', date: '2026-12-09', start: '09:00', end: '10:00' })).text;
-        expect(wednesday).toContain('- Dov Test: Planning time, 9:00 AM to 9:30 AM');
-        expect(wednesday).toContain('Double-booked, 9:30 AM to 10:00 AM');
+        expect(wednesday).toContain('- Dov Test: Planning time 9:00 AM to 9:30 AM, then double-booked');
         org.records.teachers.forEach((t) => (t.Active__c = false));
         expect((await call('read_cover_options', { room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text).toContain('- No active teachers.');
     });

@@ -38,17 +38,73 @@ export const DEFAULT_WORDS = Object.freeze({
     messages: 'messages'
 });
 
-/** The center's word for a term, falling back to the default. */
-export function word(key, centerWords) {
+// Each term with a plural of its own among Kvell's words: singular key to plural key.
+const PLURAL_KEYS = Object.freeze({
+    room: 'rooms',
+    ageGroup: 'ageGroups',
+    teacher: 'teachers',
+    substitute: 'substitutes',
+    reason: 'reasons',
+    request: 'requests',
+    program: 'programs',
+    message: 'messages'
+});
+const SINGULAR_KEYS = Object.freeze(Object.fromEntries(Object.entries(PLURAL_KEYS).map(([one, many]) => [many, one])));
+
+/** The center's own word for a key, trimmed, or null when it set none. */
+function own(key, centerWords) {
     const custom = centerWords?.[key];
-    if (typeof custom === 'string' && custom.trim()) return custom.trim();
+    return typeof custom === 'string' && custom.trim() ? custom.trim() : null;
+}
+
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+
+/**
+ * A term in the plural by English spelling ("age group" to "age groups", "class" to "classes",
+ * "family" to "families"), for a center's word that has no plural of its own. Never just an added
+ * "s" (TEACH-24, SETUP-8).
+ */
+export function pluralOf(term) {
+    if (/(s|x|z|ch|sh)$/i.test(term)) return `${term}es`;
+    if (/[^aeiou]y$/i.test(term)) return `${term.slice(0, -1)}ies`;
+    return `${term}s`;
+}
+
+/**
+ * The center's word for a term, falling back to the default. A plural term ("rooms") follows the
+ * one plural rule: the center's own plural when it sets one, else one made from the center's
+ * singular when it renamed that ("class" gives "classes"), else Kvell's.
+ */
+export function word(key, centerWords) {
+    const custom = own(key, centerWords);
+    if (custom) return custom;
+    const singular = own(SINGULAR_KEYS[key], centerWords);
+    if (singular) return pluralOf(singular);
     return DEFAULT_WORDS[key] ?? key;
 }
 
 /** Same, with the first letter capitalised, for headings and labels. */
 export function Word(key, centerWords) {
-    const w = word(key, centerWords);
-    return w.charAt(0).toUpperCase() + w.slice(1);
+    return capital(word(key, centerWords));
+}
+
+/**
+ * The center's plural for a term named by its singular key: "room" gives "rooms", or "classes" when
+ * the center calls a room a class. A term with no plural among Kvell's words ("cover", "absence",
+ * "usualSchedule") is made plural from the center's word for it.
+ */
+export function plural(key, centerWords) {
+    return PLURAL_KEYS[key] ? word(PLURAL_KEYS[key], centerWords) : pluralOf(word(key, centerWords));
+}
+
+/** Same, capitalised, for headings. */
+export function Plural(key, centerWords) {
+    return capital(plural(key, centerWords));
+}
+
+/** A count in the center's words, by the term's singular key: "1 teacher", "3 teachers", "0 classes". */
+export function count(n, key, centerWords) {
+    return `${n} ${n === 1 ? word(key, centerWords) : plural(key, centerWords)}`;
 }
 
 // Starts said like "you" or "won", which take "a" though spelled with a vowel; any other vowel takes

@@ -27,10 +27,11 @@ preview never sends anything.
 | `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
-| `kvellCoverPanel` | Assign cover: everyone, alphabetically, with facts and effects |
+| `kvellCoverPanel` | Assign cover: everyone, grouped by the facts and alphabetical within each group, with facts and effects |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `coverageRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
-| `kvellWords`, `kvellStyles` | The center's words, and the one visual system |
+| `kvellWhere` | Where a teacher is and why, worded once in the center's words for every screen, the messages and the connector |
+| `kvellWords`, `kvellStyles` | The center's words (with its plurals and counts: "3 teachers"), and the one visual system |
 
 The preview (`preview/app.js`) stands in for `kvellSalesforceApp`, so everything but loading and
 saving is tried without an org. Test centers shared by every test are in `preview/testCenters.js`.

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { addDays, planDay, dayStatus, openWeekdays } from 'c/coverageRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
-import { word, Word, aWord } from 'c/kvellWords';
+import { word, Word, aWord, count } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
 import { relatedRequest } from 'c/kvellRelated';
@@ -1527,7 +1527,7 @@ export default class KvellLeave extends LightningElement {
         if (dayStatus(plan) !== 'open') return `The center is closed on ${on}.`;
         const n = daySummary(plan).roomsUnder;
         if (!n) return `Every ${w('room')} is covered on ${on}.`;
-        return `${n} ${n === 1 ? w('room') : w('rooms')} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;
+        return `${count(n, 'room', this.words)} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;
     }
 
     // ---------- shared ----------
