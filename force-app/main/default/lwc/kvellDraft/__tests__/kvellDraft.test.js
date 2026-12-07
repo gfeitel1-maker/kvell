@@ -60,8 +60,14 @@ describe('SHOW-134 an edited draft', () => {
         expect(out.elsewhere).toBe(elsewhere);
     });
 
+    test('follow names the fields both changed, to different values', () => {
+        const typedEd = edit(edit(edited(ROOM), 'name', 'Pre-K Blue'), 'childCount', '14');
+        expect(follow(typedEd, { ...ROOM, name: 'Pre-K Red', childCount: '14', active: false }).conflicts).toEqual(['name']);
+        expect(follow(edited(ROOM), ROOM).conflicts).toEqual([]);
+    });
+
     test('follow leaves no draft alone', () => {
-        expect(follow(null, ROOM)).toEqual({ ed: null, elsewhere: false });
+        expect(follow(null, ROOM)).toEqual({ ed: null, elsewhere: false, conflicts: [] });
     });
 
     test.each([

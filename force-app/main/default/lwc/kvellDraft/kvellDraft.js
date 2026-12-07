@@ -18,9 +18,10 @@
  *                                      baseline to put back if the save is refused
  *   refused(ed, before)             -> the baseline put back, so what was sent shows as not saved
  *   putBack(ed)                     -> the draft as saved (Cancel)
- *   follow(ed, stored)              -> { ed, elsewhere }: the records brought `stored`; fields not typed
- *                                      in follow them, typed ones stay, and `elsewhere` says that a
- *                                      typed draft was changed by someone else (TEACH-4, ROOMS-3)
+ *   follow(ed, stored)              -> { ed, elsewhere, conflicts }: the records brought `stored`; fields
+ *                                      not typed in follow them, typed ones stay, `elsewhere` says that
+ *                                      a typed draft was changed by someone else (TEACH-4, ROOMS-3), and
+ *                                      `conflicts` names the fields both changed, to different values
  *   droppedWords({ name, isNew, kind }) -> what is said when typed changes go
  *   sameValues(a, b)                -> two values (or two drafts) hold the same thing
  *
@@ -84,11 +85,13 @@ export function putBack(ed) {
  * and the record was changed by someone else, which the screen says in words.
  */
 export function follow(ed, stored) {
-    if (!ed?.draft || sameValues(stored, ed.baseline)) return { ed, elsewhere: false };
+    if (!ed?.draft || sameValues(stored, ed.baseline)) return { ed, elsewhere: false, conflicts: [] };
     const typed = hasChanges(ed);
     const keys = new Set([...Object.keys(stored), ...Object.keys(ed.draft)]);
     const draft = Object.fromEntries([...keys].map((k) => [k, sameValues(ed.draft[k], ed.baseline?.[k]) ? stored[k] : ed.draft[k]]));
-    return { ed: { draft, baseline: stored }, elsewhere: typed };
+    // Fields both changed: typed here, changed in the records too, and not to the same value.
+    const conflicts = [...keys].filter((k) => !sameValues(ed.draft[k], ed.baseline?.[k]) && !sameValues(stored[k], ed.baseline?.[k]) && !sameValues(ed.draft[k], stored[k]));
+    return { ed: { draft, baseline: stored }, elsewhere: typed, conflicts };
 }
 
 /** "Your changes to Pre-K weren't saved." or "The new room wasn't added." */

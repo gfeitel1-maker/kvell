@@ -1,11 +1,13 @@
 // Autosave for one editor (D108). Every name here is invented.
 import { start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
 import { NO_SAVES } from 'c/kvellSaveTracker';
-import { edit, edited } from 'c/kvellDraft';
+import { edit, edited, keep, kept, forgetKept } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', napStart: '', napEnd: '' };
 const check = (d) => (/^\d+$/.test(d.childCount) ? { errors: {}, record: { ...d, childCount: Number(d.childCount) } } : { errors: { childCount: 'A whole number.' }, record: null });
 const opts = { check, change: (record) => ({ type: 'saveRecord', kind: 'room', record }), name: 'Pre-K', prefix: 'rooms' };
+
+afterEach(() => forgetKept());
 
 describe('SHOW-134 autosave for one editor', () => {
     test('a finished change that can be saved is sent once, as the one change Save sent', () => {
@@ -90,7 +92,8 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(heldReason(refused.st)).toBe('refused');
         // Leaving never sends it again unchanged; a new edit, or Try again, does.
         expect(finish(refused.st, { ...opts, leaving: true }).change).toBeNull();
-        expect(finish(refused.st, opts).change.record.childCount).toBe(14);
+        expect(finish(refused.st, opts).change).toBeNull(); // a blur elsewhere doesn't send it either
+        expect(finish(refused.st, { ...opts, byHand: true }).change.record.childCount).toBe(14);
         expect(finish(typed(refused.st, 'childCount', '15'), { ...opts, leaving: true }).change.record.childCount).toBe(15);
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
         expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved. What you typed is still here.");
@@ -141,12 +144,80 @@ describe('SHOW-134 autosave for one editor', () => {
         const back = resume(keptEd);
         expect([heldReason(back), back.ed.refused]).toEqual(['refused', undefined]);
         expect(finish(back, { ...opts, leaving: true }).change).toBeNull();
-        expect(finish(back, opts).change.record.childCount).toBe(14); // Try again
+        expect(finish(back, opts).change).toBeNull();
+        expect(finish(back, { ...opts, byHand: true }).change.record.childCount).toBe(14); // Try again
         expect(finish(typed(back, 'childCount', '16'), { ...opts, leaving: true }).change.record.childCount).toBe(16);
         // Edited since the refusal: kept as an ordinary draft, sent when it comes back.
         expect(keptOf(typed(refusedSt, 'childCount', '16')).refused).toBeUndefined();
         expect(heldReason(resume(keptOf(start(ROOM))))).toBe('');
         // Refused after Close: kept refused too.
         expect(heldReason(resume(answerAway(out.st.saves, { token: out.change.token, ok: false }).kept))).toBe('refused');
+    });
+
+    test('a change finished while a save waits is not saved: kept with the baseline before that save', () => {
+        const first = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const queued = finish(typed(first.st, 'name', 'Pre-K Blue'), opts).st;
+        expect(notSaved(first.st)).toBe(false);
+        expect(notSaved(queued)).toBe(true);
+        expect(keptOf(queued)).toEqual({ draft: { ...ROOM, childCount: '14', name: 'Pre-K Blue' }, baseline: ROOM });
+    });
+
+    test('answerAway: once the first is saved, the change kept after it is sent; invalid, it stays kept; a new record waits for the screen', () => {
+        const first = finish(typed(start(ROOM), 'childCount', '14'), { ...opts, about: { key: 'rooms:room:r1' } });
+        const queued = finish(typed(first.st, 'name', 'Pre-K Blue'), opts).st;
+        keep('rooms:room:r1', keptOf(queued));
+        const out = answerAway(queued.saves, { token: first.change.token, ok: true });
+        expect(out.status).toBe(SAVING);
+        expect(out.change.record).toMatchObject({ name: 'Pre-K Blue', childCount: 14 });
+        expect(kept('rooms:room:r1')).toBeNull();
+        expect(isWaiting({ saves: out.saves })).toBe(true);
+        // Nothing kept after it: just "Saved."
+        const lone = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, about: { key: 'k2' } });
+        expect(answerAway(lone.st.saves, { token: lone.change.token, ok: true })).toMatchObject({ status: SAVED, change: null });
+        // A later change that can't be saved stays kept.
+        const a = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, about: { key: 'k3' } });
+        keep('k3', keptOf(typed(a.st, 'childCount', 'x')));
+        const held = answerAway(a.st.saves, { token: a.change.token, ok: true });
+        expect([held.change, held.status, kept('k3').draft.childCount]).toEqual([null, "Saved. A later change to Pre-K isn't saved yet; open it again to finish.", 'x']);
+        // A new one: the screen finds what it made first.
+        const made = finish(typed(start(ROOM), 'childCount', '5'), { ...opts, about: { key: 'k4', isNew: true } });
+        keep('k4', keptOf(typed(made.st, 'name', 'Later')));
+        expect(answerAway(made.st.saves, { token: made.change.token, ok: true }).change).toBeNull();
+        // Refused: the latest draft is kept, refused.
+        const b = finish(typed(start(ROOM), 'childCount', '6'), { ...opts, about: { key: 'k5' } });
+        keep('k5', keptOf(typed(b.st, 'name', 'Later')));
+        expect(answerAway(b.st.saves, { token: b.change.token, ok: false }).kept).toEqual({ draft: { ...ROOM, childCount: '6', name: 'Later' }, baseline: ROOM, refused: true });
+    });
+
+    test('D93 a refusal follows the records: fields not typed take what someone else saved; Try again sends them', () => {
+        const out = finish(typed(start(ROOM), 'name', 'Mine'), opts);
+        const theirs = { ...ROOM, childCount: '15' };
+        const no = answer(out.st, { token: out.change.token, ok: false, error: 'Jordan changed it.' }, theirs).st;
+        expect(no.ed.draft).toMatchObject({ name: 'Mine', childCount: '15' });
+        expect(finish(no, opts).change).toBeNull();
+        expect(finish(no, { ...opts, byHand: true }).change.record).toMatchObject({ name: 'Mine', childCount: 15 });
+        // Both changed the same field: said, held.
+        const both = answer(out.st, { token: out.change.token, ok: false }, { ...ROOM, name: 'Theirs' }).st;
+        expect([both.status, both.ed.draft.name, heldReason(both)]).toEqual(["Pre-K wasn't saved: it was changed elsewhere; check before saving.", 'Mine', 'refused']);
+    });
+
+    test('D93 another admin changes a field typed here: held, said, not sent until edited again or Try again', () => {
+        const st = typed(start(ROOM), 'childCount', '14');
+        const followed = follow(st, { ...ROOM, childCount: '20' }, 'Pre-K');
+        expect([followed.status, heldReason(followed), followed.ed.draft.childCount]).toEqual(['Pre-K was changed elsewhere; check before saving.', 'refused', '14']);
+        expect(finish(followed, opts).change).toBeNull();
+        expect(finish(typed(followed, 'childCount', '16'), opts).change.record.childCount).toBe(16);
+        expect(finish(followed, { ...opts, byHand: true }).change.record.childCount).toBe(14);
+        // Undo (records back to old, nothing typed): the form follows and "Saved." goes.
+        const savedSt = { ...start(ROOM), status: SAVED };
+        expect(follow(savedSt, { ...ROOM, childCount: '9' }, 'Pre-K').status).toBe('');
+    });
+
+    test('a new record is made only by its press; its errors show as the admin works', () => {
+        const blank = start({ id: null, name: '', childCount: '' });
+        const st = typed(typed(blank, 'name', 'Garden'), 'childCount', '4');
+        expect(finish(st, { ...opts, explicit: true }).change).toBeNull();
+        expect(finish(st, { ...opts, explicit: true, byHand: true }).change.record).toMatchObject({ name: 'Garden', childCount: 4 });
+        expect(finish(typed(blank, 'childCount', 'x'), { ...opts, explicit: true }).st.errors).toEqual({ childCount: 'A whole number.' });
     });
 });
