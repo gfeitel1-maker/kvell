@@ -19,7 +19,7 @@ describe('SHOW-60 a stretch marked fine is calm, with a small mark and words, ne
         const fine = col.segments.find((s) => s.start === '09:00');
         expect(fine.end).toBe('10:15');
         expect(fine.className).toContain('kv-mark-ok');
-        expect(fine.className).toContain('seg_fine');
+        expect(fine.className).not.toContain('seg_fine');
         expect(fine.className).not.toContain('kv-mark-under');
         expect(fine.label).toBe('1 of 2');
         expect(fine.under).toBe(false);

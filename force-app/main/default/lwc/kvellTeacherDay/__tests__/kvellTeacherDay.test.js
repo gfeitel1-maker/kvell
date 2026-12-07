@@ -59,7 +59,7 @@ describe('Coverage\'s Teachers view', () => {
         expect([$(el, '.now-line'), el.now]).toEqual([null, null]);
     });
 
-    test('SHOW-42 double-booked is a problem, with the warning icon and never the hatch; closed time is grey and silent; a whole-day absence is said as all day', () => {
+    test('SHOW-42 SHOW-106 double-booked is a problem, with the warning icon and never the hatch; closed time is grey and silent; a whole-day absence is said as all day', () => {
         const data = awkwardCenter();
         data.absences = [...data.absences, { id: 'ax', teacherId: 'f', date: MONDAY, start: null, end: null }];
         const el = render(data);
@@ -72,7 +72,9 @@ describe('Coverage\'s Teachers view', () => {
         expect(conflict[0].querySelector('.sr').textContent).toMatch(/: double-booked in .+ and .+, counted in neither\.$/);
         const closed = all(el, 'li[aria-hidden="true"]');
         expect(closed.every((li) => li.className === 'seg kv-mark-closed')).toBe(true);
-        expect(closed.some((li) => li.querySelector('.seg-label')?.textContent === 'Closed')).toBe(true);
+        // SHOW-106: grey alone, no word printed in it (D103).
+        expect(closed.length).toBeGreaterThan(0);
+        expect(closed.some((li) => li.querySelector('.seg-label'))).toBe(false);
         expect(stretches(el, 'f')).toEqual([['seg seg_absent kv-mark-absent', 'Absent', 'F, all day: absent.']]);
         // Drawn within opening hours (7:30 AM to 5:30 PM), the closed time around it still grey.
         expect(column(el, 'f').querySelector('li.seg_absent').getAttribute('style')).toBe('top:45px;height:900px');
@@ -114,7 +116,7 @@ describe('Coverage\'s Teachers view', () => {
         ]);
     });
 
-    test('SHOW-42 a teacher\'s name opens their week; on today a line marks now; a closed day and nobody working say so in words', async () => {
+    test('SHOW-42 SHOW-107 SHOW-108 a teacher\'s name opens their week; on today a line marks now; a closed day and nobody working say so in words', async () => {
         const data = smallCenter();
         const el = render(data, MONDAY, { now: '10:00' });
         const opened = jest.fn();
@@ -128,7 +130,20 @@ describe('Coverage\'s Teachers view', () => {
         el.now = undefined;
         await Promise.resolve();
         expect(el.now).toBeNull();
-        expect($(render(data, '2026-12-12'), '.closed').textContent).toBe('Closed day.');
+        // SHOW-107: one sentence (D104); the frame gives it with why, and the way to the next open day (SHOW-108).
+        const closedDay = render(data, '2026-12-12');
+        expect($(closedDay, '.closed').textContent).toBe('Saturday, December 12 is a closed day.');
+        expect($(closedDay, '[data-action="next-open-day"]')).toBeNull();
+        closedDay.closedText = "Today is a closed day. The center doesn't open on Saturdays.";
+        closedDay.nextOpenDay = '2026-12-14';
+        await Promise.resolve();
+        expect($(closedDay, '.closed').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        const next = $(closedDay, '[data-action="next-open-day"]');
+        expect([next.className.includes('kv-link_forward'), next.textContent]).toEqual([true, 'Next open day']);
+        const moved = jest.fn();
+        closedDay.addEventListener('opennextday', moved);
+        next.click();
+        expect(moved.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
         expect($(render(smallCenter({ words: { teachers: 'educators' }, usualBlocks: [] })), '.closed').textContent).toBe('No educators are scheduled today.');
         const none = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
         document.body.appendChild(none);

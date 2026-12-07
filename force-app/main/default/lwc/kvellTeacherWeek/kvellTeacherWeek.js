@@ -1,14 +1,13 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects } from 'c/coverageRules';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays, closedDayWhy } from 'c/kvellGrid';
 import { canMove, moveRefusal, moveChange, blockWhat, moveForm } from 'c/kvellTeachers';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
 const ROLES = ['lead', 'assistant', 'float'];
 let tokens = 0; // each Make inactive's or cover removal's own token, so only the answer to it settles it
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
-const CLOSED_LABEL_PX = 24; // closed time at least this tall says Closed, as on the grid
 const DEFAULT_HOURS = ['07:00', '18:00'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const USUAL_PLACES = ['room', 'break', 'planning', 'onShift'];
@@ -262,7 +261,7 @@ export default class KvellTeacherWeek extends LightningElement {
      */
     dropRefusal(b, to, copy) {
         const column = this.view.columns.find((c) => c.date === to.date);
-        if (column.state === 'closed') return `${column.listLabel} is a closed day.`;
+        if (column.state === 'closed') return closedDaySentence(column.listLabel, this.input.data.words);
         if (column.state !== 'open') return `${column.listLabel} isn't loaded yet.`;
         const refused = moveRefusal(this.input.data, b, to, { copy, today: this.input.today });
         if (refused) return refused.text;
@@ -635,15 +634,20 @@ export function buildWeek({ data, today, teacherId, offset }) {
         const whole = (kind, text) => {
             column.segments.push({ key: `${day.date}-${kind}`, className: `seg seg_whole kv-mark-${kind === 'notLoaded' ? 'unknown' : 'closed'}`, style: at(range.start, range.end), label: text, said: `${fullDate}: ${text}` });
         };
-        if (day.state === 'closed') whole('closed', `${Word('closedDay', words)}`);
+        if (day.state === 'closed') {
+            // The center's word on the mark; the whole sentence, with why, on hover and to a screen reader (D104).
+            whole('closed', Word('closedDay', words));
+            const sentence = closedDaySentence(fullDate, words, closedDayWhy(data, day.date));
+            Object.assign(column.segments[0], { said: sentence, title: sentence });
+        }
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
         else if (day.state === 'unworkable') whole('unworkable', "Can't be worked out: check the center's opening hours in Setup.");
         else {
             // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
             const open = Math.max(toMinutes(day.hours.open), range.start);
             const close = Math.min(toMinutes(day.hours.close), range.end);
-            // Labelled "Closed" where there is room for the word, as the grid labels it (U3).
-            const band = (key, from, to) => ({ key: `${day.date}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : '' });
+            // Grey alone, no word printed in it, as on the grid (D103).
+            const band = (key, from, to) => ({ key: `${day.date}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
             if (open > range.start) column.segments.push(band('before', range.start, open));
             if (close < range.end) column.segments.push(band('after', close, range.end));
             for (const s of day.segments) {

@@ -1,6 +1,11 @@
 <template>
     <div class="view kv-enter" lwc:if={hasPlan}>
-        <p lwc:if={message} class="kv-card kv-surface kv-notice closed">{message}</p>
+        <div lwc:if={isClosed} class="kv-card kv-surface kv-notice closed-day">
+            <p class="closed">{closedSentence}</p>
+            <!-- D104: on a closed day, a way to the next day the center opens. -->
+            <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
+        </div>
+        <p lwc:elseif={message} class="kv-card kv-surface kv-notice closed">{message}</p>
         <div lwc:else class={frameClass}>
             <div class="scroller kv-card kv-surface kv-grid" onscroll={measure}>
                 <div class="head" style={layout.gridStyle}>

@@ -1,11 +1,10 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken, clock } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
-const CLOSED_LABEL_PX = 24; // closed time at least this tall says Closed, as on the rooms grid
 
 /**
  * Coverage's Teachers view (D90): one day, by teacher. Time runs down the left and the day's active
@@ -18,9 +17,13 @@ const CLOSED_LABEL_PX = 24; // closed time at least this tall says Closed, as on
  * are on hover and for screen readers. A teacher's name goes to their week. It never suggests anyone
  * (D23).
  *
+ * A closed day says so in one sentence (D104, `closedText` from the frame), with a link to the next
+ * day the center opens when the frame gives one (`nextOpenDay`), as the Rooms view does.
+ *
  * Inputs: `plan` (planDay's), `teachers` and `rooms` (the records, for names and order), `words`,
- * `now` ("10:20", the center's clock, only when the day shown is today).
- * Event: `openteacher` { teacherId } when a teacher's name is chosen.
+ * `now` ("10:20", the center's clock, only when the day shown is today), `closedText`, `nextOpenDay`.
+ * Events: `openteacher` { teacherId } when a teacher's name is chosen; `opennextday` when "Next open
+ * day" is chosen on a closed day.
  */
 export default class KvellTeacherDay extends LightningElement {
     input = { plan: undefined, teachers: [], rooms: [], words: undefined, now: null, width: 0 };
@@ -68,6 +71,12 @@ export default class KvellTeacherDay extends LightningElement {
         this.change('now', value ?? null);
     }
 
+    /** D104: the closed day in one sentence, from the frame. */
+    @api closedText;
+
+    /** The next day the center opens (a date), offered as a link on a closed day (D104). */
+    @api nextOpenDay;
+
     change(key, value) {
         this.input = { ...this.input, [key]: value };
         this.layout = layOut(this.input);
@@ -105,11 +114,25 @@ export default class KvellTeacherDay extends LightningElement {
         return Boolean(this.input.plan);
     }
 
-    /** A closed day, or nobody working, is said in words, never an empty grid (SHOW-6). */
-    get message() {
+    get isClosed() {
+        return Boolean(this.input.plan.closed);
+    }
+
+    /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
+    get closedSentence() {
         const { plan, words } = this.input;
-        if (plan.closed) return `${Word('closedDay', words)}.`;
-        return this.layout.columns.length ? '' : `No ${word('teachers', words)} are scheduled today.`;
+        const when = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${plan.date}T00:00:00Z`));
+        return this.closedText || closedDaySentence(when, words);
+    }
+
+    /** Nobody working is said in words, never an empty grid (SHOW-6). */
+    get message() {
+        return this.layout.columns.length ? '' : `No ${word('teachers', this.input.words)} are scheduled today.`;
+    }
+
+    /** D104: "Next open day" chosen on a closed day: the frame moves to it. */
+    goToNextOpenDay() {
+        this.dispatchEvent(new CustomEvent('opennextday', { detail: { date: this.nextOpenDay } }));
     }
 
     /** A teacher's name chosen: their week. */
@@ -173,8 +196,9 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
         if (first) groups.push({ key: `g-${t.home ?? 'none'}`, name: t.home ? roomName(t.home) : `No usual ${word('room', words)}`, from: i + 2, to: i + 2 });
         groups.at(-1).to = i + 3;
         const segments = [];
-        // Before opening and after closing: the grey of closed time, as on the rooms grid (left out for a screen reader).
-        const band = (key, from, to) => ({ key: `${t.teacherId}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : '' });
+        // Before opening and after closing: the grey of closed time alone, no word in it, as on the
+        // rooms grid (D103), left out for a screen reader.
+        const band = (key, from, to) => ({ key: `${t.teacherId}-${key}`, className: 'seg kv-mark-closed', style: at(from, to), hidden: true, label: '' });
         if (open > range.start) segments.push(band('before', range.start, open));
         if (close < range.end) segments.push(band('after', close, range.end));
         for (const s of t.segments) {

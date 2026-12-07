@@ -1291,3 +1291,28 @@ describe('SETUP-60 a center with no rooms or no teachers opens on the first setu
         expect([q(el, '.title').textContent, q(el, 'c-kvell-first-run')]).toEqual(['Today', null]);
     });
 });
+
+describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
+    test('the Rooms and Teachers views say why in one sentence and offer the next open day, which Coverage moves to', async () => {
+        const data = smallCenter({ center: { ...smallCenter().center, openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: '2026-12-14', label: 'Staff training', closed: true }] } });
+        const el = await renderDay(data);
+        expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['', null]);
+        // Saturday: the weekday it never opens, and the next open day skips Monday's closed special day.
+        for (let i = 0; i < 5; i++) nav(el, 'next').click();
+        await flush();
+        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Saturday, December 12 is a closed day. The center doesn't open on Saturdays.", '2026-12-15']);
+        view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
+        await flush();
+        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tuesday, December 15, 2026']);
+        // The Teachers view gets the same sentence, "Today" on today.
+        el.today = '2026-12-14';
+        el.shadowRoot.querySelector('[data-view="teachers"]').click();
+        el.shadowRoot.querySelector('[data-nav="today"]').click();
+        await flush();
+        const day = el.shadowRoot.querySelector('c-kvell-teacher-day');
+        expect([day.closedText, day.nextOpenDay]).toEqual(['Today is a closed day. Staff training.', '2026-12-15']);
+        day.dispatchEvent(new CustomEvent('opennextday', { detail: { date: '2026-12-15' } }));
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teacher-day').plan.date).toBe('2026-12-15');
+    });
+});

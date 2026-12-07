@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { plural } from 'c/kvellRoomFacts';
-import { NO_NAME, spoken, needsText } from 'c/kvellGrid';
+import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
 import { changedRooms, daySheet } from 'c/kvellRoundUp';
 
 const STEP = 5;
@@ -47,7 +47,7 @@ export default class KvellPrintPlan extends LightningElement {
         const base = { date, center, title: `Day summary · ${shortDate(today)}`, note: '' };
         const day = daySheet(data, today);
         if (!day) return { ...base, note: "Today's records aren't loaded yet." };
-        if (day.closed) return { ...base, note: `${Word('closedDay', words)} today.` };
+        if (day.closed) return { ...base, note: closedDayText(data, today, today) };
         return {
             ...base,
             outHead: `${Word('absent', words)} today`,
@@ -78,7 +78,7 @@ export default class KvellPrintPlan extends LightningElement {
         const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
-        if (plan.closed) return { ...base, note: `${Word('closedDay', words)} today.` };
+        if (plan.closed) return { ...base, note: closedDayText(data, today, today) };
         const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
         const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
         const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;

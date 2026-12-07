@@ -204,7 +204,7 @@ describe('one teacher\'s week', () => {
         expect(el.shadowRoot.innerHTML).not.toContain('Please may I have the day');
     });
 
-    test('TEACH-16 a closed day, a day not loaded and a day that can\'t be worked out each say so in words', () => {
+    test('TEACH-16 SHOW-107 a closed day, a day not loaded and a day that can\'t be worked out each say so in words', () => {
         const data = smallCenter({
             center: { ...smallCenter().center, specialDays: [{ id: 's', date: TUESDAY, label: 'Staff day', closed: true }] },
             range: { from: '2026-12-01', to: WEDNESDAY }
@@ -212,7 +212,9 @@ describe('one teacher\'s week', () => {
         const el = render(data, 't-ana');
         expect(shown(el, TUESDAY)).toEqual(['Closed day']);
         expect(segs(el, TUESDAY)[0].className).toBe('seg seg_whole kv-mark-closed');
-        expect(said(el, TUESDAY)).toEqual(['Tuesday, December 8: Closed day']);
+        // D104: the mark says the center's word; the sentence, with why, on hover and to a screen reader (SHOW-107).
+        expect(said(el, TUESDAY)).toEqual(['Tuesday, December 8 is a closed day. Staff day.']);
+        expect(segs(el, TUESDAY)[0].getAttribute('title')).toBe('Tuesday, December 8 is a closed day. Staff day.');
         expect(shown(el, '2026-12-10')).toEqual(['Not loaded yet']);
         expect(segs(el, '2026-12-10')[0].className).toBe('seg seg_whole kv-mark-unknown');
         const broken = render(smallCenter({ center: { ...smallCenter().center, openTime: 'early' } }), 't-ana');
@@ -613,7 +615,7 @@ describe('ACT-18 removing a cover from a teacher\'s week', () => {
 });
 
 describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
-    test('closed time before opening and after closing is the grey of closed time, left out for a screen reader; break and planning time are white with a line and their words', () => {
+    test('SHOW-106 closed time before opening and after closing is the grey of closed time with no word, left out for a screen reader; break and planning time are white with a line and their words', () => {
         const data = smallCenter({
             center: { ...smallCenter().center, openTime: '08:00', closeTime: '17:00' },
             usualBlocks: [...smallCenter().usualBlocks, { id: 'b5', teacherId: 't-ana', kind: 'break', weekday: 1, start: '12:00', end: '12:30' }]
@@ -621,10 +623,10 @@ describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
         const el = render(data, 't-ana');
         // The grid runs 7 AM to 6 PM (Ana works 7:00 to 6:00); the center is open 8:00 to 5:00.
         expect(closedBands(el, MONDAY).map((b) => [b.className, b.getAttribute('style'), b.textContent])).toEqual([
-            ['seg kv-mark-closed', 'top:0px;height:90px', 'Closed'],
-            ['seg kv-mark-closed', 'top:900px;height:90px', 'Closed']
+            ['seg kv-mark-closed', 'top:0px;height:90px', ''],
+            ['seg kv-mark-closed', 'top:900px;height:90px', '']
         ]);
-        // A sliver too short for the word stays unlabelled.
+        // A sliver is unlabelled too.
         const late = render(smallCenter({ center: { ...smallCenter().center, closeTime: '17:50' } }), 't-ana');
         expect(closedBands(late, MONDAY).map((b) => b.textContent.trim())).toEqual(['']);
         // A day with no usual blocks still shows its closed time, and still says Not scheduled.

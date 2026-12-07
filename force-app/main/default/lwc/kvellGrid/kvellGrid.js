@@ -1,15 +1,15 @@
-import { toMinutes, coverOptions } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { toMinutes, coverOptions, planDay, addDays, weekdayOf, specialDaysOn } from 'c/coverageRules';
+import { word, Word, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
  * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
- * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
- * when closed. Each stretch shows its count ("2 of 2", D70), shown only when pointed at or focused
+ * a dashed edge when no lead is present, dots when the need can't be worked out, plain grey when
+ * closed (no word printed in it, D103). Each stretch shows only its count ("2 of 2", D70, D103), shown only when pointed at or focused
  * on one under 24px, too short to hold it clear of its edges (U24), with the rest on hover and for screen
  * readers, where the count is said plainly ("1 teacher, needs 2, 1 under"); an under or no-lead stretch opens Assign cover, and a stretch with a cover
  * in it opens who is covering there, to remove one (ACT-18). A stretch the admin marked fine (D92,
- * R20) is calm, never said as covered: its count stays, with a small drawn mark, and on hover and
+ * R20) is calm white like a covered one, never said as covered: its count alone stays (D103), and on hover and
  * for screen readers "Marked fine by Dana until 11:15 AM: fewer children" (SHOW-60); it opens Assign
  * cover with the mark, to remove it (ACT-61). Stretches before opening and after
  * closing are drawn but left out of what a screen reader says (hidden).
@@ -25,7 +25,6 @@ export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
 const TINY_PX = 24; // a stretch shorter than this shows its count only when pointed at or focused (U24)
-const CLOSED_LABEL_PX = 24; // closed time at least this tall is labelled "Closed" (U3)
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -84,9 +83,9 @@ export function needsAttention(planned) {
  * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
  * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
  * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
- * Returns { needs, needsShown, segments, strip }, ready for a template: needs is said to a screen
- * reader, needsShown fits one line of a room's head (needsText), and strip is the room's whole day
- * in a thin line (D80), from dayStrip.
+ * Returns { needs, segments, strip }, ready for a template: needs is said on hover and to a screen
+ * reader only, since a room's head shows its name alone and each stretch's count says what it needs
+ * (D103), and strip is the room's whole day in a thin line (D80), from dayStrip.
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     const w = (k) => word(k, words);
@@ -116,13 +115,13 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             // Not open yet, closed: drawn, but left out of what a screen reader goes through.
             hidden: kinds.includes('closed'),
             assign: String(actionable),
-            // Closed time tall enough to hold it says so on the grid as well as on hover (U3).
-            label: kinds.includes('closed') && (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : count,
+            // Only the count is drawn (D103): closed time is grey alone, said "closed" on hover only.
+            label: kinds.includes('closed') ? '' : count,
             under: kinds.includes('under'),
             closed: kinds.includes('closed'),
             from,
             to,
-            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${fine ? ' seg_fine' : ''}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers || fine ? ' kv-target kv-focus' : ''}`,
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers || fine ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
             ariaLabel
@@ -130,7 +129,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     };
     if (!planned.hours) {
         add(range.start, range.end, ['closed'], 'closed today', false);
-        return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
+        return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
@@ -188,7 +187,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
-    return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
+    return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
 }
 
 /** SHOW-60: "Marked fine by Dana until 11:15 AM: fewer children" ("Marked fine until …" when nobody is named). */
@@ -240,9 +239,8 @@ export function dayStrip(segments, range, words) {
  * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
  * "X to Y" is kept for ratios only. A room's child count holds all day, so its need changes only in
  * its nap window; should it change any other way, the most it needs is said ("Needs up to 3").
- * `short`: the nap case as it fits one line of a room's head, "Needs 2 · nap 1" (U10).
  */
-export function needsText(planned, words, room, short = false) {
+export function needsText(planned, words, room) {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
     const needed = planned.required.filter((r) => r.need > 0);
@@ -252,7 +250,7 @@ export function needsText(planned, words, room, short = false) {
     const napping = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= room.napStart && r.start < room.napEnd;
     const day = [...new Set(needed.filter((r) => !napping(r)).map((r) => r.need))];
     const nap = [...new Set(needed.filter(napping).map((r) => r.need))];
-    if (day.length === 1 && nap.length === 1) return short ? `Needs ${day[0]} · ${word('nap', words)} ${nap[0]}` : `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
+    if (day.length === 1 && nap.length === 1) return `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
     return `Needs up to ${Math.max(...values)}`;
 }
 
@@ -312,6 +310,47 @@ export function openWeekdays(center) {
     const whole = (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
     const open = [...new Set((center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(whole).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort((a, b) => a - b);
     return open.length ? open : [1, 2, 3, 4, 5, 6, 7];
+}
+
+// ---------- closed days ----------
+
+const LONG_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
+
+/**
+ * Why the center is closed on a date (D104), when it is known: the name of each special day that
+ * closes the whole center ("Labor Day"), else "The center doesn't open on Sundays." for a weekday it
+ * never opens, else nothing (a special day with no name says no more than the sentence does).
+ */
+export function closedDayWhy(data, date) {
+    const named = specialDaysOn(data?.center?.specialDays, date)
+        .filter((d) => d.closed && !(d.roomIds ?? []).length)
+        .map((d) => d.label?.trim())
+        .filter(Boolean);
+    if (named.length) return named.join(', ');
+    if (!openWeekdays(data?.center).includes(weekdayOf(date))) return closedWeekdayReason(WEEKDAY.format(new Date(`${date}T00:00:00Z`)));
+    return '';
+}
+
+/**
+ * A closed day in one sentence, in the center's words (D104): "Today is a closed day. The center
+ * doesn't open on Sundays." on today, else "Saturday, December 12 is a closed day. Labor Day."
+ */
+export function closedDayText(data, date, today) {
+    const when = date === today ? 'Today' : LONG_DAY.format(new Date(`${date}T00:00:00Z`));
+    return closedDaySentence(when, data?.words, closedDayWhy(data, date));
+}
+
+/**
+ * The first day after `date` that the center opens, as the rules plan it (special days, every room
+ * closed), looking up to a year ahead; null when there is none in that time.
+ */
+export function nextOpenDay(data, date) {
+    for (let n = 1; n <= 366; n++) {
+        const next = addDays(date, n);
+        if (!planDay(data, next).closed) return next;
+    }
+    return null;
 }
 
 // ---------- problem bands ----------
