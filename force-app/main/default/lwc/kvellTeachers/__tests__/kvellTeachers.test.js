@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
@@ -98,6 +99,7 @@ function center(overrides = {}) {
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('the teachers list', () => {
@@ -612,7 +614,8 @@ describe('a teacher\'s details', () => {
     test('TEACH-6 a new teacher sent, then another chosen before the answer: the chosen teacher and their draft stay', async () => {
         const data = center();
         const withGil = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
-        for (const moveOn of [(el) => choose(el, 't-ben'), async (el) => { $(el, '[data-action="add"]').click(); await flush(); }]) {
+        // (Add teacher pressed again takes the waiting add back instead: SHOW-134, tested below.)
+        for (const moveOn of [(el) => choose(el, 't-ben')]) {
             const el = render(data);
             const saved = listen(el, 'save');
             $(el, '[data-action="add"]').click();
@@ -2020,7 +2023,11 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
         const back = render(center());
         const sent = listen(back, 'save');
         await choose(back, 't-ana');
-        expect($(back, '[data-field="email"]').value).toBe('ana@example.org');
+        // Its first save still waits (handed to the frame, taken back here): nothing is sent twice,
+        // and the change kept after it goes once that save is answered.
+        expect([$(back, '[data-field="email"]').value, sent.mock.calls.length, $(back, '.status').textContent]).toEqual(['ana@example.org', 0, 'Saving…']);
+        back.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
         expect(changes(sent)[0]).toMatchObject({ record: { id: 't-ana', name: 'Ana Two', email: 'ana@example.org' } });
         expect(saved).toHaveBeenCalledTimes(1);
     });
@@ -2193,3 +2200,157 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
     });
 });
 
+describe('SHOW-134 re-review: a new teacher or block is never made twice; saves outlive the screen', () => {
+    const creates = (handler) => changes(handler).filter((c) => c.kind === 'teacher' && !c.record?.id);
+    const addZed = async (el) => {
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Zed Example');
+        $(el, '[data-action="create"]').click();
+        await flush();
+        await type(el, '[data-field="email"]', 'zed@example.invalid');
+    };
+    const withZed = () => {
+        const data = smallCenter();
+        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true }] };
+    };
+    const addWednesdayBreak = async (el) => {
+        await choose(el, 't-ana');
+        $(el, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        await type(el, '[data-form] [data-field="kind"]', 'break');
+        await type(el, '[data-form] [data-field="start"]', '10:00');
+        await type(el, '[data-form] [data-field="end"]', '10:30');
+    };
+    const withBreak = () => {
+        const data = smallCenter();
+        return { ...data, usualBlocks: [...data.usualBlocks, block('b-new', 't-ana', 'break', 3, '10:00', '10:30', { roomId: null })] };
+    };
+
+    test('TEACH-6 SHOW-134 Add teacher pressed, changed while it saves, closed, Add teacher again: the save is taken back, never a second add', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        expect(creates(saved)).toHaveLength(1);
+        $(el, '[data-panel="details"] [data-action="close"]').click();
+        await flush();
+        expect($(el, '.status').textContent).not.toMatch(/to finish it/);
+        $(el, '[data-action="add"]').click();
+        await flush();
+        expect([$(el, '[data-field="name"]').value, $(el, '.status').textContent]).toEqual(['Zed Example', 'Saving…']);
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(creates(saved)).toHaveLength(1);
+        el.data = withZed();
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(creates(saved)).toHaveLength(1);
+        expect(changes(saved).at(-1)).toMatchObject({ kind: 'teacher', record: { id: 't-zed', email: 'zed@example.invalid' } });
+    });
+
+    test('TEACH-9 SHOW-134 a new block changed while it is made, closed, Add to Wednesday again: the save is taken back, never a second block', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addWednesdayBreak(el);
+        expect(saved).toHaveBeenCalledTimes(1);
+        await type(el, '[data-form] [data-field="end"]', '10:45');
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        $(el, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        expect([$(el, '[data-form] [data-field="end"]').value, saved.mock.calls.length]).toEqual(['10:45', 1]);
+        el.data = withBreak();
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(changes(saved)[1])).toContain('b-new');
+        expect(JSON.stringify(changes(saved)[1])).toContain('10:45');
+    });
+
+    test('TEACH-6 SHOW-134 leaving Teachers while a new teacher is made, its answer heard by the frame: Add teacher opens the teacher made', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        document.body.removeChild(el);
+        expect(frameHeard({ token: changes(saved)[0].token, ok: true })).not.toBeNull();
+        const back = render(withZed());
+        const again = listen(back, 'save');
+        $(back, '[data-action="add"]').click();
+        await flush();
+        expect(panel(back, 'details').querySelector('h2').textContent).toBe('Zed Example');
+        expect(changes(again)).toEqual([expect.objectContaining({ kind: 'teacher', record: expect.objectContaining({ id: 't-zed', email: 'zed@example.invalid' }) })]);
+    });
+
+    test('TEACH-6 SHOW-134 leaving Teachers while a new teacher is made, back before the answer: Add teacher takes the save back', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        document.body.removeChild(el);
+        const back = render();
+        const again = listen(back, 'save');
+        $(back, '[data-action="add"]').click();
+        await flush();
+        expect($(back, '.status').textContent).toBe('Saving…');
+        $(back, '[data-action="create"]').click();
+        await flush();
+        expect(again).not.toHaveBeenCalled();
+        back.data = withZed();
+        back.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(changes(again)).toEqual([expect.objectContaining({ record: expect.objectContaining({ id: 't-zed', email: 'zed@example.invalid' }) })]);
+    });
+
+    test('TEACH-9 SHOW-134 leaving while a new block is made, its answer heard by the frame: Add to Wednesday opens the block made, never a second one', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addWednesdayBreak(el);
+        await type(el, '[data-form] [data-field="end"]', '10:45');
+        document.body.removeChild(el);
+        frameHeard({ token: changes(saved)[0].token, ok: true });
+        const back = render(withBreak());
+        const again = listen(back, 'save');
+        await choose(back, 't-ana');
+        $(back, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        expect(changes(again)).toHaveLength(1);
+        expect(JSON.stringify(changes(again)[0])).toContain('b-new');
+        expect(JSON.stringify(changes(again)[0])).toContain('10:45');
+    });
+
+    test('TEACH-9 SHOW-134 a new block kept unsaved and opened again is never made by opening it', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        $(el, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        // Times first (a room block with no room can't be saved), then a kind picked, not yet left:
+        // a new block that could be made, never sent.
+        await type(el, '[data-form] [data-field="start"]', '10:00');
+        await type(el, '[data-form] [data-field="end"]', '10:30');
+        const kind = $(el, '[data-form] [data-field="kind"]');
+        kind.value = 'break';
+        kind.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved).not.toHaveBeenCalled();
+        document.body.removeChild(el);
+        const back = render();
+        const again = listen(back, 'save');
+        await choose(back, 't-ana');
+        $(back, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        expect([saved.mock.calls.length, again.mock.calls.length]).toEqual([0, 0]);
+    });
+
+    test('TEACH-4 SHOW-134 a teacher\'s save refused while Teachers is gone comes back refused: nothing sent on opening', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        document.body.removeChild(el);
+        frameHeard({ token: changes(saved)[0].token, ok: false, error: 'No.' });
+        const back = render();
+        const again = listen(back, 'save');
+        await choose(back, 't-ana');
+        expect([$(back, '[data-field="email"]').value, again.mock.calls.length, Boolean($(back, '[data-action="retry"]'))]).toEqual(['ana@example.org', 0, true]);
+    });
+});

@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { SAVING, start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
@@ -186,11 +186,10 @@ export default class KvellTeachers extends LightningElement {
      * Opening a teacher or block again while its save, handed to the screen when its editor went,
      * still waits: the editor takes that save back, so it is answered there and nothing is sent
      * twice; a change finished meanwhile (`held`, the draft kept after it) goes once it is answered
-     * (SHOW-134). Null when none of its saves waits. Only an existing teacher or block: Add opens a
-     * fresh new one, while a new one still being made is answered by the screen (answerAway).
+     * (SHOW-134). Null when none of its saves waits. A new one still being made is taken back too, so
+     * Add teacher (or Add to a day) pressed again only waits for it: never a second add.
      */
     takeBack(key, values, held) {
-        if (!values.id) return null;
         const mine = forget(this.away, (about) => about.key !== key);
         if (!waiting(mine)) return null;
         this.away = forget(this.away, { key });
@@ -313,9 +312,19 @@ export default class KvellTeachers extends LightningElement {
         this.update({ today: value });
     }
 
-    /** Leaving the screen: a draft that isn't saved is kept for when the admin comes back (D108). */
+    /** Saves handed to the frame when this screen last went, still waiting: back here (SHOW-134). */
+    connectedCallback() {
+        this.away = merge(this.away, takeOrphans((key) => key.startsWith('teachers:')));
+    }
+
+    /**
+     * Leaving the screen: a draft that isn't saved is kept for when the admin comes back (D108), and
+     * the saves still waiting go to the frame, which answers them (SHOW-134).
+     */
     disconnectedCallback() {
         this.keepDrafts();
+        handOff(merge(merge(this.away, this.state.teacher?.saves), this.state.block?.saves));
+        this.away = NO_SAVES;
     }
 
     update(changes) {
@@ -375,6 +384,15 @@ export default class KvellTeachers extends LightningElement {
             this.update({ chosenId: id, teacher: back, block: null, copying: false, status: SAVING });
             return;
         }
+        // A new teacher whose Add was pressed before the admin left, made since: opened as that
+        // teacher, what was typed after the press sent to them, never a second add (SHOW-134).
+        const made = !id && madeFrom(held, this.teachers(), (t) => nameOf(t) === held.making.name);
+        if (made) {
+            this.focusNext = '[data-editor-title]';
+            this.update({ chosenId: made.id, teacher: resume({ draft: { ...held.draft, id: made.id }, baseline: draftOf(made) }), block: null, copying: false, status: '' });
+            this.finishTeacher(true);
+            return;
+        }
         this.update({ chosenId: id, teacher: held ? resume(held) : start(values), block: null, copying: false, status });
         if (held) this.finishTeacher(true);
     }
@@ -398,6 +416,8 @@ export default class KvellTeachers extends LightningElement {
             return '';
         }
         keep(teacherKey(st.ed.draft.id), keptOf(st));
+        // Its Add already pressed and still being made: it goes on by itself, so nothing says to press again.
+        if (!st.ed.draft.id && isWaiting(st)) return '';
         if (!st.ed.draft.id) return `The new ${word('teacher', this.words)} isn't added yet; choose ${this.view.addLabel} to finish it.`;
         return `Your changes to ${st.ed.baseline.name.trim() || NO_NAME} aren't saved yet; choose them again to finish.`;
     }
@@ -413,12 +433,14 @@ export default class KvellTeachers extends LightningElement {
         }
         this.finishBlock();
         const next = this.state.block;
+        const making = isWaiting(next);
         this.handAway(next);
         if (!notSaved(next)) {
             letGo(blockKey(this.state.chosenId, form));
             return '';
         }
         keep(blockKey(this.state.chosenId, form), keptOf(next));
+        if (!form.id && making) return '';
         if (!form.id) return `The new block on ${DAY_NAMES[form.day]} isn't added yet; choose Add to ${DAY_NAMES[form.day]} to finish it.`;
         const day = weekdayNumber(next.ed.baseline.weekday);
         return `Your change to the block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"} isn't saved yet; choose its Change to finish it.`;
@@ -591,10 +613,23 @@ export default class KvellTeachers extends LightningElement {
             this.update({ block: back, copying: false, justSaved: null, status: SAVING });
             return;
         }
+        // A new block whose save was sent before the admin left, made since: opened as that block,
+        // what was typed after it sent as a change to it, never a second one (SHOW-134).
+        const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today);
+        const landed = !values.id && madeFrom(held, mine, (b) => weekdayNumber(b.weekday) === weekdayNumber(held.draft.weekday)
+            && b.kind === held.draft.kind && (b.roomId ?? '') === (held.draft.kind === 'room' ? held.draft.roomId ?? '' : '') && b.start === held.draft.start);
+        if (landed) {
+            const form = { ...held.draft, key: values.key, id: landed.id };
+            this.focusNext = focus;
+            this.update({ block: resume({ draft: form, baseline: formOfBlock(landed, values.key) }), copying: false, justSaved: null, status: '' });
+            this.finishBlock(true);
+            return;
+        }
         const st = held ? resume({ ...held, draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
         this.focusNext = focus;
         this.update({ block: st, copying: false, justSaved: null, status });
-        if (held) this.finishBlock(true);
+        // A kept draft shows what stops it; a new one is never made just by opening it (only an edit does).
+        if (held) this.finishBlock(true, false, !values.id);
     }
 
     startBlock(event) {
@@ -656,7 +691,7 @@ export default class KvellTeachers extends LightningElement {
      * otherwise its errors show (only on the fields changed, unless `all`). Move… and Copy… wait for their button.
      * `byHand` (Try again) sends a held draft again.
      */
-    finishBlock(all = false, byHand = false) {
+    finishBlock(all = false, byHand = false, noCreate = false) {
         const st = this.state.block;
         if (!st || st.ed.draft.mode) return st;
         const form = st.ed.draft;
@@ -680,7 +715,9 @@ export default class KvellTeachers extends LightningElement {
             about: { kind: 'block', isNew: !form.id, teacherId, formKey: form.key, lands: plan.lands, known: idsOf(this.state.data.usualBlocks), key: blockKey(teacherId, form) },
             prefix: 'block',
             name: form.id ? `The block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"}` : `The new block on ${DAY_NAMES[form.day]}`,
-            byHand
+            byHand,
+            // Opening a kept new block shows what stops it, and makes nothing.
+            explicit: noCreate && !form.id
         });
         const next = all ? out.st : { ...out.st, errors: touchedOnly(out.st.errors, out.st.ed, BLOCK_ERROR_OF) };
         if (out.change) this.send(out.change);
