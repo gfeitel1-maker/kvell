@@ -121,72 +121,10 @@ public with sharing class KvellController {
     }
 
     /**
-     * Saves a cover the admin chose in Assign cover. Times arrive as "HH:MM". The rules have
-     * already shown its effects; validation rules still refuse impossible times (R11). Every
-     * other refusal is a sentence an admin can act on, never Salesforce's own wording (ACT-7).
-     */
-    @AuraEnabled
-    public static Id addCover(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
-        Kvell_Cover__c cover = coverFor(teacherId, roomId, coverDate, startTime, endTime);
-        try {
-            insert as user cover;
-        } catch (DmlException e) {
-            throw refusal(e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
-        } catch (SecurityException e) {
-            throw refusal(NO_ACCESS); // user mode refused the object or a field
-        }
-        return cover.Id;
-    }
-
-    /**
-     * A cover checked as addCover checks it (ACT-7), not yet saved: the door (KvellDoor) saves it
-     * with its history entry, after looking at what changed since the admin's records were read.
-     */
-    public static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
-        return coverFor(teacherId, roomId, null, coverDate, startTime, endTime);
-    }
-
-    /**
-     * The same for a room or a special program (D106, ACT-67): a cover names exactly one of the two,
-     * refused in plain words otherwise (ACCESS-38).
-     */
-    public static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Id programId, Date coverDate, String startTime, String endTime) {
-        if (teacherId == null) throw refusal('Choose a teacher.');
-        if (roomId != null && programId != null) throw refusal('A cover is for one room or one special program, not both.');
-        if (roomId == null && programId == null) throw refusal('Choose a room.');
-        if (coverDate == null) throw refusal('Choose a date.');
-        if (String.isBlank(startTime)) throw refusal('Choose a start time.');
-        if (String.isBlank(endTime)) throw refusal('Choose an end time.');
-        Time startAt = wallClock(startTime);
-        Time endAt = wallClock(endTime);
-        if (!Schema.SObjectType.Kvell_Cover__c.isCreateable()
-            || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()
-            || !Schema.SObjectType.Kvell_Room__c.isAccessible()) {
-            throw refusal(NO_ACCESS);
-        }
-        if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
-            throw refusal('That teacher isn\'t in Kvell any more.');
-        }
-        if (programId != null) {
-            if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
-                throw refusal('That special program isn\'t in Kvell any more.');
-            }
-            return new Kvell_Cover__c(
-                Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
-            );
-        }
-        if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
-            throw refusal('That room isn\'t in Kvell any more.');
-        }
-        return new Kvell_Cover__c(
-            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
-        );
-    }
-
-    /**
-     * Kvell's one door for every change a screen makes (HIST): addCover, saveRecord(s) and
-     * removeRecord, as steps run all or nothing with their history entry, refused with nothing saved
-     * when someone saved a record since `seen`; and Undo (R15). Answers in plain words, never throws.
+     * Kvell's one door for every change a screen makes (HIST): a cover (the only way one is made,
+     * HIST-19), saveRecord(s) and removeRecord, as steps run all or nothing with their history entry,
+     * refused with nothing saved when someone saved a record since `seen`; and Undo (R15). Answers in
+     * plain words, never throws.
      */
     @AuraEnabled
     public static Map<String, Object> applyChange(String change) {
@@ -421,14 +359,6 @@ public with sharing class KvellController {
 
     private static final String NO_ACCESS =
         'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
-
-    /** "HH:MM" on a 24-hour clock, 00:00 to 23:59. */
-    private static Time wallClock(String value) {
-        if (!Pattern.matches('([01]\\d|2[0-3]):[0-5]\\d', value)) {
-            throw refusal('"' + value + '" isn\'t a time. Use hours and minutes, like 09:30.');
-        }
-        return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.right(2)), 0, 0);
-    }
 
     /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
     private static AuraHandledException refusal(String message) {

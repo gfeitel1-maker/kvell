@@ -57,7 +57,13 @@ describe('checks before saving', () => {
         expect([readWhole(''), readWhole('  '), readWhole(undefined), readWhole(' 7 '), readWhole('-1'), readWhole('1e2'), readWhole(3)]).toEqual([null, null, null, 7, NaN, NaN, 3]);
     });
 
-    test('ROOMS-5 a room passes, or fails in words, as the Salesforce rules would', () => {
+    test('ROOMS-5 ROOMS-40 a room passes, or fails in words, as the Salesforce rules would', () => {
+        // ROOMS-40: a room's own hours are checked with it, a blank one standing for the center's.
+        const center = { openTime: '07:00', closeTime: '18:00' };
+        expect(checkRoom(room({ openTime: '08:00', closeTime: '' }), undefined, center).record).toMatchObject({ openTime: '08:00', closeTime: null });
+        expect(checkRoom(room({ openTime: '', closeTime: '06:00' }), undefined, center).errors).toEqual({ closeTime: "Closing must be after opening: the center's opening time is 7:00 AM." });
+        expect(checkRoom(room({ openTime: '08:02', closeTime: '' }), undefined, center).errors).toEqual({ openTime: 'Use a time on a 5-minute mark, such as 6:30 or 6:35.' });
+        expect(checkRoom(room()).record).not.toHaveProperty('openTime');
         expect(checkRoom(room()).record).toEqual({ name: 'Garden', displayOrder: null, childCount: 4, napStart: null, napEnd: null, active: true, ageGroupIds: [] });
         expect(checkRoom(room({ id: 'r1', napStart: '12:00', napEnd: '12:05' })).record).toMatchObject({ id: 'r1', napStart: '12:00', napEnd: '12:05' });
         expect(checkRoom(room({ name: undefined, napStart: '9am', napEnd: '24:00' })).errors).toEqual({

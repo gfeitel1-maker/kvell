@@ -64,9 +64,6 @@ public with sharing class KvellDoor {
         } catch (DmlException e) {
             Database.rollback(sp);
             return answer('refused', e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
-        } catch (AuraHandledException e) {
-            Database.rollback(sp);
-            return answer('refused', e.getMessage());
         } catch (Exception e) {
             Database.rollback(sp);
             if (isAccess(e)) return answer('refused', NO_ACCESS);
@@ -128,13 +125,14 @@ public with sharing class KvellDoor {
     }
 
     /**
-     * A cover chosen in Assign cover: the same plain refusals as addCover (ACT-7), then a fresh look
-     * at what changed since the admin's records were read: another cover for this teacher or in this
-     * room (or special program, HIST-16) then, the teacher's usual schedule or an absence, or the room
-     * or program itself (D93, HIST). A cover names a room or a special program (ACT-67).
+     * A cover chosen in Assign cover, the only way a cover is made (HIST-19): its plain refusals
+     * (ACT-7), then a fresh look at what changed since the admin's records were read: another cover
+     * for this teacher or in this room (or special program, HIST-16) then, the teacher's usual
+     * schedule or an absence, or the room or program itself (D93, HIST). A cover names a room or a
+     * special program (ACT-67).
      */
     private static Map<String, Object> cover(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
-        Kvell_Cover__c c = KvellController.coverFor(
+        Kvell_Cover__c c = coverFor(
             (Id) step.get('teacherId'), (Id) step.get('roomId'), (Id) step.get('programId'),
             step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
             (String) step.get('start'), (String) step.get('end')
@@ -211,6 +209,54 @@ public with sharing class KvellDoor {
     }
 
     /**
+     * A cover checked (ACT-7), not yet saved: a teacher, exactly one room or special program
+     * (ACCESS-38), a date and times, each refused in a plain sentence when missing, not a time, or no
+     * longer in Kvell.
+     */
+    private static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Id programId, Date coverDate, String startTime, String endTime) {
+        if (teacherId == null) throw new RefusalException('Choose a teacher.');
+        if (roomId != null && programId != null) throw new RefusalException('A cover is for one room or one special program, not both.');
+        if (roomId == null && programId == null) throw new RefusalException('Choose a room.');
+        if (coverDate == null) throw new RefusalException('Choose a date.');
+        if (String.isBlank(startTime)) throw new RefusalException('Choose a start time.');
+        if (String.isBlank(endTime)) throw new RefusalException('Choose an end time.');
+        Time startAt = wallClock(startTime);
+        Time endAt = wallClock(endTime);
+        if (!Schema.SObjectType.Kvell_Cover__c.isCreateable()
+            || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()
+            || !Schema.SObjectType.Kvell_Room__c.isAccessible()) {
+            throw new RefusalException(NO_ACCESS);
+        }
+        if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
+            throw new RefusalException('That teacher isn\'t in Kvell any more.');
+        }
+        if (programId != null) {
+            if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
+                throw new RefusalException('That special program isn\'t in Kvell any more.');
+            }
+            return new Kvell_Cover__c(
+                Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
+            );
+        }
+        if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
+            throw new RefusalException('That room isn\'t in Kvell any more.');
+        }
+        return new Kvell_Cover__c(
+            Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
+        );
+    }
+
+    /**
+     * HIST-19: a cover is made only by a cover step, with its checks, and never changed in place: a
+     * plain record step making or changing one is refused, with nothing saved.
+     */
+    private static void notACover(String o) {
+        if (o == 'Kvell_Cover__c') {
+            throw new RefusalException('Kvell adds a ' + word('cover', 'cover') + ' only through Assign cover. To change one, remove it and add it again. Nothing was saved.');
+        }
+    }
+
+    /**
      * HIST-16: a cover for a special program is refused when any day the program is placed on was
      * placed, changed or removed after the admin's records were read (D93), as the program itself is:
      * the cover's date may no longer be one it runs on. A day saved since is seen by when it was saved;
@@ -253,6 +299,7 @@ public with sharing class KvellDoor {
     /** A new record. A field's value "@ref" is the id of a record an earlier step made. */
     private static Map<String, Object> create(Map<String, Object> step, Map<String, Id> made) {
         String o = objectOf(step);
+        notACover(o);
         Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
         SObject record = Schema.getGlobalDescribe().get(o).newSObject();
         Map<String, Object> after = new Map<String, Object>();
@@ -271,6 +318,7 @@ public with sharing class KvellDoor {
     /** A record changed: locked, compared with when the admin read it (D93), then saved. */
     private static Map<String, Object> changeRecord(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String o = objectOf(step);
+        notACover(o);
         Id id = idOf(step);
         Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
         Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
@@ -775,8 +823,7 @@ public with sharing class KvellDoor {
                     return Date.valueOf(text);
                 }
                 when TIME {
-                    if (!Pattern.matches('([01]\\d|2[0-3]):[0-5]\\d(:00(\\.0{1,3})?Z?)?', text)) throw new RefusalException('"' + text + '" isn\'t a time. Use hours and minutes, like 09:30.');
-                    return Time.newInstance(Integer.valueOf(text.left(2)), Integer.valueOf(text.substring(3, 5)), 0, 0);
+                    return wallClock(text);
                 }
                 when DATETIME {
                     return (Datetime) JSON.deserialize('"' + text + '"', Datetime.class);
@@ -799,6 +846,19 @@ public with sharing class KvellDoor {
         } catch (Exception e) {
             throw new RefusalException('"' + text + '" isn\'t a value ' + f.getLabel() + ' can hold.');
         }
+    }
+
+    /**
+     * Every time the door takes, a cover's or a field's, read one way: hours and minutes on a 24-hour
+     * clock ("09:30", 00:00 to 23:59), which may carry Salesforce's zero seconds ("09:30:00.000Z", as
+     * the history keeps it). Anything else is refused in plain words (ACT-7).
+     */
+    @TestVisible
+    private static Time wallClock(String value) {
+        if (value == null || !Pattern.matches('([01]\\d|2[0-3]):[0-5]\\d(:00(\\.0{1,3})?Z?)?', value)) {
+            throw new RefusalException('"' + value + '" isn\'t a time. Use hours and minutes, like 09:30.');
+        }
+        return Time.newInstance(Integer.valueOf(value.left(2)), Integer.valueOf(value.substring(3, 5)), 0, 0);
     }
 
     /** A field's value as plain data for the history: a date as 2026-12-08, a time as 10:45:00.000Z. */
