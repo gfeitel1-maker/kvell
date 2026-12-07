@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellCoverPanel from 'c/kvellCoverPanel';
+import KvellCoverPanel, { forgetAsked } from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
@@ -23,6 +23,7 @@ const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
 
 afterEach(() => {
     clearPage();
+    forgetAsked(); // the ticks last the window; each test is a window of its own
 });
 
 describe('SHOW-85 how to reach each teacher, on their row', () => {

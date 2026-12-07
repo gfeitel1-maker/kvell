@@ -8,6 +8,12 @@ const focused = new WeakSet(); // panels that have taken focus once (not a field
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
 // Assign cover shares it) and never saved, so it is the admin's own note of who they have called.
 const asked = new Set();
+
+/** Forget who was ticked "Asked, waiting", as closing the window does: for tests, each of which is a window of its own. */
+export function forgetAsked() {
+    asked.clear();
+}
+
 // An email address Kvell can open a message to: one @, no spaces, nothing that would add to the link.
 const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
 
