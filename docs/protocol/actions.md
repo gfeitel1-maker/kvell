@@ -8,7 +8,7 @@ one door, with its history and Undo ([history.md](history.md)); messages to teac
 | ID | Statement | Status |
 | --- | --- | --- |
 | ACT-1 | An admin MAY open Kvell, which MUST open on the center's today in the center's time zone, with that today's month and the 31 days after it held wherever the center is, and MAY move a day back, a day forward, or back to today. | in force |
-| ACT-2 | Each day MUST be planned only from its own records: a day outside the records held MUST show "Loading…", never a plan made without them, and MUST ask for its records. | in force |
+| ACT-2 | Each day MUST be planned only from its own records: a day outside the records held MUST show "Loading…", never a plan made without them, and MUST ask for its records. A day held that the rules can't plan (the center's opening hours aren't times) MUST say so wherever it is shown, never "Loading…" or "Not loaded yet": "Today can't be worked out: check the center's opening hours in Setup." on Today, the printed plan and Coverage (for another day, "This day can't …"), "Can't be worked out: check the center's opening hours in Setup." on a teacher's or a room's week, and "Can't be worked out" in a week's or month's day. | in force |
 | ACT-3 | A load's first and last dates MUST be at most 62 days apart; a missing, backwards or longer range MUST be refused. | in force |
 | ACT-4 | When records from an older, slower load arrive after a newer one, they MUST NOT replace it. | in force |
 | ACT-5 | An admin MAY choose a room's under stretch to open Assign cover. Closing it, pressing Escape or moving to another day MUST put it away and MUST NOT save anything; it MUST also close, saving nothing, when records reload with its room no longer active or no longer on the list (SHOW-26). | in force |

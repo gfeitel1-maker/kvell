@@ -30,27 +30,15 @@
 import { describeChange, toDoorSteps, undoneAsChange } from 'c/kvellRecords';
 import { draftsFor } from 'c/kvellMessages';
 import { word } from 'c/kvellWords';
-import { addDays } from 'c/coverageRules';
+import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 
-export const BEFORE = 7; // days read before a date, or from the first of its month if earlier
-export const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
+// Which dates are read around a date is coverageHeld's one definition, handed on here for the save's callers.
+export { BEFORE, AFTER, windowAround, centeredOn };
 export const NOTHING_TO_UNDO = 'Nothing to undo since you opened Kvell.';
 
 const CHANGES = ['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'undo'];
 
 let groups = 0; // each action's own group id, so its history entries read together
-
-/** The dates read around `date`: a week before, or from the first of its month (so the home's month, D58, is whole) if earlier. */
-export function windowAround(date) {
-    const weekBack = addDays(date, -BEFORE);
-    const monthStart = `${date.slice(0, 7)}-01`;
-    return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
-}
-
-/** The date a window of records is read around, so a reload keeps the same window. */
-export function centeredOn(range) {
-    return addDays(range.to, -AFTER);
-}
 
 /**
  * The save sequence over one door. `now` gives the clock for group ids.

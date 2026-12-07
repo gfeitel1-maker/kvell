@@ -1,0 +1,75 @@
+/**
+ * Which dates the records held cover, and a day's plan only when they do.
+ *
+ * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
+ * connector reuse it unchanged. A data set may carry `range` ({ from, to }, both included): the dates
+ * its dated records were read for. A day outside them would be planned with no covers or absences and
+ * look fine, so it is never planned (ACT-2): every screen asks `heldDay`, never planDay directly for a
+ * date that may not be held. With no range, every date is held (a data set built whole, as in tests).
+ *
+ * It is also the one definition of which dates are read around a date (`windowAround`, the save
+ * sequence and the connector) and which dates today's screens need held (`neededForToday`, ACT-1,
+ * ACT-17, SHOW-22): today's week and month and the 31 days after today.
+ */
+
+import { planDay, addDays, weekdayOf } from 'c/coverageRules';
+
+export const BEFORE = 7; // days read before a date, or from the first of its month if earlier
+export const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
+
+/** Is this date inside the records held (all of them when the data doesn't say which): ACT-2, LEAVE-22. */
+export function isHeld(range, date) {
+    return !range?.from || !range?.to || (date >= range.from && date <= range.to);
+}
+
+/** Every date from `from` to `to` is inside the records held (all of them when no range is given). */
+export function holdsAll(range, from, to) {
+    return isHeld(range, from) && isHeld(range, to);
+}
+
+const NOT_LOADED = Object.freeze({ status: 'notLoaded', plan: null });
+const UNWORKABLE = Object.freeze({ status: 'unworkable', plan: null });
+// Per data set, the dates the rules couldn't plan, so a center whose hours can't be read isn't
+// planned again (and fails again) every time a screen draws. A plan worked out is kept by planDay.
+const unworkableByData = new WeakMap();
+
+/**
+ * ACT-2: a date's plan, only when its records are held. { status, plan }:
+ *   planned     plan is planDay's (the one plan every screen shares, ACT-15)
+ *   notLoaded   no data yet, or the date is outside the records held; plan null
+ *   unworkable  the rules can't plan it (the center's opening hours can't be read as times); plan null.
+ *               Kept per data set and date, so it isn't tried again until new records arrive.
+ */
+export function heldDay(data, date) {
+    if (!data || !date || !isHeld(data.range, date)) return NOT_LOADED;
+    if (unworkableByData.get(data)?.has(date)) return UNWORKABLE;
+    try {
+        return { status: 'planned', plan: planDay(data, date) };
+    } catch {
+        if (!unworkableByData.has(data)) unworkableByData.set(data, new Set());
+        unworkableByData.get(data).add(date);
+        return UNWORKABLE;
+    }
+}
+
+/** The dates read around `date`: a week before, or from the first of its month (so the home's month, D58, is whole) if earlier. */
+export function windowAround(date) {
+    const weekBack = addDays(date, -BEFORE);
+    const monthStart = `${date.slice(0, 7)}-01`;
+    return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
+}
+
+/** The date a window of records is read around, so a reload keeps the same window. */
+export function centeredOn(range) {
+    return addDays(range.to, -AFTER);
+}
+
+/**
+ * ACT-1, ACT-17, SHOW-22: the dates today's screens need held: from today's Monday, or the first of
+ * today's month if earlier, to the 31st day after today. windowAround(today) always holds them.
+ */
+export function neededForToday(today) {
+    const monday = addDays(today, 1 - weekdayOf(today));
+    const monthStart = `${today.slice(0, 7)}-01`;
+    return { from: monthStart < monday ? monthStart : monday, to: addDays(today, AFTER) };
+}

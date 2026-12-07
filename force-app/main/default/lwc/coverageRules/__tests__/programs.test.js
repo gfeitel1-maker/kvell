@@ -1,4 +1,4 @@
-import { planDay, coverOptions, programsOn, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { planDay, coverOptions, programDayDates, programDayOccurs } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
 import { placeName, placesById, sortPlaces } from 'c/coveragePlaces';
@@ -30,7 +30,7 @@ describe('special programs placed on days (D106)', () => {
         ]);
         expect(club.under).toEqual([{ short: 2, start: '15:30', end: '18:00' }]);
         expect(planDay(center(), TUESDAY).rooms.some((r) => r.kind === 'program')).toBe(false);
-        expect(programsOn(center(), MONDAY).map((r) => r.programId)).toEqual(['p-club']);
+        expect(planDay(center(), MONDAY).rooms.filter((r) => r.kind === 'program').map((r) => r.programId)).toEqual(['p-club']);
     });
 
     test('R27 a program day repeats weekly to its last date, except a day taken off, and uses its own hours when it has them', () => {
@@ -38,7 +38,7 @@ describe('special programs placed on days (D106)', () => {
         expect(programDayDates(data.programDays[0], '2026-12-01', '2026-12-31')).toEqual([SATURDAY, '2026-12-19']);
         expect(programDayOccurs(data.programDays[0], '2026-12-26')).toBe(false);
         const skipped = { ...data, programDays: [{ ...data.programDays[0], skippedDates: ['2026-12-19'], start: '10:00' }, data.programDays[1]] };
-        expect(programsOn(skipped, '2026-12-19')).toEqual([]);
+        expect(planDay(skipped, '2026-12-19').rooms.filter((r) => r.kind === 'program')).toEqual([]);
         expect(entry(planDay(skipped, SATURDAY), 'p-gym').hours).toEqual({ open: '10:00', close: '12:00' });
     });
 

@@ -114,6 +114,26 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   is the problem R28 flagged. Screens never work it out again: `needUnknownWords` in kvellGrid is
   the one place that words it, for Coverage ("Need unknown: …") and Today ("Its need can't be worked
   out: …"). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
+- **Assign cover asks without planning again, and refuses in values** (architecture round,
+  2026-12-07). `coverOptions` keeps the day's working (every teacher's slots) per data set and date,
+  beside planDay's plan, so asking about several stretches of one day (Assign cover, "also cover"
+  after a save) works the day out once (ACT-15); it is kept only for the days Assign cover asks about.
+  `usualRoomBlocks` is kept per data set and date too, and comes back frozen. Why a stretch can't be
+  asked about is `coverRefusal(data, date, roomId, start, end)`: a time's refusal (notATime,
+  notOnFiveMinutes, endNotAfterStart), noSuchRoom (neither an active room nor a special program
+  running that day), or null. `coverOptions` throws a `CoverRefused` (its `kind` the same value)
+  only for a caller that didn't ask first; no caller reads an error's words.
+- **A day is planned only when its records are held, asked in one place** (architecture round,
+  2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
+  { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
+  rules can't plan it, as when the center's opening hours aren't times), so no screen plans a day it
+  doesn't hold as if nobody were out (ACT-2). An unworkable day is kept per data set and date, so it
+  isn't tried again on every draw, and every screen says it in `kvellGrid`'s one wording
+  (`unworkableText`, `UNWORKABLE_SHORT`), never as not loaded. It is also the one definition of the dates read around a
+  date (`windowAround`, `centeredOn`) and of the dates today's screens need held (`neededForToday`:
+  from today's Monday or the first of its month, whichever is earlier, to 31 days after today; ACT-1,
+  ACT-17, SHOW-22). The Time off screen still checks its own dates through `isHeld`, handed on by
+  kvellAcceptPlan.
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
   covering, break, planning, absent, doubleBooked. They are grouped beside `coverOptions` here
   (`groupCoverOptions`, `coverGroupOf`, `COVER_GROUPS`, R14), so Assign cover and the connector group
@@ -126,8 +146,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   so counts, Assign cover and teachers' days work unchanged. A program's noLead is always empty (R33). A program's problems name it by
   programId (and recordKind "program" or "programDay"), never as a room. Programs come after the
   rooms, by start time, then name. A program held in a room doesn't change that room's own need.
-  `programsOn(data, date)` gives the day's program entries, and `programDayDates` /
-  `programDayOccurs` the dates a program day falls on (R23's repeat, shared).
+  A day's program entries are the plan's rooms of kind "program"; `programDayDates` /
+  `programDayOccurs` give the dates a program day falls on (R23's repeat, shared with special days).
 - **One owner for the day's status and for places** (architecture round, 2026-12-07). Screens and the
   connector never read `plan.closed` and `plan.programsOnly` together, or a center's open weekdays,
   themselves: `dayStatus(plan)`, `openWeekdays(center)`, `whyClosed(center, date)`,
