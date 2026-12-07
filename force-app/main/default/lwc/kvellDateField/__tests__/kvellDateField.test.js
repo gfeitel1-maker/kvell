@@ -15,6 +15,7 @@ function make(props = {}) {
 }
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const input = (el) => $(el, 'input');
+// Its own strength (two microtasks), not testSupport's flush: these tests wait for a re-render that follows the first.
 const flush = () => Promise.resolve().then(() => Promise.resolve());
 async function type(el, text, how = 'change') {
     const box = input(el);

@@ -9,6 +9,7 @@ function render() {
     return mount('c-kvell-app', KvellApp, { data: smallCenter(), today: MONDAY });
 }
 
+// Its own strength (two microtasks), not testSupport's flush: a screen inside the app renders after the app does.
 const flush = async () => {
     await Promise.resolve();
     await Promise.resolve();

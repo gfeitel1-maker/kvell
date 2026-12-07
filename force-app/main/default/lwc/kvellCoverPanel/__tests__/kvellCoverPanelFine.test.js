@@ -5,6 +5,7 @@ import { clearPage, mount } from 'kvell-test/testSupport';
 
 // Toddlers is 1 of 2 from 9 to 11 (Ben is out); all invented.
 const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
+// Its own strength (two microtasks), not testSupport's flush: these tests wait for a re-render that follows the first.
 const flush = () => Promise.resolve().then(() => Promise.resolve());
 
 function render(request, staffing = { have: 1, need: 2 }) {

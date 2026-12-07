@@ -23,6 +23,7 @@ const NOW = Date.UTC(2026, 11, 8, 3, 0); // Monday 10 PM in New York, already Tu
 const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as the loader and changesSince give it
 /** The loader's answer: Salesforce's time, read first, with the records (HIST-3). */
 const loaded = (records) => ({ now: SEEN, me: 'u1', records });
+// Its own settle (six of its flush), not testSupport's: the loader, each save and each reload is a turn of its own.
 const settle = async () => {
     for (let i = 0; i < 6; i++) await flush();
 };

@@ -18,6 +18,7 @@ jest.mock('c/coverageRules', () => {
 });
 
 const RANGE = { from: '2026-12-01', to: '2027-01-07' };
+// Its own strength (four microtasks), not testSupport's flush: a screen inside the app renders after the app does.
 const flush = async () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
 };

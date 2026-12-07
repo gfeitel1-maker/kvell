@@ -15,6 +15,7 @@ const broken = () => {
     return { ...data, center: { ...data.center, openTime: 'early' }, range: RANGE };
 };
 const SENTENCE = "check the center's opening hours in Setup.";
+// Its own strength (four microtasks), not testSupport's flush: a screen inside the app renders after the app does.
 const flush = async () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
 };
