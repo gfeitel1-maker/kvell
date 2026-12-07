@@ -381,7 +381,7 @@ button.day.kv-selected {
     margin-left: auto;
 }
 
-/* The special day being added or changed: an inner box in the panel (kv-box), not a card. */
+/* Placing a special program on a day: an inner box in the panel (kv-box), not a card, as the shared special-day editor is (D109). */
 .editor {
     display: grid;
     gap: var(--kv-space-3);
@@ -411,13 +411,6 @@ button.day.kv-selected {
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-2) var(--kv-space-4);
-}
-
-.checks.rooms {
-    display: grid;
-    gap: var(--kv-space-2);
-    max-height: 240px;
-    overflow-y: auto;
 }
 
 .panel-actions {

@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
-import KvellSchoolYear, { programProblems, programRecord, placementProblems, programFacts, placedHours } from 'c/kvellSchoolYear';
+import KvellSchoolYear, { programFacts } from 'c/kvellSchoolYear';
+import { programRecord } from 'c/kvellCalendarRules';
 import KvellApp from 'c/kvellApp';
 import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
@@ -138,27 +139,6 @@ describe('SETUP-83 a special program\'s editor', () => {
         expect([$(el, '[data-program="ageGroupId"] option').textContent, $(el, '[data-program="ageGroupId"] option').selected]).toEqual(['Choose an age group', true]);
         expect($(el, '[data-program="childCount"]')).not.toBeNull();
     });
-
-    test('SETUP-83 the checks: one way for where and one for who, hours on 5-minute marks and in order, names not repeated', () => {
-        const data = center();
-        const ok = { name: 'Story Hour', where: 'place', place: 'Library', roomId: '', start: '10:00', end: '11:00', who: 'staff', staffNeeded: '1', ageGroupId: '', childCount: '' };
-        expect(programProblems(ok, { data })).toEqual({});
-        expect(programProblems({ ...ok, name: 'saturday family gym' }, { data })).toEqual({ name: 'There is already a special program called saturday family gym.' });
-        expect(programProblems({ ...ok, id: 'p-gym', name: 'Saturday Family Gym' }, { data })).toEqual({});
-        expect(programProblems({ ...ok, where: 'room', roomId: '' }, { data })).toEqual({ roomId: 'Choose a room.' });
-        const gone = center({ rooms: [...data.rooms, { id: 'r-old', name: 'Old Room', active: false, ageGroupIds: [] }] });
-        expect(programProblems({ ...ok, where: 'room', roomId: 'r-old' }, { data: gone })).toEqual({ roomId: 'Old Room is no longer in use: choose another.' });
-        expect(programProblems({ ...ok, place: '  ' }, { data })).toEqual({ place: 'Type where it is, such as Gym.' });
-        expect(programProblems({ ...ok, start: '10:02' }, { data })).toEqual({ start: 'Use a time on a 5-minute mark, such as 7:30 or 7:35.' });
-        expect(programProblems({ ...ok, end: '09:00' }, { data })).toEqual({ end: 'It must end after it starts.' });
-        expect(programProblems({ ...ok, staffNeeded: '0' }, { data })).toEqual({ staffNeeded: 'Enter how many staff it needs, a whole number from 1 to 999.' });
-        expect(programProblems({ ...ok, staffNeeded: '1.5' }, { data })).toEqual({ staffNeeded: 'Enter how many staff it needs, a whole number from 1 to 999.' });
-        expect(programProblems({ ...ok, who: 'group', ageGroupId: '', childCount: '' }, { data })).toEqual({
-            ageGroupId: 'Choose an age group.',
-            childCount: 'Enter how many children, a whole number from 1 to 999.'
-        });
-        expect(programProblems({ ...ok, name: 'x'.repeat(81) }, { data }).name).toBe('Use 80 characters or fewer.');
-    });
 });
 
 describe('SETUP-84 saving a special program', () => {
@@ -281,27 +261,6 @@ describe('SETUP-86 placing a special program on days', () => {
 });
 
 describe('SETUP-87 the checks on placing a program', () => {
-    test('SETUP-87 a program and a date are needed; hours on marks and in order (blank ones its usual); a last day after the first; never twice on one date; never before the dates held', () => {
-        const data = center();
-        const ok = { programId: 'p-gym', date: '2027-01-09', start: '', end: '', repeats: false, repeatUntil: '' };
-        expect(placementProblems(ok, { data })).toEqual({});
-        expect(placementProblems({ ...ok, programId: '' }, { data })).toEqual({ programId: 'Choose a special program.' });
-        expect(placementProblems({ ...ok, date: '' }, { data })).toEqual({ date: 'Choose a date.' });
-        expect(placementProblems({ ...ok, start: '12:30' }, { data })).toEqual({ start: 'It must end after it starts: it usually runs 9:00 AM to 12:00 PM.' });
-        expect(placementProblems({ ...ok, start: '11:00', end: '10:00' }, { data })).toEqual({ end: 'It must end after it starts.' });
-        expect(placementProblems({ ...ok, end: '10:03' }, { data })).toEqual({ end: 'Use a time on a 5-minute mark, such as 7:30 or 7:35.' });
-        expect(placementProblems({ ...ok, repeats: true }, { data })).toEqual({ repeatUntil: 'Choose the last day it repeats.' });
-        expect(placementProblems({ ...ok, repeats: true, repeatUntil: '2027-01-09' }, { data })).toEqual({ repeatUntil: 'Choose a day after Sat, Jan 9, 2027.' });
-        expect(placementProblems({ ...ok, date: '2026-12-19' }, { data })).toEqual({ date: 'Saturday Family Gym is already on Sat, Dec 19, 2026.' });
-        expect(placementProblems({ ...ok, date: '2026-12-05', repeats: true, repeatUntil: '2027-01-02' }, { data })).toEqual({ date: 'Saturday Family Gym is already on Sat, Dec 12, 2026.' });
-        // A day taken off the repeat is free again; a day being changed isn't checked against itself.
-        const off = center({ programDays: [{ ...GYM_DAYS, skippedDates: ['2026-12-19'] }] });
-        expect(placementProblems({ ...ok, date: '2026-12-19' }, { data: off })).toEqual({});
-        expect(placementProblems({ ...ok, id: 'pd-gym', date: SATURDAY, repeats: true, repeatUntil: '2027-01-30' }, { data })).toEqual({});
-        expect(placementProblems(ok, { data: { ...data, range: { from: '2027-02-01', to: '2027-06-30' } } })).toEqual({ date: 'Kvell holds days from Mon, Feb 1, 2027 on: choose that date or a later one.' });
-        expect(placedHours({ start: '10:00', end: null }, GYM)).toEqual({ start: '10:00', end: '12:00' });
-    });
-
     test('SETUP-87 a refused placing says what to fix and sends nothing', async () => {
         const el = render();
         const sent = saves(el);

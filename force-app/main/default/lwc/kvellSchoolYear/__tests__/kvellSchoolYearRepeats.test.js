@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
-import KvellSchoolYear, { specialDayProblems, usualHours, repeatWords, repeatChoice, repeatFields } from 'c/kvellSchoolYear';
+import KvellSchoolYear from 'c/kvellSchoolYear';
+import { repeatWords } from 'c/kvellCalendarRules';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Special days that repeat weekly (R23) on the Calendar, and rooms with their own hours (R24). Every name is invented.
@@ -24,8 +25,10 @@ function render(data = center(), today = MONDAY) {
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-const $ = (el, s) => el.shadowRoot.querySelector(s);
-const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
+// The screen and the special-day editor inside it (D109), searched as one page.
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
+const $$ = (el, s) => roots(el).flatMap((r) => [...r.querySelectorAll(s)]);
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
 const text = (el, s) => $(el, s)?.textContent;
 async function click(el, s) {
@@ -183,15 +186,6 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         expect(sent()[0].record).toMatchObject({ id: 's-fri', date: '2026-12-04', repeatUntil: null, skippedDates: [] });
     });
 
-    test('the shared pieces: the choice\'s words, and what a save sends about repeating', () => {
-        expect(repeatChoice('2026-12-08')).toBe('Repeats every Tuesday');
-        expect(repeatChoice('')).toBe('Repeats every week');
-        expect(repeatFields({ repeats: true, repeatUntil: '2027-01-01' }, null)).toEqual({ repeatUntil: '2027-01-01' });
-        expect(repeatFields({ repeats: false }, { skippedDates: ['2026-12-18'] })).toEqual({ repeatUntil: null, skippedDates: [] });
-        expect(repeatFields({ repeats: false }, { id: 'x' })).toEqual({});
-        expect(repeatFields({ repeats: false }, undefined)).toEqual({});
-    });
-
     test('a repeat counts on every day it applies when checking a new special day against the others (SETUP-6)', async () => {
         const el = render();
         await click(el, '.day[data-date="2027-01-15"]');
@@ -202,27 +196,6 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         await click(el, '[data-save="special"]');
         expect($$(el, '.editor .kv-error').map((e) => e.textContent)).toContain("One thing to fix before saving.");
         expect(text(el, '#special-change-error') ?? $$(el, '.editor fieldset .kv-error')[0].textContent).toMatch(/^Friday early close already shortens the center's hours that day at least as much/);
-    });
-});
-
-describe('SETUP-6 R25 a special day stays within the usual hours of what it applies to', () => {
-    const rooms = smallCenter().rooms.map((r) => (r.id === 'r-tod' ? { ...r, openTime: '06:30', closeTime: '18:30' } : r));
-    const base = { label: 'x', date: '2026-12-08', closed: false, roomIds: [], repeats: false };
-    const check = (d) => specialDayProblems({ ...base, ...d }, { data: center([], rooms), words: {}, others: [] });
-
-    test('a room\'s own hours widen what the whole center and that room may narrow; another room keeps the center\'s', () => {
-        expect(usualHours(center([], rooms))).toEqual({ open: 390, close: 1110 });
-        expect(usualHours(center([], rooms), ['r-pre'])).toEqual({ open: 420, close: 1080 });
-        expect(usualHours(center([], rooms), ['r-tod'])).toEqual({ open: 390, close: 1110 });
-        expect(check({ closeTime: '18:15', roomIds: ['r-tod'] })).toEqual({});
-        expect(check({ closeTime: '18:15', roomIds: ['r-pre'] }).closeTime).toBe('That room usually closes at 6:00 PM. A special day can close earlier, not later.');
-        expect(check({ openTime: '06:00' }).openTime).toBe('The center usually opens at 6:30 AM. A special day can open later, not earlier.');
-        expect(check({ openTime: '06:00', roomIds: ['r-tod', 'r-pre'] }).openTime).toBe('Those rooms usually open at 6:30 AM. A special day can open later, not earlier.');
-        expect(check({ closeTime: '19:00', roomIds: ['r-tod', 'r-pre'] }).closeTime).toBe('Those rooms usually close at 6:30 PM. A special day can close earlier, not later.');
-        // A room whose own hours can't be used counts with the center's.
-        const odd = smallCenter().rooms.map((r) => (r.id === 'r-tod' ? { ...r, openTime: '06:32' } : r));
-        expect(usualHours(center([], odd))).toEqual({ open: 420, close: 1080 });
-        expect(usualHours({})).toEqual({ open: 0, close: 1440 });
     });
 });
 

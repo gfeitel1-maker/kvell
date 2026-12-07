@@ -1,10 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, specialDaysOn, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
+import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
 import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
-import { NO_NAME } from 'c/kvellGrid';
-import { comparePlaces } from 'c/coveragePlaces';
+import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayProblems, specialDayWords, closedLabel, isDate, timeProblem, repeats, repeatWords, repeatChoice, repeatFields } from 'c/kvellSchoolYear';
+import { specialDayWords, isDate, timeProblem, repeats, repeatWords, specialDayDraft, sentSpecialDays } from 'c/kvellCalendarRules';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -80,9 +79,6 @@ function without(object, key) {
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (list) => [...list].sort();
 
-/** What a special day's editor holds, to tell whether anything was changed since it opened. */
-const snapshot = (d) => JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, sorted(d.roomIds), d.repeats, d.repeatUntil]);
-
 /** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't this year's (U11). */
 function shortDate(date, today) {
     const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
@@ -116,9 +112,9 @@ export default class KvellSetup extends LightningElement {
     removing = null; // the special day asking "Remove?"
     askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
     wordsBefore = null; // the words draft before "Back to Kvell's words", for its Undo (U22)
-    specialStart = null; // what the editor held when it opened (Escape closes it only unchanged)
     nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
+    editorFocus = null; // 'first' or 'save': where focus goes in the special-day editor once drawn
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
     // Saves sent and not yet answered, by section: { token, matches(data), done(data), failed(data) }.
     // A section stays "not saved yet" until its own answer says so, so a refused save loses nothing.
@@ -700,12 +696,8 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- special days ----------
 
-    get roomsById() {
-        return new Map((this.source.rooms ?? []).map((r) => [r.id, r]));
-    }
-
     roomName(id) {
-        return this.roomsById.get(id)?.name?.trim() || NO_NAME;
+        return nameOf((this.source.rooms ?? []).find((r) => r.id === id));
     }
 
     get specialRows() {
@@ -745,14 +737,6 @@ export default class KvellSetup extends LightningElement {
         return Boolean(this.special);
     }
 
-    get specialHeading() {
-        return this.special?.id ? `Change ${this.special.original}` : 'Add special day';
-    }
-
-    get closedLabel() {
-        return closedLabel();
-    }
-
     /**
      * D101: Kvell's email address is a placeholder until someone makes it: "Not set up yet." in the box,
      * and help that says only what it is for (how to make it is in skills/deploy-to-org, not here).
@@ -760,40 +744,6 @@ export default class KvellSetup extends LightningElement {
     get kvellEmailHint() {
         const when = this.source?.center?.kvellEmail?.trim() ? 'forward' : 'will forward';
         return `Where admins ${when} ${aWord('teacher', this.words)}'s email so it arrives on Time off as a request.`;
-    }
-
-    // Read only while a special day is being added or edited.
-    get specialOpen() {
-        return !this.special.closed;
-    }
-
-    /** SETUP-70: "Repeats every Friday", its first date's weekday. */
-    get repeatLabel() {
-        return repeatChoice(this.special.date);
-    }
-
-    toggleRepeat(event) {
-        this.special = { ...this.special, repeats: event.target.checked };
-        this.clearErrors(['repeatUntil']);
-    }
-
-    get specialRooms() {
-        const chosen = new Set(this.special.roomIds);
-        const active = (this.source.rooms ?? [])
-            .filter((r) => r.active !== false)
-            .sort(comparePlaces)
-            .map((r) => r.id);
-        // A room no longer in use (or no longer there) stays listed while chosen, so it can be unticked.
-        const others = [...chosen].filter((id) => !active.includes(id));
-        // The group's error marks its first box, so focus lands there and the error is read with it.
-        const problem = this.errors.rooms;
-        return [...active, ...others].map((id, i) => ({
-            id,
-            name: active.includes(id) ? this.roomName(id) : `${this.roomName(id)} (not in use)`,
-            checked: chosen.has(id),
-            invalid: problem && i === 0 ? 'true' : null,
-            describedBy: problem && i === 0 ? 'special-rooms-error' : null
-        }));
     }
 
     /** A special day's Save is waiting for its answer. */
@@ -825,70 +775,34 @@ export default class KvellSetup extends LightningElement {
         return word('rooms', this.words);
     }
 
-    get roomsHint() {
-        return `Tick the ${word('rooms', this.words)} it applies to. None ticked means the whole center.`;
-    }
-
     /** The Calendar is where the school year is set up (D91, SETUP-50): a link, since it goes to another screen. */
     openCalendar() {
         this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'calendar' } }));
     }
 
     addSpecial() {
-        this.openEditor({ date: '', label: '', closed: true, openTime: '', closeTime: '', roomIds: [], repeats: false, repeatUntil: '' });
+        this.openEditor(specialDayDraft(null));
     }
 
-    /** Open the editor on a draft; its token stays with it through every change. */
+    /** Open the shared special-day editor (D109) on a draft; its token stays with it through every change. */
     openEditor(draft) {
         this.special = { ...draft, token: this.nextKey++ };
-        this.specialStart = snapshot(this.special);
         this.removing = null;
         this.errors = {};
         this.status = '';
-        this.focusAfter = '[data-special="date"]';
+        this.editorFocus = 'first';
     }
 
     editSpecial(event) {
-        const d = this.specialDays.find((x) => x.id === event.currentTarget.dataset.id);
-        this.openEditor({
-            id: d.id,
-            original: d.label?.trim() || 'Special day',
-            date: d.date ?? '',
-            label: d.label ?? '',
-            closed: Boolean(d.closed),
-            openTime: d.openTime ?? '',
-            closeTime: d.closeTime ?? '',
-            roomIds: [...(d.roomIds ?? [])],
-            repeats: repeats(d),
-            repeatUntil: d.repeatUntil ?? ''
-        });
+        this.openEditor(specialDayDraft(this.specialDays.find((x) => x.id === event.currentTarget.dataset.id)));
     }
 
-    editSpecialField(event) {
-        const { special } = event.target.dataset;
-        this.special = { ...this.special, [special]: event.target.value };
-        // Times are judged together and with what the day changes; the date also decides what it changes.
-        this.clearErrors(TIMES.includes(special) ? [...TIMES, 'change'] : special === 'date' ? ['date', 'change', 'repeatUntil'] : [special]);
+    editDraft(event) {
+        this.special = event.detail.draft;
     }
 
-    chooseClosed(event) {
-        this.special = { ...this.special, closed: event.target.value === 'closed' };
-        this.clearErrors([...TIMES, 'change']);
-    }
-
-    toggleSpecialRoom(event) {
-        const { id } = event.target.dataset;
-        const rooms = this.special.roomIds.filter((r) => r !== id);
-        this.special = { ...this.special, roomIds: event.target.checked ? [...rooms, id] : rooms };
-        this.clearErrors(['rooms', 'change']);
-    }
-
-    /**
-     * Escape closes an editor with nothing changed. Once something is typed it does nothing (Escape
-     * also closes a browser's suggestions or date picker), and Cancel is there to throw it away.
-     */
-    editorKey(event) {
-        if (event.key === 'Escape' && snapshot(this.special) === this.specialStart) this.cancelSpecial();
+    specialRefused() {
+        this.status = '';
     }
 
     cancelSpecial() {
@@ -897,22 +811,10 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = '.add-special';
     }
 
-    saveSpecial() {
-        const d = this.special;
-        // The same checks as the Calendar's (SETUP-6, SETUP-13), against the other special days that date.
-        const errors = specialDayProblems(d, { data: this.source, words: this.words, others: this.otherSpecialDays(d) });
-        const label = d.label.trim();
-        if (this.refuse(errors)) return;
-        const record = {
-            date: d.date,
-            label,
-            closed: d.closed,
-            openTime: d.closed ? null : d.openTime || null,
-            closeTime: d.closed ? null : d.closeTime || null,
-            roomIds: d.roomIds,
-            ...repeatFields(d, this.specialDays.find((x) => x.id === d.id))
-        };
-        if (d.id) record.id = d.id;
+    /** The editor checked it (SETUP-6, SETUP-13, the same checks as the Calendar's); sent with a token of its own. */
+    saveSpecial(event) {
+        const { draft: d, record } = event.detail;
+        const label = record.label;
         // The editor stays open until the special day is in the records, so a refused save loses nothing.
         const before = new Set(this.specialDays.map((x) => x.id));
         const isNew = (x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.date === record.date && (x.label ?? '').trim() === label;
@@ -929,7 +831,8 @@ export default class KvellSetup extends LightningElement {
         const sameEditor = () => this.special?.token === d.token;
         this.send(`special:${d.token}`, { type: 'saveRecord', kind: 'specialDay', record }, (data) => Boolean(found(data)), (data) => {
             if (!sameEditor()) return;
-            if (this.special === d) {
+            // Closed once saved, unless it was changed after it was sent (then it stays, to save again).
+            if (JSON.stringify(this.special) === JSON.stringify(d)) {
                 this.special = null;
                 this.focusAfter = '.add-special';
             } else if (!this.special.id) takeId(found(data));
@@ -946,16 +849,13 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * The special days a new or changed one is checked against (SETUP-6): those in the records, and
-     * new ones sent from another editor and not in the records yet, so a day sent, its editor closed,
-     * and the same day entered again is refused rather than made twice.
+     * The new special days sent from another editor and not in the records yet, which the editor
+     * checks against (SETUP-6, SETUP-7): a day sent, its editor closed, and the same day entered again
+     * is refused rather than made twice.
      */
-    otherSpecialDays(d) {
-        const waiting = Object.entries(this.pending)
-            .filter(([key, p]) => key.startsWith('special:') && key !== `special:${d.token}` && !p.change.record.id && !p.matches(this.source ?? {}))
-            .map(([key, p]) => ({ ...p.change.record, id: key }));
-        // R23: a repeat counts on every day it applies.
-        return specialDaysOn([...this.specialDays, ...waiting], d.date).filter((x) => x.id !== d.id);
+    get sentDays() {
+        const others = Object.fromEntries(Object.entries(this.pending).filter(([key]) => key !== `special:${this.special?.token}`));
+        return sentSpecialDays(others, this.source);
     }
 
     askRemove(event) {
@@ -991,17 +891,16 @@ export default class KvellSetup extends LightningElement {
 
     /**
      * aria-describedby for each field: its hint, if it has one, then its error, if any (ids
-     * `<field>-hint` and `<field>-error`, with `special-` before them in the special day's editor).
+     * `<field>-hint` and `<field>-error`).
      * Hints and errors sit outside the label, so they describe the field rather than become part of
      * its name.
      */
     get described() {
-        const at = this.isSpecial ? 'special-' : '';
-        const hinted = this.isSpecial ? [] : ['timeZone', 'kvellEmail'];
+        const hinted = ['timeZone', 'kvellEmail'];
         // Times and dates are Kvell's own fields (U5), which hold their hint and error themselves.
-        const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'label', 'change', 'channels', 'defaultChannel'];
+        const fields = ['name', 'openWeekdays', 'timeZone', 'kvellEmail', 'newReason', 'channels', 'defaultChannel'];
         return Object.fromEntries(fields.map((k) => {
-            const ids = [hinted.includes(k) ? `${at}${k}-hint` : null, this.errors[k] ? `${at}${k}-error` : null].filter(Boolean);
+            const ids = [hinted.includes(k) ? `${k}-hint` : null, this.errors[k] ? `${k}-error` : null].filter(Boolean);
             return [k, ids.join(' ') || null];
         }));
     }
@@ -1077,6 +976,10 @@ export default class KvellSetup extends LightningElement {
         // The time zone list shows the value being edited, however the options were drawn.
         const zone = this.template.querySelector('select[data-field="timeZone"]');
         if (zone && zone.value !== zone.dataset.value) zone.value = zone.dataset.value;
+        if (this.editorFocus) {
+            this.template.querySelector('c-kvell-special-day-editor')?.focusOn(this.editorFocus);
+            this.editorFocus = null;
+        }
         if (!this.focusAfter) return;
         const target = this.template.querySelector(this.focusAfter);
         this.focusAfter = null;

@@ -45,8 +45,15 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 }
 
 const flush = () => Promise.resolve();
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+// The screen and the special-day editor inside it (D109), searched as one page.
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
+const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
+/** What has focus, inside the special-day editor too. */
+const focused = (el) => {
+    const at = el.shadowRoot.activeElement;
+    return at?.tagName === 'C-KVELL-SPECIAL-DAY-EDITOR' ? at.shadowRoot.activeElement : at;
+};
 const saves = (el) => {
     const handler = jest.fn();
     el.addEventListener('save', handler);
@@ -191,7 +198,7 @@ describe('setup', () => {
             '"Mars/Olympus" isn\'t a time zone Kvell recognises. Choose the center\'s time zone from the list.'
         ]);
         expect($(el, '[role="alert"]').textContent).toBe('5 things to fix before saving.');
-        expect(el.shadowRoot.activeElement).toBe(field(el, 'name'));
+        expect(focused(el)).toBe(field(el, 'name'));
         expect([field(el, 'name').getAttribute('aria-invalid'), field(el, 'timeZone').getAttribute('aria-invalid'), boxOf(field(el, 'closeTime')).getAttribute('aria-invalid')])
             .toEqual(['true', 'true', 'true']);
         await type(field(el, 'name'), 'Maple');
@@ -302,16 +309,16 @@ describe('setup', () => {
         await open(el, 'words');
         await click(el, '[data-action="default-words"]');
         // It asks first, and nothing changes until the admin says to put them back.
-        expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, el.shadowRoot.activeElement.dataset.action])
+        expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, focused(el).dataset.action])
             .toEqual(["Put the center's 1 word back to Kvell's? It is lost once you save.", 'classrooms', 'defaults-yes']);
         await click(el, '[data-action="defaults-yes"]');
         // U22: Undo takes focus and puts the center's words back; nothing was saved.
-        expect([$(el, '.confirm'), el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'undo-defaults']);
+        expect([$(el, '.confirm'), focused(el).dataset.action]).toEqual([null, 'undo-defaults']);
         expect($(el, '[data-key="rooms"]').value).toBe('');
         expect($(el, '[data-action="default-words"]')).toBeNull();
         expect($(el, '[role="status"]').textContent).toBe("Kvell's words are filled in. Save to use them, or Undo.");
         await click(el, '[data-action="undo-defaults"]');
-        expect([$(el, '[data-key="rooms"]').value, el.shadowRoot.activeElement.dataset.action, $(el, '[data-action="undo-defaults"]')]).toEqual(['classrooms', 'default-words', null]);
+        expect([$(el, '[data-key="rooms"]').value, focused(el).dataset.action, $(el, '[data-action="undo-defaults"]')]).toEqual(['classrooms', 'default-words', null]);
         expect($(el, '[role="status"]').textContent).toBe("The center's words are back in their boxes.");
         expect($(el, '[data-action="cancel-section"]')).toBeNull();
         await click(el, '[data-action="default-words"]');
@@ -352,13 +359,13 @@ describe('setup', () => {
         await click(el, `[data-key="${training}"][data-by="-1"]`);
         expect(names()).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 5.');
-        expect(el.shadowRoot.activeElement.dataset.key).toBe(training);
-        expect(el.shadowRoot.activeElement.dataset.by).toBe('-1');
+        expect(focused(el).dataset.key).toBe(training);
+        expect(focused(el).dataset.by).toBe('-1');
         await click(el, `[data-key="${training}"][data-by="-1"]`);
         expect(names()[0]).toBe('Training');
         // At the top its Move up turns off, so focus goes to its name.
-        expect(el.shadowRoot.activeElement.className).toContain('reason-input');
-        expect(el.shadowRoot.activeElement.dataset.key).toBe(training);
+        expect(focused(el).className).toContain('reason-input');
+        expect(focused(el).dataset.key).toBe(training);
         expect($(el, `[data-key="${training}"][data-by="-1"]`).disabled).toBe(true);
         expect($(el, `[data-key="${training}"][data-by="-1"]`).getAttribute('aria-label')).toBe('Move Training up');
         const family = keyOf(4);
@@ -369,7 +376,7 @@ describe('setup', () => {
         await click(el, `[data-key="${sick}"][data-remove-reason]`);
         expect(names()).toEqual(['Training', 'Planned leave', 'Family', 'Appointment']);
         expect($(el, '[role="status"]').textContent).toBe('Removed Sick. Save to keep the change.');
-        expect(el.shadowRoot.activeElement.value).toBe('Planned leave');
+        expect(focused(el).value).toBe('Planned leave');
         await click(el, '[data-save="reasons"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Training', 'Planned leave', 'Family', 'Appointment'] } }]);
     });
@@ -407,7 +414,7 @@ describe('setup', () => {
         expect($(el, '[role="status"]').textContent).toBe('Reason is now number 3 of 3.');
         for (let i = 0; i < 3; i++) await click(el, '[data-remove-reason]');
         expect($(el, '[role="status"]').textContent).toBe('Removed reason. Save to keep the change.');
-        expect(el.shadowRoot.activeElement.className).toContain('new-reason');
+        expect(focused(el).className).toContain('new-reason');
         await click(el, '[data-save="reasons"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: [] } }]);
     });
@@ -423,7 +430,7 @@ describe('setup', () => {
         await click(el, '[data-save="reasons"]');
         expect(sent()).toEqual([]);
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Add this reason or clear it before saving.']);
-        expect(el.shadowRoot.activeElement).toBe($(el, '.new-reason'));
+        expect(focused(el)).toBe($(el, '.new-reason'));
         await click(el, '[data-action="add-reason"]');
         await click(el, '[data-save="reasons"]');
         expect(sent()[0].record.absenceReasons).toEqual(['Sick', 'Vacation', 'Training', 'Jury duty']);
@@ -466,7 +473,7 @@ describe('setup', () => {
         await open(el, 'special');
         await click(el, '.add-special');
         expect($(el, '.editor').getAttribute('aria-label')).toBe('Add special day');
-        expect(el.shadowRoot.activeElement).toBe(special(el, 'date'));
+        expect(focused(el)).toBe(special(el, 'date'));
         expect($(el, '.add-special').disabled).toBe(true);
         expect($$(el, '.editor [data-id]').map((c) => [c.parentElement.textContent, c.checked])).toEqual([['Toddlers', false], ['Pre-K', false]]);
         expect($(el, '.editor input[value="closed"]').checked).toBe(true);
@@ -483,7 +490,7 @@ describe('setup', () => {
         await answer(el, saved);
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
         expect($(el, '.editor')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '.add-special'));
+        expect(focused(el)).toBe($(el, '.add-special'));
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-01-05');
         await type(special(el, 'label'), 'Short day');
@@ -526,7 +533,7 @@ describe('setup', () => {
         special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
         expect($(el, '.editor')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '.add-special'));
+        expect(focused(el)).toBe($(el, '.add-special'));
         await click(el, '[data-edit="s-new"]');
         await tick($(el, '.editor [data-id="r-old"]'), false);
         await tick($(el, '.editor [data-id="r-gone"]'), false);
@@ -558,10 +565,10 @@ describe('setup', () => {
         await open(el, 'special');
         await click(el, '[data-remove="s-mid"]');
         expect($(el, 'tr[data-id="s-mid"] .row-actions .kv-label').textContent).toBe('Remove it?');
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-confirm="s-mid"]'));
+        expect(focused(el)).toBe($(el, '[data-confirm="s-mid"]'));
         expect($(el, '[data-confirm="s-mid"]').getAttribute('aria-label')).toBe('Yes, remove Late start');
         await click(el, '[data-keep="s-mid"]');
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-mid"]'));
+        expect(focused(el)).toBe($(el, '[data-remove="s-mid"]'));
         // Escape keeps it too, as Keep does; Escape on another row, or another key, leaves the question.
         const key = (id, k) => $(el, `tr[data-id="${id}"] .row-actions`).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
         await click(el, '[data-remove="s-mid"]');
@@ -572,7 +579,7 @@ describe('setup', () => {
         $(el, '[data-confirm="s-mid"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
         expect($(el, '[data-confirm="s-mid"]')).toBeNull();
-        expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-mid"]'));
+        expect(focused(el)).toBe($(el, '[data-remove="s-mid"]'));
         expect(sent()).toEqual([]);
         await click(el, '[data-edit="s-mid"]');
         await click(el, '[data-remove="s-mid"]');
@@ -644,7 +651,7 @@ describe('setup', () => {
         await type(special(el, 'date'), '2027-01-09');
         await click(el, '[data-save="special"]');
         expect(errors(el).slice(1)).toEqual(['The center is closed on Saturdays already: a special day must change something.']);
-        expect(el.shadowRoot.activeElement).toBe(special(el, 'date'));
+        expect(focused(el)).toBe(special(el, 'date'));
         // Closed for the whole center by Thanksgiving already.
         await type(special(el, 'date'), '2026-11-26');
         await tick($(el, '.editor [data-id="r-pre"]'), true);
@@ -865,7 +872,7 @@ describe('setup', () => {
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
         const el = render();
         const described = (input) => (boxOf(input).getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
-            .map((id) => (input.shadowRoot ?? el.shadowRoot).querySelector(`[id="${id}"]`).textContent);
+            .map((id) => (input.shadowRoot ? input.shadowRoot.querySelector(`[id="${id}"]`) : $(el, `[id="${id}"]`)).textContent);
         const zoneLabel = $$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'timeZone').id);
         expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone (required)', true]);
         expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
@@ -881,7 +888,7 @@ describe('setup', () => {
         expect($(el, 'legend').textContent).toBe('Open on (required)');
         await type(field(el, 'name'), 'Maple');
         await click(el, '[data-save="center"]');
-        expect(el.shadowRoot.activeElement).toBe(first);
+        expect(focused(el)).toBe(first);
         await open(el, 'words');
         expect(described($(el, '[data-key="float"]'))).toEqual(["Kvell's word: float (a teacher who moves between rooms)"]);
         expect(described($(el, '[data-key="room"]'))).toEqual(["Kvell's word: room"]);
@@ -1041,7 +1048,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const boxes = $$(el, '.editor [data-id]');
         expect(boxes.map((b) => b.getAttribute('aria-invalid'))).toEqual(['true', null, null, null]);
         expect($(el, `[id="${boxes[0].getAttribute('aria-describedby')}"]`).textContent).toBe('Old room, (no name) are no longer in use: untick them to save.');
-        expect(el.shadowRoot.activeElement).toBe(boxes[0]);
+        expect(focused(el)).toBe(boxes[0]);
         await tick($(el, '.editor [data-id="r-gone"]'), false);
         await click(el, '[data-save="special"]');
         expect(errors(el).slice(1)).toEqual(['Old room is no longer in use: untick it to save.']);
@@ -1402,7 +1409,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'label'), 'Old');
         await click(el, '[data-save="special"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Kvell holds special days from Tue, Dec 1, 2026 on: choose that date or a later one.']);
-        expect(el.shadowRoot.activeElement).toBe(special(el, 'date'));
+        expect(focused(el)).toBe(special(el, 'date'));
         expect(sent()).toEqual([]);
         await type(special(el, 'date'), '2026-12-01');
         await click(el, '[data-save="special"]');
@@ -1454,13 +1461,13 @@ describe('setup, saving once and what the rules would refuse', () => {
         const key = $$(el, '.reason-input')[2].dataset.key;
         await click(el, `[data-key="${key}"][data-by="-1"]`);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
-        expect([el.shadowRoot.activeElement.dataset.key, el.shadowRoot.activeElement.dataset.by]).toEqual([key, '-1']);
+        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual([key, '-1']);
         // At the top its Move up turns off, so focus goes to its name.
         await click(el, `[data-key="${key}"][data-by="-1"]`);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 1 of 3.');
-        expect(el.shadowRoot.activeElement).toBe($(el, `.reason-input[data-key="${key}"]`));
+        expect(focused(el)).toBe($(el, `.reason-input[data-key="${key}"]`));
         await click(el, `[data-key="${key}"][data-by="1"]`);
-        expect([el.shadowRoot.activeElement.dataset.key, el.shadowRoot.activeElement.dataset.by]).toEqual([key, '1']);
+        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual([key, '1']);
     });
 
     test('SETUP-1 SETUP-5 a chosen table row has a full outline drawn on its cells, never one edge, and Setup draws no buttons of its own', () => {
@@ -1531,14 +1538,14 @@ describe('setup after the round 1 review', () => {
             .toEqual(["Put all 2 of the center's words back to Kvell's? They are lost once you save.", 'true']);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
-        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
+        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action]).toEqual([null, 'classroom', 'default-words']);
         await click(el, '[data-action="default-words"]');
         $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
         await flush();
         expect($(el, '.confirm')).not.toBeNull();
         $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, el.shadowRoot.activeElement.dataset.action]).toEqual([null, 'classroom', 'default-words']);
+        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action]).toEqual([null, 'classroom', 'default-words']);
         // Undo goes once a word is typed or the section is cancelled; with no word of the center's own, nothing is offered.
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-yes"]');
@@ -1589,7 +1596,7 @@ describe('setup after the round 2 review', () => {
         expect($$(el, '.reason-input').map((i) => i.value)).toContain('Jury duty');
         await click(el, '[data-action="cancel-section"]');
         expect($$(el, '.reason-input').map((i) => i.value)).not.toContain('Jury duty');
-        expect([actions(), $(el, '.status').textContent, el.shadowRoot.activeElement.dataset.save]).toEqual(['Save the absence reasons', 'Your changes were dropped; nothing was saved.', 'reasons']);
+        expect([actions(), $(el, '.status').textContent, focused(el).dataset.save]).toEqual(['Save the absence reasons', 'Your changes were dropped; nothing was saved.', 'reasons']);
         expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
         // The center and the words: the same.
         await open(el, 'center');
