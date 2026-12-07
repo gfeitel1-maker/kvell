@@ -4,6 +4,7 @@ import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInpu
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_MS = 86400000;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
@@ -75,7 +76,10 @@ export default class KvellDateField extends LightningElement {
         return this._value;
     }
     set value(v) {
-        const value = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '';
+        // Text the field couldn't read, handed back by the screen, stays in the box (takeValue keeps it
+        // and its words), never a blank one; any other value that isn't a date shows as a blank box.
+        const raw = v ? String(v) : '';
+        const value = ISO.test(raw) || (this.cantRead && raw === this._value) ? raw : '';
         takeValue(this, value, shortDate(value, this.base));
     }
 
@@ -207,7 +211,7 @@ export default class KvellDateField extends LightningElement {
     /** Open the calendar on the box's date (or today), under the box or above it when there's no room. */
     show(toDay) {
         if (this.disabled) return;
-        const start = readDate(this.text, { today: this.base }) || this._value || this.base;
+        const start = readDate(this.text, { today: this.base }) || (ISO.test(this._value) ? this._value : '') || this.base;
         this.active = start;
         this.month = `${start.slice(0, 7)}-01`;
         this.placeUnder();

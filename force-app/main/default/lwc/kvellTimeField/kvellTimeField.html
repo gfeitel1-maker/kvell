@@ -6,5 +6,6 @@
             oninput={typing} onchange={commit} onkeydown={key} />
         <span lwc:if={hint} id={hintId} class="kv-label">{hint}</span>
         <span lwc:if={shownError} id={errorId} class="kv-error">{shownError}</span>
+        <span lwc:if={sharedShown} id={sharedErrorId} class="sr">{sharedShown}</span>
     </div>
 </template>

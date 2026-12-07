@@ -130,6 +130,27 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(input(el).value).toBe('Dec');
     });
 
+    test('text it cannot read stays in the box when the screen hands it back, still saying how to write a date; the calendar still opens', async () => {
+        const el = make({ value: '2026-12-08' });
+        el.addEventListener('change', (e) => {
+            el.value = e.target.value; // as every screen does: the value goes back in
+        });
+        await type(el, 'soon');
+        await flush();
+        expect([input(el).value, el.value, el.unreadable, $(el, '.kv-error').textContent]).toEqual(['soon', 'soon', true, 'Write a date such as 12/8 or Dec 8.']);
+        // A real date handed in afterwards shows the Kvell way again.
+        el.value = '2026-12-10';
+        await flush();
+        expect([input(el).value, $(el, '.kv-error')]).toEqual(['Thu, Dec 10', null]);
+        // Typed again and handed back, the calendar still opens (on today, the box holding no date).
+        await type(el, 'soon');
+        await flush();
+        expect(input(el).value).toBe('soon');
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        await flush();
+        expect($(el, '.month').textContent).toBe('December 2026');
+    });
+
     test('the calendar opens on the date, marks today and the chosen day, and a click picks a day', async () => {
         const el = make({ value: '2026-12-08' });
         const seen = [];

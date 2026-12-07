@@ -1721,7 +1721,8 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
                 .split(' ')
                 .filter(Boolean)
                 .map((id) => root.querySelector(`[id="${id}"]`))
-                .filter((node) => node.classList.contains('kv-error'))
+                // Its own error, or the words of the pair's one error read with it (From, kvellTimeField's sharedError).
+                .filter((node) => node.classList.contains('kv-error') || node.classList.contains('sr'))
                 .map(text)
                 .join(' ')
         ];
@@ -1741,8 +1742,8 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
             ['true', 'Choose who is absent.'],
             ['true', 'Enter the date.'],
-            // The times' one error sits under To, From marked with it (as on every screen with Kvell's time fields).
-            ['true', ''],
+            // The times' one error is shown under To; From is marked and reads the same words.
+            ['true', 'Enter a start and an end time, or choose whole day.'],
             ['true', 'Enter a start and an end time, or choose whole day.']
         ]);
         expect(summary(el, '[data-panel="record"]')).toEqual(['3 things to fix before saving.']);
@@ -1799,7 +1800,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         expect([errorOf(el, field('teacherId')), errorOf(el, field('endDate')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
             ['false', ''],
             ['true', 'The last day is before the first day.'],
-            ['true', ''],
+            ['true', 'The end time must be after the start time.'],
             ['true', 'The end time must be after the start time.']
         ]);
         // A day already partly recorded is about the request's days as a whole: summary only.
@@ -2590,9 +2591,8 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
         await setField(p, '[data-field="endDate"]', 'soon');
-        // Marked and said, nothing sent. (The box itself doesn't keep "soon" in view: kvellDateField drops
-        // text it can't read when the screen hands it back, on every screen; that is the date field's to fix.)
-        expect([p.querySelector('[data-field="endDate"]').dataset.invalid, problems(el), held(el), sent()]).toEqual(['true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
+        const end = p.querySelector('[data-field="endDate"]');
+        expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), held(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
     });
 });
 

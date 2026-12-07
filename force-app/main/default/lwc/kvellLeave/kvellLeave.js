@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { addDays, planDay, dayStatus, openWeekdays } from 'c/coverageRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
+import { compareNames } from 'c/coveragePlaces';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
@@ -15,7 +16,6 @@ import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
     { key: 'new', label: 'New' },
     { key: 'setAside', label: 'Set aside' },
@@ -433,7 +433,7 @@ export default class KvellLeave extends LightningElement {
         return this.teachers
             .filter((t) => t.active !== false)
             .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
-            .sort((a, b) => byName(a.name, b.name));
+            .sort((a, b) => compareNames(a.name, b.name));
     }
 
     // ---------- the two sections ----------
@@ -1286,7 +1286,7 @@ export default class KvellLeave extends LightningElement {
         return this.teachers
             .filter((t) => ids.has(t.id))
             .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
-            .sort((a, b) => byName(a.name, b.name));
+            .sort((a, b) => compareNames(a.name, b.name));
     }
 
     get absenceHeads() {
@@ -1308,7 +1308,7 @@ export default class KvellLeave extends LightningElement {
         return (this._data?.absences ?? [])
             .filter((a) => !this.teacherFilter || a.teacherId === this.teacherFilter)
             .map((a) => ({ a, name: this.teacherName(a.teacherId) }))
-            .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || byName(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
+            .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || compareNames(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
             .map(({ a, name }) => {
                 const when = shortDate(a.date);
                 return {

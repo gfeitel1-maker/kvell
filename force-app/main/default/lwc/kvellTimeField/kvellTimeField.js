@@ -9,7 +9,8 @@ import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInpu
  * sit inside it, so they describe the box for screen readers (a label outside a shadow root can't).
  *
  * Inputs: `label`, `value` ("HH:MM" or ''), `hint`, `error` (the screen's own error, shown first),
- * `required`, `disabled`, `invalid` (marked wrong, its words elsewhere). It fires `change` (not bubbling) when the value changes, so a screen's
+ * `required`, `disabled`, `invalid` (marked wrong, its words elsewhere), `sharedError` (the words of
+ * an error shown under the other box of a pair, read with this one too but not shown twice). It fires `change` (not bubbling) when the value changes, so a screen's
  * handler reads `event.target.value` and `event.target.dataset` as from a native box. Text it can't
  * read is never taken as blank: the value is that text as typed (which no screen's check takes as a
  * time, so it is never saved), `unreadable` is true, and it says so under the box. Escape first
@@ -30,6 +31,8 @@ export default class KvellTimeField extends LightningElement {
     }
     // Marked wrong with no words of its own: one error shared by two boxes (Start and End) sits under the other.
     @api invalid = false;
+    // Those shared words, so a screen reader on this box hears why too (an id can't reach into the other box).
+    @api sharedError = '';
 
     ids = fieldIds('kv-time');
     text = '';
@@ -72,8 +75,14 @@ export default class KvellTimeField extends LightningElement {
     get ariaRequired() {
         return this.required ? 'true' : 'false';
     }
+    get sharedErrorId() {
+        return `${this.ids.uid}-shared`;
+    }
+    get sharedShown() {
+        return this.shownError ? '' : this.sharedError;
+    }
     get describedBy() {
-        return describedBy(this);
+        return [describedBy(this), this.sharedShown ? this.sharedErrorId : ''].filter(Boolean).join(' ') || null;
     }
 
     typing(event) {

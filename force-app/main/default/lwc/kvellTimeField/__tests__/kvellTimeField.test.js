@@ -126,6 +126,31 @@ describe('SETUP-77 one time field: typed any way, shown the Kvell way', () => {
         expect(el.shadowRoot.querySelector('.kv-error')).toBeNull();
     });
 
+    test('text it cannot read, handed back by the screen, stays in the box still saying how to write a time', async () => {
+        const el = make({ value: '07:30' });
+        el.addEventListener('change', (e) => {
+            el.value = e.target.value; // as every screen does: the value goes back in
+        });
+        await type(el, 'soon');
+        await Promise.resolve();
+        expect([input(el).value, el.unreadable, el.shadowRoot.querySelector('.kv-error').textContent]).toEqual(['soon', true, 'Write a time such as 7:30 AM or 2:15 PM.']);
+    });
+
+    test('the pair\'s one error shown under the other box is read with this one too, not shown twice; its own words come first', async () => {
+        const el = make({ label: 'From', invalid: true, sharedError: 'The end time must be after the start time.' });
+        await Promise.resolve();
+        const shared = el.shadowRoot.querySelector('.sr');
+        expect([shared.textContent, input(el).getAttribute('aria-describedby'), input(el).getAttribute('aria-invalid'), el.shadowRoot.querySelector('.kv-error')]).toEqual([
+            'The end time must be after the start time.',
+            shared.id,
+            'true',
+            null
+        ]);
+        await type(el, 'soon');
+        await Promise.resolve();
+        expect([el.shadowRoot.querySelector('.sr'), input(el).getAttribute('aria-describedby')]).toEqual([null, el.shadowRoot.querySelector('.kv-error').id]);
+    });
+
     test('the screen\'s own error is shown first; a value set from outside while typing keeps the typing', async () => {
         const el = make({ value: '07:30', error: 'Closing must be after opening.' });
         expect(el.shadowRoot.querySelector('.kv-error').textContent).toBe('Closing must be after opening.');

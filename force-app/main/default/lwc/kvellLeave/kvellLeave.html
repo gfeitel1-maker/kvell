@@ -161,7 +161,7 @@
                         </label>
                         <!-- Kvell's time fields (U5, SETUP-77): one error for the two, under To. -->
                         <div lwc:if={draftTimes} class="kv-pair">
-                            <c-kvell-time-field data-field="start" label="From" value={draft.start} invalid={detail.timesWrong}
+                            <c-kvell-time-field data-field="start" label="From" value={draft.start} invalid={detail.timesWrong} shared-error={detail.timesError}
                                 data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
                             <c-kvell-time-field data-field="end" label="To" value={draft.end} error={detail.timesError}
                                 data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
@@ -286,7 +286,7 @@
                         <span>Whole day</span>
                     </label>
                     <div lwc:if={formTimes} class="kv-pair">
-                        <c-kvell-time-field data-field="start" label="From" value={form.start} invalid={formView.timesWrong}
+                        <c-kvell-time-field data-field="start" label="From" value={form.start} invalid={formView.timesWrong} shared-error={formView.timesError}
                             data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
                         <c-kvell-time-field data-field="end" label="To" value={form.end} error={formView.timesError}
                             data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
