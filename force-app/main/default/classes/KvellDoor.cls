@@ -91,6 +91,7 @@ public with sharing class KvellDoor {
 
     private static Map<String, Object> run(Map<String, Object> change, String label) {
         Datetime seen = parseSeen(change.get('seen'));
+        takenOff.clear();
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
@@ -361,6 +362,10 @@ public with sharing class KvellDoor {
         String o = 'Kvell_Program_Day__c';
         Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
         SObject current = locked(o, idOf(step), storedFields(o), name(step, o), 'Nothing was saved.');
+        // The day itself first, so a day changed since is named before any of its covers.
+        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+            throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
+        }
         SObject after = current.clone(true, true);
         Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
         for (String field : given.keySet()) {
@@ -388,7 +393,7 @@ public with sharing class KvellDoor {
         ];
         List<String> names = storedFields('Kvell_Cover__c');
         List<SObject> covers = Database.queryWithBinds(
-            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, ' + String.join(names, ', ')
+            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, ' + String.join(names, ', ')
                 + ' FROM Kvell_Cover__c WHERE Program__c = :programId AND Date__c >= :first AND Date__c <= :last FOR UPDATE',
             new Map<String, Object>{ 'programId' => programId, 'first' => first, 'last' => last }, AccessLevel.USER_MODE
         );
@@ -399,7 +404,9 @@ public with sharing class KvellDoor {
             Boolean stillRuns = false;
             for (Kvell_Program_Day__c other : others) stillRuns = stillRuns || runsOn(other, day);
             if (stillRuns) continue;
-            String coverLabel = 'a ' + word('cover', 'cover') + ' in ' + label;
+            SObject teacher = c.getSObject('Teacher__r');
+            String who = teacher == null || String.isBlank((String) teacher.get('Name')) ? '(no name)' : ((String) teacher.get('Name')).trim();
+            String coverLabel = who + '\'s ' + word('cover', 'cover') + ' in ' + label + ' on ' + day.format();
             if (seen != null && (Datetime) c.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
             Map<String, Object> fields = new Map<String, Object>();
             for (String field : names) fields.put(field, plain(c.get(field)));
@@ -416,7 +423,7 @@ public with sharing class KvellDoor {
     private static Boolean runsOn(SObject d, Date day) {
         if (d == null || day == null || d.get('Date__c') == null) return false;
         String skipped = (String) d.get('Skipped_Dates__c');
-        for (String s : String.isBlank(skipped) ? new List<String>() : skipped.split(',')) {
+        for (String s : String.isBlank(skipped) ? new List<String>() : skipped.split('[,;\\s]+')) { // as kvellRecords reads it
             if (s.trim() == String.valueOf(day).left(10)) return false;
         }
         Date first = (Date) d.get('Date__c');

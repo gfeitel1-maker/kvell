@@ -1808,12 +1808,16 @@ export default class KvellSchoolYear extends LightningElement {
             && (x.start || null) === record.start && (x.end || null) === record.end && (x.repeatUntil || null) === until);
         const name = programName(this.placingProgram);
         const when = `${shortDate(d.date)}${until ? `, every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${longDate(until)}` : ''}`;
+        // ACT-75: a changed day that no longer runs on some dates takes their covers with it (the door removes them); said once saved.
+        const now = held ? { ...held, date: d.date, repeatUntil: until, skippedDates: record.skippedDates ?? held.skippedDates } : null;
+        const taken = held ? this.coversTakenOff(held, this.placedDates(held).filter((date) => !programDayOccurs(now, date))) : [];
+        const withCovers = taken.length ? `; its ${this.coversCount(taken)} on the dates it no longer runs went with it` : '';
         this.send('placing', { type: 'saveRecord', kind: 'programDay', record }, holds, () => {
             if (this.placing?.token === d.token) {
                 this.placing = null;
                 this.focusAfter = d.from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
             }
-            this.status = d.id ? `Saved ${name} on ${when}.` : `Placed ${name} on ${when}.`;
+            this.status = d.id ? `Saved ${name} on ${when}${withCovers}.` : `Placed ${name} on ${when}.`;
         }, (why) => {
             this.status = `${name} wasn't ${d.id ? 'saved' : 'placed'}: ${why}. Your changes are still here to try again.`;
         });

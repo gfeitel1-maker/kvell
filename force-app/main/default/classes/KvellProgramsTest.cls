@@ -304,6 +304,11 @@ private class KvellProgramsTest {
         Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(1)));
         Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(-7)));
         Assert.isFalse(KvellDoor.runsOn(null, SATURDAY));
+        // Days taken off read as kvellRecords reads them: commas, semicolons or spaces between.
+        d.Skipped_Dates__c = String.valueOf(SATURDAY).left(10) + '; ' + String.valueOf(SATURDAY.addDays(14)).left(10);
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY));
+        Assert.isTrue(KvellDoor.runsOn(d, SATURDAY.addDays(7)));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(14)));
     }
 
     // ACT-68 HIST-15
