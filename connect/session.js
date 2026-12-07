@@ -1,27 +1,19 @@
 /**
  * Kvell as the connector holds it: the center's records, read and changed exactly as Kvell in
- * Salesforce does (kvellSalesforceApp), with the screens' own JavaScript. A read takes Salesforce's
- * time first, then the records (HIST-3). A change goes to Kvell's one door in the screens' own shape
- * (describeChange, toDoorSteps), the records are read again, and the teachers it moved get their
- * messages drafted (draftsFor) and saved through the door, so an action here leaves exactly what the
- * same action on a screen leaves (API-8). Nothing is sent by drafting (D30).
+ * Salesforce does, with the screens' own JavaScript. A read gives Salesforce's time with the records,
+ * read first (HIST-3). A change goes through the screens' own save sequence (kvellSave): described
+ * and turned into door steps as a screen does, sent to Kvell's one door, the records read again, and
+ * the teachers it moved get their messages drafted and saved through the door, so an action here
+ * leaves exactly what the same action on a screen leaves (API-8). Changes go one at a time, and a
+ * read waits for the changes under way, so two tool calls at once never draft against each other's
+ * records. Nothing is sent by drafting (D30). The session is the save sequence's REST adapter, and
+ * keeps Kvell's ask-first: a change or a send Kvell asks about first comes back as { asked }.
  */
-import { toCenterData, describeChange, toDoorSteps } from 'c/kvellRecords';
-import { draftsFor } from 'c/kvellMessages';
-import { word } from 'c/kvellWords';
-import { addDays, todayIn } from 'c/coverageRules';
+import { toCenterData } from 'c/kvellRecords';
+import { todayIn } from 'c/coverageRules';
+import { windowAround, centeredOn, saveSequence } from 'c/kvellSave';
 
-const BEFORE = 7; // as kvellSalesforceApp: a week before the date, or from the first of its month
-const AFTER = 31; // and 31 days after it
-
-let groups = 0;
-
-/** The dates read around `date`, as the screens read them. */
-export function windowAround(date) {
-    const weekBack = addDays(date, -BEFORE);
-    const monthStart = `${date.slice(0, 7)}-01`;
-    return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
-}
+export { windowAround };
 
 /** Kvell said no (refused, changed since, or a problem with a support code): its words, as they came. */
 export class KvellAnswer extends Error {
@@ -38,6 +30,21 @@ export class KvellSession {
         this.data = null;
         this.seen = null;
         this.me = null;
+        this.reads = Promise.resolve(); // reads wait for the changes handed in before them
+        this.saver = saveSequence(
+            {
+                apply: (change, { confirm } = {}) => this.post({ action: 'change', change }, confirm),
+                send: (ids, label, { confirm } = {}) => this.post({ action: 'send', ids }, confirm),
+                reload: (date) => this.read(date ?? (this.data?.range ? centeredOn(this.data.range) : undefined)),
+                held: () => ({ data: this.data, seen: this.seen }),
+                today: () => this.today()
+            },
+            { now }
+        );
+    }
+
+    async post(body, confirm) {
+        return (await this.api.post('act', confirm ? { ...body, confirm } : body)) ?? {};
     }
 
     /** Today at the center, on its own clock. */
@@ -49,8 +56,17 @@ export class KvellSession {
         }
     }
 
-    /** The center's records around `date` (today when not given), read fresh. */
-    async load(date) {
+    /** The center's records around `date` (today when not given), read fresh once the changes before are done. */
+    load(date) {
+        const turn = this.reads.then(() => this.read(date));
+        this.reads = turn.then(
+            () => undefined,
+            () => undefined
+        );
+        return turn;
+    }
+
+    async read(date) {
         const at = date ?? (this.data ? this.today() : todayIn(undefined, this.now()));
         const { from, to } = windowAround(at);
         const answer = await this.api.get('center', { from, to });
@@ -61,54 +77,32 @@ export class KvellSession {
         return this.data;
     }
 
-    /**
-     * One change in the screens' shape, as kvellSalesforceApp.save sends it. Returns
-     * { asked } when Kvell asks first (nothing was done), otherwise { ok, kind, message, said,
-     * drafted, draftProblem }. `confirm` is the person's yes, the code Kvell gave.
-     */
-    async save(change, { confirm } = {}) {
-        const before = this.data;
-        const described = describeChange(change, before);
-        const body = {
-            action: 'change',
-            change: { ...described, group: `g${this.now()}-${++groups}`, seen: this.seen, words: before?.words ?? {}, steps: toDoorSteps(change, before) }
-        };
-        if (confirm) body.confirm = confirm;
-        const answer = (await this.api.post('act', body)) ?? {};
-        if (answer.kind === 'ask') return { asked: answer };
-        // Refused or not, the records are read again, as on the screens, so what is said is what Salesforce holds.
-        await this.load(change.cover?.date ?? addDays(before.range.to, -AFTER));
-        const { drafted, problem } = await this.draftMessages(before, change);
-        return { ok: answer.ok === true, kind: answer.kind, message: answer.message, said: answer.said ?? null, code: answer.code ?? null, drafted, draftProblem: problem };
+    /** A change handed to the save sequence; reads asked for after it wait for it. */
+    queued(change, options) {
+        const turn = this.saver.save(change, options);
+        this.reads = Promise.all([this.reads, turn.catch(() => undefined)]).then(() => undefined);
+        return turn;
     }
 
     /**
-     * R18, MSG-1, as kvellSalesforceApp.draftMessages: the teachers the change moved get a draft or
-     * their unsent one changes, saved through the door as one change of its own, then read again.
+     * One change in the screens' shape, as a screen sends it. Returns { asked } when Kvell asks first
+     * (nothing was done), otherwise { ok, kind, message, said, code, drafted, draftProblem }.
+     * `confirm` is the person's yes, the code Kvell gave. The change carries when the records it was
+     * worked out from were read, even when another change goes first, so the door refuses it over a
+     * change made since (D93).
      */
-    async draftMessages(before, change) {
-        const drafts = draftsFor({ before, after: this.data, change, today: this.today() });
-        if (!drafts.length) return { drafted: [], problem: '' };
-        const words = this.data?.words;
-        const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
-        let problem = '';
-        const answer = (await this.api.post('act', {
-            action: 'change',
-            change: { ...describeChange(asChange, this.data), group: `g${this.now()}-${++groups}`, seen: this.seen, words: words ?? {}, steps: toDoorSteps(asChange, this.data) }
-        })) ?? {};
-        if (!answer.ok) problem = `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
-        await this.load(addDays(this.data.range.to, -AFTER));
-        return { drafted: answer.ok ? drafts : [], problem };
+    async save(change, { confirm } = {}) {
+        const result = await this.queued(change, { confirm, seen: this.seen });
+        if (!result || result.asked) return result ?? {};
+        const { ok, kind, message, said, code, drafted, draftProblem } = result;
+        return { ok, kind, message, said, code, drafted, draftProblem };
     }
 
     /** Messages sent by the screens' own Apex, once the person's yes (Kvell's code) comes back. */
     async send(ids, { confirm } = {}) {
-        const body = { action: 'send', ids };
-        if (confirm) body.confirm = confirm;
-        const answer = (await this.api.post('act', body)) ?? {};
-        if (answer.kind === 'ask') return { asked: answer };
-        if (answer.ok) await this.load(addDays(this.data.range.to, -AFTER));
-        return answer;
+        const result = await this.queued({ type: 'sendMessages', ids }, { confirm });
+        if (result.asked) return result;
+        return result.answer;
     }
 
     /** One day's history, newest first, as the History screen reads it. */

@@ -96,18 +96,18 @@ global with sharing class KvellApi {
     // ---------- reads ----------
 
     /**
-     * The screens' own read (KvellController.loadCenter, user mode) with Salesforce's time first, as
-     * the screens read it (HIST-3), so a change made from it carries when it was read. An absence's
+     * The screens' own read (KvellController.loadCenter, user mode), which reads Salesforce's time
+     * first and answers it with the records (HIST-3), so a change made from it carries when it was read. An absence's
      * reason and a request's own words never leave Salesforce this way (API-6, D25).
      */
     private static Map<String, Object> center(String fromText, String toText) {
         Date fromDate = dateOf(fromText);
         Date toDate = dateOf(toText);
-        Map<String, Object> stamp = KvellController.changesSince(null);
-        Map<String, List<SObject>> records = KvellController.loadCenter(fromDate, toDate);
+        Map<String, Object> loaded = KvellController.loadCenter(fromDate, toDate);
+        Map<String, List<SObject>> records = (Map<String, List<SObject>>) loaded.get('records');
         for (SObject a : records.get('absences')) a.put('Reason__c', null);
         for (SObject r : records.get('requests')) r.put('Text__c', null);
-        return new Map<String, Object>{ 'ok' => true, 'now' => stamp.get('now'), 'me' => stamp.get('me'), 'records' => records };
+        return new Map<String, Object>{ 'ok' => true, 'now' => loaded.get('now'), 'me' => loaded.get('me'), 'records' => records };
     }
 
     private static Map<String, Object> history(String day, String area) {

@@ -404,3 +404,42 @@ describe('API-17 API-18 the MCP server carries the golden rules; its tools are t
         expect((await runCli(session, ['read_day'])).code).toBe(EXIT.done);
     });
 });
+
+describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one at a time', () => {
+    test('two tool calls at once: each change, its read and its drafts before the next, and each drafted against its own records', async () => {
+        const { org, call } = setup();
+        const [cover, absence] = await Promise.all([
+            call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' }),
+            call('record_absence', { teacher: 'Dov Test', date: '2026-12-08', start: '09:00', end: '10:00', reason: 'sick' })
+        ]);
+        expect(cover.error).toBeUndefined();
+        expect(absence.error).toBeUndefined();
+        const order = org.calls.map((c) => (c.get ? 'read' : c.body.change.area));
+        // Both tools read first; then the cover, a read, its draft, a read; only then the absence and its read.
+        expect(order).toEqual(['read', 'read', 'Covers', 'read', 'Messages', 'read', 'Absences', 'read']);
+        // One draft only, for the teacher the cover moved: the absence's turn never drafted the cover's again.
+        expect(org.records.messages.map((m) => m.Teacher__c)).toEqual(['t-cara']);
+        // Each change carries when its own records were read, not the read after the change before it.
+        expect(changes(org).filter((b) => b.change.area !== 'Messages').map((b) => b.change.seen)).toEqual([SEEN, SEEN]);
+    });
+
+    test('two covers for one teacher at once: the second was worked out before the first saved, so the door refuses it', async () => {
+        const { org, call } = setup();
+        const [first, second] = await Promise.all([
+            call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' }),
+            call('assign_cover', { teacher: 'Cara Float', room: 'Infants 3', date: 'today', start: '14:00', end: '16:00' })
+        ]);
+        expect(first.error).toBeUndefined();
+        expect(second).toEqual({ text: expect.stringContaining('Cara Float is already covering Toddlers 1, 1:00 PM to 3:00 PM: You placed that cover at 9:00 AM since you opened it. Nothing was saved.'), error: true });
+        expect(org.records.covers).toHaveLength(1);
+    });
+
+    test('a read asked for while a change is under way waits for it, so it shows what the change saved', async () => {
+        const { session } = setup();
+        await session.load('2026-12-07');
+        const saving = session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' } });
+        const read = await session.load('2026-12-07');
+        expect(read.covers).toHaveLength(1);
+        expect((await saving).ok).toBe(true);
+    });
+});

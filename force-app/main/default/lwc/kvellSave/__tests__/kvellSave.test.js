@@ -1,0 +1,87 @@
+// Kvell's one save sequence over a stand-in adapter. Every name here is invented.
+import { saveSequence, windowAround, centeredOn, NOTHING_TO_UNDO } from 'c/kvellSave';
+
+const DATA = { teachers: [], rooms: [{ id: 'r1', name: 'Toddlers 1' }], covers: [], messages: [], words: {} };
+
+function adapter({ answers = [], failReads = 0 } = {}) {
+    const calls = [];
+    const door = {
+        apply: jest.fn(async (change) => {
+            calls.push(['apply', change.undo ? 'undo' : change.label]);
+            const next = answers.shift();
+            if (next instanceof Error) throw next;
+            return next ?? { ok: true, entryId: `e${calls.length}` };
+        }),
+        send: jest.fn(async () => ({ ok: true, results: [] })),
+        reload: jest.fn(async (date, again) => {
+            calls.push(['reload', date ?? null, again]);
+            if (failReads-- > 0) throw new Error('offline');
+            return DATA;
+        }),
+        held: () => ({ data: DATA, seen: '2026-12-07T14:00:00.000Z' }),
+        today: () => '2026-12-07'
+    };
+    return { door, calls };
+}
+
+describe('HIST-1 HIST-3 the save sequence', () => {
+    test('the dates read around a day, and the day a window is read around', () => {
+        expect(windowAround('2026-12-07')).toEqual({ from: '2026-11-30', to: '2027-01-07' });
+        expect(windowAround('2026-12-20')).toEqual({ from: '2026-12-01', to: '2027-01-20' });
+        expect(centeredOn({ from: '2026-12-01', to: '2027-01-20' })).toBe('2026-12-20');
+    });
+
+    test('a read that fails after a change is tried once more before the change is answered', async () => {
+        const { door, calls } = adapter({ failReads: 1 });
+        const saver = saveSequence(door, { now: () => 1 });
+        const result = await saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(result).toMatchObject({ ok: true, entryIds: ['e1'], drafted: [], draftProblem: '' });
+        expect(calls).toEqual([['apply', 'Changed Toddlers 1'], ['reload', null, false], ['reload', null, true]]);
+        expect(door.apply.mock.calls[0][0]).toMatchObject({ seen: '2026-12-07T14:00:00.000Z', group: expect.stringMatching(/^g1-\d+$/) });
+    });
+
+    test('one change at a time: a door that throws rejects only its own change, and the next still goes', async () => {
+        const { door, calls } = adapter({ answers: [new Error('no answer')] });
+        const saver = saveSequence(door);
+        const first = saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        const second = saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' }, { seen: 'earlier' });
+        await expect(first).rejects.toThrow('no answer');
+        expect((await second).ok).toBe(true);
+        expect(calls.map((c) => c[0])).toEqual(['apply', 'apply', 'reload']);
+        expect(door.apply.mock.calls[1][0].seen).toBe('earlier');
+    });
+
+    test('Kvell asking first stops the sequence with nothing read; a change it doesn\'t know is ignored', async () => {
+        const { door, calls } = adapter({ answers: [{ ok: false, kind: 'ask', message: 'Go ahead?' }] });
+        const saver = saveSequence(door);
+        expect(await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' })).toEqual({ asked: { ok: false, kind: 'ask', message: 'Go ahead?' } });
+        expect(await saver.save({ type: 'payroll' })).toBeNull();
+        expect(calls).toEqual([['apply', 'Removed Toddlers 1']]);
+    });
+
+    test('R15 HIST-8 Undo takes back its own changes newest first; refused or changed since, the next goes to the one before', async () => {
+        const { door } = adapter({ answers: [{ ok: true, entryId: 'a' }, { ok: true, entryId: 'b' }, { ok: false, kind: 'changed', message: 'Jordan changed it.' }, { ok: false, kind: 'problem', message: 'For support: K7Q-4MX.' }] });
+        const saver = saveSequence(door);
+        const begin = jest.fn();
+        expect(await saver.save({ type: 'undo' }, { begin })).toMatchObject({ ok: false, nothing: true, message: NOTHING_TO_UNDO });
+        expect(begin).not.toHaveBeenCalled();
+        await saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' });
+        expect(saver.undoable()).toEqual({ label: 'Removed Toddlers 1' });
+        expect(await saver.save({ type: 'undo' }, { begin })).toMatchObject({ ok: false, kind: 'changed' });
+        expect(begin).toHaveBeenCalledTimes(1);
+        expect(door.apply.mock.calls[2][0]).toEqual({ undo: 'b', words: {} });
+        expect(saver.undoable()).toEqual({ label: 'Changed Toddlers 1' });
+        expect(await saver.save({ type: 'undo' })).toMatchObject({ ok: false, kind: 'problem' });
+        expect(saver.undoable()).toEqual({ label: 'Changed Toddlers 1' }); // a problem keeps it
+    });
+
+    test('MSG-12 sending goes to the adapter\'s send with the history\'s words, and is never offered to Undo', async () => {
+        const { door } = adapter();
+        const saver = saveSequence(door);
+        const result = await saver.save({ type: 'sendMessages', ids: ['m1', 'm2'] }, { confirm: 'K7QXMN' });
+        expect(door.send).toHaveBeenCalledWith(['m1', 'm2'], 'Sent 2 messages', { confirm: 'K7QXMN' });
+        expect(result).toMatchObject({ ok: true, answer: { ok: true, results: [] } });
+        expect(saver.undoable()).toBeNull();
+    });
+});

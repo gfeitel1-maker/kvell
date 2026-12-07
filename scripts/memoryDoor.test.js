@@ -1,0 +1,98 @@
+/**
+ * The in-memory door (preview/memoryDoor.js) answers as Kvell's door does, case by case from one
+ * shared table (scripts/doorCases.json). Every name is invented.
+ */
+import { memoryDoor, runsOn } from '../preview/memoryDoor';
+import table from './doorCases.json';
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+function play(c) {
+    const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+    const startSeen = door.now();
+    const made = [];
+    for (const e of c.earlier ?? []) {
+        const answer = door.apply({ seen: door.now(), ...e.change }, { by: e.by });
+        expect(answer).toMatchObject({ ok: true });
+        made.push(answer.entryId);
+    }
+    let change = c.change;
+    if (change.undo) change = { ...change, undo: change.undo === '$last' ? made.at(-1) : made[0] };
+    else change = { seen: c.seen === 'start' ? startSeen : door.now(), ...change };
+    return { door, answer: door.apply(change) };
+}
+
+describe('ACT-7 ACT-68 ACT-75 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
+    test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
+        const { door, answer } = play(c);
+        expect(answer).toMatchObject(c.answer);
+        for (const [list, count] of Object.entries(c.counts ?? {})) expect([list, door.records[list].length]).toEqual([list, count]);
+        for (const [list, byId] of Object.entries(c.fields ?? {})) {
+            for (const [id, fields] of Object.entries(byId)) {
+                if (id === '$only') expect(door.records[list]).toEqual([expect.objectContaining(fields)]);
+                else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
+            }
+        }
+        // A refusal leaves no history entry (HIST-6).
+        if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).length);
+    });
+});
+
+describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
+    test('a read gives Salesforce\'s time with the records, dated ones only in the dates asked for', () => {
+        const door = memoryDoor(clone(table.records));
+        const read = door.load('2026-12-01', '2026-12-13');
+        expect(read).toMatchObject({ now: '2026-12-07T14:00:00.000Z', me: 'u1' });
+        expect(read.records.covers.map((c) => c.Id)).toEqual(['cv1']);
+        expect(read.records.programDays).toHaveLength(2);
+        read.records.rooms.length = 0; // a copy: the door's records are its own
+        expect(door.records.rooms).toHaveLength(2);
+    });
+
+    test('every change is kept with who and when; a change it can\'t read is refused', () => {
+        const door = memoryDoor(clone(table.records), { users: { u1: 'Dana' } });
+        const answer = door.apply(JSON.stringify({ label: 'Changed Twos 2', area: 'Rooms', action: 'Changed', group: 'g1', seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 14 } }] }));
+        expect(door.history).toEqual([expect.objectContaining({ id: answer.entryId, label: 'Changed Twos 2', area: 'Rooms', byId: 'u1', by: 'Dana', at: '2026-12-07T14:00:01.000Z', records: [expect.objectContaining({ op: 'update', before: { Child_Count__c: 12 }, after: { Child_Count__c: 14 } })] })]);
+        expect(door.apply('{not json')).toEqual({ ok: false, kind: 'refused', message: 'Kvell couldn\'t read that change. Reload the page and try again.' });
+        expect(door.apply({ seen: door.now(), steps: [{ op: 'rename' }] })).toMatchObject({ kind: 'refused', message: 'Kvell doesn\'t know how to make that change.' });
+        expect(door.apply({ seen: door.now(), steps: [] })).toMatchObject({ kind: 'refused', message: 'There was nothing to save.' });
+    });
+
+    test('sending marks each draft sent, failed in words, or copied, kept as one entry that Undo refuses', () => {
+        const records = clone(table.records);
+        records.teachers[0].Email__c = 'ana@center.test';
+        records.messages = [
+            { Id: 'm1', Teacher__c: 't1', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Salesforce Email' },
+            { Id: 'm2', Teacher__c: 't2', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Salesforce Email' },
+            { Id: 'm3', Teacher__c: 't2', Date__c: '2026-12-09', Status__c: 'Draft', Channel__c: 'Copy' },
+            { Id: 'm4', Teacher__c: 't2', Date__c: '2026-12-01', Status__c: 'Sent', Channel__c: 'Copy' }
+        ];
+        const door = memoryDoor(records, { users: { u1: 'Dana' } });
+        const answer = door.send(['m1', 'm2', 'm3', 'm4'], 'Sent 4 messages');
+        expect(answer.results.map((r) => [r.teacher, r.status, r.result])).toEqual([
+            ['Ana Example', 'Sent', 'Sent by email.'],
+            ['Cara Float', 'Failed', 'No email address for this teacher. Add one on Teachers, or copy the message.'],
+            ['Cara Float', 'Sent', 'Copied and sent by the admin.']
+        ]);
+        expect(door.records.messages[0]).toMatchObject({ Status__c: 'Sent', Sent_At__c: '2026-12-07T14:00:01.000Z', Sent_By__r: { Name: 'Dana' } });
+        expect(door.apply({ undo: answer.entryId })).toMatchObject({ kind: 'refused', message: 'Sent messages can\'t be taken back.' });
+        const preview = door.send(['m2'], 'Sent 1 message', { deliver: () => ({ status: 'Sent', result: 'Preview only.' }) });
+        expect(preview.results[0].result).toBe('Preview only.');
+    });
+
+    test('Undo once only, and never an undo itself', () => {
+        const door = memoryDoor(clone(table.records));
+        const done = door.apply({ seen: door.now(), label: 'Changed Twos 2', steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 14 } }] });
+        const undone = door.apply({ undo: done.entryId });
+        expect(undone).toMatchObject({ ok: true, touched: [expect.objectContaining({ op: 'update', after: { Child_Count__c: 12 } })] });
+        expect(door.apply({ undo: done.entryId })).toMatchObject({ message: 'That change was already undone.' });
+        expect(door.apply({ undo: undone.entryId })).toMatchObject({ message: 'That was already an undo.' });
+        expect(door.apply({ undo: 'e99' })).toMatchObject({ message: 'That change isn\'t in the history any more, so it can\'t be undone.' });
+    });
+
+    test('a placed day runs on its date and weekly to its last, except the days taken off', () => {
+        const day = { Date__c: '2026-12-05', Repeat_Until__c: '2026-12-26', Skipped_Dates__c: '2026-12-19' };
+        expect(['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-13', '2027-01-02'].map((d) => runsOn(day, d))).toEqual([true, true, false, false, false]);
+        expect(runsOn(null, '2026-12-05')).toBe(false);
+    });
+});

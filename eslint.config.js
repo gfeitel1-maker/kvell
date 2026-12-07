@@ -29,7 +29,7 @@ module.exports = [
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     },
     {
-        files: ['preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/applyChange.test.js'],
+        files: ['preview/**/*.js', 'scripts/synthetic.test.js', 'scripts/demoRecords.test.js', 'scripts/memoryDoor.test.js', 'scripts/previewCenter.test.js'],
         languageOptions: { sourceType: 'module', globals: { ...globals.browser, ...globals.jest } }
     }
 ];

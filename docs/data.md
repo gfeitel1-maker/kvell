@@ -59,13 +59,23 @@ Three steps, each in one place:
 1. **`KvellController.loadCenter(fromDate, toDate)`** (Apex) queries, nothing else: the setup
    records whole, and the dated records in range (up to two months), except special days, which
    come from the first date onward, however far ahead (SETUP-13). It runs as the signed-in
-   admin, with sharing and field access applied (user mode).
+   admin, with sharing and field access applied (user mode). It reads Salesforce's time first and
+   answers `{ now, me, records }`, so a change made from the records carries when they were read
+   (HIST-3).
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through
    unchanged so the rules show them.
 3. **`coverageRules.planDay(data, date)`** works out the day.
 
 The Windows version (Part B) will replace steps 1 and 2 with its own loader and keep step 3.
+
+Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce
+imports): a change is described and turned into door steps (`describeChange`, `toDoorSteps`), sent
+to the door, the records read again, and the messages it calls for drafted and saved, one change at
+a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
+(`connect/session.js`), and the in-memory door (`preview/memoryDoor.js`) in the preview and the
+tests. The in-memory door holds Salesforce-shaped records and refuses what KvellDoor refuses; one
+table of cases (`scripts/doorCases.json`) checks it.
 
 ## Rules input
 

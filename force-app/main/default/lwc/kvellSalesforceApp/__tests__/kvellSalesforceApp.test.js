@@ -19,7 +19,9 @@ const RECORDS = {
     teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }]
 };
 const NOW = Date.UTC(2026, 11, 8, 3, 0); // Monday 10 PM in New York, already Tuesday in UTC
-const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as changesSince gives it
+const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as the loader and changesSince give it
+/** The loader's answer: Salesforce's time, read first, with the records (HIST-3). */
+const loaded = (records) => ({ now: SEEN, me: 'u1', records });
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let i = 0; i < 6; i++) await flush();
@@ -41,7 +43,7 @@ let entries = 0;
 beforeEach(() => {
     entries = 0;
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
-    loadCenter.mockResolvedValue(RECORDS);
+    loadCenter.mockResolvedValue(loaded(RECORDS));
     changesSince.mockResolvedValue({ now: SEEN, me: 'u1', entries: [] });
     applyChange.mockImplementation(() => Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} }));
 });
@@ -86,7 +88,7 @@ describe('Kvell in Salesforce', () => {
         await flush();
         need(el, { date: '2027-02-01' });
         await flush();
-        finishFirst(RECORDS);
+        finishFirst(loaded(RECORDS));
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(2);
         expect(app(el).data.range).toEqual({ from: '2027-01-25', to: '2027-03-04' });
@@ -107,17 +109,14 @@ describe('Kvell in Salesforce', () => {
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-05-01', toDate: '2027-07-01' });
     });
 
-    test('HIST-3 Salesforce\'s time is read before the records, and every change carries it as what the admin saw', async () => {
-        const order = [];
-        changesSince.mockImplementation(() => (order.push('time'), Promise.resolve({ now: SEEN, me: 'u1', entries: [] })));
-        loadCenter.mockImplementation(() => (order.push('records'), Promise.resolve(RECORDS)));
+    test('HIST-3 Salesforce\'s time comes with the records, read in the one load, and every change carries it as what the admin saw', async () => {
+        loadCenter.mockResolvedValue({ now: '2026-12-08T02:59:58.000Z', me: 'u1', records: RECORDS });
         const el = render();
         await flush();
-        expect(order).toEqual(['time', 'records']);
-        expect(changesSince).toHaveBeenCalledWith({ since: null });
+        expect(changesSince).not.toHaveBeenCalled();
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
         await settle();
-        expect(doorCalls()[0].seen).toBe(SEEN);
+        expect(doorCalls()[0].seen).toBe('2026-12-08T02:59:58.000Z');
     });
 
     test('HIST-1 ACT-6 ACT-8 a chosen cover goes through Kvell\'s door, then the records reload so the grid shows it', async () => {
@@ -200,7 +199,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         need(el, { date: '2027-02-02' });
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(2);
-        finish(RECORDS);
+        finish(loaded(RECORDS));
         await flush();
         expect(app(el).data.range.from).toBe('2027-01-25');
     });
@@ -212,16 +211,16 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         loadCenter.mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)));
         need(el, { date: '2027-02-01' });
         await flush();
-        loadCenter.mockResolvedValueOnce({ ...RECORDS, rooms: [{ Id: 'r2', Name: 'Newer', Active__c: true, Child_Count__c: 4 }] });
+        loadCenter.mockResolvedValueOnce(loaded({ ...RECORDS, rooms: [{ Id: 'r2', Name: 'Newer', Active__c: true, Child_Count__c: 4 }] }));
         need(el, { date: '2027-06-01' });
         await flush();
-        finishOld(RECORDS);
+        finishOld(loaded(RECORDS));
         await flush();
         expect(app(el).data.rooms[0].name).toBe('Newer');
         loadCenter.mockReturnValueOnce(new Promise((resolve, reject) => (finishOld = reject)));
         need(el, { date: '2027-09-01' });
         await flush();
-        loadCenter.mockResolvedValueOnce(RECORDS);
+        loadCenter.mockResolvedValueOnce(loaded(RECORDS));
         need(el, { date: '2028-01-01' });
         await flush();
         finishOld(new Error('late failure'));
@@ -230,7 +229,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     });
 
     test("a time zone that isn't real is shown, and today falls back to UTC's date", async () => {
-        loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
+        loadCenter.mockResolvedValue(loaded({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] }));
         const el = render();
         await flush();
         expect(alertText(el)).toContain('time zone "Eastern"');
@@ -270,7 +269,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     });
 
     test("ACT-17 with a time zone that isn't real, today still moves on (by UTC) and the warning isn't said twice", async () => {
-        loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
+        loadCenter.mockResolvedValue(loaded({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] }));
         const el = render();
         await flush();
         Date.now.mockReturnValue(Date.UTC(2026, 11, 9, 1, 0));
@@ -288,7 +287,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     });
 
     test('HIST-1 ACT-50 HIST-5 a record saved on any screen is one change through the door, links as wanted, then a reload', async () => {
-        loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] });
+        loadCenter.mockResolvedValue(loaded({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] }));
         const el = render();
         await flush();
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One', ageGroupIds: ['g2'] } });
@@ -384,7 +383,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         const request = { type: 'saveRecord', kind: 'request', record: { id: 'q1', status: 'accepted', checked: true } };
 
         test('every absence, then the request, named as the Accept it is, never with the reason (D25)', async () => {
-            loadCenter.mockResolvedValue({ ...RECORDS, requests: [{ Id: 'q1', Teacher__c: 't1', Status__c: 'New', Kind__c: 'Sick' }] });
+            loadCenter.mockResolvedValue(loaded({ ...RECORDS, requests: [{ Id: 'q1', Teacher__c: 't1', Status__c: 'New', Kind__c: 'Sick' }] }));
             const el = render();
             await flush();
             save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), request] });
@@ -436,16 +435,16 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             expect(finish).toHaveLength(1); // the Accept's own reload
             need(el, { date: '2027-02-01' });
             await flush();
-            finish[0](RECORDS);
+            finish[0](loaded(RECORDS));
             await flush();
             expect(app(el).saved).toBeUndefined();
             expect(applyChange).toHaveBeenCalledTimes(1);
             need(el, { date: '2027-06-01' });
             await flush();
-            finish[1](RECORDS);
+            finish[1](loaded(RECORDS));
             await flush();
             expect(app(el).saved).toBeUndefined();
-            finish[2](withAbsence);
+            finish[2](loaded(withAbsence));
             await settle();
             expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null, said: null });
             expect(app(el).data.absences.map((a) => a.id)).toEqual(['a1']);
@@ -465,11 +464,11 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             });
             loadCenter.mockImplementationOnce(() => {
                 order.push('reload');
-                return new Promise((resolve) => (finishFirstReload = () => resolve(RECORDS)));
+                return new Promise((resolve) => (finishFirstReload = () => resolve(loaded(RECORDS))));
             });
             loadCenter.mockImplementation(() => {
                 order.push('reload');
-                return Promise.resolve(RECORDS);
+                return Promise.resolve(loaded(RECORDS));
             });
             save(el, { type: 'saveRecord', kind: 'request', record: { id: 'q1', checked: true } });
             save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
@@ -518,7 +517,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             await flush();
             save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', mobile: '555-0100' } });
             await settle();
-            finishLater(RECORDS);
+            finishLater(loaded(RECORDS));
             await settle();
             expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-02-01', toDate: '2027-03-18' });
             const range = app(el).data.range;
@@ -534,12 +533,12 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             loadCenter
                 .mockReturnValueOnce(new Promise((resolve) => (finishReload = resolve)))
                 .mockReturnValueOnce(new Promise((resolve, reject) => (failOther = reject)))
-                .mockResolvedValue(after);
+                .mockResolvedValue(loaded(after));
             save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] }, token: 'tok1' });
             await settle();
             need(el, { date: '2027-02-15' });
             await flush();
-            finishReload(after);
+            finishReload(loaded(after));
             await settle();
             expect(app(el).saved).toBeUndefined();
             failOther({ body: { message: 'Network unavailable' } });
@@ -567,7 +566,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
 
         test('ACT-1 SHOW-22 a center ahead of UTC opens with the 31st day after its today held', async () => {
             Date.now.mockReturnValue(Date.UTC(2026, 11, 31, 13, 0)); // 2 AM on 1 January in Auckland
-            loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Pacific/Auckland' }] });
+            loadCenter.mockResolvedValue(loaded({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Pacific/Auckland' }] }));
             const el = render();
             await settle();
             expect(app(el).today).toBe('2027-01-01');
@@ -585,7 +584,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
         const block = { teacherId: 't1', kind: 'room', roomId: 'r1', weekday: 1, start: '07:00', end: '12:00', effectiveFrom: '2026-12-07', effectiveUntil: null };
         const withBlock = { ...RECORDS, usualBlocks: [{ Id: 'u1', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Monday', Start_Time__c: '07:00:00.000Z', End_Time__c: '12:00:00.000Z', Effective_From__c: '2026-12-07' }] };
         let held = RECORDS;
-        loadCenter.mockImplementation(() => Promise.resolve(held));
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
         applyChange.mockImplementation(() => {
             held = withBlock;
             return Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} });
@@ -603,7 +602,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
 
     test("a saved cover drafts its teacher's message through the door as a change of its own, then the records load again; nothing is sent", async () => {
         let held = RECORDS;
-        loadCenter.mockImplementation(() => Promise.resolve(held));
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
         applyChange.mockImplementationOnce(() => {
             held = covered;
             return Promise.resolve({ ok: true, entryId: 'e1', ids: { cover: 'v1' } });
@@ -624,7 +623,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
 
     test("a draft that can't be saved is said, after the change itself, which still counts as saved", async () => {
         let held = RECORDS;
-        loadCenter.mockImplementation(() => Promise.resolve(held));
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
         applyChange
             .mockImplementationOnce(() => {
                 held = covered;
@@ -642,7 +641,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
 
     test('a refused change and its own drafting problem are both said', async () => {
         let held = RECORDS;
-        loadCenter.mockImplementation(() => Promise.resolve(held));
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
         const el = render();
         await flush();
         // The change is refused, yet the records now hold a cover (saved by someone else): what really changed is told.
@@ -735,7 +734,7 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
     test("undoing a cover whose message was already sent leaves an Update draft, through Kvell's own drafting", async () => {
         const sent = { Id: 'm1', Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Sent', Kind__c: 'New', Channel__c: 'Copy', Body__c: 'You are covering', Before__c: '[]' };
         let held = { ...RECORDS, covers: [coverRecord], messages: [sent] };
-        loadCenter.mockImplementation(() => Promise.resolve(held));
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
         const el = render();
         await flush();
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
