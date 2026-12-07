@@ -126,7 +126,7 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
     });
 
     test('Accept\'s plan refuses as the Time off screen refuses', () => {
-        const data = { teachers: [{ id: 't1', name: 'Ana Example', active: true }, { id: 't2', name: 'Old', active: false }], absences: [{ id: 'a', teacherId: 't1', date: '2026-12-09', start: '09:00', end: '10:00' }], center: { openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ date: '2026-12-21', closed: true }], absenceReasons: ['Sick leave'] } };
+        const data = { teachers: [{ id: 't1', name: 'Ana Example', active: true }, { id: 't2', name: 'Old', active: false }], absences: [{ id: 'a', teacherId: 't1', date: '2026-12-09', start: '09:00', end: '10:00' }], center: { openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ date: '2026-12-21', closed: true }], absenceReasons: ['Sick leave'] }, range: { from: '2026-11-24', to: '2027-01-01' } };
         const refused = (request) => {
             try {
                 acceptChange(data, { id: 'q', teacherId: 't1', status: 'new', kind: 'sick', ...request });
