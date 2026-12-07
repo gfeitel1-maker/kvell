@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellImport from 'c/kvellImport';
+import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { utf8Encode } from 'c/kvellSheets';
 import { draftsFor } from 'c/kvellMessages';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
@@ -32,6 +32,7 @@ async function choose(el, name, csv) {
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetHeldImports();
 });
 
 describe('IMPORT-32 a quiet first import', () => {

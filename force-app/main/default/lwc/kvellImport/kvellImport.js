@@ -8,6 +8,18 @@ const SHOWN = 8; // rows listed before "Show all"
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
+ * A file read and not saved yet, held while the admin is away (D108, IMPORT-14): when the import
+ * goes (another screen, another Setup section) its review is kept here, for the tab, and comes back
+ * when the import shows again in the same place (Setup, or the first setup). Never dropped silently.
+ */
+const heldReviews = new Map();
+
+/** Every held review gone (a test's fresh start). */
+export function forgetHeldImports() {
+    heldReviews.clear();
+}
+
+/**
  * Import from a spreadsheet (docs/protocol/import.md; D24, D44, D94): the template to download, a
  * filled .xlsx or .csv read in the browser, then, before anything is saved, what Kvell will add and
  * change per sheet, the problems per row, and the questions it asks instead of guessing. Saving goes
@@ -49,6 +61,28 @@ export default class KvellImport extends LightningElement {
         this.source = value;
         // What the file would do is worked out against the records as they now are (another admin may have changed them).
         if (this.stage === 'review') this.replan();
+    }
+
+    connectedCallback() {
+        const held = heldReviews.get(this.place);
+        if (!held) return;
+        heldReviews.delete(this.place);
+        this.files = held.files;
+        this.answers = held.answers;
+        this.expanded = held.expanded;
+        this.stage = 'review';
+        if (this.source) this.replan();
+        this.status = `The list from ${this.fileNames} is still here; nothing from it is saved yet.`;
+    }
+
+    disconnectedCallback() {
+        // A review not saved is held for when the import shows again; one saving or done is not.
+        if (this.stage === 'review') heldReviews.set(this.place, { files: this.files, answers: this.answers, expanded: this.expanded });
+    }
+
+    /** Where this import is shown: its review comes back there. */
+    get place() {
+        return this.firstSetup ? 'firstSetup' : 'setup';
     }
 
     /** The answer to a phase's token: the records hold what that phase saved, so the next phase goes, or the import stops and says why. */

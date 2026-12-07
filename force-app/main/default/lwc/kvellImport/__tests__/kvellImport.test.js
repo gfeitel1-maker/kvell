@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellImport from 'c/kvellImport';
+import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -51,6 +51,7 @@ function answer(el, value) {
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetHeldImports();
     jest.restoreAllMocks();
 });
 
@@ -288,6 +289,22 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
 });
 
 describe('IMPORT-14 a file read and not saved', () => {
+    test('IMPORT-14 SHOW-134 a file read and not saved is held while the import is away and comes back where it was, answers and all', async () => {
+        const { el } = render();
+        await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,4\n')]]);
+        expect(text(el)).toContain('Row 2: add Robins, 4 children.');
+        document.body.removeChild(el);
+        const { el: back, sent } = render();
+        expect(text(back)).toContain('Row 2: add Robins, 4 children.');
+        expect($(back, '.kv-status').textContent).toBe('The list from rooms.csv is still here; nothing from it is saved yet.');
+        expect(sent).toEqual([]);
+        // Choose another file lets it go: nothing comes back.
+        $(back, '[data-action="start-over"]').click();
+        document.body.removeChild(back);
+        const { el: fresh } = render();
+        expect($(fresh, '[data-action="choose"]')).not.toBeNull();
+    });
+
     test('IMPORT-14 is worked out again when the records reload, and only an import saving holds the frame', async () => {
         const { el } = render();
         await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,4\n')]]);
