@@ -4,10 +4,10 @@ import KvellTeacherDay from 'c/kvellTeacherDay';
 import { planDay } from 'c/coverageRules';
 import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // A teacher's time in a special program (D106), on their week and on Coverage's Teachers view.
 
-const flush = () => Promise.resolve();
 const data = () =>
     programCenter({
         covers: [
@@ -17,7 +17,7 @@ const data = () =>
     });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('special programs on a teacher\'s days', () => {

@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCalendar from 'c/kvellCalendar';
 import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 /** Coverage's Week view (the default) or, with kind 'month', its Month view, on today's date. */
 function render(data, today = MONDAY, kind) {
@@ -24,7 +25,7 @@ const opened = (el) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('calendar', () => {

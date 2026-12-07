@@ -12,9 +12,8 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { planDay, coverOptions } from 'c/coverageRules';
 import { utf8Encode } from 'c/kvellSheets';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, saves, resetPage } from 'kvell-test/testSupport';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
 const REASON = 'Private reason 7731';
@@ -47,18 +46,12 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const CHIP = 'kv-chip kv-focus chip';
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
 const rows = (el) => $$(el, '[data-section="requests"] .kv-row');
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => c[0].detail.change);
-};
 async function click(el, sel) {
     $(el, sel).click();
     await flush();
@@ -156,10 +149,8 @@ async function showAbsences(el) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    resetPage(); // the page, and the drafts and saves kept for the tab
     jest.restoreAllMocks();
-    forgetKept(); // drafts kept while away last the tab; each test starts afresh
-    forgetOrphans(); // so do saves handed to the frame when a screen went
 });
 /** The Accepts sent, without the autosaves of the request's fields (SHOW-134). */
 const accepts = (sent) => sent().filter((c) => c.type === 'saveRecords');

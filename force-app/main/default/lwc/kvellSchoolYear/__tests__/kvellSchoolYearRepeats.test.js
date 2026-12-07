@@ -1,9 +1,8 @@
 import { createElement } from 'lwc';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { repeatWords } from 'c/kvellCalendarRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
 
 // Special days that repeat weekly (R23) on the Calendar, and rooms with their own hours (R24). Every name is invented.
 const FRIDAYS = { id: 's-fri', date: '2026-12-04', repeatUntil: '2027-01-29', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };
@@ -26,7 +25,6 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
@@ -69,15 +67,6 @@ async function tick(input, checked) {
     if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
-function saves(el) {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => {
-        const { token, ...change } = c[0].detail.change;
-        expect(token).toBeTruthy();
-        return change;
-    });
-}
 async function answer(el, data, ok = true) {
     el.data = data;
     el.saved = { token: tokensOf.get(el).at(-1), ok, error: null };
@@ -95,9 +84,7 @@ const ics = (...lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines.flat(), 'E
 const ev = (summary, start, ...more) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, `DTSTART;VALUE=DATE:${start}`, ...more, 'END:VEVENT'];
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('SETUP-71 the Calendar shows each repeat on every day it applies', () => {
@@ -130,7 +117,7 @@ describe('SETUP-71 the Calendar shows each repeat on every day it applies', () =
 describe('SETUP-72 removing a repeat on one day asks: that day only, or every day', () => {
     test('only this day takes it off the repeat, the rest staying; every day removes the special day', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-18"]');
         await click(el, '[data-remove="s-fri"]');
         expect(text(el, '.row-actions .kv-label')).toBe('Remove it on this day only, or on every day it repeats?');
@@ -166,7 +153,7 @@ describe('SETUP-72 removing a repeat on one day asks: that day only, or every da
 describe('SETUP-70 a special day can repeat every week until a chosen day', () => {
     test('the Calendar\'s editor offers "Repeats every Friday", with its last day required and after the first', async () => {
         const el = render(center([]));
-        const sent = saves(el);
+        const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-11"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Friday early close');
@@ -190,7 +177,7 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
 
     test('changing a repeat from a later day changes it everywhere; turning the repeat off clears its days taken off', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2027-01-15"]');
         await click(el, '[data-change="s-fri"]');
         expect($(el, '[data-special="repeats"]').checked).toBe(true);
@@ -217,7 +204,7 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
 describe('SETUP-73 a school calendar\'s weekly events become repeats', () => {
     test('an event every week is added as one repeat per weekday, the weeks left out kept as days taken off', async () => {
         const el = render(center([{ id: 's-dec', date: '2026-12-18', label: 'Holiday party', closed: true, roomIds: [] }]));
-        const sent = saves(el);
+        const sent = tokenedSaves(el);
         const file = ics(
             ev('Early release', '20261204', 'RRULE:FREQ=WEEKLY;UNTIL=20270129', 'EXDATE;VALUE=DATE:20270101'),
             ev('Late start', '20261207', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=4'),

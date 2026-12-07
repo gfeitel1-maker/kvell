@@ -5,6 +5,7 @@ import KvellPrintPlan from 'c/kvellPrintPlan';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { roundUp } from 'c/kvellRoundUp';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Every name here is invented (preview/testCenters). The center's opening time can't be read as a
 // time, so every held day is unworkable: the rules can't plan it (ACT-2).
@@ -26,7 +27,7 @@ function mount(tag, is, props) {
 const texts = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)].map((n) => n.textContent.trim());
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-2 a held day the rules can not plan says so on every screen, never as loading', () => {

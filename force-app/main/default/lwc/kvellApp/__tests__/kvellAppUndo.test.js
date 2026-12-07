@@ -1,22 +1,17 @@
-import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
 function render() {
-    const el = createElement('c-kvell-app', { is: KvellApp });
-    el.data = smallCenter();
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-app', KvellApp, { data: smallCenter(), today: MONDAY });
 }
 
-const flush = () => Promise.resolve();
 const undoButton = (el) => el.shadowRoot.querySelector('[data-action="undo"]');
 const note = (el) => el.shadowRoot.querySelector('[data-note="frame"]').textContent;
 const go = (el, screen) => el.shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('R15 HIST-7 HIST-9 Undo in the frame', () => {

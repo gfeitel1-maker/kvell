@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellDateField from 'c/kvellDateField';
 import { readDate as read, shortDate as dateLabel } from 'c/kvellDateTime';
+import { clearPage } from 'kvell-test/testSupport';
 
 const readDate = (text, today) => read(text, { today });
 
@@ -26,7 +27,7 @@ async function type(el, text, how = 'change') {
 const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked from a calendar', () => {

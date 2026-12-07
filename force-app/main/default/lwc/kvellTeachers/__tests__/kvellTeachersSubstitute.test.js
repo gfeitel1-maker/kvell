@@ -1,25 +1,20 @@
-import { createElement } from 'lwc';
 import KvellTeachers, { roleLabel } from 'c/kvellTeachers';
 import { coverOptions } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
 // A substitute (TEACH-50): called in to cover, with no usual week. Every name is invented.
 const SUB = { id: 't-sam', name: 'Sam Spare', role: 'substitute', active: true };
 
 function render(data) {
-    const el = createElement('c-kvell-teachers', { is: KvellTeachers });
-    el.data = data;
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-teachers', KvellTeachers, { data, today: MONDAY });
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const namesIn = (el, key) => [...(el.shadowRoot.querySelector(`[data-group="${key}"]`)?.querySelectorAll('.kv-row b') ?? [])].map((b) => b.textContent);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('TEACH-50 a substitute role beside lead, assistant and float', () => {

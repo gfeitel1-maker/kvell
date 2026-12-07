@@ -1,11 +1,12 @@
 import { createElement } from 'lwc';
 import KvellTimeOffPage from 'c/kvellTimeOffPage';
 import sendForm from '@salesforce/apex/KvellTimeOffForm.send';
+import { clearPage } from 'kvell-test/testSupport';
 
 jest.mock('@salesforce/apex/KvellTimeOffForm.send', () => ({ default: jest.fn() }), { virtual: true });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('FORM-2 the public page holds only the form, sending through Kvell\'s Apex', () => {

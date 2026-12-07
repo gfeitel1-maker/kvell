@@ -1,11 +1,14 @@
 import { createElement } from 'lwc';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { frameHeard } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { specialDayProblems, specialDayWords } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/kvellGrid';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+
+// Each change carries its own token; what was asked for is the rest of it.
+const TOKEN = /^(year|special|program|placing)-\d+$/;
 
 // An invented center with a few special days already on the calendar.
 function center(extra = {}, rest = {}) {
@@ -36,7 +39,6 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
@@ -88,15 +90,6 @@ async function tick(input, checked) {
     if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
-function saves(el) {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => {
-        const { token, ...change } = c[0].detail.change;
-        expect(token).toMatch(/^(year|special|program|placing)-\d+$/);
-        return change;
-    });
-}
 async function answer(el, data, ok = true, error = null) {
     el.data = data;
     el.saved = { token: tokensOf.get(el).at(-1), ok, error };
@@ -126,9 +119,7 @@ const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
 }));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
     jest.restoreAllMocks();
 });
 
@@ -317,7 +308,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
 
     test('SETUP-41 SHOW-134 Escape closes the editor; another day, or Close, never waits for it, and a draft that can\'t be saved is kept', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         expect(focused(el)).toBe($(el, '[data-special="label"]'));
@@ -461,7 +452,7 @@ describe('SETUP-42 saving from the Calendar', () => {
 
     test('SETUP-42 SHOW-134 a special day is sent with a token once it can be saved; it is saved only when the answer says yes and the records hold it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await addSnow(el);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: snow }]);
         expect(text(el, '.kv-status')).toBe('Saving…');
@@ -480,7 +471,7 @@ describe('SETUP-42 saving from the Calendar', () => {
 
     test('SETUP-42 SHOW-134 a refusal keeps what was typed, Not saved yet with Try again; a yes the records don\'t show is not saved', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await addSnow(el);
         await answer(el, center(), false, 'Insufficient access.');
         expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
@@ -495,7 +486,7 @@ describe('SETUP-42 saving from the Calendar', () => {
 
     test('SETUP-42 a change keeps its id, and the opening and closing times go when closed all day', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2027-01-11"]');
         await click(el, '[data-change="s-late"]');
         await type($(el, '[data-special="openTime"]'), '10:00');
@@ -528,7 +519,7 @@ describe('SETUP-42 saving from the Calendar', () => {
 
     test('SETUP-42 Remove goes with a token and says it was removed, or why not', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-remove="s-early"]');
         await click(el, '[data-confirm="s-early"]');
@@ -561,7 +552,7 @@ const SCHOOL = ics(
 describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => {
     test('SETUP-93 SETUP-7 a day sent from an editor since closed, and not yet saved: adding on that day again brings it back as sent, never sent twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow');
@@ -576,7 +567,7 @@ describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => 
 
     test('SETUP-93 a change finished while a save waits is still checked: a draft with something wrong says so, and nothing more is sent', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow');
@@ -592,7 +583,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
     test('SETUP-43 a dropped .ics is read here in the browser: listed, nothing sent anywhere', async () => {
         global.fetch = jest.fn();
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('school.ics', SCHOOL));
         expect(global.fetch).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
@@ -807,7 +798,7 @@ describe('SETUP-47 which days are added', () => {
 describe('SETUP-48 adding the days, asked first', () => {
     test('SETUP-48 Add asks on the line; Keep checking and Escape keep checking', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('school.ics', SCHOOL));
         await click(el, '[data-action="add-days"]');
         expect(text(el, '.confirm p')).toBe('Add 14 days to the calendar? Each becomes a special day for the whole center.');
@@ -827,7 +818,7 @@ describe('SETUP-48 adding the days, asked first', () => {
 
     test('SETUP-48 yes sends the days as one change with a token; the list stays until the records hold them all', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('x.csv', 'Date,Name,End date,Time\n12/21/2026,Winter break,12/22/2026,\n12/8/2026,Early release,,12:00\n1/12/2027,Delayed opening,,10:00\n9/17/2026,Picture day,,'));
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
@@ -862,7 +853,7 @@ describe('SETUP-48 adding the days, asked first', () => {
 
     test('SETUP-48 with nothing to add, Add is unavailable and says why; Clear the list drops it, adding nothing', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('x.csv', 'Date,Name\n9/17/2026,Picture day'));
         expect(text(el, '[data-action="add-days"]')).toBe('Add 0 days to the calendar');
         expect(text(el, '.kv-actions .kv-label')).toBe('Nothing to add: every day listed is already on the calendar, or not a closure.');
@@ -946,7 +937,7 @@ describe('SETUP-80 one way to word a special day (D104)', () => {
 describe('SHOW-134 the Calendar holds a file read and not added', () => {
     test('SETUP-42 SHOW-134 a special day\'s editor closed while its save waits: the answer is still said, and a refusal keeps what was typed', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
@@ -989,7 +980,7 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
 
     test('SETUP-42 SHOW-134 a change finished while a special day\'s save waits is not lost by Close: sent once that save is answered', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
         await type($(el, '[data-special="label"]'), 'Early', 'change');
@@ -1003,7 +994,7 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
 
     test('SETUP-42 SHOW-134 refused over another admin\'s change: the fields not typed take theirs; Try again sends with them (D93)', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
         await type($(el, '[data-special="label"]'), 'Early', 'change');
@@ -1016,7 +1007,7 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
 
     test('SETUP-42 SETUP-93 a new special day is made only by its press, Add special day', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
@@ -1027,7 +1018,7 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
 
     test('SETUP-93 SHOW-134 what changes (closed, or other hours) saves when the choice is left, not on each arrow step', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
         // Moved with the arrow keys: each step a change event, focus staying in the group.
@@ -1046,7 +1037,7 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
 describe('SHOW-134 a special day opened again while its save still waits', () => {
     test('SETUP-42 SHOW-134 opening it again takes the save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
         await type($(el, '[data-special="label"]'), 'Early go', 'change');
@@ -1065,7 +1056,7 @@ describe('SHOW-134 a special day opened again while its save still waits', () =>
 
     test('SETUP-42 SHOW-134 a new special day opened again while it is being made comes back as sent: never added twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
@@ -1082,7 +1073,7 @@ describe('SHOW-134 a special day opened again while its save still waits', () =>
 describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', () => {
     test('SETUP-42 SHOW-134 a new special day pressed before the Calendar goes, answered meanwhile: back, Add opens the day made with the change after the press, never a second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
@@ -1095,7 +1086,7 @@ describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', 
         const made = center();
         made.center.specialDays = [...made.center.specialDays, { id: 's-snow', date: '2026-12-08', label: 'Snow', closed: true, roomIds: [] }];
         const back = render(made);
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await click(back, '.day[data-date="2026-12-08"]');
         await click(back, '[data-action="add-special"]');
         expect(again()).toEqual([expect.objectContaining({ kind: 'specialDay', record: expect.objectContaining({ id: 's-snow', label: 'Snow day' }) })]);
@@ -1104,7 +1095,7 @@ describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', 
 
     test('SETUP-42 SHOW-134 back before its answer: Add takes the save back, never a second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
@@ -1112,7 +1103,7 @@ describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', 
         expect(sent()).toHaveLength(1);
         document.body.removeChild(el);
         const back = render();
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await click(back, '.day[data-date="2026-12-08"]');
         await click(back, '[data-action="add-special"]');
         expect($(back, '[data-special="label"]').value).toBe('Snow');
@@ -1136,7 +1127,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted on the C
 
     test('SETUP-42 SHOW-134 a slow add answered late adopts the day made: no second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
         el.data = center();
         await flush();
@@ -1149,7 +1140,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted on the C
 
     test('SETUP-42 SHOW-134 an add whose outcome can\'t be told is adopted once the day appears: its Add gone, never added twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
         await answer(el, center(), false, "Kvell can't tell whether that saved; check it, then Try again.");
         expect($(el, '[data-action="add-special-day"]')).not.toBeNull();

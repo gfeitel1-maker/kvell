@@ -1,8 +1,6 @@
-import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, saves, resetPage, mount } from 'kvell-test/testSupport';
 
 // Every name is invented. Ana and Dov have addresses; Cara prefers Copy.
 const msg = (id, teacherId, extra = {}) => ({
@@ -20,29 +18,17 @@ function centerWith(messages, extra = {}) {
     };
 }
 function render(data) {
-    const el = createElement('c-kvell-to-send', { is: KvellToSend });
-    el.data = data;
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-to-send', KvellToSend, { data, today: MONDAY });
 }
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const text = (node) => node?.textContent.replace(/\s+/g, ' ').trim();
-const flush = () => new Promise((r) => setTimeout(r, 0));
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => c[0].detail.change);
-};
 const click = async (el, sel) => {
     $(el, sel).click();
     await flush();
 };
 
 afterEach(() => {
-    forgetKept();
-    forgetOrphans();
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('MSG-30 Send and open next, so a run of messages goes in one pass', () => {

@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { addDays } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 function render(data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] })) {
     const el = createElement('c-kvell-app', { is: KvellApp });
@@ -26,7 +27,6 @@ async function renderDay(data) {
 
 const view = (el) => el.shadowRoot.querySelector('c-kvell-daily-view');
 const nav = (el, which) => el.shadowRoot.querySelector(`[data-nav="${which}"]`);
-const flush = () => Promise.resolve();
 // What a holder loads around today (Monday, December 7): the month from its 1st, and 31 days on.
 const TODAYS = { from: '2026-12-01', to: '2027-01-07' };
 
@@ -48,7 +48,7 @@ function holder(el) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('Kvell app shell', () => {

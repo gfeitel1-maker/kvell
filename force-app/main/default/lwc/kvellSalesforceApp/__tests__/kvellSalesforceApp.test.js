@@ -1,4 +1,3 @@
-import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
 import applyChange from '@salesforce/apex/KvellController.applyChange';
@@ -6,6 +5,7 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import { memoryDoor } from 'kvell-test/memoryDoor';
+import { flushTask as flush, clearPage, mount } from 'kvell-test/testSupport';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
@@ -23,15 +23,12 @@ const NOW = Date.UTC(2026, 11, 8, 3, 0); // Monday 10 PM in New York, already Tu
 const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as the loader and changesSince give it
 /** The loader's answer: Salesforce's time, read first, with the records (HIST-3). */
 const loaded = (records) => ({ now: SEEN, me: 'u1', records });
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const settle = async () => {
     for (let i = 0; i < 6; i++) await flush();
 };
 
 function render() {
-    const el = createElement('c-kvell-salesforce-app', { is: KvellSalesforceApp });
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-salesforce-app', KvellSalesforceApp, {});
 }
 const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
 const save = (el, change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
@@ -50,7 +47,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     jest.restoreAllMocks();
     loadCenter.mockReset();
     applyChange.mockReset();

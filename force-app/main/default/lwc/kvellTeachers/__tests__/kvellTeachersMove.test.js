@@ -3,6 +3,7 @@ import KvellTeachers from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
 import { planChange, canMove } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, listen, changes, clearPage } from 'kvell-test/testSupport';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th.
 const YESTERDAY = '2026-12-06';
@@ -32,15 +33,8 @@ async function render(data = center()) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
-const listen = (el, name) => {
-    const handler = jest.fn();
-    el.addEventListener(name, handler);
-    return handler;
-};
-const changes = (handler) => handler.mock.calls.map((c) => c[0].detail.change);
 const row = (el, id) => $(el, `.block[data-block="${id}"]`);
 const day = (el, n) => $(el, `.day[data-day="${n}"]`);
 const status = (el) => $(el, '.kv-status').textContent;
@@ -93,7 +87,7 @@ async function type(el, field, value) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     forgetKept();
 });
 

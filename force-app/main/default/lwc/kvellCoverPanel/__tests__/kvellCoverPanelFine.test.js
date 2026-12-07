@@ -1,20 +1,14 @@
-import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage, mount } from 'kvell-test/testSupport';
 
 // Toddlers is 1 of 2 from 9 to 11 (Ben is out); all invented.
 const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });
 const flush = () => Promise.resolve().then(() => Promise.resolve());
 
 function render(request, staffing = { have: 1, need: 2 }) {
-    const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
-    el.request = request;
-    el.options = request.assign === false ? [] : coverOptions(data, MONDAY, request.roomId, request.start, request.end);
-    el.rooms = data.rooms;
-    el.staffing = staffing;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-cover-panel', KvellCoverPanel, { request, options: request.assign === false ? [] : coverOptions(data, MONDAY, request.roomId, request.start, request.end), rooms: data.rooms, staffing });
 }
 
 const q = (el, s) => el.shadowRoot.querySelector(s);
@@ -24,7 +18,7 @@ const type = (input, value) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-60 marking a room fine from Assign cover', () => {

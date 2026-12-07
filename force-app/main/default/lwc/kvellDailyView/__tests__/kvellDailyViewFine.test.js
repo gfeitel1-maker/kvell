@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 import { smallCenter as data, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is 1 of 2; Dana marked it fine 9:00 to 10:15 (invented, D92).
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };
@@ -17,10 +18,9 @@ function render(overrides = [mark]) {
 }
 
 const segs = (el, roomId) => [...el.shadowRoot.querySelectorAll(`.column[data-room-id="${roomId}"] .seg`)];
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {

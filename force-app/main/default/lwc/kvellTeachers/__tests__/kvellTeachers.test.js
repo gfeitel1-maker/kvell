@@ -1,9 +1,9 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard, noteRecords } from 'c/kvellAutosave';
+import { frameHeard, noteRecords } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
 const YESTERDAY = '2026-12-06';
@@ -16,7 +16,6 @@ function render(data = smallCenter(), today = MONDAY) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const group = (el, key) => $(el, `[data-group="${key}"]`);
@@ -27,12 +26,6 @@ const factsOf = (el, id) => rowOf(el, id).querySelector('.facts').textContent;
 const panel = (el, key) => $(el, `[data-panel="${key}"]`);
 const daySection = (el, day) => $(el, `.day[data-day="${day}"]`);
 const blocksOn = (el, day) => [...daySection(el, day).querySelectorAll('.block')].map((li) => [li.querySelector('.when').textContent, li.querySelector('.block-what').textContent, li.querySelector('.block-note')?.textContent ?? '']);
-const listen = (el, name) => {
-    const handler = jest.fn();
-    el.addEventListener(name, handler);
-    return handler;
-};
-const changes = (handler) => handler.mock.calls.map((c) => c[0].detail.change);
 /** The holder answers the last change sent with a token, after its reload, as kvellSalesforceApp does. */
 async function answer(el, handler, ok = true, error = null) {
     const token = changes(handler).filter((c) => c.token).pop().token;
@@ -97,9 +90,7 @@ function center(overrides = {}) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('the teachers list', () => {

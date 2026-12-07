@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Every plan asked for, with the data set it was asked from and the plan given back.
 const asked = [];
@@ -55,7 +56,7 @@ function plannedOnce(calls) {
 const dates = (calls) => [...new Set(calls.map((c) => c.date))].sort();
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-15 a reload plans each day at most once, and only the days shown', () => {

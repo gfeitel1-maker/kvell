@@ -1,16 +1,12 @@
 // Saves that outlive their screen are answered by the frame (SHOW-134). Every name here is invented.
-import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { forgetKept, kept } from 'c/kvellDraft';
-import { forgetOrphans, tellFrame } from 'c/kvellAutosave';
+import { kept } from 'c/kvellDraft';
+import { tellFrame } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { resetPage, mount } from 'kvell-test/testSupport';
 
 function render() {
-    const el = createElement('c-kvell-app', { is: KvellApp });
-    el.data = smallCenter();
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-app', KvellApp, { data: smallCenter(), today: MONDAY });
 }
 
 const flush = async () => {
@@ -21,9 +17,7 @@ const q = (el, s) => el.shadowRoot.querySelector(s);
 const go = (el, screen) => q(el, 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('SHOW-134 a save waiting when its screen goes', () => {

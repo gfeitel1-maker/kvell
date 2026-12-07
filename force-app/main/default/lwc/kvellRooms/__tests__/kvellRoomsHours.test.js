@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // A room's own hours (R24) in the room editor and the rooms list. Every name is invented.
 function render(data = smallCenter()) {
@@ -12,7 +13,6 @@ function render(data = smallCenter()) {
 }
 
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const flush = () => Promise.resolve();
 const rowFacts = (el, id) => $(el, `[data-list="rooms"] button.kv-row[data-id="${id}"] .kv-row-what span`).textContent;
 const saved = (el) => {
     const handler = jest.fn();
@@ -51,7 +51,7 @@ const withRooms = (changes) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ROOMS-40 a room\'s own opening and closing time', () => {

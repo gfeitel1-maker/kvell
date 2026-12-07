@@ -1,9 +1,8 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { toRecordFields, toCenterData } from 'c/kvellRecords';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, saves, resetPage } from 'kvell-test/testSupport';
 
 // Every name and address here is invented.
 function center(extra = {}) {
@@ -20,13 +19,7 @@ function render(data = center()) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => c[0].detail.change);
-};
 async function type(el, value) {
     const input = $(el, 'input[data-field="kvellEmail"]');
     input.value = value;
@@ -42,9 +35,7 @@ async function save(el) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup', () => {

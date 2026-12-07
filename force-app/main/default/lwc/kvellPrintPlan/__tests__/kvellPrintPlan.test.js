@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellPrintPlan from 'c/kvellPrintPlan';
 import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 function render(data, today = MONDAY, which) {
     const el = createElement('c-kvell-print-plan', { is: KvellPrintPlan });
@@ -17,7 +18,7 @@ const rows = (room) => [...room.querySelectorAll('tbody tr')].map((tr) => [...tr
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('printed daily plan', () => {

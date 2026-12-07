@@ -1,8 +1,8 @@
 import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { frameHeard } from 'c/kvellAutosave';
+import { flush, resetPage } from 'kvell-test/testSupport';
 
 function render(data = withExtras()) {
     const el = createElement('c-kvell-rooms', { is: KvellRooms });
@@ -32,7 +32,6 @@ const rows = (el, list) => all(el, `[data-list="${list}"] button.kv-row`);
 /** A row as it reads: its name, its facts line, and its tag (if any). */
 const cells = (row) => [row.querySelector('b').textContent, row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag')?.textContent ?? ''];
 const chosenRows = (el, list) => rows(el, list).filter((r) => r.classList.contains('kv-selected'));
-const flush = () => Promise.resolve();
 /** A list card's heading as seen ("Rooms · 4") and as read (", 4" in place of the dot). */
 const heading = (h) => [h.textContent, h.getAttribute('aria-label')];
 const saved = (el) => {
@@ -95,9 +94,7 @@ const errorOf = (el, field) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('rooms list', () => {

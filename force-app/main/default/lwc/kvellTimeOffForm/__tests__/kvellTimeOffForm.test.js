@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTimeOffForm, { checkForm, PROBLEMS, MAX_NOTE } from 'c/kvellTimeOffForm';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Every address here is invented. TODAY is a Monday.
 const TODAY = '2026-12-07';
@@ -13,7 +14,6 @@ function render({ sendRequest = jest.fn().mockResolvedValue({ outcome: 'sent', e
     return el;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 
@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     jest.restoreAllMocks();
 });
 

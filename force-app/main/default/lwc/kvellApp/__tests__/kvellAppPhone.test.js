@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // Ben is out 9 to 11, so Toddlers is under then; Cara is free to cover. Invented names only.
 const busy = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });
@@ -21,7 +22,6 @@ function render(data = busy()) {
 }
 
 const q = (el, selector) => el.shadowRoot.querySelector(selector);
-const flush = () => Promise.resolve();
 const go = (el, screen) => q(el, 'c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen } }));
 const key = (k, extra = {}) => {
     const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...extra });
@@ -30,7 +30,7 @@ const key = (k, extra = {}) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     delete window.matchMedia;
 });
 

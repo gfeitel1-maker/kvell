@@ -2,9 +2,9 @@ import { createElement } from 'lwc';
 import KvellSpecialDayEditor, { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
 import { specialDayDraft } from 'c/kvellCalendarRules';
 import { typed } from 'c/kvellAutosave';
-import { keep, edit, edited, forgetKept } from 'c/kvellDraft';
-import { forgetOrphans } from 'c/kvellAutosave';
+import { keep, edit, edited } from 'c/kvellDraft';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, resetPage } from 'kvell-test/testSupport';
 
 // The one special-day editor Setup and the Calendar both show (D109). Every name is invented.
 
@@ -33,7 +33,6 @@ function render(draft, props = {}) {
     return { el, events };
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 async function type(input, value) {
@@ -57,9 +56,7 @@ const errors = (el) => $$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field
     .flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e])).map((e) => e.textContent).filter(Boolean);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', () => {

@@ -4,6 +4,7 @@ import { planDay } from 'c/coverageRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 import { addDays } from 'c/coverageRules';
 import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, listen, clearPage } from 'kvell-test/testSupport';
 
 function render(data = smallCenter(), { today = TUESDAY, roomId = 'r-tod' } = {}) {
     const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
@@ -22,16 +23,10 @@ const dayNames = (el) => all(el, '.day-name').map((b) => b.textContent);
 const column = (el, date) => $(el, `.column[data-date="${date}"]`);
 const segs = (el, date) => [...column(el, date).querySelectorAll('.seg')];
 const marks = (seg) => seg.className.split(' ').filter((c) => c.startsWith('kv-mark-'));
-const flush = () => Promise.resolve();
-const listen = (el, name) => {
-    const handler = jest.fn();
-    el.addEventListener(name, handler);
-    return handler;
-};
 const absent = (teacherId, start, end) => ({ id: `a-${teacherId}`, teacherId, date: MONDAY, start, end });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe("one room's week", () => {

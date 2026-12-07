@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // Calling someone in, and what choosing a teacher takes from them (the morning test's friction 3 and 5).
 
@@ -18,11 +19,10 @@ function render(data, request, extra = {}) {
 
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const row = (el, id) => el.shadowRoot.querySelector(`.option[data-teacher-id="${id}"]`);
-const flush = () => Promise.resolve();
 const request = { roomId: 'r-pre', start: '09:00', end: '10:00' };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-85 how to reach each teacher, on their row', () => {

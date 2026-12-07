@@ -1,11 +1,11 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { programCenter, SATURDAY, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Coverage on a closed Saturday with the Saturday Family Gym running (D106, R30), nobody covering
 // it yet. Invented.
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const q = (el, s) => el.shadowRoot.querySelector(s);
 
 async function render() {
@@ -20,7 +20,7 @@ async function render() {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-72 ACT-73 staffing a special program from Coverage', () => {

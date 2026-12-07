@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { settle, clearPage } from 'kvell-test/testSupport';
 
 const AGE = [{ header: 'Age group' }, { header: 'Children per teacher' }];
 const ROOMS = [{ header: 'Room' }, { header: 'Age groups' }, { header: 'Children' }];
@@ -18,9 +19,6 @@ function workbook() {
     ]);
 }
 
-const settle = async () => {
-    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));  
-};
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const text = (el) => el.shadowRoot.textContent.replace(/\s+/g, ' ');
@@ -50,7 +48,7 @@ function answer(el, value) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     forgetHeldImports();
     jest.restoreAllMocks();
 });

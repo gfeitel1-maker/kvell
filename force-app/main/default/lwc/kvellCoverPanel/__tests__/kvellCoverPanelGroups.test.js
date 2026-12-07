@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
 // Invented people and rooms only.
 const ROOMS = [
@@ -31,22 +32,15 @@ const OPTIONS = [
 ];
 
 function render(options = OPTIONS, words) {
-    const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
-    el.request = { roomId: 'r-pre', start: '10:45', end: '11:15' };
-    el.options = options;
-    el.rooms = ROOMS;
-    el.words = words;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-cover-panel', KvellCoverPanel, { request: { roomId: 'r-pre', start: '10:45', end: '11:15' }, options, rooms: ROOMS, words });
 }
 
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const groupNames = (el) => all(el, '.group').map((g) => [g.querySelector('h3').textContent, [...g.querySelectorAll('.option-name')].map((n) => n.textContent)]);
 const factsOf = (el, id) => all(el, `.option[data-teacher-id="${id}"] .facts li`).map((li) => li.textContent);
-const flush = () => Promise.resolve();
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-100 Assign cover groups teachers by the facts for the stretch (D98)', () => {

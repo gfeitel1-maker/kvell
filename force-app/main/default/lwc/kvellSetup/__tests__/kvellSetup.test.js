@@ -1,9 +1,9 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { DEFAULT_WORDS } from 'c/kvellWords';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
 
 function center(extra = {}) {
     const data = smallCenter();
@@ -46,7 +46,8 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
     await flush();
 }
 
-const flush = () => Promise.resolve();
+// Each change carries its own token; what was asked for is the rest of it.
+const TOKEN = /^(setup|special)-\d+$/;
 const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
@@ -56,16 +57,6 @@ const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(sel
 const focused = (el) => {
     const at = el.shadowRoot.activeElement;
     return at?.tagName === 'C-KVELL-SPECIAL-DAY-EDITOR' ? at.shadowRoot.activeElement : at;
-};
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    // Each change carries its own token; what was asked for is the rest of it.
-    return () => handler.mock.calls.map((c) => {
-        const { token, ...change } = c[0].detail.change;
-        expect(token).toMatch(/^(setup|special)-\d+$/);
-        return change;
-    });
 };
 async function open(el, section) {
     $(el, `[data-section="${section}"]`).click();
@@ -141,9 +132,7 @@ const required = (el, scope = '') => $$(el, `${scope}[aria-required="true"], ${s
 const shownZone = (select) => [...select.options].filter((o) => o.value === select.value);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('setup', () => {
@@ -191,7 +180,7 @@ describe('setup', () => {
 
     test('SETUP-2 SHOW-134 the center\'s name, hours, open days and time zone are saved together, as each change is finished', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'closeTime').value, field(el, 'timeZone').value])
             .toEqual(['Maple Street Early Learning', '07:00', '18:00', 'America/New_York']);
         expect($$(el, '[data-day]').map((d) => [d.parentElement.textContent, d.checked])).toEqual([
@@ -228,7 +217,7 @@ describe('setup', () => {
     test('SETUP-2 refused in words: a blank name, a missing or off-mark time, closing before opening, no open day, an unknown time zone', async () => {
         // A time zone Kvell doesn't know can only come from the records; the list shows it as it is.
         const el = render(center({ timeZone: 'Mars/Olympus' }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         expect(shownZone(field(el, 'timeZone')).map((o) => [o.value, o.textContent])).toEqual([['Mars/Olympus', 'Mars/Olympus (as saved)']]);
         await type(field(el, 'name'), '   ');
         await type(field(el, 'openTime'), '');
@@ -267,19 +256,19 @@ describe('setup', () => {
     test('SETUP-2 a short time zone such as EST, or a fixed offset such as Etc/GMT+5, is refused in words, since it can get daylight saving wrong', async () => {
         // Such values can only come from the records, which the list shows as they are.
         const el = render(center({ timeZone: 'EST' }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', '"EST" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
         // A fixed offset has a slash but no daylight saving either.
         const offset = render(center({ timeZone: 'Etc/GMT+5' }));
-        const offsetSent = saves(offset);
+        const offsetSent = tokenedSaves(offset, TOKEN);
         await click(offset, '[data-save="center"]');
         expect(errors(offset)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
         expect([sent(), offsetSent()]).toEqual([[], []]);
         // Etc/UTC and "utc" are UTC: the list shows UTC, and a change saves its full name.
         for (const held of ['Etc/UTC', 'utc']) {
             const utc = render(center({ timeZone: held }));
-            const utcSent = saves(utc);
+            const utcSent = tokenedSaves(utc, TOKEN);
             expect(shownZone(field(utc, 'timeZone')).map((o) => o.textContent)).toEqual(['UTC (no daylight saving)']);
             await type(field(utc, 'name'), 'Renamed');
             await leave(field(utc, 'name'));
@@ -292,7 +281,7 @@ describe('setup', () => {
 
     test('SETUP-2 a weekday the records hold that Kvell cannot read is shown as such and dropped on saving', async () => {
         const el = render(center({ openWeekdays: [1, 'Funday', 3] }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, false, true, false, false, false, false]);
         expect($(el, '.unknown-days').textContent).toBe('An unknown day in the records is removed when the center next saves.');
         await type(field(el, 'name'), 'Renamed');
@@ -314,7 +303,7 @@ describe('setup', () => {
     test('SETUP-2 a center not saved before is created', async () => {
         const data = { rooms: [] };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Hill House');
         await type(field(el, 'openTime'), '08:00');
         await type(field(el, 'closeTime'), '17:00');
@@ -330,7 +319,7 @@ describe('setup', () => {
         // request and requests wait until the screens that name them take them (U15).
         data.words = { rooms: 'classrooms', room: 'classroom', under: '  ', message: 'note' };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'words');
         const inputs = $$(el, '.words input');
         const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests'].includes(k));
@@ -353,7 +342,7 @@ describe('setup', () => {
         const data = center();
         data.words = { rooms: 'classrooms' };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'words');
         await click(el, '[data-action="default-words"]');
         // It asks first, and nothing changes until the admin says to put them back.
@@ -385,7 +374,7 @@ describe('setup', () => {
 
     test('SETUP-4 SHOW-134 absence reasons: add, rename, move up and down, each saved as it is done, in order', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const data = () => center({ absenceReasons: sent().at(-1).record.absenceReasons });
         await open(el, 'reasons');
         const names = () => $$(el, '.reason-input').map((i) => i.value);
@@ -434,7 +423,7 @@ describe('setup', () => {
 
     test('SETUP-4 SHOW-135 removing a reason saves the list, so it asks first on its line; Keep or Escape keeps it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         const names = () => $$(el, '.reason-input').map((i) => i.value);
         await click(el, '[data-remove-reason="reason-0"]');
@@ -455,7 +444,7 @@ describe('setup', () => {
 
     test('SETUP-4 a blank, too long or repeated reason is refused in words and nothing is sent; removing the last leaves focus on the new one', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         await click(el, '[data-action="add-reason"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Type a reason to add.']);
@@ -496,13 +485,13 @@ describe('setup', () => {
 
     test('SETUP-4 SHOW-134 a reason typed but not added stays in its box, kept while the admin is away, and is never saved until added', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Jury duty');
         expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
         document.body.removeChild(el);
         const back = render();
-        const sentBack = saves(back);
+        const sentBack = tokenedSaves(back, TOKEN);
         await open(back, 'reasons');
         expect($(back, '.new-reason').value).toBe('Jury duty');
         await click(back, '[data-action="add-reason"]');
@@ -511,7 +500,7 @@ describe('setup', () => {
 
     test('SETUP-4 words and reasons are saved on the center, so it must be saved first', async () => {
         const el = render({ rooms: [] });
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Sick');
         await click(el, '[data-action="add-reason"]');
@@ -542,7 +531,7 @@ describe('setup', () => {
 
     test('SETUP-5 SHOW-134 add a special day: made the first time it can be saved, then changed as itself', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         expect($(el, '.editor').getAttribute('aria-label')).toBe('Add special day');
@@ -591,7 +580,7 @@ describe('setup', () => {
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
         data.center.specialDays[1].roomIds = ['r-pre', 'r-old', 'r-gone'];
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         expect($$(el, '.days tbody tr')[0].querySelectorAll('td')[3].textContent).toBe('Pre-K, Old room, (no name)');
         await click(el, '[data-edit="s-new"]');
@@ -628,7 +617,7 @@ describe('setup', () => {
 
     test('SETUP-5 removing a special day asks first; Keep keeps it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-remove="s-mid"]');
         expect($(el, 'tr[data-id="s-mid"] .row-actions .kv-label').textContent).toBe('Remove it?');
@@ -666,7 +655,7 @@ describe('setup', () => {
 
     test('SETUP-6 a special day must change something, on 5-minute marks, close after open, within the usual hours, leaving some open hours', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await click(el, '[data-save="special"]');
@@ -713,7 +702,7 @@ describe('setup', () => {
         data.center.specialDays.push({ id: 's-rooms', date: '2027-01-11', label: 'Painting', closed: true, roomIds: ['r-tod', 'r-pre'] });
         data.center.specialDays.push({ id: 's-hours', date: '2027-01-11', label: 'Short', closed: false, closeTime: '15:00', roomIds: [] });
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Weekend');
@@ -737,7 +726,7 @@ describe('setup', () => {
         const other = center({ openWeekdays: [1, 2, 3, 4, 5, 6] });
         other.center.specialDays.push({ id: 's-blank', date: '2027-01-09', label: ' ', closed: true });
         const second = render(other);
-        const sentSecond = saves(second);
+        const sentSecond = tokenedSaves(second, TOKEN);
         await open(second, 'special');
         await click(second, '[data-edit="s-old"]');
         await type(special(second, 'label'), 'Thanksgiving Day');
@@ -751,7 +740,7 @@ describe('setup', () => {
 
     test('SETUP-6 a center with no usual hours set allows any special hours of the day', async () => {
         const el = render(center({ openTime: null, closeTime: undefined }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-03-01');
@@ -765,7 +754,7 @@ describe('setup', () => {
 
     test('SETUP-6 with no center saved yet any hours of the day are allowed; rooms without an order sort by name; days on one date both show', async () => {
         const el = render({ rooms: [{ id: 'r-b', name: 'Bees' }, { id: 'r-a', name: 'Ants' }, { id: 'r-c', name: 'Cubs', displayOrder: 0 }] });
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         expect($$(el, '.editor [data-id]').map((c) => c.parentElement.textContent)).toEqual(['Ants', 'Bees', 'Cubs']);
@@ -793,7 +782,7 @@ describe('setup', () => {
 
     test('SETUP-7 SHOW-134 a change is saved once finished; a draft that can\'t be saved stays in its section, said in the list, while another is open and when the records reload', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), ' ');
         await leave(field(el, 'name'));
         expect(sent()).toEqual([]);
@@ -814,7 +803,7 @@ describe('setup', () => {
 
     test('SHOW-134 a draft that can\'t be saved shows its error tied to its field and survives leaving Setup and coming back', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), '');
         await leave(field(el, 'name'));
         const errorId = field(el, 'name').getAttribute('aria-describedby');
@@ -827,7 +816,7 @@ describe('setup', () => {
         document.body.removeChild(el);
         // Back on Setup: both drafts are there as they were, their errors said again, nothing sent.
         const back = render();
-        const sentBack = saves(back);
+        const sentBack = tokenedSaves(back, TOKEN);
         await flush();
         expect([field(back, 'name').value, $(back, '[data-section="center"] .unsaved').textContent]).toEqual(['', 'Not saved yet']);
         expect(errors(back)).toEqual(['One thing to fix before saving.', 'Give the center a name.']);
@@ -846,7 +835,7 @@ describe('setup', () => {
         const data = center();
         data.words = { rooms: 'classrooms' };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const status = () => $(el, '[role="status"]').textContent;
         const unsaved = () => $$(el, '.sections .unsaved').map((u) => u.closest('button').dataset.section);
         const unchanged = () => {
@@ -897,7 +886,7 @@ describe('setup', () => {
 
     test('SETUP-7 a yes whose records don\'t hold the save is not saved; records with no center at all close the screen', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'First');
         await leave(field(el, 'name'));
         await answer(el, center());
@@ -989,7 +978,7 @@ describe('setup', () => {
 
     test('SETUP-11 a field\'s error goes as soon as that field changes; the other errors stay until the change is finished', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         // The center: opening and closing times are judged together, so they clear together.
         await type(field(el, 'name'), ' ');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
@@ -1034,7 +1023,7 @@ describe('setup', () => {
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
         data.center.specialDays[1].roomIds = ['r-pre', 'r-old'];
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await click(el, '[data-save="special"]');
@@ -1081,7 +1070,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
         data.center.specialDays[1].roomIds = ['r-pre', 'r-old', 'r-gone'];
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await click(el, '[data-save="special"]');
@@ -1104,7 +1093,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         data.center.specialDays.push({ id: 's-b', date: '2027-01-11', label: 'Floors', closed: true, roomIds: ['r-pre'] });
         data.center.specialDays.push({ id: 's-c', date: '2027-01-12', label: 'Painting', closed: true, roomIds: ['r-tod'] });
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-01-11');
@@ -1130,7 +1119,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         data.center.specialDays.push({ id: 's-a', date: '2027-01-11', label: 'Painting', closed: true, roomIds: ['r-tod'] });
         data.center.specialDays.push({ id: 's-b', date: '2027-01-11', label: 'Short', closed: false, openTime: '08:00', closeTime: '15:00', roomIds: [] });
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const hours = async (openTime, closeTime) => {
             await type(special(el, 'openTime'), openTime);
             await type(special(el, 'closeTime'), closeTime);
@@ -1159,7 +1148,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
         // Painting closes Toddlers and Short opens at 8:00 and closes at 3:00 PM for everyone.
         const second = render(data);
-        const sentSecond = saves(second);
+        const sentSecond = tokenedSaves(second, TOKEN);
         await open(second, 'special');
         await click(second, '.add-special');
         await type(special(second, 'date'), '2027-01-11');
@@ -1180,7 +1169,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 SHOW-134 a new special day sent, its editor closed before the answer: Add special day brings it back as sent, so it is never sent twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Snow');
@@ -1202,7 +1191,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 SHOW-134 a special day\'s editor closed while its save waits: the answer still says "Saved.", or keeps what was typed to open again', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Snow');
@@ -1233,7 +1222,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 SHOW-134 one save at a time: a new center is made once, changes finished meanwhile going once it is answered', async () => {
         const el = render({ rooms: [] });
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Hill House');
         await type(field(el, 'openTime'), '08:00');
         await type(field(el, 'closeTime'), '17:00');
@@ -1254,7 +1243,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 a new special day is sent once; typed in while saving, it becomes the saved day, and the next change changes it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-01-04');
@@ -1278,7 +1267,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 a special day made but one of its rooms refused: the editor takes on the day made, so Try again fixes it, not doubles it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await tick($(el, '.editor [data-id="r-tod"]'), true);
@@ -1298,7 +1287,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 a refused save of an existing day keeps what was typed; one of an editor since closed changes no editor', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'closeTime'), '12:00');
@@ -1322,7 +1311,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 the status says Saved only when no save waits and no refused one is still held, whichever answer came last', async () => {
         const el = render();
-        saves(el);
+        tokenedSaves(el, TOKEN);
         const status = () => $(el, '[role="status"]').textContent;
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
@@ -1356,7 +1345,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 a reload for an earlier save settles no later one: a new special day waiting its answer stays saving, so it is never sent twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Maple Street');
         await leave(field(el, 'name'));
         await open(el, 'special');
@@ -1379,7 +1368,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 a refused special day, its editor then closed or the day removed, waits for nothing: no later records settle it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const status = () => $(el, '[role="status"]').textContent;
         await open(el, 'special');
         await click(el, '.add-special');
@@ -1417,7 +1406,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         // The loader holds every special day from the first date held onward, however far ahead.
         data.center.specialDays.push({ id: 's-break', date: '2027-02-15', label: 'Winter break', closed: true, roomIds: [] });
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         expect($$(el, '.days tbody tr').map((r) => r.dataset.id)).toEqual(['s-break', 's-new', 's-mid', 's-old']);
         // A date in another year says its year (U11).
@@ -1447,7 +1436,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const data = center();
         data.range = { from: '2026-12-01', to: '2027-01-07' };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'date'), '2026-11-30');
@@ -1463,7 +1452,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-7 SHOW-134 Escape closes the special day editor; a draft that can\'t be saved yet is kept for when it is opened again', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         const escape = () => special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -1494,7 +1483,7 @@ describe('setup, saving once and what the rules would refuse', () => {
 
     test('SETUP-11 moving a reason keeps focus on that reason and says where it went', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
@@ -1575,7 +1564,7 @@ describe('setup after the round 1 review', () => {
         const data = center();
         data.words = { room: 'classroom', rooms: 'classrooms' };
         const el = render(data);
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'words');
         const reset = $(el, '[data-action="default-words"]');
         // U22: a quiet text action, never the outlined button in the header where Add sits on other screens.
@@ -1613,7 +1602,7 @@ describe('setup after the round 1 review', () => {
 describe('setup after the round 2 review', () => {
     test('SETUP-7 SHOW-134 a section holding changes that can\'t be saved says so beside Cancel, which puts back what is saved, sending nothing', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'reasons');
         const actions = () => $(el, '.kv-actions').textContent;
         expect(actions()).toBe('');
@@ -1669,7 +1658,7 @@ describe('setup after the round 2 review', () => {
 
     test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
         const el = render(center({ channels: ['email'], defaultChannel: 'email' }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
         expect($(el, '.form h2').textContent).toBe('How messages go to teachers');
         const boxes = () => $$(el, '[data-channel]');
@@ -1690,7 +1679,7 @@ describe('setup after the round 2 review', () => {
 
     test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {
         const el = render(center({ channels: ['email', 'copy'], defaultChannel: 'email', words: undefined }));
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
         const boxes = () => $$(el, '[data-channel]');
         await tick(boxes()[0], false);
@@ -1704,14 +1693,14 @@ describe('setup after the round 2 review', () => {
         expect(boxes().map((b) => b.checked)).toEqual([false, true, false, false, false]);
         expect(sent()).toHaveLength(1);
         const unset = render(center({ channels: ['email', 'copy'], defaultChannel: null }));
-        const unsetSent = saves(unset);
+        const unsetSent = tokenedSaves(unset, TOKEN);
         await open(unset, 'channels');
         expect($$(unset, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose one', 'Email', 'Copy']);
         await click(unset, '[data-save="channels"]');
         expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose the default from the ways ticked above.']);
         expect(unsetSent()).toEqual([]);
         const none = render({ rooms: [] });
-        const noneSent = saves(none);
+        const noneSent = tokenedSaves(none, TOKEN);
         await open(none, 'channels');
         await tick(none.shadowRoot.querySelector('[data-channel="copy"]'), true);
         expect(noneSent()).toEqual([]);
@@ -1749,7 +1738,7 @@ describe('SETUP-50 Special days point at the Calendar', () => {
 describe('SETUP-64 Import from a spreadsheet is one of Setup\'s sections', () => {
     test('SETUP-64 it shows the import, keeps it while another section is open, passes its saves on, and only an import still saving holds the frame', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const importer = $(el, 'c-kvell-import');
         expect($(el, '.import-section').hidden).toBe(true);
         await open(el, 'import');
@@ -1774,7 +1763,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-7 SHOW-134 a change finished while a special day\'s save waits is not lost by Close: it is sent once that save is answered', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'label'), 'Staff day');
@@ -1794,7 +1783,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-7 SHOW-134 refused: a blur sends nothing again; Try again does, with what the records now hold in the fields not typed (D93)', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Maple Street');
         await leave(field(el, 'name'));
         expect(sent()).toHaveLength(1);
@@ -1810,7 +1799,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-7 SHOW-134 another admin changes a field typed here: said, and not sent until it is edited again or Try again', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Mine');
         el.data = center({ name: 'Theirs' });
         await flush();
@@ -1823,7 +1812,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-7 SHOW-134 "Saved." goes when an edit can\'t be saved, and when an Undo reaches the form', async () => {
         const el = render();
-        saves(el);
+        tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Maple');
         await leave(field(el, 'name'));
         await answer(el, center({ name: 'Maple' }));
@@ -1841,7 +1830,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-7 SETUP-93 a new special day is made only by its press, Add special day; its errors show as the admin works', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Snow');
@@ -1855,7 +1844,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 
     test('SETUP-11 SHOW-134 the time zone list saves when it is left, not on each step through it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         const zone = field(el, 'timeZone');
         await step(zone, 'America/Chicago');
         await step(zone, 'America/Denver');
@@ -1869,7 +1858,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
 describe('SHOW-134 an editor opened again while its save still waits', () => {
     test('SETUP-7 SHOW-134 a special day opened again while its save waits takes that save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'label'), 'Staff day');
@@ -1890,7 +1879,7 @@ describe('SHOW-134 an editor opened again while its save still waits', () => {
 
     test('SETUP-7 SHOW-134 a section left and opened again while its save waits keeps that save: it never hands it away, so nothing is sent twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Hill House');
         await leave(field(el, 'name'));
         expect(sent()).toHaveLength(1);
@@ -1920,13 +1909,13 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
 
     test('SETUP-7 SHOW-134 a new special day being made when Setup goes, back before its answer: Add takes that save back, never a second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressIce(el);
         expect(sent()).toHaveLength(1);
         const firstToken = tokensOf.get(el)[0];
         document.body.removeChild(el);
         const back = render();
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await open(back, 'special');
         await click(back, '.add-special');
         expect([special(back, 'label').value, $(back, '[role="status"]').textContent]).toEqual(['Ice', 'Saving…']);
@@ -1942,7 +1931,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
 
     test('SETUP-7 SHOW-134 its answer heard by the frame while Setup is gone: back, Add opens the day made with the change typed after the press, never a second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressIce(el);
         await type(special(el, 'label'), 'Ice storm');
         await leave(special(el, 'label'));
@@ -1951,7 +1940,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
         document.body.removeChild(el);
         frameHeard({ token: firstToken, ok: true });
         const back = render(withIce());
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await open(back, 'special');
         await click(back, '.add-special');
         expect(again()).toEqual([expect.objectContaining({ type: 'saveRecord', kind: 'specialDay', record: expect.objectContaining({ id: 's-ice', label: 'Ice storm' }) })]);
@@ -1960,7 +1949,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
 
     test('SETUP-7 SHOW-134 a change to an existing day refused while Setup is gone comes back refused: nothing sent on opening', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'label'), 'Staff day');
@@ -1970,7 +1959,7 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
         document.body.removeChild(el);
         frameHeard({ token, ok: false, error: 'No.' });
         const back = render();
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await open(back, 'special');
         await click(back, '[data-edit="s-new"]');
         expect([special(back, 'label').value, again()]).toEqual(['Staff day', []]);
@@ -1979,14 +1968,14 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
 
     test('SETUP-7 SHOW-134 a section\'s save waiting when Setup goes: back before its answer, the section takes it back, never sent twice', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await type(field(el, 'name'), 'Hill House');
         await leave(field(el, 'name'));
         expect(sent()).toHaveLength(1);
         const token = tokensOf.get(el)[0];
         document.body.removeChild(el);
         const back = render();
-        const again = saves(back);
+        const again = tokenedSaves(back, TOKEN);
         await flush();
         expect([field(back, 'name').value, again()]).toEqual(['Hill House', []]);
         back.data = center({ name: 'Hill House' });
@@ -2014,7 +2003,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted, never a
 
     test('SETUP-7 SHOW-134 a slow add answered late adopts the day made: no second add', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
         expect(sent()).toHaveLength(1);
         // Other records arrive meanwhile; then, late, the day and its answer.
@@ -2030,7 +2019,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted, never a
 
     test('SETUP-7 SHOW-134 an add whose outcome can\'t be told: once the day appears in the records it is adopted, its Add gone, a change typed since sent to it', async () => {
         const el = render();
-        const sent = saves(el);
+        const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
         el.data = center();
         el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };

@@ -1,0 +1,68 @@
+/**
+ * What the screens' tests share, so each test file holds only what is its own:
+ *
+ *   flush()                  one microtask: LWC re-renders after a property or a handled event
+ *   flushTask()              one timer turn: for screens that wait on a timer or on a promise chain
+ *                            (a held save, a file read) before re-rendering
+ *   settle(turns = 6)        several timer turns: a chain of saves, reloads and re-renders
+ *   mount(tag, is, props)    a component made, its properties set, and put on the page
+ *   clearPage()              everything taken off the page
+ *   resetPage()              clearPage, and the drafts and orphaned saves a screen keeps for the tab
+ *                            (kvellDraft, kvellAutosave) forgotten, so each test starts afresh
+ *   listen(el, name)         a jest.fn handler for an event; changes(handler) is each save's change
+ *   saves(el)                () -> every change sent in a `save` event, in order
+ *   tokenedSaves(el, re?)    the same, each change's token checked and taken off
+ *
+ * A file that needs another strength of flush keeps its own, with a comment saying why.
+ * Plain test code, for Jest only (it uses `jest`).
+ */
+import { createElement } from 'lwc';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
+
+export const flush = () => Promise.resolve();
+export const flushTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+export async function settle(turns = 6) {
+    for (let i = 0; i < turns; i++) await flushTask();
+}
+
+export function mount(tag, is, props = {}) {
+    const el = createElement(tag, { is });
+    Object.assign(el, props);
+    document.body.appendChild(el);
+    return el;
+}
+
+export function clearPage() {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+}
+
+export function resetPage() {
+    clearPage();
+    forgetKept(); // drafts kept while away last the tab
+    forgetOrphans(); // so do saves handed to the frame when a screen went
+}
+
+export function listen(el, name) {
+    const handler = jest.fn();
+    el.addEventListener(name, handler);
+    return handler;
+}
+
+export const changes = (handler) => handler.mock.calls.map((c) => c[0].detail.change);
+
+export function saves(el) {
+    const handler = listen(el, 'save');
+    return () => changes(handler);
+}
+
+/** As saves, for screens whose every change carries its own token: checked (against `pattern` when given) and taken off, leaving what was asked for. */
+export function tokenedSaves(el, pattern) {
+    const handler = listen(el, 'save');
+    return () =>
+        changes(handler).map(({ token, ...change }) => {
+            if (pattern) expect(token).toMatch(pattern);
+            else expect(token).toBeTruthy();
+            return change;
+        });
+}

@@ -2,11 +2,11 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { SCREENS } from '../screens';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // The screens are described once (screens.js): what each is called, and the navigation fields it
 // takes. A field a screen takes that never reaches it would be dropped without a word.
 
-const flush = () => Promise.resolve();
 const q = (el, s) => el.shadowRoot.querySelector(s);
 
 // One invented value for every navigation field any screen takes.
@@ -20,7 +20,7 @@ const VALUES = {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-21 every screen in one frame, described once', () => {

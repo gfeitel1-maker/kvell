@@ -1,8 +1,8 @@
 import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, saves, resetPage } from 'kvell-test/testSupport';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
 // Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.
@@ -20,15 +20,9 @@ function render(d = data()) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => c[0].detail.change);
-};
 async function click(el, sel) {
     $(el, sel).click();
     await flush();
@@ -59,10 +53,8 @@ async function record(el, teacherId, date = MONDAY) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    resetPage(); // the page, and the drafts and saves kept for the tab
     jest.restoreAllMocks();
-    forgetKept();
-    forgetOrphans();
 });
 
 describe('LEAVE-60 after recording an absence, Kvell says what it does to that day', () => {
