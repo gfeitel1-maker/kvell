@@ -1,0 +1,283 @@
+import { addDays, checkTimes, toMinutes, openWeekdays } from 'c/coverageRules';
+import { spoken, weekDays } from 'c/kvellGrid';
+import { NO_NAME } from 'c/coveragePlaces';
+import { word, Word } from 'c/kvellWords';
+
+/**
+ * The usual-schedule rules (TEACH-8, TEACH-9, TEACH-40 to TEACH-44): given the records, today and
+ * what the admin wants done to a teacher's usual blocks, the one change to send through Kvell's
+ * door and its words, or why it is refused, in words. Plain JavaScript with no Salesforce code, so
+ * the Teachers screen, one teacher's week and the Windows version share it; the screens only show
+ * what it says and send what it returns.
+ *
+ * `planChange(data, today, intent)`, where intent is one of
+ * - { action: 'save', teacherId, block: { id?, weekday, kind, roomId, start, end } }: a block form's
+ *   save, a new block (no id) or a change to one;
+ * - { action: 'move' | 'copy', blockId, to: { weekday, start, end } }: Move… / Copy… or a drop;
+ * - { action: 'remove', blockId }: taking a block off the schedule;
+ * - { action: 'copyFirstDay', teacherId }: the first shown weekday's blocks replacing every other's.
+ *
+ * It answers
+ * - refused: { ok: false, why, errors }: `errors` by form field (weekday, kind, roomId, times), `why`
+ *   the first of them in a sentence (for a drag or the status line); nothing may be sent;
+ * - nothing to do: { ok: true, change: null, said: 'Nothing changed.' };
+ * - to send: { ok: true, change, said, done, failed, lands }: `change` for the door (without a token:
+ *   the screen adds its own) and `said` while it is sent; for save, move and copy, which a screen
+ *   settles by its token's answer, also `done` and `failed` (with no closing full stop: Salesforce's
+ *   words follow it) and `lands`, the block's fields as they will stand. Remove and copyFirstDay
+ *   answer only `change` and `said`.
+ * copyFirstDay also always answers `source` and `targets`, the weekdays it copies from and to.
+ *
+ * A block that already applied before today is never edited (TEACH-9): it ends the day before today
+ * and the change starts today as a new block, sent as one change with the new block first, so a
+ * refusal leaves the old one standing.
+ */
+export function planChange(data, today, intent) {
+    switch (intent.action) {
+        case 'save':
+            return planSave(data, today, intent.teacherId, intent.block);
+        case 'move':
+        case 'copy':
+            return planMove(data, today, blockOf(data, intent.blockId), intent.to, intent.action === 'copy');
+        case 'remove':
+            return planRemove(today, blockOf(data, intent.blockId));
+        case 'copyFirstDay':
+            return planCopyFirstDay(data, today, intent.teacherId);
+        default:
+            throw new Error(`Unknown usual-schedule action: ${intent.action}`);
+    }
+}
+
+const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const KINDS = ['room', 'break', 'planning', 'onShift'];
+// A break or planning time lies over a room or on-shift block (the spec's slices of a day); two of the same layer clash.
+const AWAY = ['break', 'planning'];
+const NOTHING = Object.freeze({ ok: true, change: null, said: 'Nothing changed.' });
+
+const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
+
+/** Blocks still on the schedule today or later (the rest are history and stay as they were). */
+export function currentBlocks(data, teacherId, today) {
+    return (data?.usualBlocks ?? []).filter((b) => b.teacherId === teacherId && (!b.effectiveUntil || b.effectiveUntil >= today));
+}
+
+/** True when a block already applied before today, so changing it must not rewrite those days (TEACH-9). */
+export function startedBefore(block, today) {
+    return !block.effectiveFrom || block.effectiveFrom < today;
+}
+
+/** A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a weekday, with times it can read. */
+export function canMove(b, today) {
+    return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end);
+}
+
+/** What a block is, in the center's words: its room's name, or its kind. */
+export function blockWhat(b, data) {
+    if (b.kind !== 'room') return kindLabel(b.kind, data?.words);
+    return b.roomId ? nameOf((data?.rooms ?? []).find((r) => r.id === b.roomId)) : `No ${word('room', data?.words)} chosen`;
+}
+
+export function kindLabel(kind, words) {
+    if (kind === 'onShift') return 'On shift';
+    if (KINDS.includes(kind)) return Word(kind, words);
+    return kind ? String(kind) : 'No kind';
+}
+
+/**
+ * Move… or Copy…'s form (TEACH-43, TEACH-44): named by the block, Save named by what it does, and
+ * the days the center is open (with the block's own day, should the center no longer open then).
+ */
+export function moveForm(block, data, open) {
+    const what = blockWhat(block, data);
+    const days = [...new Set([...open, Number(block.weekday)])].sort((a, b) => a - b);
+    return {
+        title: `${block.mode === 'copy' ? 'Copy' : 'Move'} ${what}`,
+        saveLabel: block.mode === 'copy' ? 'Copy the block' : 'Move the block',
+        weekdays: days.map((d) => ({ key: String(d), value: String(d), label: DAY_NAMES[d], selected: String(d) === String(block.weekday) }))
+    };
+}
+
+// ---------- the plans ----------
+
+/** TEACH-8, TEACH-9: a block form's save. */
+function planSave(data, today, teacherId, b) {
+    const errors = blockErrors(b, data?.words);
+    if (Object.keys(errors).length) return refusal(errors);
+    const fields = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: Number(b.weekday), start: b.start, end: b.end };
+    const original = b.id ? blockOf(data, b.id) : null;
+    if (!original) {
+        const said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
+        return sending(save({ teacherId, ...fields, effectiveFrom: today }), said, said, "The new block wasn't added", fields);
+    }
+    if (sameBlock(original, fields)) return NOTHING;
+    const failed = "Your change to the block wasn't saved";
+    if (!startedBefore(original, today)) return sending(save({ id: original.id, ...fields }), 'Changing it.', 'Changing it.', failed, fields);
+    // One save: the new block first, so if it is refused the old one still stands.
+    const created = save(withUntil({ teacherId, ...fields, effectiveFrom: today }, original.effectiveUntil));
+    const said = 'Changing it from today on.';
+    return sending({ type: 'saveRecords', changes: [created, retireOf(original, today)] }, said, said, failed, fields);
+}
+
+/**
+ * TEACH-41, TEACH-42: block `b` moved or copied to `to`. Refused in words, by the form field it
+ * belongs to: a time TEACH-8 refuses, a day the center is closed, time outside the center's usual
+ * hours (a usual block is weekly, so a special day doesn't count, R2a), and another of the teacher's
+ * blocks then, except a break or planning time over a room or on-shift block. Otherwise, by TEACH-9's
+ * rules: a block already in use ends the day before today and the new one starts today; one not
+ * started yet moves in place; a copy is a new block from today (or the block's own later start),
+ * keeping its end date. A move to where the block already is sends nothing.
+ */
+function planMove(data, today, b, to, copy) {
+    const refused = moveRefusal(data, b, to, copy, today);
+    if (refused) return refusal({ [refused.field]: refused.text });
+    const fields = { weekday: Number(to.weekday), start: to.start, end: to.end };
+    if (!copy && sameBlock(b, { kind: b.kind, roomId: b.roomId ?? null, ...fields })) return NOTHING;
+    const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
+    let change;
+    let from = null;
+    if (copy) {
+        from = b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today;
+        change = save(withUntil({ ...kept, effectiveFrom: from }, b.effectiveUntil));
+    } else if (!startedBefore(b, today)) {
+        change = save({ id: b.id, ...fields });
+    } else {
+        from = today;
+        change = { type: 'saveRecords', changes: [save(withUntil({ ...kept, effectiveFrom: today }, b.effectiveUntil)), retireOf(b, today)] };
+    }
+    const what = blockWhat(b, data);
+    const when = from === null ? '' : from === today ? ', from today on' : `, from ${shortDate(from)}`;
+    const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
+    const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
+    return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
+}
+
+/** TEACH-9: taken off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+function planRemove(today, b) {
+    const said = startedBefore(b, today) ? 'Removing it from today on.' : 'Removing it.';
+    return { ok: true, change: retireOf(b, today), said };
+}
+
+/**
+ * The first shown weekday's blocks replace every other shown weekday's, from today on, in one save:
+ * every copy first, then the old blocks taken off, so a refusal part way never leaves a day emptied.
+ * Refused, with nothing sent, when the first day has no block, one Salesforce would refuse, or one
+ * in a room the coverage rules skip (which would spread that problem to every other day).
+ */
+function planCopyFirstDay(data, today, teacherId) {
+    const words = data?.words;
+    const roomsById = new Map((data?.rooms ?? []).map((r) => [r.id, r]));
+    const shown = weekDays(data?.center);
+    const source = shown[0];
+    const targets = shown.slice(1);
+    const mine = currentBlocks(data, teacherId, today);
+    const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
+    const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
+    const skipped = from.find((b) => b.kind === 'room' && (!roomsById.has(b.roomId) || roomsById.get(b.roomId).active === false));
+    let why = '';
+    if (!from.length) why = `Add a block to ${DAY_NAMES[source]} first.`;
+    else if (broken) why = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
+    else if (skipped) why = roomsById.has(skipped.roomId)
+        ? `${DAY_NAMES[source]} has a block in ${nameOf(roomsById.get(skipped.roomId))}, which is inactive: change it first.`
+        : `${DAY_NAMES[source]} has a block whose ${word('room', words)} isn't on the list: change it first.`;
+    if (why) return { ok: false, why, errors: {}, source, targets };
+    const created = [];
+    const retired = [];
+    for (const target of targets) {
+        for (const b of mine.filter((x) => weekdayNumber(x.weekday) === target)) retired.push(retireOf(b, today));
+        for (const b of from) {
+            const record = { teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: target, start: b.start, end: b.end };
+            record.effectiveFrom = b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today;
+            created.push(save(withUntil(record, b.effectiveUntil)));
+        }
+    }
+    const said = `Copying ${DAY_NAMES[source]} to the other weekdays from today on.`;
+    return { ok: true, change: { type: 'saveRecords', changes: [...created, ...retired] }, said, source, targets };
+}
+
+// ---------- the pieces ----------
+
+function sending(change, said, done, failed, lands) {
+    return { ok: true, change, said, done, failed, lands };
+}
+
+function refusal(errors) {
+    return { ok: false, why: Object.values(errors)[0], errors };
+}
+
+/** TEACH-41: why block `b` can't go to `to`, with the form field it belongs to; null when it can. */
+function moveRefusal(data, b, to, copy, today) {
+    const words = data?.words;
+    const errors = blockErrors({ ...b, weekday: to.weekday, start: to.start, end: to.end }, words);
+    if (errors.weekday) return { field: 'weekday', text: errors.weekday };
+    if (errors.times) return { field: 'times', text: errors.times };
+    const day = Number(to.weekday);
+    if (!openWeekdays(data?.center).includes(day)) return { field: 'weekday', text: `The center is closed on ${DAY_NAMES[day]}.` };
+    const start = toMinutes(to.start);
+    const end = toMinutes(to.end);
+    const { openTime, closeTime } = data?.center ?? {};
+    if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
+        return { field: 'times', text: `That reaches outside the center's hours, ${spoken(openTime, closeTime)}. Change on the ${word('usualSchedule', words)} can set times outside them.` };
+    }
+    const clash = currentBlocks(data, b.teacherId, today)
+        .filter((o) => (copy || o.id !== b.id) && weekdayNumber(o.weekday) === day && !checkTimes(o.start, o.end) && AWAY.includes(o.kind) === AWAY.includes(b.kind))
+        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end))
+        .sort((x, y) => x.start.localeCompare(y.start))[0];
+    if (clash) return { field: 'times', text: `That overlaps ${blockWhat(clash, data)}, ${spoken(clash.start, clash.end)}, on ${DAY_NAMES[day]}.` };
+    return null;
+}
+
+/** TEACH-8: a block's fields refused in words (R11, and a room only and always for kind "room"). */
+function blockErrors(b, words) {
+    const errors = {};
+    if (!isWeekday(weekdayNumber(b.weekday))) errors.weekday = 'Choose a day.';
+    if (!KINDS.includes(b.kind)) errors.kind = 'Choose what this block is.';
+    if (b.kind === 'room' && !b.roomId) errors.roomId = `Choose the ${word('room', words)}.`;
+    if (!b.start || !b.end) {
+        errors.times = 'Give a start and an end time.';
+    } else {
+        const refused = checkTimes(b.start, b.end);
+        if (refused === 'notATime') errors.times = 'Times must look like 9:00 AM.';
+        else if (refused === 'notOnFiveMinutes') errors.times = 'Times must be on 5-minute marks, like 9:05.';
+        else if (refused === 'endNotAfterStart') errors.times = 'The end must be after the start.';
+    }
+    return errors;
+}
+
+/** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+function retireOf(b, today) {
+    if (startedBefore(b, today)) return save({ id: b.id, effectiveUntil: addDays(today, -1) });
+    return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
+}
+
+function sameBlock(original, fields) {
+    return original.kind === fields.kind && (original.roomId ?? null) === fields.roomId && weekdayNumber(original.weekday) === fields.weekday
+        && original.start === fields.start && original.end === fields.end;
+}
+
+function withUntil(record, until) {
+    return until ? { ...record, effectiveUntil: until } : record;
+}
+
+function blockOf(data, id) {
+    return (data?.usualBlocks ?? []).find((b) => b.id === id);
+}
+
+function weekdayNumber(value) {
+    return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+}
+
+function isWeekday(n) {
+    return Number.isInteger(n) && n >= 1 && n <= 7;
+}
+
+function nameOf(record) {
+    return record?.name?.trim() || NO_NAME;
+}
+
+function shortDate(date) {
+    try {
+        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+    } catch {
+        return String(date);
+    }
+}

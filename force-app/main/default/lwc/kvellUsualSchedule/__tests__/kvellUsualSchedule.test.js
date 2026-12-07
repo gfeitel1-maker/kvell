@@ -1,0 +1,189 @@
+import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Every name here is invented (preview/testCenters). Today is Monday 7 December 2026.
+const YESTERDAY = '2026-12-06';
+const LATER = '2026-12-14';
+
+/** Ana's usual week: Toddlers Monday morning with a break, Pre-K Tuesday afternoon, one not started yet, one already ended. */
+function center(extra = []) {
+    return smallCenter({
+        usualBlocks: [
+            { id: 'm1', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:00', end: '12:00' },
+            { id: 'm2', teacherId: 't-ana', kind: 'break', weekday: 1, start: '10:00', end: '10:15' },
+            { id: 'm3', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 2, start: '13:00', end: '17:00', effectiveUntil: '2027-06-30' },
+            { id: 'f1', teacherId: 't-ana', kind: 'planning', weekday: 3, start: '13:00', end: '14:00', effectiveFrom: LATER },
+            { id: 'old', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 4, start: '08:00', end: '12:00', effectiveUntil: '2026-11-30' },
+            ...extra
+        ]
+    });
+}
+const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
+const ended = (id) => save({ id, effectiveUntil: YESTERDAY });
+const plan = (intent, data = center()) => planChange(data, MONDAY, intent);
+const form = (block) => ({ action: 'save', teacherId: 't-ana', block: { kind: 'room', roomId: 'r-tod', weekday: '2', start: '08:00', end: '12:00', ...block } });
+
+describe('TEACH-8 a block form refused in words, by field', () => {
+    test.each([
+        ['no day', { weekday: '9' }, { weekday: 'Choose a day.' }],
+        ['a kind Kvell does not know', { kind: 'party' }, { kind: 'Choose what this block is.' }],
+        ['a room block with no room', { roomId: '' }, { roomId: 'Choose the room.' }],
+        ['a missing time', { end: '' }, { times: 'Give a start and an end time.' }],
+        ['an unreadable time', { start: 'soon' }, { times: 'Times must look like 9:00 AM.' }],
+        ['a time off the 5-minute marks', { start: '08:03' }, { times: 'Times must be on 5-minute marks, like 9:05.' }],
+        ['an end not after the start', { end: '08:00' }, { times: 'The end must be after the start.' }],
+        ['several at once, the first said', { weekday: '0', roomId: '' }, { weekday: 'Choose a day.', roomId: 'Choose the room.' }]
+    ])('TEACH-8 %s', (_, block, errors) => {
+        expect(plan(form(block))).toEqual({ ok: false, why: Object.values(errors)[0], errors });
+    });
+
+    test('TEACH-8 the center\'s word for a room; a block that is not a room block carries no room', () => {
+        const data = { ...center(), words: { room: 'class' } };
+        expect(plan(form({ roomId: '' }), data).errors.roomId).toBe('Choose the class.');
+        expect(plan(form({ kind: 'break', roomId: 'r-tod' })).change.record.roomId).toBeNull();
+    });
+});
+
+describe('TEACH-9 a block form saved: one change and its words', () => {
+    test.each([
+        ['a new block starts today', form({}), {
+            change: save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', effectiveFrom: MONDAY }),
+            said: 'Adding to Tuesday.', failed: "The new block wasn't added"
+        }],
+        ['one already in use ends yesterday and a new one starts today, the new one first, keeping its end date', form({ id: 'm3', roomId: 'r-tod' }), {
+            change: { type: 'saveRecords', changes: [save({ teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: '2027-06-30' }), ended('m3')] },
+            said: 'Changing it from today on.', failed: "Your change to the block wasn't saved"
+        }],
+        ['one not started yet is changed in place', form({ id: 'f1', kind: 'planning', roomId: '', weekday: '3', start: '13:00', end: '14:30' }), {
+            change: save({ id: 'f1', kind: 'planning', roomId: null, weekday: 3, start: '13:00', end: '14:30' }),
+            said: 'Changing it.', failed: "Your change to the block wasn't saved"
+        }]
+    ])('TEACH-9 %s', (_, intent, expected) => {
+        const { block } = intent;
+        const lands = { kind: block.kind, roomId: block.kind === 'room' ? block.roomId : null, weekday: Number(block.weekday), start: block.start, end: block.end };
+        expect(plan(intent)).toEqual({ ok: true, done: expected.said, lands, ...expected });
+    });
+
+    test('TEACH-9 saved unchanged, nothing is sent', () => {
+        expect(plan(form({ id: 'm1', weekday: '1' }))).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
+    });
+
+    test.each([
+        ['one already in use ends yesterday', 'm1', ended('m1'), 'Removing it from today on.'],
+        ['one not started yet is removed', 'f1', { type: 'removeRecord', kind: 'usualBlock', id: 'f1' }, 'Removing it.']
+    ])('TEACH-9 removed: %s', (_, blockId, change, said) => {
+        expect(plan({ action: 'remove', blockId })).toEqual({ ok: true, change, said });
+    });
+
+    test('TEACH-9 startedBefore: a block with no start, or one before today, already applied', () => {
+        expect([startedBefore({}, MONDAY), startedBefore({ effectiveFrom: YESTERDAY }, MONDAY), startedBefore({ effectiveFrom: MONDAY }, MONDAY)]).toEqual([true, true, false]);
+    });
+});
+
+describe('TEACH-41 a move or copy refused in words, nothing to send', () => {
+    test.each([
+        ['a day the center is closed', 'move', 'm1', { weekday: 6, start: '08:00', end: '12:00' }, { weekday: 'The center is closed on Saturday.' }],
+        ['no day', 'move', 'm1', { weekday: 0, start: '08:00', end: '12:00' }, { weekday: 'Choose a day.' }],
+        ['a time TEACH-8 refuses', 'copy', 'm1', { weekday: 2, start: '08:00', end: '07:00' }, { times: 'The end must be after the start.' }],
+        ['outside the center\'s usual hours', 'move', 'm1', { weekday: 2, start: '06:00', end: '12:00' },
+            { times: "That reaches outside the center's hours, 7:00 AM to 6:00 PM. Change on the usual schedule can set times outside them." }],
+        ['over another of the same layer', 'copy', 'm1', { weekday: 2, start: '12:00', end: '14:00' }, { times: 'That overlaps Pre-K, 1:00 PM to 5:00 PM, on Tuesday.' }],
+        ['a copy over the block itself', 'copy', 'm1', { weekday: 1, start: '09:00', end: '13:00' }, { times: 'That overlaps Toddlers, 8:00 AM to 12:00 PM, on Monday.' }]
+    ])('TEACH-41 %s', (_, action, blockId, to, errors) => {
+        expect(plan({ action, blockId, to })).toEqual({ ok: false, why: Object.values(errors)[0], errors });
+    });
+
+    test.each([
+        ['a break over a room block', 'm2', { weekday: 2, start: '14:00', end: '14:15' }],
+        ['a move over its own old place', 'm1', { weekday: 1, start: '09:00', end: '13:00' }],
+        ['over a block that already ended', 'm1', { weekday: 4, start: '08:00', end: '12:00' }]
+    ])('TEACH-41 allowed: %s', (_, blockId, to) => {
+        expect(plan({ action: 'move', blockId, to }).ok).toBe(true);
+    });
+});
+
+describe('TEACH-42 a move or copy: one change by TEACH-9\'s rules, and its words', () => {
+    const toddlers = { teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 2, start: '08:00', end: '12:00' };
+    test.each([
+        ['a move of a block in use ends it yesterday and starts the new one today, new first', 'move', 'm1',
+            { type: 'saveRecords', changes: [save({ ...toddlers, effectiveFrom: MONDAY }), ended('m1')] }, 'Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on'],
+        ['a block not started yet moves in place', 'move', 'f1',
+            save({ id: 'f1', weekday: 2, start: '08:00', end: '12:00' }), 'Planning time to Tuesday, 8:00 AM to 12:00 PM'],
+        ['a copy is a new block from today', 'copy', 'm1', save({ ...toddlers, effectiveFrom: MONDAY }), 'Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on'],
+        ['a copy of one not started yet starts when it does', 'copy', 'f1',
+            save({ teacherId: 't-ana', kind: 'planning', roomId: null, weekday: 2, start: '08:00', end: '12:00', effectiveFrom: LATER }), 'Planning time to Tuesday, 8:00 AM to 12:00 PM, from Dec 14']
+    ])('TEACH-42 %s', (_, action, blockId, change, place) => {
+        const result = plan({ action, blockId, to: { weekday: '2', start: '08:00', end: '12:00' } });
+        const [doing, did, not] = action === 'copy' ? ['Copying', 'Copied', 'copied'] : ['Moving', 'Moved', 'moved'];
+        const what = place.split(' to ')[0];
+        expect(result).toEqual({
+            ok: true, change, said: `${doing} ${place}.`, done: `${did} ${place}.`, failed: `${what} wasn't ${not}`,
+            lands: { kind: blockId === 'm1' ? 'room' : 'planning', roomId: blockId === 'm1' ? 'r-tod' : null, weekday: 2, start: '08:00', end: '12:00' }
+        });
+    });
+
+    test('TEACH-42 a copy keeps its end date; a move to where it already is sends nothing', () => {
+        expect(plan({ action: 'copy', blockId: 'm3', to: { weekday: 3, start: '08:00', end: '12:00' } }).change.record.effectiveUntil).toBe('2027-06-30');
+        expect(plan({ action: 'move', blockId: 'm3', to: { weekday: 2, start: '13:00', end: '17:00' } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
+    });
+});
+
+describe('TEACH-11 copying the first open weekday to the others', () => {
+    test('TEACH-11 one change: every copy first, then the other days\' blocks taken off', () => {
+        const result = plan({ action: 'copyFirstDay', teacherId: 't-ana' });
+        const copy = (b, weekday) => save({ teacherId: 't-ana', kind: b.kind, roomId: b.roomId ?? null, weekday, start: b.start, end: b.end, effectiveFrom: MONDAY });
+        const monday = center().usualBlocks.slice(0, 2);
+        expect(result).toEqual({
+            ok: true,
+            source: 1,
+            targets: [2, 3, 4, 5],
+            said: 'Copying Monday to the other weekdays from today on.',
+            change: { type: 'saveRecords', changes: [
+                ...[2, 3, 4, 5].flatMap((d) => monday.map((b) => copy(b, d))),
+                ended('m3'),
+                { type: 'removeRecord', kind: 'usualBlock', id: 'f1' }
+            ] }
+        });
+    });
+
+    test.each([
+        ['no block on the first day', [], 'Add a block to Monday first.'],
+        ['a block that needs fixing', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:03', end: '09:00' }],
+            'Monday has a block that needs fixing first: Times must be on 5-minute marks, like 9:05.'],
+        ['a block in an inactive room', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-shut', weekday: 1, start: '08:00', end: '09:00' }],
+            'Monday has a block in Shut room, which is inactive: change it first.'],
+        ['a block whose room is not on the list', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-gone', weekday: 1, start: '08:00', end: '09:00' }],
+            "Monday has a block whose room isn't on the list: change it first."]
+    ])('TEACH-11 refused, nothing sent: %s', (_, monday, why) => {
+        const data = smallCenter({ usualBlocks: monday });
+        data.rooms = [...data.rooms, { id: 'r-shut', name: 'Shut room', active: false, childCount: 0, ageGroupIds: ['tod'] }];
+        expect(planChange(data, MONDAY, { action: 'copyFirstDay', teacherId: 't-ana' })).toEqual({ ok: false, why, errors: {}, source: 1, targets: [2, 3, 4, 5] });
+    });
+});
+
+describe('TEACH-40 what can be moved, and how a block is named', () => {
+    test('TEACH-40 only a block still on the schedule, of a known kind, on a weekday, with readable times', () => {
+        const blocks = center().usualBlocks;
+        expect(blocks.map((b) => canMove(b, MONDAY))).toEqual([true, true, true, true, false]);
+        expect([
+            canMove({ kind: 'room', weekday: 1, start: '9:00', end: '10:00' }, MONDAY),
+            canMove({ kind: 'party', weekday: 1, start: '09:00', end: '10:00' }, MONDAY),
+            canMove({ kind: 'break', weekday: 8, start: '09:00', end: '10:00' }, MONDAY)
+        ]).toEqual([false, false, false]);
+        expect(currentBlocks(center(), 't-ana', MONDAY).map((b) => b.id)).toEqual(['m1', 'm2', 'm3', 'f1']);
+    });
+
+    test('TEACH-43 blocks named in the center\'s words; the Move… and Copy… form', () => {
+        const data = { ...center(), words: { room: 'class', planning: 'prep time' } };
+        expect([blockWhat({ kind: 'room', roomId: 'r-pre' }, data), blockWhat({ kind: 'room' }, data), blockWhat({ kind: 'planning' }, data), blockWhat({ kind: 'room', roomId: 'gone' }, data)])
+            .toEqual(['Pre-K', 'No class chosen', 'Prep time', '(no name)']);
+        expect([kindLabel('onShift'), kindLabel('party'), kindLabel(undefined)]).toEqual(['On shift', 'party', 'No kind']);
+        const moving = moveForm({ kind: 'room', roomId: 'r-tod', weekday: 6, mode: 'move' }, data, [1, 2]);
+        expect([moving.title, moving.saveLabel, moving.weekdays.map((d) => `${d.label}${d.selected ? '*' : ''}`)]).toEqual(['Move Toddlers', 'Move the block', ['Monday', 'Tuesday', 'Saturday*']]);
+        expect(moveForm({ kind: 'break', weekday: 1, mode: 'copy' }, data, [1]).saveLabel).toBe('Copy the block');
+    });
+
+    test('an intent Kvell does not know is a mistake in the screen, not a refusal', () => {
+        expect(() => plan({ action: 'shuffle' })).toThrow('Unknown usual-schedule action: shuffle');
+    });
+});
