@@ -12,7 +12,9 @@
  * come out as text: a date as "2026-12-07", a time as "07:30" (always two digits for the hour, so
  * it reads as a 24-hour time), both as "2026-12-07 07:30". Merged cells give every cell they cover
  * the value of their first cell, so a header merged over two columns names both. Row n of a sheet
- * is rows[n - 1], blank rows included, so a problem can name the row the admin sees.
+ * is rows[n - 1], blank rows included, so a problem can name the row the admin sees. A workbook saved
+ * with Excel's 1904 date system gives each sheet `date1904: true`, so a reader taking a plain number
+ * as a date (one in a cell with no date format) counts it from 1904 (kvellDateTime's readDate).
  */
 
 /** Something about the file itself, said in words an admin can act on. */
@@ -330,7 +332,7 @@ async function relationships(files, part) {
     return Object.fromEntries(elements(xml, 'Relationship').map((r) => [r.attrs.Id, { target: resolvePath(part, r.attrs.Target ?? ''), type: r.attrs.Type ?? '' }]));
 }
 
-/** An .xlsx workbook's sheets: [{ name, rows }]. */
+/** An .xlsx workbook's sheets: [{ name, rows }], with `date1904: true` when it uses Excel's 1904 date system. */
 export async function readXlsx(bytes, options = {}) {
     const files = readZip(bytes, options);
     const top = await relationships(files, '');
@@ -348,7 +350,7 @@ export async function readXlsx(bytes, options = {}) {
          
         const xml = target ? await text(files, target) : null;
         if (xml === null) continue; // a chart sheet or a sheet that isn't there: nothing to read
-        sheets.push({ name: sheet.attrs.name ?? '', rows: readSheet(xml, strings, kinds, date1904) });
+        sheets.push({ name: sheet.attrs.name ?? '', rows: readSheet(xml, strings, kinds, date1904), ...(date1904 ? { date1904 } : {}) });
     }
     return sheets;
 }

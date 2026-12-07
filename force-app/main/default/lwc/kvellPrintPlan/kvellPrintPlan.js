@@ -4,11 +4,10 @@ import { heldDay } from 'c/coverageHeld';
 import { longDate, fullDate } from 'c/kvellDateTime';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
 import { NO_NAME, spoken, needsText, closedDayText, programsRunText, programPlaceText, unworkableText } from 'c/kvellGrid';
-import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
+import { placesById, placeName, inPlaceOrder, compareNames } from 'c/coveragePlaces';
 import { changedRooms, daySheet } from 'c/kvellPrintDay';
 
 const STEP = 5;
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /**
  * Today's plan on paper (D43): the date, then each room in display order on its own page, with what
@@ -163,7 +162,7 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
         else parts.push(`${h} of ${n}`);
         const under = n !== null && h < n;
         if (noLead[i]) parts.push(`no ${w('lead')}`);
-        const names = [...people[i]].map(([id, covering]) => `${teacherName(id)}${covering ? ` (${w('cover')})` : ''}`).sort(byName);
+        const names = [...people[i]].map(([id, covering]) => `${teacherName(id)}${covering ? ` (${w('cover')})` : ''}`).sort(compareNames);
         rows.push({
             key: toTime(open + i * STEP),
             time: spoken(toTime(open + i * STEP), toTime(open + j * STEP)),

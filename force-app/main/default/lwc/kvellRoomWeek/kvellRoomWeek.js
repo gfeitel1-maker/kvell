@@ -5,6 +5,7 @@ import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, 
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
+import { compareNames } from 'c/coveragePlaces';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
@@ -223,7 +224,6 @@ function whoIn(plan, usual, roomId, seg, data) {
     const from = toMinutes(seg.start);
     const to = toMinutes(seg.end);
     const names = new Map((data.teachers ?? []).map((t) => [t.id, nameOf(t)]));
-    const byName = (a, b) => a.name.localeCompare(b.name);
     const present = [];
     const absent = [];
     for (const teacher of plan.teachers) {
@@ -240,7 +240,7 @@ function whoIn(plan, usual, roomId, seg, data) {
         const missed = away.some((a) => blocks.some((b) => overlap(b, Math.max(from, toMinutes(a.start)), Math.min(to, toMinutes(a.end)))));
         if (missed) absent.push({ name, text: name });
     }
-    const list = (items) => items.sort(byName).map((p) => p.text).join(', ');
+    const list = (items) => items.sort((a, b) => compareNames(a.name, b.name)).map((p) => p.text).join(', ');
     return {
         present: present.length ? `In the ${word('room', words)}: ${list(present)}` : `In the ${word('room', words)}: nobody`,
         absent: absent.length ? `${Word('absent', words)}: ${list(absent)}` : ''

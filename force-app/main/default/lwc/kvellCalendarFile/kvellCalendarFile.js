@@ -269,11 +269,12 @@ export function csvColumns(header) {
 /**
  * A cell's date (SETUP-45), read by Kvell's one date reader: a date without a year falls in the school
  * year starting in September of `yearStart`; words after the date, or a range, give its first day
- * ("9/7/2026 (Labor Day)", "Dec 21 - Jan 1"). Null when it isn't a date.
+ * ("9/7/2026 (Labor Day)", "Dec 21 - Jan 1"). Null when it isn't a date. `date1904`: the cell is from a
+ * workbook saved with Excel's 1904 date system, so a plain number counts from 1904.
  */
-export const readDate = (cell, yearStart) => readAnyDate(cell, { yearStart, textAfter: true }) || null;
+export const readDate = (cell, yearStart, date1904 = false) => readAnyDate(cell, { yearStart, textAfter: true, date1904 }) || null;
 /** A cell's time, read by Kvell's one time reader (SETUP-77's rule for a time without AM or PM). Null when none. */
-export const readTime = (cell) => readAnyTime(cell) || null;
+export const readTime = (cell, date1904 = false) => readAnyTime(cell, { date1904 }) || null;
 
 const cellText = (cell) => String(cell ?? '').trim();
 
@@ -293,13 +294,13 @@ const LOOK_AHEAD = 5; // filled rows under a possible heading row looked at for 
  * - else the first row with anything in it, when it names a date column (its dates then said as
  *   unreadable); else none.
  */
-function headingRow(rows, yearStart) {
+function headingRow(rows, yearStart, date1904) {
     const candidates = [];
     for (let i = 0; i < Math.min(rows.length, HEADING_ROWS); i++) {
         const start = csvColumns(rows[i]).start;
         if (start !== undefined) candidates.push({ i, start });
     }
-    const dated = (row, start) => Boolean(readDate(row[start], yearStart));
+    const dated = (row, start) => Boolean(readDate(row[start], yearStart, date1904));
     for (const { i, start } of candidates) {
         for (const row of rows.slice(i + 1).filter(filled).slice(0, LOOK_AHEAD)) {
             if (dated(row, start)) return i;
@@ -317,22 +318,22 @@ function headingRow(rows, yearStart) {
  * under its heading row (headingRow); blank rows after it are skipped. Rows with no date that can be
  * read are counted, with their row numbers in the file (`unreadRows`), not guessed.
  */
-export function readRows(rows, { yearStart } = {}) {
-    const top = headingRow(rows, yearStart);
+export function readRows(rows, { yearStart, date1904 = false } = {}) {
+    const top = headingRow(rows, yearStart, date1904);
     const cols = top < 0 ? {} : csvColumns(rows[top]);
     if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.' };
     const events = [];
     const unreadRows = [];
     rows.forEach((row, i) => {
         if (i <= top || !filled(row)) return;
-        const start = readDate(row[cols.start], yearStart);
+        const start = readDate(row[cols.start], yearStart, date1904);
         if (!start) {
             unreadRows.push(i + 1);
             return;
         }
-        let end = cols.end !== undefined ? readDate(row[cols.end], yearStart) ?? start : start;
-        const startTime = cols.startTime !== undefined ? readTime(row[cols.startTime]) : null;
-        const endTime = cols.endTime !== undefined ? readTime(row[cols.endTime]) : null;
+        let end = cols.end !== undefined ? readDate(row[cols.end], yearStart, date1904) ?? start : start;
+        const startTime = cols.startTime !== undefined ? readTime(row[cols.startTime], date1904) : null;
+        const endTime = cols.endTime !== undefined ? readTime(row[cols.endTime], date1904) : null;
         const allDay = cols.allDay !== undefined && /^(true|yes|y|1|x)$/i.test(cellText(row[cols.allDay]));
         // An all-day event exported by Outlook or Google ends at midnight the next day.
         if (allDay && end > start && (endTime === '00:00' || !endTime)) end = plusDays(end, -1);
@@ -382,7 +383,7 @@ export function readCalendarFile(name, { text = '', sheets = [] } = {}, { zone, 
         const events = readIcs(text, { zone });
         return { ...none, events, problem: events.length ? null : 'Kvell found no events in this calendar file.' };
     }
-    const reads = sheets.map((sheet) => readRows(sheet.rows, { yearStart }));
+    const reads = sheets.map((sheet) => readRows(sheet.rows, { yearStart, date1904: Boolean(sheet.date1904) }));
     const read = reads.find((r) => !r.problem) ?? reads[0] ?? readRows([]);
     if (read.problem) return { ...none, problem: read.problem };
     return { kind, events: read.events, unread: read.unread, unreadRows: read.unreadRows, problem: read.events.length ? null : 'Kvell found no dates it could read in this file.' };

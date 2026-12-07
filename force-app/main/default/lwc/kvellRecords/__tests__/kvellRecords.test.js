@@ -1,4 +1,5 @@
-import { toCenterData, wallClock, toRecordFields, apiNameOf, describeChange } from 'c/kvellRecords';
+import { toCenterData, wallClock, toRecordFields, apiNameOf } from 'c/kvellRecords';
+import { describeChange } from 'c/kvellChangeWords';
 import { planDay } from 'c/coverageRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.

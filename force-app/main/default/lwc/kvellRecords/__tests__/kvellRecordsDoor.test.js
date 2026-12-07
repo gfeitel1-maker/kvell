@@ -1,4 +1,5 @@
-import { toDoorSteps, describeChange, recordName, undoneAsChange, noticeOf } from 'c/kvellRecords';
+import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
+import { describeChange, recordName, noticeOf } from 'c/kvellChangeWords';
 
 // Invented records in the rules' shape, as the screens hold them.
 const MONDAY = '2026-12-07';

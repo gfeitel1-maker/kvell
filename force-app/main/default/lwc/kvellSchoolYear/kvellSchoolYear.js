@@ -4,6 +4,7 @@ import { word, Word, aWord, count } from 'c/kvellWords';
 import { spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { clock, isDate, shortDate, shortDateYear, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames, sortPlaces } from 'c/coveragePlaces';
+import { holdsAll } from 'c/coverageHeld';
 import { readCalendarFile, plusDays, fileKind } from 'c/kvellCalendarFile';
 import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
@@ -1462,7 +1463,7 @@ export default class KvellSchoolYear extends LightningElement {
         return (this.source?.covers ?? [])
             .filter((c) => c.programId === day.programId && off.has(c.date))
             .map((c) => ({ ...c, who: teacher(c.teacherId) }))
-            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.who.localeCompare(b.who) || String(a.start).localeCompare(String(b.start)));
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(a.who, b.who) || String(a.start).localeCompare(String(b.start)));
     }
 
     /** "1 cover", "3 covers", in the center's words. */
@@ -2110,8 +2111,7 @@ export default class KvellSchoolYear extends LightningElement {
             if (target) target.focus();
         }
         // The school year's records: ask once for the dates not held (SETUP-49).
-        const range = this.source?.range;
-        if (!this.hasData || !range || (this.from >= range.from && this.to <= range.to)) return;
+        if (!this.hasData || holdsAll(this.source?.range, this.from, this.to)) return;
         const key = `${this.from}|${this.to}`;
         if (key === this.asked) return;
         this.asked = key;

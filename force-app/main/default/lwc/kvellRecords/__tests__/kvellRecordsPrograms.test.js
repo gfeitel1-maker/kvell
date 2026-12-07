@@ -1,4 +1,5 @@
-import { toCenterData, toRecordFields, toDoorSteps, describeChange, recordName } from 'c/kvellRecords';
+import { toCenterData, toRecordFields, toDoorSteps } from 'c/kvellRecords';
+import { describeChange, recordName } from 'c/kvellChangeWords';
 
 // Special programs (D106) between Salesforce's records and the rules. Every name here is invented.
 const RAW = {

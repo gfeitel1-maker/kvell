@@ -21,7 +21,8 @@ preview never sends anything.
 | Module (`force-app/main/default/lwc/`) | What it does |
 |---|---|
 | `coverageRules` | The rules: plans a day, lists cover options, says what a problem is about. Plain JavaScript, no Salesforce, reused by the Windows version |
-| `kvellRecords` | Salesforce records to the rules input (`docs/data.md`). The only code that knows field names |
+| `kvellRecords` | Salesforce records to the rules input (`docs/data.md`), and a change as steps for Kvell's door. The only code that knows field names |
+| `kvellChangeWords` | A change in plain words for the history, Undo, refusals and the notice of changes made elsewhere (HIST). Plain JavaScript, no field names |
 | `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, Assign cover; its screens described once in `screens.js` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
 | `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |

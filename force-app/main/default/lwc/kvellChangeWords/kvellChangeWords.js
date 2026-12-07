@@ -1,0 +1,220 @@
+import { word, aWord, count } from 'c/kvellWords';
+import { spoken } from 'c/kvellGrid';
+import { longDate } from 'c/kvellDateTime';
+import { placeName, coverPlaceId } from 'c/coveragePlaces';
+
+/**
+ * A change in plain words, for the history, Undo, a refusal and the notice of changes made
+ * elsewhere (HIST), in the center's words (D48), never with an absence reason (D25). Plain
+ * JavaScript over the screens' change shape: it knows no Salesforce object or field name
+ * (kvellRecords does), so the preview and the Windows version word changes as Kvell in Salesforce does.
+ *
+ *   describeChange(change, data) -> { label, area, action } as the history and Undo name it (HIST-6)
+ *   recordName(part, data)       -> what one record is called in a refusal (HIST-3)
+ *   noticeOf(entries, me, words) -> what is said when changes made elsewhere arrive (HIST-11)
+ *   partsOf(change)              -> a change's records, one saveRecord or removeRecord each
+ */
+
+const AREAS = {
+    cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
+    teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
+    program: 'Setup', programDay: 'Setup'
+};
+const HELD = {
+    ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
+    message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays'
+};
+
+/** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
+function onDay(date) {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+    return ` on ${longDate(date)}`;
+}
+
+/** ", 10:45 AM to 11:15 AM"; nothing without both times. */
+function atTimes(start, end) {
+    return typeof start === 'string' && typeof end === 'string' && start && end ? `, ${spoken(start, end)}` : '';
+}
+
+/** A change's records: one saveRecord or removeRecord each, flattened from saveRecords. */
+export function partsOf(change) {
+    if (change?.type === 'saveRecords') return (change.changes ?? []).flatMap(partsOf);
+    return change?.type === 'saveRecord' || change?.type === 'removeRecord' ? [change] : [];
+}
+
+const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
+/** Where a cover is: the place it staffs, its special program's name, else its room's (DATA-31, R29). */
+const placeOf = (r, data) => placeName(data, coverPlaceId(r));
+
+/** The record a part is about: what was sent over what is held, so a change names what it changes. */
+function heldRecord(part, data) {
+    const list = part.kind === 'specialDay' ? data?.center?.specialDays : data?.[HELD[part.kind]];
+    const id = part.type === 'removeRecord' ? part.id : part.record?.id;
+    const held = id ? (list ?? []).find((r) => r.id === id) : undefined;
+    return { ...held, ...(part.type === 'saveRecord' ? part.record : {}) };
+}
+
+/**
+ * HIST-3: what a record is called in a refusal, in the center's words, never with an absence
+ * reason (D25): "Infants 3", "Avery Elmstead's cover in Infants 3".
+ */
+export function recordName(part, data) {
+    const words = data?.words;
+    const r = heldRecord(part, data);
+    const teacher = nameOf(data?.teachers, r.teacherId);
+    switch (part.kind) {
+        case 'cover':
+            return `${teacher}'s ${word('cover', words)} in ${placeOf(r, data)}`;
+        case 'programDay':
+            return `${nameOf(data?.programs, r.programId)}${onDay(r.date)}`;
+        case 'absence':
+            return `${teacher}'s ${word('absence', words)}`;
+        case 'usualBlock':
+            return `${teacher}'s ${word('usualSchedule', words)}`;
+        case 'request':
+            return `${teacher}'s ${word('request', words)}`;
+        case 'message':
+            return `the ${word('message', words)} to ${teacher}`;
+        case 'specialDay':
+            return r.label?.trim() || 'the special day';
+        case 'override':
+            return `the fine mark on ${nameOf(data?.rooms, r.roomId)}`;
+        case 'center':
+            return "the center's settings";
+        default:
+            return r.name?.trim() || `the ${word(part.kind, words)}`;
+    }
+}
+
+/** One record changed, in plain words: "Added a cover, Avery Elmstead in Infants 3 on Tuesday, December 8, 10:45 AM to 11:15 AM". */
+function partLabel(part, data) {
+    const words = data?.words;
+    const r = heldRecord(part, data);
+    const verb = part.type === 'removeRecord' ? 'Removed' : part.record?.id ? 'Changed' : 'Added';
+    const teacher = nameOf(data?.teachers, r.teacherId);
+    switch (part.kind) {
+        case 'cover':
+            return `${verb} ${aWord('cover', words)}, ${teacher} in ${placeOf(r, data)}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        case 'program':
+            // HIST-15: "Added a special program, Saturday Family Gym".
+            if (verb === 'Added') return `Added ${aWord('program', words)}, ${recordName(part, data)}`;
+            // HIST-17: a change says it is to a special program, and making one inactive or active again says so.
+            if (verb === 'Changed') {
+                const held = data?.programs?.find((p) => p.id === part.record?.id);
+                const active = part.record?.active;
+                if (held && typeof active === 'boolean' && active !== (held.active !== false)) return `Made the ${word('program', words)} ${recordName(part, data)} ${active ? 'active again' : 'inactive'}`;
+                return `Changed the ${word('program', words)} ${recordName(part, data)}`;
+            }
+            {
+                // HIST-18: removing a special program removes its days with it, and says so.
+                const placed = (data?.programDays ?? []).some((d) => d.programId === part.id);
+                return `Removed the ${word('program', words)} ${recordName(part, data)}${placed ? ' and every day it was placed on' : ''}`;
+            }
+        case 'programDay': {
+            // HIST-15: "Placed Saturday Family Gym on Saturday, December 12"; a day taken off a repeat is that day removed (as DATA-27).
+            const program = nameOf(data?.programs, r.programId);
+            const was = data?.programDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
+            const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
+            if (taken.length === 1) return `Took ${program} off${onDay(taken[0])} only`;
+            if (verb === 'Added') return `Placed ${program}${onDay(r.date)}${r.repeatUntil ? `, every week until${onDay(r.repeatUntil).replace(/^ on/, '')}` : ''}`;
+            return verb === 'Removed' ? `Took ${program} off${onDay(r.date)}` : `Changed ${program}${onDay(r.date)}`;
+        }
+        case 'absence':
+            return `${verb === 'Added' ? 'Recorded' : verb} ${aWord('absence', words)}, ${teacher}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        case 'usualBlock':
+            return `Changed ${teacher}'s ${word('usualSchedule', words)}`;
+        case 'specialDay': {
+            // DATA-27: a day taken off a repeat is said as that day removed, the rest staying.
+            const was = data?.center?.specialDays?.find((d) => d.id === part.record?.id)?.skippedDates ?? [];
+            const taken = verb === 'Changed' ? (part.record?.skippedDates ?? []).filter((d) => !was.includes(d)) : [];
+            if (taken.length === 1) return `Removed ${recordName(part, data)}${onDay(taken[0])} only`;
+            return verb === 'Changed' ? `Changed ${recordName(part, data)}${onDay(r.date)}` : `${verb} a special day, ${recordName(part, data)}${onDay(r.date)}`;
+        }
+        case 'center':
+            return "Changed the center's settings";
+        case 'override': {
+            // ACT-60, ACT-61: "Marked Infants 3 fine on Tuesday, December 8, 9:00 AM to 10:15 AM: fewer children".
+            const room = nameOf(data?.rooms, r.roomId);
+            if (verb === 'Added') return `Marked ${room} fine${onDay(r.date)}${atTimes(r.start, r.end)}: fewer children`;
+            return `${verb} the fine mark on ${room}${onDay(r.date)}${atTimes(r.start, r.end)}`;
+        }
+        case 'request':
+            if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
+            return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+        case 'message':
+            if (verb === 'Added') return `Drafted ${aWord('message', words)} to ${teacher}${onDay(r.date)}`;
+            return `${r.status === 'discarded' ? "Didn't send" : 'Changed'} the ${word('message', words)} to ${teacher}${onDay(r.date)}`;
+        default:
+            return verb === 'Added' ? `Added ${aWord(part.kind, words)}, ${recordName(part, data)}` : `${verb} ${recordName(part, data)}`;
+    }
+}
+
+/**
+ * HIST-6: a change from a screen as the history and Undo name it, in the center's words (D48),
+ * never with an absence reason (D25): { label, area, action }. An Accept names its request.
+ */
+export function describeChange(change, data) {
+    const words = data?.words;
+    if (change?.type === 'addCover') {
+        const c = change.cover;
+        return { label: `Added ${aWord('cover', words)}, ${nameOf(data?.teachers, c.teacherId)} in ${placeOf(c, data)}${onDay(c.date)}${atTimes(c.start, c.end)}`, area: 'Covers', action: 'Added' };
+    }
+    if (change?.type === 'sendMessages') {
+        const n = change.ids?.length ?? 0;
+        return { label: `Sent ${count(n, 'message', words)}`, area: 'Messages', action: 'Sent' };
+    }
+    const parts = partsOf(change);
+    if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
+    const action = parts.every((p) => p.type === 'saveRecord' && !p.record?.id && p.kind !== 'center') ? 'Added' : parts.every((p) => p.type === 'removeRecord') ? 'Removed' : 'Changed';
+    const accepted = parts.find((p) => p.kind === 'request' && p.type === 'saveRecord' && p.record?.status === 'accepted');
+    if (accepted) {
+        const n = parts.filter((p) => p.kind === 'absence' && p.type === 'saveRecord' && !p.record?.id).length;
+        const recorded = n ? `, ${count(n, 'absence', words)} recorded` : '';
+        return { label: `Accepted ${nameOf(data?.teachers, heldRecord(accepted, data).teacherId)}'s ${word('request', words)}${recorded}`, area: 'Requests', action: 'Changed' };
+    }
+    const area = AREAS[parts[0].kind] ?? 'Setup';
+    if (parts.every((p) => p.kind === 'usualBlock')) {
+        // A block not held (outside the dates loaded) names nobody; the others say whose schedule it is.
+        const known = parts.map((p) => heldRecord(p, data).teacherId).filter(Boolean);
+        const teachers = [...new Set(known.map((id) => nameOf(data?.teachers, id)))];
+        if (!teachers.length) teachers.push(nameOf(data?.teachers, null));
+        // A block dragged or moved by Move… or Copy… (TEACH-40, TEACH-43) says so: "Moved a block in Ana Example's usual schedule".
+        if (change.how === 'move' || change.how === 'copy') {
+            const copied = change.how === 'copy';
+            return { label: `${copied ? 'Copied' : 'Moved'} a block in ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: copied ? 'Added' : 'Changed' };
+        }
+        return { label: `Changed ${teachers.join(' and ')}'s ${word('usualSchedule', words)}`, area, action: 'Changed' };
+    }
+    const first = partLabel(parts[0], data);
+    return { label: parts.length > 1 ? `${first}, and ${parts.length - 1} more` : first, area, action };
+}
+
+const NOTICE_NOUNS = { Covers: 'cover', Absences: 'absence', Schedules: 'usualSchedule', Rooms: 'room', Teachers: 'teacher', Requests: 'request', Messages: 'message' };
+const NOTICE_VERBS = { Added: 'added', Changed: 'changed', Removed: 'removed', Sent: 'sent', Undone: 'undone' };
+
+/**
+ * HIST-11: what is said when changes made elsewhere arrive: "Jordan's changes are in: 2 covers
+ * added." `entries` are history entries (newest first); `me` is the signed-in admin, whose changes
+ * from another window are said as theirs.
+ */
+export function noticeOf(entries, me, words) {
+    const byWho = new Map();
+    for (const e of [...(entries ?? [])].reverse()) {
+        const who = e.byId === me ? 'Your changes from another window' : `${e.by || 'Someone'}'s changes`;
+        const counts = byWho.get(who) ?? new Map();
+        byWho.set(who, counts);
+        const key = `${e.area}|${e.action}`;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...byWho].map(([who, counts]) => {
+        const said = [...counts].map(([key, n]) => {
+            const [area, action] = key.split('|');
+            const noun = NOTICE_NOUNS[area];
+            const changes = n === 1 ? 'change' : 'changes';
+            if (!noun) return area === 'Setup' ? `${n} ${changes} to setup` : `${n} other ${changes}`;
+            const verb = area === 'Absences' && action === 'Added' ? 'recorded' : NOTICE_VERBS[action] ?? 'changed';
+            return `${count(n, noun, words)} ${verb}`;
+        });
+        return `${who} are in: ${said.join(', ')}.`;
+    }).join(' ');
+}

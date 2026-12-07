@@ -78,15 +78,36 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         expect(sent()).toEqual([]);
         const input = $(el, 'input[data-field="kvellEmail"]');
         expect([input.getAttribute('aria-invalid'), described(el, input)[1]]).toEqual([
-            'true', "That doesn't look like an email address. Copy it whole, with the @ and everything after it."
+            'true', "That email address doesn't look right: it needs an @ and a domain, like name@example.org."
         ]);
+        // The same shape a teacher's address must have (TEACH-6): no doubled dots, a top-level domain of letters.
+        for (const shapeless of ['kvell..requests@example.org', 'kvell@requests.example.1']) {
+            await type(el, shapeless);
+            await save(el);
+            expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe("That email address doesn't look right: it needs an @ and a domain, like name@example.org.");
+        }
         await type(el, `${'k'.repeat(250)}@a.invalid`);
         await save(el);
-        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe('An email address can be at most 255 characters.');
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe('Keep the email address to 255 characters.');
         await type(el, '');
         expect(described(el, $(el, 'input[data-field="kvellEmail"]'))).toHaveLength(1);
         await save(el);
         expect(sent()[0].record.kvellEmail).toBe('');
+    });
+
+    test('ACCESS-36 an address already held is left alone, so one saved under an older check never blocks the center', async () => {
+        const el = render(center({ kvellEmail: 'kvell@requests.example.org.' }));
+        const sent = saves(el);
+        const name = $(el, 'input[data-field="name"]');
+        name.value = 'Maple Street East';
+        name.dispatchEvent(new CustomEvent('input'));
+        name.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent().map((c) => c.record?.name)).toEqual(['Maple Street East']);
+        // Changed to something that isn't an address, it is refused as before.
+        await type(el, 'kvell at requests');
+        await save(el);
+        expect(sent()).toHaveLength(1);
     });
 
     test('ACCESS-36 it is read from and written to the center\'s Kvell_Email__c, a blank one clearing it', () => {

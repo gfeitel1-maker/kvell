@@ -14,10 +14,10 @@
  */
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, clock } from 'c/kvellDateTime';
+import { emailError } from 'c/kvellFieldErrors';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const EMAIL = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** Header and alias text, compared without case or punctuation. */
@@ -62,7 +62,8 @@ function sheetDefinitions(words) {
         const n = wholeNumber(v, 0);
         return n !== null && n <= 9999 ? n : null;
     };
-    const email = (v) => (EMAIL.test(cellText(v)) && cellText(v).length <= 80 ? cellText(v) : null);
+    // A teacher's Email__c is an Email field, which holds 80 characters; checked as the Teachers screen checks it.
+    const email = (v) => (cellText(v) && !emailError(cellText(v), 80) ? cellText(v) : null);
     return {
         ageGroups: {
             title: W('ageGroups'),
@@ -328,10 +329,11 @@ function weekdaysOf(v) {
  * A time from a cell: { time: "HH:MM" }, { ask: { am, pm } } when it could be morning or evening,
  * or { bad: true }. Kvell's one time reader with `unsure: 'ask'` (IMPORT-10): an hour from 1 to 5
  * written with one digit and no AM or PM is asked, not guessed; `twelveHour` (the sheet writes AM and
- * PM elsewhere) asks for any hour from 1 to 9 written that way.
+ * PM elsewhere) asks for any hour from 1 to 9 written that way. `date1904`: the cell is from a workbook
+ * saved with Excel's 1904 date system (a date and time as one number is counted from 1904).
  */
-function readTime(v, twelveHour) {
-    const read = readAnyTime(v, { unsure: 'ask', twelveHour });
+function readTime(v, twelveHour, date1904) {
+    const read = readAnyTime(v, { unsure: 'ask', twelveHour, date1904 });
     if (read && typeof read === 'object') return { ask: read };
     return read ? { time: read } : { bad: true };
 }
@@ -376,7 +378,7 @@ export function planImport({ files, data, today, words, answers = {} }) {
                 section.problems.push({ text: `Kvell found no ${found.missing.map((c) => quoted(c.header)).join(' or ')} column on this sheet, so it read nothing from it. Name the columns as the template does.` });
                 continue;
             }
-            sources[found.kind].push({ section, rows: sheet.rows, ...found });
+            sources[found.kind].push({ section, rows: sheet.rows, date1904: Boolean(sheet.date1904), ...found });
         }
     }
     const ctx = { plan, data: data ?? {}, today, words, w, answers, defs, inFile: { teachers: new Map(), rooms: new Map() } };
@@ -398,7 +400,7 @@ function rowsOf(source) {
         const cells = source.rows[i] ?? [];
         if (!cells.some((c) => cellText(c))) continue;
         const get = (key) => (key in source.map ? cells[source.map[key]] ?? null : null);
-        out.push({ row: i + 1, get, text: (key) => cellText(get(key)), section: source.section });
+        out.push({ row: i + 1, get, text: (key) => cellText(get(key)), section: source.section, date1904: source.date1904 });
     }
     return out;
 }
@@ -657,7 +659,7 @@ function napWindow(ctx, r) {
 function timesOf(ctx, r, twelve, keys, say) {
     const times = [];
     for (const [key, label] of keys) {
-        const t = readTime(r.get(key), twelve);
+        const t = readTime(r.get(key), twelve, r.date1904);
         if (t.bad) {
             problem(r.section, r.row, say.bad(key, label));
             return null;

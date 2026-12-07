@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, openWeekdays } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
-import { comparePlaces } from 'c/coveragePlaces';
+import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
@@ -9,21 +9,14 @@ import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
-import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
+import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
 export { kindLabel };
 
-const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float', 'substitute'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
-// Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
-// with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
-// top-level domain of two or more letters.
-const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
-const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
-const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
 const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
@@ -570,8 +563,7 @@ export default class KvellTeachers extends LightningElement {
         else if (name.length > LIMITS.name) errors.name = `Keep the name to ${LIMITS.name} characters.`;
         // Salesforce needs a role; a blank one would be refused.
         if (!draft.role) errors.role = 'Choose a role.';
-        if (email.length > LIMITS.email) errors.email = `Keep the email address to ${LIMITS.email} characters.`;
-        else if (email && !EMAIL.test(email)) errors.email = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+        if (emailError(email, LIMITS.email)) errors.email = emailError(email, LIMITS.email);
         if (mobile.length > LIMITS.mobile) errors.mobile = `Keep the mobile number to ${LIMITS.mobile} characters.`;
         if (Object.keys(errors).length) return { errors, record: null };
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
@@ -1111,7 +1103,7 @@ export function buildView(state) {
     const wanted = query.trim().toLowerCase();
     const rows = teachers
         .filter((t) => !wanted || nameOf(t).toLowerCase().includes(wanted))
-        .sort((a, b) => byName(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
+        .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);

@@ -14,6 +14,9 @@
  *   hasErrors(errors)                  -> some field has an error
  *   summaryWords(errors)               -> '' | "One thing to fix before saving." | "2 things to fix before saving."
  *   firstInError(order, errors)        -> the first key of `order` (the form's own order) in error, or null
+ *   isEmail(text)                      -> shaped as Salesforce's Email field takes an address
+ *   emailError(text, limit)            -> '' | the one wording for an address too long for its field
+ *                                         (`limit`: that field's Salesforce length) or not shaped as one
  *
  * Plain JavaScript with no Salesforce import.
  */
@@ -51,4 +54,22 @@ export function summaryWords(errors) {
 
 export function firstInError(order, errors) {
     return (order ?? []).find((key) => errors?.[key]) ?? null;
+}
+
+// Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
+// with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
+// top-level domain of two or more letters. One rule for every address Kvell keeps (a teacher's, Kvell's own).
+const LOCAL = "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+";
+const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
+const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
+
+export function isEmail(text) {
+    return EMAIL.test(String(text ?? ''));
+}
+
+export function emailError(text, limit) {
+    const email = String(text ?? '');
+    if (email.length > limit) return `Keep the email address to ${limit} characters.`;
+    if (email && !isEmail(email)) return "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+    return '';
 }
