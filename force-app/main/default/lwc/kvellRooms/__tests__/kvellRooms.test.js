@@ -1499,3 +1499,20 @@ describe('SHOW-134 round 4: a new room made after all is adopted, never added tw
     });
 });
 
+describe('D93 SHOW-134 round 5: a clear refusal made nothing', () => {
+    test('D93 Add room refused clearly, then another admin\'s own "Blue" appears: not adopted, nothing sent', async () => {
+        const el = render();
+        const handler = saved(el);
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Blue');
+        await type(el, 'childCount', '10');
+        await addNew(el);
+        await answer(el, handler, 0, false, 'Child count is too high.');
+        const data = withExtras();
+        el.data = { ...data, rooms: [...data.rooms, { id: 'r-jordan', name: 'Blue', displayOrder: 9, childCount: 4, active: true, ageGroupIds: [] }] };
+        await flush();
+        await flush();
+        expect([$(el, 'form h2').textContent, Boolean($(el, '[data-action="add-new"]')), handler.mock.calls.length]).toEqual(['New room', true, 1]);
+    });
+});

@@ -367,5 +367,9 @@ export function unknownWords(change) {
  */
 export function outcomeUnknown(error) {
     if (error === undefined || error === null) return true;
-    return /timed? ?out|time limit|LimitException|failed to fetch|network|offline/i.test(messageOf(error));
+    // A governor limit (LimitException, "Apex CPU time limit exceeded") rolls everything back: a clear
+    // refusal, nothing saved. Only the call itself failing leaves the outcome unknown.
+    const words = messageOf(error);
+    if (/LimitException|limit exceeded/i.test(words)) return false;
+    return /timed? ?out|failed to fetch|network|offline/i.test(words);
 }

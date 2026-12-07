@@ -289,5 +289,12 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(st.making).toEqual({ name: 'Blue', known: ['r1'] });
         expect(madeFrom(st, [{ id: 'r9', name: 'Blue' }]).id).toBe('r9');
     });
-});
 
+    test('D93 a clear refusal of a new record made nothing: nothing is looked for, so a same-named record someone else makes is never adopted', () => {
+        const made = finish(typed(start({ id: null, name: 'Blue', childCount: '' }), 'childCount', '3'), { ...opts, name: 'Blue', about: { isNew: true, known: new Set(['r1']), key: 'rooms:room:new' } });
+        const st = answer(made.st, { token: made.change.token, ok: false, error: 'A room called Blue already exists.' }).st;
+        expect(st.making).toBeUndefined();
+        expect(madeFrom(st, [{ id: 'r9', name: 'Blue' }])).toBeNull();
+        expect(answerAway(made.st.saves, { token: made.change.token, ok: false, error: 'No.' }).kept.making).toBeUndefined();
+    });
+});

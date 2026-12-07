@@ -40,6 +40,18 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         expect(door.apply.mock.calls[0][0]).toMatchObject({ seen: '2026-12-07T14:00:00.000Z', group: expect.stringMatching(/^g1-\d+$/) });
     });
 
+    test('SHOW-134 MSG-42 a save that went, whose reads then fail, is said as done with a note, never as refused; a Send too', async () => {
+        const { door } = adapter({ failReads: 2 });
+        const saver = saveSequence(door);
+        const saved = await saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        expect(saved).toMatchObject({ ok: true, entryIds: ['e1'] });
+        expect(saved.draftProblem).toBe("The change is saved, but Kvell couldn't read the records again (offline), so the screens may be behind and no messages were drafted for it. Reload the page to see it.");
+        const sendDoor = adapter({ failReads: 2 }).door;
+        const sent = await saveSequence(sendDoor).save({ type: 'sendMessages', ids: ['m1'] });
+        expect(sent.ok).toBe(true);
+        expect(sent.draftProblem).toBe("The messages went, but Kvell couldn't read the records again (offline), so To send may be behind. Reload the page to see them.");
+    });
+
     test('one change at a time: a door that throws rejects only its own change, and the next still goes', async () => {
         const { door, calls } = adapter({ answers: [new Error('no answer')] });
         const saver = saveSequence(door);

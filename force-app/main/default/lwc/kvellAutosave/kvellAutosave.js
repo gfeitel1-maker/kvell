@@ -185,7 +185,9 @@ export function answer(st, saved, stored) {
     }
     // A new record refused, or whose outcome can't be told, may still have been made: what finds it
     // on every reload (madeFrom), so it is adopted, never offered to Add again.
-    const making = settled.isNew ? { name: settled.name, known: [...(settled.known ?? [])] } : st.making;
+    // Only when the outcome can't be told: a clear refusal made nothing (the door is all or nothing),
+    // so a same-named record someone else makes later is theirs, never adopted (D93).
+    const making = settled.isNew && unknownAnswer(saved) ? { name: settled.name, known: [...(settled.known ?? [])] } : st.making;
     return {
         st: { ...st, saves, again: false, ed, status, held: 'refused', refusedDraft: ed.draft, conflicts, making },
         settled: { ...settled, again: false }
@@ -237,7 +239,7 @@ export function answerAway(saves, saved) {
             saves: out.saves,
             settled,
             status: unknownAnswer(saved) ? `Kvell can't tell whether ${who} saved. What you typed is kept; open it again to check.` : `${who} wasn't saved. What you typed is kept; open it again to finish.`,
-            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
+            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew && unknownAnswer(saved) ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
     }

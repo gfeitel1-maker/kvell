@@ -279,6 +279,19 @@ describe('SHOW-134 a new absence whose answer is late, refused or unknown is ado
         expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
     });
 
+    test('D93 LEAVE-16 Record absence refused clearly made nothing: an absence another admin records for that day is never adopted, nothing sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        el.saved = { token: sent()[0].token, ok: false, error: 'Ben Sample is already absent then.' };
+        await flush();
+        el.data = data({ absences: [MADE] });
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).not.toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
     test('SHOW-134 LEAVE-16 refused, its form put away, then the absence appears: said, and Record absence starts afresh', async () => {
         const el = render();
         const sent = saves(el);

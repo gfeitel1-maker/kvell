@@ -130,8 +130,14 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         try {
             after = await reload(change.cover?.date, before);
         } catch (e) {
-            if (ok) throw e;
-            return result(answer, ok, { drafts: [], problem: '', entryId: null });
+            // Saved (or sent) all the same: said as done, with a note that the records couldn't be
+            // read again, never as refused (SHOW-134, MSG-42). No messages can be drafted without them.
+            const why = String(e?.message ?? e ?? '').trim() || 'no answer';
+            const sentThem = change.type === 'sendMessages';
+            const problem = !ok ? '' : sentThem
+                ? `The ${word('messages', words)} went, but Kvell couldn't read the records again (${why}), so To send may be behind. Reload the page to see them.`
+                : `The change is saved, but Kvell couldn't read the records again (${why}), so the screens may be behind and no ${word('messages', words)} were drafted for it. Reload the page to see it.`;
+            return result(answer, ok, { drafts: [], problem, entryId: null });
         }
         const told = undoing ? undoneAsChange(answer.touched, after) : change;
         return result(answer, ok, await draftMessages(before, after, told));

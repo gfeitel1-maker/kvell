@@ -202,6 +202,11 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         save(el, { type: 'sendMessages', ids: ['m1'], token: 'send-1' });
         await settle();
         expect(app(el).saved).toMatchObject({ token: 'send-1', ok: false, error: "Kvell can't tell whether it was sent; check Sent before sending it again." });
+        // A governor limit rolls everything back: a clear refusal, in Salesforce's words.
+        applyChange.mockImplementationOnce(() => Promise.reject({ body: { message: 'System.LimitException: Apex CPU time limit exceeded' } }));
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'limit-1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'limit-1', ok: false, error: 'System.LimitException: Apex CPU time limit exceeded' });
         // A clear refusal keeps Salesforce's own words.
         applyChange.mockImplementationOnce(() => Promise.resolve({ ok: false, kind: 'refused', message: 'Name is too long.' }));
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'no-1' });

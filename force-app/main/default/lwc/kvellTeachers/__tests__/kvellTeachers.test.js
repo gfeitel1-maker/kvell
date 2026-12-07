@@ -2491,6 +2491,19 @@ describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is
         expect(changes(saved).at(-1)).toMatchObject({ kind: 'teacher', record: { id: 't-zed', email: 'zed@example.invalid' } });
     });
 
+    test('D93 TEACH-6 an Add teacher refused clearly made nothing: another admin\'s own "Zed Example" appearing is never adopted, nothing sent', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        el.saved = { token: changes(saved)[0].token, ok: false, error: 'An email address can be used once.' };
+        await flush();
+        await type(el, '[data-field="email"]', 'mine@example.invalid');
+        el.data = withZed();
+        await flush();
+        expect($(el, '[data-action="create"]')).not.toBeNull();
+        expect(changes(saved)).toHaveLength(1);
+    });
+
     test('TEACH-9 SHOW-134 a new block whose outcome can\'t be told: once it is in the records it is adopted, and a change goes to it, never a second block', async () => {
         const el = render();
         const saved = listen(el, 'save');
