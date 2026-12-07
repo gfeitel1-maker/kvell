@@ -10,6 +10,7 @@
  *   resetPage()              clearPage, and the drafts and orphaned saves a screen keeps for the tab
  *                            (kvellDraft, kvellAutosave) forgotten, so each test starts afresh
  *   listen(el, name)         a jest.fn handler for an event; changes(handler) is each save's change
+ *   deepText(node)           every text under a node, through the shadow roots inside it
  *   saves(el)                () -> every change sent in a `save` event, in order
  *   tokenedSaves(el, re?)    the same, each change's token checked and taken off
  *
@@ -65,4 +66,12 @@ export function tokenedSaves(el, pattern) {
             else expect(token).toBeTruthy();
             return change;
         });
+}
+
+/** Every text under a node, through the shadow roots of the components inside it. */
+export function deepText(node) {
+    let out = node.nodeType === 3 ? node.textContent : '';
+    if (node.shadowRoot) out += deepText(node.shadowRoot);
+    for (const child of node.childNodes ?? []) out += deepText(child);
+    return out;
 }

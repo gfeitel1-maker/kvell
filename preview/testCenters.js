@@ -108,3 +108,30 @@ export function programCenter(overrides = {}) {
         ...overrides
     });
 }
+
+/**
+ * smallCenter as Time off sees it: every teacher with an address, the center's absence reasons, five
+ * requests (new, unmatched, set aside, accepted, undated) and three absences. A private reason and a
+ * private message are held, so a test can check no other screen shows them (LEAVE-8).
+ */
+export const PRIVATE_REASON = 'Private reason 7731';
+export const PRIVATE_MESSAGE = 'Private message 4410: out Dec 9 1-5pm, doctor';
+
+export function leaveCenter(overrides = {}) {
+    const data = smallCenter();
+    data.teachers = data.teachers.map((t) => ({ ...t, email: `${t.id.slice(2)}@center.test` }));
+    data.center = { ...data.center, absenceReasons: ['Sick', 'Planned leave', '  '], specialDays: [] };
+    data.requests = [
+        { id: 'rq-1', teacherId: 't-ana', source: 'paste', reason: 'Sick', status: 'new', text: PRIVATE_MESSAGE, from: 'ana@center.test', startDate: '2026-12-09', endDate: null, start: '13:00', end: '17:00' },
+        { id: 'rq-2', teacherId: null, source: 'upload', reason: 'Vacation', status: 'new', text: 'Trip Dec 21-23', from: 'stranger@else.test', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null },
+        { id: 'rq-3', teacherId: 't-ben', source: 'form', reason: 'Other', status: 'setAside', text: 'Jury duty', from: null, startDate: '2026-12-10', endDate: null, start: null, end: null },
+        { id: 'rq-4', teacherId: 't-dov', source: 'email', reason: 'Planned leave', status: 'accepted', text: 'Away', from: 'dov@center.test', startDate: '2026-12-14', endDate: '2026-12-15', start: null, end: null },
+        { id: 'rq-5', teacherId: null, source: 'paste', reason: null, status: 'new', text: 'Can I have a day off?', from: null, startDate: null, endDate: null, start: null, end: null }
+    ];
+    data.absences = [
+        { id: 'a-1', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: PRIVATE_REASON },
+        { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '11:00', reason: 'Sick' },
+        { id: 'a-3', teacherId: 't-cara', date: MONDAY, start: '13:00', end: '14:00', reason: null }
+    ];
+    return { ...data, ...overrides };
+}
