@@ -64,9 +64,6 @@ public with sharing class KvellDoor {
         } catch (DmlException e) {
             Database.rollback(sp);
             return answer('refused', e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
-        } catch (AuraHandledException e) {
-            Database.rollback(sp);
-            return answer('refused', e.getMessage());
         } catch (Exception e) {
             Database.rollback(sp);
             if (isAccess(e)) return answer('refused', NO_ACCESS);
@@ -255,7 +252,7 @@ public with sharing class KvellDoor {
      */
     private static void notACover(String o) {
         if (o == 'Kvell_Cover__c') {
-            throw new RefusalException('Kvell adds a ' + word('cover', 'cover') + ' only through Assign cover, and never changes one in place: remove it and add it again. Nothing was saved.');
+            throw new RefusalException('Kvell adds a ' + word('cover', 'cover') + ' only through Assign cover. To change one, remove it and add it again. Nothing was saved.');
         }
     }
 

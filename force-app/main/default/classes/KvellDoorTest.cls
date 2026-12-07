@@ -391,7 +391,7 @@ private class KvellDoorTest {
         User dana = admin('Dana');
         Kvell_Teacher__c avery = teacher('Avery Example');
         Kvell_Room__c infants = room('Infants 3');
-        String refusal = 'Kvell adds a cover only through Assign cover, and never changes one in place: remove it and add it again. Nothing was saved.';
+        String refusal = 'Kvell adds a cover only through Assign cover. To change one, remove it and add it again. Nothing was saved.';
         Map<String, Object> made;
         Map<String, Object> placed;
         System.runAs(dana) {
