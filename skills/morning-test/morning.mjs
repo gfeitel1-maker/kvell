@@ -1,5 +1,5 @@
 // The real-morning test (D94): a timed, counted walkthrough of a sick call at 6:40 AM, in the preview.
-/* global process, setTimeout, fetch, Buffer, console, WebSocket, performance */
+/* global process, Buffer, console, performance */
 // Usage: node skills/morning-test/morning.mjs <outDir> [width] [height]
 //   PORT=5310        where the preview is served (python3 -m http.server, see .claude/launch.json)
 //   DEBUG_PORT=9335  Chrome's remote-debugging port (pick a free one when other agents shoot too)
@@ -14,8 +14,8 @@
 // It counts clicks, keystrokes, screens and seconds, writes down every moment the admin needed
 // something the screen didn't say, saves a screenshot per step, and checks the end state against
 // the coverage rules themselves. Nothing is saved anywhere: the preview forgets on reload.
-import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { startChrome, sleep } from '../browser.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planDay } from '../../force-app/main/default/lwc/coverageRules/coverageRules.js';
@@ -33,31 +33,13 @@ const DAY = '2026-12-07'; // the preview's demo Monday
 const KLM = { click: 1.3, key: 0.28, think: 1.35, readOption: 0.5 };
 
 mkdirSync(out, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- the browser ----------
 const profile = join(out, `.chrome-profile-${W}`);
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-    '--headless=new', `--remote-debugging-port=${DEBUG}`, `--user-data-dir=${profile}`, '--no-first-run',
-    '--disable-extensions', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
-let ws, id = 0; const waiting = new Map();
-async function connect() {
-    for (let i = 0; i < 50; i++) {
-        try { const list = await (await fetch(`http://127.0.0.1:${DEBUG}/json`)).json(); const page = list.find((t) => t.type === 'page'); if (page) return page.webSocketDebuggerUrl; } catch { /* not up yet */ }
-        await sleep(200);
-    }
-    throw new Error('Chrome did not start');
-}
-function send(method, params = {}) { const n = ++id; ws.send(JSON.stringify({ id: n, method, params })); return new Promise((res, rej) => waiting.set(n, { res, rej })); }
-const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*').forEach(e => { if (e.matches(sel)) out.push(e); if (e.shadowRoot) deep(e.shadowRoot, sel, out); }); return out; }
-const sr = (host) => deep(document, host)[0]?.shadowRoot;
+let send, js, browser;
+const PRELUDE = `const sr = (host) => deep(document, host)[0]?.shadowRoot;
 const say = (e) => (e?.innerText || e?.textContent || '').replace(/\\s+/g, ' ').trim();
 function navButton(name) { return [...sr('c-kvell-nav').querySelectorAll('button')].find((b) => b.textContent.trim().startsWith(name)); }`;
-async function js(expr) {
-    const r = await send('Runtime.evaluate', { expression: `(async()=>{${DEEP}; ${expr}})()`, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'js error');
-    return r.result.value;
-}
 
 // ---------- one run's counters ----------
 let run;
@@ -376,9 +358,8 @@ async function morning(center) {
 }
 
 try {
-    ws = new WebSocket(await connect());
-    await new Promise((r) => ws.addEventListener('open', r));
-    ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result); } });
+    browser = await startChrome({ width: W, height: H, port: DEBUG, profile, prelude: PRELUDE });
+    ({ send, js } = browser);
     await send('Page.enable'); await send('Runtime.enable');
     await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
     const results = [];
@@ -396,7 +377,5 @@ try {
     }
     writeFileSync(join(out, `results-${process.env.ROUTE === 'today' ? 'today' : 'link'}-${W}.json`), JSON.stringify(results, null, 1));
 } finally {
-    chrome.kill();
-    await sleep(500);
-    rmSync(profile, { recursive: true, force: true });
+    await browser?.close();
 }

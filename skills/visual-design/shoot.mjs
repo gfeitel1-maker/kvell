@@ -1,30 +1,16 @@
 // Drives a throwaway headless Chrome through every Kvell preview screen and saves full-size screenshots.
-/* global process, setTimeout, fetch, Buffer, console, WebSocket */
+/* global process, Buffer, console */
 // Usage: node shoot.mjs <outDir> [width] [height]
-import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { startChrome, sleep } from '../browser.mjs';
 import { join } from 'node:path';
 
 const out = process.argv[2];
 const W = Number(process.argv[3] || 1440), H = Number(process.argv[4] || 900);
 mkdirSync(out, { recursive: true });
 const profile = join(out, '..', `.chrome-profile-${W}`);
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
-  '--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${profile}`, '--no-first-run',
-  '--disable-extensions', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let ws, id = 0; const waiting = new Map();
-async function connect() {
-  for (let i = 0; i < 50; i++) {
-    try { const list = await (await fetch('http://127.0.0.1:9333/json')).json(); const page = list.find((t) => t.type === 'page'); if (page) return page.webSocketDebuggerUrl; } catch { /* not up yet */ }
-    await sleep(200);
-  }
-  throw new Error('Chrome did not start');
-}
-function send(method, params = {}) { const n = ++id; ws.send(JSON.stringify({ id: n, method, params })); return new Promise((res, rej) => waiting.set(n, { res, rej })); }
-async function js(expr) { const r = await send('Runtime.evaluate', { expression: `(async()=>{${DEEP}; ${expr}})()`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || 'js error'); return r.result.value; }
-const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*').forEach(e => { if (e.matches(sel)) out.push(e); if (e.shadowRoot) deep(e.shadowRoot, sel, out); }); return out; }
-function nav(name){ const b=[...deep(document,'c-kvell-nav')[0].shadowRoot.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(name)); b.click(); }
+let send, js, browser;
+const PRELUDE = `function nav(name){ const b=[...deep(document,'c-kvell-nav')[0].shadowRoot.querySelectorAll('button')].find(b=>b.textContent.trim().startsWith(name)); b.click(); }
 function clickText(host, re, n=0){ const root=deep(document,host)[0].shadowRoot; const b=[...root.querySelectorAll('button,[role=button],a')].filter(b=>re.test(b.textContent.trim())||re.test(b.getAttribute('aria-label')||''))[n]; if(!b) throw new Error('no '+re+' in '+host); b.click(); }
 function view(key){ deep(document,'c-kvell-app')[0].shadowRoot.querySelector('[data-view='+key+']').click(); }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));`;
@@ -90,9 +76,8 @@ const STEPS = [
   ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /Print the daily plan/); await wait(800)`, 'print'],
 ];
 try {
-  ws = new WebSocket(await connect());
-  await new Promise((r) => ws.addEventListener('open', r));
-  ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (d.id && waiting.has(d.id)) { const w = waiting.get(d.id); waiting.delete(d.id); d.error ? w.rej(new Error(d.error.message)) : w.res(d.result); } });
+  browser = await startChrome({ width: W, height: H, port: 9333, profile, prelude: PRELUDE });
+  ({ send, js } = browser);
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send('Page.navigate', { url: 'http://localhost:5310/?shots=1' });
@@ -101,7 +86,5 @@ try {
     try { await js(step); if (media) await send('Emulation.setEmulatedMedia', { media }); await shot(name); if (media) await send('Emulation.setEmulatedMedia', { media: '' }); } catch (e) { console.log('FAILED', name, e.message); }
   }
 } finally {
-  chrome.kill();
-  await sleep(500);
-  rmSync(profile, { recursive: true, force: true });
+  await browser?.close();
 }
