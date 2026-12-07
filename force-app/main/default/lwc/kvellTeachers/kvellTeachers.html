@@ -57,7 +57,7 @@
                         <label class="kv-field">
                             <span>Role (required)</span>
                             <select class="kv-select" data-field="role" aria-required="true" data-value={view.editor.draft.role} aria-invalid={view.editor.fields.role.invalid}
-                                aria-describedby={view.editor.fields.role.describedBy} onchange={editField}>
+                                aria-describedby={view.editor.fields.role.describedBy} onchange={typeField} onfocusout={finishField}>
                                 <template for:each={view.editor.roles} for:item="role">
                                     <option key={role.key} value={role.value} selected={role.selected}>{role.label}</option>
                                 </template>
@@ -86,7 +86,7 @@
                         </label>
                         <label class="kv-field wide">
                             <span>{view.editor.channelLabel}</span>
-                            <select class="kv-select" data-field="preferredChannel" data-value={view.editor.draft.preferredChannel} aria-describedby="channel-hint" onchange={editField}>
+                            <select class="kv-select" data-field="preferredChannel" data-value={view.editor.draft.preferredChannel} aria-describedby="channel-hint" onchange={typeField} onfocusout={finishField}>
                                 <template for:each={view.editor.channels} for:item="channel">
                                     <option key={channel.key} value={channel.value} selected={channel.selected}>{channel.label}</option>
                                 </template>
@@ -102,7 +102,12 @@
                             <span id="active-hint" class="kv-label">{view.editor.activeHint}</span>
                         </div>
                     </div>
-                    <div lwc:if={view.editor.notSavedYet} class="kv-actions">
+                    <div lwc:if={view.editor.isNew} class="kv-actions">
+                        <button class="kv-button kv-focus" data-action="create" aria-disabled={view.editor.createWaiting} onclick={createTeacher}>{view.addLabel}</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
+                        <span lwc:if={view.editor.notSavedYet} class="kv-label" data-note="not-saved">{view.editor.notSavedYet}</span>
+                    </div>
+                    <div lwc:elseif={view.editor.notSavedYet} class="kv-actions">
                         <button lwc:if={view.editor.refused} class="kv-button kv-focus" data-action="retry" onclick={retryTeacher}>Try again</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
                         <span class="kv-label" data-note="not-saved">{view.editor.notSavedYet}</span>
@@ -135,7 +140,7 @@
                                                 <label lwc:if={view.schedule.form.showDay} class="kv-field">
                                                     <span>Day</span>
                                                     <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} aria-invalid={view.schedule.form.weekdayInvalid}
-                                                        aria-describedby={view.schedule.form.weekdayErrorId} onchange={editBlock}>
+                                                        aria-describedby={view.schedule.form.weekdayErrorId} onchange={typeBlock} onfocusout={finishBlockField}>
                                                         <template for:each={view.schedule.form.weekdays} for:item="d">
                                                             <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
                                                         </template>
@@ -144,7 +149,7 @@
                                                 </label>
                                                 <label lwc:if={view.schedule.form.showKind} class="kv-field">
                                                     <span>What</span>
-                                                    <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-invalid={view.schedule.form.kindInvalid} aria-describedby={view.schedule.form.kindErrorId} onchange={editBlock}>
+                                                    <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-invalid={view.schedule.form.kindInvalid} aria-describedby={view.schedule.form.kindErrorId} onchange={typeBlock} onfocusout={finishBlockField}>
                                                         <template for:each={view.schedule.form.kinds} for:item="k">
                                                             <option key={k.key} value={k.value} selected={k.selected}>{k.label}</option>
                                                         </template>
@@ -154,7 +159,7 @@
                                                 <label lwc:if={view.schedule.form.isRoom} class="kv-field">
                                                     <span>{view.schedule.form.roomLabel}</span>
                                                     <select class="kv-select" data-field="roomId" data-value={view.schedule.form.block.roomId} aria-invalid={view.schedule.form.roomInvalid}
-                                                        aria-describedby={view.schedule.form.roomErrorId} onchange={editBlock}>
+                                                        aria-describedby={view.schedule.form.roomErrorId} onchange={typeBlock} onfocusout={finishBlockField}>
                                                         <option value="">{view.schedule.form.roomPrompt}</option>
                                                         <template for:each={view.schedule.form.rooms} for:item="r">
                                                             <option key={r.key} value={r.value} selected={r.selected}>{r.label}</option>

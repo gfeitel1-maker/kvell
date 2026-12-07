@@ -49,6 +49,8 @@ async function type(el, selector, value, root) {
     if (input.type === 'checkbox') input.checked = value;
     else input.value = value;
     input.dispatchEvent(new CustomEvent('change'));
+    // A list is saved once the admin leaves it (SHOW-134), as a person does after choosing.
+    if (input.tagName === 'SELECT') input.dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 
@@ -262,6 +264,9 @@ describe('the teachers list', () => {
         $(el, '[data-action="add"]').click();
         await flush();
         await type(el, '[data-field="name"]', 'First One');
+        expect(saved).not.toHaveBeenCalled();
+        $(el, '[data-action="create"]').click();
+        await flush();
         expect(changes(saved)[0].record.name).toBe('First One');
         el.data = { ...smallCenter(), teachers: [{ id: 't-1', name: 'First One' }], usualBlocks: undefined };
         await answer(el, saved);
@@ -582,6 +587,10 @@ describe('a teacher\'s details', () => {
         expect(panel(el, 'schedule')).toBeNull();
         expect($(el, '[data-action="week"]')).toBeNull();
         await type(el, '[data-field="name"]', 'Gil New');
+        // Nothing is made before "Add teacher" is pressed.
+        expect(saved).not.toHaveBeenCalled();
+        $(el, '[data-action="create"]').click();
+        await flush();
         expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/),
             record: { name: 'Gil New', role: 'assistant', qualifiedLead: false, email: null, mobile: null, active: true } }]);
         expect($(el, '.status').textContent).toBe('Saving…');
@@ -609,6 +618,8 @@ describe('a teacher\'s details', () => {
             $(el, '[data-action="add"]').click();
             await flush();
             await type(el, '[data-field="name"]', 'Gil New');
+            $(el, '[data-action="create"]').click();
+            await flush();
             await moveOn(el);
             await type(el, '[data-field="email"]', 'not-an-address');
             el.data = withGil;
@@ -626,6 +637,8 @@ describe('a teacher\'s details', () => {
         $(el, '[data-action="add"]').click();
         await flush();
         await type(el, '[data-field="name"]', ' Gil New ');
+        $(el, '[data-action="create"]').click();
+        await flush();
         const hana = { id: 't-hana', name: 'Hana Other', role: 'float', active: true };
         el.data = { ...data, teachers: [...data.teachers, hana] };
         await flush();
@@ -641,6 +654,8 @@ describe('a teacher\'s details', () => {
         $(again, '[data-action="add"]').click();
         await flush();
         await type(again, '[data-field="name"]', 'Gil New');
+        $(again, '[data-action="create"]').click();
+        await flush();
         await type(again, '[data-field="mobile"]', '555-0111');
         expect(sent).toHaveBeenCalledTimes(1);
         again.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
@@ -679,12 +694,16 @@ describe('a teacher\'s details', () => {
         $(el, '[data-action="add"]').click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
+        $(el, '[data-action="create"]').click();
+        await flush();
         await answer(el, saved, false, 'Insufficient access rights.');
         // Salesforce's own words are said once, by the frame's alert.
         expect($(el, '.status').textContent).toBe("Gil New wasn't saved. What you typed is still here.");
         expect([panel(el, 'details').querySelector('h2').textContent, $(el, '[data-field="name"]').value]).toEqual(['New teacher', 'Gil New']);
         expect($(el, '[data-note="not-saved"]').textContent).toBe('Not saved yet');
-        $(el, '[data-action="retry"]').click();
+        // A new teacher's form keeps its "Add teacher": pressed again, it is sent again.
+        expect($(el, '[data-action="retry"]')).toBeNull();
+        $(el, '[data-action="create"]').click();
         await flush();
         await answer(el, saved, false);
         expect($(el, '.status').textContent).toBe("Gil New wasn't saved. What you typed is still here.");
@@ -698,6 +717,8 @@ describe('a teacher\'s details', () => {
         $(el, '[data-action="add"]').click();
         await flush();
         await type(el, '[data-field="name"]', 'Gil New');
+        $(el, '[data-action="create"]').click();
+        await flush();
         el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil Renamed', role: 'assistant', active: true }] };
         await answer(el, saved);
         expect(panel(el, 'details')).toBeNull();
@@ -740,6 +761,9 @@ describe('a teacher\'s details', () => {
         await type(el, '[data-field="name"]', 'Gil');
         expect(saved).not.toHaveBeenCalled();
         await type(el, '[data-field="email"]', '');
+        expect(saved).not.toHaveBeenCalled();
+        $(el, '[data-action="create"]').click();
+        await flush();
         expect(saved).toHaveBeenCalledTimes(1);
     });
 
@@ -1936,5 +1960,193 @@ describe('SHOW-134 a teacher closed with a refused or waiting save', () => {
         expect(status()).toBe("Ben Sample wasn't saved. What you typed is kept; open it again to finish.");
         await choose(el, 't-ben');
         expect([$(el, '[data-field="mobile"]').value, saved.mock.calls.length]).toEqual(['555-2222', 2]);
+    });
+});
+
+describe('review: nothing typed is lost, nothing old is written back', () => {
+    const typeOnly = async (el, selector, value) => {
+        const input = $(el, selector);
+        input.value = value;
+        input.dispatchEvent(new CustomEvent('input'));
+        await flush();
+    };
+    const pick = async (el, selector, value) => {
+        const select = $(el, selector);
+        select.value = value;
+        select.dispatchEvent(new CustomEvent('change'));
+        await flush();
+    };
+    const leaveField = async (el, selector) => {
+        $(el, selector).dispatchEvent(new CustomEvent('focusout'));
+        await flush();
+    };
+
+    test('TEACH-4 SHOW-134 a change finished while a save waits is not lost when the panel closes: it is sent once the first is answered', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="name"]', 'Ana Two');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        expect(saved).toHaveBeenCalledTimes(1);
+        $(el, '[data-action="close"]').click();
+        await flush();
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(changes(saved)[1]).toMatchObject({ record: { id: 't-ana', name: 'Ana Two', email: 'ana@example.org' } });
+        expect($(el, '.status').textContent).toBe('Saving…');
+    });
+
+    test('TEACH-4 SHOW-134 a change finished while a save waits, then another teacher chosen and the save refused: the later change is kept and comes back', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="name"]', 'Ana Two');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        await choose(el, 't-ben');
+        el.saved = { token: changes(saved)[0].token, ok: false, error: 'No.' };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Ana Two wasn't saved. What you typed is kept; open it again to finish.");
+        await choose(el, 't-ana');
+        expect([$(el, '[data-field="name"]').value, $(el, '[data-field="email"]').value, saved.mock.calls.length]).toEqual(['Ana Two', 'ana@example.org', 1]);
+    });
+
+    test('TEACH-4 SHOW-134 leaving the screen while a save waits keeps the change finished after it', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="name"]', 'Ana Two');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        document.body.removeChild(el);
+        const back = render(center());
+        const sent = listen(back, 'save');
+        await choose(back, 't-ana');
+        expect($(back, '[data-field="email"]').value).toBe('ana@example.org');
+        expect(changes(sent)[0]).toMatchObject({ record: { id: 't-ana', name: 'Ana Two', email: 'ana@example.org' } });
+        expect(saved).toHaveBeenCalledTimes(1);
+    });
+
+    test('TEACH-6 SHOW-134 a change finished while a new teacher is being added, then closed: kept for the teacher who arrived', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Gil New');
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        await type(el, '[data-field="mobile"]', '555-0111');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        el.data = { ...data, teachers: [...data.teachers, { id: 't-gil', name: 'Gil New', role: 'assistant', active: true }] };
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Saved. A later change to Gil New isn't saved yet; open it again to finish.");
+        await choose(el, 't-gil');
+        expect($(el, '[data-field="mobile"]').value).toBe('555-0111');
+        expect(changes(saved)[1]).toMatchObject({ record: { id: 't-gil', mobile: '555-0111' } });
+    });
+
+    test('TEACH-4 SHOW-134 refused: leaving a field without an edit sends nothing; Try again and Enter do', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="name"]', 'Ana Two');
+        await answer(el, saved, false, 'No.');
+        $(el, '[data-field="email"]').dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        $(el, '[data-action="retry"]').click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(2);
+        await answer(el, saved, false, 'No.');
+        $(el, '[data-field="name"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(3);
+    });
+
+    test('TEACH-4 D93 a refusal over another admin\'s change: fields not typed take their value, so Try again never writes back the old one', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        await type(el, '[data-field="name"]', 'Ben Two');
+        el.data = { ...data, teachers: data.teachers.map((t) => (t.id === 't-ben' ? { ...t, email: 'ben.new@example.invalid' } : t)) };
+        await flush();
+        await answer(el, saved, false, 'Jordan changed Ben Sample since you opened it. Nothing was saved.');
+        expect([$(el, '[data-field="name"]').value, $(el, '[data-field="email"]').value]).toEqual(['Ben Two', 'ben.new@example.invalid']);
+        $(el, '[data-action="retry"]').click();
+        await flush();
+        expect(changes(saved)[1].record).toMatchObject({ id: 't-ben', name: 'Ben Two', email: 'ben.new@example.invalid' });
+    });
+
+    test('TEACH-4 D93 another admin changes a field typed here: said, held, not sent on leaving the field; a further edit sends it', async () => {
+        const data = center();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ben');
+        await typeOnly(el, '[data-field="email"]', 'mine@example.org');
+        el.data = { ...data, teachers: data.teachers.map((t) => (t.id === 't-ben' ? { ...t, email: 'theirs@example.invalid' } : t)) };
+        await flush();
+        expect([$(el, '.status').textContent, $(el, '[data-field="email"]').value]).toEqual(['Ben Sample was changed elsewhere; check before saving.', 'mine@example.org']);
+        $(el, '[data-field="email"]').dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(saved).not.toHaveBeenCalled();
+        expect($(el, '[data-action="retry"]')).not.toBeNull();
+        await type(el, '[data-field="email"]', 'mine2@example.org');
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ben', email: 'mine2@example.org' });
+    });
+
+    test('TEACH-4 SHOW-134 "Saved." goes once an edit can\'t be saved, and once an Undo brings the old values back', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="name"]', 'Ana Two');
+        await answer(el, saved);
+        expect($(el, '.status').textContent).toBe('Saved.');
+        await type(el, '[data-field="email"]', 'not-an-address');
+        expect($(el, '.status').textContent).toBe('');
+        await type(el, '[data-field="email"]', '');
+        await type(el, '[data-field="name"]', 'Ana Three');
+        await answer(el, saved);
+        expect($(el, '.status').textContent).toBe('Saved.');
+        el.data = center(); // Undo in the frame: Ana's old name back
+        await flush();
+        expect([$(el, '[data-field="name"]').value, $(el, '.status').textContent]).toEqual(['Ana Example', '']);
+    });
+
+    test('TEACH-6 SHOW-134 a new teacher is made only by its "Add teacher" press; its errors show as the admin works', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Gil New');
+        await type(el, '[data-field="email"]', 'bad');
+        expect(saved).not.toHaveBeenCalled();
+        expect($(el, '[data-field="email"]').getAttribute('aria-invalid')).toBe('true');
+        expect($(el, '[data-action="create"]').textContent).toBe('Add teacher');
+        await type(el, '[data-field="email"]', 'gil@example.org');
+        expect(saved).not.toHaveBeenCalled();
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(changes(saved)).toEqual([{ type: 'saveRecord', kind: 'teacher', token: expect.stringMatching(/^teacher-/),
+            record: { name: 'Gil New', role: 'assistant', qualifiedLead: false, email: 'gil@example.org', mobile: null, active: true } }]);
+    });
+
+    test('TEACH-4 TEACH-9 SHOW-134 a list saves when the admin leaves it, not on each step through its options', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await pick(el, '[data-field="role"]', 'float');
+        await pick(el, '[data-field="role"]', 'assistant');
+        expect(saved).not.toHaveBeenCalled();
+        await leaveField(el, '[data-field="role"]');
+        expect(changes(saved)[0].record).toMatchObject({ id: 't-ana', role: 'assistant' });
+        await answer(el, saved);
+        await openBlock(el, 'b6');
+        await pick(el, '[data-form] [data-field="kind"]', 'planning');
+        expect(saved).toHaveBeenCalledTimes(1);
+        await leaveField(el, '[data-form] [data-field="kind"]');
+        expect(saved).toHaveBeenCalledTimes(2);
     });
 });
