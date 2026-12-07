@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { start, resume, typed, finish, answer, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
@@ -41,6 +41,15 @@ function touchedOnly(errors, ed, errorOf = {}) {
 }
 
 /** Where a teacher's draft is kept while the admin is away (kvellDraft). */
+/** A draft kept unsaved, marked when Salesforce refused it, so coming back never sends it again unchanged. */
+const keptEd = (st) => (st.held === 'refused' ? { ...st.ed, refused: true } : st.ed);
+
+/** A kept draft taken back: a refused one stays refused (Try again, or a new edit, sends it). */
+function resumeKept(held) {
+    const ed = { draft: held.draft, baseline: held.baseline };
+    return held.refused ? { ...resume(ed), held: 'refused', refusedDraft: ed.draft } : resume(ed);
+}
+
 const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** ... and a block form's: the block, or a new one on its day. */
 const blockKey = (teacherId, form) => `teachers:block:${teacherId}:${form.id ?? `new-${form.day}`}`;
@@ -86,6 +95,7 @@ export default class KvellTeachers extends LightningElement {
     state = { data: undefined, today: undefined, query: '', chosenId: null, teacher: null, block: null, copying: false, removing: NOT_ASKING, drop: null, justSaved: null, status: '' };
     view = buildView(this.state);
     actions = NO_SAVES; // the actions sent and not yet answered: Move…, Copy…, a drop, Remove, Copy the first day
+    away = NO_SAVES; // saves of an editor closed or replaced while they waited: still answered here (SHOW-134)
     rowDrag = null; // a block row being dragged: { id, pointerId, x, y, dragging }
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
@@ -128,8 +138,27 @@ export default class KvellTeachers extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (!value) return;
-        if (this.answerTeacher(value) || this.answerBlockSave(value)) return;
+        if (this.answerTeacher(value) || this.answerBlockSave(value) || this.answerClosed(value)) return;
         this.answerAction(value);
+    }
+
+    /**
+     * The answer to a save of an editor closed (or replaced) while it waited: still said here,
+     * "Saved." or that it wasn't saved, and a refused draft is kept as typed, so opening that
+     * teacher or block again brings it back (SHOW-134).
+     */
+    answerClosed(value) {
+        const out = answerAway(this.away, value);
+        if (!out.settled) return false;
+        this.away = out.saves;
+        if (out.kept) keep(out.settled.draftKey, { ...out.kept, refused: true });
+        this.update({ status: out.status, ...(out.settled.ok && out.settled.lands ? { justSaved: out.settled.lands } : {}) });
+        return true;
+    }
+
+    /** An editor going while its save waits hands that save to the screen, which still answers it. */
+    handAway(st) {
+        if (isWaiting(st)) this.away = merge(this.away, st.saves);
     }
 
     /** The answer to a teacher's autosave: a new one that arrived becomes the teacher being changed. */
@@ -297,8 +326,8 @@ export default class KvellTeachers extends LightningElement {
     openEditor(id, values, status) {
         const held = kept(teacherKey(id));
         letGo(teacherKey(id));
-        this.update({ chosenId: id, teacher: held ? resume(held) : start(values), block: null, copying: false, status });
-        if (held) this.finishTeacher(true);
+        this.update({ chosenId: id, teacher: held ? resumeKept(held) : start(values), block: null, copying: false, status });
+        if (held) this.finishTeacher(true, true);
     }
 
     /**
@@ -311,13 +340,15 @@ export default class KvellTeachers extends LightningElement {
 
     finishAndKeepTeacher() {
         if (!this.state.teacher) return '';
-        this.finishTeacher();
+        // Leaving never sends again a draft just refused and unchanged since (only an edit or Try again does).
+        this.finishTeacher(false, true);
         const st = this.state.teacher;
+        this.handAway(st);
         if (!notSaved(st)) {
             letGo(teacherKey(st.ed.draft.id));
             return '';
         }
-        keep(teacherKey(st.ed.draft.id), st.ed);
+        keep(teacherKey(st.ed.draft.id), keptEd(st));
         if (!st.ed.draft.id) return `The new ${word('teacher', this.words)} isn't added yet; choose ${this.view.addLabel} to finish it.`;
         return `Your changes to ${st.ed.baseline.name.trim() || NO_NAME} aren't saved yet; choose them again to finish.`;
     }
@@ -331,13 +362,14 @@ export default class KvellTeachers extends LightningElement {
             if (!hasChanges(st.ed)) return '';
             return form.mode === 'copy' ? "The copy wasn't added." : `The block on ${DAY_NAMES[weekdayNumber(st.ed.baseline.weekday)]} wasn't moved.`;
         }
-        this.finishBlock();
+        this.finishBlock(false, true);
         const next = this.state.block;
+        this.handAway(next);
         if (!notSaved(next)) {
             letGo(blockKey(this.state.chosenId, form));
             return '';
         }
-        keep(blockKey(this.state.chosenId, form), next.ed);
+        keep(blockKey(this.state.chosenId, form), keptEd(next));
         if (!form.id) return `The new block on ${DAY_NAMES[form.day]} isn't added yet; choose Add to ${DAY_NAMES[form.day]} to finish it.`;
         const day = weekdayNumber(next.ed.baseline.weekday);
         return `Your change to the block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"} isn't saved yet; choose its Change to finish it.`;
@@ -347,11 +379,11 @@ export default class KvellTeachers extends LightningElement {
     keepDrafts() {
         const { teacher, block, chosenId } = this.state;
         if (teacher) {
-            if (notSaved(teacher)) keep(teacherKey(teacher.ed.draft.id), teacher.ed);
+            if (notSaved(teacher)) keep(teacherKey(teacher.ed.draft.id), keptEd(teacher));
             else letGo(teacherKey(teacher.ed.draft.id));
         }
         if (block && !block.ed.draft.mode) {
-            if (notSaved(block)) keep(blockKey(chosenId, block.ed.draft), block.ed);
+            if (notSaved(block)) keep(blockKey(chosenId, block.ed.draft), keptEd(block));
             else letGo(blockKey(chosenId, block.ed.draft));
         }
     }
@@ -388,8 +420,9 @@ export default class KvellTeachers extends LightningElement {
      * The teacher's draft finished: sent when it differs from what is saved and can be saved; a
      * change finished while one waits goes once that one is answered. While the admin is still
      * filling it in, only the fields they changed show their errors; `all` shows every one.
+     * `leaving` (closing, choosing another, leaving the screen) never resends a draft just refused.
      */
-    finishTeacher(all = false) {
+    finishTeacher(all = false, leaving = false) {
         const st = this.state.teacher;
         if (!st) return null;
         const draft = st.ed.draft;
@@ -397,9 +430,10 @@ export default class KvellTeachers extends LightningElement {
         const out = finish(st, {
             check: (d) => this.checkTeacher(d, st.ed.baseline),
             change: (record) => ({ type: 'saveRecord', kind: 'teacher', record }),
-            about: { isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null },
+            about: { isNew, id: draft.id, known: isNew ? idsOf(this.teachers()) : null, draftKey: teacherKey(draft.id) },
             prefix: 'teacher',
-            name: draft.name.trim() || (isNew ? `The new ${word('teacher', this.words)}` : NO_NAME)
+            name: draft.name.trim() || (isNew ? `The new ${word('teacher', this.words)}` : NO_NAME),
+            leaving
         });
         const next = all ? out.st : { ...out.st, errors: touchedOnly(out.st.errors, out.st.ed) };
         if (out.change) this.send(out.change);
@@ -459,8 +493,8 @@ export default class KvellTeachers extends LightningElement {
     closePanel() {
         const { draft } = this.state.teacher.ed;
         const status = this.putAway();
-        // A save still waiting is no longer said here ("Saving…" goes); a refusal is said by the frame.
-        const left = status || (isWaiting(this.state.teacher) || isWaiting(this.state.block) ? '' : this.state.status);
+        // A save still waiting goes on saying "Saving…", and its answer is said here when it comes.
+        const left = status || this.state.status;
         const listed = this.view.groups.some((g) => g.rows.some((r) => r.id === draft.id));
         this.focusNext = !draft.id ? '[data-action="add"]' : listed ? `.kv-row[data-id="${draft.id}"]` : '[data-search]';
         this.update({ chosenId: null, teacher: null, block: null, copying: false, status: left });
@@ -486,10 +520,10 @@ export default class KvellTeachers extends LightningElement {
         const key = values.mode ? null : blockKey(this.state.chosenId, values);
         const held = key && kept(key);
         if (key) letGo(key);
-        const st = held ? resume({ draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
+        const st = held ? resumeKept({ ...held, draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
         this.focusNext = focus;
         this.update({ block: st, copying: false, justSaved: null, status });
-        if (held) this.finishBlock(true);
+        if (held) this.finishBlock(true, true);
     }
 
     startBlock(event) {
@@ -538,8 +572,9 @@ export default class KvellTeachers extends LightningElement {
     /**
      * The block form finished: sent as the one change its Save used to send, when it can be;
      * otherwise its errors show (only on the fields changed, unless `all`). Move… and Copy… wait for their button.
+     * `leaving` never resends a draft just refused and unchanged since.
      */
-    finishBlock(all = false) {
+    finishBlock(all = false, leaving = false) {
         const st = this.state.block;
         if (!st || st.ed.draft.mode) return st;
         const form = st.ed.draft;
@@ -554,9 +589,10 @@ export default class KvellTeachers extends LightningElement {
         const out = finish(st, {
             check: () => (plan.ok ? { errors: {}, record: plan } : { errors: plan.errors, record: null }),
             change: (p) => p.change,
-            about: { key: form.key, lands: plan.lands, known: idsOf(this.state.data.usualBlocks) },
+            about: { key: form.key, lands: plan.lands, known: idsOf(this.state.data.usualBlocks), draftKey: blockKey(this.state.chosenId, form) },
             prefix: 'block',
-            name: form.id ? `The block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"}` : `The new block on ${DAY_NAMES[form.day]}`
+            name: form.id ? `The block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"}` : `The new block on ${DAY_NAMES[form.day]}`,
+            leaving
         });
         const next = all ? out.st : { ...out.st, errors: touchedOnly(out.st.errors, out.st.ed, BLOCK_ERROR_OF) };
         if (out.change) this.send(out.change);
@@ -586,7 +622,7 @@ export default class KvellTeachers extends LightningElement {
     closeBlockForm() {
         const opener = this.blockOpener();
         const status = this.finishAndKeepBlock();
-        this.closeBlock(status || (isWaiting(this.state.block) ? '' : this.state.status), opener);
+        this.closeBlock(status || this.state.status, opener);
     }
 
     /** Escape closes the form like Close. */

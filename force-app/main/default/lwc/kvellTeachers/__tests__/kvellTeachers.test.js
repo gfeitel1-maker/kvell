@@ -1381,7 +1381,7 @@ describe('SHOW-134 a usual-schedule block that is refused or left', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-block="nb"] [data-action="change"]'));
     });
 
-    test('TEACH-9 a refused change to a block keeps its form; one gone from the records meanwhile closes with a note; an answer to a closed form changes nothing', async () => {
+    test('TEACH-9 SHOW-134 a refused change to a block keeps its form; one gone from the records meanwhile closes with a note; a form closed while its save waits still hears the answer', async () => {
         const el = render();
         const saved = listen(el, 'save');
         await choose(el, 't-ana');
@@ -1406,9 +1406,30 @@ describe('SHOW-134 a usual-schedule block that is refused or left', () => {
         await addBreak(el);
         $(el, '[data-action="close-block"]').click();
         await flush();
-        expect(status(el)).toBe(''); // the save still waiting is no longer said here
+        expect([$(el, '[data-form]'), status(el)]).toEqual([null, 'Saving…']); // still saving, and still said here
         await answer(el, saved, false, 'Refused');
-        expect(status(el)).toBe('');
+        expect(status(el)).toBe("The new block on Tuesday wasn't saved. What you typed is kept; open it again to finish.");
+        // Kept as typed: Add to Tuesday brings it back, and it isn't sent again just for opening.
+        const sends = saved.mock.calls.length;
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        expect([$(el, '[data-form] [data-field="kind"]').value, $(el, '[data-form] [data-field="end"]').value]).toEqual(['break', '10:30']);
+        expect([saved.mock.calls.length, Boolean($(el, '[data-action="retry-block"]'))]).toEqual([sends, true]);
+        // Closed unchanged, a just-refused draft is not sent again; Try again sends it.
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        expect(saved.mock.calls.length).toBe(sends);
+        daySection(el, 2).querySelector('[data-action="add-block"]').click();
+        await flush();
+        $(el, '[data-action="retry-block"]').click();
+        await flush();
+        expect(saved.mock.calls.length).toBe(sends + 1);
+        // A form closed while its save waits, then saved: "Saved." is said here when the answer comes.
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        expect([saved.mock.calls.length, status(el)]).toEqual([sends + 1, 'Saving…']);
+        await answer(el, saved);
+        expect(status(el)).toBe('Saved.');
     });
 
     test('TEACH-9 SHOW-134 a block form that can\'t be saved survives leaving the screen and coming back', async () => {
@@ -1862,13 +1883,16 @@ describe('the side panel', () => {
         // Escape on the panel's status line with nothing open does nothing.
         escape($(el, '.status'));
         await flush();
-        // A change sent and waiting: closing says nothing about it.
+        // A change sent and waiting: closing doesn't call it kept; "Saving…" stays and its answer is said (SHOW-134).
         await choose(el, 't-ben');
         await type(el, '[data-field="mobile"]', '555-9999');
         expect(saved).toHaveBeenCalledTimes(1);
         escape($(el, '[data-field="mobile"]'));
         await flush();
-        expect([panel(el, 'details'), $(el, '.status').textContent]).toEqual([null, '']);
+        expect([panel(el, 'details'), $(el, '.status').textContent]).toEqual([null, 'Saving…']);
+        el.saved = { token: saved.mock.calls[0][0].detail.change.token, ok: true };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Saved.');
     });
 
     test('TEACH-6 the fields that must be filled say so in their label and to screen readers', async () => {
@@ -1885,5 +1909,32 @@ describe('SHOW-35 leaving Teachers asks nothing', () => {
         await choose(el, 't-ana');
         await type(el, '[data-field="email"]', 'ana@');
         expect([el.hasUnsavedChanges, el.isStillSaving]).toEqual([undefined, undefined]);
+    });
+});
+
+describe('SHOW-134 a teacher closed with a refused or waiting save', () => {
+    test('TEACH-4 SHOW-134 Close never sends a just-refused draft again; a save answered after Close is still said, and a refused one is kept to open again', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        const status = () => $(el, '.status').textContent;
+        await choose(el, 't-ben');
+        await type(el, '[data-field="mobile"]', '555-1111');
+        await answer(el, saved, false, 'No.');
+        expect(status()).toBe("Ben Sample wasn't saved. What you typed is still here.");
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        // Kept as typed and still refused: opening it again sends nothing until Try again or a new edit.
+        await choose(el, 't-ben');
+        expect([$(el, '[data-field="mobile"]').value, saved.mock.calls.length]).toEqual(['555-1111', 1]);
+        await type(el, '[data-field="mobile"]', '555-2222');
+        expect(saved).toHaveBeenCalledTimes(2);
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(status()).toBe('Saving…');
+        await answer(el, saved, false, 'Still no.');
+        expect(status()).toBe("Ben Sample wasn't saved. What you typed is kept; open it again to finish.");
+        await choose(el, 't-ben');
+        expect([$(el, '[data-field="mobile"]').value, saved.mock.calls.length]).toEqual(['555-2222', 2]);
     });
 });
