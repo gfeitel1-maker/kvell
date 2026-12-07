@@ -1,4 +1,4 @@
-import { coverGroupOf, groupCoverOptions, coverGroupKind, COVER_GROUPS } from 'c/coverageRules';
+import { coverGroupOf, groupCoverOptions, COVER_GROUPS } from 'c/coverageRules';
 
 // Assign cover's groups live beside coverOptions in the rules, so the screen and the connector group alike.
 const fact = (status, start, end, roomId) => ({ status, start, end, ...(roomId ? { roomId } : {}) });
@@ -6,7 +6,7 @@ const option = (teacherId, name, facts, effects = []) => ({ teacherId, name, fac
 
 describe('R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too', () => {
     test('SHOW-100 each fact kind belongs to one group', () => {
-        expect(['onShift', 'break', 'planning', 'inRoom', 'covering', 'doubleBooked', 'notScheduled', 'inThisRoom', 'absent', 'anythingElse'].map(coverGroupKind)).toEqual([
+        expect(['onShift', 'break', 'planning', 'inRoom', 'covering', 'doubleBooked', 'notScheduled', 'inThisRoom', 'absent', 'anythingElse'].map((status) => coverGroupOf([fact(status, '09:00', '10:00')]).group)).toEqual([
             'free',
             'away',
             'away',

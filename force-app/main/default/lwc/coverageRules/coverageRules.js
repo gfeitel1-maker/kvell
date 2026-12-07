@@ -10,7 +10,7 @@
  * The day is worked out in 5-minute slots.
  */
 
-export const SLOT_MINUTES = 5;
+const SLOT_MINUTES = 5;
 
 /**
  * Every kind of problem planDay can report. docs/rules.md explains each in plain words, and a
@@ -553,6 +553,7 @@ export function nextOpenDay(data, date) {
  * R23: whether a special day applies on a date: its own date, and when it repeats, every week on
  * that weekday up to and including its repeat-until date, except the dates skipped (a single day
  * taken off a repeat). A repeat-until that isn't a real date after its first date repeats nothing.
+ * Exported only so R23's tests can prove a repeat date by date.
  */
 export function specialDayOccurs(d, date) {
     if ((d.skippedDates ?? []).includes(date)) return false;
@@ -1066,6 +1067,7 @@ function childrenIn(ctx, room) {
  * R6 and R9: teachers a room needs at a minute. Children ÷ children per teacher, rounded up (D32);
  * the nap figure during the room's own nap window (D33); with several age groups, the one needing
  * the most teachers wins (D40). Returns null when the room has no usable age group.
+ * Exported only so R6 and R9's tests can prove the need formula on its own, apart from a day's plan.
  */
 export function requiredTeachers(room, ageGroups, children, minute) {
     const groups = (room.ageGroupIds ?? []).map((id) => ageGroups.get(id)).filter(Boolean);
@@ -1141,7 +1143,10 @@ function assessRoom(ctx, room, { present, leads }) {
     return { room, children, required, present, leads, needUnknown };
 }
 
-/** Every reason a plan entry's need can be unknown (its `needUnknown`), each a problem kind but badStaffCount. */
+/**
+ * Every reason a plan entry's need can be unknown (its `needUnknown`), each a problem kind but badStaffCount.
+ * Exported as the list docs/rules.md names, so kvellGrid's test can prove each reason is worded.
+ */
 export const NEED_UNKNOWN_REASONS = Object.freeze(['badCount', 'badStaffCount', 'noAgeGroup', 'missingAgeGroup', 'invalidRatio', 'unclearNeed']);
 
 /** R6, R12, R28: an age group's children per teacher can be used: a finite number, one or more. */
@@ -1457,7 +1462,7 @@ const PARTIAL_ORDER = ['elsewhere', 'absent', 'away', 'here', 'off', 'free'];
 const BY_NAME = new Intl.Collator('en', { sensitivity: 'base' });
 
 /** The group one fact's status belongs to. */
-export function coverGroupKind(status) {
+function coverGroupKind(status) {
     switch (status) {
         case 'onShift':
             return 'free';
