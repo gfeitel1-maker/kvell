@@ -11,6 +11,7 @@ import KvellSetup from 'c/kvellSetup';
 import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { planDay, coverOptions } from 'c/coverageRules';
+import { utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -1033,21 +1034,42 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         chooseFile(el, big);
         await flush();
         expect(problems(el, '[data-panel="add"]')).toEqual(['That file is larger than 1 MB. Paste the message instead.']);
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function fail() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function fail() {
             this.onerror();
         });
         chooseFile(el, new File(['x'], 'broken.txt'));
-        await flush();
+        await new Promise((resolve) => setTimeout(resolve, 0)); // the read's answer comes a few steps later
         expect(problems(el, '[data-panel="add"]')).toEqual(["That file couldn't be read. Paste the message instead."]);
         chooseFile(el, null);
         await flush();
         expect($(el, 'textarea').value).toBe('Out tomorrow');
     });
 
+    test('a .txt saved by Notepad as UTF-16 ("Unicode"), as UTF-8 with a byte-order mark, or as Windows-1252 ("ANSI") reads as written', async () => {
+        const el = render();
+        await click(el, '[data-action="add"]');
+        const message = 'Out Dec 9 \u2013 caf\u00e9 trip, \u201cback\u201d Dec 10';
+        const utf16 = Uint8Array.from([0xff, 0xfe, ...Array.from(message).flatMap((ch) => [ch.charCodeAt(0) & 255, ch.charCodeAt(0) >> 8])]);
+        chooseFile(el, new File([utf16], 'unicode.txt'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe(message);
+        await setField(panel(el, 'add'), 'textarea', '', 'input');
+        // The byte-order mark isn't part of the message, so an email file starting with one still reads as an email.
+        const eml = 'From: Dov <dov@center.test>\r\nSubject: Trip\r\nDate: Fri, 4 Dec 2026 09:00:00 -0500\r\n\r\nAway Dec 21-23.\r\n';
+        chooseFile(el, new File([utf8Encode(`\uFEFF${eml}`)], 'bom.eml'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe('From: Dov <dov@center.test>\nDate: Fri, 4 Dec 2026 09:00:00 -0500\nSubject: Trip\n\nAway Dec 21-23.');
+        await setField(panel(el, 'add'), 'textarea', '', 'input');
+        const cp1252 = Uint8Array.from(Array.from(message, (ch) => ({ '\u2013': 0x96, '\u201c': 0x93, '\u201d': 0x94 })[ch] ?? ch.charCodeAt(0)));
+        chooseFile(el, new File([cp1252], 'ansi.txt'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe(message);
+    });
+
     test('a file reader that gives nothing leaves the box empty, not "null"', async () => {
         const el = render();
         await click(el, '[data-action="add"]');
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function nothing() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function nothing() {
             Object.defineProperty(this, 'result', { value: null });
             this.onload();
         });
@@ -2114,14 +2136,14 @@ describe('LEAVE-13 only the latest file read fills the box', () => {
     /** File reads that finish only when released, in any order; null fails the read. */
     function manualReader() {
         const readers = [];
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function hold() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
             readers.push(this);
         });
         return async (i, result) => {
             const r = readers[i];
             if (result === null) r.onerror();
             else {
-                Object.defineProperty(r, 'result', { value: result });
+                Object.defineProperty(r, 'result', { value: utf8Encode(result).buffer });
                 r.onload();
             }
             await flush();
@@ -2716,13 +2738,13 @@ describe('LEAVE-13 the file chooser is a button like every other, its file named
         expect(opened).toHaveBeenCalled();
         const reads = [];
         jest.spyOn(window, 'FileReader').mockImplementation(function reader() {
-            this.readAsText = () => reads.push(this);
+            this.readAsArrayBuffer = () => reads.push(this);
         });
         Object.defineProperty(input, 'files', { value: [new File(['Out Dec 9'], 'note.txt')], configurable: true });
         input.dispatchEvent(new CustomEvent('change'));
-        reads[0].result = 'Out Dec 9';
+        reads[0].result = utf8Encode('Out Dec 9').buffer;
         reads[0].onload();
-        await flush();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(text($(el, '.file-row .kv-label'))).toBe('note.txt');
     });
 });

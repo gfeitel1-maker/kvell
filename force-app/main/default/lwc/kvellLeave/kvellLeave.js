@@ -5,6 +5,7 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
 import { relatedRequest } from 'c/kvellRelated';
+import { fileBytes, decodeText } from 'c/kvellSheets';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
@@ -1254,16 +1255,17 @@ export default class KvellLeave extends LightningElement {
         }
         // A read that finishes after Cancel, another file, a new Add request or typing is ignored.
         const mine = ++this.reading;
-        const reader = new FileReader();
-        reader.onload = () => {
-            if (mine !== this.reading) return;
-            this.add = { text: readableText(String(reader.result ?? '')), source: 'upload', fileName: file.name, error: '', errorField: 'text' };
-        };
-        reader.onerror = () => {
-            if (mine !== this.reading) return;
-            this.addError('file', "That file couldn't be read. Paste the message instead.");
-        };
-        reader.readAsText(file);
+        fileBytes(file).then(
+            (bytes) => {
+                if (mine !== this.reading) return;
+                const text = decodeText(bytes); // UTF-8, UTF-16 or Windows-1252, without a byte-order mark
+                this.add = { text: readableText(text), source: 'upload', fileName: file.name, error: '', errorField: 'text' };
+            },
+            () => {
+                if (mine !== this.reading) return;
+                this.addError('file', "That file couldn't be read. Paste the message instead.");
+            }
+        );
     }
 
     get fileNote() {

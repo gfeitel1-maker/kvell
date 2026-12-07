@@ -1,8 +1,10 @@
 /**
  * Reading a school's calendar file (D91): an iCalendar file (.ics, as Google Calendar and Outlook
- * export it) or a spreadsheet saved as CSV. Kvell reads the file in the browser and sends it nowhere;
- * what it finds is a list of events, each with Kvell's guess of what it means for the center
+ * export it) or a spreadsheet (.xlsx or .csv). Kvell reads the file in the browser and sends it
+ * nowhere; what it finds is a list of events, each with Kvell's guess of what it means for the center
  * (closed, early release, opens late, or not a closure). Every guess is for the admin to check (D66).
+ * A spreadsheet arrives here already turned into rows (kvellSheets' readSpreadsheet); this module
+ * finds its columns, reads its dates and times, and guesses.
  *
  * Plain JavaScript with no Salesforce import, so the Windows version can reuse it: the same text and
  * options always give the same answer. Dates are "YYYY-MM-DD" and times "HH:MM", in the center's own
@@ -237,40 +239,7 @@ function shapeEvent(e) {
     };
 }
 
-// ---------- CSV ----------
-
-/** Rows of fields: quotes hold commas, line breaks and doubled quotes; the separator is a comma, semicolon or tab. */
-export function csvRows(text) {
-    const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-    const head = clean.split('\n', 1)[0];
-    const sep = head.includes(',') ? ',' : head.includes(';') ? ';' : head.includes('\t') ? '\t' : ',';
-    const rows = [];
-    let row = [];
-    let fieldText = '';
-    let quoted = false;
-    for (let i = 0; i < clean.length; i++) {
-        const c = clean[i];
-        if (quoted) {
-            if (c === '"' && clean[i + 1] === '"') {
-                fieldText += '"';
-                i++;
-            } else if (c === '"') quoted = false;
-            else fieldText += c;
-        } else if (c === '"') quoted = true;
-        else if (c === sep) {
-            row.push(fieldText);
-            fieldText = '';
-        } else if (c === '\n') {
-            row.push(fieldText);
-            rows.push(row);
-            row = [];
-            fieldText = '';
-        } else fieldText += c;
-    }
-    row.push(fieldText);
-    rows.push(row);
-    return rows.map((r) => r.map((f) => f.trim())).filter((r) => r.some(Boolean));
-}
+// ---------- spreadsheets ----------
 
 /** Which column holds what, from the header's words: { start, end, name, startTime, endTime, allDay }. */
 export function csvColumns(header) {
@@ -278,7 +247,7 @@ export function csvColumns(header) {
     const set = (key, i) => {
         if (cols[key] === undefined) cols[key] = i;
     };
-    const names = header.map((h) => h.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim());
+    const names = header.map((h) => String(h ?? '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim());
     const ending = /\b(end|ends|ending|to|until|thru|through|last|finish|close|closes|closing|dismissal|release)\b/;
     // Clear names first, so "Start Date" is the date and "Subject" the name before vaguer columns.
     names.forEach((h, i) => {
@@ -302,6 +271,7 @@ export function csvColumns(header) {
  * school year starting in September of `yearStart`. Null when it isn't a date.
  */
 export function readDate(text, yearStart) {
+    if (typeof text === 'number') return serialDate(text);
     const t = String(text ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
     let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t].*)?$/.exec(t);
     if (m) return dateOf(Number(m[1]), Number(m[2]), Number(m[3]));
@@ -315,6 +285,18 @@ export function readDate(text, yearStart) {
     return null;
 }
 
+/**
+ * A date Excel holds as a plain number (a date cell formatted as a number; a fraction is its time of
+ * day), 2000 to 2100 only, so a small number is never taken for a date. Dates in a date-formatted
+ * cell arrive as text already. Excel's 1900 date system, the one Windows and today's Mac Excel use.
+ */
+const isSerial = (n) => n >= 36526 && n < 73052; // January 1, 2000 to December 31, 2099
+
+function serialDate(serial) {
+    if (!isSerial(serial)) return null;
+    return fromMs(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS);
+}
+
 function withYear(month, day, year, yearStart) {
     if (year) return dateOf(year.length === 2 ? 2000 + Number(year) : Number(year), month, day);
     if (!yearStart) return null;
@@ -326,7 +308,17 @@ function withYear(month, day, year, yearStart) {
  * am or pm read as the working day does: 7 to 11 morning, 12 noon, 1 to 6 afternoon. Null otherwise.
  */
 export function readTime(text) {
-    const t = String(text ?? '').trim().toLowerCase();
+    if (typeof text === 'number') {
+        // A whole number is an hour, read as the same number written in a CSV ("12", "1") is.
+        if (Number.isInteger(text)) return text >= 0 && text <= 23 ? readTime(String(text)) : null;
+        // A time Excel holds as a plain fraction of a day, or a date and time (a date's number, as
+        // readDate reads, with a fraction): its time of day. Any other number with a fraction is no
+        // time, as "12.5" written in a CSV isn't.
+        if (text > 0 && text < 1) return clockOf(Math.round(text * 1440));
+        return isSerial(text) ? clockOf(Math.round((text - Math.floor(text)) * 1440)) : null;
+    }
+    // A date and time in one cell ("2026-09-07 12:00", as a spreadsheet's date and time cell reads): its time.
+    const t = String(text ?? '').trim().toLowerCase().replace(/^\d{4}-\d{2}-\d{2}[ t](?=\d{2}:\d{2})/, '');
     if (/^noon$|^12 ?noon$/.test(t)) return '12:00';
     if (/^midnight$/.test(t)) return '00:00';
     const m = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)?$/.exec(t);
@@ -334,6 +326,8 @@ export function readTime(text) {
     // A leading zero ("06:30") is a 24-hour clock, read as written.
     return clockTime(Number(m[1]), Number(m[2] ?? 0), m[3], m[1].length === 2 && m[1].startsWith('0'));
 }
+
+const clockOf = (minutes) => (minutes >= 1440 ? null : `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
 
 /** Hours and minutes as "HH:MM"; with no am or pm, 1 to 6 are afternoon unless `asWritten`. */
 function clockTime(hour, minute, half, asWritten) {
@@ -348,28 +342,70 @@ function clockTime(hour, minute, half, asWritten) {
     return `${pad(h)}:${pad(minute)}`;
 }
 
-/** The events in a CSV file with a header row. Rows with no date that can be read are counted, not guessed. */
-export function readCsv(text, { yearStart } = {}) {
-    const [header, ...rows] = csvRows(text);
-    const cols = csvColumns(header ?? []);
-    if (cols.start === undefined) return { events: [], problem: 'Kvell found no date column. Name the columns in the first row, such as Date, Name and End date.' };
+const cellText = (cell) => String(cell ?? '').trim();
+
+const HEADING_ROWS = 10; // the heading row is looked for this far down, as the import does (IMPORT-5)
+
+const filled = (row) => row.some((c) => cellText(c) !== '');
+
+const LOOK_AHEAD = 5; // filled rows under a possible heading row looked at for a date
+
+/**
+ * The heading row's index, or -1, so a title above the headings is fine and an event named "Labor
+ * Day" is never taken for a heading. Within the first ten rows, in order:
+ * - the first that names a date column with a date Kvell can read under it, in one of the next five
+ *   filled rows before another row naming a date column in the same column (as the headings under a
+ *   title "Important Dates 2026-27" do);
+ * - else the first that names a date column with a date Kvell can read anywhere under it;
+ * - else the first row with anything in it, when it names a date column (its dates then said as
+ *   unreadable); else none.
+ */
+function headingRow(rows, yearStart) {
+    const candidates = [];
+    for (let i = 0; i < Math.min(rows.length, HEADING_ROWS); i++) {
+        const start = csvColumns(rows[i]).start;
+        if (start !== undefined) candidates.push({ i, start });
+    }
+    const dated = (row, start) => Boolean(readDate(row[start], yearStart));
+    for (const { i, start } of candidates) {
+        for (const row of rows.slice(i + 1).filter(filled).slice(0, LOOK_AHEAD)) {
+            if (dated(row, start)) return i;
+            if (csvColumns(row).start === start) break;
+        }
+    }
+    const later = candidates.find(({ i, start }) => rows.slice(i + 1).some((row) => dated(row, start)));
+    if (later) return later.i;
+    const first = rows.findIndex(filled);
+    return first >= 0 && csvColumns(rows[first]).start !== undefined ? first : -1;
+}
+
+/**
+ * The events in a sheet's rows (as kvellSheets reads them: row n is rows[n - 1], blank rows kept),
+ * under its heading row (headingRow); blank rows after it are skipped. Rows with no date that can be
+ * read are counted, with their row numbers in the file (`unreadRows`), not guessed.
+ */
+export function readRows(rows, { yearStart } = {}) {
+    const top = headingRow(rows, yearStart);
+    const cols = top < 0 ? {} : csvColumns(rows[top]);
+    if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.' };
     const events = [];
-    let unread = 0;
-    for (const row of rows) {
+    const unreadRows = [];
+    rows.forEach((row, i) => {
+        if (i <= top || !filled(row)) return;
         const start = readDate(row[cols.start], yearStart);
         if (!start) {
-            unread++;
-            continue;
+            unreadRows.push(i + 1);
+            return;
         }
         let end = cols.end !== undefined ? readDate(row[cols.end], yearStart) ?? start : start;
         const startTime = cols.startTime !== undefined ? readTime(row[cols.startTime]) : null;
         const endTime = cols.endTime !== undefined ? readTime(row[cols.endTime]) : null;
-        const allDay = cols.allDay !== undefined && /^(true|yes|y|1|x)$/i.test(row[cols.allDay] ?? '');
+        const allDay = cols.allDay !== undefined && /^(true|yes|y|1|x)$/i.test(cellText(row[cols.allDay]));
         // An all-day event exported by Outlook or Google ends at midnight the next day.
         if (allDay && end > start && (endTime === '00:00' || !endTime)) end = plusDays(end, -1);
         if (end < start) end = start;
         events.push({
-            name: (cols.name !== undefined ? row[cols.name] : '') || '',
+            name: cols.name !== undefined ? cellText(row[cols.name]) : '',
             start,
             end,
             startTime: allDay ? null : startTime,
@@ -377,15 +413,16 @@ export function readCsv(text, { yearStart } = {}) {
             rule: null,
             exdates: []
         });
-    }
-    return { events, unread };
+    });
+    return { events, unread: unreadRows.length, unreadRows, problem: null };
 }
 
 // ---------- the file ----------
 
 /**
  * What a file is, by its name (and, with no clear name, by its first line): 'ics', 'csv', 'excel'
- * (.xlsx, .xls, .numbers: not read; save it as CSV first) or 'other'.
+ * (.xlsx and .xlsm are read; .xls, .numbers and .ods are refused by kvellSheets with what to do) or
+ * 'other'.
  */
 export function fileKind(name, firstText = '') {
     const n = String(name ?? '').toLowerCase();
@@ -397,22 +434,25 @@ export function fileKind(name, firstText = '') {
 }
 
 /**
- * Read a calendar file's text: { kind, events, unread, problem }. `problem` says in words why
- * nothing could be read. Options: `zone` (the center's time zone) and `yearStart` (the year the
- * school year starts in September, for CSV dates written without a year).
+ * Read a calendar file: { kind, events, unread, unreadRows, problem }. `problem` says in words why
+ * nothing could be read. `content` is { text } for an .ics file, or { sheets } (kvellSheets'
+ * readSpreadsheet) for a spreadsheet: the first sheet with a date column is read. Options: `zone`
+ * (the center's time zone) and `yearStart` (the year the school year starts in September, for dates
+ * written without a year).
  */
-export function readCalendarFile(name, text, { zone, yearStart } = {}) {
+export function readCalendarFile(name, { text = '', sheets = [] } = {}, { zone, yearStart } = {}) {
     const kind = fileKind(name, text);
-    if (kind === 'excel') return { kind, events: [], unread: 0, problem: 'Kvell doesn\'t read Excel files yet. Save it as CSV first (in Excel: File, Save As, CSV), then drop the CSV here.' };
-    if (kind === 'other') return { kind, events: [], unread: 0, problem: 'Kvell reads calendar files (.ics, as Google Calendar and Outlook export them) and spreadsheets saved as CSV (.csv).' };
+    const none = { kind, events: [], unread: 0, unreadRows: [] };
+    if (kind === 'other') return { ...none, problem: 'Kvell reads calendar files (.ics, as Google Calendar and Outlook export them) and spreadsheets (.xlsx or .csv).' };
     if (kind === 'ics') {
-        if (!/BEGIN:VCALENDAR/i.test(text)) return { kind, events: [], unread: 0, problem: 'This file isn\'t a calendar Kvell can read. Export it again from the calendar as .ics.' };
+        if (!/BEGIN:VCALENDAR/i.test(text)) return { ...none, problem: 'This file isn\'t a calendar Kvell can read. Export it again from the calendar as .ics.' };
         const events = readIcs(text, { zone });
-        return { kind, events, unread: 0, problem: events.length ? null : 'Kvell found no events in this calendar file.' };
+        return { ...none, events, problem: events.length ? null : 'Kvell found no events in this calendar file.' };
     }
-    const read = readCsv(text, { yearStart });
-    if (read.problem) return { kind, events: [], unread: 0, problem: read.problem };
-    return { kind, events: read.events, unread: read.unread, problem: read.events.length ? null : 'Kvell found no dates it could read in this file.' };
+    const reads = sheets.map((sheet) => readRows(sheet.rows, { yearStart }));
+    const read = reads.find((r) => !r.problem) ?? reads[0] ?? readRows([]);
+    if (read.problem) return { ...none, problem: read.problem };
+    return { kind, events: read.events, unread: read.unread, unreadRows: read.unreadRows, problem: read.events.length ? null : 'Kvell found no dates it could read in this file.' };
 }
 
 /**

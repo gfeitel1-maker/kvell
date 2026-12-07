@@ -66,7 +66,7 @@ async function answer(el, data, ok = true) {
     el.saved = { token: tokensOf.get(el).at(-1), ok, error: null };
     await flush();
 }
-const fakeFile = (name, content) => ({ name, size: content.length, text: jest.fn(() => Promise.resolve(content)) });
+const fakeFile = (name, content) => new File([content], name);
 async function drop(el, file) {
     const event = new CustomEvent('drop', { cancelable: true });
     event.dataTransfer = { files: [file] };

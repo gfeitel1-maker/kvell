@@ -1,12 +1,16 @@
 import {
-    readCalendarFile, readIcs, readCsv, csvRows, csvColumns, readDate, readTime, timeInText, guessEvent, eventDates,
+    readCalendarFile, readIcs, readRows, csvColumns, readDate, readTime, timeInText, guessEvent, eventDates,
     fileKind, dateOf, plusDays, weekdayNumber, datesBetween
 } from 'c/kvellCalendarFile';
+import { readCsv, readSpreadsheet, writeZip } from 'c/kvellSheets';
 
 const NY = 'America/New_York';
 const ics = (...events) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Example//Invented//EN', ...events.flat(), 'END:VCALENDAR'].join('\r\n');
 const vevent = (...lines) => ['BEGIN:VEVENT', ...lines, 'END:VEVENT'];
 const YEAR = ['2026-09-01', '2027-08-31'];
+// A CSV file's text as kvellSheets turns it into rows, then read for its events.
+const fromCsv = (text, options) => readRows(readCsv(text), options);
+const csvFile = (text) => ({ sheets: [{ name: 'Sheet', rows: readCsv(text) }] });
 
 describe('SETUP-44 reading an iCalendar file', () => {
     test('SETUP-44 an all-day event: DTEND is the day after, so a one-day event is one day', () => {
@@ -154,16 +158,22 @@ describe('SETUP-44 reading an iCalendar file', () => {
 });
 
 describe('SETUP-45 reading a CSV file', () => {
+    // The CSV grammar itself (quotes, separators, line ends, blank lines) is kvellSheets' readCsv, tested there.
     test('SETUP-45 quoted fields hold commas, line breaks and doubled quotes; Windows line endings, a BOM and blank lines are fine', () => {
-        expect(csvRows('\uFEFFDate,Name\r\n2026-09-07,"Labor Day, no school"\r\n\r\n2026-10-12,"Say ""hi""\nthere"\r\n')).toEqual([
-            ['Date', 'Name'], ['2026-09-07', 'Labor Day, no school'], ['2026-10-12', 'Say "hi"\nthere']
-        ]);
+        const { events } = fromCsv('\uFEFFDate,Name\r\n2026-09-07,"Labor Day, no school"\r\n\r\n2026-10-12,"Say ""hi""\nthere"\r\n');
+        expect(events.map((e) => [e.start, e.name])).toEqual([['2026-09-07', 'Labor Day, no school'], ['2026-10-12', 'Say "hi"\nthere']]);
     });
 
-    test('SETUP-45 a semicolon or tab separator is found from the header row', () => {
-        expect(csvRows('Date;Name\n9/7/2026;Labor Day')).toEqual([['Date', 'Name'], ['9/7/2026', 'Labor Day']]);
-        expect(csvRows('Date\tName\n9/7/2026\tLabor Day')[1]).toEqual(['9/7/2026', 'Labor Day']);
-        expect(csvRows('Date\n9/7/2026')).toEqual([['Date'], ['9/7/2026']]);
+    test('SETUP-45 a semicolon or tab separator is found from the header row, even with a separator quoted in it', () => {
+        expect(fromCsv('Date;Name\n9/7/2026;Labor Day').events[0]).toMatchObject({ start: '2026-09-07', name: 'Labor Day' });
+        expect(fromCsv('Date\tName\n9/7/2026\tLabor Day').events[0]).toMatchObject({ start: '2026-09-07', name: 'Labor Day' });
+        expect(fromCsv('"Date, day";Name\n9/7/2026;Labor Day').events[0]).toMatchObject({ start: '2026-09-07', name: 'Labor Day' });
+    });
+
+    test('SETUP-45 blank rows are skipped, not counted, and an unread row is named by its row in the file', () => {
+        const read = fromCsv('\n\nDate,Name\n9/7/2026,Labor Day\n\n,\nTBD,Field day\n10/12/2026,Columbus Day\nsoon,X');
+        expect(read.events.map((e) => e.name)).toEqual(['Labor Day', 'Columbus Day']);
+        expect([read.unread, read.unreadRows]).toEqual([2, [7, 9]]);
     });
 
     test('SETUP-45 column names are flexible: an Outlook or Google export, and a hand-made sheet', () => {
@@ -213,7 +223,7 @@ describe('SETUP-45 reading a CSV file', () => {
     });
 
     test('SETUP-45 each row with a date is an event; an end date is the last day; rows with no readable date are counted', () => {
-        const { events, unread } = readCsv('Date,Name,End date,Time\n2026-12-21,Winter break,2027-01-01,\n9/7/2026,Labor Day,,\nTBD,Field day,,\n12/23/2026,Early dismissal,,12:00 PM\n1/5/2027,Backwards,1/1/2027,');
+        const { events, unread } = fromCsv('Date,Name,End date,Time\n2026-12-21,Winter break,2027-01-01,\n9/7/2026,Labor Day,,\nTBD,Field day,,\n12/23/2026,Early dismissal,,12:00 PM\n1/5/2027,Backwards,1/1/2027,');
         expect(unread).toBe(1);
         expect(events.map((e) => [e.name, e.start, e.end, e.startTime])).toEqual([
             ['Winter break', '2026-12-21', '2027-01-01', null],
@@ -224,7 +234,7 @@ describe('SETUP-45 reading a CSV file', () => {
     });
 
     test('SETUP-45 an Outlook all-day event ending at midnight the next day is one day', () => {
-        const { events } = readCsv('Subject,Start Date,Start Time,End Date,End Time,All day event\nLabor Day,9/7/2026,12:00:00 AM,9/8/2026,12:00:00 AM,True\nShort,9/9/2026,9:00:00 AM,9/9/2026,11:00:00 AM,False');
+        const { events } = fromCsv('Subject,Start Date,Start Time,End Date,End Time,All day event\nLabor Day,9/7/2026,12:00:00 AM,9/8/2026,12:00:00 AM,True\nShort,9/9/2026,9:00:00 AM,9/9/2026,11:00:00 AM,False');
         expect(events.map((e) => [e.name, e.start, e.end, e.startTime, e.endTime])).toEqual([
             ['Labor Day', '2026-09-07', '2026-09-07', null, null],
             ['Short', '2026-09-09', '2026-09-09', '09:00', '11:00']
@@ -232,13 +242,14 @@ describe('SETUP-45 reading a CSV file', () => {
     });
 
     test('SETUP-45 a sheet with no date column says so; a row with no name has an empty one', () => {
-        expect(readCsv('Name,Kind\nLabor Day,Closed').problem).toMatch(/no date column/);
-        expect(readCsv('Date\n2026-09-07').events[0].name).toBe('');
+        expect(fromCsv('Name,Kind\nLabor Day,Closed').problem).toMatch(/no date column/);
+        expect(fromCsv('').problem).toMatch(/no date column/);
+        expect(fromCsv('Date\n2026-09-07').events[0].name).toBe('');
     });
 });
 
 describe('SETUP-43 which files Kvell reads', () => {
-    test('SETUP-43 by name: .ics and .csv are read, Excel is asked for as CSV, anything else is named', () => {
+    test('SETUP-43 by name: .ics, .csv and Excel are read, anything else is named', () => {
         expect(fileKind('School Calendar.ICS')).toBe('ics');
         expect(fileKind('basic.ical')).toBe('ics');
         expect(fileKind('dates.csv')).toBe('csv');
@@ -249,25 +260,139 @@ describe('SETUP-43 which files Kvell reads', () => {
         expect(fileKind(undefined)).toBe('other');
     });
 
-    test('SETUP-43 an Excel file says plainly to save it as CSV first; a file of another kind says what Kvell reads', () => {
-        expect(readCalendarFile('year.xlsx', 'PK...').problem).toMatch(/^Kvell doesn't read Excel files yet\. Save it as CSV first/);
-        expect(readCalendarFile('year.pdf', '%PDF').problem).toMatch(/calendar files \(\.ics/);
+    test('SETUP-43 a file of another kind says what Kvell reads', () => {
+        expect(readCalendarFile('year.pdf', { text: '%PDF' }).problem).toBe('Kvell reads calendar files (.ics, as Google Calendar and Outlook export them) and spreadsheets (.xlsx or .csv).');
     });
 
     test('SETUP-43 a .ics that isn\'t a calendar, or one with no events, says so; a CSV with no dates says so', () => {
-        expect(readCalendarFile('a.ics', 'hello').problem).toMatch(/isn't a calendar/);
-        expect(readCalendarFile('a.ics', ics()).problem).toMatch(/no events/);
-        expect(readCalendarFile('a.csv', 'Date,Name\nsoon,X').problem).toMatch(/no dates/);
-        expect(readCalendarFile('a.csv', 'Name\nX').problem).toMatch(/no date column/);
+        expect(readCalendarFile('a.ics', { text: 'hello' }).problem).toMatch(/isn't a calendar/);
+        expect(readCalendarFile('a.ics', { text: ics() }).problem).toMatch(/no events/);
+        expect(readCalendarFile('a.csv', csvFile('Date,Name\nsoon,X')).problem).toMatch(/no dates/);
+        expect(readCalendarFile('a.csv', csvFile('Name\nX')).problem).toMatch(/no date column/);
+        expect(readCalendarFile('a.xlsx', { sheets: [] }).problem).toMatch(/no date column/);
     });
 
     test('SETUP-43 a readable file gives its events, in the center\'s zone, with CSV dates in the school year', () => {
-        const a = readCalendarFile('a.ics', ics(vevent('SUMMARY:X', 'DTSTART:20261023T160000Z')), { zone: NY });
+        const a = readCalendarFile('a.ics', { text: ics(vevent('SUMMARY:X', 'DTSTART:20261023T160000Z')) }, { zone: NY });
         expect(a).toMatchObject({ kind: 'ics', problem: null, unread: 0 });
         expect(a.events[0].startTime).toBe('12:00');
-        const b = readCalendarFile('a.csv', 'Date,Name\nJan 18,MLK Day\nnope,X', { yearStart: 2026 });
-        expect(b).toMatchObject({ kind: 'csv', problem: null, unread: 1 });
+        const b = readCalendarFile('a.csv', csvFile('Date,Name\nJan 18,MLK Day\nnope,X'), { yearStart: 2026 });
+        expect(b).toMatchObject({ kind: 'csv', problem: null, unread: 1, unreadRows: [3] });
         expect(b.events[0].start).toBe('2027-01-18');
+    });
+});
+
+/**
+ * An Excel workbook as Excel saves a school calendar: dates in date-formatted cells (style 1, format 14),
+ * a time cell (style 2, format 18), a date-and-time cell (style 3, format 22), plain numbers (style 0).
+ * Parts are stored, not compressed, so no unzipping is needed here (kvellSheets' own tests unzip).
+ */
+function excelCalendar(sheets) {
+    const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const cell = (ref, v) => {
+        if (v === null) return '';
+        if (typeof v === 'string') return `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`;
+        if (typeof v === 'boolean') return `<c r="${ref}" t="b"><v>${v ? 1 : 0}</v></c>`;
+        return `<c r="${ref}" s="${v.s ?? 0}"><v>${v.n}</v></c>`;
+    };
+    const sheetXml = (rows) => `<?xml version="1.0"?><worksheet ${NS}><sheetData>${rows
+        .map((row, i) => (row.length ? `<row r="${i + 1}">${row.map((v, c) => cell(`${'ABCDEFG'[c]}${i + 1}`, v)).join('')}</row>` : ''))
+        .join('')}</sheetData></worksheet>`;
+    return writeZip([
+        { name: '_rels/.rels', data: '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+        { name: 'xl/workbook.xml', data: `<workbook ${NS}><sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+        {
+            name: 'xl/_rels/workbook.xml.rels',
+            data: `<Relationships>${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`
+        },
+        { name: 'xl/styles.xml', data: `<styleSheet ${NS}><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="18"/><xf numFmtId="22"/></cellXfs></styleSheet>` },
+        ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: sheetXml(s.rows) }))
+    ]);
+}
+
+describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', () => {
+    test('SETUP-43 SETUP-45 date cells, a time cell, a date-and-time cell, a date kept as a plain number and a true/false all-day column', async () => {
+        const date = (n) => ({ n, s: 1 });
+        const bytes = excelCalendar([
+            { name: 'Read me', rows: [['Calendar for the 2026-27 school year'], ['Made up for this test']] },
+            {
+                name: 'Calendar',
+                rows: [
+                    ['Date', 'Event', 'End date', 'Dismissal', 'All day'],
+                    [],
+                    [date(46272), 'Labor Day', null, null, true],
+                    [date(46377), 'Winter break', date(46388)],
+                    [{ n: 46379.5, s: 3 }, 'Early release', null, { n: 0.5, s: 2 }],
+                    [{ n: 46405 }, 'MLK Day'],
+                    ['TBD', 'Field day'],
+                    [date(46352), 'Thanksgiving', date(46353), { n: 0.4375 }]
+                ]
+            }
+        ]);
+        const { sheets } = await readSpreadsheet('School year.xlsx', bytes);
+        const read = readCalendarFile('School year.xlsx', { sheets }, { yearStart: 2026 });
+        expect(read).toMatchObject({ kind: 'excel', problem: null, unread: 1, unreadRows: [7] });
+        expect(read.events.map((e) => [e.name, e.start, e.end, e.endTime])).toEqual([
+            ['Labor Day', '2026-09-07', '2026-09-07', null],
+            ['Winter break', '2026-12-21', '2027-01-01', null],
+            ['Early release', '2026-12-23', '2026-12-23', '12:00'],
+            ['MLK Day', '2027-01-18', '2027-01-18', null],
+            ['Thanksgiving', '2026-11-26', '2026-11-27', '10:30']
+        ]);
+    });
+
+    test('SETUP-45 a date-and-time cell gives its date in a date column and its time in a time column; a small number is never taken for a date', () => {
+        expect(readTime('2026-12-23 12:00')).toBe('12:00');
+        expect(readTime(0.75)).toBe('18:00');
+        expect(readTime(46272.5)).toBe('12:00');
+        expect(readDate(46272.5)).toBe('2026-09-07');
+        expect(readDate(46272)).toBe('2026-09-07');
+        expect(readDate(7)).toBeNull();
+        expect(readDate(73052)).toBeNull();
+    });
+
+    test('SETUP-45 a whole number in a time column is an hour, read as the same number written in a CSV', () => {
+        expect([readTime(12), readTime(1), readTime(7), readTime(13), readTime(0)]).toEqual(['12:00', '13:00', '07:00', '13:00', '00:00']);
+        expect([readTime(12), readTime(1)]).toEqual([readTime('12'), readTime('1')]);
+        expect([readTime(24), readTime(-1)]).toEqual([null, null]);
+        // A number with a fraction is a time only below 1 (a time of day) or as a date and time; else none, as "12.5" in a CSV.
+        expect([readTime(12.5), readTime(11.3), readTime(1.5), readTime(36525.5)]).toEqual([null, null, null, null]);
+        expect([readTime('12.5'), readTime(36526.25)]).toEqual([null, '06:00']);
+    });
+
+    test('SETUP-45 a title above the headings is fine: the heading row is found in the first ten rows', async () => {
+        const bytes = excelCalendar([{
+            name: 'Calendar',
+            rows: [['Riverside School Calendar 2026-27'], [], ['Made up for this test'], ['Date', 'Event', 'Dismissal'], [{ n: 46379, s: 1 }, 'Early release', { n: 12 }], ['TBD', 'Field day']]
+        }]);
+        const read = readCalendarFile('School year.xlsx', await readSpreadsheet('School year.xlsx', bytes), { yearStart: 2026 });
+        expect(read).toMatchObject({ problem: null, unreadRows: [6] });
+        expect(read.events.map((e) => [e.name, e.start, e.endTime])).toEqual([['Early release', '2026-12-23', '12:00']]);
+        // A title that itself names dates, or an event named like a heading ("Labor Day"), isn't the heading row.
+        expect(readRows([['Important Dates 2026-27'], ['Date', 'Event'], ['9/7/2026', 'Labor Day']]).events.map((e) => e.name)).toEqual(['Labor Day']);
+        expect(readRows([['Name', 'Kind'], ['Labor Day', 'Closed']]).problem).toMatch(/no date column/);
+        // The first event's date not readable ("TBD") doesn't hide the headings under a title.
+        const tbdFirst = [['Riverside School Calendar 2026-27'], [], ['Date', 'Event'], ['TBD', 'Field day'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(tbdFirst)).toMatchObject({ problem: null, unreadRows: [4] });
+        expect(readRows(tbdFirst).events.map((e) => e.name)).toEqual(['Labor Day']);
+        const titledTbd = [['Important Dates 2026-27'], ['Date', 'Event'], ['TBD', 'Field day'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(titledTbd)).toMatchObject({ problem: null, unreadRows: [3] });
+        // With no date close under any heading, the first heading with a date somewhere under it is used.
+        const farDates = [['Date', 'Event'], ...Array.from({ length: 6 }, (_, i) => ['TBD', `Event ${i + 1}`]), ['9/7/2026', 'Labor Day']];
+        expect(readRows(farDates)).toMatchObject({ problem: null, unreadRows: [2, 3, 4, 5, 6, 7] });
+        const deep = [...Array.from({ length: 10 }, (_, i) => [`Note ${i + 1}`]), ['Date', 'Event'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(deep).problem).toBe('Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.');
+    });
+
+    test('SETUP-45 a Windows-1252 CSV keeps every row and reads its accented names', async () => {
+        const bytes = Uint8Array.from(Array.from('Date,Name\n9/7/2026,Caf\u00e9 closed\n9/8/2026,Fall break', (ch) => ch.charCodeAt(0)));
+        const read = readCalendarFile('Dates.csv', await readSpreadsheet('Dates.csv', bytes), { yearStart: 2026 });
+        expect(read.events.map((e) => [e.start, e.name])).toEqual([['2026-09-07', 'Caf\u00e9 closed'], ['2026-09-08', 'Fall break']]);
+    });
+
+    test('SETUP-43 an older .xls, or a file that isn\'t really a workbook, is refused by the spreadsheet reader in words', async () => {
+        await expect(readSpreadsheet('Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]))).rejects.toThrow('older Excel file (.xls)');
+        await expect(readSpreadsheet('Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]))).rejects.toThrow("couldn't read this file as an Excel workbook");
     });
 });
 

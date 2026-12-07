@@ -2,8 +2,10 @@
  * Reading and writing spreadsheets in the browser, with no outside library (spec 7, D24, D44).
  * Plain JavaScript with no Salesforce import, so the Windows version can reuse it.
  *
+ * - fileBytes(file) reads a file the admin chose or dropped, as bytes.
  * - readSpreadsheet(fileName, bytes) reads an Excel workbook (.xlsx: a zip of XML parts, unzipped
- *   with the browser's own DecompressionStream) or a .csv file, into sheets of rows of cells.
+ *   with the browser's own DecompressionStream) or a .csv file, into sheets of rows of cells. It is
+ *   the one place a file becomes rows: the import and the school calendar both read through it.
  * - writeWorkbook(sheets) writes a small .xlsx (stored, uncompressed), for the import template.
  *
  * A cell is a string, a number, a boolean or null (empty). Dates and times Excel stores as numbers
@@ -24,25 +26,82 @@ const NOT_READABLE = "Kvell couldn't read this file as an Excel workbook. Open i
 const OLD_EXCEL = 'This is an older Excel file (.xls). Open it in Excel, choose Save As, Excel Workbook (.xlsx), and choose that file.';
 const LOCKED = 'This workbook is protected with a password. Save a copy without the password and choose that.';
 const NO_UNZIP = "This browser can't open .xlsx files. Save each sheet as a .csv file in Excel and choose those.";
+const OTHER_APP = 'Kvell reads Excel workbooks (.xlsx) and .csv files. In the app that made this file, export or save it as .xlsx or .csv, and choose that.';
+const TOO_MANY_ROWS = `has more than ${MAX_ROWS} rows, far more than Kvell expects. Check that this is the right file.`;
 
 // ---------- text ----------
 
-/** UTF-8 bytes to text (the browser's TextDecoder isn't everywhere Kvell runs its tests). */
-export function utf8Decode(bytes) {
-    let out = '';
-    for (let i = 0; i < bytes.length; ) {
-        const b = bytes[i];
-        let code;
-        let extra;
-        if (b < 0x80) [code, extra] = [b, 0];
-        else if (b >= 0xf0) [code, extra] = [b & 0x07, 3];
-        else if (b >= 0xe0) [code, extra] = [b & 0x0f, 2];
-        else [code, extra] = [b & 0x1f, 1];
-        for (let k = 1; k <= extra; k++) code = (code << 6) | ((bytes[i + k] ?? 0) & 0x3f);
-        out += String.fromCodePoint(code > 0x10ffff ? 0xfffd : code);
-        i += extra + 1;
+// Kvell decodes by hand: the browser's TextDecoder isn't everywhere Kvell runs its tests, and one
+// way of decoding everywhere gives the same answer everywhere.
+
+/**
+ * One UTF-8 character at `i`: [code point, bytes used], or null when the bytes there aren't UTF-8
+ * (a stray continuation byte, a cut-short or overlong sequence, a surrogate, past U+10FFFF).
+ */
+function utf8At(bytes, i) {
+    const b = bytes[i];
+    if (b < 0x80) return [b, 1];
+    let extra;
+    let min;
+    let code;
+    if (b >= 0xc2 && b <= 0xdf) [extra, min, code] = [1, 0x80, b & 0x1f];
+    else if (b >= 0xe0 && b <= 0xef) [extra, min, code] = [2, 0x800, b & 0x0f];
+    else if (b >= 0xf0 && b <= 0xf4) [extra, min, code] = [3, 0x10000, b & 0x07];
+    else return null;
+    for (let k = 1; k <= extra; k++) {
+        const c = bytes[i + k];
+        if (c === undefined || (c & 0xc0) !== 0x80) return null;
+        code = (code << 6) | (c & 0x3f);
     }
-    return out;
+    if (code < min || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return null;
+    return [code, extra + 1];
+}
+
+/**
+ * UTF-8 bytes to text. A byte that isn't part of a UTF-8 character becomes U+FFFD on its own, so the
+ * bytes after it (a comma, a line break) are never swallowed. With `strict`, null instead.
+ */
+export function utf8Decode(bytes, { strict = false } = {}) {
+    const out = [];
+    for (let i = 0; i < bytes.length; ) {
+        const ch = utf8At(bytes, i);
+        if (!ch && strict) return null;
+        out.push(ch ? String.fromCodePoint(ch[0]) : '�');
+        i += ch ? ch[1] : 1;
+    }
+    return out.join('');
+}
+
+// Windows-1252 (what Excel and Notepad on Windows write when not told otherwise) differs from
+// Latin-1 only in 0x80 to 0x9F; the five bytes it leaves unused stay as their Latin-1 code.
+const CP1252 = [
+    0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021, 0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
+    0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014, 0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178
+];
+
+function cp1252Decode(bytes) {
+    const out = [];
+    for (const b of bytes) out.push(String.fromCharCode(b >= 0x80 && b < 0xa0 ? CP1252[b - 0x80] : b));
+    return out.join('');
+}
+
+function utf16Decode(bytes, littleEndian) {
+    const out = [];
+    for (let i = 0; i + 1 < bytes.length; i += 2) out.push(String.fromCharCode(littleEndian ? bytes[i] | (bytes[i + 1] << 8) : (bytes[i] << 8) | bytes[i + 1]));
+    return out.join('');
+}
+
+/**
+ * A text file's bytes as text, however a Windows or Mac app saved it: UTF-16 (little- or big-endian,
+ * by its byte-order mark, as Notepad's "Unicode" writes it), UTF-8 (with or without a byte-order
+ * mark), else Windows-1252 (an older Excel's "CSV" or Notepad's "ANSI"). The byte-order mark is not
+ * part of the text.
+ */
+export function decodeText(bytes) {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return utf16Decode(bytes.subarray(2), true);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return utf16Decode(bytes.subarray(2), false);
+    const body = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes;
+    return utf8Decode(body, { strict: true }) ?? cp1252Decode(body);
 }
 
 /** Text to UTF-8 bytes. */
@@ -63,6 +122,16 @@ export function toBase64(bytes) {
     let binary = '';
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return btoa(binary);
+}
+
+/** A chosen or dropped file's bytes (FileReader, which every browser Kvell runs in has). */
+export function fileBytes(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result ?? new ArrayBuffer(0)));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+    });
 }
 
 // ---------- zip ----------
@@ -300,7 +369,7 @@ function readSheet(xml, strings, kinds, date1904) {
     for (const row of elements(xml, 'row')) {
         const r = row.attrs.r ? Number(row.attrs.r) - 1 : next;
         next = r + 1;
-        if (r >= MAX_ROWS) throw new SheetError(`A sheet has more than ${MAX_ROWS} rows. Kvell reads a center's rooms and teachers, so check that this is the right file.`);
+        if (r >= MAX_ROWS) throw new SheetError(`A sheet ${TOO_MANY_ROWS}`);
         const cells = [];
         let col = 0;
         for (const c of elements(row.body ?? '', 'c')) {
@@ -364,10 +433,14 @@ function fillMerge(rows, ref) {
 
 // ---------- CSV ----------
 
-/** A .csv file's rows. Commas, semicolons or tabs, whichever the first line uses most; quotes as Excel writes them. */
+/**
+ * A .csv file's rows. Commas, semicolons or tabs, whichever the first line with anything on it uses
+ * most outside quotes; quotes as Excel writes them. Blank lines stay as empty rows, so row n is
+ * rows[n - 1].
+ */
 export function readCsv(source) {
     const csv = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source; // a byte-order mark, as Excel starts a UTF-8 .csv
-    const first = csv.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const first = (csv.split(/\r\n|\r|\n/).find((line) => line.trim()) ?? '').replace(/"[^"]*"/g, '');
     const delimiter = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((x, y) => y[1] - x[1])[0][0];
     const rows = [];
     let row = [];
@@ -381,7 +454,7 @@ export function readCsv(source) {
         endCell();
         rows.push(trimEnd(row));
         row = [];
-        if (rows.length > MAX_ROWS) throw new SheetError(`The file has more than ${MAX_ROWS} rows. Kvell reads a center's rooms and teachers, so check that this is the right file.`);
+        if (rows.length > MAX_ROWS) throw new SheetError(`The file ${TOO_MANY_ROWS}`);
     };
     for (let i = 0; i < csv.length; i++) {
         const ch = csv[i];
@@ -405,16 +478,29 @@ export function readCsv(source) {
 // ---------- any spreadsheet ----------
 
 /**
- * A spreadsheet file the admin chose: { fileName, sheets: [{ name, rows }] }. A .csv file is one
- * sheet, named after the file. Anything else is refused with what to do instead.
+ * A spreadsheet file the admin chose: { fileName, sheets: [{ name, rows }] }. A .csv (or .tsv)
+ * file is one sheet, named after the file. Anything else is refused with what to do instead.
  */
 export async function readSpreadsheet(fileName, bytes, options = {}) {
-    if (bytes.length > MAX_FILE) throw new SheetError('This file is larger than 5 MB, far bigger than a list of rooms and teachers. Check that it is the right file.');
+    if (bytes.length > MAX_FILE) throw new SheetError('This file is larger than 5 MB, far more than Kvell expects. Check that it is the right file.');
     const name = fileName.trim();
+    if (/\.(numbers|ods)$/i.test(name)) throw new SheetError(OTHER_APP);
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) return { fileName: name, sheets: await readXlsx(bytes, options) };
-    if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) throw new SheetError(OLD_EXCEL);
-    if (/\.(csv|txt)$/i.test(name)) return { fileName: name, sheets: [{ name: name.replace(/\.[^.]+$/, ''), rows: readCsv(utf8Decode(bytes)) }] };
+    // Excel keeps a password-protected .xlsx inside the same container as an older .xls; only the
+    // protected one holds an "EncryptedPackage" part.
+    if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) throw new SheetError(holdsName(bytes, 'EncryptedPackage') ? LOCKED : OLD_EXCEL);
+    if (/\.(csv|tsv|txt)$/i.test(name)) return { fileName: name, sheets: [{ name: name.replace(/\.[^.]+$/, ''), rows: readCsv(decodeText(bytes)) }] };
     throw new SheetError('Kvell reads Excel workbooks (.xlsx) and .csv files. Save the file as one of those and choose it.');
+}
+
+/** Whether a part named `name` (written in UTF-16, as an older Office container names its parts) is in the bytes. */
+function holdsName(bytes, name) {
+    const want = Array.from(name).flatMap((ch) => [ch.charCodeAt(0), 0]);
+    outer: for (let i = 0; i + want.length <= bytes.length; i++) {
+        for (let k = 0; k < want.length; k++) if (bytes[i + k] !== want[k]) continue outer;
+        return true;
+    }
+    return false;
 }
 
 // ---------- writing ----------
