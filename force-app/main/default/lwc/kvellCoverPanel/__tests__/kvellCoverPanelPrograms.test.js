@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { placesById } from 'c/kvellGrid';
+import { placesById } from 'c/coveragePlaces';
 import { programCenter, SATURDAY } from '../../../../../../preview/testCenters';
 
 // Assign cover for a special program (D106): the Saturday Family Gym, 9:00 AM to 12:00 PM, needs 2;

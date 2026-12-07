@@ -1,9 +1,10 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, toMinutes } from 'c/coverageRules';
-import { word, Word, closedDaySentence } from 'c/kvellWords';
+import { planDay, toMinutes, dayStatus } from 'c/coverageRules';
+import { word, Word } from 'c/kvellWords';
 import { plural } from 'c/kvellRoomFacts';
-import { NO_NAME, spoken, needsText, closedDayText, placesById } from 'c/kvellGrid';
-import { changedRooms, daySheet, closedWhy, programsRunText, programWhere } from 'c/kvellRoundUp';
+import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
+import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
+import { changedRooms, daySheet, programsRunText, programWhere } from 'c/kvellRoundUp';
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -80,21 +81,21 @@ export default class KvellPrintPlan extends LightningElement {
         const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
-        if (plan.closed && !plan.programsOnly) return { ...base, note: closedDayText(data, today, today) };
+        const status = dayStatus(plan);
+        if (status === 'closed') return { ...base, note: closedDayText(data, today, today) };
         // SHOW-123: a closed day with a special program running prints only the programs, said under the title.
-        const dayNote = plan.programsOnly ? `${closedDaySentence(shortDate(today), words, closedWhy(data, today))} ${programsRunText(data, plan)}` : '';
+        const dayNote = status === 'programsOnly' ? `${closedDayText(data, today)} ${programsRunText(data, plan)}` : '';
         const roomsById = placesById(data); // rooms, and special programs after them (R27)
         const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
-        const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
+        const roomName = (id) => placeName(data, id);
         const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
         // Only the rooms whose day changed (SETUP-75), when that is what was chosen.
         const only = this.which === 'changed' ? new Set(changedRooms(data, today)) : null;
         // D74: no lead is printed only while the center's lead check is on (SHOW-91).
         const leadCheck = data.center?.leadRequired === true;
-        // planDay only lists rooms from the data, so every room has its record.
-        const rooms = [...plan.rooms]
+        // planDay only lists rooms from the data, so every room has its record. R35: the shared order.
+        const rooms = inPlaceOrder(plan.rooms, roomsById)
             .filter((planned) => !only || only.has(planned.roomId))
-            .sort((a, b) => (roomsById.get(a.roomId).displayOrder ?? 0) - (roomsById.get(b.roomId).displayOrder ?? 0) || byName(roomName(a.roomId), roomName(b.roomId)))
             .map((planned) => {
                 const name = roomName(planned.roomId);
                 const room = { id: planned.roomId, name, headingId: `room-${planned.roomId}`, caption: `${name}, ${date}`, needs: 'Closed today', hours: '', rows: [], hasRows: false };

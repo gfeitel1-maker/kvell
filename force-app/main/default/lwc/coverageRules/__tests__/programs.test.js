@@ -1,6 +1,7 @@
 import { planDay, coverOptions, programsOn, programDayDates, programDayOccurs } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
-import { placeName, placesById, programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
+import { programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
+import { placeName, placesById, sortPlaces } from 'c/coveragePlaces';
 
 import { programCenter as center, smallCenter, MONDAY, TUESDAY, NEXT_MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
@@ -47,7 +48,7 @@ describe('special programs placed on days (D106)', () => {
         expect(placeName(data, 'r-tod')).toBe('Toddlers');
         expect(placeName(data, 'gone')).toBe('(no name)');
         expect(placesById(data).get('p-club')).toMatchObject({ kind: 'program', name: 'After-School Club', place: 'Pre-K', ageGroupIds: ['pre'], childCount: 12 });
-        expect(placesById(data).get('p-club').displayOrder).toBeGreaterThan(1000);
+        expect(sortPlaces([...placesById(data).values()]).at(-1).kind).toBe('program');
         expect(programLine(data, 'p-gym')).toBe('Saturday Family Gym · Gym · 9:00 AM to 12:00 PM · needs 2');
         expect(programLine(data, 'p-club', { start: '16:00', end: '18:00' })).toBe('After-School Club · Pre-K · 4:00 PM to 6:00 PM · Pre-K, 12 children');
         expect(programLine(data, 'gone')).toBe('(no name)');

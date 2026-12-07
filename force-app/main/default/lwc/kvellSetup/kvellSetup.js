@@ -1,14 +1,14 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, specialDaysOn, specialDayDates } from 'c/coverageRules';
+import { checkTimes, specialDaysOn, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
 import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME } from 'c/kvellGrid';
+import { comparePlaces } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayProblems, specialDayWords, closedLabel, openWeekdaysOf, isDate, timeProblem, repeats, repeatWords, repeatChoice, repeatFields } from 'c/kvellSchoolYear';
+import { specialDayProblems, specialDayWords, closedLabel, isDate, timeProblem, repeats, repeatWords, repeatChoice, repeatFields } from 'c/kvellSchoolYear';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
@@ -781,7 +781,7 @@ export default class KvellSetup extends LightningElement {
         const chosen = new Set(this.special.roomIds);
         const active = (this.source.rooms ?? [])
             .filter((r) => r.active !== false)
-            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(this.roomName(a.id), this.roomName(b.id)))
+            .sort(comparePlaces)
             .map((r) => r.id);
         // A room no longer in use (or no longer there) stays listed while chosen, so it can be unticked.
         const others = [...chosen].filter((id) => !active.includes(id));

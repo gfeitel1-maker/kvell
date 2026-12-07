@@ -1,5 +1,6 @@
 import { parseWords, word, aWord } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
+import { placeName, coverPlaceId } from 'c/coveragePlaces';
 
 /**
  * Salesforce records to the center data the coverage rules take (docs/data.md, "Rules input").
@@ -396,8 +397,8 @@ function partsOf(change) {
 }
 
 const nameOf = (list, id) => (list ?? []).find((x) => x.id === id)?.name?.trim() || '(no name)';
-/** Where a cover is: its special program's name, else its room's (DATA-31). */
-const placeOf = (r, data) => (r.programId ? nameOf(data?.programs, r.programId) : nameOf(data?.rooms, r.roomId));
+/** Where a cover is: the place it staffs, its special program's name, else its room's (DATA-31, R29). */
+const placeOf = (r, data) => placeName(data, coverPlaceId(r));
 
 /** The record a part is about: what was sent over what is held, so a change names what it changes. */
 function heldRecord(part, data) {

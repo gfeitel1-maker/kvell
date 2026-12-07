@@ -46,6 +46,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R31 | A program day naming a program that isn't there, a second day of one program on one date (the first by id runs), times that can't be used (the day's own or the program's), or a last repeat that isn't a date after the first is flagged; one with unusable times doesn't run | built |
 | R32 | The day's hours widen to every program running; on a closed day with programs running, the day's hours are the programs' own, earliest start to latest end | built |
 | R33 | The lead check (R13a) never applies to a special program: a program's noLead is always empty, even when the center asks for a lead, so nothing counts or lists a program for leads, a cover there is never kept for its lead (R13), and choosing a lead from a program loses it nothing | built |
+| R34 | The day's status is worked out in one place: open, closed, or programs only (R30); the center's open weekdays are Monday to Friday when none are set, a weekday sent as text is read as its number, and a list with none usable opens on none; why a day is closed is the names of the special days closing the whole center (each once), else the weekday it never opens; the next open day is the first the rules plan open within a year after, not stopped at the records held, since opening depends only on the open weekdays and special days | built |
+| R35 | Places (rooms and special programs) are named, placed and ordered in one place: rooms by display order (blank as 0), then name read as a person reads it ("Room 2" before "Room 10", letter case aside), then id; then the special programs, by start time, then name, then id; a program is where its room is when it names one that is there with a name, else the place typed; a cover staffs its program when it names one, else its room (R29) | built |
 
 ## Decided by Greg while building
 
@@ -115,6 +117,17 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   rooms, by start time, then name. A program held in a room doesn't change that room's own need.
   `programsOn(data, date)` gives the day's program entries, and `programDayDates` /
   `programDayOccurs` the dates a program day falls on (R23's repeat, shared).
+- **One owner for the day's status and for places** (architecture round, 2026-12-07). Screens and the
+  connector never read `plan.closed` and `plan.programsOnly` together, or a center's open weekdays,
+  themselves: `dayStatus(plan)`, `openWeekdays(center)`, `whyClosed(center, date)`,
+  `isOpenOn(center, date)` and `nextOpenDay(data, date)` in coverageRules say it (R34). What a place
+  is, where a program is, the order places are shown in and the place a cover staffs come from
+  `coveragePlaces` beside the rules (R35), plain JavaScript over them. The rules themselves import
+  nothing (a check in `scripts/rules.test.js`), so the pieces their own plan needs (where a program
+  is, the name order, a cover's place) live in coverageRules and coveragePlaces hands them on. "Next … under" names and
+  opens the same place (`nextPlaceUnder`). Special days that each narrow the hours but together
+  leave none close the plan's day (R11) without being a reason `whyClosed` gives; screens that only
+  ask whether the center opens (Time off counting closed days) don't see that rare case.
 
 ## Problem kinds
 

@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects } from 'c/coverageRules';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays, closedDayWhy, placesById, placeName } from 'c/kvellGrid';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus } from 'c/coverageRules';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
+import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
 import { canMove, moveRefusal, moveChange, blockWhat, moveForm } from 'c/kvellTeachers';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
@@ -403,7 +404,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const cover = (data.covers ?? []).find((c) => c.id === coverId);
         if (!cover) return;
         const words = data.words;
-        const room = placeName(data, cover.programId ?? cover.roomId);
+        const room = placeName(data, coverPlaceId(cover));
         const day = format(cover.date, { weekday: 'long', month: 'long', day: 'numeric' });
         const what = word('cover', words);
         this.menu = null;
@@ -578,8 +579,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
     }
     const roomsById = placesById(data); // rooms, and special programs (R27)
     const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
-    // The center's open days, as one room's week shows them.
-    const open = openWeekdays(data.center);
+    // The center's open days, as one room's week shows them (every day, each closed, when it opens on none).
+    const open = weekDays(data.center);
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program
     // running on it (R30), so a Saturday program is on their week.
@@ -588,7 +589,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         if (!held(date)) return false;
         try {
             const plan = planDay(data, date);
-            return Boolean(plan.programsOnly) && (plan.teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
+            return dayStatus(plan) === 'programsOnly' && (plan.teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
         } catch {
             return false;
         }
@@ -608,8 +609,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
         const mine = plan.teachers.find((t) => t.teacherId === teacherId);
         // A closed day stays closed for moving blocks (TEACH-41); with this teacher in a special program
         // that day, their time there is still drawn (TEACH-55).
-        if (plan.closed && !(plan.programsOnly && mine?.segments.length)) return { ...day, state: 'closed' };
-        if (plan.closed) return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: mine.segments, problems: [] };
+        const status = dayStatus(plan);
+        if (status === 'closed' || (status === 'programsOnly' && !mine?.segments.length)) return { ...day, state: 'closed' };
+        if (status === 'programsOnly') return { ...day, state: 'closed', programs: true, hours: plan.hours, segments: mine.segments, problems: [] };
         const problems = plan.problems
             .filter((p) => problemSubjects(p, data).teacherIds.includes(teacherId))
             .map((p) => problemText(p, data, words, roomsById))
@@ -647,7 +649,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             // A link to that day on the grid, as on a room's week (U13).
             headClass: 'day-head kv-link kv-focus',
             // Said after the visible words, so the button's name starts with what is shown (WCAG 2.5.3).
-            headHint: day.programs ? `, ${closedDaySentence(fullDate, words, closedDayWhy(data, day.date))} Open this day in Coverage.` : `, ${fullDate}: open this day in Coverage`,
+            headHint: day.programs ? `, ${closedDayText(data, day.date)} Open this day in Coverage.` : `, ${fullDate}: open this day in Coverage`,
             listLabel: fullDate,
             // What a drop there meets (TEACH-41).
             state: day.state,
@@ -665,7 +667,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
         if (day.state === 'closed' && !day.programs) {
             // The center's word on the mark; the whole sentence, with why, on hover and to a screen reader (D104).
             whole('closed', Word('closedDay', words));
-            const sentence = closedDaySentence(fullDate, words, closedDayWhy(data, day.date));
+            const sentence = closedDayText(data, day.date);
             Object.assign(column.segments[0], { said: sentence, title: sentence });
         }
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');

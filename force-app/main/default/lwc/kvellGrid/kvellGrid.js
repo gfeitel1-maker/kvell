@@ -1,5 +1,6 @@
-import { toMinutes, coverOptions, planDay, addDays, weekdayOf, specialDaysOn } from 'c/coverageRules';
+import { toMinutes, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
 import { word, Word, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
+import { NO_NAME, programWhere } from 'c/coveragePlaces';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
@@ -19,7 +20,7 @@ import { word, Word, closedDaySentence, closedWeekdayReason } from 'c/kvellWords
  */
 
 export const PX_PER_MINUTE = 1.5;
-export const NO_NAME = '(no name)';
+export { NO_NAME };
 export const COLUMN_PX = 104; // a room's column: wide enough for its name on two lines
 export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
@@ -305,13 +306,13 @@ export function clockIn(timeZone, nowMs) {
 }
 
 /**
- * The days a week view shows: the center's open weekdays (1 Monday to 7 Sunday), in order, or every
- * day when none are set usable; Monday to Friday when the center says nothing. One room's week and
- * one teacher's week both show these, so they show the same days (U13).
+ * The days a week view shows: the center's open weekdays (1 Monday to 7 Sunday, as the rules read
+ * them, R34), or every day when it opens on none, each then shown closed as the rules plan it. One
+ * room's week, one teacher's week and their usual schedule all show these, so they show the same
+ * days (U13).
  */
-export function openWeekdays(center) {
-    const whole = (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
-    const open = [...new Set((center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(whole).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort((a, b) => a - b);
+export function weekDays(center) {
+    const open = openWeekdays(center);
     return open.length ? open : [1, 2, 3, 4, 5, 6, 7];
 }
 
@@ -321,39 +322,26 @@ const LONG_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'l
 const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
 
 /**
- * Why the center is closed on a date (D104), when it is known: the name of each special day that
- * closes the whole center ("Labor Day"), else "The center doesn't open on Sundays." for a weekday it
- * never opens, else nothing (a special day with no name says no more than the sentence does).
+ * Why the center is closed on a date, in words (D104), as the rules give it (whyClosed, R34): the
+ * name of each special day that closes the whole center ("Labor Day"), else "The center doesn't open
+ * on Sundays." for a weekday it never opens, else nothing (a special day with no name says no more
+ * than the sentence does).
  */
-export function closedDayWhy(data, date) {
-    const named = specialDaysOn(data?.center?.specialDays, date)
-        .filter((d) => d.closed && !(d.roomIds ?? []).length)
-        .map((d) => d.label?.trim())
-        .filter(Boolean);
-    if (named.length) return named.join(', ');
-    if (!openWeekdays(data?.center).includes(weekdayOf(date))) return closedWeekdayReason(WEEKDAY.format(new Date(`${date}T00:00:00Z`)));
-    return '';
+function closedDayWhy(data, date) {
+    const why = whyClosed(data?.center, date);
+    if (!why) return '';
+    if (why.specialDays.length) return why.specialDays.join(', ');
+    return why.weekday ? closedWeekdayReason(WEEKDAY.format(new Date(`${date}T00:00:00Z`))) : '';
 }
 
 /**
  * A closed day in one sentence, in the center's words (D104): "Today is a closed day. The center
  * doesn't open on Sundays." on today, else "Saturday, December 12 is a closed day. Labor Day."
+ * (always the date when `today` isn't given). Every closed-day sentence with why is made here (SHOW-107).
  */
 export function closedDayText(data, date, today) {
     const when = date === today ? 'Today' : LONG_DAY.format(new Date(`${date}T00:00:00Z`));
     return closedDaySentence(when, data?.words, closedDayWhy(data, date));
-}
-
-/**
- * The first day after `date` that the center opens, as the rules plan it (special days, every room
- * closed), looking up to a year ahead; null when there is none in that time.
- */
-export function nextOpenDay(data, date) {
-    for (let n = 1; n <= 366; n++) {
-        const next = addDays(date, n);
-        if (!planDay(data, next).closed) return next;
-    }
-    return null;
 }
 
 // ---------- problem bands ----------
@@ -492,47 +480,6 @@ function hourLabel(minutes) {
 
 // ---------- special programs (D106) ----------
 
-// A special program, looked up where a room is: after every room in display order.
-const PROGRAM_ORDER = Number.MAX_SAFE_INTEGER;
-const placesCache = new WeakMap();
-
-/**
- * R27: every room and special program by id, a program standing in as a room ({ id, name, kind:
- * 'program', active, displayOrder after every room, ageGroupIds, childCount, place }), because the
- * day's rooms (plan.rooms) hold the programs running too. A screen looks a plan entry up here, so a
- * program has a name and sorts after the rooms. Worked out once per data set.
- */
-export function placesById(data) {
-    if (data && typeof data === 'object' && placesCache.has(data)) return placesCache.get(data);
-    const places = new Map((data?.rooms ?? []).map((r) => [r.id, r]));
-    for (const p of data?.programs ?? []) {
-        if (places.has(p.id)) continue;
-        places.set(p.id, {
-            id: p.id,
-            name: p.name,
-            kind: 'program',
-            active: p.active !== false,
-            displayOrder: PROGRAM_ORDER,
-            ageGroupIds: p.ageGroupId ? [p.ageGroupId] : [],
-            childCount: p.childCount ?? null,
-            place: programPlace(data, p)
-        });
-    }
-    if (data && typeof data === 'object') placesCache.set(data, places);
-    return places;
-}
-
-/** R27: a room's or a special program's name, as the center wrote it. */
-export function placeName(data, id) {
-    return placesById(data).get(id)?.name?.trim() || NO_NAME;
-}
-
-/** Where a special program is: its room's name, or the place typed (blank when neither). */
-function programPlace(data, p) {
-    if (p.roomId) return (data?.rooms ?? []).find((r) => r.id === p.roomId)?.name?.trim() || '';
-    return typeof p.place === 'string' ? p.place.trim() : '';
-}
-
 /**
  * A special program in one plain line: "Saturday Family Gym · Gym · 9:00 AM to 12:00 PM · needs 2",
  * or for an age group "After-School Club · Pre-K 1 · 3:30 PM to 6:00 PM · Pre-K, 12 children". Times
@@ -543,7 +490,7 @@ export function programLine(data, programId, hours) {
     const p = (data?.programs ?? []).find((x) => x.id === programId);
     if (!p) return NO_NAME;
     const parts = [p.name?.trim() || NO_NAME];
-    const where = programPlace(data, p);
+    const where = programWhere(data, p).text;
     if (where) parts.push(where);
     const start = hours?.start || p.start;
     const end = hours?.end || p.end;

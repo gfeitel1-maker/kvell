@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, checkTimes, toMinutes } from 'c/coverageRules';
-import { spoken, NO_NAME } from 'c/kvellGrid';
+import { addDays, checkTimes, toMinutes, openWeekdays } from 'c/coverageRules';
+import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
+import { comparePlaces } from 'c/coveragePlaces';
 import { word, Word } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 
@@ -751,11 +752,6 @@ function isWeekday(n) {
     return Number.isInteger(n) && n >= 1 && n <= 7;
 }
 
-/** The center's open weekdays; with none listed, every day, as on a teacher's week, so a schedule can still be entered. */
-function openDays(data) {
-    const listed = [...new Set((data?.center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(weekdayNumber).filter(isWeekday))].sort((a, b) => a - b);
-    return listed.length ? listed : [1, 2, 3, 4, 5, 6, 7];
-}
 
 /** Blocks still on the schedule today or later (the rest are history and stay as they were). */
 function currentBlocks(data, teacherId, today) {
@@ -811,7 +807,7 @@ export function moveRefusal(data, b, to, { copy = false, today } = {}) {
     if (errors.weekday) return { field: 'weekday', text: errors.weekday };
     if (errors.times) return { field: 'times', text: errors.times };
     const day = Number(to.weekday);
-    if (!openDays(data).includes(day)) return { field: 'weekday', text: `The center is closed on ${DAY_NAMES[day]}.` };
+    if (!openWeekdays(data?.center).includes(day)) return { field: 'weekday', text: `The center is closed on ${DAY_NAMES[day]}.` };
     const start = toMinutes(to.start);
     const end = toMinutes(to.end);
     const { openTime, closeTime } = data?.center ?? {};
@@ -871,11 +867,6 @@ export function kindLabel(kind, words) {
     return kind ? String(kind) : 'No kind';
 }
 
-/** Rooms in the center's order, then by name; a room that isn't on the list sorts with no order. */
-function byRoomOrder(a, b) {
-    return (a?.displayOrder ?? 0) - (b?.displayOrder ?? 0) || byName(nameOf(a), nameOf(b));
-}
-
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
@@ -920,11 +911,12 @@ export function buildView(state) {
     const teachers = data?.teachers ?? [];
     const rooms = data?.rooms ?? [];
     const roomsById = new Map(rooms.map((r) => [r.id, r]));
-    const roomOrder = (a, b) => byRoomOrder(roomsById.get(a), roomsById.get(b));
+    // R35: rooms in the center's order; a room that isn't on the list sorts with no order.
+    const roomOrder = (a, b) => comparePlaces(roomsById.get(a), roomsById.get(b));
     // Only a block in an active room on the list, on a day the center is open, places a teacher: the
     // coverage rules never apply any other, so they are in no room at all. An inactive room is still
     // named, marked inactive.
-    const open = openDays(data);
+    const open = openWeekdays(data?.center);
     const counts = (b) => b.kind === 'room' && roomsById.has(b.roomId) && open.includes(weekdayNumber(b.weekday));
     const roomsOf = (teacherId) => [...new Set(currentBlocks(data, teacherId, today).filter(counts).map((b) => b.roomId))].sort(roomOrder);
     const isActiveRoom = (id) => roomsById.get(id).active !== false;
@@ -1046,9 +1038,11 @@ function channelView(draft, center, words) {
 
 function scheduleView(state, words, rooms, roomsById) {
     const { data, today, chosenId, block, blockErrors: errors, copying, drop, justSaved } = state;
-    const open = openDays(data);
+    // The days shown are a week's (every day when the center opens on none); a day it doesn't open says so (R34).
+    const open = openWeekdays(data?.center);
+    const shown = weekDays(data?.center);
     const mine = currentBlocks(data, chosenId, today);
-    const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
+    const days = [...new Set([...shown, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
     const rowOf = (b, dayName) => {
         const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
         const notes = [];
@@ -1115,8 +1109,8 @@ function scheduleView(state, words, rooms, roomsById) {
         const items = withForm(odd, false);
         sections.push({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks name a day that isn\'t Monday to Sunday, so they never apply. Change or remove them.', blocks: odd, items, hasItems: true, empty: '', canAdd: false });
     }
-    const source = open[0];
-    const targets = open.slice(1);
+    const source = shown[0];
+    const targets = shown.slice(1);
     const from = mine.filter((b) => weekdayNumber(b.weekday) === source);
     // Copying a block Salesforce would refuse would leave the other days emptied and half copied.
     const broken = from.map((b) => Object.values(blockErrors(b, words))[0]).find(Boolean);
@@ -1172,7 +1166,7 @@ function blockForm(block, errors, words, rooms, roomsById, data, open) {
     const mode = block.mode ? moveForm(block, data, open) : null;
     const choices = rooms
         .filter((r) => r.active !== false || r.id === block.roomId)
-        .sort(byRoomOrder)
+        .sort(comparePlaces)
         .map((r) => ({ key: `room-${r.id}`, value: r.id, label: r.active === false ? `${nameOf(r)} (inactive)` : nameOf(r), selected: r.id === block.roomId }));
     if (block.roomId && !roomsById.has(block.roomId)) choices.unshift({ key: 'other', value: block.roomId, label: `${Word('room', words)} not on the list`, selected: true });
     const knownDay = isWeekday(weekdayNumber(block.weekday));

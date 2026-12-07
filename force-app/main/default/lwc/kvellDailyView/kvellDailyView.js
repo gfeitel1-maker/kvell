@@ -1,9 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { toMinutes } from 'c/coverageRules';
+import { toMinutes, dayStatus } from 'c/coverageRules';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, clock, spoken } from 'c/kvellGrid';
+import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
 const EXPAND_NARROW_PX = 240; // ... in a window too narrow for that
 const SNUG_PX = 300; // the least the details take when one column fewer keeps the rooms before them in view (U4)
@@ -42,7 +42,7 @@ const PROGRAMS_ONLY_SPAN = 6 * 60; // the least of the day drawn then, in minute
  * order: headed by its name only, where it is said on hover and to a screen reader ("Saturday
  * Family Gym, Gym: Needs 2"), its name a link to the Calendar where programs are set up; its
  * stretches are drawn, counted and opened exactly as a room's, grey outside its hours. On a closed
- * day with a program running (`plan.programsOnly`, R30) the closed-day sentence is followed by one
+ * day with a program running (`dayStatus` "programsOnly", R30) the closed-day sentence is followed by one
  * line for each program ("Saturday Family Gym runs 9:00 AM to 12:00 PM.") and the grid of the
  * programs alone (SHOW-113 to SHOW-116).
  *
@@ -317,17 +317,17 @@ export default class KvellDailyView extends LightningElement {
     }
 
     get isClosed() {
-        return Boolean(this.plan?.closed);
+        return Boolean(this.plan) && dayStatus(this.plan) !== 'open';
     }
 
-    /** The grid shows on an open day, and on a closed day with a special program running (R30). */
+    /** The grid shows on an open day, and on a closed day with a special program running (R30, R34). */
     get showsGrid() {
-        return !this.isClosed || Boolean(this.plan?.programsOnly);
+        return !this.plan || dayStatus(this.plan) !== 'closed';
     }
 
     /** SHOW-114: on a closed day, each program running, in one line: "Saturday Family Gym runs 9:00 AM to 12:00 PM." */
     get programLines() {
-        if (!this.plan?.programsOnly) return [];
+        if (!this.plan || dayStatus(this.plan) !== 'programsOnly') return [];
         const byId = new Map((this.rooms ?? []).map((r) => [r.id, r]));
         return this.plan.rooms
             .filter((r) => r.kind === 'program' && r.hours)
@@ -362,17 +362,16 @@ export default class KvellDailyView extends LightningElement {
     }
 
     /**
-     * Open the next stretch under after the room given, in the rooms' order and starting again from
-     * the first room (U12): as if it were chosen. Returns false when no room is under.
+     * Open the next stretch under after the room given, in the places' order and starting again from
+     * the first (U12, R35): its first stretch under, as if it were chosen. The frame's "Next … under"
+     * names the same place (nextPlaceUnder). Returns false when nothing is under.
      */
     @api
     openNextUnder(roomId) {
-        const under = [...this.template.querySelectorAll('button.seg[data-assign="true"]')];
-        if (!under.length) return false;
-        const order = this.layout.columns.map((c) => c.id);
-        const after = order.indexOf(roomId);
-        const next = under.find((b) => order.indexOf(b.dataset.roomId) > after) ?? under[0];
-        next.click();
+        const next = this.plan ? nextPlaceUnder(this.plan.rooms, this.rooms, roomId) : null;
+        const stretch = next && [...this.template.querySelectorAll('button.seg.kv-mark-under')].find((b) => b.dataset.roomId === next.roomId);
+        if (!stretch) return false;
+        stretch.click();
         return true;
     }
 
@@ -483,19 +482,19 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     const drawn = timeRange(plan);
     // A closed day with only a short special program running still draws enough of the day for
     // Assign cover to open beside it (its details are as tall as the grid allows): at least 6 hours.
-    const range = plan.programsOnly ? { start: drawn.start, end: Math.min(24 * 60, Math.max(drawn.end, drawn.start + PROGRAMS_ONLY_SPAN)) } : drawn;
+    const programsOnly = dayStatus(plan) === 'programsOnly';
+    const range = programsOnly ? { start: drawn.start, end: Math.min(24 * 60, Math.max(drawn.end, drawn.start + PROGRAMS_ONLY_SPAN)) } : drawn;
     const height = (range.end - range.start) * PX_PER_MINUTE;
     const byId = new Map((rooms ?? []).map((r) => [r.id, r]));
-    // The rooms in their order, then the special programs in the plan's own (by start time, R27).
+    // R35: the rooms in their order, then the special programs in the plan's own (by start time, R27).
     const isProgram = (planned) => planned.kind === 'program';
-    const sorted = plan.rooms
-        .map((planned, i) => ({ planned, i, room: byId.get(planned.roomId) ?? { id: planned.roomId, name: planned.name } }))
-        .map(({ planned, i, room }) => ({ planned, i, room, name: room.name?.trim() || NO_NAME }))
-        .sort((a, b) => Number(isProgram(a.planned)) - Number(isProgram(b.planned)) || (isProgram(a.planned) ? a.i - b.i : (a.room.displayOrder ?? 0) - (b.room.displayOrder ?? 0) || byName(a.name, b.name)));
+    const sorted = inPlaceOrder(plan.rooms, byId)
+        .map((planned) => ({ planned, room: byId.get(planned.roomId) ?? { id: planned.roomId, name: planned.name } }))
+        .map(({ planned, room }) => ({ planned, room, name: room.name?.trim() || NO_NAME }));
 
     // Whole columns that fill the width; the chosen room's column widens by whole columns too.
     // On a closed day with only special programs, a column or two doesn't stretch across the whole width.
-    const columnPx = plan.programsOnly ? Math.min(fillColumns(width, sorted.length), PROGRAMS_ONLY_PX) : fillColumns(width, sorted.length);
+    const columnPx = programsOnly ? Math.min(fillColumns(width, sorted.length), PROGRAMS_ONLY_PX) : fillColumns(width, sorted.length);
     const room = width - GUTTER_PX;
     const wantPx = room > 0 && room < columnPx + EXPAND_PX + GAP_PX ? Math.max(EXPAND_NARROW_PX, room - columnPx - GAP_PX) : EXPAND_PX;
     // One whole column fewer when that is still roomy enough and lets the widened column fit without
@@ -510,7 +509,7 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
     let at = 0;
     let expand = null;
     const columns = sorted.map(({ planned, room: record, name }) => {
-        const column = coverageColumn({ planned, room: record, roomName: name, range, words, covers: (covers ?? []).filter((c) => (c.programId ?? c.roomId) === planned.roomId) });
+        const column = coverageColumn({ planned, room: record, roomName: name, range, words, covers: (covers ?? []).filter((c) => coverPlaceId(c) === planned.roomId) });
         let opened = false;
         const segments = column.segments.map((seg) => {
             const on = isChosen(record.id, seg);

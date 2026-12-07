@@ -1,5 +1,6 @@
 import { DEFAULT_WORDS } from 'c/kvellWords';
-import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, youngestFirst, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
+import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortAgeGroups, youngestFirst, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
+import { sortPlaces } from 'c/coveragePlaces';
 
 const room = (extra) => ({ id: null, name: 'Garden', displayOrder: '', childCount: '4', napStart: '', napEnd: '', active: true, ageGroupIds: [], ...extra });
 
@@ -22,9 +23,9 @@ describe('a room in words', () => {
 
     test('ROOMS-1 rooms in display order then name (a missing order counts as 0); age groups by name; missing lists are empty', () => {
         const rooms = [{ name: 'b', displayOrder: 1 }, { name: 'a10', displayOrder: 1 }, { name: 'a9', displayOrder: 1 }, { name: 'z' }];
-        expect(sortRooms(rooms).map((r) => r.name)).toEqual(['z', 'a9', 'a10', 'b']);
+        expect(sortPlaces(rooms).map((r) => r.name)).toEqual(['z', 'a9', 'a10', 'b']);
         expect(sortAgeGroups([{ name: 'Twos' }, { name: 'Infants' }]).map((g) => g.name)).toEqual(['Infants', 'Twos']);
-        expect([sortRooms(undefined), sortAgeGroups(null)]).toEqual([[], []]);
+        expect([sortPlaces(undefined), sortAgeGroups(null)]).toEqual([[], []]);
     });
 
     test('ROOMS-6 ROOMS-9 age groups youngest first, as the rooms run: by the first room using each, then unused ones by name; a room\'s own list the same', () => {

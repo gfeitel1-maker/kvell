@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
-import { placesById } from 'c/kvellGrid';
+import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
 // Special programs on Coverage (D106): the small center with a Saturday Family Gym in the Gym

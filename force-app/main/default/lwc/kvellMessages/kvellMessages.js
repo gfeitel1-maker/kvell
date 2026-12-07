@@ -1,6 +1,7 @@
-import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 import { programWhere } from 'c/kvellRoundUp';
+import { placesById, isProgram } from 'c/coveragePlaces';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -50,10 +51,6 @@ function sameKind(a, b) {
         && (a.at ?? null) === (b.at ?? null);
 }
 
-/** A special program's id, standing where a room's does (R27, R29). */
-function isProgram(data, id) {
-    return !(data.rooms ?? []).some((r) => r.id === id) && (data.programs ?? []).some((p) => p.id === id);
-}
 
 /** Two days are the same when every stretch is. */
 export function sameDay(a, b) {
@@ -218,7 +215,8 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     if (changed.length) lines.push('', 'What changed:', ...changed.map((l) => `- ${l}`));
     lines.push('');
     // MSG-36: on a closed day with a special program running, where they are in it is still told.
-    if (plan.closed && !(plan.programsOnly && now.length)) lines.push(`The center is closed that day.`);
+    const status = dayStatus(plan);
+    if (status === 'closed' || (status === 'programsOnly' && !now.length)) lines.push(`The center is closed that day.`);
     else if (!now.length) lines.push(`You aren't on the plan that day.`);
     else lines.push('Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`));
     lines.push('', 'Thank you,', (data.center?.name ?? '').trim() || 'Kvell');
@@ -268,9 +266,9 @@ function listed(items) {
 function roomName(data, roomId, at) {
     // A special program's id stands where a room's does (R27, R29): its name is said, then where it is
     // (MSG-36): "Saturday Family Gym in the Gym".
-    const room = (data.rooms ?? []).find((r) => r.id === roomId);
-    if (room) return room.name?.trim() || `${aWord('room', data.words)} no longer listed`;
-    const program = (data.programs ?? []).find((p) => p.id === roomId);
+    const place = placesById(data).get(roomId);
+    if (place?.kind === 'room') return place.name?.trim() || `${aWord('room', data.words)} no longer listed`;
+    const program = place?.kind === 'program' ? (data.programs ?? []).find((p) => p.id === roomId) : null;
     if (!program) return `${aWord('room', data.words)} no longer listed`;
     // MSG-40: where it was when the stretch was kept (`at`), so a program moved says both places.
     const where = typeof at === 'string' ? at : programWhere(data, program.id);

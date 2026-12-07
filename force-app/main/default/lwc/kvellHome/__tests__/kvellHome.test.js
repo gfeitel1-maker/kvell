@@ -452,14 +452,18 @@ describe('home', () => {
         expect(snow.shadowRoot.querySelector('.kv-notice p').textContent).toBe('Today is a no-school day. Snow day.');
         opened(snow);
         snow.shadowRoot.querySelector('[data-action="next-open-day"]').click();
-        // With no open day in the records held, there is no link.
+        // R34: the next open day is found as Coverage finds it (SHOW-108), past the records held:
+        // whether the center opens depends only on its open weekdays and special days.
         const held = render({ ...smallCenter(), range: { from: '2026-12-12', to: '2026-12-13' } }, '2026-12-12');
-        expect([held.shadowRoot.querySelector('.kv-notice p').textContent, held.shadowRoot.querySelector('[data-action="next-open-day"]')]).toEqual(["Today is a closed day. The center doesn't open on Saturdays.", null]);
-        const { closedWhy, nextOpenDay } = require('c/kvellRoundUp');
-        // Every room closed one by one: closed, with no reason to give; a center open every day has no next open day within 60 days only when every day is closed.
+        const heldDays = opened(held);
+        expect(held.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        held.shadowRoot.querySelector('[data-action="next-open-day"]').click();
+        expect(heldDays.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
+        const { whyClosed, nextOpenDay } = require('c/coverageRules');
+        // Every room closed one by one: the center isn't closed, so there is no reason to give; no open day in a year is null.
         const allRooms = smallCenter();
         allRooms.center = { ...allRooms.center, specialDays: allRooms.rooms.map((r, i) => ({ id: `x${i}`, date: MONDAY, label: 'Trip', closed: true, roomIds: [r.id] })) };
-        expect(closedWhy(allRooms, MONDAY)).toBe('');
+        expect(whyClosed(allRooms.center, MONDAY)).toBeNull();
         const never = smallCenter();
         never.center = { ...never.center, specialDays: [{ id: 'all', date: '2026-12-08', repeatUntil: '2027-12-31', label: 'Closed', closed: true }], openWeekdays: [2] };
         expect(nextOpenDay(never, MONDAY)).toBeNull();

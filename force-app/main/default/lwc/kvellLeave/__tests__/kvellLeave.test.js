@@ -703,16 +703,16 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toEqual([]);
     });
 
-    test('a center without open weekdays set counts every day as open', async () => {
+    test('R34 a center without open weekdays set opens Monday to Friday, as the rules plan it', async () => {
         const data = center();
         delete data.center;
         delete data.absences;
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-12', start: null, end: null };
+        data.requests[0] = { ...data.requests[0], startDate: '2026-12-12', endDate: '2026-12-14', start: null, end: null };
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes[0].record.date).toBe('2026-12-12');
+        expect(sent()[0].changes.filter((c) => c.kind === 'absence').map((c) => c.record.date)).toEqual(['2026-12-14']);
     });
 });
 
@@ -933,6 +933,21 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         await flush();
         expect(rows(el).find((r) => r.dataset.id === 'rq-new').getAttribute('aria-pressed')).toBe('true');
         expect($(el, '[data-note="unchecked"]')).not.toBeNull();
+    });
+
+    test('LEAVE-2 R34 "next week" runs over the center\'s own open days, pasted or read from an email', async () => {
+        const data = center();
+        data.center = { ...data.center, openWeekdays: [1, 2, 3, 4, 5, '6'] };
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-action="add"]');
+        await setField(panel(el, 'add'), 'textarea', 'From: ana@center.test\n\nI am out all next week', 'input');
+        await click(el, '[data-action="save-request"]');
+        expect(sent()[0].record).toMatchObject({ teacherId: 't-ana', startDate: '2026-12-14', endDate: '2026-12-19' });
+        // An email not yet read is read the same way when it is shown.
+        const mailed = render(center({ center: data.center, requests: [{ id: 'rq-m', source: 'email', status: 'new', text: 'From: ana@center.test\n\nI am out all next week' }] }));
+        await choose(mailed, 'rq-m');
+        expect([$(mailed, 'input[data-field="startDate"]').value, $(mailed, 'input[data-field="endDate"]').value]).toEqual(['2026-12-14', '2026-12-19']);
     });
 
     test('LEAVE-1 only an active teacher is matched to the sender', async () => {

@@ -1,26 +1,20 @@
 import { LightningElement, api } from 'lwc';
-import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates, programDayDates, programDayOccurs, openWeekdays } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { plural as pluralOf } from 'c/kvellRoomFacts';
 import { NO_NAME, clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
+import { sortPlaces } from 'c/coveragePlaces';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
-const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 let tokens = 0; // each save's own token, so only the answer to it settles it
 
 // ---------- special days: the checks Setup and the Calendar share (SETUP-6, SETUP-13, R11, D51) ----------
-
-/** The center's open weekdays, Monday (1) to Sunday (7); no days set reads as Monday to Friday (R2). */
-export function openWeekdaysOf(center) {
-    return [...(center?.openWeekdays ?? WEEKDAYS_DEFAULT)].filter((n) => ALL_WEEKDAYS.includes(n));
-}
 
 export function isDate(value) {
     try {
@@ -176,7 +170,7 @@ function beforeHeld(date, data) {
  */
 function alreadyClosed(d, data, others, words) {
     const day = weekdayOf(d.date);
-    if (!openWeekdaysOf(data.center).includes(day)) {
+    if (!openWeekdays(data.center).includes(day)) {
         return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
     }
     const closing = others.filter((x) => x.closed);
@@ -543,7 +537,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get openDays() {
-        return openWeekdaysOf(this.center);
+        return openWeekdays(this.center);
     }
 
     get year() {
@@ -1032,10 +1026,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     get editorRooms() {
         const chosen = new Set(this.editor.roomIds);
-        const active = (this.source.rooms ?? [])
-            .filter((r) => r.active !== false)
-            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(roomNameIn(this.source, a.id), roomNameIn(this.source, b.id)))
-            .map((r) => r.id);
+        const active = sortPlaces((this.source.rooms ?? []).filter((r) => r.active !== false)).map((r) => r.id);
         const others = [...chosen].filter((id) => !active.includes(id));
         return [...active, ...others].map((id, i) => ({
             id,
@@ -1351,9 +1342,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** The rooms in use, in display order, and the one held if it is no longer in use. */
     get programRoomOptions() {
-        const rooms = (this.source.rooms ?? [])
-            .filter((r) => r.active !== false || r.id === this.program.roomId)
-            .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(roomNameIn(this.source, a.id), roomNameIn(this.source, b.id)));
+        const rooms = sortPlaces((this.source.rooms ?? []).filter((r) => r.active !== false || r.id === this.program.roomId));
         return rooms.map((r) => ({ id: r.id, name: r.active === false ? `${roomNameIn(this.source, r.id)} (not in use)` : roomNameIn(this.source, r.id), selected: r.id === this.program.roomId }));
     }
 

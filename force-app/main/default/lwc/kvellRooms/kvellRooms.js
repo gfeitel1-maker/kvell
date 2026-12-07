@@ -1,9 +1,10 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
+    ageGroupsWord, AgeGroupsWord, nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 import { clock } from 'c/kvellGrid';
+import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
 
 let tokens = 0; // each save's own token, so only the answer to it settles that save
@@ -249,7 +250,7 @@ export default class KvellRooms extends LightningElement {
         const w = this.words;
         const groups = this.youngestFirst;
         const wanted = this.query.trim().toLowerCase();
-        return sortRooms(this.roomList).filter((room) => !wanted || nameOf(room).toLowerCase().includes(wanted)).map((room) => {
+        return sortPlaces(this.roomList).filter((room) => !wanted || nameOf(room).toLowerCase().includes(wanted)).map((room) => {
             const name = nameOf(room);
             const chosen = this.isChosen('room', room.id);
             return {
