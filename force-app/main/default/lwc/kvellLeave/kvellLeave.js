@@ -8,7 +8,7 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
@@ -1405,12 +1405,46 @@ export default class KvellLeave extends LightningElement {
     /** Record absence opens the editor empty, or as the admin left it (while one is being changed, starts a new one instead). Nothing is made until it is pressed in the form. */
     startRecording() {
         if (this.editingId) this.stopEditing();
+        // A new absence pressed before the screen last went, its answer heard meanwhile: it comes back
+        // as the absence made, with what was changed after the press sent to it, never as a second
+        // absence (SHOW-134).
+        if (this.resumeMade()) {
+            this.recording = true;
+            this.asking = NOT_ASKING;
+            this.focusNext = '[data-panel="record"] h2';
+            return;
+        }
         // A new absence still being made comes back to its form, with what was changed after its press.
         const key = this.recordKey(null);
         if (waiting(forget(this.away, (about) => about.key !== key))) this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
         this.recording = true;
         this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] h2';
+    }
+
+    /**
+     * A kept new absence whose press was made and whose save no longer waits here: the absence made
+     * (found again in the records) opens with the change kept after the press sent to it; not in the
+     * records, it comes back held, to check before pressing again. True when it was one.
+     */
+    resumeMade() {
+        const key = this.recordKey(null);
+        const left = kept(key);
+        if (!left?.making || waiting(forget(this.away, (about) => about.key !== key))) return false;
+        letGo(key);
+        const made = madeFrom(left, this._data?.absences, (a) => a.teacherId === left.draft.teacherId && a.date === left.draft.date);
+        if (!made) {
+            this.rec = resume({ draft: left.draft, baseline: left.baseline, refused: true });
+            this.tell(`The new ${word('absence', this.words)} isn't in the list. Check the ${word('absences', this.words)} before you press ${this.recordLabel} again.`);
+            return true;
+        }
+        this.putAway(this.rec);
+        this.editingId = made.id;
+        this.recordSearch = null;
+        this.rec = resume({ draft: left.draft, baseline: this.absenceValues(made) });
+        this.recording = true;
+        this.finishRecord({ leaving: true });
+        return true;
     }
 
     /** Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9). */
@@ -1925,13 +1959,23 @@ export default class KvellLeave extends LightningElement {
     /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */
     disconnectedCallback() {
         if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), keptOf(this.req));
-        keep(this.recordKey(this.editingId), keptOf(this.rec));
+        // A new absence in flight with nothing changed after its press: nothing to keep (its save goes
+        // to the frame); otherwise what can't be saved yet, or was changed after the press, is kept.
+        if (!this.editingId && isWaiting(this.rec) && !hasChanges(this.rec.ed)) letGo(this.recordKey(null));
+        else keep(this.recordKey(this.editingId), keptOf(this.rec));
+        // Saves still waiting go to the frame, which answers them (SHOW-134).
+        handOff(merge(merge(this.away, this.req?.saves), this.rec?.saves));
+        this.away = NO_SAVES;
     }
 
     /** A new absence left when it couldn't be saved yet comes back with the screen (SHOW-134). */
     connectedCallback() {
+        // Saves handed to the frame when this screen last went, still waiting: back here.
+        this.away = merge(this.away, takeOrphans((key) => key.startsWith('leave:')));
         const left = kept(this.recordKey(null));
-        if (!left) return;
+        // One pressed before it went comes back when Record absence opens: still being made (its
+        // save taken back) or made since (resumeMade), never as a fresh form to press twice.
+        if (!left || left.making) return;
         letGo(this.recordKey(null));
         this.rec = resume(left);
     }

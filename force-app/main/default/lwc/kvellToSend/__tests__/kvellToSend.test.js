@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
@@ -58,6 +59,7 @@ afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
     forgetKept();
+    forgetOrphans();
 });
 /** Type in the message's text and, unless told not to, leave the box (which finishes it). */
 /** The "Not saved yet" line, each control and word on its own. */
@@ -439,6 +441,78 @@ describe('MSG-4 R19 the channel can be changed in the panel', () => {
         group.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
         await flush();
         expect(sent()).toHaveLength(1);
+    });
+});
+
+describe('MSG-42 SHOW-134 Send right after typing or picking a channel', () => {
+    const sends = (sent) => sent().filter((c) => c.type === 'sendMessages');
+    const sendButton = () => $('[data-action="send"]');
+
+    test('MSG-42 the text left, its save waiting: Send stays usable, and a click sends once that save is answered yes', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana');
+        expect(sent()).toHaveLength(1);
+        // The click lands after the box was left: Send must not have greyed out under it.
+        expect(sendButton().disabled).toBe(false);
+        await click(el, '[data-action="send"]');
+        expect(sends(sent)).toEqual([]);
+        expect(text($('.status'))).toMatch(/^Saving the text first\./);
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(sends(sent)).toEqual([expect.objectContaining({ type: 'sendMessages', ids: ['m1'] })]);
+    });
+
+    test('MSG-42 the channel picked, its save waiting: Send stays usable, and a click says why nothing was sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        const copy = $$(el, 'input[name="channel"]')[1];
+        copy.checked = true;
+        copy.dispatchEvent(new CustomEvent('change'));
+        $(el, 'fieldset').dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+        await flush();
+        expect(sent().map((c) => c.record)).toEqual([{ id: 'm1', channel: 'copy' }]);
+        expect(sendButton().disabled).toBe(false);
+        await click(el, '[data-action="send"]');
+        expect(sends(sent)).toEqual([]);
+        expect(text($('.status'))).toBe('Saving the new way to send it first. Nothing was sent: check how it goes, then send it again.');
+    });
+
+    test('MSG-42 SHOW-134 the screen goes while a text saves: back, the message takes that save back, never sent twice; a Send waiting for it never goes', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana', false);
+        await click(el, '[data-action="send"]');
+        expect(sent()).toHaveLength(1);
+        document.body.removeChild(el);
+        const back = render();
+        const sentBack = saves(back);
+        await choose(back, 'm1');
+        expect([$(back, 'textarea[data-field="body"]').value, sentBack()]).toEqual(['New words for Ana', []]);
+        back.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect([sends(sentBack), sends(sent)]).toEqual([[], []]);
+        // Heard by the frame instead (To send gone again): still no send.
+        await typeText('Newer words', true);
+        const token = sentBack().at(-1).token;
+        document.body.removeChild(back);
+        expect(frameHeard({ token, ok: true })).toEqual(expect.objectContaining({ change: null }));
+    });
+
+    test('SHOW-134 a text refused while the screen was gone comes back refused: nothing sent on opening it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana');
+        document.body.removeChild(el);
+        frameHeard({ token: sent()[0].token, ok: false, error: 'No.' });
+        const back = render();
+        const sentBack = saves(back);
+        await choose(back, 'm1');
+        expect([$(back, 'textarea[data-field="body"]').value, sentBack()]).toEqual(['New words for Ana', []]);
     });
 });
 

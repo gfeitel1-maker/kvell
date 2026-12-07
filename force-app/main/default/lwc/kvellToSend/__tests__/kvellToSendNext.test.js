@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 // Every name is invented. Ana and Dov have addresses; Cara prefers Copy.
@@ -40,6 +41,7 @@ const click = async (el, sel) => {
 
 afterEach(() => {
     forgetKept();
+    forgetOrphans();
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 

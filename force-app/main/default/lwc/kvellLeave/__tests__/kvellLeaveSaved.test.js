@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
@@ -55,6 +56,7 @@ afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
     forgetKept();
+    forgetOrphans();
 });
 
 describe('LEAVE-60 after recording an absence, Kvell says what it does to that day', () => {
@@ -229,6 +231,74 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
         await flush();
         expect(sent()).toHaveLength(2);
         expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+    });
+});
+
+describe('SHOW-134 saves outlive the Time off screen; a new absence is never recorded twice', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    async function pickReason(el, reason) {
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = reason;
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+    }
+    async function openRecord(el) {
+        await click(el, '[role="tab"][data-section="absences"]');
+        await click(el, '[data-action="record"]');
+    }
+
+    test('SHOW-134 LEAVE-16 the screen goes while a new absence is being made, back before its answer: Record absence takes that save back, never a second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        document.body.removeChild(el);
+        const back = render();
+        const sentBack = saves(back);
+        await openRecord(back);
+        expect([$(back, '[data-panel="record"] select[data-field="reason"]').value, text($(back, '[data-status="record"]'))]).toEqual(['Sick', 'Saving…']);
+        await click(back, '[data-action="save-absence"]');
+        expect(sentBack()).toEqual([]);
+        back.data = data({ absences: [MADE] });
+        back.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sentBack()).toEqual([expect.objectContaining({ type: 'saveRecord', kind: 'absence', record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
+    });
+
+    test('SHOW-134 LEAVE-16 the screen goes while a new absence is being made, the frame hears yes: back, the change goes to the absence made, never a second one', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        document.body.removeChild(el);
+        expect(frameHeard({ token: sent()[0].token, ok: true })).not.toBeNull();
+        const back = render(data({ absences: [MADE] }));
+        const sentBack = saves(back);
+        await openRecord(back);
+        // The absence made, opened: its own editor, not a fresh Record absence to press again.
+        expect($(back, '[data-action="save-absence"]')).toBeNull();
+        expect(sentBack().filter((c) => !c.record?.id)).toEqual([]);
+        expect(sentBack()).toEqual([expect.objectContaining({ record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
+    });
+
+    test('SHOW-134 an absence\'s change refused while the screen was gone comes back refused: nothing sent on opening it', async () => {
+        const el = render(data({ absences: [MADE] }));
+        const sent = saves(el);
+        await click(el, '[role="tab"][data-section="absences"]');
+        $(el, 'tr[data-id="a-new"]').click();
+        await flush();
+        await pickReason(el, 'Sick');
+        expect(sent()).toHaveLength(1);
+        document.body.removeChild(el);
+        frameHeard({ token: sent()[0].token, ok: false, error: 'No.' });
+        const back = render(data({ absences: [MADE] }));
+        const sentBack = saves(back);
+        await click(back, '[role="tab"][data-section="absences"]');
+        $(back, 'tr[data-id="a-new"]').click();
+        await flush();
+        expect([$(back, '[data-panel="record"] select[data-field="reason"]').value, sentBack(), Boolean($(back, '[data-panel="record"] [data-action="try-again"]'))]).toEqual(['Sick', [], true]);
     });
 });
 

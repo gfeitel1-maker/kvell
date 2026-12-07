@@ -2,9 +2,9 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
-import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
 import { keep, kept, letGo, keptKeys } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
 
@@ -487,8 +487,21 @@ export default class KvellToSend extends LightningElement {
             this.text = null;
             return;
         }
-        const left = kept(this.textKey(m.id));
-        letGo(this.textKey(m.id));
+        const key = this.textKey(m.id);
+        // Its text still saving (left before the answer, or handed to the frame when the screen
+        // went): the box takes that save back, so it is answered here and never sent twice (SHOW-134).
+        const mine = forget(this.away, (about) => about.key !== key);
+        if (waiting(mine)) {
+            this.away = forget(this.away, { key });
+            const later = kept(key);
+            letGo(key);
+            const last = waitingFor(mine).at(-1);
+            this.text = { ...start({ body: m.body }), ed: { draft: later?.draft ?? last.draft, baseline: last.draft }, saves: mine, again: true, status: SAVING };
+            this.status = SAVING;
+            return;
+        }
+        const left = kept(key);
+        letGo(key);
         this.text = left ? resume(left) : start({ body: m.body });
         // One kept refused comes back refused: only a new edit or Try again sends it (SHOW-134).
         if (left) this.finishText();
@@ -524,6 +537,14 @@ export default class KvellToSend extends LightningElement {
     disconnectedCallback() {
         this.sendAfter = null;
         if (this.text && this.chosenId && notSaved(this.text)) keep(this.textKey(this.chosenId), keptOf(this.text));
+        // Text saves still waiting go to the frame, which answers them (SHOW-134); a Send never goes with them.
+        handOff(merge(this.away, this.text?.saves));
+        this.away = NO_SAVES;
+    }
+
+    /** Text saves handed to the frame when this screen last went, still waiting: back here, so a message opened again takes its save back. */
+    connectedCallback() {
+        this.away = merge(this.away, takeOrphans((key) => key.startsWith('tosend:')));
     }
 
     /** The text finished (left): saved as the admin's own, so Kvell no longer rewrites it (MSG-5). `byHand`: Try again. */
@@ -653,13 +674,25 @@ export default class KvellToSend extends LightningElement {
             isCopy: m.channel !== 'email',
             sendLabel: m.status === 'failed' ? 'Retry' : 'Send',
             sendName: `${m.status === 'failed' ? 'Retry' : 'Send'} the ${word('message', words)} to ${name}`,
-            sendDisabled: !route.canEmail || this.busy,
+            // Send stays usable while only this message's own text or channel save waits: the box left
+            // just before the click starts one, and the button must not grey out under the click (MSG-42).
+            sendDisabled: !route.canEmail || this.sendBusy,
+            sendBusy: this.sendBusy,
             busy: this.busy,
             askingDiscard: this.asking === 'discard',
             discardQuestion: `Don't send this ${word('message', words)}? It stays in Salesforce, marked as not sent.`,
             textLabel: `What ${name} will read`,
             sentLine: m.status === 'sent' ? sentLine(m, center.timeZone) : ''
         };
+    }
+
+    /** A decision waits other than the chosen message's own channel save (its text save never blocks a Send: the Send waits for it). */
+    get sendBusy() {
+        return waiting(this.actions, (about) => !this.isOwnChannelSave(about));
+    }
+
+    isOwnChannelSave(about) {
+        return about?.what === 'save' && Boolean(about.channel) && about.id === this.chosenId;
     }
 
     /** A save of this screen's waits: a decision, or the text. */
@@ -716,7 +749,7 @@ export default class KvellToSend extends LightningElement {
         this.pendingChannel = null;
         const m = this.chosen;
         if (!channel || !m || channel === m.channel) return;
-        this.save({ id: m.id, channel }, 'Saving…');
+        this.save({ id: m.id, channel }, 'Saving…', 'save', { id: m.id, channel });
     }
 
     /** The draft listed after this one (by date, then name, as the list shows them), or null. */
@@ -747,6 +780,12 @@ export default class KvellToSend extends LightningElement {
      * still saving goes first and the message after it, once saved; one that can't be saved holds it.
      */
     sendSaved(ids, said, next, why) {
+        // The way to send it changed just before the click (the group left as Send was pressed): the
+        // button pressed was for the old way, so nothing goes; it is said, never silent (MSG-42).
+        if (waiting(this.actions, (about) => this.isOwnChannelSave(about))) {
+            this.status = 'Saving the new way to send it first. Nothing was sent: check how it goes, then send it again.';
+            return;
+        }
         if (waiting(this.actions)) return;
         this.finishText();
         if (heldReason(this.text)) {
@@ -827,9 +866,9 @@ export default class KvellToSend extends LightningElement {
         this.track({ type: 'sendMessages', ids }, { what: 'send', ids, next }, said);
     }
 
-    save(record, said, what = 'save') {
+    save(record, said, what = 'save', more = {}) {
         if (waiting(this.actions)) return;
-        this.track({ type: 'saveRecord', kind: 'message', record }, { what }, said);
+        this.track({ type: 'saveRecord', kind: 'message', record }, { what, ...more }, said);
     }
 
     /** One decision sent with its own token, settled only by its own answer (SHOW-135). */

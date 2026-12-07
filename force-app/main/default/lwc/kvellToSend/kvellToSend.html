@@ -125,8 +125,8 @@
                                     </template>
                                     <template lwc:else>
                                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy" onclick={copyText}>Copy the text</button>
-                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.busy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={markSent}>Mark as sent</button>
-                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.busy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
+                                        <button class="kv-button kv-focus" data-action="mark-sent" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={markSent}>Mark as sent</button>
+                                        <button lwc:if={panel.hasNext} class="kv-button kv-button_secondary kv-focus" data-action="send-next" disabled={panel.sendBusy} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendAndNext}>{panel.nextLabel}</button>
                                     </template>
                                     <button class="kv-button kv-button_text kv-focus" data-action="discard" disabled={panel.busy} onclick={askDiscard}>Don't send</button>
                                 </div>

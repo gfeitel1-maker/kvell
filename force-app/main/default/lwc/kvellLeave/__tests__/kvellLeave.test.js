@@ -13,6 +13,7 @@ import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { planDay, coverOptions } from 'c/coverageRules';
 import { utf8Encode } from 'c/kvellSheets';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -131,6 +132,7 @@ afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
     forgetKept(); // drafts kept while away last the tab; each test starts afresh
+    forgetOrphans(); // so do saves handed to the frame when a screen went
 });
 /** The Accepts sent, without the autosaves of the request's fields (SHOW-134). */
 const accepts = (sent) => sent().filter((c) => c.type === 'saveRecords');
