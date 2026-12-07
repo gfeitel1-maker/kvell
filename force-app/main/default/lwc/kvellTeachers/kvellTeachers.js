@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
@@ -46,6 +46,9 @@ const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** A block as its form holds it (the shape a Change form opens with). */
 const formOfBlock = (b, key) => ({ key, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' });
 /** ... and a block form's: the block, or a new one on its day. */
+/** Said when an action on the usual schedule waits for a save of it still under way. */
+const SCHEDULE_SAVING = 'A change to this usual schedule is still saving. Try again once it says Saved.';
+
 const blockKey = (teacherId, form) => `teachers:block:${teacherId}:${form.id ?? `new-${form.day}`}`;
 
 /**
@@ -314,6 +317,7 @@ export default class KvellTeachers extends LightningElement {
 
     /** Saves handed to the frame when this screen last went, still waiting: back here (SHOW-134). */
     connectedCallback() {
+        this.connected = true;
         this.away = merge(this.away, takeOrphans((key) => key.startsWith('teachers:')));
     }
 
@@ -322,6 +326,7 @@ export default class KvellTeachers extends LightningElement {
      * the saves still waiting go to the frame, which answers them (SHOW-134).
      */
     disconnectedCallback() {
+        this.connected = false;
         this.keepDrafts();
         handOff(merge(merge(this.away, this.state.teacher?.saves), this.state.block?.saves));
         this.away = NO_SAVES;
@@ -696,8 +701,27 @@ export default class KvellTeachers extends LightningElement {
         if (!st || st.ed.draft.mode) return st;
         const form = st.ed.draft;
         const teacherId = this.state.chosenId;
-        const planOf = (draft) => planChange(this.state.data, this.state.today, { action: 'save', teacherId, block: draft });
+        const today = this.state.today;
+        // Planned against the records as they are when the change goes: this screen's while it is
+        // shown, else the latest the frame holds (a change sent after the screen has gone, SHOW-134).
+        const records = () => (this.connected === false ? latestRecords() ?? this.state.data : this.state.data);
+        let lands = null; // where this change lands once saved: the block a later change goes to
+        // The block a draft changes: its own while it still applies; once this save has ended it
+        // and started a new one from today (a block that applied before today, TEACH-9), the new
+        // one, so a change queued behind it never ends the old block again or makes another.
+        const target = (draft, data) => {
+            if (!draft.id || !lands) return draft;
+            const mine = currentBlocks(data, teacherId, today);
+            if (mine.some((b) => b.id === draft.id)) return draft;
+            const landed = mine.find((b) => sameBlock(b, lands));
+            return landed ? { ...draft, id: landed.id } : draft;
+        };
+        const planOf = (draft) => {
+            const data = records();
+            return planChange(data, today, { action: 'save', teacherId, block: target(draft, data) });
+        };
         const plan = planOf(form);
+        lands = plan.lands;
         if (plan.ok && !plan.change) {
             // What the records already hold: nothing to send.
             const next = { ...st, ed: edited(form), errors: {}, held: '' };
@@ -778,6 +802,10 @@ export default class KvellTeachers extends LightningElement {
     /** Move… or Copy…'s button: refused in words by the field (TEACH-41), or sent as one change (TEACH-42). */
     saveMove(form) {
         if (waiting(this.actions, { key: form.key })) return; // still being saved: a second press sends nothing
+        if (this.scheduleSaving(form.id)) {
+            this.update({ status: SCHEDULE_SAVING });
+            return;
+        }
         const to = { weekday: form.weekday, start: form.start, end: form.end };
         const plan = planChange(this.state.data, this.state.today, { action: form.mode, blockId: form.id, to });
         if (!plan.ok) {
@@ -789,13 +817,28 @@ export default class KvellTeachers extends LightningElement {
             this.closeBlock(plan.said, this.blockOpener());
             return;
         }
-        this.sendAction(plan.change, { key: form.key, done: plan.done, failed: plan.failed, lands: plan.lands });
+        this.sendAction(plan.change, { key: form.key, blockId: form.id, done: plan.done, failed: plan.failed, lands: plan.lands });
         this.update({ block: { ...this.state.block, errors: {} }, status: plan.said });
     }
 
     /** Move… or Copy…'s own button. */
     saveMoveForm() {
         this.saveMove(this.state.block.ed.draft);
+    }
+
+    /**
+     * A save still waits that is about to change block `blockId` (its form's change, one handed to
+     * the screen, or an action on it), or, with no block given (Copy the first day, which replaces
+     * every day), any save to this teacher's usual schedule. An action planned now would be planned
+     * against a block that save may end and replace (TEACH-9), so it sends nothing and says so.
+     */
+    scheduleSaving(blockId) {
+        const teacherId = this.state.chosenId;
+        const about = (a) => a?.kind === 'block' && a.teacherId === teacherId && (!blockId || a.draft?.id === blockId);
+        const form = this.state.block;
+        return (isWaiting(form) && (!blockId || form.ed.draft.id === blockId))
+            || waiting(this.away, about)
+            || waiting(this.actions, (a) => !blockId || a?.blockId === blockId);
     }
 
     /** An action sent with a token of its own, settled only by the answer to it (answerAction). */
@@ -865,7 +908,11 @@ export default class KvellTeachers extends LightningElement {
         const own = this.state.block?.ed.draft.id === b.id;
         const note = own ? '' : this.finishAndKeepBlock();
         if (own) letGo(blockKey(this.state.chosenId, this.state.block.ed.draft));
-        this.sendAction(plan.change, { done: plan.done, failed: plan.failed, lands: plan.lands });
+        if (this.scheduleSaving(b.id)) {
+            this.update({ drop: null, block: null, status: [note, SCHEDULE_SAVING].filter(Boolean).join(' ') });
+            return;
+        }
+        this.sendAction(plan.change, { blockId: b.id, done: plan.done, failed: plan.failed, lands: plan.lands });
         this.update({ drop: null, block: null, status: [plan.said, note].filter(Boolean).join(' ') });
     }
 
@@ -916,8 +963,13 @@ export default class KvellTeachers extends LightningElement {
         const own = open?.ed.draft.id === b.id;
         if (own) letGo(blockKey(this.state.chosenId, open.ed.draft));
         const note = open && !own ? this.finishAndKeepBlock() : '';
+        if (own && isWaiting(open)) this.away = merge(this.away, open.saves);
+        if (this.scheduleSaving(b.id)) {
+            this.update({ block: null, status: [note, SCHEDULE_SAVING].filter(Boolean).join(' ') });
+            return;
+        }
         const plan = planChange(this.state.data, this.state.today, { action: 'remove', blockId: b.id });
-        this.sendAction(plan.change, { done: plan.said.replace('Removing', 'Removed'), failed: "The block wasn't removed" });
+        this.sendAction(plan.change, { blockId: b.id, done: plan.said.replace('Removing', 'Removed'), failed: "The block wasn't removed" });
         // The Remove button goes with the block: land on its day's add button instead.
         this.focusNext = `.day[data-day="${weekdayNumber(b.weekday)}"] [data-action="add-block"]`;
         this.update({ block: null, status: [plan.said, note].filter(Boolean).join(' ') });
@@ -948,8 +1000,12 @@ export default class KvellTeachers extends LightningElement {
     copyFirstDay() {
         // The records may have changed since the question was asked: checked again, nothing is sent
         // rather than empty the other days and then have Salesforce refuse the copies.
-        const plan = planChange(this.state.data, this.state.today, { action: 'copyFirstDay', teacherId: this.state.chosenId });
         this.focusNext = '[data-action="copy"]';
+        if (this.scheduleSaving()) {
+            this.update({ copying: false, status: SCHEDULE_SAVING });
+            return;
+        }
+        const plan = planChange(this.state.data, this.state.today, { action: 'copyFirstDay', teacherId: this.state.chosenId });
         if (!plan.ok) {
             this.update({ copying: false, status: plan.why });
             return;

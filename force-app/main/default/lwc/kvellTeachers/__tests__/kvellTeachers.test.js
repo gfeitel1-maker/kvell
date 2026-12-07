@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { forgetOrphans, frameHeard, noteRecords } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
@@ -2352,5 +2352,85 @@ describe('SHOW-134 re-review: a new teacher or block is never made twice; saves 
         const again = listen(back, 'save');
         await choose(back, 't-ana');
         expect([$(back, '[data-field="email"]').value, again.mock.calls.length, Boolean($(back, '[data-action="retry"]'))]).toEqual(['ana@example.org', 0, true]);
+    });
+});
+
+describe('SHOW-134 round 3: a block change queued behind a save is planned again when it goes', () => {
+    // Ana's Monday block started before today: changing it ends it yesterday and starts a new one today.
+    const before = () => center({ usualBlocks: [block('1', 't-ana', 'room', 1, '07:00', '18:00', { roomId: 'r-tod' })] });
+    // The records once that first save is done: the old block ended, the new one (7 to 5) from today.
+    const after = (data) => ({ ...data, usualBlocks: [{ ...data.usualBlocks[0], effectiveUntil: YESTERDAY }, block('2', 't-ana', 'room', 1, '07:00', '17:00', { roomId: 'r-tod', effectiveFrom: MONDAY, effectiveUntil: '2027-06-30' })] });
+    async function endAt5ThenAt4(el) {
+        await choose(el, 't-ana');
+        daySection(el, 1).querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-field="end"]', '17:00', $(el, '[data-form]'));
+        await type(el, '[data-field="end"]', '16:00', $(el, '[data-form]'));
+    }
+    // The change queued behind it must change the block the first save made, in place: never end the
+    // old block again or start another new one (two overlapping blocks).
+    const inPlace = { type: 'saveRecord', kind: 'usualBlock', record: { id: '2', kind: 'room', roomId: 'r-tod', weekday: 1, start: '07:00', end: '16:00' } };
+
+    test('TEACH-9 SHOW-134 with the form still open', async () => {
+        const data = before();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await endAt5ThenAt4(el);
+        expect(changes(saved)).toHaveLength(1);
+        el.data = after(data);
+        await answer(el, saved);
+        expect(changes(saved)).toHaveLength(2);
+        expect(changes(saved)[1]).toEqual({ ...inPlace, token: expect.any(String) });
+    });
+
+    test('TEACH-9 SHOW-134 with the form closed while the first save waits', async () => {
+        const data = before();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await endAt5ThenAt4(el);
+        $(el, '[data-form] [data-action="close-block"]').click();
+        await flush();
+        const first = changes(saved)[0].token;
+        el.data = after(data);
+        el.saved = { token: first, ok: true, error: null };
+        await flush();
+        expect(changes(saved)).toHaveLength(2);
+        expect(changes(saved)[1]).toEqual({ ...inPlace, token: expect.any(String) });
+    });
+
+    test('TEACH-9 SHOW-135 Remove, or Copy the first day, while a block\'s change still saves: nothing sent, said, since that save may end and replace it', async () => {
+        const data = before();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        daySection(el, 1).querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-field="end"]', '17:00', $(el, '[data-form]'));
+        expect(changes(saved)).toHaveLength(1);
+        await removeIt(el, '1');
+        expect([changes(saved).length, $(el, '.status').textContent]).toEqual([1, 'A change to this usual schedule is still saving. Try again once it says Saved.']);
+        $(el, '[data-action="copy"]').click();
+        await flush();
+        $(el, '[data-action="copy-yes"]')?.click();
+        await flush();
+        expect(changes(saved)).toHaveLength(1);
+        // Once saved and the records hold it, Remove goes, on the block the save made.
+        el.data = after(data);
+        el.saved = { token: changes(saved)[0].token, ok: true, error: null };
+        await flush();
+        await removeIt(el, '2');
+        expect(changes(saved)).toHaveLength(2);
+    });
+
+    test('TEACH-9 SHOW-134 with the screen gone: the frame sends it, planned against the records as they now are', async () => {
+        const data = before();
+        const el = render(data);
+        const saved = listen(el, 'save');
+        await endAt5ThenAt4(el);
+        const first = changes(saved)[0].token;
+        document.body.removeChild(el);
+        noteRecords(after(data));
+        const heard = frameHeard({ token: first, ok: true, error: null });
+        expect(heard.change).toEqual({ ...inPlace, token: expect.any(String) });
     });
 });

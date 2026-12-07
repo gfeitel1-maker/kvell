@@ -333,6 +333,14 @@ describe('dragging a block to another day on the usual schedule', () => {
         await drag(el, 'm1', 150);
         expect([status(el), $(el, '[data-form]')]).toEqual(['Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on.', null]);
         expect(changes(saves).map((c) => c.token.split('-')[0])).toEqual(['block', 'block']);
+        // Dragged again while its move still saves: planned against a block that move is about to
+        // change, so it waits, said in words (round 3).
+        await drag(el, 'm1', 150);
+        expect(status(el)).toBe('A change to this usual schedule is still saving. Try again once it says Saved.');
+        expect(saves).toHaveBeenCalledTimes(2);
+        el.saved = { token: changes(saves)[0].token, ok: true };
+        el.saved = { token: changes(saves)[1].token, ok: true };
+        await flush();
         row(el, 'm4').querySelector('[data-action="change"]').click();
         await flush();
         await type(el, 'start', '17:00');
