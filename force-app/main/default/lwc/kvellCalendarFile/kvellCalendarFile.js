@@ -290,8 +290,10 @@ export function readDate(text, yearStart) {
  * day), 2000 to 2100 only, so a small number is never taken for a date. Dates in a date-formatted
  * cell arrive as text already. Excel's 1900 date system, the one Windows and today's Mac Excel use.
  */
+const isSerial = (n) => n >= 36526 && n < 73052; // January 1, 2000 to December 31, 2099
+
 function serialDate(serial) {
-    if (!(serial >= 36526 && serial < 73052)) return null;
+    if (!isSerial(serial)) return null;
     return fromMs(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS);
 }
 
@@ -309,8 +311,11 @@ export function readTime(text) {
     if (typeof text === 'number') {
         // A whole number is an hour, read as the same number written in a CSV ("12", "1") is.
         if (Number.isInteger(text)) return text >= 0 && text <= 23 ? readTime(String(text)) : null;
-        // A time Excel holds as a plain fraction of a day, or a date and time: its time of day.
-        return text > 0 ? clockOf(Math.round((text - Math.floor(text)) * 1440)) : null;
+        // A time Excel holds as a plain fraction of a day, or a date and time (a date's number, as
+        // readDate reads, with a fraction): its time of day. Any other number with a fraction is no
+        // time, as "12.5" written in a CSV isn't.
+        if (text > 0 && text < 1) return clockOf(Math.round(text * 1440));
+        return isSerial(text) ? clockOf(Math.round((text - Math.floor(text)) * 1440)) : null;
     }
     // A date and time in one cell ("2026-09-07 12:00", as a spreadsheet's date and time cell reads): its time.
     const t = String(text ?? '').trim().toLowerCase().replace(/^\d{4}-\d{2}-\d{2}[ t](?=\d{2}:\d{2})/, '');
@@ -343,19 +348,33 @@ const HEADING_ROWS = 10; // the heading row is looked for this far down, as the 
 
 const filled = (row) => row.some((c) => cellText(c) !== '');
 
+const LOOK_AHEAD = 5; // filled rows under a possible heading row looked at for a date
+
 /**
- * The heading row's index, or -1: within the first ten rows, the first that names a date column with
- * a date Kvell can read under it in the next row, so a title above the headings is fine and an
- * event named "Labor Day" is never taken for a heading. With none, the first row with anything in it
- * when it names a date column (its dates then said as unreadable), else none.
+ * The heading row's index, or -1, so a title above the headings is fine and an event named "Labor
+ * Day" is never taken for a heading. Within the first ten rows, in order:
+ * - the first that names a date column with a date Kvell can read under it, in one of the next five
+ *   filled rows before another row naming a date column in the same column (as the headings under a
+ *   title "Important Dates 2026-27" do);
+ * - else the first that names a date column with a date Kvell can read anywhere under it;
+ * - else the first row with anything in it, when it names a date column (its dates then said as
+ *   unreadable); else none.
  */
 function headingRow(rows, yearStart) {
+    const candidates = [];
     for (let i = 0; i < Math.min(rows.length, HEADING_ROWS); i++) {
         const start = csvColumns(rows[i]).start;
-        if (start === undefined) continue;
-        const next = rows.slice(i + 1).find(filled);
-        if (next && readDate(next[start], yearStart)) return i;
+        if (start !== undefined) candidates.push({ i, start });
     }
+    const dated = (row, start) => Boolean(readDate(row[start], yearStart));
+    for (const { i, start } of candidates) {
+        for (const row of rows.slice(i + 1).filter(filled).slice(0, LOOK_AHEAD)) {
+            if (dated(row, start)) return i;
+            if (csvColumns(row).start === start) break;
+        }
+    }
+    const later = candidates.find(({ i, start }) => rows.slice(i + 1).some((row) => dated(row, start)));
+    if (later) return later.i;
     const first = rows.findIndex(filled);
     return first >= 0 && csvColumns(rows[first]).start !== undefined ? first : -1;
 }

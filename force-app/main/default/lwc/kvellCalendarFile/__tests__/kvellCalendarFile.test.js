@@ -355,6 +355,9 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         expect([readTime(12), readTime(1), readTime(7), readTime(13), readTime(0)]).toEqual(['12:00', '13:00', '07:00', '13:00', '00:00']);
         expect([readTime(12), readTime(1)]).toEqual([readTime('12'), readTime('1')]);
         expect([readTime(24), readTime(-1)]).toEqual([null, null]);
+        // A number with a fraction is a time only below 1 (a time of day) or as a date and time; else none, as "12.5" in a CSV.
+        expect([readTime(12.5), readTime(11.3), readTime(1.5), readTime(36525.5)]).toEqual([null, null, null, null]);
+        expect([readTime('12.5'), readTime(36526.25)]).toEqual([null, '06:00']);
     });
 
     test('SETUP-45 a title above the headings is fine: the heading row is found in the first ten rows', async () => {
@@ -368,6 +371,15 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         // A title that itself names dates, or an event named like a heading ("Labor Day"), isn't the heading row.
         expect(readRows([['Important Dates 2026-27'], ['Date', 'Event'], ['9/7/2026', 'Labor Day']]).events.map((e) => e.name)).toEqual(['Labor Day']);
         expect(readRows([['Name', 'Kind'], ['Labor Day', 'Closed']]).problem).toMatch(/no date column/);
+        // The first event's date not readable ("TBD") doesn't hide the headings under a title.
+        const tbdFirst = [['Riverside School Calendar 2026-27'], [], ['Date', 'Event'], ['TBD', 'Field day'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(tbdFirst)).toMatchObject({ problem: null, unreadRows: [4] });
+        expect(readRows(tbdFirst).events.map((e) => e.name)).toEqual(['Labor Day']);
+        const titledTbd = [['Important Dates 2026-27'], ['Date', 'Event'], ['TBD', 'Field day'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(titledTbd)).toMatchObject({ problem: null, unreadRows: [3] });
+        // With no date close under any heading, the first heading with a date somewhere under it is used.
+        const farDates = [['Date', 'Event'], ...Array.from({ length: 6 }, (_, i) => ['TBD', `Event ${i + 1}`]), ['9/7/2026', 'Labor Day']];
+        expect(readRows(farDates)).toMatchObject({ problem: null, unreadRows: [2, 3, 4, 5, 6, 7] });
         const deep = [...Array.from({ length: 10 }, (_, i) => [`Note ${i + 1}`]), ['Date', 'Event'], ['9/7/2026', 'Labor Day']];
         expect(readRows(deep).problem).toBe('Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.');
     });
