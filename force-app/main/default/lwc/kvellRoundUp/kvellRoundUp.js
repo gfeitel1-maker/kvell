@@ -7,9 +7,6 @@ import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
 import { datesText, isNew } from 'c/kvellAcceptPlan';
 import { changedRooms } from 'c/kvellPrintDay';
 
-// The Time off screen still asks for isNew here; it belongs with the requests (kvellAcceptPlan).
-export { isNew };
-
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {

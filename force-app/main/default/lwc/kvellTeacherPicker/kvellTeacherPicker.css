@@ -1,0 +1,43 @@
+@import 'c/kvellStyles';
+
+/*
+ * Time off's teacher field (U9, U19): the shared label over the shared box, its list of matches
+ * under it and over what follows, then its hint and error.
+ */
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.combo-box {
+    position: relative;
+}
+
+/* The list of matches floats over the form on the overlay plane (kv-popover), under its field. */
+.options {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    right: 0;
+    z-index: 2;
+    max-height: 240px;
+    overflow: auto;
+    margin: 0;
+    padding: var(--kv-space-1);
+    list-style: none;
+}
+
+.options[hidden] {
+    display: none;
+}
+
+.option {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.option:hover {
+    background-color: var(--kv-grey);
+}

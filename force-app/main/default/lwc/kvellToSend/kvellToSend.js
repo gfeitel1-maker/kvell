@@ -7,6 +7,7 @@ import { keep, kept, letGo, keptKeys } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
+import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 const NO_NAME = '(no name)';
 
@@ -243,14 +244,7 @@ export default class KvellToSend extends LightningElement {
 
     /** Arrow keys, Home and End move between the tabs, as on the leave screen. */
     moveChoice(event) {
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-        if (!step && event.key !== 'Home' && event.key !== 'End') return;
-        event.preventDefault();
-        const buttons = [...event.currentTarget.querySelectorAll('button')];
-        const at = buttons.indexOf(event.target);
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (at + step + buttons.length) % buttons.length;
-        buttons[index].click();
-        buttons[index].focus();
+        moveAlong(event);
     }
 
     // ---------- the list ----------

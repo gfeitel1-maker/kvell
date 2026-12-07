@@ -1,0 +1,37 @@
+<template>
+    <!-- One type-ahead field for a teacher (U9, U19): type part of a name, choose from the matches. -->
+    <div class="kv-field">
+        <label for={inputId}>{label}</label>
+        <div class="combo-box">
+            <input
+                id={inputId}
+                class="kv-input"
+                type="text"
+                role="combobox"
+                autocomplete="off"
+                placeholder={boxPlaceholder}
+                value={search}
+                aria-required={ariaRequired}
+                aria-autocomplete="list"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                aria-activedescendant={activeDescendant}
+                aria-invalid={ariaInvalid}
+                aria-describedby={describedBy}
+                oninput={typing}
+                onfocus={openList}
+                onclick={openList}
+                onblur={leave}
+                onkeydown={key}
+            />
+            <ul id={listId} class="options kv-popover" role="listbox" tabindex="-1" aria-label={listLabel} hidden={listClosed}>
+                <template for:each={shownOptions} for:item="t">
+                    <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} onmousedown={holdFocus} onclick={pick}>{t.name}</li>
+                </template>
+            </ul>
+        </div>
+        <span lwc:if={noMatches} class="kv-label" role="status">{noMatchesText}</span>
+        <span lwc:if={hint} id={hintId} class="kv-label">{hint}</span>
+        <span lwc:if={error} id={errorId} class="kv-error">{error}</span>
+    </div>
+</template>

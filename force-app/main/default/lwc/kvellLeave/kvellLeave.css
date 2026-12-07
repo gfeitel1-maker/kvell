@@ -112,11 +112,6 @@
     gap: var(--kv-space-2) var(--kv-space-3);
 }
 
-/* A date echoed as Kvell writes it ("Mon, Dec 7") under its box, taking no room when there is none (U16). */
-.echo:empty {
-    display: none;
-}
-
 .panel p,
 .panel h3 {
     margin: 0;
@@ -167,40 +162,6 @@
     border: 2px solid var(--kv-blue);
     border-radius: 999px;
     font-size: var(--kv-text-xs);
-}
-
-/* The teacher field and its list of matches, under it and over what follows (U19). */
-.combo-box {
-    position: relative;
-}
-
-/* The list of matches floats over the form on the overlay plane (kv-popover), under its field. */
-.options {
-    position: absolute;
-    top: calc(100% + var(--kv-space-1));
-    left: 0;
-    right: 0;
-    z-index: 2;
-    max-height: 240px;
-    overflow: auto;
-    margin: 0;
-    padding: var(--kv-space-1);
-    list-style: none;
-}
-
-.options[hidden] {
-    display: none;
-}
-
-.option {
-    padding: var(--kv-space-2);
-    border-radius: var(--kv-radius-small);
-    cursor: pointer;
-    overflow-wrap: anywhere;
-}
-
-.option:hover {
-    background-color: var(--kv-grey);
 }
 
 .errors {

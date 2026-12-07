@@ -67,10 +67,16 @@ async function choose(el, id) {
     $(el, `.kv-row[data-id="${id}"]`).click();
     await flush();
 }
+/**
+ * Set a field as the admin does. Kvell's own fields (date, time and teacher: components) are typed
+ * into, in the box inside them, then left (a change); a list (select) is left once chosen.
+ */
 async function setField(root, sel, value, type = 'change') {
-    const node = root.querySelector(sel);
+    const host = root.querySelector(sel);
+    const node = host.shadowRoot ? host.shadowRoot.querySelector('input') : host;
     if (node.type === 'checkbox') node.checked = value;
     else node.value = value;
+    if (host.shadowRoot && type === 'change') node.dispatchEvent(new CustomEvent('input'));
     node.dispatchEvent(new CustomEvent(type));
     // A list's choice is finished when focus leaves it, as the admin tabs on (SHOW-134).
     if (node.tagName === 'SELECT' && type === 'change') node.dispatchEvent(new CustomEvent('blur'));
@@ -92,30 +98,51 @@ function deepText(node) {
  * Every refusal shown, in order: each field's own error (beside it, LEAVE-24), then whatever the
  * summary says about no one field. The summary's "One thing to fix before saving." line is left out.
  */
+/** Every element matching `sel` under `node`, in page order, through the shadow roots of the components inside it. */
+function deepAll(node, sel) {
+    const out = [];
+    for (const child of node.children ?? []) {
+        if (child.matches(sel)) out.push(child);
+        if (child.shadowRoot) out.push(...deepAll(child.shadowRoot, sel));
+        out.push(...deepAll(child, sel));
+    }
+    return out;
+}
 function problems(el, scope = '') {
-    const fields = $$(el, `${scope} .kv-error[id]`).map(text).filter(Boolean);
+    const fields = (scope ? $$(el, scope) : [el.shadowRoot]).flatMap((r) => deepAll(r, '.kv-error[id]')).map(text).filter(Boolean);
     return [...fields, ...$$(el, `${scope} .errors li:not([data-fields="true"])`).map(text)];
 }
-/** Record absence's teacher field: one type-ahead box (U19); `data-chosen` holds the teacher chosen. */
-const teacherBox = (root) => root.querySelector('input[data-field="teacherId"]');
-const chosenTeacher = (root) => teacherBox(root).dataset.chosen ?? '';
+/**
+ * A teacher field (kvellTeacherPicker): one type-ahead box (U19), the host's `data-chosen` holding the
+ * teacher chosen. `options` and `option` are the matches it lists, under a part of the page or in one field.
+ */
+const teacherBox = (root) => root.querySelector('[data-field="teacherId"]').shadowRoot.querySelector('input');
+/** Something inside a part's teacher field (its list, its error, its "no one is called that"). */
+const inTeacher = (root, sel) => root.querySelector('[data-field="teacherId"]').shadowRoot.querySelector(sel);
+const chosenTeacher = (root) => root.querySelector('[data-field="teacherId"]').dataset.chosen ?? '';
+const pickers = (root) => (root.tagName === 'C-KVELL-TEACHER-PICKER' ? [root] : [...root.querySelectorAll('c-kvell-teacher-picker')]);
+const options = (root) => pickers(root).flatMap((p) => [...p.shadowRoot.querySelectorAll('[role="option"]')]);
+const option = (root, sel) => options(root).find((o) => o.matches(sel));
+/** Whatever is marked wrong in a part of the page: a control, or one of Kvell's fields (its host's data-invalid). */
+const marked = (el, scope) => $$(el, `${scope} [aria-invalid="true"], ${scope} [data-invalid="true"]`);
 /** The names Record absence's teacher field offers once it has focus, for what is typed in it. */
 async function offered(root) {
     teacherBox(root).dispatchEvent(new CustomEvent('focus'));
     await flush();
-    return [...root.querySelectorAll('[role="option"]')].map(text);
+    return options(root).map(text);
 }
 /** Choose a teacher in a teacher field (Record absence's or the request's): empty the box, which lists everyone, and click their name. */
 async function pickTeacher(root, id) {
-    await setField(root, 'input[data-field="teacherId"]', '', 'input');
-    root.querySelector(`[role="option"][data-id="${id}"]`).click();
+    await setField(root, '[data-field="teacherId"]', '', 'input');
+    option(root, `[data-id="${id}"]`).click();
     await flush();
 }
 /** The absences filter: a type-ahead whose cleared state is Everyone (U9); '' chooses Everyone. */
-const filterBox = (el) => $(el, 'input[data-filter="teacher"]');
+const filterPicker = (el) => $(el, '[data-filter="teacher"]');
+const filterBox = (el) => filterPicker(el).shadowRoot.querySelector('input');
 async function pickFilter(el, id) {
-    await setField(el.shadowRoot, 'input[data-filter="teacher"]', '', 'input');
-    el.shadowRoot.querySelector(`[data-combo="filter"][role="option"][data-id="${id}"]`).click();
+    await setField(el.shadowRoot, '[data-filter="teacher"]', '', 'input');
+    option(filterPicker(el), `[data-id="${id}"]`).click();
     await flush();
 }
 /** The absences tab only: the panel shows "Choose an absence…" until Record absence or Change (U8). */
@@ -348,8 +375,8 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         // U23: a grey line on the sunken well, never the blue outline that means chosen (D73), and no inner divider.
         expect(css.match(/\.fields_guessed \{([^}]*)\}/)[1].replace(/\s+/g, ' ').trim()).toBe('border-color: var(--kv-line); background: var(--kv-well);');
         expect(css).not.toMatch(/\.fields_guessed > \.guess/);
-        expect($(el, 'input[data-field="startDate"]').value).toBe('2026-12-09');
-        expect($(el, 'input[data-field="start"]').value).toBe('13:00');
+        expect($(el, '[data-field="startDate"]').value).toBe('2026-12-09');
+        expect($(el, '[data-field="start"]').value).toBe('13:00');
         expect($(el, 'input[data-field="wholeDay"]').checked).toBe(false);
     });
 
@@ -372,7 +399,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         const before = sent().length;
         await choose(el, 'rq-5');
         // A change saves itself (SHOW-134), and counts as the check, as Save changes did.
-        await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2026-12-11');
+        await setField(panel(el, 'request'), '[data-field="startDate"]', '2026-12-11');
         expect(sent()[before].record).toMatchObject({ id: 'rq-5', checked: true });
         await answer(el, sent()[before]);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
@@ -389,7 +416,7 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         const sent = saves(el);
         await choose(el, 'rq-1');
         // An end before the start can't be saved: nothing is sent, and the mark is hidden while it is held.
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '12:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '12:00');
         expect(sent()).toEqual([]);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         expect($(el, 'fieldset').className).toBe('kv-fieldset kv-box fields');
@@ -397,10 +424,10 @@ describe('LEAVE-9 what was read from a message is marked until checked (D66)', (
         // Cancel puts back what is saved: nothing was checked, so the mark comes back.
         await click(el, '[data-action="cancel-changes"]');
         expect($(el, '[data-note="unchecked"]')).not.toBeNull();
-        expect($(el, 'input[data-field="end"]').value).toBe('17:00');
+        expect($(el, '[data-field="end"]').value).toBe('17:00');
         expect($(el, '[data-note="held"]')).toBeNull();
         // A change saved, and answered yes, takes the mark away for good.
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         expect(sent()).toHaveLength(1);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         await answer(el, sent()[0]);
@@ -464,13 +491,13 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
         const p = panel(el, 'request');
         const box = teacherBox(p);
         expect([box.getAttribute('role'), box.getAttribute('aria-required'), text(box.closest('.kv-field').querySelector('label'))]).toEqual(['combobox', 'true', 'Teacher it is from (required)']);
-        await setField(p, 'input[data-field="teacherId"]', 'ca', 'input');
-        expect([[...p.querySelectorAll('[role="option"]')].map(text), chosenTeacher(p)]).toEqual([['Cara Float'], '']);
+        await setField(p, '[data-field="teacherId"]', 'ca', 'input');
+        expect([options(p).map(text), chosenTeacher(p)]).toEqual([['Cara Float'], '']);
         // Part of a name, left, with no teacher before either: nothing changed, nothing sent.
         box.dispatchEvent(new CustomEvent('blur'));
         await flush();
         expect([sent(), problems(el)]).toEqual([[], []]);
-        await setField(p, 'input[data-field="teacherId"]', 'cara float', 'input');
+        await setField(p, '[data-field="teacherId"]', 'cara float', 'input');
         expect([chosenTeacher(p), problems(el)]).toEqual(['t-cara', []]);
         // Leaving the box closes the list and finishes the change, which saves itself.
         box.dispatchEvent(new CustomEvent('blur'));
@@ -483,16 +510,16 @@ describe('LEAVE-10 an unmatched sender: the admin chooses who it is from', () =>
         await choose(fresh, 'rq-1');
         teacherBox(panel(fresh, 'request')).dispatchEvent(new CustomEvent('focus'));
         await flush();
-        panel(fresh, 'request').querySelector('[role="option"][data-id="t-ana"]').click();
+        option(panel(fresh, 'request'), '[data-id="t-ana"]').click();
         await flush();
         expect([chosenTeacher(panel(fresh, 'request')), freshSent()]).toEqual(['t-ana', []]);
         // Part of a name left in place of a teacher isn't taken as clearing them: said, tied to the box, and nothing sent.
         const fp = panel(fresh, 'request');
-        await setField(fp, 'input[data-field="teacherId"]', 'an', 'input');
+        await setField(fp, '[data-field="teacherId"]', 'an', 'input');
         teacherBox(fp).dispatchEvent(new CustomEvent('blur'));
         await flush();
         expect([freshSent(), problems(fresh), teacherBox(fp).getAttribute('aria-invalid')]).toEqual([[], ['Choose the teacher it is from.'], 'true']);
-        expect(teacherBox(fp).getAttribute('aria-describedby')).toBe(fp.querySelector('.combo .kv-error').id);
+        expect(teacherBox(fp).getAttribute('aria-describedby')).toBe(inTeacher(fp, '.kv-error').id);
     });
 });
 
@@ -600,13 +627,13 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         await click(el, '[data-action="accept"]');
         el.data = { ...data };
         await flush();
         await answer(el, accepts(sent)[0], false, 'Record locked');
         expect(text($(el, '.note span'))).toMatch(/^Not accepted: Record locked\./);
-        expect($(el, 'input[data-field="end"]').value).toBe('16:00');
+        expect($(el, '[data-field="end"]').value).toBe('16:00');
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         await click(el, '[data-action="accept"]');
         el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, end: '16:00', status: 'accepted', checked: true } : r)) };
@@ -621,9 +648,9 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
         await setField(p, 'select[data-field="reason"]', 'Planned leave');
-        await setField(p, 'input[data-field="endDate"]', '2026-12-10');
+        await setField(p, '[data-field="endDate"]', '2026-12-10');
         await setField(p, 'input[data-field="wholeDay"]', true);
-        expect(p.querySelector('input[data-field="start"]')).toBeNull();
+        expect(p.querySelector('[data-field="start"]')).toBeNull();
         await click(el, '[data-action="accept"]');
         expect(accepts(sent)[0].changes.slice(0, 2).map((c) => c.record)).toEqual([
             { teacherId: 't-ana', date: '2026-12-09', start: null, end: null, reason: 'Planned leave', requestId: 'rq-1' },
@@ -642,14 +669,14 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
             await click(el, '[data-action="accept"]');
             return problems(el);
         };
-        expect(await errorsAfter('input[data-field="start"]', '13:02')).toEqual(['Use times on 5-minute marks, such as 7:30 or 7:35.']);
-        expect(await errorsAfter('input[data-field="start"]', '18:00')).toEqual(['The end time must be after the start time.']);
-        expect(await errorsAfter('input[data-field="start"]', '')).toEqual(['Enter a start and an end time, or choose whole day.']);
+        expect(await errorsAfter('[data-field="start"]', '13:02')).toEqual(['Use times on 5-minute marks, such as 7:30 or 7:35.']);
+        expect(await errorsAfter('[data-field="start"]', '18:00')).toEqual(['The end time must be after the start time.']);
+        expect(await errorsAfter('[data-field="start"]', '')).toEqual(['Enter a start and an end time, or choose whole day.']);
         await setField(p, 'input[data-field="wholeDay"]', true);
-        expect(await errorsAfter('input[data-field="endDate"]', '2026-12-01')).toEqual(['The last day is before the first day.']);
-        expect(await errorsAfter('input[data-field="endDate"]', '2027-03-01')).toEqual(['That is more than 60 days. Check the dates.']);
-        await setField(p, 'input[data-field="endDate"]', '');
-        expect(await errorsAfter('input[data-field="startDate"]', '2026-12-12')).toEqual(['The center is closed on every one of these days.']);
+        expect(await errorsAfter('[data-field="endDate"]', '2026-12-01')).toEqual(['The last day is before the first day.']);
+        expect(await errorsAfter('[data-field="endDate"]', '2027-03-01')).toEqual(['That is more than 60 days. Check the dates.']);
+        await setField(p, '[data-field="endDate"]', '');
+        expect(await errorsAfter('[data-field="startDate"]', '2026-12-12')).toEqual(['The center is closed on every one of these days.']);
         expect(accepts(sent)).toEqual([]);
     });
 
@@ -662,12 +689,12 @@ describe('LEAVE-5 days listed that are not in a row are left for the admin to ch
         const el = render(data);
         await choose(el, 'rq-1');
         expect(text($(el, '[data-note="scattered"]'))).toBe('More than one day is mentioned, not all in a row. Only the first is filled in; check the days.');
-        expect($(el, 'input[data-field="endDate"]').value).toBe('');
+        expect($(el, '[data-field="endDate"]').value).toBe('');
         await choose(el, 'rq-2');
         expect($(el, '[data-note="scattered"]')).toBeNull();
         await choose(el, 'rq-1');
         const sent = saves(el);
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-09');
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-09');
         await answer(el, sent()[0]);
         expect($(el, '[data-note="scattered"]')).toBeNull();
     });
@@ -713,20 +740,21 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await choose(el, 'rq-5');
         expect([$(el, '[data-action="save-changes"]'), $(el, '[data-note="held"]'), text($(el, '[data-status="request"]'))]).toEqual([null, null, '']);
         const p = panel(el, 'request');
-        await setField(p, 'input[data-field="startDate"]', '2026-12-11');
+        await setField(p, '[data-field="startDate"]', '2026-12-11');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'rq-5', teacherId: null, reason: null, startDate: '2026-12-11', endDate: null, start: null, end: null, checked: true }, token: expect.stringMatching(/^request-\d+$/) }]);
         expect([text($(el, '[data-status="request"]')), $(el, '[data-status="request"]').getAttribute('role')]).toEqual(['Saving…', 'status']);
         // A last day before the first can't be saved: it is said beside the field, held, and nothing is sent.
-        await setField(p, 'input[data-field="endDate"]', '2026-12-10');
+        await setField(p, '[data-field="endDate"]', '2026-12-10');
         expect(problems(el)).toEqual(['The last day is before the first day.']);
-        expect(p.querySelector('input[data-field="endDate"]').getAttribute('aria-describedby')).toContain(p.querySelector('input[data-field="endDate"] ~ .kv-error').id);
+        const endDay = p.querySelector('[data-field="endDate"]').shadowRoot;
+        expect(endDay.querySelector('input').getAttribute('aria-describedby')).toContain(endDay.querySelector('.kv-error').id);
         expect(sent()).toHaveLength(1);
         // An answer to another change settles nothing; its own says saved, the wrong day still held.
         await answer(el, { token: 'other' });
         expect(text($(el, '[data-status="request"]'))).not.toBe('Saved.');
         await answer(el, sent()[0]);
         expect([text($(el, '[data-status="request"]')), held(el)]).toEqual(['Saved.', ['Cancel', 'Not saved yet']]);
-        await setField(p, 'input[data-field="endDate"]', '2026-12-11');
+        await setField(p, '[data-field="endDate"]', '2026-12-11');
         expect(sent()[1].record).toMatchObject({ startDate: '2026-12-11', endDate: null });
         // A teacher chosen while that save waits goes once it is answered, as one more change.
         await pickTeacher(p, 't-cara');
@@ -745,16 +773,16 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await choose(el, 'rq-2');
         const p = panel(el, 'request');
         await pickTeacher(p, 't-cara');
-        await setField(p, 'input[data-field="endDate"]', '2026-12-22');
+        await setField(p, '[data-field="endDate"]', '2026-12-22');
         expect(sent()).toHaveLength(1);
         // The save's reload, with the request as it was (Salesforce refused it), lands before the answer.
         el.data = { ...data };
         await flush();
-        expect([chosenTeacher(el.shadowRoot), $(el, 'input[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
+        expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         await answer(el, sent()[0], false, 'Insufficient access to change requests.');
         expect(text($(el, '[data-status="request"]'))).toBe("The request wasn't saved. What you typed is still here.");
         expect(text(el.shadowRoot)).not.toContain('Insufficient access');
-        expect([chosenTeacher(el.shadowRoot), $(el, 'input[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
+        expect([chosenTeacher(el.shadowRoot), $(el, '[data-field="endDate"]').value]).toEqual(['t-cara', '2026-12-22']);
         expect($(el, '[data-note="unchecked"]')).toBeNull();
         expect(held(el)).toEqual(['Try again', 'Cancel', 'Not saved yet']);
         expect(sent()).toHaveLength(1); // a refused save isn't sent again by itself
@@ -771,15 +799,15 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-1' ? { ...r, end: '16:00', checked: true } : r)) };
         await flush();
         await answer(el, sent()[0]);
-        expect($(el, 'input[data-field="end"]').value).toBe('16:00');
+        expect($(el, '[data-field="end"]').value).toBe('16:00');
         // Undo (in the frame) puts the request back; its reload reaches the form, with nothing held.
         el.data = { ...data };
         await flush();
-        expect([$(el, 'input[data-field="end"]').value, $(el, '[data-note="held"]'), sent()]).toEqual(['17:00', null, [sent()[0]]]);
+        expect([$(el, '[data-field="end"]').value, $(el, '[data-note="held"]'), sent()]).toEqual(['17:00', null, [sent()[0]]]);
     });
 
     test('SHOW-134 a change just refused is not sent again by Close or choosing another; a new edit or Try again sends it', async () => {
@@ -805,7 +833,7 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const sent = saves(el);
         await choose(el, 'rq-2');
         const p = panel(el, 'request');
-        await setField(p, 'input[data-field="endDate"]', '2026-12-22');
+        await setField(p, '[data-field="endDate"]', '2026-12-22');
         await setField(p, 'select[data-field="reason"]', 'Sick');
         expect(sent()).toHaveLength(1);
         await answer(el, sent()[0]);
@@ -833,14 +861,14 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '12:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '12:00');
         await choose(el, 'rq-2');
         expect([text(panel(el, 'request').querySelector('h2')), $(el, '.note')]).toEqual(['stranger@else.test (no teacher matched)', null]);
         // Back on it, what was typed is there, with why it can't be saved, tied to its field.
         await choose(el, 'rq-1');
-        expect([$(el, 'input[data-field="end"]').value, problems(el), $(el, 'input[data-field="end"]').getAttribute('aria-invalid')]).toEqual(['12:00', ['The end time must be after the start time.'], 'true']);
+        expect([$(el, '[data-field="end"]').value, problems(el), $(el, '[data-field="end"]').dataset.invalid]).toEqual(['12:00', ['The end time must be after the start time.'], 'true']);
         expect(sent()).toEqual([]);
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         expect(sent().map((c) => c.record.end)).toEqual(['16:00']);
         // The open one chosen while adding closes Add a request.
         await click(el, '[data-action="add"]');
@@ -852,11 +880,11 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '12:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '12:00');
         await click(el, '[data-action="add"]');
         expect([Boolean(panel(el, 'add')), $(el, '.note')]).toEqual([true, null]);
         await click(el, '[data-panel="add"] [data-action="close-panel"]');
-        expect([$(el, 'input[data-field="end"]').value, held(el)]).toEqual(['12:00', ['Cancel', 'Not saved yet']]);
+        expect([$(el, '[data-field="end"]').value, held(el)]).toEqual(['12:00', ['Cancel', 'Not saved yet']]);
         expect(sent()).toEqual([]);
     });
 
@@ -867,10 +895,10 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         el.data = { ...data, requests: data.requests.map((r) => (r.id === 'rq-2' ? { ...r, teacherId: 't-dov' } : r)) };
         await flush();
         expect(chosenTeacher(el.shadowRoot)).toBe('t-dov');
-        await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2026-12-22');
+        await setField(panel(el, 'request'), '[data-field="startDate"]', '2026-12-22');
         el.data = { ...data };
         await flush();
-        expect($(el, 'input[data-field="startDate"]').value).toBe('2026-12-22');
+        expect($(el, '[data-field="startDate"]').value).toBe('2026-12-22');
     });
 });
 
@@ -921,7 +949,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         // An email not yet read is read the same way when it is shown.
         const mailed = render(center({ center: data.center, requests: [{ id: 'rq-m', source: 'email', status: 'new', text: 'From: ana@center.test\n\nI am out all next week' }] }));
         await choose(mailed, 'rq-m');
-        expect([$(mailed, 'input[data-field="startDate"]').value, $(mailed, 'input[data-field="endDate"]').value]).toEqual(['2026-12-14', '2026-12-19']);
+        expect([$(mailed, '[data-field="startDate"]').value, $(mailed, '[data-field="endDate"]').value]).toEqual(['2026-12-14', '2026-12-19']);
     });
 
     test('LEAVE-1 only an active teacher is matched to the sender', async () => {
@@ -1082,7 +1110,7 @@ describe('LEAVE-15 the absences list', () => {
         expect([text(head.querySelector('h2')), text(head.querySelector('button')), head.querySelector('button').className]).toEqual(['Absence records · 3', 'Record absence', 'kv-button kv-button_secondary kv-focus']);
         expect([text($(el, 'caption')), $(el, 'caption').className, $$(el, 'tbody tr')[0].querySelectorAll('button').length]).toEqual(['Absence records, latest date first', 'sr', 1]);
         // The filter sits in the card's body, under the head.
-        expect(filterBox(el).closest('.filters')).not.toBeNull();
+        expect(filterPicker(el).closest('.filters')).not.toBeNull();
     });
 
     test('filtered by teacher; an empty list says so', async () => {
@@ -1093,9 +1121,9 @@ describe('LEAVE-15 the absences list', () => {
         expect([text(box.closest('.kv-field').querySelector('label')), box.getAttribute('placeholder'), box.value, box.getAttribute('role')]).toEqual(['Show absence records for', 'Everyone', '', 'combobox']);
         box.dispatchEvent(new CustomEvent('focus'));
         await flush();
-        expect($$(el, '[data-combo="filter"][role="option"]').map(text)).toEqual(['Everyone', 'Ana Example', 'Ben Sample', 'Cara Float']);
+        expect(options(filterPicker(el)).map(text)).toEqual(['Everyone', 'Ana Example', 'Ben Sample', 'Cara Float']);
         await pickFilter(el, 't-ben');
-        expect([$$(el, 'tbody tr').map((tr) => tr.dataset.id), box.value, box.dataset.chosen]).toEqual([['a-1'], 'Ben Sample', 't-ben']);
+        expect([$$(el, 'tbody tr').map((tr) => tr.dataset.id), box.value, filterPicker(el).dataset.chosen]).toEqual([['a-1'], 'Ben Sample', 't-ben']);
         el.data = { ...center(), absences: [] };
         await flush();
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
@@ -1106,15 +1134,15 @@ describe('LEAVE-15 the absences list', () => {
     test('U9 typing in the filter narrows the names; a full name filters, part of one shows everyone, and leaving the box shows who it filters by', async () => {
         const el = render();
         await showAbsences(el);
-        await setField(el.shadowRoot, 'input[data-filter="teacher"]', 'an', 'input');
-        expect($$(el, '[data-combo="filter"][role="option"]').map(text)).toEqual(['Ana Example']);
+        await setField(el.shadowRoot, '[data-filter="teacher"]', 'an', 'input');
+        expect(options(filterPicker(el)).map(text)).toEqual(['Ana Example']);
         expect($$(el, 'tbody tr')).toHaveLength(3);
-        await setField(el.shadowRoot, 'input[data-filter="teacher"]', 'cara float', 'input');
+        await setField(el.shadowRoot, '[data-filter="teacher"]', 'cara float', 'input');
         expect($$(el, 'tbody tr').map((tr) => tr.dataset.id)).toEqual(['a-3']);
-        await setField(el.shadowRoot, 'input[data-filter="teacher"]', 'cara f', 'input');
+        await setField(el.shadowRoot, '[data-filter="teacher"]', 'cara f', 'input');
         expect($$(el, 'tbody tr')).toHaveLength(3);
-        await setField(el.shadowRoot, 'input[data-filter="teacher"]', 'zzz', 'input');
-        expect(text($(el, '.filter [role="status"]'))).toBe('No teacher with an absence here is called that.');
+        await setField(el.shadowRoot, '[data-filter="teacher"]', 'zzz', 'input');
+        expect(text(filterPicker(el).shadowRoot.querySelector('[role="status"]'))).toBe('No teacher with an absence here is called that.');
         filterBox(el).dispatchEvent(new CustomEvent('blur'));
         await flush();
         expect([filterBox(el).value, filterBox(el).getAttribute('aria-expanded')]).toEqual(['', 'false']);
@@ -1123,12 +1151,12 @@ describe('LEAVE-15 the absences list', () => {
         const down = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
         filterBox(el).dispatchEvent(down);
         await flush();
-        expect(text($$(el, '[data-combo="filter"][role="option"]').find((o) => o.getAttribute('aria-selected') === 'true'))).toBe('Cara Float');
+        expect(text(options(filterPicker(el)).find((o) => o.getAttribute('aria-selected') === 'true'))).toBe('Cara Float');
         filterBox(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
         await flush();
         filterBox(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         await flush();
-        expect([filterBox(el).dataset.chosen, filterBox(el).value]).toEqual(['t-ben', 'Ben Sample']);
+        expect([filterPicker(el).dataset.chosen, filterBox(el).value]).toEqual(['t-ben', 'Ben Sample']);
     });
 
     test('the dates held are named; odd records show as stored, never an id', async () => {
@@ -1212,15 +1240,15 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await showAbsences(el);
         const form = panel(el, 'record');
         expect(text(form.querySelector('h2'))).toBe('Record absence');
-        expect(form.querySelector('input[data-field="date"]').value).toBe(MONDAY);
+        expect(form.querySelector('[data-field="date"]').value).toBe(MONDAY);
         // One type-ahead field: part of a name lists who has it; choosing one fills in their name.
-        await setField(form, 'input[data-field="teacherId"]', 'BEN', 'input');
-        expect([...form.querySelectorAll('[role="option"]')].map(text)).toEqual(['Ben Sample']);
+        await setField(form, '[data-field="teacherId"]', 'BEN', 'input');
+        expect(options(form).map(text)).toEqual(['Ben Sample']);
         expect(teacherBox(form).getAttribute('aria-expanded')).toBe('true');
-        form.querySelector('[role="option"][data-id="t-ben"]').click();
+        option(form, '[data-id="t-ben"]').click();
         await flush();
         expect([teacherBox(form).value, chosenTeacher(form), teacherBox(form).getAttribute('aria-expanded')]).toEqual(['Ben Sample', 't-ben', 'false']);
-        expect(form.querySelector('[role="listbox"]').hidden).toBe(true);
+        expect(inTeacher(form, '[role="listbox"]').hidden).toBe(true);
         // Filling the form makes nothing: recording has consequences, so only the press does (LEAVE-16).
         expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([[], []]);
         expect(text($(el, '[data-action="save-absence"]'))).toBe('Record absence');
@@ -1228,15 +1256,15 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await click(el, '[data-action="save-absence"]');
         expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ben Sample is already absent at that time on Mon, Dec 7.'], []]);
         // Another day can be: still nothing until pressed; then the absence is made, once.
-        await setField(form, 'input[data-field="date"]', '2026-12-09');
+        await setField(form, '[data-field="date"]', '2026-12-09');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ben', date: '2026-12-09', start: null, end: null, reason: null }, token: expect.stringMatching(/^absence-\d+$/) }]);
         expect(text($(el, '[data-status="record"]'))).toBe('Saving…');
         // Changed while it is being made: nothing more is sent until it is made.
         await setField(form, 'input[data-field="wholeDay"]', false);
-        await setField(form, 'input[data-field="start"]', '09:00');
-        await setField(form, 'input[data-field="end"]', '10:30');
+        await setField(form, '[data-field="start"]', '09:00');
+        await setField(form, '[data-field="end"]', '10:30');
         expect([...form.querySelector('select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given', 'Sick', 'Planned leave']);
         await setField(form, 'select[data-field="reason"]', 'Planned leave');
         await click(el, '[data-action="save-absence"]');
@@ -1258,20 +1286,20 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         const sent = saves(el);
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'input[data-field="date"]', '');
+        await setField(form, '[data-field="date"]', '');
         await setField(form, 'input[data-field="wholeDay"]', false);
-        await setField(form, 'input[data-field="start"]', '10:00');
-        await setField(form, 'input[data-field="end"]', '09:00');
+        await setField(form, '[data-field="start"]', '10:00');
+        await setField(form, '[data-field="end"]', '09:00');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Choose who is absent.', 'Enter the date.', 'The end time must be after the start time.']);
         await pickTeacher(form, 't-ana');
-        await setField(form, 'input[data-field="date"]', '2026-12-08');
-        await setField(form, 'input[data-field="start"]', '10:30');
-        await setField(form, 'input[data-field="end"]', '12:00');
+        await setField(form, '[data-field="date"]', '2026-12-08');
+        await setField(form, '[data-field="start"]', '10:30');
+        await setField(form, '[data-field="end"]', '12:00');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already absent at that time on Tue, Dec 8.']);
         expect(sent()).toEqual([]);
-        await setField(form, 'input[data-field="start"]', '11:00');
+        await setField(form, '[data-field="start"]', '11:00');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
@@ -1302,8 +1330,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await showAbsences(el);
         expect(await offered(panel(el, 'record'))).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
         // Typed in full, an inactive teacher's name chooses no one.
-        await setField(panel(el, 'record'), 'input[data-field="teacherId"]', 'Dov Test', 'input');
-        expect([chosenTeacher(panel(el, 'record')), await offered(panel(el, 'record')), text($(el, '[data-panel="record"] .combo [role="status"]'))]).toEqual(['', [], 'No active teacher is called that.']);
+        await setField(panel(el, 'record'), '[data-field="teacherId"]', 'Dov Test', 'input');
+        expect([chosenTeacher(panel(el, 'record')), await offered(panel(el, 'record')), text(inTeacher(panel(el, 'record'), '[role="status"]'))]).toEqual(['', [], 'No active teacher is called that.']);
     });
 });
 
@@ -1321,7 +1349,7 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const asked = asks(el);
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'input[data-field="date"]', '2027-01-20');
+        await setField(form, '[data-field="date"]', '2027-01-20');
         await pickTeacher(form, 't-ana');
         expect(sent()).toEqual([]);
         await click(el, '[data-action="save-absence"]');
@@ -1428,7 +1456,7 @@ describe('SHOW-92 asked by Today, Time off opens Record absence dated today with
             form.querySelector('[data-field="date"]').value,
             form.querySelector('[data-field="reason"]').value,
             chosenTeacher(form),
-            el.shadowRoot.activeElement === teacherBox(form)
+            el.shadowRoot.activeElement === form.querySelector('[data-field="teacherId"]')
         ]).toEqual(['true', 'Record absence', MONDAY, 'Sick', '', true]);
         // A reason the center's list doesn't have is not chosen; the date asked for is kept.
         const other = render();
@@ -1456,7 +1484,7 @@ describe('SHOW-92 a teacher found on Today comes chosen in Record absence (U8)',
         const gone = render();
         gone.recordAbsence = { date: MONDAY, reason: '', teacherId: 't-nobody' };
         await flush();
-        expect([chosenTeacher(panel(gone, 'record')), gone.shadowRoot.activeElement === teacherBox(panel(gone, 'record'))]).toEqual(['', true]);
+        expect([chosenTeacher(panel(gone, 'record')), gone.shadowRoot.activeElement === panel(gone, 'record').querySelector('[data-field="teacherId"]')]).toEqual(['', true]);
     });
 });
 
@@ -1521,15 +1549,15 @@ describe('LEAVE-19 the center\'s own words', () => {
         const el = render(center({ words }));
         await choose(el, 'rq-2');
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no educator matched)');
-        expect(text(panel(el, 'request').querySelector('.combo label'))).toBe('Educator it is from (required)');
+        expect(text(inTeacher(panel(el, 'request'), 'label'))).toBe('Educator it is from (required)');
         expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe('Accept records the time off for each open day.');
         await showAbsences(el);
         expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
         expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why']);
         expect(text(panel(el, 'record').querySelector('h2'))).toBe('Record time off');
-        expect(text(panel(el, 'record').querySelector('.combo label'))).toBe('Educator (required)');
+        expect(text(inTeacher(panel(el, 'record'), 'label'))).toBe('Educator (required)');
         await pickTeacher(panel(el, 'record'), 't-ana');
-        await setField(panel(el, 'record'), 'input[data-field="date"]', '2026-12-08');
+        await setField(panel(el, 'record'), '[data-field="date"]', '2026-12-08');
         await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
     });
@@ -1624,10 +1652,23 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         const el = render();
         await showAbsences(el);
         await click(el, 'tr[data-id="a-1"] [data-action="change"]');
-        await key(panel(el, 'record').querySelector('input[data-field="date"]'), 'Tab');
+        const dateBox = () => panel(el, 'record').querySelector('[data-field="date"]').shadowRoot.querySelector('input');
+        await key(dateBox(), 'Tab');
         expect(panel(el, 'record')).not.toBeNull();
-        await key(panel(el, 'record').querySelector('input[data-field="date"]'), 'Escape');
+        await key(dateBox(), 'Escape');
         expect([panel(el, 'record'), el.shadowRoot.activeElement === $(el, 'tr[data-id="a-1"] [data-action="change"]')]).toEqual([null, true]);
+    });
+
+    test('SETUP-77 SHOW-134 Escape while typing in a time or date takes what is typed first, then closes the editor', async () => {
+        const el = render();
+        const sent = saves(el);
+        await showAbsences(el);
+        await click(el, 'tr[data-id="a-2"] [data-action="change"]');
+        const endBox = panel(el, 'record').querySelector('[data-field="end"]').shadowRoot.querySelector('input');
+        endBox.value = '11:30a';
+        endBox.dispatchEvent(new CustomEvent('input'));
+        await key(endBox, 'Escape');
+        expect([panel(el, 'record'), sent().map((c) => [c.record.id, c.record.end])]).toEqual([null, [['a-2', '11:30']]]);
     });
 });
 
@@ -1644,8 +1685,7 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
         const form = panel(el, 'record');
         expect([chosenTeacher(form), teacherBox(form).value]).toEqual(['t-dov', 'Dov Test']);
         // Dov has nothing recorded in these dates: the filter still names him, and the list says so.
-        const filter = filterBox(el);
-        expect([filter.dataset.chosen, filter.value]).toEqual(['t-dov', 'Dov Test']);
+        expect([filterPicker(el).dataset.chosen, filterBox(el).value]).toEqual(['t-dov', 'Dov Test']);
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records for this teacher in these dates.');
         const sent = saves(el);
         await click(el, '[data-action="save-absence"]');
@@ -1671,16 +1711,22 @@ describe('LEAVE-23 given a teacher, the Time off screen opens on recording their
 
 describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves there', () => {
     // A field may be described by a hint as well; its error is the description that is a .kv-error.
-    const errorOf = (el, control) => [
-        control.getAttribute('aria-invalid'),
-        control
-            .getAttribute('aria-describedby')
-            .split(' ')
-            .map((id) => $(el, `[id="${id}"]`))
-            .filter((node) => node.classList.contains('kv-error'))
-            .map(text)
-            .join(' ')
-    ];
+    // One of Kvell's fields (date, time, teacher: a component) holds its box and its error inside it.
+    const errorOf = (el, control) => {
+        const root = control.shadowRoot ?? el.shadowRoot;
+        const box = control.shadowRoot ? root.querySelector('input') : control;
+        return [
+            box.getAttribute('aria-invalid'),
+            (box.getAttribute('aria-describedby') ?? '')
+                .split(' ')
+                .filter(Boolean)
+                .map((id) => root.querySelector(`[id="${id}"]`))
+                // Its own error, or the words of the pair's one error read with it (From, kvellTimeField's sharedError).
+                .filter((node) => node.classList.contains('kv-error') || node.classList.contains('sr'))
+                .map(text)
+                .join(' ')
+        ];
+    };
     const summary = (el, scope) => $$(el, `${scope} [role="alert"] li, ${scope} p[role="alert"]`).map(text);
 
     test('Record absence: each field marked and described by its error, a short summary, and focus on the first one', async () => {
@@ -1689,13 +1735,14 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         const form = panel(el, 'record');
         const field = (name) => form.querySelector(`[data-field="${name}"]`);
         expect(errorOf(el, field('teacherId'))).toEqual(['false', '']);
-        await setField(form, 'input[data-field="date"]', '');
+        await setField(form, '[data-field="date"]', '');
         await setField(form, 'input[data-field="wholeDay"]', false);
         await click(el, '[data-action="save-absence"]');
         await flush();
         expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
             ['true', 'Choose who is absent.'],
             ['true', 'Enter the date.'],
+            // The times' one error is shown under To; From is marked and reads the same words.
             ['true', 'Enter a start and an end time, or choose whole day.'],
             ['true', 'Enter a start and an end time, or choose whole day.']
         ]);
@@ -1703,9 +1750,9 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
         // Fixed fields lose their mark on the next press; a clash is the date's.
         await pickTeacher(form, 't-ana');
-        await setField(form, 'input[data-field="date"]', '2026-12-08');
-        await setField(form, 'input[data-field="start"]', '10:30');
-        await setField(form, 'input[data-field="end"]', '12:00');
+        await setField(form, '[data-field="date"]', '2026-12-08');
+        await setField(form, '[data-field="start"]', '10:30');
+        await setField(form, '[data-field="end"]', '12:00');
         await click(el, '[data-action="save-absence"]');
         await flush();
         expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start'))]).toEqual([['false', ''], ['true', 'Ana Example is already absent at that time on Tue, Dec 8.'], ['false', '']]);
@@ -1717,7 +1764,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         const el = render(center({ range: { from: '2026-12-01', to: '2026-12-31' } }));
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'input[data-field="date"]', '2027-01-20');
+        await setField(form, '[data-field="date"]', '2027-01-20');
         await pickTeacher(form, 't-ana');
         const save = $(el, '[data-action="save-absence"]');
         save.focus();
@@ -1725,7 +1772,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         await flush();
         await flush();
         expect(summary(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. It saves once they are here.']);
-        expect($$(el, '[data-panel="record"] [aria-invalid="true"]')).toEqual([]);
+        expect(marked(el, '[data-panel="record"]')).toEqual([]);
         expect(el.shadowRoot.activeElement).toBe(save);
     });
 
@@ -1743,11 +1790,11 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         ]);
         expect(summary(el, '[data-panel="request"]')).toEqual(['2 things to fix before saving.']);
         expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
-        await setField(p, 'input[data-field="startDate"]', '2026-12-10');
-        await setField(p, 'input[data-field="endDate"]', '2026-12-09');
+        await setField(p, '[data-field="startDate"]', '2026-12-10');
+        await setField(p, '[data-field="endDate"]', '2026-12-09');
         await setField(p, 'input[data-field="wholeDay"]', false);
-        await setField(p, 'input[data-field="start"]', '10:00');
-        await setField(p, 'input[data-field="end"]', '09:00');
+        await setField(p, '[data-field="start"]', '10:00');
+        await setField(p, '[data-field="end"]', '09:00');
         await flush();
         // Finished, it can't be saved: each problem beside its field (a change saves with no teacher yet; Accept needs one), nothing sent.
         expect([errorOf(el, field('teacherId')), errorOf(el, field('endDate')), errorOf(el, field('start')), errorOf(el, field('end'))]).toEqual([
@@ -1763,7 +1810,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         const other = render(data);
         await choose(other, 'rq-1');
         await click(other, '[data-action="accept"]');
-        expect([summary(other, '[data-panel="request"]').length, $$(other, '[data-panel="request"] [aria-invalid="true"]')]).toEqual([1, []]);
+        expect([summary(other, '[data-panel="request"]').length, marked(other, '[data-panel="request"]')]).toEqual([1, []]);
     });
 
     test('Add a request: the message box or the file chooser is marked and focused', async () => {
@@ -1791,7 +1838,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
     test('fields show only their own focus look; buttons, checkboxes and the message take the ring', async () => {
         const el = render();
         const check = () => {
-            for (const f of $$(el, '.kv-input, .kv-select, .kv-textarea')) expect([f.outerHTML.slice(0, 60), f.classList.contains('kv-focus')]).toEqual([f.outerHTML.slice(0, 60), false]);
+            for (const f of deepAll(el.shadowRoot, '.kv-input, .kv-select, .kv-textarea')) expect([f.outerHTML.slice(0, 60), f.classList.contains('kv-focus')]).toEqual([f.outerHTML.slice(0, 60), false]);
             for (const c of $$(el, 'input[type="checkbox"]')) expect(c.classList.contains('kv-focus')).toBe(true);
         };
         await choose(el, 'rq-1');
@@ -1801,7 +1848,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         await showAbsences(el);
         await setField(panel(el, 'record'), 'input[data-field="wholeDay"]', false);
         check();
-        expect($$(el, '.kv-input, .kv-select').length).toBeGreaterThan(5);
+        expect(deepAll(el.shadowRoot, '.kv-input, .kv-select').length).toBeGreaterThan(5);
     });
 });
 
@@ -1817,7 +1864,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         await showAbsences(el);
         expect(text($(el, '[data-section="absences"] .kv-empty'))).toBe('No absence records in these dates.');
         expect(await offered(panel(el, 'record'))).toEqual([]);
-        expect(panel(el, 'record').querySelector('input[data-field="date"]').value).toBe(MONDAY);
+        expect(panel(el, 'record').querySelector('[data-field="date"]').value).toBe(MONDAY);
     });
 
     test('an unknown kind, status or source, a blank message, a missing sender and a teacher not on the list', async () => {
@@ -1872,7 +1919,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         blank.data = center();
         document.body.appendChild(blank);
         await showAbsences(blank);
-        expect(blank.shadowRoot.querySelector('input[data-field="date"]').value).toBe('');
+        expect(blank.shadowRoot.querySelector('[data-field="date"]').value).toBe('');
     });
 
     test('SHOW-21 a request with a blank status is new: in the New list and its count, as on the home', () => {
@@ -2026,7 +2073,7 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         // Even if pressed some other way, nothing is sent; a change finished meanwhile waits for the Accept's answer.
         $(el, '[data-action="set-aside"]').disabled = false;
         await click(el, '[data-action="set-aside"]');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         expect(sent()).toHaveLength(2);
         await answer(el, accepts(sent)[0], false, 'Nope');
         expect($(el, '[data-action="set-aside"]').disabled).toBe(false);
@@ -2037,8 +2084,8 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-2');
-        const end = () => panel(el, 'request').querySelector('input[data-field="endDate"]').value;
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-24');
+        const end = () => panel(el, 'request').querySelector('[data-field="endDate"]').value;
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-24');
         await click(el, '[data-action="set-aside"]');
         expect(sent().map((c) => c.record)).toEqual([
             { id: 'rq-2', teacherId: null, reason: 'Planned leave', startDate: '2026-12-21', endDate: '2026-12-24', start: null, end: null, checked: true },
@@ -2049,10 +2096,10 @@ describe('LEAVE-12 Set aside waits for Accept and keeps unsaved changes in mind'
         // Move back to new goes the same way, leaving a change that can't be saved held on the form.
         await click(el, '[data-filter="status"][data-key="setAside"]');
         await choose(el, 'rq-3');
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-01');
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-01');
         await click(el, '[data-action="set-aside"]');
         expect(sent()[2].record).toEqual({ id: 'rq-3', status: 'new' });
-        expect([panel(el, 'request').querySelector('input[data-field="endDate"]').value, held(el)]).toEqual(['2026-12-01', ['Cancel', 'Not saved yet']]);
+        expect([panel(el, 'request').querySelector('[data-field="endDate"]').value, held(el)]).toEqual(['2026-12-01', ['Cancel', 'Not saved yet']]);
     });
 });
 
@@ -2120,7 +2167,7 @@ describe('LEAVE-16 a reason taken out of the list is not saved', () => {
         await showAbsences(el);
         const form = () => panel(el, 'record');
         await pickTeacher(form(), 't-ben');
-        await setField(form(), 'input[data-field="date"]', '2026-12-09');
+        await setField(form(), '[data-field="date"]', '2026-12-09');
         await setField(form(), 'select[data-field="reason"]', 'Jury duty');
         // A reload with the list unchanged keeps the choice.
         el.data = { ...data };
@@ -2341,7 +2388,7 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         const el2 = render(changeCenter({ replacesId: 'rq-e' }));
         await choose(el2, 'rq-c');
         await click(el2, '[data-action="accept"]');
-        await setField(panel(el2, 'request'), 'input[data-field="endDate"]', '2026-12-17');
+        await setField(panel(el2, 'request'), '[data-field="endDate"]', '2026-12-17');
         expect(plan(el2)).toBeNull();
         expect($(el2, '[data-action="accept"]')).not.toBeNull();
     });
@@ -2476,24 +2523,95 @@ describe('LEAVE-9 the request\'s days, with the last day\'s hint under it (U8)',
     test('"Last day" is labelled in a few words, "If more than one" a hint under its box that describes it', async () => {
         const el = render();
         await choose(el, 'rq-1');
-        const end = $(el, 'input[data-field="endDate"]');
-        expect(text(end.closest('label').querySelector('span'))).toBe('Last day');
-        const hint = end.nextElementSibling;
-        expect([text(hint), end.getAttribute('aria-describedby').split(' ')[0]]).toEqual(['If more than one', hint.id]);
+        const end = $(el, '[data-field="endDate"]').shadowRoot;
+        expect(text(end.querySelector('label'))).toBe('Last day');
+        const hint = end.querySelector('.kv-label');
+        expect([text(hint), end.querySelector('input').getAttribute('aria-describedby').split(' ')[0]]).toEqual(['If more than one', hint.id]);
     });
 
-    test('U16 U23 each date is echoed as Kvell writes it, with the year only when it differs; the first day is marked required', async () => {
+    test('U16 U23 SETUP-77 each date shows in its box as Kvell writes it, with the year only when it differs; the first day is marked required', async () => {
         const data = center();
         data.requests[1] = { ...data.requests[1], endDate: '2027-01-04' };
         const el = render(data);
         await choose(el, 'rq-2');
-        const start = $(el, 'input[data-field="startDate"]');
-        const end = $(el, 'input[data-field="endDate"]');
-        const echo = (input) => text($(el, `[id="${input.getAttribute('aria-describedby').split(' ').find((id) => id.includes('echo'))}"]`));
-        expect([echo(start), echo(end)]).toEqual(['Mon, Dec 21', 'Mon, Jan 4, 2027']);
-        expect([text(start.closest('label').querySelector('span')), start.getAttribute('aria-required')]).toEqual(['First day (required)', 'true']);
+        const box = (field) => $(el, `[data-field="${field}"]`).shadowRoot.querySelector('input');
+        expect([box('startDate').value, box('endDate').value]).toEqual(['Mon, Dec 21', 'Mon, Jan 4, 2027']);
+        const start = $(el, '[data-field="startDate"]').shadowRoot;
+        expect([text(start.querySelector('label')), start.querySelector('input').getAttribute('aria-required')]).toEqual(['First day (required)', 'true']);
         await choose(el, 'rq-5');
-        expect([echo($(el, 'input[data-field="startDate"]')), echo($(el, 'input[data-field="endDate"]'))]).toEqual(['', '']);
+        expect([box('startDate').value, box('endDate').value]).toEqual(['', '']);
+    });
+});
+
+describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fields (U5)', () => {
+    test('a request\'s days and times are read however they are typed, and shown the Kvell way', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const p = panel(el, 'request');
+        const box = (field) => p.querySelector(`[data-field="${field}"]`).shadowRoot.querySelector('input');
+        expect([box('startDate').value, box('start').value, box('end').value]).toEqual(['Wed, Dec 9', '1:00 PM', '5:00 PM']);
+        await setField(p, '[data-field="end"]', '4p');
+        await setField(p, '[data-field="endDate"]', '12/10');
+        expect([box('end').value, box('endDate').value]).toEqual(['4:00 PM', 'Thu, Dec 10']);
+        expect(sent().map((c) => [c.record.end, c.record.endDate])).toEqual([['16:00', null]]);
+    });
+
+    test('a time that can\'t be read is kept as typed, marked, said how to write, and never saved', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const p = panel(el, 'request');
+        await setField(p, '[data-field="end"]', 'later');
+        const end = p.querySelector('[data-field="end"]');
+        expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), sent()]).toEqual(['later', 'true', ['Write the times such as 7:30 AM or 2:15 PM.'], []]);
+        expect(held(el)).toEqual(['Cancel', 'Not saved yet']);
+        // Record absence's times the same, with nothing sent on the press.
+        await showAbsences(el);
+        const form = panel(el, 'record');
+        await pickTeacher(form, 't-ana');
+        await setField(form, '[data-field="date"]', 'Dec 9');
+        await setField(form, 'input[data-field="wholeDay"]', false);
+        await setField(form, '[data-field="start"]', '9');
+        await setField(form, '[data-field="end"]', 'noonish');
+        await click(el, '[data-action="save-absence"]');
+        const box = (field) => form.querySelector(`[data-field="${field}"]`).shadowRoot.querySelector('input');
+        expect([box('date').value, box('start').value, box('end').value, problems(el, '[data-panel="record"]'), sent()]).toEqual([
+            'Wed, Dec 9',
+            '9:00 AM',
+            'noonish',
+            ['Write the times such as 7:30 AM or 2:15 PM.'],
+            []
+        ]);
+    });
+
+    test('a date that can\'t be read is kept as typed, marked and never saved', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const p = panel(el, 'request');
+        await setField(p, '[data-field="endDate"]', 'soon');
+        const end = p.querySelector('[data-field="endDate"]');
+        expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), held(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
+    });
+
+    test('SHOW-134 a kept draft\'s unreadable day shows as typed when the request is chosen again or reopened, and emptying it saves no last day', async () => {
+        const el = render();
+        const sent = saves(el);
+        const endBox = () => panel(el, 'request').querySelector('[data-field="endDate"]').shadowRoot.querySelector('input');
+        await choose(el, 'rq-2'); // its last day is Wed, Dec 23
+        await setField(panel(el, 'request'), '[data-field="endDate"]', 'soon');
+        // Another request, then back: the kept draft shows "soon", marked, never an empty box.
+        await choose(el, 'rq-1');
+        await choose(el, 'rq-2');
+        expect([endBox().value, endBox().getAttribute('aria-invalid'), problems(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], []]);
+        // Closed and opened again: the same.
+        await click(el, '[data-panel="request"] [data-action="close-panel"]');
+        await choose(el, 'rq-2');
+        expect([endBox().value, problems(el), sent()]).toEqual(['soon', ['The last day is not a date.'], []]);
+        // Emptying the box is a change: the request saved with no last day, nothing held.
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '');
+        expect([sent().map((c) => [c.record.id, c.record.endDate]), problems(el), endBox().value]).toEqual([[['rq-2', null]], [], '']);
     });
 });
 
@@ -2559,11 +2677,11 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         expect(rows(el).filter((r) => r.getAttribute('aria-pressed') === 'true')).toEqual([]);
         // SHOW-134: with a change that can't be saved yet it still closes at once; chosen again, the change is there.
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2026-12-01');
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '2026-12-01');
         await click(el, '[data-panel="request"] [data-action="close-panel"]');
         expect([$(el, '.note'), panel(el, 'request')]).toEqual([null, null]);
         await choose(el, 'rq-1');
-        expect([$(el, 'input[data-field="endDate"]').value, problems(el)]).toEqual(['2026-12-01', ['The last day is before the first day.']]);
+        expect([$(el, '[data-field="endDate"]').value, problems(el)]).toEqual(['2026-12-01', ['The last day is before the first day.']]);
         await click(el, '[data-panel="request"] [data-action="close-panel"]');
         // Escape anywhere in the panel does the same.
         await choose(el, 'rq-2');
@@ -2625,9 +2743,10 @@ describe('LEAVE-16 required fields say so, and Remove is quieter than Change (U2
         const el = render();
         await showAbsences(el);
         const form = panel(el, 'record');
-        expect([text(form.querySelector('.combo label')), teacherBox(form).getAttribute('aria-required')]).toEqual(['Teacher (required)', 'true']);
-        const date = form.querySelector('input[data-field="date"]');
-        expect([text(date.closest('label').querySelector('span')), date.getAttribute('aria-required'), text($(el, '[id="' + date.getAttribute('aria-describedby').split(' ')[0] + '"]'))]).toEqual(['Date (required)', 'true', 'Mon, Dec 7']);
+        expect([text(inTeacher(form, 'label')), teacherBox(form).getAttribute('aria-required')]).toEqual(['Teacher (required)', 'true']);
+        // The date shows in its box as Kvell writes it (U16, SETUP-77).
+        const date = form.querySelector('[data-field="date"]').shadowRoot;
+        expect([text(date.querySelector('label')), date.querySelector('input').getAttribute('aria-required'), date.querySelector('input').value]).toEqual(['Date (required)', 'true', 'Mon, Dec 7']);
         // U9: the row's one button is its teacher's name; Remove is in the editor, quiet and set apart from Save.
         await click(el, 'tr[data-id="a-1"] [data-action="change"]');
         expect([$(el, 'tr[data-id="a-1"] [data-action="change"]').className, $(el, '[data-panel="record"] [data-action="ask-remove"]').className]).toEqual([
@@ -2649,9 +2768,9 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, which has Sa
         expect([
             chosenTeacher(form),
             teacherBox(form).value,
-            form.querySelector('input[data-field="date"]').value,
-            form.querySelector('input[data-field="start"]').value,
-            form.querySelector('input[data-field="end"]').value,
+            form.querySelector('[data-field="date"]').value,
+            form.querySelector('[data-field="start"]').value,
+            form.querySelector('[data-field="end"]').value,
             form.querySelector('select[data-field="reason"]').value
         ]).toEqual(['t-ana', 'Ana Example', '2026-12-08', '09:00', '11:00', 'Sick']);
         const row = $(el, 'tr[data-id="a-2"]');
@@ -2659,7 +2778,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, which has Sa
         expect([row.className, change.getAttribute('aria-pressed'), change.getAttribute('aria-label')]).toEqual(['kv-selected', 'true', "Change Ana Example's absence on Tue, Dec 8"]);
         // Its own times don't clash with itself; the change saves as the field is finished (SHOW-134), with no Save.
         expect($(el, '[data-action="save-absence"]')).toBeNull();
-        await setField(form, 'input[data-field="end"]', '12:00');
+        await setField(form, '[data-field="end"]', '12:00');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { id: 'a-2', teacherId: 't-ana', date: '2026-12-08', start: '09:00', end: '12:00', reason: 'Sick' }, token: expect.any(String) }]);
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toMatch(/^Changed: Ana Example, Tue, Dec 8, 9:00 AM to 12:00 PM\. /);
@@ -2676,7 +2795,7 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, which has Sa
         const sent = saves(el);
         await showAbsences(el);
         await click(el, 'tr[data-id="a-4"] [data-action="change"]');
-        await setField(panel(el, 'record'), 'input[data-field="start"]', '10:00');
+        await setField(panel(el, 'record'), '[data-field="start"]', '10:00');
         expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ana Example is already absent at that time on Tue, Dec 8.'], []]);
     });
 
@@ -2731,13 +2850,14 @@ describe('LEAVE-16 a recorded absence can be changed in the editor, which has Sa
         await showAbsences(el);
         await click(el, 'tr[data-id="odd"] [data-action="change"]');
         const form = panel(el, 'record');
-        expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('input[data-field="date"]').value]).toEqual(['', '(no name)', '']);
+        expect([chosenTeacher(form), teacherBox(form).value, form.querySelector('[data-field="date"]').value]).toEqual(['', '(no name)', '']);
     });
 });
 
 describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
+    // As the browser sends it: a key press crosses out of the teacher field to the panel unless the field keeps it.
     const key = async (node, k) => {
-        node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }));
         await flush();
     };
 
@@ -2748,8 +2868,7 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         const box = teacherBox(form);
         expect([box.getAttribute('role'), box.getAttribute('aria-expanded'), box.getAttribute('aria-autocomplete')]).toEqual(['combobox', 'false', 'list']);
         await key(box, 'ArrowDown');
-        const options = () => [...form.querySelectorAll('[role="option"]')];
-        const active = () => options().find((o) => o.getAttribute('aria-selected') === 'true');
+        const active = () => options(form).find((o) => o.getAttribute('aria-selected') === 'true');
         expect([box.getAttribute('aria-expanded'), text(active()), box.getAttribute('aria-activedescendant')]).toEqual(['true', 'Ana Example', active().id]);
         expect(active().className).toBe('option kv-selected');
         await key(box, 'ArrowDown');
@@ -2771,7 +2890,7 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         expect([box.getAttribute('aria-expanded'), chosenTeacher(form), Boolean(panel(el, 'record'))]).toEqual(['false', 't-dov', true]);
         // The list of names scrolls but is never a Tab stop: Tab from the box goes on to the next field,
         // never to the list, which closes as the box loses focus and would drop focus to the page (LEAVE-20).
-        expect($$(el, '[role="listbox"]').map((l) => l.getAttribute('tabindex'))).toEqual(['-1', '-1']);
+        expect(deepAll(el.shadowRoot, '[role="listbox"]').map((l) => l.getAttribute('tabindex'))).toEqual(['-1', '-1']);
         // Escape with the list closed is the panel's: it puts Record absence away (LEAVE-20).
         await key(box, 'Escape');
         expect(panel(el, 'record')).toBeNull();
@@ -2781,9 +2900,9 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         const el = render();
         await showAbsences(el);
         const form = panel(el, 'record');
-        await setField(form, 'input[data-field="teacherId"]', ' cara float ', 'input');
+        await setField(form, '[data-field="teacherId"]', ' cara float ', 'input');
         expect(chosenTeacher(form)).toBe('t-cara');
-        await setField(form, 'input[data-field="teacherId"]', 'Car', 'input');
+        await setField(form, '[data-field="teacherId"]', 'Car', 'input');
         expect(chosenTeacher(form)).toBe('');
         teacherBox(form).dispatchEvent(new CustomEvent('blur'));
         await flush();
@@ -2791,10 +2910,10 @@ describe('LEAVE-16 the teacher is one type-ahead field (U19)', () => {
         // A press on a match keeps focus in the box, so the click lands.
         await offered(form);
         const press = new CustomEvent('mousedown', { cancelable: true });
-        form.querySelector('[role="option"]').dispatchEvent(press);
+        options(form)[0].dispatchEvent(press);
         expect(press.defaultPrevented).toBe(true);
         // Enter with no match left does nothing.
-        await setField(form, 'input[data-field="teacherId"]', 'zzz', 'input');
+        await setField(form, '[data-field="teacherId"]', 'zzz', 'input');
         await key(teacherBox(form), 'Enter');
         expect(chosenTeacher(form)).toBe('');
     });
@@ -2824,9 +2943,9 @@ describe('LEAVE-52 a forwarded email is read on the screen, as pasted text is wh
         await choose(el, 'rq-mail');
         const form = panel(el, 'request');
         expect(chosenTeacher(form)).toBe('t-ana');
-        expect(form.querySelector('input[data-field="startDate"]').value).toBe('2026-12-08');
-        expect(form.querySelector('input[data-field="start"]').value).toBe('13:00');
-        expect(form.querySelector('input[data-field="end"]').value).toBe('17:00');
+        expect(form.querySelector('[data-field="startDate"]').value).toBe('2026-12-08');
+        expect(form.querySelector('[data-field="start"]').value).toBe('13:00');
+        expect(form.querySelector('[data-field="end"]').value).toBe('17:00');
         expect(text($(el, '[data-note="unchecked"]'))).toBe('?Read from the message, not checked yet');
         expect(text(form.querySelector('.kv-panel-head + .kv-label'))).toBe('Forwarded by email · From ana@center.test');
         await click(el, '[data-action="accept"]');
@@ -2966,8 +3085,8 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         const sent = saves(el);
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
-        await setField(p, 'input[data-field="end"]', '16:00');
-        await setField(p, 'input[data-field="start"]', '12:00');
+        await setField(p, '[data-field="end"]', '16:00');
+        await setField(p, '[data-field="start"]', '12:00');
         expect(sent()).toHaveLength(1);
         await choose(el, 'rq-2');
         el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
@@ -2981,13 +3100,13 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         const sent = saves(el);
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
-        await setField(p, 'input[data-field="end"]', '16:00');
-        await setField(p, 'input[data-field="start"]', '12:00');
+        await setField(p, '[data-field="end"]', '16:00');
+        await setField(p, '[data-field="start"]', '12:00');
         await choose(el, 'rq-2');
         await answer(el, sent()[0], false, 'No.');
         expect(text($(el, '.note'))).toBe("Ana Example's request wasn't saved. What you typed is kept; open it again to finish.");
         await choose(el, 'rq-1');
-        expect([$(el, 'input[data-field="start"]').value, $(el, 'input[data-field="end"]').value, sent().length]).toEqual(['12:00', '16:00', 1]);
+        expect([$(el, '[data-field="start"]').value, $(el, '[data-field="end"]').value, sent().length]).toEqual(['12:00', '16:00', 1]);
     });
 
     test('D93 a refusal follows the records: a field changed by someone else shows their value, and Try again sends it, never the old one', async () => {
@@ -2995,12 +3114,12 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         // Jordan changed the start meanwhile: the records reload, then the refusal comes.
         el.data = withRequest(data, 'rq-1', { start: '10:00' });
         await flush();
         await answer(el, sent()[0], false, 'Jordan changed it since you opened it.');
-        expect([$(el, 'input[data-field="start"]').value, $(el, 'input[data-field="end"]').value]).toEqual(['10:00', '16:00']);
+        expect([$(el, '[data-field="start"]').value, $(el, '[data-field="end"]').value]).toEqual(['10:00', '16:00']);
         await click(el, '[data-panel="request"] [data-action="try-again"]');
         expect(sent()[1].record).toMatchObject({ start: '10:00', end: '16:00' });
     });
@@ -3049,17 +3168,17 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
         await answer(el, sent()[0]);
         expect(text($(el, '[data-status="request"]'))).toBe('Saved.');
         el.data = { ...data };
         await flush();
         expect(text($(el, '[data-status="request"]'))).toBe('');
-        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        await setField(panel(el, 'request'), '[data-field="end"]', '16:00');
         el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
         await answer(el, sent()[1]);
-        await setField(panel(el, 'request'), 'input[data-field="start"]', '18:00');
+        await setField(panel(el, 'request'), '[data-field="start"]', '18:00');
         expect(text($(el, '[data-status="request"]'))).toBe('');
     });
 });

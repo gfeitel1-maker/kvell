@@ -130,41 +130,10 @@
                         <legend>What it asks for</legend>
                         <p lwc:if={detail.guessed} class="guess" data-note="unchecked"><span class="guess-mark" aria-hidden="true">?</span>{unchecked}</p>
                         <!-- The same type-ahead as Record absence (U9): type part of a name, choose from the matches. -->
-                        <div class="kv-field combo">
-                            <label for="request-teacher">{detail.teacherLabel}</label>
-                            <div class="combo-box">
-                                <input
-                                    id="request-teacher"
-                                    class="kv-input"
-                                    type="text"
-                                    role="combobox"
-                                    autocomplete="off"
-                                    data-field="teacherId"
-                                    data-combo="request"
-                                    data-chosen={detail.teacher.chosen}
-                                    value={detail.teacher.search}
-                                    aria-required="true"
-                                    aria-autocomplete="list"
-                                    aria-expanded={detail.teacher.expanded}
-                                    aria-controls="request-teacher-list"
-                                    aria-activedescendant={detail.teacher.activeDescendant}
-                                    aria-invalid={detail.teacherIdInvalid}
-                                    aria-describedby="request-teacher-error"
-                                    oninput={typeTeacher}
-                                    onfocus={openTeachers}
-                                    onclick={openTeachers}
-                                    onblur={closeTeachers}
-                                    onkeydown={teacherKey}
-                                />
-                                <ul id="request-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={detail.teacher.listClosed}>
-                                    <template for:each={detail.teacher.options} for:item="t">
-                                        <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="request" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
-                                    </template>
-                                </ul>
-                            </div>
-                            <span lwc:if={detail.teacher.noMatches} class="kv-label" role="status">{formView.noMatchesText}</span>
-                            <span id="request-teacher-error" class="kv-error">{detail.teacherIdError}</span>
-                        </div>
+                        <c-kvell-teacher-picker data-field="teacherId" data-combo="request" data-chosen={detail.teacher.chosen} data-invalid={detail.teacherIdInvalid}
+                            label={detail.teacherLabel} list-label={formView.listLabel} required search={detail.teacher.search} chosen={detail.teacher.chosen}
+                            chosen-text={detail.teacher.text} options={detail.teacher.options} error={detail.teacherIdError} no-matches-text={formView.noMatchesText}
+                            ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
                         <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
                         <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
                         <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
@@ -179,38 +148,24 @@
                             <span lwc:if={detail.reasonWas} id="request-reason-hint" class="kv-label" data-note="reason-was">{detail.reasonWas}</span>
                             <span lwc:if={detail.noReasons} class="kv-label" data-note="no-reasons">{detail.noReasonsText}</span>
                         </div>
+                        <!-- Kvell's date fields (U5, SETUP-77): each shows its date as Kvell writes it ("Mon, Dec 21") in the box. -->
                         <div class="kv-pair">
-                            <label class="kv-field">
-                                <span>First day (required)</span>
-                                <input class="kv-input" type="date" data-field="startDate" value={draft.startDate} aria-required="true" aria-invalid={detail.startDateInvalid} aria-describedby="request-start-date-echo request-start-date-error" onchange={editDraft} />
-                                <span id="request-start-date-echo" class="kv-label echo">{detail.startEcho}</span>
-                                <span id="request-start-date-error" class="kv-error">{detail.startDateError}</span>
-                            </label>
-                            <label class="kv-field">
-                                <span>Last day</span>
-                                <input class="kv-input" type="date" data-field="endDate" value={draft.endDate} aria-invalid={detail.endDateInvalid} aria-describedby="request-end-date-hint request-end-date-echo request-end-date-error" onchange={editDraft} />
-                                <span id="request-end-date-hint" class="kv-label">If more than one</span>
-                                <span id="request-end-date-echo" class="kv-label echo">{detail.endEcho}</span>
-                                <span id="request-end-date-error" class="kv-error">{detail.endDateError}</span>
-                            </label>
+                            <c-kvell-date-field data-field="startDate" label="First day (required)" required value={draft.startDate} today={today}
+                                error={detail.startDateError} data-invalid={detail.startDateInvalid} onchange={editDraft}></c-kvell-date-field>
+                            <c-kvell-date-field data-field="endDate" label="Last day" hint="If more than one" value={draft.endDate} today={today}
+                                error={detail.endDateError} data-invalid={detail.endDateInvalid} onchange={editDraft}></c-kvell-date-field>
                         </div>
                         <label class="kv-check">
                             <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={draft.wholeDay} onchange={editDraft} />
                             <span>Whole day</span>
                         </label>
-                        <template lwc:if={draftTimes}>
-                            <div class="kv-pair">
-                                <label class="kv-field">
-                                    <span>From</span>
-                                    <input class="kv-input" type="time" step="300" data-field="start" value={draft.start} aria-invalid={detail.timesInvalid} aria-describedby="request-times-error" onchange={editDraft} />
-                                </label>
-                                <label class="kv-field">
-                                    <span>To</span>
-                                    <input class="kv-input" type="time" step="300" data-field="end" value={draft.end} aria-invalid={detail.timesInvalid} aria-describedby="request-times-error" onchange={editDraft} />
-                                </label>
-                            </div>
-                            <span id="request-times-error" class="kv-error">{detail.timesError}</span>
-                        </template>
+                        <!-- Kvell's time fields (U5, SETUP-77): one error for the two, under To. -->
+                        <div lwc:if={draftTimes} class="kv-pair">
+                            <c-kvell-time-field data-field="start" label="From" value={draft.start} invalid={detail.timesWrong} shared-error={detail.timesError}
+                                data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
+                            <c-kvell-time-field data-field="end" label="To" value={draft.end} error={detail.timesError}
+                                data-invalid={detail.timesInvalid} onchange={editDraft}></c-kvell-time-field>
+                        </div>
                     </fieldset>
 
                     <ul lwc:if={detail.hasErrors} class="errors" role="alert">
@@ -271,38 +226,10 @@
                 </div>
                 <div class="filters">
                     <!-- The same type-ahead as Record absence (U9), Everyone when it is empty. -->
-                    <div class="kv-field combo filter">
-                        <label for="filter-teacher">{absenceHeads.filterLabel}</label>
-                        <div class="combo-box">
-                            <input
-                                id="filter-teacher"
-                                class="kv-input"
-                                type="text"
-                                role="combobox"
-                                autocomplete="off"
-                                placeholder="Everyone"
-                                data-filter="teacher"
-                                data-combo="filter"
-                                data-chosen={filterView.chosen}
-                                value={filterView.search}
-                                aria-autocomplete="list"
-                                aria-expanded={filterView.expanded}
-                                aria-controls="filter-teacher-list"
-                                aria-activedescendant={filterView.activeDescendant}
-                                oninput={typeTeacher}
-                                onfocus={openTeachers}
-                                onclick={openTeachers}
-                                onblur={closeTeachers}
-                                onkeydown={teacherKey}
-                            />
-                            <ul id="filter-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={absenceHeads.filterLabel} hidden={filterView.listClosed}>
-                                <template for:each={filterView.options} for:item="t">
-                                    <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="filter" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
-                                </template>
-                            </ul>
-                        </div>
-                        <span lwc:if={filterView.noMatches} class="kv-label" role="status">{filterView.noMatchesText}</span>
-                    </div>
+                    <c-kvell-teacher-picker class="filter" data-filter="teacher" data-combo="filter" data-chosen={filterView.chosen}
+                        label={absenceHeads.filterLabel} list-label={absenceHeads.filterLabel} placeholder="Everyone" search={filterView.search}
+                        chosen={filterView.chosen} chosen-text={filterView.text} options={filterView.options} no-matches-text={filterView.noMatchesText}
+                        ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
                 </div>
                 <div lwc:if={rangeText} class="range-row">
                     <p class="kv-label kv-status" role="status">{rangeText}</p>
@@ -348,65 +275,22 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-panel" aria-label={recordHead.closeLabel} onclick={closePanel}>Close</button>
                     </div>
                     <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
-                    <div class="kv-field combo">
-                        <label for="record-teacher">{formView.teacherLabel}</label>
-                        <div class="combo-box">
-                            <input
-                                id="record-teacher"
-                                class="kv-input"
-                                type="text"
-                                role="combobox"
-                                autocomplete="off"
-                                data-field="teacherId"
-                                data-combo="record"
-                                data-chosen={form.teacherId}
-                                value={formView.teacher.search}
-                                aria-required="true"
-                                aria-autocomplete="list"
-                                aria-expanded={formView.teacher.expanded}
-                                aria-controls="record-teacher-list"
-                                aria-activedescendant={formView.teacher.activeDescendant}
-                                aria-invalid={formView.teacherIdInvalid}
-                                aria-describedby="record-teacher-hint record-teacher-error"
-                                oninput={typeTeacher}
-                                onfocus={openTeachers}
-                                onclick={openTeachers}
-                                onblur={closeTeachers}
-                                onkeydown={teacherKey}
-                            />
-                            <ul id="record-teacher-list" class="options kv-popover" role="listbox" tabindex="-1" aria-label={formView.listLabel} hidden={formView.teacher.listClosed}>
-                                <template for:each={formView.teacher.options} for:item="t">
-                                    <li key={t.key} id={t.domId} role="option" class={t.className} aria-selected={t.selected} data-id={t.id} data-combo="record" onmousedown={holdFocus} onclick={chooseTeacher}>{t.name}</li>
-                                </template>
-                            </ul>
-                        </div>
-                        <span lwc:if={formView.teacher.noMatches} class="kv-label" role="status">{formView.noMatchesText}</span>
-                        <span id="record-teacher-hint" class="kv-label">{formView.teacherHint}</span>
-                        <span id="record-teacher-error" class="kv-error">{formView.teacherIdError}</span>
-                    </div>
-                    <label class="kv-field">
-                        <span>Date (required)</span>
-                        <input class="kv-input" type="date" data-field="date" value={form.date} aria-required="true" aria-invalid={formView.dateInvalid} aria-describedby="record-date-echo record-date-error" onchange={editForm} />
-                        <span id="record-date-echo" class="kv-label echo">{formView.dateEcho}</span>
-                        <span id="record-date-error" class="kv-error">{formView.dateError}</span>
-                    </label>
+                    <c-kvell-teacher-picker data-field="teacherId" data-combo="record" data-chosen={form.teacherId} data-invalid={formView.teacherIdInvalid}
+                        label={formView.teacherLabel} list-label={formView.listLabel} hint={formView.teacherHint} required search={formView.teacher.search}
+                        chosen={formView.teacher.chosen} chosen-text={formView.teacher.text} options={formView.teacher.options} error={formView.teacherIdError}
+                        no-matches-text={formView.noMatchesText} ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
+                    <c-kvell-date-field data-field="date" label="Date (required)" required value={form.date} today={today}
+                        error={formView.dateError} data-invalid={formView.dateInvalid} onchange={editForm}></c-kvell-date-field>
                     <label class="kv-check">
                         <input type="checkbox" class="kv-focus" data-field="wholeDay" checked={form.wholeDay} onchange={editForm} />
                         <span>Whole day</span>
                     </label>
-                    <template lwc:if={formTimes}>
-                        <div class="kv-pair">
-                            <label class="kv-field">
-                                <span>From</span>
-                                <input class="kv-input" type="time" step="300" data-field="start" value={form.start} aria-invalid={formView.timesInvalid} aria-describedby="record-times-error" onchange={editForm} />
-                            </label>
-                            <label class="kv-field">
-                                <span>To</span>
-                                <input class="kv-input" type="time" step="300" data-field="end" value={form.end} aria-invalid={formView.timesInvalid} aria-describedby="record-times-error" onchange={editForm} />
-                            </label>
-                        </div>
-                        <span id="record-times-error" class="kv-error">{formView.timesError}</span>
-                    </template>
+                    <div lwc:if={formTimes} class="kv-pair">
+                        <c-kvell-time-field data-field="start" label="From" value={form.start} invalid={formView.timesWrong} shared-error={formView.timesError}
+                            data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
+                        <c-kvell-time-field data-field="end" label="To" value={form.end} error={formView.timesError}
+                            data-invalid={formView.timesInvalid} onchange={editForm}></c-kvell-time-field>
+                    </div>
                     <label class="kv-field">
                         <span>{formView.reasonLabel}</span>
                         <select class="kv-select" data-field="reason" onchange={pickForm} onblur={formListLeft}>

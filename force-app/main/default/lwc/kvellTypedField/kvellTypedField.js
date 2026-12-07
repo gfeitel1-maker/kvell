@@ -9,7 +9,8 @@
  *   shownError(field, unreadable)    -> the screen's error first, else the field's own words while
  *                                       what was typed can't be read, else ''
  *   describedBy(field)               -> the hint's and the shown error's ids, or null
- *   takeValue(field, value, text)    -> a value from the screen; shown as `text` unless the admin is typing
+ *   takeValue(field, value, text)    -> a value from the screen; shown as `text` unless the admin is typing,
+ *                                       or it is the unreadable text the field just gave the screen
  *   typing(field, event)             -> the box's input: kept as typed, the event kept inside the field
  *   commit(field, read, show)        -> what is typed, read by `read` ('' blank, null unreadable) and
  *                                       shown by `show`; `change` fired when the value changed, and
@@ -35,6 +36,9 @@ export function describedBy(field) {
 }
 
 export function takeValue(field, value, text) {
+    // The screen handing back the text the field just said it can't read changes nothing: the box
+    // keeps it, and keeps saying how to write it.
+    if (field.cantRead && value === field._value) return;
     field._value = value;
     if (!field.editing) {
         field.text = text;

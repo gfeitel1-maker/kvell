@@ -33,21 +33,27 @@ async function click(el, sel) {
     $(el, sel).click();
     await flush();
 }
+/** Set a field as the admin does: Kvell's own fields (date, time and teacher: components) are typed into, in the box inside them, then left. */
 async function setField(root, sel, value, type = 'change') {
-    const node = root.querySelector(sel);
+    const host = root.querySelector(sel);
+    const node = host.shadowRoot ? host.shadowRoot.querySelector('input') : host;
     if (node.type === 'checkbox') node.checked = value;
     else node.value = value;
+    if (host.shadowRoot && type === 'change') node.dispatchEvent(new CustomEvent('input'));
     node.dispatchEvent(new CustomEvent(type));
     await flush();
 }
+/** The matches a teacher field (kvellTeacherPicker) lists, and one of them. */
+const options = (root) => [...root.querySelectorAll('c-kvell-teacher-picker')].flatMap((p) => [...p.shadowRoot.querySelectorAll('[role="option"]')]);
+const option = (root, sel) => options(root).find((o) => o.matches(sel));
 async function record(el, teacherId, date = MONDAY) {
     await click(el, '[role="tab"][data-section="absences"]');
     await click(el, '[data-action="record"]');
     const form = $(el, '[data-panel="record"]');
-    await setField(form, 'input[data-field="teacherId"]', '', 'input');
-    form.querySelector(`[role="option"][data-id="${teacherId}"]`).click();
+    await setField(form, '[data-field="teacherId"]', '', 'input');
+    option(form, `[data-id="${teacherId}"]`).click();
     await flush();
-    await setField(form, 'input[data-field="date"]', date);
+    await setField(form, '[data-field="date"]', date);
     // Recording is an action: only the press makes it (LEAVE-16).
     await click(el, '[data-action="save-absence"]');
 }
@@ -126,7 +132,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved. What you typed is still here.");
         expect([$(el, '.note'), text(el.shadowRoot).includes('Salesforce was busy')]).toEqual([null, false]);
         const form = $(el, '[data-panel="record"]');
-        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-ben', 'Not saved yet']);
+        expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-ben', 'Not saved yet']);
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(2);
         el.saved = { token: sent()[1].token, ok: false };
@@ -141,7 +147,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await click(el, '[data-action="record"]');
         let form = $(el, '[data-panel="record"]');
         await setField(form, 'input[data-field="wholeDay"]', false);
-        await setField(form, 'input[data-field="start"]', '10:00');
+        await setField(form, '[data-field="start"]', '10:00');
         expect(sent()).toEqual([]);
         // The screen goes (another screen chosen) and comes back: what was typed is there.
         document.body.removeChild(el);
@@ -150,14 +156,12 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await click(again, '[role="tab"][data-section="absences"]');
         await click(again, '[data-action="record"]');
         form = $(again, '[data-panel="record"]');
-        expect([form.querySelector('input[data-field="wholeDay"]').checked, form.querySelector('input[data-field="start"]').value]).toEqual([false, '10:00']);
+        expect([form.querySelector('input[data-field="wholeDay"]').checked, form.querySelector('[data-field="start"]').value]).toEqual([false, '10:00']);
         // Never pressed, so nothing is marked wrong yet.
-        expect(form.querySelector('input[data-field="start"]').getAttribute('aria-invalid')).toBe('false');
-        await setField(form, 'input[data-field="end"]', '11:00');
-        form.querySelector('input[data-field="teacherId"]').value = '';
-        form.querySelector('input[data-field="teacherId"]').dispatchEvent(new CustomEvent('input'));
-        await flush();
-        form.querySelector('[role="option"][data-id="t-cara"]').click();
+        expect(form.querySelector('[data-field="start"]').shadowRoot.querySelector('input').getAttribute('aria-invalid')).toBe('false');
+        await setField(form, '[data-field="end"]', '11:00');
+        await setField(form, '[data-field="teacherId"]', '', 'input');
+        option(form, '[data-id="t-cara"]').click();
         await flush();
         expect(againSent()).toEqual([]);
         await click(again, '[data-action="save-absence"]');
@@ -207,7 +211,7 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
         await flush();
         await click(el, '[data-action="record"]');
         const form = $(el, '[data-panel="record"]');
-        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, form.querySelector('select[data-field="reason"]').value]).toEqual(['t-ben', 'Sick']);
+        expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, form.querySelector('select[data-field="reason"]').value]).toEqual(['t-ben', 'Sick']);
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="save-absence"]');
         expect(sent()[1].record).toMatchObject({ teacherId: 't-ben', reason: 'Sick' });
@@ -304,7 +308,7 @@ describe('SHOW-134 a new absence whose answer is late, refused or unknown is ado
         expect(text($(el, '.note span'))).toMatch(/^Ben Sample's absence on Mon, Dec 7 is recorded after all/);
         // Record absence starts afresh: it never offers that absence to record again.
         await click(el, '[data-action="record"]');
-        expect($(el, '[data-panel="record"] input[data-field="teacherId"]').dataset.chosen ?? '').toBe('');
+        expect($(el, '[data-panel="record"] [data-field="teacherId"]').dataset.chosen ?? '').toBe('');
         expect(sent()).toHaveLength(1);
     });
 });
@@ -429,7 +433,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         expect(text($(no, '.note span'))).toBe("Cara Float's absence on Mon, Dec 7 wasn't saved. What you typed is kept; open it again to finish.");
         await click(no, '[data-action="record"]');
         const form = $(no, '[data-panel="record"]');
-        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-cara', 'Not saved yet']);
+        expect([form.querySelector('[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-cara', 'Not saved yet']);
         await click(no, '[data-action="save-absence"]');
         expect(noSent()).toHaveLength(2);
     });
