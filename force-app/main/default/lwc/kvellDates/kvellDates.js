@@ -1,4 +1,5 @@
-import { addDays, weekdayOf } from 'c/coverageRules';
+import { addDays, weekdayOf, isDate } from 'c/coverageRules';
+import { readTime } from 'c/kvellDateTime';
 
 /**
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
@@ -371,10 +372,14 @@ function around(text, index, ranged) {
     return { returning: RETURN.test(before), until, backUntil: until && BACK_UNTIL.test(before) };
 }
 
-/** Hours as written to "HH:MM": with am or pm, or alone (9 to 11 is morning, 1 to 6 afternoon). */
+/**
+ * An hour as written (0 to 23), on the 24-hour clock: with am or pm (its own, or borrowed from the
+ * range's other end, so "13:00-5pm" keeps 13), or alone as Kvell reads any time (SETUP-77: 6 to 11
+ * the morning, 1 to 5 the afternoon). Never throws.
+ */
 function hour24(h, meridiem) {
     if (meridiem) return (h % 12) + (meridiem === 'p' ? 12 : 0);
-    return h >= 1 && h <= 6 ? h + 12 : h;
+    return Number(readTime(String(h)).slice(0, 2));
 }
 
 /** The first range of times, "1-5pm", "from 9 to 11:30", "9am to 12:15pm"; null when there isn't one. */
@@ -397,6 +402,8 @@ function findTimes(text) {
         // "11-2pm" is 11 AM to 2 PM; "9-1pm" is 9 AM to 1 PM.
         if (!sm && em && start >= end) start = hour24(h1, em === 'p' ? 'a' : 'p') * 60 + m1;
         if (sm && !em && end <= start && sm === 'a') end = hour24(h2, 'p') * 60 + m2;
+        // "from 12 to 6", "from 10 to 6": with no am or pm at either end, an end of 1 to 6 at or before the start is the afternoon's.
+        if (!sm && !em && end <= start && h2 >= 1 && h2 <= 6) end = (h2 + 12) * 60 + m2;
         if (end <= start) continue;
         return { start: `${pad(Math.floor(start / 60))}:${pad(start % 60)}`, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
     }
@@ -461,15 +468,6 @@ export function requestReason(request, reasons) {
     const named = list.find((r) => r.toLowerCase() === raw.toLowerCase());
     if (named) return { reason: named, was: '' };
     return { reason: closestReason(raw, list) ?? '', was: raw };
-}
-
-function isDate(value) {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
 }
 
 /**
@@ -773,20 +771,4 @@ export function readableText(raw) {
         .filter((h) => headers[h])
         .map((h) => `${h.charAt(0).toUpperCase()}${h.slice(1)}: ${decodeWords(headers[h])}`);
     return [...top, '', bodyText(headers, body).trim()].join('\n').trim();
-}
-
-const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
-
-/**
- * A week's dates as both week views name them (one room's, one teacher's): "December 7 to 13,
- * 2026"; across months "November 30 to December 6, 2026"; across years both years. Dates are
- * ISO strings (YYYY-MM-DD).
- */
-export function weekLabel(first, last) {
-    const [y1, m1] = first.split('-');
-    const [y2, m2] = last.split('-');
-    const said = (date) => monthDay.format(new Date(`${date}T00:00:00Z`));
-    if (y1 !== y2) return `${said(first)}, ${y1} to ${said(last)}, ${y2}`;
-    if (m1 !== m2) return `${said(first)} to ${said(last)}, ${y2}`;
-    return `${said(first)} to ${Number(last.slice(8))}, ${y2}`;
 }

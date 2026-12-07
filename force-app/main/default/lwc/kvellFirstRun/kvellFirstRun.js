@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
+import { clock } from 'c/kvellDateTime';
 
 const LISTED = 6; // names listed before "and n more"
 const STEPS = ['center', 'ageGroups', 'rooms', 'teachers', 'done'];
@@ -257,10 +258,4 @@ function listed(items) {
     const shown = items.slice(0, LISTED).map((text, i) => ({ key: `h-${i}`, text }));
     if (items.length > LISTED) shown.push({ key: 'h-more', text: `and ${items.length - LISTED} more` });
     return shown;
-}
-
-/** "07:30" as "7:30 AM". */
-function clock(time) {
-    const [h, m] = time.split(':').map(Number);
-    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }

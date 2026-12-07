@@ -2,6 +2,7 @@ import { coverOptions } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields } from 'c/coveragePlaces';
+import { longDate } from 'c/kvellDateTime';
 
 /**
  * Assign cover's conversation, without any screen: what Assign cover is given for a stretch, the
@@ -203,7 +204,3 @@ function roomName(data, roomId) {
     return data ? placeName(data, roomId) : NO_NAME;
 }
 
-/** "2026-12-08" as "Tuesday, December 8", as a sentence names a day. */
-function longDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}

@@ -1,4 +1,4 @@
-import { clock } from 'c/kvellGrid';
+import { clock, timeWords } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
@@ -175,7 +175,7 @@ function hoursErrors(draft, center) {
     const errors = {};
     for (const key of ['openTime', 'closeTime']) {
         const refused = draft[key] ? checkTimes(draft[key], '24:00') : null;
-        if (refused) errors[key] = refused === 'notOnFiveMinutes' ? 'Use a time on a 5-minute mark, such as 6:30 or 6:35.' : 'Enter a time, or leave it blank.';
+        if (refused) errors[key] = timeWords(refused, { one: true });
     }
     if (Object.keys(errors).length || (!draft.openTime && !draft.closeTime)) return errors;
     const open = draft.openTime || center.openTime;

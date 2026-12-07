@@ -8,27 +8,17 @@
  * Windows version can reuse it unchanged.
  */
 
-import { checkTimes, toMinutes, weekdayOf, openWeekdays, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
+import { toMinutes, weekdayOf, openWeekdays, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
-import { clock, spoken } from 'c/kvellGrid';
+import { spoken } from 'c/kvellGrid';
+import { clock, isDate, shortDateYear, oneTimeWords } from 'c/kvellDateTime';
 
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const LABEL_MAX = 80; // a special day's Name holds 80 characters
 const COUNT_MAX = 999;
 
-const pad = (n) => String(n).padStart(2, '0');
-
 // ---------- dates, times and names ----------
-
-export function isDate(value) {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
-}
 
 /** Minutes after midnight, or null for a blank or broken time. */
 export function minutesOf(time) {
@@ -39,27 +29,9 @@ export function minutesOf(time) {
     }
 }
 
-/** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't `today`'s year (U11). */
-export function shortDate(date, today) {
-    const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** Minutes after midnight as a clock time: "1:00 PM". */
-export function clockOf(minutes) {
-    return clock(`${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
-}
-
-/** One time field: blank (a browser blanks a half-typed time) or off the 5-minute marks, in words; null when fine. */
+/** One time field: blank (a browser blanks a half-typed time), unreadable or off the 5-minute marks, in words (kvellDateTime's timeWords); null when fine. */
 export function timeProblem(time) {
-    const refused = checkTimes(time, '24:00');
-    if (refused === 'notOnFiveMinutes') return 'Use a time on a 5-minute mark, such as 7:30 or 7:35.';
-    return refused ? 'Enter a time.' : null;
-}
-
-/** "Fri, Dec 11, 2026": a date with its weekday and year. */
-export function longDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+    return time ? oneTimeWords(time) : 'Enter a time.';
 }
 
 /** "Pre-K 6", "Pre-K 6 and Pre-K 7", "Infants, Pre-K 6 and Pre-K 7". */
@@ -139,7 +111,7 @@ export function repeats(d) {
 export function repeatWords(d) {
     if (!repeats(d)) return '';
     const off = (d.skippedDates ?? []).filter((x) => specialDayDates({ ...d, skippedDates: [] }, d.date, d.repeatUntil).includes(x)).length;
-    return `every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${longDate(d.repeatUntil)}${off ? ` (${off === 1 ? '1 day' : `${off} days`} taken off)` : ''}`;
+    return `every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${shortDateYear(d.repeatUntil)}${off ? ` (${off === 1 ? '1 day' : `${off} days`} taken off)` : ''}`;
 }
 
 /**
@@ -175,7 +147,7 @@ function already(days, one, many) {
 function beforeHeld(date, data) {
     const from = data.range?.from;
     if (!isDate(from) || date >= from) return null;
-    return `Kvell holds special days from ${longDate(from)} on: choose that date or a later one.`;
+    return `Kvell holds special days from ${shortDateYear(from)} on: choose that date or a later one.`;
 }
 
 /**
@@ -248,8 +220,8 @@ export function specialTimeProblems(d, data) {
     const open = d.openTime ? toMinutes(d.openTime) : null;
     const close = d.closeTime ? toMinutes(d.closeTime) : null;
     const who = d.roomIds.length === 1 ? 'That room usually' : d.roomIds.length ? 'Those rooms usually' : 'The center usually';
-    if (open !== null && open < usualOpen) errors.openTime = `${who} ${d.roomIds.length > 1 ? 'open' : 'opens'} at ${clockOf(usualOpen)}. A special day can open later, not earlier.`;
-    if (close !== null && close > usualClose) errors.closeTime = `${who} ${d.roomIds.length > 1 ? 'close' : 'closes'} at ${clockOf(usualClose)}. A special day can close earlier, not later.`;
+    if (open !== null && open < usualOpen) errors.openTime = `${who} ${d.roomIds.length > 1 ? 'open' : 'opens'} at ${clock(usualOpen)}. A special day can open later, not earlier.`;
+    if (close !== null && close > usualClose) errors.closeTime = `${who} ${d.roomIds.length > 1 ? 'close' : 'closes'} at ${clock(usualClose)}. A special day can close earlier, not later.`;
     if (errors.openTime || errors.closeTime) return errors;
     if ((open ?? usualOpen) === usualOpen && (close ?? usualClose) === usualClose) {
         errors.change = 'Those are the usual hours: a special day must change something.';
@@ -278,7 +250,7 @@ export function specialDayProblems(d, { data, words, others }) {
     if (!d.closed) Object.assign(errors, specialTimeProblems(d, data));
     // SETUP-70: a repeat needs its last day, after its first.
     if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
-    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${longDate(d.date)}.`;
+    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${shortDateYear(d.date)}.`;
     // Times that are fine on their own may still change nothing, given the other special days that date.
     if (!d.closed && !Object.keys(errors).length) {
         const same = alreadyShortened(d, data, others, words);
@@ -443,7 +415,7 @@ export function placementProblems(d, { data, words }) {
     if (!isDate(d.date)) errors.date = 'Choose a date.';
     else {
         const from = data?.range?.from;
-        if (isDate(from) && d.date < from) errors.date = `Kvell holds days from ${longDate(from)} on: choose that date or a later one.`;
+        if (isDate(from) && d.date < from) errors.date = `Kvell holds days from ${shortDateYear(from)} on: choose that date or a later one.`;
     }
     for (const field of ['start', 'end']) {
         const problem = d[field] ? timeProblem(d[field]) : null;
@@ -456,12 +428,12 @@ export function placementProblems(d, { data, words }) {
         }
     }
     if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
-    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${longDate(d.date)}.`;
+    else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${shortDateYear(d.date)}.`;
     if (program && !errors.date && !errors.repeatUntil) {
         const mine = programDayDates({ date: d.date, repeatUntil: d.repeats ? d.repeatUntil : null, skippedDates: d.skippedDates ?? [] }, d.date, d.repeats ? d.repeatUntil : d.date);
         const others = (data?.programDays ?? []).filter((x) => x.programId === d.programId && x.id !== d.id);
         const clash = mine.find((date) => others.some((x) => programDayOccurs(x, date)));
-        if (clash) errors.date = `${nameOf(program)} is already on ${longDate(clash)}.`;
+        if (clash) errors.date = `${nameOf(program)} is already on ${shortDateYear(clash)}.`;
     }
     return errors;
 }

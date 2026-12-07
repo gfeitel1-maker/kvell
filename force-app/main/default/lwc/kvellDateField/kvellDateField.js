@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
+import { readDate, shortDate, fullDate, monthYear, localToday } from 'c/kvellDateTime';
 
 let nextId = 1;
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_MS = 86400000;
 
@@ -9,7 +9,6 @@ const pad = (n) => String(n).padStart(2, '0');
 const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const asDate = (value) => new Date(`${value}T00:00:00Z`);
 const fromDate = (d) => d.toISOString().slice(0, 10);
-const realDate = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && fromDate(new Date(Date.UTC(y, m - 1, d))) === iso(y, m, d);
 
 /** The date `n` days after "YYYY-MM-DD". */
 function addDays(value, n) {
@@ -22,66 +21,6 @@ function addMonths(value, n) {
     const first = new Date(Date.UTC(y, m - 1 + n, 1));
     const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
     return iso(first.getUTCFullYear(), first.getUTCMonth() + 1, Math.min(d, last));
-}
-
-/** Today in this computer's own calendar, as "YYYY-MM-DD". */
-function localToday() {
-    const now = new Date();
-    return iso(now.getFullYear(), now.getMonth() + 1, now.getDate());
-}
-
-/**
- * "2026-12-08" as "Tue, Dec 8", the way Kvell writes a day everywhere, with the year added when it
- * isn't the year of `today` ("Fri, Jun 11, 2027"). '' stays ''.
- */
-export function dateLabel(value, today) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return '';
-    const sameYear = (today ?? '').slice(0, 4) === value.slice(0, 4);
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }).format(asDate(value));
-}
-
-/**
- * What the admin typed, as "YYYY-MM-DD", or null when it isn't a date. Blank is ''.
- * Accepts "2026-12-08", "12/8", "12/8/26", "12-8-2026", "Dec 8", "Tue, Dec 8, 2026", "8 December",
- * "today" and "tomorrow" (month before day, as US centers write it). A date written without a year
- * is the next one from two months before `today` on (SETUP-77): in December, "Jun 11" is next June
- * and "Nov 30" last week; "2/29" is the next leap day.
- */
-export function readDate(text, today) {
-    const s = String(text ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
-    if (!s) return '';
-    const base = /^\d{4}-\d{2}-\d{2}$/.test(today ?? '') ? today : localToday();
-    if (s === 'today') return base;
-    if (s === 'tomorrow') return addDays(base, 1);
-    let y;
-    let m;
-    let d;
-    let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-    if (match) {
-        [y, m, d] = match.slice(1).map(Number);
-    } else if ((match = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?$/.exec(s))) {
-        [m, d] = [Number(match[1]), Number(match[2])];
-        if (match[3]) y = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
-    } else {
-        // Words: an optional weekday, then "Dec 8" or "8 Dec", then an optional year.
-        const words = s.replace(/,/g, ' ').split(/\s+/).filter((w) => !/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/.test(w));
-        const month = (w) => MONTHS.indexOf(w.replace(/\.$/, '').slice(0, 3)) + 1;
-        if (words.length >= 2 && words.length <= 3 && month(words[0]) && /^\d{1,2}$/.test(words[1])) [m, d] = [month(words[0]), Number(words[1])];
-        else if (words.length >= 2 && words.length <= 3 && /^\d{1,2}$/.test(words[0]) && month(words[1])) [m, d] = [month(words[1]), Number(words[0])];
-        else return null;
-        if (words[2]) {
-            if (!/^\d{4}$/.test(words[2])) return null;
-            y = Number(words[2]);
-        }
-    }
-    if (y === undefined) {
-        // The next such date from two months ago on: dates are mostly typed ahead, a few just past.
-        const cutoff = addDays(base, -61);
-        const year = Number(base.slice(0, 4));
-        for (let c = year - 1; c <= year + 4; c++) if (realDate(c, m, d) && iso(c, m, d) >= cutoff) return iso(c, m, d);
-        return null;
-    }
-    return realDate(y, m, d) ? iso(y, m, d) : null;
 }
 
 /**
@@ -130,7 +69,7 @@ export default class KvellDateField extends LightningElement {
     set value(v) {
         this._value = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '';
         if (!this.editing) {
-            this.text = dateLabel(this._value, this.base);
+            this.text = shortDate(this._value, this.base);
             this.unreadable = false;
         }
     }
@@ -174,7 +113,7 @@ export default class KvellDateField extends LightningElement {
         return `Choose ${this.label ? this.label.replace(/\s*\(required\)$/, '').toLowerCase() : 'a date'} from a calendar`;
     }
     get monthName() {
-        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(asDate(this.month));
+        return monthYear(this.month);
     }
     get weekdays() {
         return WEEKDAYS.map((full) => ({ full, name: full.charAt(0) }));
@@ -206,7 +145,7 @@ export default class KvellDateField extends LightningElement {
                         selected: chosen ? 'true' : 'false',
                         current: isToday ? 'date' : null,
                         disabled: off,
-                        label: `${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(asDate(value))}${isToday ? ', today' : ''}`,
+                        label: `${fullDate(value)}${isToday ? ', today' : ''}`,
                         className: `day kv-focus${chosen ? ' chosen' : ''}${isToday ? ' is-today' : ''}`
                     };
                 })
@@ -226,14 +165,14 @@ export default class KvellDateField extends LightningElement {
 
     commit() {
         this.editing = false;
-        const read = readDate(this.text, this.base);
+        const read = readDate(this.text, { today: this.base });
         this.unreadable = read === null;
         this.set(read ?? '', read === null);
     }
 
     /** Take a value: show it the Kvell way and tell the screen when it changed. */
     set(next, always) {
-        if (next) this.text = dateLabel(next, this.base);
+        if (next) this.text = shortDate(next, this.base);
         const input = this.template.querySelector('input');
         input.value = this.text;
         if (next !== this._value || always) {
@@ -267,7 +206,7 @@ export default class KvellDateField extends LightningElement {
     /** Open the calendar on the box's date (or today), under the box or above it when there's no room. */
     show(toDay) {
         if (this.disabled) return;
-        const start = readDate(this.text, this.base) || this._value || this.base;
+        const start = readDate(this.text, { today: this.base }) || this._value || this.base;
         this.active = start;
         this.month = `${start.slice(0, 7)}-01`;
         this.placeUnder();

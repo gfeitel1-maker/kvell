@@ -141,7 +141,7 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(refused({ startDate: '2026-12-10', endDate: '2026-12-08' })).toBe('The last day is before the first day.');
         expect(refused({ startDate: '2026-12-01', endDate: '2027-03-01' })).toBe('That is more than 60 days. Check the dates.');
         expect(refused({ startDate: '2026-12-01', endDate: '2027-01-15' })).toBe('Kvell can\'t hold all of these days at once to check them against the absence records (it can hold Tue, Dec 1 to Fri, Jan 1). Shorten this request to those dates and accept it, then add the rest as a request of its own.');
-        expect(refused({ startDate: '2026-12-10', start: '09:00', end: '09:02' })).toBe('Times must be on five-minute marks, like 9:05.');
+        expect(refused({ startDate: '2026-12-10', start: '09:00', end: '09:02' })).toBe('Use times on 5-minute marks, such as 7:30 or 7:35.');
         expect(refused({ startDate: '2026-12-10', teacherId: 't2' })).toBe('Old is no longer an active teacher. Choose who it is from on Kvell\'s Time off screen.');
         expect(refused({ startDate: '2026-12-09' })).toBe('Wed, Dec 9: part of this is already recorded (Ana Example, 9:00 AM to 10:00 AM). Change or remove that row in the absence records first, or change the times here.');
         expect(refused({ startDate: '2026-12-12', endDate: '2026-12-13' })).toBe('The center is closed on every one of these days.');
