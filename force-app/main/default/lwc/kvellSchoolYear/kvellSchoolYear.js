@@ -1463,7 +1463,7 @@ export default class KvellSchoolYear extends LightningElement {
         return (this.source?.covers ?? [])
             .filter((c) => c.programId === day.programId && off.has(c.date))
             .map((c) => ({ ...c, who: teacher(c.teacherId) }))
-            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.who.localeCompare(b.who) || String(a.start).localeCompare(String(b.start)));
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(a.who, b.who) || String(a.start).localeCompare(String(b.start)));
     }
 
     /** "1 cover", "3 covers", in the center's words. */

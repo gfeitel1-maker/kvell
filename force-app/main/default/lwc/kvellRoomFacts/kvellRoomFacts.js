@@ -1,6 +1,6 @@
 import { clock, timeWords } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
-import { sortPlaces, nameOf } from 'c/coveragePlaces';
+import { sortPlaces, nameOf, compareNames } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
 
 /**
@@ -17,14 +17,13 @@ const NAME_MAX = 80; // a Salesforce record name
 const COUNT_MAX = 9999; // child count and display order: 4 digits
 const RATIO_MAX = 999; // children per teacher: 3 digits
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** A name as shown: trimmed, or "(no name)", never an id (the places' own, R35). */
 export { nameOf };
 
 /** Age groups by name. */
 export function sortAgeGroups(ageGroups) {
-    return [...(ageGroups ?? [])].sort((a, b) => byName(nameOf(a), nameOf(b)));
+    return [...(ageGroups ?? [])].sort((a, b) => compareNames(nameOf(a), nameOf(b)));
 }
 
 /**

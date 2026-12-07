@@ -1391,7 +1391,6 @@ export function problemSubjects(problem, data) {
 
 // ---------- finding cover ----------
 
-const COLLATOR = new Intl.Collator('en', { sensitivity: 'base' });
 
 /**
  * R14: everyone who could be chosen to cover a room for a time, alphabetically. Kvell never ranks,
@@ -1407,7 +1406,7 @@ export function coverOptions(data, date, roomId, start, end) {
     const work = workFor(data, date);
     const teachers = work.ctx.teachers
         .filter((t) => t.active)
-        .sort((a, b) => COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
+        .sort((a, b) => compareNames(a.name, b.name) || byKey(a.id, b.id));
     return teachers.map((teacher) => ({
         teacherId: teacher.id,
         name: teacher.name,
@@ -1459,7 +1458,6 @@ export const COVER_GROUPS = Object.freeze(['free', 'away', 'elsewhere', 'off', '
 
 /** Where a partial fit goes: the first of these that any part of their stretch has. */
 const PARTIAL_ORDER = ['elsewhere', 'absent', 'away', 'here', 'off', 'free'];
-const BY_NAME = new Intl.Collator('en', { sensitivity: 'base' });
 
 /** The group one fact's status belongs to. */
 function coverGroupKind(status) {
@@ -1502,7 +1500,7 @@ export function groupCoverOptions(options) {
     const name = (o) => (typeof o.name === 'string' ? o.name.trim() : '');
     return COVER_GROUPS.filter((k) => byGroup.get(k).length > 0).map((key) => ({
         key,
-        options: byGroup.get(key).sort((a, b) => BY_NAME.compare(name(a), name(b)) || String(a.teacherId).localeCompare(String(b.teacherId)))
+        options: byGroup.get(key).sort((a, b) => compareNames(name(a), name(b)) || String(a.teacherId).localeCompare(String(b.teacherId)))
     }));
 }
 

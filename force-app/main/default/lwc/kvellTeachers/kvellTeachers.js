@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, openWeekdays } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
-import { comparePlaces } from 'c/coveragePlaces';
+import { comparePlaces, compareNames } from 'c/coveragePlaces';
 import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
@@ -14,7 +14,6 @@ import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
 export { kindLabel };
 
-const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ROLES = ['lead', 'assistant', 'float', 'substitute'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
@@ -1104,7 +1103,7 @@ export function buildView(state) {
     const wanted = query.trim().toLowerCase();
     const rows = teachers
         .filter((t) => !wanted || nameOf(t).toLowerCase().includes(wanted))
-        .sort((a, b) => byName(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
+        .sort((a, b) => compareNames(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : 1))
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);

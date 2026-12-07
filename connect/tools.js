@@ -19,7 +19,6 @@ import { isDate, fullDate, longDate } from 'c/kvellDateTime';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
-const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced' };
 const SOURCE_LABELS = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
 
@@ -70,7 +69,7 @@ function timeProblem(start, end) {
 function findNamed(records, given, singular, plural) {
     const found = (records ?? []).filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
-    const names = (records ?? []).map((r) => r.name?.trim() || NO_NAME).sort(byName);
+    const names = (records ?? []).map((r) => r.name?.trim() || NO_NAME).sort(compareNames);
     if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
@@ -87,7 +86,7 @@ function placeArg(session, given) {
     const found = [...rooms, ...programs].filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
     if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
-    const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(byName).join(', ') || 'none yet';
+    const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(compareNames).join(', ') || 'none yet';
     throw new Refusal(`No ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell. The ${word('rooms', words)} are: ${names(rooms)}. The ${word('programs', words)} are: ${names(programs)}.`);
 }
 
@@ -127,7 +126,7 @@ async function readDay(session, args) {
     const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => compareNames(placeName(data, coverPlaceId(a)), placeName(data, coverPlaceId(b))) || String(a.start).localeCompare(String(b.start)));
     lines.push('', Plural('cover', words));
     lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`) : [`- None.`]));
-    const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
+    const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
     const setup = view.groups.find((g) => g.key === 'setup');
@@ -249,7 +248,7 @@ async function readTimeOff(session, args) {
     if (!SHOWS[show]) throw new Refusal(`"${args.show}" isn't one of the lists Kvell keeps. Choose new, set aside, accepted or all.`);
     const data = await session.load();
     const today = session.today();
-    const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || byName(whoOf(a, data), whoOf(b, data)));
+    const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || compareNames(whoOf(a, data), whoOf(b, data)));
     const lines = [heading(session, today), `Time off ${word('requests', data.words)}, ${show}: ${found.length}`];
     for (const r of found) {
         lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status] ?? 'New'}, ${SOURCE_LABELS[r.source] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
@@ -267,7 +266,7 @@ function routeOf(m, data) {
     return { line: 'Copy it and send it yourself', canEmail: false };
 }
 
-const draftsOf = (data) => (data.messages ?? []).filter((m) => m.status === 'draft').sort((a, b) => String(a.date).localeCompare(String(b.date)) || byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
+const draftsOf = (data) => (data.messages ?? []).filter((m) => m.status === 'draft').sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
 
 async function readMessages(session) {
     const data = await session.load();

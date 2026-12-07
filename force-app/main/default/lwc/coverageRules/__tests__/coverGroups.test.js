@@ -39,6 +39,12 @@ describe('R14 SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Win
         expect(groupCoverOptions(null)).toEqual([]);
     });
 
+    test('R35 SHOW-100 names in a group are read as a person reads them: "Sub 2" before "Sub 10", letter case aside', () => {
+        const free = (id, name) => option(id, name, [fact('onShift', '09:00', '10:00')]);
+        const grouped = groupCoverOptions([free('t1', 'Sub 10'), free('t2', 'sub 2'), free('t3', 'Sub 1')]);
+        expect(grouped[0].options.map((o) => o.name)).toEqual(['Sub 1', 'sub 2', 'Sub 10']);
+    });
+
     test('R14 every option comes back in exactly one group, in the groups\' order, never ranked or dropped', () => {
         const options = [
             option('t-a', 'Zed', [fact('absent', '09:00', '10:00')]),
