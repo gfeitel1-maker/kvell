@@ -4,6 +4,7 @@ import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
 import { typeInto, isKvellField, markedWrong } from 'kvell-test/fieldDriver';
+import { testHost } from 'kvell-test/testHost';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
 // Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.
@@ -20,6 +21,13 @@ function render(d = data()) {
     document.body.appendChild(el);
     return el;
 }
+/** Time off with the in-memory door behind it (testHost), each save answered when the test says. */
+function hosted(d = data()) {
+    const el = render(d);
+    return { el, host: testHost(el, d, { late: true }) };
+}
+/** The absence the door made for a teacher on a day. */
+const madeFor = (host, teacherId, date = MONDAY) => host.data().absences.find((a) => a.teacherId === teacherId && a.date === date);
 
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
@@ -62,7 +70,7 @@ afterEach(() => {
 
 describe('LEAVE-60 after recording an absence, Kvell says what it does to that day', () => {
     test('LEAVE-60 SHOW-134 the new absence saves once Record absence is pressed, says so once answered and counts the rooms under, with the way to Coverage; the editor stays on it', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = saves(el);
         const opened = jest.fn();
         el.addEventListener('openday', opened);
@@ -76,10 +84,8 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await flush();
         expect($(el, '[data-panel="record"]')).not.toBeNull();
         // The records arrive with the absence, then the answer.
-        el.data = data({ absences: [{ id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null }] });
-        el.saved = { token: sent()[0].token, ok: true };
-        await flush();
-        await flush();
+        await host.answer();
+        expect(madeFor(host, 't-ben')).toMatchObject({ start: null, end: null });
         expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
         expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', 'Saved.', false]);
         expect(sent()).toHaveLength(1); // the Save pressed meanwhile changed nothing, so nothing more goes
@@ -165,7 +171,6 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
 });
 
 describe('SHOW-134 a change made while a new absence is being recorded is never lost', () => {
-    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
     async function pickReason(el, reason) {
         const select = $(el, '[data-panel="record"] select[data-field="reason"]');
         select.value = reason;
@@ -176,24 +181,21 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
     const closeForm = () => (el) => click(el, '[data-panel="record"] [data-action="close-panel"]');
 
     test('SHOW-134 LEAVE-16 changed after the press and closed before the answer: once made, the change goes to the absence made, never a second absence', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = saves(el);
         await record(el, 't-ben');
         await pickReason(el, 'Sick');
         expect(sent()).toHaveLength(1);
         await closeForm()(el);
-        el.data = data({ absences: [MADE] });
-        el.saved = { token: sent()[0].token, ok: true };
-        await flush();
-        await flush();
+        await host.answer();
+        const made = madeFor(host, 't-ben');
         expect(sent()).toHaveLength(2);
-        expect(sent()[1]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: MONDAY, reason: 'Sick' } });
+        expect(sent()[1]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { id: made.id, teacherId: 't-ben', date: MONDAY, reason: 'Sick' } });
         // Its answer is still said where the admin is.
-        el.data = data({ absences: [{ ...MADE, reason: 'Sick' }] });
-        el.saved = { token: sent()[1].token, ok: true };
-        await flush();
+        await host.answer();
         expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Mon, Dec 7/);
         expect(sent()).toHaveLength(2);
+        expect(host.data().absences.filter((a) => a.teacherId === 't-ben')).toEqual([expect.objectContaining({ id: made.id, reason: 'Sick' })]);
     });
 
     test('SHOW-134 LEAVE-16 changed after the press and closed: refused, everything typed comes back in Record absence, made only by the press', async () => {
@@ -214,7 +216,7 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
     });
 
     test('SHOW-134 LEAVE-16 Record absence opened again while the new one is still being made takes that save back: pressing again makes nothing twice', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = saves(el);
         await record(el, 't-ben');
         await pickReason(el, 'Sick');
@@ -224,12 +226,9 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
         expect([form.querySelector('select[data-field="reason"]').value, text($(el, '[data-status="record"]'))]).toEqual(['Sick', 'Saving…']);
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
-        el.data = data({ absences: [MADE] });
-        el.saved = { token: sent()[0].token, ok: true };
-        await flush();
-        await flush();
+        await host.answer();
         expect(sent()).toHaveLength(2);
-        expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+        expect(sent()[1].record).toMatchObject({ id: madeFor(host, 't-ben').id, reason: 'Sick' });
     });
 });
 

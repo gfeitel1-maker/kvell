@@ -6,6 +6,7 @@ import KvellApp from 'c/kvellApp';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
 import { typeInto, errorsOf } from 'kvell-test/fieldDriver';
+import { testHost } from 'kvell-test/testHost';
 
 // Special programs on the Calendar (D106): set up once, placed on days, repeating weekly if wanted.
 // Every name is invented.
@@ -67,6 +68,12 @@ async function tick(input, checked = true) {
     if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
+/** The Calendar with the in-memory door behind it (testHost), each save answered when the test says. */
+function hosted(data = center()) {
+    const el = render(data);
+    return { el, host: testHost(el, data, { late: true }) };
+}
+/** An answer made by hand, for the odd ones: the records given, then the last save's token. */
 async function answer(el, data, ok = true) {
     el.data = data;
     el.saved = { token: tokensOf.get(el).at(-1), ok, error: null };
@@ -177,7 +184,7 @@ describe('SETUP-84 saving a special program', () => {
         expect(programRecord({ id: 'p-club', name: 'Club', where: 'room', roomId: 'r-pre', place: 'Gym', start: '15:30', end: '18:00', who: 'group', ageGroupId: 'pre', childCount: '12', staffNeeded: '3', active: false })).toEqual({
             id: 'p-club', name: 'Club', active: false, roomId: 'r-pre', place: null, start: '15:30', end: '18:00', ageGroupId: 'pre', childCount: 12, staffNeeded: null
         });
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el);
         await click(el, '[data-program="p-club"]');
         expect($(el, 'input[name="program-where"][value="room"]').checked).toBe(true);
@@ -186,7 +193,7 @@ describe('SETUP-84 saving a special program', () => {
         // Unticked, it is sent at once (SHOW-134).
         await tick($(el, '[data-program="active"]'), false);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'program', record: { ...programRecord({ ...CLUB, where: 'room', who: 'group' }), active: false } }]);
-        await answer(el, center({ programs: [GYM, { ...CLUB, active: false }] }));
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Saved After-School Club.');
         expect(text(el, '.kv-panel-kind')).toBe('Special program, inactive');
     });
@@ -290,7 +297,7 @@ describe('SHOW-134 a refused program or placing, opened again, waits for the adm
 
 describe('SETUP-85 a program\'s days and removing it', () => {
     test('SETUP-85 its panel lists the days it is placed on; Remove asks first, saying how many days go with it', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el);
         await click(el, '[data-program="p-gym"]');
         expect($$(el, '.placed-list li').map((li) => li.textContent)).toEqual(['Sat, Dec 12, every Saturday until Sat, Dec 19, 2026']);
@@ -301,7 +308,9 @@ describe('SETUP-85 a program\'s days and removing it', () => {
         await click(el, '[data-action="remove-program"]');
         await click(el, '[data-confirm-program]');
         expect(sent()).toEqual([{ type: 'removeRecord', kind: 'program', id: 'p-gym' }]);
-        await answer(el, center({ programs: [CLUB], programDays: [CLUB_DAY] }));
+        await host.answer();
+        // The door takes its placed days with it.
+        expect([host.data().programs.map((p) => p.id), host.data().programDays.map((d) => d.id)]).toEqual([['p-club'], ['pd-club']]);
         expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym.');
         expect($(el, 'aside .program-form')).toBeNull();
     });
@@ -325,7 +334,7 @@ describe('SETUP-85 a program\'s days and removing it', () => {
 
 describe('SETUP-86 placing a special program on days', () => {
     test('SETUP-86 from a chosen day: no program chosen at first; sent as a day it is placed on, with its own hours and a weekly repeat', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-10"]');
         await click(el, '[data-action="place-program"]');
@@ -346,9 +355,10 @@ describe('SETUP-86 placing a special program on days', () => {
         await type($(el, 'c-kvell-date-field[data-place="repeatUntil"]'), '2027-01-28');
         await click(el, '[data-save="placing"]');
         expect(sent()).toHaveLength(1);
-        await answer(el, center({ programDays: [GYM_DAYS, CLUB_DAY, { id: 'pd-new', skippedDates: [], ...first }] }));
-        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'programDay', record: { id: 'pd-new', start: null, end: '17:00', repeatUntil: '2027-01-28' } });
-        await answer(el, center({ programDays: [GYM_DAYS, CLUB_DAY, { id: 'pd-new', skippedDates: [], ...first, end: '17:00', repeatUntil: '2027-01-28' }] }));
+        await host.answer();
+        const placed = host.data().programDays.find((d) => d.date === '2026-12-10').id;
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'programDay', record: { id: placed, start: null, end: '17:00', repeatUntil: '2027-01-28' } });
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Saved After-School Club on Thu, Dec 10, every Thursday until Thu, Jan 28, 2027.');
         expect(day(el, '2027-01-21').className).toContain('day_program');
         // Close puts it away, focus back on Place.
@@ -468,7 +478,7 @@ describe('SETUP-90 a chosen day lists its special programs', () => {
 
 describe('SETUP-91 changing and removing a day a program is placed on', () => {
     test('SETUP-91 a repeat asks: that day only (taken off) or every day', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
@@ -480,7 +490,7 @@ describe('SETUP-91 changing and removing a day a program is placed on', () => {
         await click(el, '[data-remove-placed="pd-gym"]');
         await click(el, '[data-confirm-placed="pd-gym"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } }]);
-        await answer(el, center({ programDays: [{ ...GYM_DAYS, skippedDates: ['2026-12-19'] }, CLUB_DAY] }));
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Took Saturday Family Gym off Sat, Dec 19; the rest of the repeat stays.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
@@ -514,7 +524,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
     const covers = [gymCover('c1', 't-ana', SATURDAY), gymCover('c2', 't-cara', '2026-12-19')];
 
     test('ACT-75 a repeat names the covers each way takes, and sends them in the same save as the day', async () => {
-        const el = render(center({ covers }));
+        const { el, host } = hosted(center({ covers }));
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
@@ -524,15 +534,16 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
             { type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } },
             { type: 'removeRecord', kind: 'cover', id: 'c2' }
         ] }]);
-        await answer(el, center({ covers: [covers[0]], programDays: [{ ...GYM_DAYS, skippedDates: ['2026-12-19'] }, CLUB_DAY] }));
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Took Saturday Family Gym off Sat, Dec 19 with its 1 cover; the rest of the repeat stays.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
         expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 takes its 1 cover with it: Ana Example, Sat, Dec 12. Every Saturday takes its 1 cover with it: Ana Example, Sat, Dec 12.');
         await click(el, '[data-confirm-placed-all="pd-gym"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 'c1' }] });
-        await answer(el, center({ covers: [], programDays: [CLUB_DAY] }));
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym on every Saturday, with its 1 cover.');
+        expect([host.data().covers, host.data().programDays.map((d) => d.id)]).toEqual([[], ['pd-club']]);
     });
 
     test('ACT-75 a single day says "Its 1 cover goes with it", lists the first three and how many more, in the center\'s words', async () => {
@@ -551,15 +562,16 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
     });
 
     test('ACT-75 a repeat shortened in Change takes the covers on the dates dropped, which the answer names', async () => {
-        const el = render(center({ covers }));
+        const { el, host } = hosted(center({ covers }));
         const sent = tokenedSaves(el);
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-change-placed="pd-gym"]');
         await tick($(el, '[data-place="repeats"]'), false);
         await click(el, '[data-save="placing"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: expect.objectContaining({ id: 'pd-gym', repeatUntil: null }) });
-        await answer(el, center({ covers: [covers[0]], programDays: [{ ...GYM_DAYS, repeatUntil: null }, CLUB_DAY] }));
+        await host.answer();
         expect(text(el, '.kv-status')).toBe('Saved Saturday Family Gym on Sat, Dec 12; its 1 cover on the dates it no longer runs went with it.');
+        expect(host.data().covers.map((c) => c.id)).toEqual(['c1']);
     });
 
     test('ACT-75 a cover on a date another placed day of the program still runs stays, and with none the day is removed alone', async () => {
