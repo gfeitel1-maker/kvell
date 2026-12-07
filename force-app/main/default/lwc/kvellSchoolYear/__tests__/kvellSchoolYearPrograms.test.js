@@ -263,6 +263,38 @@ describe('SHOW-134 a program saves as the admin works', () => {
     });
 });
 
+describe('SHOW-134 a refused program or placing, opened again, waits for the admin', () => {
+    test('SHOW-134 a program refused and left comes back refused: nothing sent until Try again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center(), false);
+        await click(el, '[data-program="p-club"]');
+        await click(el, '[data-program="p-gym"]');
+        expect([$(el, '[data-program="place"]').value, sent().length]).toEqual(['Big gym', 1]);
+        await click(el, '[data-action="try-program"]');
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'p-gym', place: 'Big gym' });
+    });
+
+    test('SHOW-134 a placing refused and closed comes back refused when the same day places again: nothing sent until Try again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center(), false);
+        await click(el, '[data-action="close-placing"]');
+        await click(el, '[data-action="place-program"]');
+        expect([$(el, '[data-place="programId"]').value, sent().length]).toEqual(['p-gym', 1]);
+        await click(el, '[data-action="try-placing"]');
+        expect(sent()).toHaveLength(2);
+    });
+});
+
 describe('SETUP-85 a program\'s days and removing it', () => {
     test('SETUP-85 its panel lists the days it is placed on; Remove asks first, saying how many days go with it', async () => {
         const el = render();

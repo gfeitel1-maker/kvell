@@ -1,5 +1,5 @@
 // Autosave for one editor (D108). Every name here is invented.
-import { start, resume, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
 import { NO_SAVES } from 'c/kvellSaveTracker';
 import { edit, edited } from 'c/kvellDraft';
 
@@ -127,9 +127,26 @@ describe('SHOW-134 autosave for one editor', () => {
         away = ok.saves;
         const no = answerAway(away, { token: two.change.token, ok: false, error: 'No.' });
         expect(no.status).toBe("Pre-K wasn't saved. What you typed is kept; open it again to finish.");
-        expect(no.kept).toEqual({ draft: { ...ROOM, childCount: '15' }, baseline: ROOM });
+        expect(no.kept).toEqual({ draft: { ...ROOM, childCount: '15' }, baseline: ROOM, refused: true });
         expect(isWaiting({ saves: no.saves })).toBe(false);
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
         expect(answerAway(unnamed.st.saves, { token: unnamed.change.token, ok: false }).status).toMatch(/^That change wasn't saved/);
+    });
+
+    test('a refused draft kept and opened again sends nothing until edited or Try again', () => {
+        const out = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const refusedSt = answer(out.st, { token: out.change.token, ok: false }).st;
+        const keptEd = keptOf(refusedSt);
+        expect(keptEd.refused).toBe(true);
+        const back = resume(keptEd);
+        expect([heldReason(back), back.ed.refused]).toEqual(['refused', undefined]);
+        expect(finish(back, { ...opts, leaving: true }).change).toBeNull();
+        expect(finish(back, opts).change.record.childCount).toBe(14); // Try again
+        expect(finish(typed(back, 'childCount', '16'), { ...opts, leaving: true }).change.record.childCount).toBe(16);
+        // Edited since the refusal: kept as an ordinary draft, sent when it comes back.
+        expect(keptOf(typed(refusedSt, 'childCount', '16')).refused).toBeUndefined();
+        expect(heldReason(resume(keptOf(start(ROOM))))).toBe('');
+        // Refused after Close: kept refused too.
+        expect(heldReason(resume(answerAway(out.st.saves, { token: out.change.token, ok: false }).kept))).toBe('refused');
     });
 });

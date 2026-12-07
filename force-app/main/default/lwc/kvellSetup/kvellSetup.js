@@ -5,7 +5,7 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
-import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -374,7 +374,7 @@ export default class KvellSetup extends LightningElement {
     disconnectedCallback() {
         for (const key of SECTIONS) {
             const st = this.edits[key];
-            if (notSaved(st)) keep(`setup:${key}`, st.ed);
+            if (notSaved(st)) keep(`setup:${key}`, keptOf(st));
             else letGo(`setup:${key}`);
         }
         if (this.special) this.keepSpecial(this.special);
@@ -384,7 +384,7 @@ export default class KvellSetup extends LightningElement {
     /** A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134). */
     keepSpecial(st) {
         const key = specialKey(st.ed.draft);
-        if (notSaved(st)) keep(key, st.ed);
+        if (notSaved(st)) keep(key, keptOf(st));
         else letGo(key);
     }
 
@@ -1013,7 +1013,7 @@ export default class KvellSetup extends LightningElement {
         this.status = '';
         this.editorFocus = 'first';
         // A draft kept from before is checked again: its errors show, or it is sent.
-        if (hasChanges(this.special.ed)) this.finishSpecialNow(false);
+        if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
     /** The editor goes: its change is finished, a draft that can't be saved is kept, and a save still waiting is still counted (SETUP-7). */
@@ -1170,7 +1170,8 @@ export default class KvellSetup extends LightningElement {
         if (this.resumeLater.length) {
             const later = this.resumeLater;
             this.resumeLater = [];
-            later.forEach((key) => this.finishSection(key));
+            // One refused before comes back refused: nothing is sent until it is edited or Try again.
+            later.forEach((key) => heldReason(this.edits[key]) !== 'refused' && this.finishSection(key));
         }
         // The time zone list shows the value being edited, however the options were drawn.
         const zone = this.template.querySelector('select[data-field="timeZone"]');

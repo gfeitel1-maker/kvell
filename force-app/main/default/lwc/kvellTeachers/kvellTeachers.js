@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { start, resume, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
@@ -40,15 +40,7 @@ function touchedOnly(errors, ed, errorOf = {}) {
     return Object.fromEntries(Object.entries(errors ?? {}).filter(([key]) => touched.has(key)));
 }
 
-/** Where a teacher's draft is kept while the admin is away (kvellDraft). */
-/** A draft kept unsaved, marked when Salesforce refused it, so coming back never sends it again unchanged. */
-const keptEd = (st) => (st.held === 'refused' ? { ...st.ed, refused: true } : st.ed);
-
-/** A kept draft taken back: a refused one stays refused (Try again, or a new edit, sends it). */
-function resumeKept(held) {
-    const ed = { draft: held.draft, baseline: held.baseline };
-    return held.refused ? { ...resume(ed), held: 'refused', refusedDraft: ed.draft } : resume(ed);
-}
+/** Where a teacher's draft is kept while the admin is away (kvellDraft). A refused one is kept refused (kvellAutosave's keptOf), and comes back refused (resume): nothing is sent until it is edited or Try again. */
 
 const teacherKey = (id) => `teachers:teacher:${id ?? 'new'}`;
 /** ... and a block form's: the block, or a new one on its day. */
@@ -326,7 +318,7 @@ export default class KvellTeachers extends LightningElement {
     openEditor(id, values, status) {
         const held = kept(teacherKey(id));
         letGo(teacherKey(id));
-        this.update({ chosenId: id, teacher: held ? resumeKept(held) : start(values), block: null, copying: false, status });
+        this.update({ chosenId: id, teacher: held ? resume(held) : start(values), block: null, copying: false, status });
         if (held) this.finishTeacher(true, true);
     }
 
@@ -348,7 +340,7 @@ export default class KvellTeachers extends LightningElement {
             letGo(teacherKey(st.ed.draft.id));
             return '';
         }
-        keep(teacherKey(st.ed.draft.id), keptEd(st));
+        keep(teacherKey(st.ed.draft.id), keptOf(st));
         if (!st.ed.draft.id) return `The new ${word('teacher', this.words)} isn't added yet; choose ${this.view.addLabel} to finish it.`;
         return `Your changes to ${st.ed.baseline.name.trim() || NO_NAME} aren't saved yet; choose them again to finish.`;
     }
@@ -369,7 +361,7 @@ export default class KvellTeachers extends LightningElement {
             letGo(blockKey(this.state.chosenId, form));
             return '';
         }
-        keep(blockKey(this.state.chosenId, form), keptEd(next));
+        keep(blockKey(this.state.chosenId, form), keptOf(next));
         if (!form.id) return `The new block on ${DAY_NAMES[form.day]} isn't added yet; choose Add to ${DAY_NAMES[form.day]} to finish it.`;
         const day = weekdayNumber(next.ed.baseline.weekday);
         return `Your change to the block ${isWeekday(day) ? `on ${DAY_NAMES[day]}` : "that isn't on a weekday"} isn't saved yet; choose its Change to finish it.`;
@@ -379,11 +371,11 @@ export default class KvellTeachers extends LightningElement {
     keepDrafts() {
         const { teacher, block, chosenId } = this.state;
         if (teacher) {
-            if (notSaved(teacher)) keep(teacherKey(teacher.ed.draft.id), keptEd(teacher));
+            if (notSaved(teacher)) keep(teacherKey(teacher.ed.draft.id), keptOf(teacher));
             else letGo(teacherKey(teacher.ed.draft.id));
         }
         if (block && !block.ed.draft.mode) {
-            if (notSaved(block)) keep(blockKey(chosenId, block.ed.draft), keptEd(block));
+            if (notSaved(block)) keep(blockKey(chosenId, block.ed.draft), keptOf(block));
             else letGo(blockKey(chosenId, block.ed.draft));
         }
     }
@@ -520,7 +512,7 @@ export default class KvellTeachers extends LightningElement {
         const key = values.mode ? null : blockKey(this.state.chosenId, values);
         const held = key && kept(key);
         if (key) letGo(key);
-        const st = held ? resumeKept({ ...held, draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
+        const st = held ? resume({ ...held, draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
         this.focusNext = focus;
         this.update({ block: st, copying: false, justSaved: null, status });
         if (held) this.finishBlock(true, true);

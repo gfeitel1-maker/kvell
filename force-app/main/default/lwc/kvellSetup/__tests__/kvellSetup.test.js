@@ -1205,6 +1205,10 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect($(el, '[role="status"]').textContent).toBe("Ice wasn't saved. What you typed is kept; open it again to finish.");
         await click(el, '.add-special');
         expect(special(el, 'label').value).toBe('Ice');
+        // Back still refused: nothing is sent until it is edited or Try again is pressed.
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()).toHaveLength(3);
     });
 
     test('SETUP-7 SHOW-134 one save at a time: a new center is made once, changes finished meanwhile going once it is answered', async () => {

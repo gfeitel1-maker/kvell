@@ -6,7 +6,7 @@ import {
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
-import { start, resume, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { firstInError } from 'c/kvellFieldErrors';
@@ -188,7 +188,7 @@ export default class KvellRooms extends LightningElement {
     disconnectedCallback() {
         // Leaving the screen never loses what was typed: a draft not saved is kept for when the
         // admin comes back to it (SHOW-134).
-        if (this.editing && !isWaiting(this.editing)) keep(keyOf(this.chosen), this.editing.ed);
+        if (this.editing && !isWaiting(this.editing)) keep(keyOf(this.chosen), keptOf(this.editing));
     }
 
     renderedCallback() {
@@ -571,7 +571,9 @@ export default class KvellRooms extends LightningElement {
         if (!keptEd) return;
         if (chosen.id) this.refresh();
         this.autosave({ leaving: true });
-        if (notSaved(this.editing) && !this.status) this.status = 'Not saved yet: fix the fields marked, and it saves.';
+        // Refused before: nothing is sent again until the admin edits it or presses Try again.
+        if (heldReason(this.editing) === 'refused') this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved. What you typed is still here.`;
+        else if (notSaved(this.editing) && !this.status) this.status = 'Not saved yet: fix the fields marked, and it saves.';
     }
 
     /**
@@ -583,7 +585,7 @@ export default class KvellRooms extends LightningElement {
         this.autosave({ leaving: true });
         const key = keyOf(this.chosen);
         if (notSaved(this.editing)) {
-            keep(key, this.editing.ed);
+            keep(key, keptOf(this.editing));
             return this.keptNote;
         }
         letGo(key);

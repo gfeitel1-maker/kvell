@@ -520,6 +520,28 @@ describe('asked for a room or age group', () => {
         expect(cells($(el, 'button.kv-row[data-id="r-tod"]'))[2]).toBe('Not saved yet');
         await chooseRoom(el, 'r-tod');
         expect($(el, '[data-field="childCount"]').value).toBe('7');
+        // Back still refused: nothing is sent until it is edited or Try again is pressed.
+        expect([handler.mock.calls.length, $(el, '.kv-actions').textContent]).toEqual([2, 'Try againCancelNot saved yet']);
+        expect($(el, '.kv-status').textContent).toBe("Toddlers wasn't saved. What you typed is still here.");
+        $(el, '[data-action="try-again"]').click();
+        await flush();
+        expect(handler.mock.calls[2][0].detail.change.record).toMatchObject({ id: 'r-tod', childCount: 7 });
+    });
+
+    test('SHOW-134 a draft refused in the open editor and closed comes back refused: nothing sent until edited or Try again', async () => {
+        const el = render();
+        const handler = saved(el);
+        await chooseRoom(el, 'r-pre');
+        await type(el, 'childCount', '11');
+        await leave(el, 'childCount');
+        await answer(el, handler, 0, false, 'No.');
+        $(el, '[data-action="close"]').click();
+        await flush();
+        await chooseRoom(el, 'r-pre');
+        expect([$(el, '[data-field="childCount"]').value, handler.mock.calls.length]).toEqual(['11', 1]);
+        await type(el, 'childCount', '12');
+        await leave(el, 'childCount');
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ id: 'r-pre', childCount: 12 });
     });
 
     test('ROOMS-3 changes typed while a new room is saved stay, aimed at the room that arrived', async () => {

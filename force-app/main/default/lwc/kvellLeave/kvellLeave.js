@@ -8,7 +8,7 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
@@ -272,7 +272,7 @@ export default class KvellLeave extends LightningElement {
         const absence = s.prefix === 'absence';
         if (back.kept && absence && !s.id && !this.editingId && !hasChanges(this.rec.ed)) {
             // A new absence refused after its form was put away: the empty form shows it again, as typed.
-            this.rec = { ...resume(back.kept), held: 'refused' };
+            this.rec = resume(back.kept);
         } else if (back.kept) keep(absence ? this.recordKey(s.id) : this.requestKey(s.id), back.kept);
         if (!s.ok) {
             this.tell(back.status);
@@ -655,7 +655,7 @@ export default class KvellLeave extends LightningElement {
     leaveRequest() {
         if (!this.req || !this.chosenId) return;
         this.finishRequest({ leaving: true });
-        keep(this.requestKey(this.chosenId), this.req.ed);
+        keep(this.requestKey(this.chosenId), keptOf(this.req));
         this.putAway(this.req);
     }
 
@@ -1406,7 +1406,7 @@ export default class KvellLeave extends LightningElement {
      */
     leaveRecord() {
         if (this.recording) this.finishRecord({ leaving: true });
-        keep(this.recordKey(this.editingId), this.rec.ed);
+        keep(this.recordKey(this.editingId), keptOf(this.rec));
     }
 
     /** Back to recording a new absence, the form empty on the same date; what was left there is kept (D108). */
@@ -1834,8 +1834,8 @@ export default class KvellLeave extends LightningElement {
 
     /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */
     disconnectedCallback() {
-        if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), this.req.ed);
-        keep(this.recordKey(this.editingId), this.rec.ed);
+        if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), keptOf(this.req));
+        keep(this.recordKey(this.editingId), keptOf(this.rec));
     }
 
     /** A new absence left when it couldn't be saved yet comes back with the screen (SHOW-134). */

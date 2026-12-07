@@ -11,7 +11,7 @@ import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     placedHours, programProblems, programRecord, placementProblems
 } from 'c/kvellCalendarRules';
-import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -674,7 +674,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.removing = NOT_ASKING;
         this.status = '';
         this.editorFocus = 'first';
-        if (hasChanges(this.special.ed)) this.finishSpecialNow(false);
+        if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
     /** The special day in the editor (D109). */
@@ -747,7 +747,7 @@ export default class KvellSchoolYear extends LightningElement {
         if (!this.leaving && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
         const st = this.special;
         const key = specialKey(st.ed.draft, this.chosen);
-        if (notSaved(st)) keep(key, st.ed);
+        if (notSaved(st)) keep(key, keptOf(st));
         else letGo(key);
         if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.special = null;
@@ -935,7 +935,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.removingProgram = false;
         this.status = '';
         this.focusAfter = '.kv-panel-title';
-        if (back) this.finishProgram(false);
+        if (back && heldReason(this.programEd) !== 'refused') this.finishProgram(false);
     }
 
     /** The program's editor goes: its change finished, a draft that can't be saved kept (SHOW-134). */
@@ -944,7 +944,7 @@ export default class KvellSchoolYear extends LightningElement {
             if (!this.leaving && this.programHeld !== 'refused') this.finishProgram(false);
             const st = this.programEd;
             const key = `calendar:program:${this.programId}`;
-            if (notSaved(st)) keep(key, st.ed);
+            if (notSaved(st)) keep(key, keptOf(st));
             else letGo(key);
             if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         }
@@ -1374,7 +1374,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.removing = NOT_ASKING;
         this.status = '';
         this.focusAfter = '.placing-title';
-        if (back) this.finishPlacing(false);
+        if (back && heldReason(this.placingEd) !== 'refused') this.finishPlacing(false);
     }
 
     placingKey(draft) {
@@ -1387,7 +1387,7 @@ export default class KvellSchoolYear extends LightningElement {
         if (!this.leaving && this.placingHeld !== 'refused') this.finishPlacing(false);
         const st = this.placingEd;
         const key = this.placingKey(st.ed.draft);
-        if (notSaved(st)) keep(key, st.ed);
+        if (notSaved(st)) keep(key, keptOf(st));
         else letGo(key);
         if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.placingEd = null;

@@ -21,7 +21,11 @@
  * Cancel, and Try again when refused; typing keeps it held until the next finish.
  *
  *   start(values)                      -> an editor with nothing changed
- *   resume(ed)                         -> an editor around a kept draft
+ *   resume(ed)                         -> an editor around a kept draft; one kept refused comes back
+ *                                         refused, so nothing is sent until the admin edits it or
+ *                                         presses Try again
+ *   keptOf(st)                         -> the draft to keep (kvellDraft's keep) while the admin is
+ *                                         away, marked when it was refused
  *   typed(st, field, value, groups?)   -> one field changed (and counted as touched, with its
  *                                         group); its errors (and its group's) gone
  *   finish(st, { check, change, about, prefix, name, leaving })
@@ -70,7 +74,13 @@ export function start(values) {
 }
 
 export function resume(ed) {
-    return { ed, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
+    const plain = { draft: ed.draft, baseline: ed.baseline };
+    if (!ed.refused) return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
+    return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: 'refused', refusedDraft: ed.draft };
+}
+
+export function keptOf(st) {
+    return st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft) ? { ...st.ed, refused: true } : st.ed;
 }
 
 export function typed(st, field, value, groups = []) {
@@ -143,6 +153,6 @@ export function answerAway(saves, saved) {
         saves: out.saves,
         settled,
         status: `${who} wasn't saved. What you typed is kept; open it again to finish.`,
-        kept: { draft: settled.draft, baseline: settled.before }
+        kept: { draft: settled.draft, baseline: settled.before, refused: true }
     };
 }

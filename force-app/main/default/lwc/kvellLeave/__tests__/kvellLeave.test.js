@@ -786,9 +786,11 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, sent()[0], false, 'Record locked');
         await click(el, '[data-panel="request"] [data-action="close-panel"]');
         expect(sent()).toHaveLength(1);
-        // Chosen again, it comes back as typed and is tried once more; refused, choosing another doesn't resend it.
+        // Chosen again, it comes back as typed, still refused, and sends nothing until Try again.
         await choose(el, 'rq-2');
-        expect([$(el, 'select[data-field="reason"]').value, sent()]).toEqual(['Sick', [sent()[0], expect.objectContaining({ record: expect.objectContaining({ reason: 'Sick' }) })]]);
+        expect([$(el, 'select[data-field="reason"]').value, sent()]).toEqual(['Sick', [sent()[0]]]);
+        await click(el, '[data-panel="request"] [data-action="try-again"]');
+        expect(sent()[1]).toEqual(expect.objectContaining({ record: expect.objectContaining({ reason: 'Sick' }) }));
         await answer(el, sent()[1], false, 'Record locked');
         await choose(el, 'rq-1');
         expect(sent()).toHaveLength(2);
@@ -811,8 +813,11 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, sent()[1], false, 'Record locked');
         expect([text($(el, '.note')), text($(el, '[data-status="request"]')), text(panel(el, 'request').querySelector('h2'))])
             .toEqual(["The request wasn't saved. What you typed is kept; open it again to finish.", '', 'Ana Example']);
+        // Chosen again: back as typed, still refused, nothing sent until Try again.
         await choose(el, 'rq-2');
         expect($(el, 'select[data-field="reason"]').value).toBe('Sick');
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-panel="request"] [data-action="try-again"]');
         expect(sent()[2].record).toMatchObject({ endDate: '2026-12-22', reason: 'Sick' });
         // Answered yes after being left: "Saved." is said where the admin now is.
         await choose(el, 'rq-1');

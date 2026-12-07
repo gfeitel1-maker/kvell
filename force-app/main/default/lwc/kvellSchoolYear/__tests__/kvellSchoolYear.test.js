@@ -947,6 +947,10 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is kept; open it again to finish.");
         await click(el, '[data-action="add-special"]');
         expect($(el, '[data-special="label"]').value).toBe('Snow');
+        // Back still refused: nothing is sent until it is edited or Try again is pressed.
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()).toHaveLength(2);
     });
 
 
