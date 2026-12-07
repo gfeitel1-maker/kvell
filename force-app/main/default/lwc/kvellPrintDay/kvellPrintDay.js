@@ -11,9 +11,8 @@ import { toMinutes, toTime, dayStatus, usualRoomBlocks } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { word } from 'c/kvellWords';
 import { NO_NAME, spoken, problemStretches, needsText, closedDayText, programsRunText, underLine } from 'c/kvellGrid';
-import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
+import { placesById, placeName, inPlaceOrder, compareNames } from 'c/coveragePlaces';
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const changedByData = new WeakMap();
 
 /**
@@ -82,11 +81,11 @@ export function daySheet(data, today) {
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
     const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
     const clip = (s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
-    const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(byName);
+    const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(compareNames);
     const away = awayFrom(data, today, plan, false);
     const covers = plan.teachers
         .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId)}, ${clip(s)}` })))
-        .sort((a, b) => byName(a.who, b.who) || a.start.localeCompare(b.start));
+        .sort((a, b) => compareNames(a.who, b.who) || a.start.localeCompare(b.start));
     const rooms = inPlaceOrder(plan.rooms, roomsById)
         .map((planned) => {
             const name = roomName(planned.roomId);
@@ -96,7 +95,7 @@ export function daySheet(data, today) {
             const unknown = stretches.some((s) => s.unknown);
             const by = [...new Set(covers.filter((c) => c.roomId === planned.roomId).map((c) => c.who))];
             const covering = by.length ? `; ${w('covering')}: ${by.join(', ')}` : '';
-            const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(byName);
+            const missing = [...(away.get(planned.roomId) ?? [])].map(teacherName).sort(compareNames);
             const outHere = missing.length ? `; ${w('absent')}: ${missing.join(', ')}` : '';
             const under = short.length ? underLine(short, planned, words) : '';
             const said = under || (unknown ? "Need can't be worked out" : 'Fully staffed');

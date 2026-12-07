@@ -1,8 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { Word, word, aWord } from 'c/kvellWords';
+import { compareNames } from 'c/coveragePlaces';
 
 const SHOWN = 8; // at most this many of each kind in the list; typing more narrows it
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** A name as it is matched: no accents, any case, spaces at the ends dropped. */
 export function plain(text) {
@@ -26,7 +26,7 @@ export function findByName({ teachers = [], rooms = [], query, kinds = 'both', s
         const found = (list ?? [])
             .filter((x) => x && x.active !== false && typeof x.name === 'string' && x.name.trim() && plain(x.name).includes(q))
             .map((x) => ({ kind, id: x.id, name: x.name.trim(), starts: plain(x.name).startsWith(q) }))
-            .sort((a, b) => Number(b.starts) - Number(a.starts) || byName(a.name, b.name));
+            .sort((a, b) => Number(b.starts) - Number(a.starts) || compareNames(a.name, b.name));
         return { list: found.slice(0, shown), more: Math.max(0, found.length - shown) };
     };
     const r = kinds === 'teachers' ? { list: [], more: 0 } : pick(rooms, 'room');

@@ -2,12 +2,11 @@ import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOp
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, plural, count } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
-import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId } from 'c/coveragePlaces';
+import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
 import { datesText, isNew } from 'c/kvellAcceptPlan';
 import { changedRooms } from 'c/kvellPrintDay';
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
@@ -185,7 +184,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         updates.push({
             key: 'out',
             title: `${count(out.length, 'teacher', words)} ${w('absent')} today`,
-            detail: out.map((t) => teacherName(t.teacherId)).sort(byName).join(', ')
+            detail: out.map((t) => teacherName(t.teacherId)).sort(compareNames).join(', ')
         });
     }
     if (covering.length) {
@@ -194,7 +193,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             title: `${count(covering.length, 'teacher', words)} ${w('covering')} today`,
             detail: covering
                 .map((t) => `${teacherName(t.teacherId)} in ${[...new Set(t.segments.filter((s) => s.coverId).map((s) => roomName(s.roomId)))].join(', ')}`)
-                .sort(byName)
+                .sort(compareNames)
                 .join('; ')
         });
     }
@@ -333,7 +332,7 @@ function messageRows(data, teacherName) {
     const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
     const rows = [];
     if (drafts.length) {
-        const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(byName);
+        const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(compareNames);
         rows.push({
             id: 'messages-check',
             title: `${count(drafts.length, 'message', words)} to check`,

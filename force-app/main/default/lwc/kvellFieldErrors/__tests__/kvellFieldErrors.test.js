@@ -1,5 +1,5 @@
 // Field errors, the same on every editing screen (ROOMS-13, D108). Every name here is invented.
-import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError } from 'c/kvellFieldErrors';
+import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError, isEmail, emailError } from 'c/kvellFieldErrors';
 
 const NAP = ['napStart', 'napEnd'];
 
@@ -43,5 +43,32 @@ describe('SHOW-134 field errors', () => {
         [undefined, { name: 'x' }, null]
     ])('firstInError keeps the form\'s order %#', (order, errors, first) => {
         expect(firstInError(order, errors)).toBe(first);
+    });
+});
+
+describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
+    const SHAPE = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+    test.each([
+        ['ana.example@example.org', true],
+        ["o'neil+kvell@mail.example-school.org", true],
+        ['kvell_requests@abc123.example.apex.salesforce.com', true],
+        ['ana@example', false],
+        ['.ana@example.org', false],
+        ['ana..b@example.org', false],
+        ['ana@-example.org', false],
+        ['ana@example.o', false],
+        ['ana@example.org1', false],
+        ['ana at example.org', false]
+    ])('%s is shaped as an address: %s', (text, shaped) => {
+        expect(isEmail(text)).toBe(shaped);
+    });
+
+    test('blank is fine, the shape and the length are said in one wording', () => {
+        expect(emailError('', 80)).toBe('');
+        expect(emailError('ana@example.org', 80)).toBe('');
+        expect(emailError('ana@example', 80)).toBe(SHAPE);
+        expect(emailError(`${'a'.repeat(70)}@example.org`, 80)).toBe('Keep the email address to 80 characters.');
+        expect(emailError(`${'a'.repeat(70)}@example.org`, 255)).toBe('');
+        expect(emailError(`${'a'.repeat(250)}@example.org`, 255)).toBe('Keep the email address to 255 characters.');
     });
 });

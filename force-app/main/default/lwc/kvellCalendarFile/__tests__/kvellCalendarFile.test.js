@@ -299,7 +299,7 @@ describe('SETUP-43 which files Kvell reads', () => {
  * a time cell (style 2, format 18), a date-and-time cell (style 3, format 22), plain numbers (style 0).
  * Parts are stored, not compressed, so no unzipping is needed here (kvellSheets' own tests unzip).
  */
-function excelCalendar(sheets) {
+function excelCalendar(sheets, { date1904 = false } = {}) {
     const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
     const cell = (ref, v) => {
         if (v === null) return '';
@@ -312,7 +312,7 @@ function excelCalendar(sheets) {
         .join('')}</sheetData></worksheet>`;
     return writeZip([
         { name: '_rels/.rels', data: '<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
-        { name: 'xl/workbook.xml', data: `<workbook ${NS}><sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+        { name: 'xl/workbook.xml', data: `<workbook ${NS}>${date1904 ? '<workbookPr date1904="1"/>' : ''}<sheets>${sheets.map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
         {
             name: 'xl/_rels/workbook.xml.rels',
             data: `<Relationships>${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`
@@ -361,6 +361,30 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         expect(readDate(46272)).toBe('2026-09-07');
         expect(readDate(7)).toBeNull();
         expect(readDate(73052)).toBeNull();
+    });
+
+    test('SETUP-45 a workbook saved with Excel\'s 1904 date system reads its dates as Excel shows them, plain numbers too', async () => {
+        // In the 1904 system Labor Day 2026 is 44810, not 46272: read from 1900 it would be four years early.
+        const rows = [
+            ['Date', 'Event', 'Dismissal'],
+            [{ n: 44810, s: 1 }, 'Labor Day'],
+            [{ n: 44810 + 107 }, 'Early release', { n: 44917.5 }],
+            [{ n: 44917.5, s: 3 }, 'Winter concert']
+        ];
+        const later = await readSpreadsheet('School year.xlsx', excelCalendar([{ name: 'Calendar', rows }], { date1904: true }));
+        expect(later.sheets[0].date1904).toBe(true);
+        const read = readCalendarFile('School year.xlsx', later, { yearStart: 2026 });
+        expect(read).toMatchObject({ problem: null, unread: 0 });
+        expect(read.events.map((e) => [e.name, e.start, e.endTime])).toEqual([
+            ['Labor Day', '2026-09-07', null],
+            ['Early release', '2026-12-23', '12:00'],
+            ['Winter concert', '2026-12-23', null]
+        ]);
+        // The same plain number in a 1900 workbook is a date four years earlier, as Excel would show it there.
+        const usual = await readSpreadsheet('School year.xlsx', excelCalendar([{ name: 'Calendar', rows: [['Date', 'Event'], [{ n: 44810 }, 'Labor Day']] }]));
+        expect(usual.sheets[0].date1904).toBeUndefined();
+        expect(readCalendarFile('School year.xlsx', usual, { yearStart: 2026 }).events[0].start).toBe('2022-09-06');
+        expect([readDate(44810, 2026, true), readDate(44810, 2026), readTime(35100.3125, true), readTime(35100.3125)]).toEqual(['2026-09-07', '2022-09-06', '07:30', null]);
     });
 
     test('SETUP-45 a whole number in a time column is an hour, read as the same number written in a CSV', () => {

@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { readDate, shortDate, fullDate, monthYear, localToday } from 'c/kvellDateTime';
+import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInput } from 'c/kvellTypedField';
 
-let nextId = 1;
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_MS = 86400000;
 
@@ -51,7 +51,7 @@ export default class KvellDateField extends LightningElement {
     @api max = '';
     @api today = '';
 
-    uid = `kv-date-${nextId++}`;
+    ids = fieldIds('kv-date');
     text = '';
     cantRead = false;
 
@@ -75,35 +75,32 @@ export default class KvellDateField extends LightningElement {
         return this._value;
     }
     set value(v) {
-        this._value = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '';
-        if (!this.editing) {
-            this.text = shortDate(this._value, this.base);
-            this.cantRead = false;
-        }
+        const value = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '';
+        takeValue(this, value, shortDate(value, this.base));
     }
 
     @api
     focus() {
-        this.template.querySelector('input')?.focus();
+        focusInput(this);
     }
 
     get base() {
         return /^\d{4}-\d{2}-\d{2}$/.test(this.today ?? '') ? this.today : localToday();
     }
     get inputId() {
-        return `${this.uid}-input`;
+        return this.ids.inputId;
     }
     get hintId() {
-        return `${this.uid}-hint`;
+        return this.ids.hintId;
     }
     get errorId() {
-        return `${this.uid}-error`;
+        return this.ids.errorId;
     }
     get dialogId() {
-        return `${this.uid}-calendar`;
+        return `${this.ids.uid}-calendar`;
     }
     get shownError() {
-        return this.error || (this.cantRead ? 'Write a date such as 12/8 or Dec 8.' : '');
+        return shownError(this, 'Write a date such as 12/8 or Dec 8.');
     }
     get invalid() {
         return this.shownError ? 'true' : 'false';
@@ -115,7 +112,7 @@ export default class KvellDateField extends LightningElement {
         return this.open ? 'true' : 'false';
     }
     get describedBy() {
-        return [this.hint ? this.hintId : '', this.shownError ? this.errorId : ''].filter(Boolean).join(' ') || null;
+        return describedBy(this);
     }
     get calendarLabel() {
         return `Choose ${this.label ? this.label.replace(/\s*\(required\)$/, '').toLowerCase() : 'a date'} from a calendar`;
@@ -163,27 +160,12 @@ export default class KvellDateField extends LightningElement {
     }
 
     typing(event) {
-        // The box's own input event stays inside: the screen hears one change, with the date read.
-        event.stopPropagation();
-        this.editing = true;
-        this.text = event.target.value;
-        this.cantRead = false;
+        typing(this, event);
         if (this.open) this.close(false);
     }
 
     commit() {
-        this.editing = false;
-        const typedText = String(this.text ?? '').trim();
-        const read = typedText ? readDate(typedText, { today: this.base }) : '';
-        this.cantRead = read === null;
-        if (read !== null) {
-            this.set(read, false);
-            return;
-        }
-        // Unreadable text stays the value, as typed: never a blank that would wipe a saved date.
-        this.template.querySelector('input').value = this.text;
-        this._value = typedText;
-        this.dispatchEvent(new CustomEvent('change'));
+        commit(this, (typedText) => readDate(typedText, { today: this.base }), (date) => shortDate(date, this.base));
     }
 
     /** Take a value: show it the Kvell way and tell the screen when it changed. */

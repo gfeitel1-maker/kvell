@@ -1,12 +1,11 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes, dayStatus } from 'c/coverageRules';
-import { sortPlaces } from 'c/coveragePlaces';
+import { sortPlaces, compareNames } from 'c/coveragePlaces';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { whereWords } from 'c/kvellWhere';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken } from 'c/kvellGrid';
 import { clock, longDate } from 'c/kvellDateTime';
 
-const byName = new Intl.Collator('en', { numeric: true }).compare;
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 
 /**
@@ -170,7 +169,7 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
     const working = plan.teachers
         .filter((t) => recordsById.get(t.teacherId)?.active !== false && t.segments.length > 0)
         .map((t) => ({ ...t, name: recordsById.get(t.teacherId)?.name?.trim() || NO_NAME, home: roomOrder.includes(t.homeRoomId) ? t.homeRoomId : null }))
-        .sort((a, b) => rank(a.home) - rank(b.home) || byName(a.name, b.name));
+        .sort((a, b) => rank(a.home) - rank(b.home) || compareNames(a.name, b.name));
     if (!working.length) return empty;
 
     const range = timeRange(plan);

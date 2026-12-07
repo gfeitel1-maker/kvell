@@ -73,7 +73,7 @@ Three steps, each in one place:
 The Windows version (Part B) will replace steps 1 and 2 with its own loader and keep step 3.
 
 Saving goes the other way through one module, **`kvellSave`** (plain JavaScript, no Salesforce
-imports): a change is described and turned into door steps (`describeChange`, `toDoorSteps`), sent
+imports): a change is described (`kvellChangeWords.describeChange`, plain words, no field names) and turned into door steps (`kvellRecords.toDoorSteps`), sent
 to the door, the records read again, and the messages it calls for drafted and saved, one change at
 a time. Where it is sent is an adapter: Aura in `kvellSalesforceApp`, REST in the connector
 (`connect/session.js`), and the in-memory door (`preview/memoryDoor.js`) in the preview and the

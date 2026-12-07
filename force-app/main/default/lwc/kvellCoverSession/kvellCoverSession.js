@@ -1,7 +1,7 @@
 import { coverOptions, coverRefusal } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
-import { placesById, placeName, nextPlaceUnder, coverPlaceFields } from 'c/coveragePlaces';
+import { placesById, placeName, nextPlaceUnder, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { longDate } from 'c/kvellDateTime';
 
 /**
@@ -39,7 +39,7 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
     const covers = dayCovers
         .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
         .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end }))
-        .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+        .sort((a, b) => a.start.localeCompare(b.start) || compareNames(a.name, b.name));
     if (request.assign === false) return { options: [], covers, staffing, refused: false };
     if (coverRefusal(data, date, request.roomId, request.start, request.end)) return { options: [], covers, staffing, refused: true };
     return { options: coverOptions(data, date, request.roomId, request.start, request.end), covers, staffing, refused: false };
