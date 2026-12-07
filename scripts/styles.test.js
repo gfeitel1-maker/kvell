@@ -129,7 +129,7 @@ describe('SHOW-1 one visual system', () => {
     test('the frame\'s screens use only classes their own styles or the shared file define (or the shared marks)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
         // Classes kept only as hooks for tests and code, with nothing to style.
-        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'room-needs', 'seg-label', 'nav', 'cover', 'day', 'nav-label', 'print-plan', 'option-text', 'option', 'facts', 'effects']);
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'room-head', 'room-name', 'seg-label', 'nav', 'cover', 'day', 'nav-label', 'print-plan', 'option-text', 'option', 'facts', 'effects']);
         for (const dir of ['kvellApp', 'kvellNav', 'kvellHome', 'kvellCalendar', 'kvellDailyView', 'kvellCoverPanel']) {
             const html = fs.readFileSync(path.join(lwc, dir, `${dir}.html`), 'utf8');
             const own = fs.readFileSync(path.join(lwc, dir, `${dir}.css`), 'utf8');

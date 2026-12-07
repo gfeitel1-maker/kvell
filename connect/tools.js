@@ -9,7 +9,7 @@
  */
 import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { spoken, problemStretches, problemWords, needsText, coverRemovedText, NO_NAME } from 'c/kvellGrid';
+import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME } from 'c/kvellGrid';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { requestReason } from 'c/kvellDates';
@@ -109,8 +109,7 @@ async function readDay(session, args) {
     const view = roundUp({ data, today: date });
     const lines = [heading(session, date)];
     if (plan.closed) {
-        const special = (data.center.specialDays ?? []).filter((d) => d.date === date && d.closed && !(d.roomIds ?? []).length).map((d) => d.label).filter(Boolean);
-        lines.push(`${Word('closedDay', words)}${special.length ? `: ${special.join(', ')}` : ''}. Nobody is planned in.`);
+        lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`);
     } else {
         lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`);
         const coverage = view.groups.find((g) => g.key === 'coverage');
