@@ -16,9 +16,10 @@
  *                                         touched? } or { ok: false, kind, message, code? }; kind 'ask'
  *                                         means Kvell asks first and nothing was done (API).
  *   send(ids, label, options) -> answer   messages sent (MSG-12): { ok, ... } as the door sends them.
- *   reload(date, again) -> data           the records read again around `date` (or the dates held when
- *                                         not given), Salesforce's time first; `again` is the one retry
- *                                         after a read that failed. Throws when it can't read.
+ *   reload(date, again, around) -> data   the records read again around `date`, or when not given around
+ *                                         the window of `around` (the records the change was worked out
+ *                                         from), Salesforce's time first; `again` is the one retry after a
+ *                                         read that failed. Throws when it can't read.
  *   held() -> { data, seen }              the records held now and when they were read.
  *   today() -> 'YYYY-MM-DD'               today at the center.
  *
@@ -54,8 +55,9 @@ export function centeredOn(range) {
  * Returns { save(change, options), undoable() }:
  *
  * - save(change, options) waits for the changes before it, then runs this one; `options.begin` is
- *   called as its turn starts (not for an Undo with nothing to undo), `options.seen` (when given) is sent as when the change's records
- *   were read instead of the time held when its turn comes. Resolves to null for a change type it
+ *   called as its turn starts (not for an Undo with nothing to undo); `options.data` and
+ *   `options.seen` (when given) are the records the change was worked out from and when they were
+ *   read, used in place of those held when its turn comes (D93). Resolves to null for a change type it
  *   doesn't know; { asked } when Kvell asks first (nothing done, nothing read); otherwise
  *   { ok, kind, message, said, code, answer, entryIds, drafted, draftProblem }. A door that throws
  *   rejects this save only; the next still runs.
@@ -66,19 +68,20 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
     const undoStack = []; // this sequence's own changes, newest last: { entryId, label }
     const group = () => `g${now()}-${++groups}`;
 
-    async function reload(date) {
+    async function reload(date, around) {
         try {
-            return await door.reload(date, false);
+            return await door.reload(date, false, around);
         } catch {
-            return door.reload(date, true);
+            return door.reload(date, true, around);
         }
     }
 
-    async function run(change, { begin, seen, ...options }) {
+    async function run(change, { begin, seen, data, ...options }) {
         if (!CHANGES.includes(change?.type)) return null;
         if (change.type === 'undo' && !undoStack.length) return { ok: false, nothing: true, message: NOTHING_TO_UNDO, said: null, entryIds: [], drafted: [], draftProblem: '' };
         begin?.();
-        const { data: before, seen: heldSeen } = door.held();
+        const held = door.held();
+        const before = data === undefined ? held.data : data;
         const words = before?.words ?? {};
         let undoing = null;
         let described = null;
@@ -86,12 +89,18 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         if (change.type === 'undo') {
             undoing = undoStack.at(-1);
             answer = await door.apply({ undo: undoing.entryId, words }, options);
-        } else if (change.type === 'sendMessages') {
-            answer = await door.send(change.ids, describeChange(change, before).label, options);
         } else {
-            described = describeChange(change, before);
-            const steps = toDoorSteps(change, before);
-            answer = await door.apply({ ...described, group: group(), seen: seen === undefined ? heldSeen : seen, words, steps }, options);
+            let steps;
+            try {
+                described = describeChange(change, before);
+                if (change.type !== 'sendMessages') steps = toDoorSteps(change, before);
+            } catch (e) {
+                // A change that can't be put together is said, and nothing goes to the door.
+                answer = { ok: false, message: e?.message || 'Kvell couldn\'t put that change together. Nothing was saved.' };
+            }
+            if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
+            else if (!answer) answer = await door.apply({ ...described, group: group(), seen: seen === undefined ? held.seen : seen, words, steps }, options);
+            if (change.type === 'sendMessages') described = null; // sent messages are never offered to Undo
         }
         answer = answer ?? {};
         if (answer.kind === 'ask') return { asked: answer };
@@ -102,10 +111,21 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         } else if (ok && described && answer.entryId) {
             undoStack.push({ entryId: answer.entryId, label: described.label });
         }
-        // Refused or not, the records are read again, so what is shown is what Salesforce holds.
-        const after = await reload(change.cover?.date);
+        // Refused or not, the records are read again, around the dates the change was worked out
+        // from, so what is shown is what Salesforce holds. When nothing was saved and they can't be
+        // read, the door's own answer (and any support code) is still what is said.
+        let after;
+        try {
+            after = await reload(change.cover?.date, before);
+        } catch (e) {
+            if (ok) throw e;
+            return result(answer, ok, { drafts: [], problem: '', entryId: null });
+        }
         const told = undoing ? undoneAsChange(answer.touched, after) : change;
-        const drafting = await draftMessages(before, after, told);
+        return result(answer, ok, await draftMessages(before, after, told));
+    }
+
+    function result(answer, ok, drafting) {
         return {
             ok,
             kind: answer.kind,
@@ -135,7 +155,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         const problem = answer.ok
             ? ''
             : `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
-        await reload();
+        await reload(undefined, after);
         return { drafts: answer.ok ? drafts : [], problem, entryId: answer.ok ? answer.entryId ?? null : null };
     }
 

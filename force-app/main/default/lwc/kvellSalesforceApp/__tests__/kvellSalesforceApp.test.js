@@ -829,6 +829,45 @@ describe('HIST-11 D93 changes made elsewhere', () => {
         await settle();
         expect(changesSince).toHaveBeenCalledTimes(afterSave);
     });
+
+    test('D93 HIST-3 two quick saves: the second carries when the records it was worked out from were read, not the first one\'s reload', async () => {
+        const el = render();
+        await settle();
+        loadCenter.mockResolvedValue({ now: '2026-12-08T03:00:09.000Z', me: 'u1', records: RECORDS });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One' } });
+        await settle();
+        expect(doorCalls().map((c) => c.seen)).toEqual([SEEN, SEEN]);
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
+        await settle();
+        expect(doorCalls()[2].seen).toBe('2026-12-08T03:00:09.000Z');
+    });
+
+    test('ACT-50 a change that can\'t be put together is said and answered, and the tab goes on looking for changes', async () => {
+        const every = jest.spyOn(window, 'setInterval');
+        const el = render();
+        await settle();
+        const look = every.mock.calls.find((c) => c[1] === 20000)[0];
+        save(el, { type: 'saveRecord', kind: 'payroll', record: {}, token: 'odd-1' });
+        await settle();
+        expect(applyChange).not.toHaveBeenCalled();
+        expect(alertText(el)).toBe('Not a kind Kvell saves: payroll');
+        expect(app(el).saved).toEqual({ token: 'odd-1', ok: false, error: 'Not a kind Kvell saves: payroll', said: null });
+        const asked = changesSince.mock.calls.length;
+        look();
+        await settle();
+        expect(changesSince).toHaveBeenCalledTimes(asked + 1);
+    });
+
+    test('ACT-50 a refusal with no words of its own is still said as a refusal, never as saved', async () => {
+        const el = render();
+        await settle();
+        applyChange.mockResolvedValueOnce({ ok: false });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 }, token: 'quiet-1' });
+        await settle();
+        expect(app(el).saved).toEqual({ token: 'quiet-1', ok: false, error: 'Something went wrong. Please try again.', said: null });
+        expect(alertText(el)).toBe('Something went wrong. Please try again.');
+    });
 });
 
 describe('R16 HIST-12 the History screen in Salesforce', () => {

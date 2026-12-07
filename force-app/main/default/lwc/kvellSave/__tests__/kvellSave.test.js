@@ -76,6 +76,24 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         expect(saver.undoable()).toEqual({ label: 'Changed Toddlers 1' }); // a problem keeps it
     });
 
+    test('D93 a change given the records it was worked out from is described, sent and read again around them', async () => {
+        const { door, calls } = adapter();
+        const saver = saveSequence(door);
+        const mine = { ...DATA, rooms: [{ id: 'r1', name: 'Twos 2' }], range: { from: '2026-11-30', to: '2027-01-07' } };
+        await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' }, { data: mine, seen: 'then' });
+        expect(door.apply.mock.calls[0][0]).toMatchObject({ label: 'Removed Twos 2', seen: 'then' });
+        expect(door.reload.mock.calls[0]).toEqual([undefined, false, mine]);
+        expect(calls.at(-1)).toEqual(['reload', null, false]);
+    });
+
+    test('ACT-50 a change that can\'t be put together goes nowhere and is said; a refusal whose reads then fail is still said', async () => {
+        const { door } = adapter({ answers: [{ ok: false, kind: 'problem', message: 'For support: K7Q-4MX.', code: 'K7Q-4MX' }], failReads: 2 });
+        const saver = saveSequence(door);
+        expect(await saver.save({ type: 'saveRecord', kind: 'payroll', record: {} })).toMatchObject({ ok: false, message: 'Not a kind Kvell saves: payroll' });
+        expect(door.apply).not.toHaveBeenCalled();
+        expect(await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' })).toMatchObject({ ok: false, kind: 'problem', code: 'K7Q-4MX', message: 'For support: K7Q-4MX.' });
+    });
+
     test('MSG-12 sending goes to the adapter\'s send with the history\'s words, and is never offered to Undo', async () => {
         const { door } = adapter();
         const saver = saveSequence(door);

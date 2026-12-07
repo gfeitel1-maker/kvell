@@ -182,11 +182,22 @@ export default class KvellSalesforceApp extends LightningElement {
      * A change from any screen, handed to the save sequence (kvellSave), which saves it only after
      * the one before it and its reloads are done, so a reload never lands in the middle of another
      * change. A change with a token is answered through `saved` { token, ok, error, said? } once it
-     * and its reloads are done. A refusal outlasts the reload, which would otherwise clear it.
+     * and its reloads are done. A refusal outlasts the reload, which would otherwise clear it. The
+     * change carries when the records it was worked out from were read, taken as it arrives, so a
+     * change made elsewhere meanwhile is refused rather than written over (D93).
      */
     handleSave(event) {
         const { change } = event.detail;
-        this.queue = this.saver.save(change, { begin: () => this.begin() }).then((result) => this.saidAfter(change, result));
+        let begun = false;
+        const begin = () => {
+            begun = true;
+            this.begin();
+        };
+        this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
+            (result) => this.saidAfter(change, result),
+            // Whatever went wrong is said and answered, and the tab goes on looking for changes.
+            (e) => this.saidAfter(change, begun ? { ok: false, message: messageOf(e), entryIds: [] } : null)
+        );
         return this.queue;
     }
 
@@ -205,7 +216,7 @@ export default class KvellSalesforceApp extends LightningElement {
         }
         for (const id of result.entryIds) this.known.add(id);
         this.undoable = this.saver.undoable();
-        const failed = result.ok ? null : result.message;
+        const failed = result.ok ? null : result.message || messageOf(null);
         if (failed && change.type !== 'undo') this.error = failed;
         if (result.draftProblem) this.error = this.error ? `${this.error} ${result.draftProblem}` : result.draftProblem;
         this.saving--;

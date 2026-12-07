@@ -13,16 +13,16 @@ private class KvellControllerTest {
      * System.runAs: a user and a permission set assignment are setup records, and Salesforce
      * refuses setup and other records saved together in one transaction (MIXED_DML_OPERATION).
      */
-    /** The records loadCenter answers with. */
-    private static Map<String, List<SObject>> loaded(Date fromDate, Date toDate) {
-        return (Map<String, List<SObject>>) KvellController.loadCenter(fromDate, toDate).get('records');
-    }
-
     private static User admin() {
         User u = standardUser();
         PermissionSet kvell = [SELECT Id FROM PermissionSet WHERE Name = 'Kvell_Admin'];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = kvell.Id);
         return u;
+    }
+
+    /** The records loadCenter answers with. */
+    private static Map<String, List<SObject>> loaded(Date fromDate, Date toDate) {
+        return (Map<String, List<SObject>>) KvellController.loadCenter(fromDate, toDate).get('records');
     }
 
     /** A Salesforce user without Kvell Admin. */

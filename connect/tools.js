@@ -651,7 +651,8 @@ export async function callTool(session, name, args = {}, ctx = {}) {
     const notText = given.filter((k) => args[k] !== null && typeof args[k] !== 'string');
     if (notText.length) return { text: `${list(notText)} must be written as text. Nothing was done.`, error: true };
     try {
-        return await tool.run(session, args, ctx);
+        // API-25: one tool call at a time, from its reads to its last change.
+        return await (session?.exclusive ? session.exclusive(() => tool.run(session, args, ctx)) : tool.run(session, args, ctx));
     } catch (e) {
         if (e instanceof Refusal) return { text: tool.change && !/Nothing was/.test(e.message) ? `${e.message} Nothing was saved.` : e.message, error: true };
         if (e instanceof KvellAnswer) return { text: e.message, error: true };

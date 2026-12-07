@@ -406,7 +406,7 @@ describe('API-17 API-18 the MCP server carries the golden rules; its tools are t
 });
 
 describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one at a time', () => {
-    test('two tool calls at once: each change, its read and its drafts before the next, and each drafted against its own records', async () => {
+    test('two tool calls at once: one whole tool call, its change, read and drafts, before the next begins', async () => {
         const { org, call } = setup();
         const [cover, absence] = await Promise.all([
             call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' }),
@@ -415,22 +415,50 @@ describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one 
         expect(cover.error).toBeUndefined();
         expect(absence.error).toBeUndefined();
         const order = org.calls.map((c) => (c.get ? 'read' : c.body.change.area));
-        // Both tools read first; then the cover, a read, its draft, a read; only then the absence and its read.
-        expect(order).toEqual(['read', 'read', 'Covers', 'read', 'Messages', 'read', 'Absences', 'read']);
+        expect(order.slice(0, 5)).toEqual(['read', 'Covers', 'read', 'Messages', 'read']);
+        expect(order.indexOf('Absences')).toBeGreaterThan(4);
         // One draft only, for the teacher the cover moved: the absence's turn never drafted the cover's again.
         expect(org.records.messages.map((m) => m.Teacher__c)).toEqual(['t-cara']);
-        // Each change carries when its own records were read, not the read after the change before it.
-        expect(changes(org).filter((b) => b.change.area !== 'Messages').map((b) => b.change.seen)).toEqual([SEEN, SEEN]);
     });
 
-    test('two covers for one teacher at once: the second was worked out before the first saved, so the door refuses it', async () => {
+    test('a change and a read of other dates at once: the change is read again and drafted around its own dates', async () => {
         const { org, call } = setup();
-        const [first, second] = await Promise.all([
-            call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' }),
-            call('assign_cover', { teacher: 'Cara Float', room: 'Infants 3', date: 'today', start: '14:00', end: '16:00' })
+        await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: '2026-12-07', start: '13:00', end: '15:00' });
+        expect(org.records.messages.map((m) => m.Status__c)).toEqual(['Draft']);
+        const [removed, march] = await Promise.all([
+            call('remove_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: '2026-12-07' }),
+            call('read_day', { date: '2027-03-15' })
         ]);
-        expect(first.error).toBeUndefined();
-        expect(second).toEqual({ text: expect.stringContaining('Cara Float is already covering Toddlers 1, 1:00 PM to 3:00 PM: You placed that cover at 9:00 AM since you opened it. Nothing was saved.'), error: true });
+        expect(removed.error).toBeUndefined();
+        expect(march.text).toContain('March 15');
+        // The draft for the cover taken away is set aside (MSG-6), not left waiting in To send.
+        expect(org.records.messages.map((m) => m.Status__c)).toEqual(['Discarded']);
+    });
+
+    test('without tool calls too: a change is worked out, read again and drafted against the records it came from', async () => {
+        const { org, session } = setup();
+        await session.load('2026-12-07');
+        await session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' } });
+        const cover = org.records.covers[0].Id;
+        const march = session.load('2027-03-15'); // asked for first, so read before the change goes
+        const removing = session.save({ type: 'removeRecord', kind: 'cover', id: cover });
+        await march;
+        expect((await removing).ok).toBe(true);
+        const reads = org.calls.filter((c) => c.get).map((c) => c.params.from);
+        expect(reads.slice(-3)).toEqual(['2027-03-01', '2026-11-30', '2026-11-30']);
+        expect(org.records.messages.map((m) => m.Status__c)).toEqual(['Discarded']);
+    });
+
+    test('D93 two changes worked out from one read: the second carries that read\'s time, so the door refuses it over the first', async () => {
+        const { org, session } = setup();
+        await session.load('2026-12-07');
+        const [first, second] = await Promise.all([
+            session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' } }),
+            session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r2', date: '2026-12-07', start: '14:00', end: '16:00' } })
+        ]);
+        expect(first.ok).toBe(true);
+        expect(second).toMatchObject({ ok: false, kind: 'changed', message: 'Cara Float is already covering Toddlers 1, 1:00 PM to 3:00 PM: You placed that cover at 9:00 AM since you opened it. Nothing was saved.' });
+        expect(changes(org).filter((b) => b.change.area === 'Covers').map((b) => b.change.seen)).toEqual([SEEN, SEEN]);
         expect(org.records.covers).toHaveLength(1);
     });
 
@@ -441,5 +469,13 @@ describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one 
         const read = await session.load('2026-12-07');
         expect(read.covers).toHaveLength(1);
         expect((await saving).ok).toBe(true);
+    });
+
+    test('API-11 API-16 a send refused when the records then can\'t be read says the send\'s own words and support code', async () => {
+        const { org, session } = setup();
+        await session.load('2026-12-07');
+        org.next = [{ ok: false, kind: 'problem', message: 'Something went wrong, and nothing was done. For support: K7Q-4MX.', code: 'K7Q-4MX' }];
+        org.api.get = async () => ({ ok: false, kind: 'refused', message: 'Kvell couldn\'t reach Salesforce.' });
+        expect(await session.send(['m1'], { confirm: CODE })).toMatchObject({ ok: false, kind: 'problem', code: 'K7Q-4MX', message: expect.stringContaining('For support: K7Q-4MX.') });
     });
 });
