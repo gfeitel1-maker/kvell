@@ -95,6 +95,21 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         expect(sent()[0].record.kvellEmail).toBe('');
     });
 
+    test('ACCESS-36 an address already held is left alone, so one saved under an older check never blocks the center', async () => {
+        const el = render(center({ kvellEmail: 'kvell@requests.example.org.' }));
+        const sent = saves(el);
+        const name = $(el, 'input[data-field="name"]');
+        name.value = 'Maple Street East';
+        name.dispatchEvent(new CustomEvent('input'));
+        name.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent().map((c) => c.record?.name)).toEqual(['Maple Street East']);
+        // Changed to something that isn't an address, it is refused as before.
+        await type(el, 'kvell at requests');
+        await save(el);
+        expect(sent()).toHaveLength(1);
+    });
+
     test('ACCESS-36 it is read from and written to the center\'s Kvell_Email__c, a blank one clearing it', () => {
         expect(toCenterData({ centers: [{ Id: 'c1', Kvell_Email__c: 'kvell@requests.example.invalid' }] }).center.kvellEmail).toBe('kvell@requests.example.invalid');
         expect(toRecordFields('center', { id: 'c1', kvellEmail: 'kvell@requests.example.invalid' }).fields).toEqual({ Id: 'c1', Kvell_Email__c: 'kvell@requests.example.invalid' });

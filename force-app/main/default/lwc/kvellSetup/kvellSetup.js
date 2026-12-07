@@ -603,7 +603,9 @@ export default class KvellSetup extends LightningElement {
         // Salesforce; when typed, it must look like an address, or forwarding to it would go nowhere.
         const kvellEmail = (d.kvellEmail ?? '').trim();
         // Kvell_Email__c is Text(255); the address is checked as a teacher's is (one rule, one wording).
-        if (emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
+        // One already held is left alone, so an address saved under an older check never blocks the section.
+        const held = (this.source?.center?.kvellEmail ?? '').trim();
+        if (kvellEmail !== held && emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
