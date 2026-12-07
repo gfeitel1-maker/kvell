@@ -1,7 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { weekdayOf, specialDayDates, programDayDates, programDayOccurs, openWeekdays, isOpenOn } from 'c/coverageRules';
-import { word, Word, aWord } from 'c/kvellWords';
-import { plural as pluralOf } from 'c/kvellRoomFacts';
+import { word, Word, aWord, count } from 'c/kvellWords';
 import { spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { clock, isDate, shortDate, shortDateYear, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames, sortPlaces } from 'c/coveragePlaces';
@@ -526,7 +525,7 @@ export default class KvellSchoolYear extends LightningElement {
         if (this.programId) return this.programKind;
         const n = this.chosenDays.length;
         const programs = this.chosenPrograms.length;
-        const many = programs ? plural(programs, word('program', this.words), word('programs', this.words)) : '';
+        const many = programs ? count(programs, 'program', this.words) : '';
         if (programs && !this.chosenCenterOpen) return [Word('closedDay', this.words), n ? plural(n, 'special day', 'special days') : '', many].filter(Boolean).join(' · ');
         if (n) return [plural(n, 'special day', 'special days'), many].filter(Boolean).join(' · ');
         const c = this.center;
@@ -1005,7 +1004,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     get programCoversNote() {
         if (this.isNewProgram || !this.programCovers.length) return '';
-        return `It has ${plural(this.programCovers.length, 'cover', 'covers')} placed, so it can't be removed. Untick Active to stop it running.`;
+        return `It has ${count(this.programCovers.length, 'cover', this.words)} placed, so it can't be removed. Untick Active to stop it running.`;
     }
 
     get removeProgramAsk() {
@@ -1134,8 +1133,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** "1 cover", "3 covers", in the center's words. */
     coversCount(covers) {
-        const w = word('cover', this.words);
-        return `${covers.length} ${covers.length === 1 ? w : pluralOf(w)}`;
+        return count(covers.length, 'cover', this.words);
     }
 
     /** Who and which day: "Ana Ruiz, Sat, Dec 19; Ben Sample, Sat, Dec 26", the first three and how many more. */

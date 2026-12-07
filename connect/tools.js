@@ -7,8 +7,9 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus, groupCoverOptions, coverGroupOf } from 'c/coverageRules';
+import { word, Word, plural, Plural, count } from 'c/kvellWords';
+import { whereWords, factLines, groupHeading } from 'c/kvellWhere';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
 import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp, isNew } from 'c/kvellRoundUp';
@@ -124,7 +125,7 @@ async function readDay(session, args) {
         else lines.push(`- Every ${w('room')} is fully staffed.`);
     }
     const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => compareNames(placeName(data, coverPlaceId(a)), placeName(data, coverPlaceId(b))) || String(a.start).localeCompare(String(b.start)));
-    lines.push('', `${Word('cover', words)}s`);
+    lines.push('', Plural('cover', words));
     lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`) : [`- None.`]));
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
@@ -140,23 +141,8 @@ async function readDay(session, args) {
     return { text: lines.join('\n') };
 }
 
-const placeText = (seg, data) => {
-    const words = data.words;
-    switch (seg.place) {
-        case 'room':
-            return seg.covering ? `${Word('covering', words)} ${placeName(data, seg.roomId)}` : `In ${placeName(data, seg.roomId)}`;
-        case 'absent':
-            return Word('absent', words);
-        case 'break':
-            return `On ${word('break', words)}`;
-        case 'planning':
-            return Word('planning', words);
-        case 'onShift':
-            return `On shift, not in ${word('room', words) === 'room' ? 'a room' : `a ${word('room', words)}`}`;
-        default:
-            return `Double-booked (${list((seg.roomIds ?? []).map((id) => placeName(data, id)))})`;
-    }
-};
+/** Where a teacher is in a stretch, as the screens say it (kvellWhere): "In Twos 2", "On break". */
+const placeText = (seg, data) => whereWords(seg, data.words, { name: (id) => placeName(data, id) }).text;
 
 function weekOf(date) {
     const monday = addDays(date, 1 - weekdayOf(date));
@@ -179,7 +165,7 @@ async function readTeacherWeek(session, args) {
         else said = status !== 'open' ? 'Closed' : 'Not scheduled';
         lines.push(`- ${shortDate(day)}: ${said}`);
     }
-    lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${word('cover', data.words)}s and ${word('absence', data.words)}s now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.`);
+    lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${plural('cover', data.words)} and ${plural('absence', data.words)} now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.`);
     return { text: lines.join('\n') };
 }
 
@@ -209,40 +195,20 @@ async function readRoomWeek(session, args) {
     return { text: lines.join('\n') };
 }
 
-const factText = (fact, data) => {
-    const words = data.words;
-    switch (fact.status) {
-        case 'onShift':
-            return 'On shift, not in a room';
-        case 'notScheduled':
-            return 'Not scheduled';
-        case 'inThisRoom':
-            return `Already in this ${word('room', words)}`;
-        case 'inRoom':
-            return `In ${placeName(data, fact.roomId)}`;
-        case 'covering':
-            return `${Word('covering', words)} ${placeName(data, fact.roomId)}`;
-        case 'break':
-            return `On ${word('break', words)}`;
-        case 'planning':
-            return Word('planning', words);
-        case 'absent':
-            return Word('absent', words);
-        default:
-            return 'Double-booked';
-    }
-};
+/** How Assign cover names the places in a teacher's facts: by name, and "this room" (or program) for the one covered. */
+const coverPlaces = (data, room) => ({ name: (id) => placeName(data, id), here: word(room.kind === 'program' ? 'program' : 'room', data.words) });
 
-/** What Assign cover would show for one teacher: their facts, then what choosing them would do. */
-function optionText(o, data) {
+/** What Assign cover would show for one teacher: their facts (a partial fit said part by part), then what choosing them would do. */
+function optionText(o, data, room) {
     const words = data.words;
-    const facts = o.facts.map((f) => `${factText(f, data)}, ${spoken(f.start, f.end)}`);
+    const partial = o.partial ?? coverGroupOf(o.facts).partial;
+    const facts = factLines(o.facts, partial, words, coverPlaces(data, room));
     const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
     if (o.facts.some((f) => f.status === 'absent')) effects.push(`Choosing them fills nothing while they are ${word('absent', words)}`);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;
 }
 
-/** Everyone who could cover a stretch, alphabetically, as Assign cover lists them (D23, D36). */
+/** Everyone who could cover a stretch, as Assign cover lists them (D23, D36). */
 async function stretchOptions(session, args) {
     const date = dateArg(session, args.date, true);
     const start = timeArg(args.start, 'start');
@@ -262,9 +228,16 @@ async function stretchOptions(session, args) {
 
 async function readCoverOptions(session, args) {
     const { date, room, start, end, data, options } = await stretchOptions(session, args);
-    const lines = [heading(session, date), `Who could cover ${room.name.trim()}, ${spoken(start, end)}, alphabetically:`];
-    lines.push(...(options.length ? options.map((o) => `- ${optionText(o, data)}`) : [`- No active ${word('teachers', data.words)}.`]));
-    lines.push('', `This is every active ${word('teacher', data.words)} in alphabetical order with plain facts, as Assign cover lists them. It is not a ranking or a suggestion: Kvell never suggests who should cover; the person chooses.`);
+    const words = data.words;
+    const here = coverPlaces(data, room).here;
+    // R14, SHOW-100: grouped by the facts for the stretch, alphabetical within each group, as Assign cover lists them.
+    const lines = [heading(session, date), `Who could cover ${room.name.trim()}, ${spoken(start, end)}, grouped by where they are then, alphabetically within each group:`];
+    if (!options.length) lines.push(`- No active ${word('teachers', words)}.`);
+    for (const group of groupCoverOptions(options)) {
+        lines.push('', `${groupHeading(group.key, words, here)} · ${count(group.options.length, 'teacher', words)}`);
+        lines.push(...group.options.map((o) => `- ${optionText(o, data, room)}`));
+    }
+    lines.push('', `This is every active ${word('teacher', words)} with plain facts, grouped and alphabetical as Assign cover lists them. It is not a ranking or a suggestion: Kvell never suggests who should cover; the person chooses.`);
     return { text: lines.join('\n') };
 }
 
@@ -390,7 +363,7 @@ async function assignCover(session, args, ctx) {
     // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
     const place = coverPlaceFields(data, room.id);
     const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } }, ctx);
-    const shown = `What Assign cover showed for them: ${optionText(option, data).slice(option.name.trim().length + 2)}.`;
+    const shown = `What Assign cover showed for them: ${optionText(option, data, room).slice(option.name.trim().length + 2)}.`;
     const answer = await afterChange(session, result, `${teacher.name.trim()} is now ${word('covering', data.words)} ${room.name.trim()}, ${spoken(start, end)}. ${shown}`, date);
     return answer;
 }
@@ -408,7 +381,7 @@ async function removeCover(session, args, ctx) {
     if (theirs.length !== 1) {
         const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`);
         if (theirs.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('cover', words)} in ${room.name.trim()} on ${shortDate(date)}: ${list(theirs.map((c) => spoken(c.start, c.end)))}. Say which by its start time.`);
-        throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${word('cover', words)}s: ${that.length ? that.join('; ') : 'none'}.`);
+        throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${plural('cover', words)}: ${that.length ? that.join('; ') : 'none'}.`);
     }
     const cover = theirs[0];
     const result = await session.save({ type: 'removeRecord', kind: 'cover', id: cover.id }, ctx);
@@ -488,7 +461,7 @@ async function sendMessages(session, args, ctx) {
     if (!result.ok) return { text: [heading(session, today), result.kind === 'problem' ? result.message : `Not sent: ${result.message}`].join('\n'), error: true };
     const sent = result.results.filter((r) => r.status === 'Sent');
     const failed = result.results.filter((r) => r.status !== 'Sent');
-    const lines = [heading(session, today), `Sent ${sent.length} ${sent.length === 1 ? word('message', words) : word('messages', words)}.`];
+    const lines = [heading(session, today), `Sent ${count(sent.length, 'message', words)}.`];
     for (const f of failed) lines.push(`Didn't go: to ${f.teacher}, ${shortDate(f.date)}: ${f.result}`);
     if (toCopy) lines.push(`${toCopy} to copy yourself, still in To send.`);
     return { text: lines.join('\n'), error: failed.length > 0 };
@@ -517,7 +490,7 @@ export const TOOLS = [
     },
     {
         name: 'read_cover_options', title: 'Read who could cover', params: { room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['room', 'date', 'start', 'end'], run: readCoverOptions,
-        description: 'Every active teacher, alphabetically, with where they are during that stretch and what choosing them would do to other rooms, as Kvell\'s Assign cover lists them. It is not a ranking or a recommendation: Kvell never suggests who should cover; the person chooses.'
+        description: 'Every active teacher, grouped by where they are during that stretch (free, on a break or planning time, in another room, not scheduled, already there, absent) and alphabetical within each group, with what choosing them would do to other rooms, as Kvell\'s Assign cover lists them. It is not a ranking or a recommendation: Kvell never suggests who should cover; the person chooses.'
     },
     {
         name: 'read_time_off', title: 'Read time off requests', params: { show: { type: 'string', description: 'Which: new (the default), set aside, accepted or all.' } }, required: [], run: readTimeOff,

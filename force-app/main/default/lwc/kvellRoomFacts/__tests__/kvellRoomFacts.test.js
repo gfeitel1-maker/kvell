@@ -1,20 +1,20 @@
-import { DEFAULT_WORDS } from 'c/kvellWords';
-import { plural, ageGroupsWord, AgeGroupsWord, nameOf, sortAgeGroups, youngestFirst, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
+import { DEFAULT_WORDS, pluralOf, word, Word } from 'c/kvellWords';
+import { nameOf, sortAgeGroups, youngestFirst, ratioText, ageGroupsOf, childText, napText, readWhole, checkRoom, checkAgeGroup } from 'c/kvellRoomFacts';
 import { sortPlaces } from 'c/coveragePlaces';
 
 const room = (extra) => ({ id: null, name: 'Garden', displayOrder: '', childCount: '4', napStart: '', napEnd: '', active: true, ageGroupIds: [], ...extra });
 
 describe('a room in words', () => {
     test('ROOMS-12 plurals follow the center\'s word', () => {
-        expect(['age group', 'class', 'box', 'family', 'day', 'bunch'].map(plural)).toEqual(['age groups', 'classes', 'boxes', 'families', 'days', 'bunches']);
+        expect(['age group', 'class', 'box', 'family', 'day', 'bunch'].map(pluralOf)).toEqual(['age groups', 'classes', 'boxes', 'families', 'days', 'bunches']);
     });
 
     test('ROOMS-12 the age-group plural is the center\'s own when set (Setup lists it), else made from its singular', () => {
         // Setup lists every key of Kvell's words, so a center can set the plural there.
         expect(DEFAULT_WORDS.ageGroups).toBe('age groups');
-        expect([ageGroupsWord(undefined), ageGroupsWord({ ageGroup: 'class' }), ageGroupsWord({ ageGroup: 'child', ageGroups: 'children' }), ageGroupsWord({ ageGroups: '  ' }), ageGroupsWord({ ageGroups: 3 })])
+        expect([word('ageGroups', undefined), word('ageGroups', { ageGroup: 'class' }), word('ageGroups', { ageGroup: 'child', ageGroups: 'children' }), word('ageGroups', { ageGroups: '  ' }), word('ageGroups', { ageGroups: 3 })])
             .toEqual(['age groups', 'classes', 'children', 'age groups', 'age groups']);
-        expect(AgeGroupsWord({ ageGroups: 'children' })).toBe('Children');
+        expect(Word('ageGroups', { ageGroups: 'children' })).toBe('Children');
     });
 
     test('ROOMS-12 a missing or blank name is (no name)', () => {

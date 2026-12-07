@@ -160,6 +160,8 @@ describe('HIST-11 changes made elsewhere, said in the center\'s words', () => {
             + "Sam's changes are in: 2 changes to setup, 1 class changed. Jordan's changes are in: 2 subs added, 1 absence recorded."
         );
         expect(noticeOf([{ area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }, { area: 'Teachers', action: 'Removed', by: 'Jordan', byId: 'u2' }], 'u1')).toBe("Jordan's changes are in: 2 teachers removed.");
+        // The one plural rule (kvellWords): a word whose plural isn't an added "s", as History's chips say it.
+        expect(noticeOf([{ area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }, { area: 'Absences', action: 'Added', by: 'Jordan', byId: 'u2' }], 'u1', { cover: 'switch', absence: 'leave day' })).toBe("Jordan's changes are in: 2 leave days recorded, 2 switches added.");
         expect(noticeOf(undefined, 'u1')).toBe('');
     });
 });

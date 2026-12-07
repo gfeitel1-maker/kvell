@@ -26,7 +26,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, a child count that can't be judged, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
-| R14 | Assign cover lists every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-100, SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98) | built |
+| R14 | Assign cover lists every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-100, SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98); the connector lists them the same way (API-19) | built |
 | R15 | Undo, one step at a time | built |
 | R16 | Every change recorded in history | built |
 | R17 | Removing an absence never removes a cover | later (server) |
@@ -106,8 +106,19 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   (its skipped dates), so removing it from the Calendar never deletes the rest.
 - **An unknown need hides "under" and "no lead".** When a room's child count or ratio can't be
   worked out, the room shows "?" and the problem, not shortfalls it can't judge (R6).
+- **The plan says why a need is unknown** (wording round, 2026-12-07). Each entry of the day's rooms
+  carries `needUnknown`, null when its need is known, else one of `NEED_UNKNOWN_REASONS`: badCount
+  (the child count), badStaffCount (the staff a program says it needs, flagged as badCount),
+  noAgeGroup, missingAgeGroup, invalidRatio, unclearNeed. A room's is the first thing to fix: its
+  child count, then its age groups (none, one not on the list, then an unusable ratio); a program's
+  is the problem R28 flagged. Screens never work it out again: `needUnknownWords` in kvellGrid is
+  the one place that words it, for Coverage ("Need unknown: …") and Today ("Its need can't be worked
+  out: …"). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
 - **Assign-cover facts** are: onShift (at work, not in a room), notScheduled, inThisRoom, inRoom,
-  covering, break, planning, absent, doubleBooked. Screens show each in the center's own words.
+  covering, break, planning, absent, doubleBooked. They are grouped beside `coverOptions` here
+  (`groupCoverOptions`, `coverGroupOf`, `COVER_GROUPS`, R14), so Assign cover and the connector group
+  alike. Every screen, the messages and the connector word a teacher's place and facts through one
+  module, `kvellWhere`, in the center's own words.
 
 - **Special programs are entries of the day's rooms** (D106, R27 to R32). A program running that day
   has the same shape as a room (roomId is the program's id; required, staffing, under, noLead,

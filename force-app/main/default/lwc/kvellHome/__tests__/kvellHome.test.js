@@ -192,14 +192,14 @@ describe('home', () => {
         expect(panel(el, 'chosen').textContent).not.toMatch(/built/);
     });
 
-    test('SHOW-17 a room with no age group says so, in the center\'s words, and opens Rooms; a renamed usual schedule reads with its article', async () => {
+    test('SHOW-17 a room with no age group, or one not on the list, says so, in the center\'s words, and opens Rooms; a renamed usual schedule reads with its article', async () => {
         const data = leadCenter({ words: { ageGroup: 'age band', usualSchedule: 'usual week' } });
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: undefined } : r.id === 'r-tod' ? { ...r, ageGroupIds: ['gone'] } : r));
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
         const rows = rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent]);
         expect(rows.filter(([, d]) => /worked out/.test(d))).toEqual([
-            ['Toddlers', "Its need can't be worked out: it has no age band; choose its age band"],
+            ['Toddlers', "Its need can't be worked out: its age band isn't on the list; choose another"],
             ['Pre-K', "Its need can't be worked out: it has no age band; choose its age band"]
         ]);
         rowsOf(el, 'setup')[0].click();

@@ -35,7 +35,7 @@ describe('covering special programs through the connector', () => {
     test('API-23 who could cover and assigning a cover take a special program by name, saved naming the program; not running or inactive is refused', async () => {
         const { org, call } = setup();
         const options = (await call('read_cover_options', { room: 'saturday family gym', date: '2026-12-12', start: '09:00', end: '12:00' })).text;
-        expect(options).toContain('Who could cover Saturday Family Gym, 9:00 AM to 12:00 PM, alphabetically:');
+        expect(options).toContain('Who could cover Saturday Family Gym, 9:00 AM to 12:00 PM, grouped by where they are then, alphabetically within each group:');
         const answer = await call('assign_cover', { teacher: 'Cara Float', room: 'Saturday Family Gym', date: '2026-12-12', start: '09:00', end: '12:00' });
         expect(answer.error).toBeUndefined();
         expect(answer.text).toContain('Cara Float is now covering Saturday Family Gym, 9:00 AM to 12:00 PM.');

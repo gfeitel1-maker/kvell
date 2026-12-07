@@ -19,30 +19,6 @@ const RATIO_MAX = 999; // children per teacher: 3 digits
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
-/** A centre's term in the plural, for headings ("age group" to "age groups", "class" to "classes"). */
-export function plural(term) {
-    if (/(s|x|z|ch|sh)$/i.test(term)) return `${term}es`;
-    if (/[^aeiou]y$/i.test(term)) return `${term.slice(0, -1)}ies`;
-    return `${term}s`;
-}
-
-/**
- * The center's word for age groups in the plural. A center may set its own (words.ageGroups, listed
- * on Setup with Kvell's words) for a word whose plural isn't regular ("child" to "children");
- * otherwise it is made from the singular, so renaming only the singular still gives a matching
- * plural rather than the default "age groups".
- */
-export function ageGroupsWord(words) {
-    const custom = words?.ageGroups;
-    return typeof custom === 'string' && custom.trim() ? custom.trim() : plural(word('ageGroup', words));
-}
-
-/** Same, capitalised, for headings. */
-export function AgeGroupsWord(words) {
-    const w = ageGroupsWord(words);
-    return w.charAt(0).toUpperCase() + w.slice(1);
-}
-
 /** A name as shown: trimmed, or "(no name)", never an id (the places' own, R35). */
 export { nameOf };
 

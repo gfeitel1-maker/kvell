@@ -1,4 +1,4 @@
-import { parseWords, word, aWord } from 'c/kvellWords';
+import { parseWords, word, aWord, count } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
 import { longDate } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
@@ -519,7 +519,7 @@ export function describeChange(change, data) {
     }
     if (change?.type === 'sendMessages') {
         const n = change.ids?.length ?? 0;
-        return { label: `Sent ${n} ${n === 1 ? word('message', words) : word('messages', words)}`, area: 'Messages', action: 'Sent' };
+        return { label: `Sent ${count(n, 'message', words)}`, area: 'Messages', action: 'Sent' };
     }
     const parts = partsOf(change);
     if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
@@ -527,7 +527,7 @@ export function describeChange(change, data) {
     const accepted = parts.find((p) => p.kind === 'request' && p.type === 'saveRecord' && p.record?.status === 'accepted');
     if (accepted) {
         const n = parts.filter((p) => p.kind === 'absence' && p.type === 'saveRecord' && !p.record?.id).length;
-        const recorded = n ? `, ${n} ${n === 1 ? word('absence', words) : plural('absence', words)} recorded` : '';
+        const recorded = n ? `, ${count(n, 'absence', words)} recorded` : '';
         return { label: `Accepted ${nameOf(data?.teachers, heldRecord(accepted, data).teacherId)}'s ${word('request', words)}${recorded}`, area: 'Requests', action: 'Changed' };
     }
     const area = AREAS[parts[0].kind] ?? 'Setup';
@@ -625,14 +625,8 @@ export function noticeOf(entries, me, words) {
             const changes = n === 1 ? 'change' : 'changes';
             if (!noun) return area === 'Setup' ? `${n} ${changes} to setup` : `${n} other ${changes}`;
             const verb = area === 'Absences' && action === 'Added' ? 'recorded' : NOTICE_VERBS[action] ?? 'changed';
-            return `${n} ${n === 1 ? word(noun, words) : plural(noun, words)} ${verb}`;
+            return `${count(n, noun, words)} ${verb}`;
         });
         return `${who} are in: ${said.join(', ')}.`;
     }).join(' ');
-}
-
-/** The center's plural: its own word when it has one ("classrooms"), otherwise the word with an s. */
-function plural(noun, words) {
-    const key = `${noun}s`;
-    return words?.[key] || ['rooms', 'teachers', 'requests', 'messages'].includes(key) ? word(key, words) : `${word(noun, words)}s`;
 }

@@ -3,7 +3,7 @@ import { checkTimes, openWeekdays } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
 import { monthDay } from 'c/kvellDateTime';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
 
@@ -794,7 +794,7 @@ export function buildView(state) {
             };
         });
     // Headed "Placed in rooms · 90", as every list card is (U12), read as "Placed in rooms, 90 teachers".
-    const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), spoken: `${title}, ${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
+    const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), spoken: `${title}, ${count(list.length, 'teacher', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
         group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && r.placed)),

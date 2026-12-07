@@ -1,18 +1,18 @@
 import { LightningElement, api } from 'lwc';
 import { addDays } from 'c/coverageRules';
-import { Word } from 'c/kvellWords';
+import { Plural } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
 
 // The history's areas (Kvell_Change__c.Area__c), each named in the center's words for its chip.
 const AREAS = [
-    ['Covers', (w) => `${Word('cover', w)}s`],
-    ['Absences', (w) => `${Word('absence', w)}s`],
-    ['Schedules', (w) => `${Word('usualSchedule', w)}s`],
-    ['Rooms', (w) => Word('rooms', w)],
-    ['Teachers', (w) => Word('teachers', w)],
+    ['Covers', (w) => Plural('cover', w)],
+    ['Absences', (w) => Plural('absence', w)],
+    ['Schedules', (w) => Plural('usualSchedule', w)],
+    ['Rooms', (w) => Plural('room', w)],
+    ['Teachers', (w) => Plural('teacher', w)],
     ['Setup', () => 'Setup'],
-    ['Requests', (w) => Word('requests', w)],
-    ['Messages', (w) => Word('messages', w)]
+    ['Requests', (w) => Plural('request', w)],
+    ['Messages', (w) => Plural('message', w)]
 ];
 
 /**

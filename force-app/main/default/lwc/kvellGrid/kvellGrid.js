@@ -1,6 +1,6 @@
 import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
 import { clock, longDate, weekdayName } from 'c/kvellDateTime';
-import { word, Word, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
+import { word, Word, aWord, count, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
 import { NO_NAME, programWhere } from 'c/coveragePlaces';
 
 /**
@@ -171,10 +171,10 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const fine = overrides.get(fineId[i]) ?? null;
         if (n === null) {
             kinds.push('unknown');
-            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
+            parts.push(`${count(h, 'teacher', words)}, need unknown: ${needUnknownWords(planned, words).why}`);
         } else {
             // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
-            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
+            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${count(h, 'teacher', words)}, needs ${n}`);
             if (h < n && !fine) {
                 kinds.push('under');
                 parts.push(`${n - h} ${w('under')}`);
@@ -185,10 +185,10 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
             }
             if (!kinds.length) kinds.push(n === 0 && h === 0 ? 'empty' : 'ok');
         }
-        const count = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
+        const shown = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
         // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
         const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
-        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), count, fine);
+        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), shown, fine);
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], program ? 'finished' : 'closed', false);
@@ -396,12 +396,28 @@ export function problemStretches(planned, range) {
 }
 
 /**
- * What can't be worked out when a need is unknown: the child count, the ratio, or for a special
- * program counted in staff (or naming both or neither, R28) the staff it needs.
+ * Why a room's or program's need is unknown, in the center's words, from the plan's own reason
+ * (planned.needUnknown, R6, R12, R28): `why` as Coverage says it after "Need unknown:", `fix` as
+ * Today's setup need says it after "Its need can't be worked out:". The screens only word it.
  */
-function unknownWhat(planned, words) {
-    if (planned.kind === 'program' && (!planned.ageGroupId || planned.staffNeeded !== null)) return 'staff it needs';
-    return planned.children === null ? 'child count' : word('ratio', words);
+export function needUnknownWords(planned, words) {
+    const w = (k) => word(k, words);
+    switch (planned?.needUnknown) {
+        case 'badCount':
+            return { why: "the child count can't be worked out", fix: 'the child count needs fixing' };
+        case 'badStaffCount':
+            return { why: "the staff it needs can't be worked out", fix: 'the number of staff it needs must be a whole number' };
+        case 'unclearNeed':
+            return { why: "the staff it needs can't be worked out", fix: `give it either how many staff it needs or ${aWord('ageGroup', words)} with how many children` };
+        case 'invalidRatio':
+            return { why: `the ${w('ratio')} can't be worked out`, fix: `the ${w('ratio')} needs fixing` };
+        case 'noAgeGroup':
+            return { why: `it has no ${w('ageGroup')}`, fix: `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}` };
+        case 'missingAgeGroup':
+            return { why: `its ${w('ageGroup')} isn't on the list`, fix: `its ${w('ageGroup')} isn't on the list; choose another` };
+        default:
+            return { why: "it can't be worked out", fix: 'check its setup' };
+    }
 }
 
 /**
@@ -411,7 +427,7 @@ function unknownWhat(planned, words) {
 export function problemWords(stretch, planned, words) {
     const w = (k) => word(k, words);
     const parts = [];
-    if (stretch.unknown) parts.push(`Need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
+    if (stretch.unknown) parts.push(`Need unknown: ${needUnknownWords(planned, words).why}`);
     if (stretch.short && typeof stretch.have === 'number' && typeof stretch.need === 'number') parts.push(`${stretch.have} of ${stretch.need} (${stretch.short} ${w('under')})`);
     else if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);

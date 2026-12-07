@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, count } from 'c/kvellWords';
 import {
-    ageGroupsWord, AgeGroupsWord, nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
+    nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
@@ -230,7 +230,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get ageGroupsTitle() {
-        return AgeGroupsWord(this.words);
+        return Word('ageGroups', this.words);
     }
 
     get ageGroupsCount() {
@@ -325,7 +325,7 @@ export default class KvellRooms extends LightningElement {
                 name: nameOf(group),
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${using} ${word(using === 1 ? 'room' : 'rooms', w)}`
+                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${count(using, 'room', w)}`
             };
         });
     }
@@ -344,7 +344,7 @@ export default class KvellRooms extends LightningElement {
 
     get noAgeGroupsText() {
         const w = this.words;
-        return `No ${ageGroupsWord(w)} yet. Add one, then give each ${word('room', w)} its ${ageGroupsWord(w)}.`;
+        return `No ${word('ageGroups', w)} yet. Add one, then give each ${word('room', w)} its ${word('ageGroups', w)}.`;
     }
 
     isChosen(kind, id) {
@@ -415,7 +415,7 @@ export default class KvellRooms extends LightningElement {
 
     get emptyEditorText() {
         const w = this.words;
-        return `Choose one of the ${word('rooms', w)} or ${ageGroupsWord(w)} to change it, or add one.`;
+        return `Choose one of the ${word('rooms', w)} or ${word('ageGroups', w)} to change it, or add one.`;
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
@@ -482,13 +482,13 @@ export default class KvellRooms extends LightningElement {
     }
 
     get ageGroupLegend() {
-        return AgeGroupsWord(this.words);
+        return Word('ageGroups', this.words);
     }
 
     get noAgeGroupNote() {
         const w = this.words;
         if (!this.hasAgeGroups) {
-            return `No ${ageGroupsWord(w)} yet. Save this ${word('room', w)} first, then add the first ${word('ageGroup', w)} in the list of ${ageGroupsWord(w)} and choose it here.`;
+            return `No ${word('ageGroups', w)} yet. Save this ${word('room', w)} first, then add the first ${word('ageGroup', w)} in the list of ${word('ageGroups', w)} and choose it here.`;
         }
         if (this.draft.ageGroupIds.length === 0) return `With no ${word('ageGroup', w)}, Kvell can't work out what this ${word('room', w)} needs.`;
         return '';
@@ -507,7 +507,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get neverDeletedNote() {
-        return `${AgeGroupsWord(this.words)} are never deleted.`;
+        return `${Word('ageGroups', this.words)} are never deleted.`;
     }
 
     /** Save waits for the answer to its token: it can't be used meanwhile, but keeps focus. */

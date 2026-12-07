@@ -1,7 +1,6 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { groupOf, groupOptions, kindOf, GROUP_ORDER } from '../coverGroups';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Invented people and rooms only.
@@ -197,39 +196,5 @@ describe('SHOW-103 nobody ranked, starred or suggested', () => {
         expect(all(el, '.asked input').every((i) => !i.checked)).toBe(true);
         expect(new Set(all(el, '.option button').map((b) => b.className))).toEqual(new Set(['kv-button kv-button_secondary kv-button_small kv-focus']));
         expect(all(el, '.option[data-teacher-id]').map((li) => li.dataset.teacherId).sort()).toEqual(OPTIONS.map((o) => o.teacherId).sort());
-    });
-});
-
-describe('SHOW-100 SHOW-101 the grouping rules, plain JavaScript for the Windows version too', () => {
-    test('SHOW-100 each fact kind belongs to one group', () => {
-        expect(['onShift', 'break', 'planning', 'inRoom', 'covering', 'doubleBooked', 'notScheduled', 'inThisRoom', 'absent', 'anythingElse'].map(kindOf)).toEqual([
-            'free',
-            'away',
-            'away',
-            'elsewhere',
-            'elsewhere',
-            'elsewhere',
-            'off',
-            'here',
-            'absent',
-            'elsewhere'
-        ]);
-        expect(GROUP_ORDER).toEqual(['free', 'away', 'elsewhere', 'off', 'here', 'absent']);
-    });
-
-    test('SHOW-101 one kind is that group; several kinds go by the partial order; no facts read as not scheduled', () => {
-        expect(groupOf([fact('break', '09:00', '09:30'), fact('planning', '09:30', '10:00')])).toEqual({ group: 'away', partial: false });
-        expect(groupOf([fact('inThisRoom', '09:00', '09:30'), fact('notScheduled', '09:30', '10:00')])).toEqual({ group: 'here', partial: true });
-        expect(groupOf([fact('break', '09:00', '09:30'), fact('absent', '09:30', '10:00')])).toEqual({ group: 'absent', partial: true });
-        expect(groupOf([])).toEqual({ group: 'off', partial: false });
-        expect(groupOf(undefined)).toEqual({ group: 'off', partial: false });
-    });
-
-    test('SHOW-100 groupOptions sorts within a group by name (ignoring case and spaces), then by id, and leaves out empty groups', () => {
-        const free = (id, name) => option(id, name, [fact('onShift', '09:00', '10:00')]);
-        const grouped = groupOptions([free('t2', 'bo'), free('t1', ' Bo '), free('t3', undefined), free('t0', 'Al')]);
-        expect(grouped.map((g) => [g.key, g.options.map((o) => o.teacherId)])).toEqual([['free', ['t3', 't0', 't1', 't2']]]);
-        expect(grouped[0].options.every((o) => o.partial === false)).toBe(true);
-        expect(groupOptions(null)).toEqual([]);
     });
 });

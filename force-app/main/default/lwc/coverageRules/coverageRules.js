@@ -1051,7 +1051,7 @@ function childrenIn(ctx, room) {
  */
 export function requiredTeachers(room, ageGroups, children, minute) {
     const groups = (room.ageGroupIds ?? []).map((id) => ageGroups.get(id)).filter(Boolean);
-    const usable = groups.filter((g) => Number.isFinite(g.childrenPerTeacher) && g.childrenPerTeacher >= 1);
+    const usable = groups.filter((g) => isUsableRatio(g.childrenPerTeacher));
     if (usable.length === 0) return null;
     if (!children) return 0;
     const napping =
@@ -1089,7 +1089,7 @@ function tallyRooms(ctx, locations) {
 function assessRoom(ctx, room, { present, leads }) {
     const ageGroupIds = room.ageGroupIds ?? [];
     const groups = ageGroupIds.map((id) => ctx.ageGroups.get(id));
-    if (groups.some((g) => g && !(Number.isFinite(g.childrenPerTeacher) && g.childrenPerTeacher >= 1))) {
+    if (groups.some((g) => g && !isUsableRatio(g.childrenPerTeacher))) {
         problem(ctx, { rule: 'R12', kind: 'invalidRatio', roomId: room.id });
     }
     if (groups.some((g) => !g)) problem(ctx, { rule: 'R12', kind: 'missingAgeGroup', roomId: room.id });
@@ -1112,7 +1112,23 @@ function assessRoom(ctx, room, { present, leads }) {
     }
     // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
     if (noAgeGroup) problem(ctx, { rule: 'R12', kind: 'noAgeGroup', roomId: room.id });
-    return { room, children, required, present, leads };
+    // R6, R12: why the need is unknown, the first thing to fix: the child count, then the age groups.
+    let needUnknown = null;
+    if (required.includes(null)) {
+        if (children === null) needUnknown = 'badCount';
+        else if (ageGroupIds.length === 0) needUnknown = 'noAgeGroup';
+        else if (groups.some((g) => !g)) needUnknown = 'missingAgeGroup';
+        else needUnknown = 'invalidRatio';
+    }
+    return { room, children, required, present, leads, needUnknown };
+}
+
+/** Every reason a plan entry's need can be unknown (its `needUnknown`), each a problem kind but badStaffCount. */
+export const NEED_UNKNOWN_REASONS = Object.freeze(['badCount', 'badStaffCount', 'noAgeGroup', 'missingAgeGroup', 'invalidRatio', 'unclearNeed']);
+
+/** R6, R12, R28: an age group's children per teacher can be used: a finite number, one or more. */
+export function isUsableRatio(childrenPerTeacher) {
+    return Number.isFinite(childrenPerTeacher) && childrenPerTeacher >= 1;
 }
 
 /**
@@ -1130,18 +1146,24 @@ function assessProgram(ctx, entry, { present, leads }) {
     // A program without an age group has no child count: null, as a room's unknown count is.
     let children = null;
     let need = null;
+    // Why the need is unknown, as the problem flagged says it (badStaffCount: the staff it needs, R28).
+    let needUnknown = null;
+    const unknown = (kind, why = kind) => {
+        problem(ctx, { rule: 'R28', kind, ...about });
+        needUnknown = why;
+    };
     if (hasStaff === hasGroup) {
-        problem(ctx, { rule: 'R28', kind: 'unclearNeed', ...about });
+        unknown('unclearNeed');
     } else if (hasStaff) {
-        if (staff === null) problem(ctx, { rule: 'R28', kind: 'badCount', ...about });
+        if (staff === null) unknown('badCount', 'badStaffCount');
         else need = staff;
     } else {
         const group = ctx.ageGroups.get(p.ageGroupId);
         const count = readCount(p.childCount);
         children = count === null ? null : count ?? 0;
-        if (!group) problem(ctx, { rule: 'R28', kind: 'missingAgeGroup', ...about });
-        else if (!(Number.isFinite(group.childrenPerTeacher) && group.childrenPerTeacher >= 1)) problem(ctx, { rule: 'R28', kind: 'invalidRatio', ...about });
-        else if (count === null) problem(ctx, { rule: 'R28', kind: 'badCount', ...about });
+        if (!group) unknown('missingAgeGroup');
+        else if (!isUsableRatio(group.childrenPerTeacher)) unknown('invalidRatio');
+        else if (count === null) unknown('badCount');
         else need = requiredTeachers({ ageGroupIds: [p.ageGroupId] }, ctx.ageGroups, children, 0);
     }
     const required = [];
@@ -1149,7 +1171,7 @@ function assessProgram(ctx, entry, { present, leads }) {
         const minute = i * SLOT_MINUTES;
         required.push(minute >= entry.open && minute < entry.close ? need : 0);
     }
-    return { room: { id: entry.id }, entry, children, required, present, leads };
+    return { room: { id: entry.id }, entry, children, required, present, leads, needUnknown };
 }
 
 /**
@@ -1212,7 +1234,7 @@ function fineSlots(ctx, room, hours) {
     return fine;
 }
 
-function publicRoom({ room, entry, children, required, present, leads }, ctx) {
+function publicRoom({ room, entry, children, required, present, leads, needUnknown }, ctx) {
     const hours = hoursFor(ctx, room.id);
     const fine = fineSlots(ctx, room, hours);
     // A slot is marked fine only where the room would otherwise be under: elsewhere it is judged as usual.
@@ -1235,6 +1257,9 @@ function publicRoom({ room, entry, children, required, present, leads }, ctx) {
         ...program,
         hours: hours.closed ? null : { open: toTime(hours.open), close: toTime(hours.close) },
         children,
+        // R6, R12, R28: why the need is "?" when it is: badCount (the child count), badStaffCount (the staff a
+        // program needs), noAgeGroup, missingAgeGroup, invalidRatio or unclearNeed; null when it is known.
+        needUnknown,
         // R6: what the room needs through the day ("?" shows as need: null).
         required: stretches(slots, (s) => String(s.need), () => true).map((s) => ({
             need: s.need,
@@ -1364,6 +1389,75 @@ export function coverOptions(data, date, roomId, start, end) {
         name: teacher.name,
         facts: factsInWindow(work.plan, teacher.id, roomId, start, end),
         effects: effectsOf(work, teacher, roomId, start, end)
+    }));
+}
+
+/**
+ * R14, D98, SHOW-100, SHOW-101: Assign cover's groups. Who could cover a stretch, grouped by the
+ * facts for that stretch, alphabetical within each group; nobody is ranked, scored or dropped (D23):
+ * every option comes back in exactly one group. Assign cover and the connector both list them so.
+ *
+ * The groups, in their order:
+ *   free      on shift and in no room for the whole stretch
+ *   away      on their break or planning time (choosing them takes it)
+ *   elsewhere in another room (or covering one, or double-booked)
+ *   off       not scheduled (substitutes and anyone off)
+ *   here      already in this room (choosing them adds no one)
+ *   absent    absent (choosing them fills nothing), always last
+ *
+ * A teacher whose facts are all of one kind for the whole stretch goes in that kind's group. One
+ * who is in more than one kind of place during the stretch (a partial fit, such as free until 11:00
+ * and then in Threes 2) goes in the first of these that any part of the stretch has: elsewhere,
+ * absent, away, here, off; and is marked `partial`, so the row can say each part.
+ */
+export const COVER_GROUPS = Object.freeze(['free', 'away', 'elsewhere', 'off', 'here', 'absent']);
+
+/** Where a partial fit goes: the first of these that any part of their stretch has. */
+const PARTIAL_ORDER = ['elsewhere', 'absent', 'away', 'here', 'off', 'free'];
+const BY_NAME = new Intl.Collator('en', { sensitivity: 'base' });
+
+/** The group one fact's status belongs to. */
+export function coverGroupKind(status) {
+    switch (status) {
+        case 'onShift':
+            return 'free';
+        case 'break':
+        case 'planning':
+            return 'away';
+        case 'notScheduled':
+            return 'off';
+        case 'inThisRoom':
+            return 'here';
+        case 'absent':
+            return 'absent';
+        default:
+            return 'elsewhere'; // in another room, covering one, double-booked
+    }
+}
+
+/** { group, partial } for one teacher's facts for the stretch. No facts reads as not scheduled. */
+export function coverGroupOf(facts) {
+    const kinds = new Set((facts ?? []).map((f) => coverGroupKind(f.status)));
+    if (kinds.size === 0) return { group: 'off', partial: false };
+    if (kinds.size === 1) return { group: [...kinds][0], partial: false };
+    return { group: PARTIAL_ORDER.find((k) => kinds.has(k)), partial: true };
+}
+
+/**
+ * coverOptions' answer in its groups: [{ key, options }] in COVER_GROUPS' order, each group
+ * alphabetical by name (letter case and spaces aside), then by id, with groups that hold nobody left
+ * out. Each option comes back with `partial` set.
+ */
+export function groupCoverOptions(options) {
+    const byGroup = new Map(COVER_GROUPS.map((k) => [k, []]));
+    for (const option of options ?? []) {
+        const { group, partial } = coverGroupOf(option.facts);
+        byGroup.get(group).push({ ...option, partial });
+    }
+    const name = (o) => (typeof o.name === 'string' ? o.name.trim() : '');
+    return COVER_GROUPS.filter((k) => byGroup.get(k).length > 0).map((key) => ({
+        key,
+        options: byGroup.get(key).sort((a, b) => BY_NAME.compare(name(a), name(b)) || String(a.teacherId).localeCompare(String(b.teacherId)))
     }));
 }
 

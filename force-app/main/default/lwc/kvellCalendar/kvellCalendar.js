@@ -3,7 +3,7 @@ import { roundUp, emptyView } from 'c/kvellRoundUp';
 import { addDays, weekdayOf, planDay, specialDaysOn, dayStatus } from 'c/coverageRules';
 import { spoken } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, count } from 'c/kvellWords';
 
 const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1 };
@@ -194,7 +194,7 @@ export default class KvellCalendar extends LightningElement {
         const programs = plan.rooms.filter((r) => r.kind === 'program');
         if (!programs.length) return day;
         const words = data.words;
-        const counted = `${programs.length} ${word(programs.length === 1 ? 'program' : 'programs', words)}`;
+        const counted = count(programs.length, 'program', words);
         const line = (text, i) => ({ key: `p${i}`, text });
         if (dayStatus(plan) === 'open') {
             // In the month a special day's name is the cell's last line, so the programs go before it.
