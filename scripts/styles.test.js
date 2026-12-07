@@ -40,6 +40,14 @@ const cssFiles = fs
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.css')).map((f) => path.join(lwc, dir, f)));
 
 describe('SHOW-1 one visual system', () => {
+    test('SHOW-133 the side panel sticks, and the drawer opens, below the header Salesforce keeps over the page', () => {
+        const css = fs.readFileSync(SHARED, 'utf8');
+        expect(css).toMatch(/\.kv-panel \{[^}]*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-space-4\)\);/);
+        expect(css).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*top: var\(--kv-host-top, 0px\);/);
+        const host = fs.readFileSync(path.join(lwc, 'kvellSalesforceApp', 'kvellSalesforceApp.css'), 'utf8');
+        expect(host).toMatch(/:host \{\s*--kv-host-top: \d+px;/);
+    });
+
     test('only the shared style file names colours', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').match(COLOUR)]).toEqual([path.basename(file), null]);

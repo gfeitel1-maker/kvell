@@ -616,7 +616,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
         expect(drafts).toMatchObject({ label: 'Drafted a message to Ana Example on Monday, December 7', area: 'Messages', action: 'Added', seen: SEEN });
         expect(drafts.steps).toHaveLength(1);
         expect(drafts.steps[0].fields).toMatchObject({ Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Copy', Edited__c: false });
-        expect(drafts.steps[0].fields.Body__c).toContain('now covering Toddlers 1, instead of not on the plan');
+        expect(drafts.steps[0].fields.Body__c).toContain("now covering Toddlers 1 (you weren't on the plan then)");
         expect(loadCenter).toHaveBeenCalledTimes(3); // opening, after the cover, after the draft
         expect(sendMessages).not.toHaveBeenCalled();
         expect(app(el).saved).toEqual({ token: 'k1', ok: true, error: null, said: null });

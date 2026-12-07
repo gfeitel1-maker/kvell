@@ -209,8 +209,10 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
     const lines = [`Hi ${first},`, ''];
     lines.push(kind === 'update' ? `Another change to your day on ${day}.` : `There's a change to your day on ${day}.`);
     const changed = changes(was, now).map((c) => {
-        const after = c.now ? placeText(c.now, data, true) : 'not on the plan';
-        const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'not on the plan')))];
+        // Never "instead of not on the plan": time newly on the plan says so after it.
+        if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(c.now, data, true)} (you weren't on the plan then)`;
+        const after = c.now ? placeText(c.now, data, true) : 'off the plan';
+        const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'off the plan')))];
         return `${times(c)}: now ${after}, instead of ${listed(before)}`;
     });
     if (changed.length) lines.push('', 'What changed:', ...changed.map((l) => `- ${l}`));

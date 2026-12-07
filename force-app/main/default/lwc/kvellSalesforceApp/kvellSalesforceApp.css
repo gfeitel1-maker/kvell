@@ -1,5 +1,13 @@
 @import 'c/kvellStyles';
 
+/*
+ * Salesforce keeps its own header fixed over the top 98px of the page (measured at desktop width), so
+ * the side panel sticks, and the drawer opens, below it instead of sliding under it.
+ */
+:host {
+    --kv-host-top: 98px;
+}
+
 /* Salesforce didn't answer: the blocking failure box (kv-alert), a working surface that never lifts, then Try again. */
 .error {
     margin: var(--kv-space-4);

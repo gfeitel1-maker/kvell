@@ -237,12 +237,14 @@ describe('MSG-8 the text: plain, short, in the center\'s words, never a reason',
         const off = compose({ data: { ...data, center: {} }, teacher: { name: '' }, date: MONDAY }, was, [], 'new').text;
         expect(off).toContain('Hi teacher,');
         expect(off).toContain("You aren't on the plan that day.");
-        expect(off).toContain('7:00 AM to 8:00 AM: now not on the plan, instead of in Toddlers');
+        expect(off).toContain('7:00 AM to 8:00 AM: now off the plan, instead of in Toddlers');
         expect(off.endsWith('Thank you,\nKvell')).toBe(true);
         const many = compose({ data, teacher: { name: 'Ana Example' }, date: MONDAY }, [], odd).text;
-        for (const said of ['8:00 AM to 8:30 AM: break', '8:30 AM to 9:00 AM: planning time', 'placed in Toddlers and Pre-K at once', 'a room no longer listed', '10:00 AM to 10:30 AM: mystery', 'instead of not on the plan']) {
+        for (const said of ['8:00 AM to 8:30 AM: break', '8:30 AM to 9:00 AM: planning time', 'placed in Toddlers and Pre-K at once', 'a room no longer listed', '10:00 AM to 10:30 AM: mystery', "(you weren't on the plan then)"]) {
             expect([said, many.includes(said)]).toEqual([said, true]);
         }
+        // Time newly on the plan is never said as "instead of not on the plan".
+        expect(many).not.toContain('instead of not on the plan');
         expect(compose({ data, teacher: { name: 'Ana' }, date: MONDAY }, [], []).text).not.toContain('What changed');
     });
 

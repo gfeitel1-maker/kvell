@@ -985,8 +985,9 @@ input[type='radio'] {
     align-content: start;
     gap: var(--kv-space-4);
     position: sticky;
-    top: var(--kv-space-4);
-    max-height: calc(100vh - 2 * var(--kv-space-4));
+    /* Clear of any header the host keeps fixed over the page (Salesforce's, --kv-host-top). */
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
+    max-height: calc(100vh - var(--kv-host-top, 0px) - 2 * var(--kv-space-4));
     overflow-y: auto;
     min-width: 0;
 }
@@ -1194,7 +1195,7 @@ input[type='radio'] {
     /* Open: a drawer over the right side, on the overlay plane, with its own scroll. */
     .kv-panel.kv-panel-open {
         position: fixed;
-        top: 0;
+        top: var(--kv-host-top, 0px);
         right: 0;
         bottom: 0;
         z-index: 100;

@@ -13,7 +13,7 @@ describe('messages about special programs', () => {
         const after = programCenter({ covers: [gym] });
         const [draft] = records(draftsFor({ before, after, change: { type: 'addCover', cover: gym }, today: SUNDAY }));
         expect(draft).toMatchObject({ teacherId: 't-ana', date: SATURDAY, status: 'draft', subject: 'A change to your day on Saturday, December 12' });
-        expect(draft.body).toContain('- 9:00 AM to 12:00 PM: now covering Saturday Family Gym in the Gym, instead of not on the plan');
+        expect(draft.body).toContain("- 9:00 AM to 12:00 PM: now covering Saturday Family Gym in the Gym (you weren't on the plan then)");
         expect(draft.body).toContain('Where you are that day:\n- 9:00 AM to 12:00 PM: covering Saturday Family Gym in the Gym');
         expect(draft.body).not.toContain('The center is closed that day.');
 
@@ -33,7 +33,7 @@ describe('messages about special programs', () => {
         const after = { ...before, programDays: before.programDays.filter((d) => d.id !== 'pd-gym') };
         const out = records(draftsFor({ before, after, change: { type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, today: SUNDAY }));
         expect(out.map((r) => [r.teacherId, r.date])).toEqual([['t-ana', SATURDAY]]);
-        expect(out[0].body).toContain('now not on the plan, instead of covering Saturday Family Gym in the Gym');
+        expect(out[0].body).toContain('now off the plan, instead of covering Saturday Family Gym in the Gym');
 
         // The program made inactive: whoever covers it on its days this week.
         const inactive = { ...before, programs: before.programs.map((p) => (p.id === 'p-gym' ? { ...p, active: false } : p)) };
@@ -69,6 +69,6 @@ describe('messages about special programs', () => {
         ] };
         const out = records(draftsFor({ before, after, change, today: SUNDAY }));
         expect(out.map((r) => [r.teacherId, r.date, r.status])).toEqual([['t-ana', SATURDAY, 'draft'], ['t-ben', SATURDAY, 'draft']]);
-        expect(out[0].body).toContain('now not on the plan, instead of covering Saturday Family Gym in the Gym');
+        expect(out[0].body).toContain('now off the plan, instead of covering Saturday Family Gym in the Gym');
     });
 });
