@@ -7,6 +7,7 @@ import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
+import { frameHeard } from 'c/kvellAutosave';
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
@@ -247,6 +248,11 @@ export default class KvellApp extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        // A save handed over by a screen that has gone (SHOW-134): answered here, and a change kept
+        // after it sent now, so nothing typed is lost with the screen.
+        const heard = frameHeard(value);
+        if (heard?.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
+        if (heard) return;
         if (value && value.token === this.undoToken) {
             this.undoToken = null;
             this.frameNote = value.ok ? value.said || 'Undone.' : value.error || "It couldn't be undone.";

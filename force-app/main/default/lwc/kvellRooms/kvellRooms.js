@@ -6,10 +6,10 @@ import {
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
-import { SAVING, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason, handOff, takeOrphans } from 'c/kvellAutosave';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
-import { firstInError, summaryWords } from 'c/kvellFieldErrors';
+import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -209,10 +209,19 @@ export default class KvellRooms extends LightningElement {
         this.focusNext = null;
     }
 
+    connectedCallback() {
+        // Saves handed to the frame when this screen last went, still waiting: back here, so a
+        // room opened again takes its save back rather than send it twice (SHOW-134).
+        this.away = merge(this.away, takeOrphans((key) => key.startsWith('rooms:')));
+    }
+
     disconnectedCallback() {
         // Leaving the screen never loses what was typed: a draft not saved is kept for when the
-        // admin comes back to it (SHOW-134).
+        // admin comes back to it, and the saves still waiting go to the frame, which answers them
+        // (SHOW-134).
         if (notSaved(this.editing)) keep(keyOf(this.chosen), keptOf(this.editing));
+        handOff(merge(this.away, this.editing?.saves));
+        this.away = NO_SAVES;
     }
 
     renderedCallback() {
@@ -604,13 +613,32 @@ export default class KvellRooms extends LightningElement {
             this.status = SAVING;
             return;
         }
+        // A new one being made when the admin left, made since: it comes back as that room (or age
+        // group), never as a second Add, and what was typed after the press goes to it.
+        const made = !chosen.id && madeFrom(keptEd, chosen.kind === 'room' ? this.roomList : this.groupList, (r) => nameOf(r) === keptEd.making.name);
+        if (made) {
+            letGo(key);
+            this.chosen = { kind: chosen.kind, id: made.id };
+            const stored = chosen.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
+            this.editing = resume({ draft: { ...keptEd.draft, id: made.id }, baseline: stored });
+            this.opener = rowOf(this.chosen);
+            this.autosave({ leaving: true });
+            return;
+        }
         this.editing = keptEd ? resume(keptEd) : start(draft);
         if (!keptEd) return;
         if (chosen.id) this.refresh();
         this.autosave({ leaving: true });
-        // Refused before: nothing is sent again until the admin edits it or presses Try again.
-        if (heldReason(this.editing) === 'refused') this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved. What you typed is still here.`;
-        else if (notSaved(this.editing) && !this.status) this.status = 'Not saved yet: fix the fields marked, and it saves.';
+        const what = word(chosen.kind === 'room' ? 'room' : 'ageGroup', this.words);
+        if (keptEd.making) {
+            // Its press was made, and it isn't in the list: it may have been refused, or its answer missed.
+            this.status = `The new ${what} isn't in the list. Check the list before you press Add ${what} again.`;
+        } else if (heldReason(this.editing) === 'refused') {
+            // Refused before: nothing is sent again until the admin edits it or presses Try again.
+            this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved. What you typed is still here.`;
+        } else if (notSaved(this.editing) && hasErrors(this.errors) && !this.status) {
+            this.status = 'Not saved yet: fix the fields marked, and it saves.';
+        }
     }
 
     /**

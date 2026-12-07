@@ -1,5 +1,5 @@
 // Autosave for one editor (D108). Every name here is invented.
-import { start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, frameHeard, forgetOrphans, SAVING, SAVED } from 'c/kvellAutosave';
 import { NO_SAVES } from 'c/kvellSaveTracker';
 import { edit, edited, keep, kept, forgetKept } from 'c/kvellDraft';
 
@@ -7,7 +7,10 @@ const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', napStart: '', napEnd: 
 const check = (d) => (/^\d+$/.test(d.childCount) ? { errors: {}, record: { ...d, childCount: Number(d.childCount) } } : { errors: { childCount: 'A whole number.' }, record: null });
 const opts = { check, change: (record) => ({ type: 'saveRecord', kind: 'room', record }), name: 'Pre-K', prefix: 'rooms' };
 
-afterEach(() => forgetKept());
+afterEach(() => {
+    forgetKept();
+    forgetOrphans();
+});
 
 describe('SHOW-134 autosave for one editor', () => {
     test('a finished change that can be saved is sent once, as the one change Save sent', () => {
@@ -222,5 +225,56 @@ describe('SHOW-134 autosave for one editor', () => {
         // A change finished while it is being made is queued, never dropped.
         const making = finish(st, { ...opts, explicit: true, byHand: true }).st;
         expect(finish(typed(making, 'name', 'Garden 2'), { ...opts, explicit: true }).st.again).toBe(true);
+    });
+
+    test('D93 a field another admin changed too goes only by its own edit or Try again; other fields go without it', () => {
+        const st = typed(start(ROOM), 'childCount', '14');
+        const held = follow(st, { ...ROOM, childCount: '20' }, 'Pre-K');
+        // Another field edited: sent with the records' 20 in place of the 14 typed, the 14 still held.
+        const other = finish(typed(held, 'name', 'Pre-K Blue'), opts);
+        expect(other.change.record).toMatchObject({ name: 'Pre-K Blue', childCount: 20 });
+        expect([other.st.ed.draft.childCount, heldReason(other.st), other.st.status]).toEqual(['14', 'refused', 'Pre-K was changed elsewhere; check before saving.']);
+        // Saved: the note stays while the field is unresolved.
+        expect(answer(other.st, { token: other.change.token, ok: true }).st.status).toBe('Pre-K was changed elsewhere; check before saving.');
+        // That field edited: it goes.
+        expect(finish(typed(held, 'childCount', '16'), opts).change.record.childCount).toBe(16);
+        // Try again: the admin's value goes.
+        expect(finish(held, { ...opts, byHand: true }).change.record.childCount).toBe(14);
+        // Kept, it comes back held.
+        expect(keptOf(held).refused).toBe(true);
+    });
+
+    test('SHOW-134 a new record still being made is kept with what finds it once made: it comes back as that record', () => {
+        const blank = start({ id: null, name: '', childCount: '' });
+        const pressed = finish(typed(typed(blank, 'name', 'Blue'), 'childCount', '10'), { ...opts, name: 'Blue', explicit: true, byHand: true, about: { isNew: true, known: new Set(['r1']), key: 'rooms:room:new' } });
+        const keptEd = keptOf(typed(pressed.st, 'childCount', '11'));
+        expect(keptEd.making).toEqual({ name: 'Blue', known: ['r1'] });
+        expect(madeFrom(keptEd, [{ id: 'r1', name: 'Blue' }, { id: 'r2', name: 'Blue ' }])?.id).toBe('r2');
+        expect(madeFrom(keptEd, [{ id: 'r1', name: 'Blue' }])).toBeNull();
+        expect(madeFrom({ draft: {} }, [])).toBeNull();
+        expect(madeFrom(keptEd, [{ id: 'a9', date: 'x' }], (r) => r.date === 'x').id).toBe('a9');
+    });
+
+    test('SHOW-134 saves handed to the frame when their screen goes are still answered: a later change sent, a refusal kept refused', () => {
+        const first = finish(typed(start(ROOM), 'childCount', '14'), { ...opts, about: { key: 'rooms:room:r1' } });
+        keep('rooms:room:r1', keptOf(typed(first.st, 'name', 'Later')));
+        handOff(first.st.saves);
+        expect(frameHeard({ token: 'other', ok: true })).toBeNull();
+        const heard = frameHeard({ token: first.change.token, ok: true });
+        expect(heard.change.record).toMatchObject({ name: 'Later', childCount: 14 });
+        // Refused while the screen is gone: kept refused, so opening it again sends nothing.
+        const two = finish(typed(start(ROOM), 'childCount', '7'), { ...opts, about: { key: 'rooms:room:r2' } });
+        handOff(two.st.saves);
+        frameHeard({ token: two.change.token, ok: false });
+        expect(kept('rooms:room:r2').refused).toBe(true);
+        expect(finish(resume(kept('rooms:room:r2')), opts).change).toBeNull();
+        // A screen shown again takes back its own.
+        const three = finish(typed(start(ROOM), 'childCount', '8'), { ...opts, about: { key: 'teachers:teacher:t1' } });
+        handOff(three.st.saves);
+        // (Rooms' later change, sent by the frame, waits there too.)
+        expect(isWaiting({ saves: takeOrphans((key) => key.startsWith('rooms:')) })).toBe(true);
+        expect(isWaiting({ saves: takeOrphans((key) => key.startsWith('rooms:')) })).toBe(false);
+        expect(isWaiting({ saves: takeOrphans((key) => key.startsWith('teachers:')) })).toBe(true);
+        expect(frameHeard({ token: three.change.token, ok: true })).toBeNull();
     });
 });

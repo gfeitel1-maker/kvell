@@ -73,8 +73,8 @@
  *
  * Plain JavaScript with no Salesforce import.
  */
-import { edited, edit, hasChanges, sent, refused, putBack, sameValues, kept as keptDraft, keep, letGo, follow as followDraft } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, waitingFor, merge } from 'c/kvellSaveTracker';
+import { edited, edit, hasChanges, refused, putBack, sameValues, kept as keptDraft, keep, letGo, follow as followDraft } from 'c/kvellDraft';
+import { NO_SAVES, send, settle, waiting, waitingFor, merge, forget, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
 
 export { merge };
@@ -97,8 +97,23 @@ export function resume(ed) {
 
 export function keptOf(st) {
     const first = waitingFor(st.saves)[0];
-    const ed = first ? { draft: st.ed.draft, baseline: first.before } : st.ed;
-    return st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft) ? { ...ed, refused: true } : ed;
+    let ed = first ? { draft: st.ed.draft, baseline: first.before } : st.ed;
+    // A new record still being made: what finds it once made (madeFrom), so it comes back as that
+    // record, never as a second Add.
+    if (first?.isNew) ed = { ...ed, making: { name: first.name, known: [...(first.known ?? [])] } };
+    const held = (st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft)) || (st.conflicts ?? []).length > 0;
+    return held ? { ...ed, refused: true } : ed;
+}
+
+/**
+ * A kept new draft whose record was made while the admin was away: that record, found among
+ * `list` as kvellSaveTracker's madeBy finds it (not known before, matching by `match`, by default
+ * the name sent), or null.
+ */
+export function madeFrom(keptEd, list, match) {
+    if (!keptEd?.making) return null;
+    const { name, known } = keptEd.making;
+    return madeBy(list, new Set(known), match ?? ((r) => String(r?.name ?? '').trim() === name));
 }
 
 export function typed(st, field, value, groups = []) {
@@ -110,10 +125,15 @@ export function typed(st, field, value, groups = []) {
 export function finish(st, options) {
     const { check, change, about = {}, prefix = 'save', name = '', byHand = false, explicit = false, touchedOnly = false } = options;
     // Back to what is saved: nothing to send, and nothing wrong.
-    if (!hasChanges(st.ed)) return { st: st.again || st.held || hasErrors(st.errors) ? { ...st, again: false, held: '', errors: NO_ERRORS } : st, change: null };
-    // Held (refused, or changed elsewhere too) and not edited since: only a press sends it again.
-    if (!byHand && st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft)) return { st, change: null };
-    const { errors, record } = check(st.ed.draft);
+    if (!hasChanges(st.ed)) return { st: st.again || st.held || hasErrors(st.errors) || st.conflicts?.length ? { ...st, again: false, held: '', errors: NO_ERRORS, conflicts: [] } : st, change: null };
+    // Fields another admin changed too and not edited here since: only a press (or an edit of that
+    // field) sends them; other fields' changes go with the records' values in their place.
+    const open = byHand ? [] : (st.conflicts ?? []).filter((f) => sameValues(st.ed.draft[f], st.refusedDraft?.[f]));
+    const sending = open.length ? { ...st.ed.draft, ...Object.fromEntries(open.map((f) => [f, st.ed.baseline?.[f]])) } : st.ed.draft;
+    if (open.length && sameValues(sending, st.ed.baseline)) return { st: { ...st, conflicts: open }, change: null };
+    // Held (refused) and not edited since: only a press sends it again.
+    if (!open.length && !(st.conflicts ?? []).length && !byHand && st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft)) return { st, change: null };
+    const { errors, record } = check(sending);
     if (hasErrors(errors) || !record) {
         // `touchedOnly`: only the fields the admin has changed show their errors, so leaving one
         // field never marks the next one, not reached yet. Nothing is sent either way.
@@ -121,33 +141,43 @@ export function finish(st, options) {
         // A save still waiting keeps saying so until its answer comes; otherwise nothing is saved now.
         return { st: { ...st, errors: shown, status: waiting(st.saves) ? st.status : '', held: 'invalid' }, change: null };
     }
-    if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true }, change: null };
+    // One save at a time: this goes once that one is answered. A press meanwhile (Try again) is the
+    // admin's choice over a field changed elsewhere too, so it isn't held back then.
+    if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true, ...(byHand ? { conflicts: [], held: '' } : {}) }, change: null };
     // A new record is made only by its press (a change finished while it is being made goes after it, above).
     if (explicit && !byHand) return { st: { ...st, errors: NO_ERRORS, held: st.held === 'invalid' ? '' : st.held }, change: null };
-    const { ed, before } = sent(st.ed);
+    const before = st.ed.baseline;
+    const ed = { draft: st.ed.draft, baseline: sending };
     // What to send again for a change finished while this one waits, even once the editor has gone.
     const redo = { check, change, about, prefix, name };
-    const out = send(st.saves, change(record), { ...about, name, before, draft: st.ed.draft, redo }, prefix);
-    return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING, held: '' }, change: out.change };
+    const out = send(st.saves, change(record), { ...about, name, before, draft: sending, redo }, prefix);
+    if (open.length) {
+        // Sent without the fields both changed: those stay held, said, until edited or Try again.
+        return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: elsewhereWords(name || 'It'), held: 'refused', refusedDraft: st.ed.draft, conflicts: open }, change: out.change };
+    }
+    return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING, held: '', conflicts: [] }, change: out.change };
 }
 
 export function answer(st, saved, stored) {
     const { saves, settled } = settle(st.saves, saved);
     if (!settled) return { st, settled: null };
     const again = st.again;
-    if (settled.ok) return { st: { ...st, saves, again: false, status: SAVED }, settled: { ...settled, again } };
+    // Saved; fields both changed and still held keep their words until resolved.
+    if (settled.ok) return { st: { ...st, saves, again: false, status: st.conflicts?.length ? st.status : SAVED }, settled: { ...settled, again } };
     const who = settled.name || 'That change';
     let ed = refused(st.ed, settled.before);
     let status = `${who} wasn't saved. What you typed is still here.`;
+    let conflicts = [];
     if (stored) {
         // Refused, perhaps over someone else's change: the fields not typed take what the records
         // hold now, so a later save never writes back old values; fields both changed are said.
         const out = followDraft(ed, stored);
         ed = out.ed;
+        conflicts = out.conflicts;
         if (out.conflicts.length) status = `${who} wasn't saved: it was changed elsewhere; check before saving.`;
     }
     return {
-        st: { ...st, saves, again: false, ed, status, held: 'refused', refusedDraft: ed.draft },
+        st: { ...st, saves, again: false, ed, status, held: 'refused', refusedDraft: ed.draft, conflicts },
         settled: { ...settled, again: false }
     };
 }
@@ -165,7 +195,7 @@ export function notSaved(st) {
 }
 
 export function cancel(st) {
-    return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false, held: '' };
+    return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false, held: '', conflicts: [] };
 }
 
 /**
@@ -178,7 +208,10 @@ export function follow(st, stored, who) {
     if (!st || waiting(st.saves)) return st;
     const { ed, elsewhere, conflicts } = followDraft(st.ed, stored);
     if (ed === st.ed) return st;
-    if (conflicts.length) return { ...st, ed, status: elsewhereWords(who), held: 'refused', refusedDraft: ed.draft };
+    if (conflicts.length) {
+        const all = [...new Set([...(st.conflicts ?? []), ...conflicts])];
+        return { ...st, ed, status: elsewhereWords(who), held: 'refused', refusedDraft: ed.draft, conflicts: all };
+    }
     return { ...st, ed, status: elsewhere ? elsewhereWords(who) : '' };
 }
 
@@ -212,4 +245,39 @@ export function answerAway(saves, saved) {
     }
     letGo(settled.key);
     return { saves: merge(out.saves, next.st.saves), settled, status: SAVING, kept: null, change: next.change };
+}
+
+// ---------- saves that outlive their screen ----------
+
+/**
+ * A screen that goes while saves wait hands them to the frame (handOff), which hears every answer
+ * (frameHeard), so nothing waiting is lost with the screen: "Saved." sends a change kept after it;
+ * a refusal keeps the draft as typed, marked refused, to open again. A screen shown again takes back
+ * its own (takeOrphans). They last as long as the tab.
+ */
+let orphans = NO_SAVES;
+
+export function handOff(saves) {
+    orphans = merge(orphans, saves);
+}
+
+/** The saves handed off whose `about.key` passes `matchKey`, taken back from the frame. */
+export function takeOrphans(matchKey) {
+    const mine = forget(orphans, (about) => !matchKey(about?.key ?? ''));
+    orphans = forget(orphans, (about) => matchKey(about?.key ?? ''));
+    return mine;
+}
+
+/** The frame heard an answer: { change } to dispatch for a change kept after a handed-off save, or null when it isn't one of theirs. */
+export function frameHeard(saved) {
+    const out = answerAway(orphans, saved);
+    if (!out.settled) return null;
+    orphans = out.saves;
+    if (out.kept && out.settled.key) keep(out.settled.key, out.kept);
+    return { change: out.change, status: out.status };
+}
+
+/** Every handed-off save forgotten (a test's fresh start). */
+export function forgetOrphans() {
+    orphans = NO_SAVES;
 }

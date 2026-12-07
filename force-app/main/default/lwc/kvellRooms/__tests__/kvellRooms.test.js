@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 
 function render(data = withExtras()) {
     const el = createElement('c-kvell-rooms', { is: KvellRooms });
@@ -96,6 +97,7 @@ const errorOf = (el, field) => {
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('rooms list', () => {
@@ -1343,5 +1345,113 @@ describe('SHOW-134 review: nothing typed is lost, nothing old written back', () 
         await type(el, 'childCount', '-1');
         await leave(el, 'childCount');
         expect($(el, '.kv-status').textContent).toBe('');
+    });
+});
+
+describe('SHOW-134 re-review: saves outlive the screen; a new room is never made twice', () => {
+    const addBlue = async (el) => {
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Blue');
+        await type(el, 'childCount', '10');
+        await addNew(el);
+        await type(el, 'displayOrder', '7');
+        await leave(el, 'displayOrder');
+    };
+    const withBlue = () => {
+        const data = withExtras();
+        return { ...data, rooms: [...data.rooms, { id: 'r-blue', name: 'Blue', displayOrder: 3, childCount: 10, active: true, ageGroupIds: [] }] };
+    };
+
+    test('SHOW-134 leaving while a new room is being made, back before its answer: Add room takes that save back and never makes it twice', async () => {
+        const el = render();
+        const handler = saved(el);
+        await addBlue(el);
+        expect(handler).toHaveBeenCalledTimes(1);
+        document.body.removeChild(el);
+        const back = render();
+        const again = saved(back);
+        $(back, '[data-action="add-room"]').click();
+        await flush();
+        expect([$(back, '[data-field="name"]').value, $(back, '.kv-status').textContent]).toEqual(['Blue', 'Saving…']);
+        await addNew(back);
+        expect(again).not.toHaveBeenCalled();
+        // Its answer comes here: the room that arrived, and the change typed after the press goes to it.
+        back.data = withBlue();
+        back.saved = { token: handler.mock.calls[0][0].detail.change.token, ok: true };
+        await flush();
+        await flush();
+        expect($(back, 'form h2').textContent).toBe('Blue');
+        expect(again.mock.calls[0][0].detail.change.record).toMatchObject({ id: 'r-blue', displayOrder: 7 });
+    });
+
+    test('SHOW-134 leaving while a new room is being made, its answer heard by the frame: back, Add room opens the room made, never a second Add', async () => {
+        const el = render();
+        const handler = saved(el);
+        await addBlue(el);
+        document.body.removeChild(el);
+        // The frame hears the answer while Rooms is gone.
+        expect(frameHeard({ token: handler.mock.calls[0][0].detail.change.token, ok: true })).not.toBeNull();
+        const back = render(withBlue());
+        const again = saved(back);
+        $(back, '[data-action="add-room"]').click();
+        await flush();
+        expect($(back, 'form h2').textContent).toBe('Blue');
+        expect($(back, '[data-action="add-new"]')).toBeNull();
+        expect(again.mock.calls.map((c) => c[0].detail.change.record)).toEqual([expect.objectContaining({ id: 'r-blue', displayOrder: 7 })]);
+        expect($(back, '.kv-status').textContent).not.toMatch(/fix the fields/);
+    });
+
+    test('SHOW-134 an existing room\'s save waiting when the screen goes, refused meanwhile: back refused, nothing sent on opening', async () => {
+        const el = render();
+        const handler = saved(el);
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'name', 'One');
+        await leave(el, 'name');
+        document.body.removeChild(el);
+        frameHeard({ token: handler.mock.calls[0][0].detail.change.token, ok: false, error: 'No.' });
+        const back = render();
+        const again = saved(back);
+        await chooseRoom(back, 'r-tod');
+        expect([$(back, '[data-field="name"]').value, again.mock.calls.length, $(back, '.kv-actions').textContent]).toEqual(['One', 0, 'Try againCancelNot saved yet']);
+    });
+
+    test('SHOW-134 an existing room\'s save waiting when the screen goes, back before its answer: taken back, never sent twice', async () => {
+        const el = render();
+        const handler = saved(el);
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'name', 'One');
+        await leave(el, 'name');
+        await type(el, 'childCount', '9');
+        await leave(el, 'childCount');
+        document.body.removeChild(el);
+        const back = render();
+        const again = saved(back);
+        await chooseRoom(back, 'r-tod');
+        expect([again.mock.calls.length, $(back, '.kv-status').textContent]).toEqual([0, 'Saving…']);
+        back.saved = { token: handler.mock.calls[0][0].detail.change.token, ok: true };
+        await flush();
+        await flush();
+        expect(again.mock.calls.map((c) => c[0].detail.change.record)).toEqual([expect.objectContaining({ id: 'r-tod', name: 'One', childCount: 9 })]);
+    });
+
+    test('D93 a field another admin changed too: an edit to another field sends only its own change, never the typed value over theirs', async () => {
+        const el = render();
+        const handler = saved(el);
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'childCount', '9');
+        const theirs = withExtras();
+        el.data = { ...theirs, rooms: theirs.rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount: 15 } : r)) };
+        await flush();
+        await leave(el, 'childCount');
+        expect(handler).not.toHaveBeenCalled();
+        await type(el, 'displayOrder', '4');
+        await leave(el, 'displayOrder');
+        expect(handler.mock.calls[0][0].detail.change.record).toMatchObject({ id: 'r-tod', displayOrder: 4, childCount: 15 });
+        expect([$(el, '[data-field="childCount"]').value, $(el, '.kv-status').textContent]).toEqual(['9', 'Toddlers was changed elsewhere; check before saving.']);
+        $(el, '[data-action="try-again"]').click();
+        await flush();
+        await answer(el, handler, 0);
+        expect(handler.mock.calls.at(-1)[0].detail.change.record).toMatchObject({ childCount: 9, displayOrder: 4 });
     });
 });
