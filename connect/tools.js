@@ -457,6 +457,9 @@ export function acceptChange(data, request) {
     const w = (k) => word(k, data.words);
     if (request.replacesId) throw new Refusal(`This ${w('request')} changes an earlier one. Accept it on Kvell's Time off screen, where it shows what it will remove first.`);
     if (request.status === 'accepted' || request.status === 'replaced') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
+    // The plan treats records that don't say which days they cover as covering all of them (the screen's
+    // preview); the connector never accepts days it hasn't checked, so it refuses instead.
+    if (!data.range?.from || !data.range?.to) throw new Refusal("Kvell couldn't tell which days its records cover, so it can't check this request.");
     const plan = acceptPlan(data, request, draftOf(request, data.center?.absenceReasons));
     const [refused] = plan.errors;
     if (refused) throw new Refusal(refused.field === 'teacherId' ? refused.text.replace(/\.$/, " on Kvell's Time off screen.") : refused.text);
