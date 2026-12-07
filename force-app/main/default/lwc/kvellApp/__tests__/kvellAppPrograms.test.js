@@ -1,12 +1,12 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Special programs (D106) are entries of the day's rooms (R27). Until each screen shows them in its
 // own way, every screen must still draw with them there: on an open day with a program running and
 // a teacher covering it, and on a closed day with only a program running (R30).
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const q = (el, s) => el.shadowRoot.querySelector(s);
 
 const data = () =>
@@ -32,7 +32,7 @@ const go = async (el, detail) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     jest.restoreAllMocks();
 });
 

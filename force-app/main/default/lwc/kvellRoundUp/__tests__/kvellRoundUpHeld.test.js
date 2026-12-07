@@ -1,6 +1,6 @@
 import { roundUp } from 'c/kvellRoundUp';
 import { changedRooms, daySheet } from 'c/kvellPrintDay';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const held = (range, center = {}) => {

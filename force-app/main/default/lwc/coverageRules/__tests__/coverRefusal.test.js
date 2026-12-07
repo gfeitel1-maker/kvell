@@ -1,5 +1,5 @@
 import { planDay, coverOptions, coverRefusal, CoverRefused, usualRoomBlocks } from 'c/coverageRules';
-import { smallCenter, programCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const inactivePre = () => smallCenter({ rooms: smallCenter().rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r)) });

@@ -1,5 +1,5 @@
 import { importPlan, eventRecords, dayOutcome, importTimeProblem, guessWords, KINDS } from 'c/kvellCalendarPlan';
-import { smallCenter } from '../../../../../../preview/testCenters';
+import { smallCenter } from 'kvell-test/testCenters';
 
 // The plan for a school's calendar dropped in on the Calendar, on its own: which events become which
 // special days. Every name is invented.

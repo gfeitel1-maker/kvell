@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellSearch, { findByName, plain } from 'c/kvellSearch';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // Invented names only.
 const TEACHERS = [
@@ -25,7 +26,6 @@ function render(props = {}) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const box = (el) => el.shadowRoot.querySelector('input');
 const options = (el) => [...el.shadowRoot.querySelectorAll('[role="option"]')];
 const status = (el) => el.shadowRoot.querySelector('[role="status"]').textContent;
@@ -42,7 +42,7 @@ async function press(el, key) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('search at the top', () => {

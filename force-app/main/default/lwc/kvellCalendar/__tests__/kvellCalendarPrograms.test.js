@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCalendar from 'c/kvellCalendar';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Special programs on the Week and Month (D106): the small center with a Saturday Family Gym on
 // Saturday 12 and 19 (needs 2) and an After-School Club on Monday (needs 2). Invented.
@@ -19,7 +20,7 @@ const facts = (day, selector = '.day-fact') => [...day.querySelectorAll(selector
 const gymCover = (id, teacherId) => ({ id, teacherId, programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-119 a day with a special program on the Week and Month', () => {

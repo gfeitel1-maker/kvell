@@ -1,8 +1,9 @@
 import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { frameHeard } from 'c/kvellAutosave';
+import { flush, resetPage } from 'kvell-test/testSupport';
+import { typeInto, isKvellField, shownError, labelOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 function render(data = withExtras()) {
     const el = createElement('c-kvell-rooms', { is: KvellRooms });
@@ -32,7 +33,6 @@ const rows = (el, list) => all(el, `[data-list="${list}"] button.kv-row`);
 /** A row as it reads: its name, its facts line, and its tag (if any). */
 const cells = (row) => [row.querySelector('b').textContent, row.querySelector('.kv-row-what span').textContent, row.querySelector('.kv-tag')?.textContent ?? ''];
 const chosenRows = (el, list) => rows(el, list).filter((r) => r.classList.contains('kv-selected'));
-const flush = () => Promise.resolve();
 /** A list card's heading as seen ("Rooms · 4") and as read (", 4" in place of the dot). */
 const heading = (h) => [h.textContent, h.getAttribute('aria-label')];
 const saved = (el) => {
@@ -46,20 +46,8 @@ const answer = async (el, handler, call, ok = true, error = null) => {
     await flush();
     await flush();
 };
-// Kvell's time fields (U5) are typed into as a person does: the box, then leaving it.
-const type = async (el, field, value) => {
-    const input = $(el, `[data-field="${field}"]`);
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent('input'));
-    }
-    await flush();
-};
+// Kvell's time fields (U5) are typed into as a person does, then left; a plain box is typed in, not left.
+const type = (el, field, value) => typeInto($(el, `[data-field="${field}"]`), value);
 /** A field left (blurred): what was typed is finished, so it saves if it can (SHOW-134). */
 const leave = async (el, field) => {
     $(el, `[data-field="${field}"]`).dispatchEvent(new CustomEvent('change'));
@@ -87,17 +75,15 @@ const chooseGroup = async (el, id) => {
     $(el, `[data-list="ageGroups"] button.kv-row[data-id="${id}"]`).click();
     await flush();
 };
-// A field's box and error: inside Kvell's time fields (U5), or beside the box.
+// Whether a field is marked wrong, and its error: Kvell's time fields (U5) show their own, a plain box's is beside it.
 const errorOf = (el, field) => {
     const node = $(el, `[data-field="${field}"]`);
-    const input = node.shadowRoot?.querySelector('input') ?? node;
-    return [input.getAttribute('aria-invalid'), (node.shadowRoot ?? node.closest('.kv-field')).querySelector('.kv-error')?.textContent ?? ''];
+    if (isKvellField(node)) return [ariaInvalidOf(node), shownError(node)];
+    return [node.getAttribute('aria-invalid'), node.closest('.kv-field').querySelector('.kv-error')?.textContent ?? ''];
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
-    forgetKept();
-    forgetOrphans();
+    resetPage(); // the page, and the drafts and saves kept for the tab
 });
 
 describe('rooms list', () => {
@@ -824,7 +810,7 @@ describe('words and access', () => {
         expect($(el, 'form').textContent).toContain("With no age band, Kvell can't work out what this class needs.");
         expect($(el, 'form').textContent).toContain('Classes are never deleted.');
         // Labels, those inside Kvell's time fields (U5) included, in the form's order.
-        const labels = all(el, 'form .kv-field > label, form c-kvell-time-field').map((n) => (n.shadowRoot ? n.shadowRoot.querySelector('label') : n).textContent);
+        const labels = all(el, 'form .kv-field > label, form c-kvell-time-field').map((n) => (isKvellField(n) ? labelOf(n) : n.textContent));
         expect(labels).toEqual(['Name (required)', 'Child count (required)', 'Display order', 'Opens', 'Closes', 'Rest start', 'Rest end']);
         await type(el, 'napStart', '12:00');
         await submit(el);
@@ -930,10 +916,7 @@ describe('words and access', () => {
         // The nap times share their errors: changing the end clears the start's too, until that
         // change is finished and the start, still off its mark, is checked again.
         expect(errorOf(el, 'napStart')[0]).toBe('true');
-        const end = $(el, '[data-field="napEnd"]').shadowRoot.querySelector('input');
-        end.value = '14:35';
-        end.dispatchEvent(new CustomEvent('input'));
-        await flush();
+        await typeInto($(el, '[data-field="napEnd"]'), '14:35', { how: 'input' });
         await type(el, 'displayOrder', '2');
         expect(errorOf(el, 'displayOrder')).toEqual(['false', '']);
         await type(el, 'napStart', '12:30');
@@ -1325,11 +1308,7 @@ describe('SHOW-134 review: nothing typed is lost, nothing old written back', () 
         await type(el, 'openTime', 'seven-ish');
         expect(handler).not.toHaveBeenCalled();
         expect(errorOf(el, 'openTime')[0]).toBe('true');
-        const box = $(el, '[data-field="openTime"]').shadowRoot.querySelector('input');
-        box.value = '8:15 AM';
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
-        await flush();
+        await typeInto($(el, '[data-field="openTime"]'), '8:15 AM', { how: 'escape' });
         expect(handler.mock.calls[0][0].detail.change.record).toMatchObject({ id: 'r-tod', openTime: '08:15' });
         expect($(el, 'form')).toBeNull();
     });

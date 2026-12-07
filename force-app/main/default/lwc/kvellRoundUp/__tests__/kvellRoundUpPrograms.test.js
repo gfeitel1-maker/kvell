@@ -6,15 +6,15 @@ import { daySheet, changedRooms } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'c/coverageRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Special programs (D106) on Today: listed and counted like a room, said on a closed day, printed.
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const gymCover = (start, end) => ({ id: 'cg', teacherId: 't-ana', programId: 'p-gym', date: SATURDAY, start, end });
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('special programs on Today', () => {

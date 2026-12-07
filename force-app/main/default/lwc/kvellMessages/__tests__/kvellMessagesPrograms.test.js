@@ -1,5 +1,5 @@
 import { draftsFor, touchedBy } from 'c/kvellMessages';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Messages about special programs (D106): named with where they are; a program's change tells those it moves.
 

@@ -3,7 +3,7 @@ import { roundUp } from 'c/kvellRoundUp';
 import { programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
 import { placeName, placesById, sortPlaces } from 'c/coveragePlaces';
 
-import { programCenter as center, smallCenter, MONDAY, TUESDAY, NEXT_MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter as center, smallCenter, MONDAY, TUESDAY, NEXT_MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 const entry = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);

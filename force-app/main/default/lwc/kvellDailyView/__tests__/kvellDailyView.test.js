@@ -2,15 +2,11 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 
-import { smallCenter as data, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as data, leadCenter, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage, mount } from 'kvell-test/testSupport';
 
 function render(input, words) {
-    const el = createElement('c-kvell-daily-view', { is: KvellDailyView });
-    el.plan = planDay(input, MONDAY);
-    el.rooms = input.rooms;
-    el.words = words;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-daily-view', KvellDailyView, { plan: planDay(input, MONDAY), rooms: input.rooms, words });
 }
 
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
@@ -20,11 +16,10 @@ const segs = (el, roomId) => [...column(el, roomId).querySelectorAll('.seg')];
 const label = (seg) => seg.querySelector('.seg-label')?.textContent ?? '';
 const marks = (seg) => seg.className.split(' ').filter((c) => c.startsWith('kv-mark-'));
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('daily view', () => {

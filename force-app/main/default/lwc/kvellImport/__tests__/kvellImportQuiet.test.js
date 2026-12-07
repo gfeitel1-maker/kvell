@@ -2,12 +2,10 @@ import { createElement } from 'lwc';
 import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { utf8Encode } from 'c/kvellSheets';
 import { draftsFor } from 'c/kvellMessages';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { settle, clearPage } from 'kvell-test/testSupport';
 
 // IMPORT-32: an import made while the center is being set up drafts no messages to teachers.
-const settle = async () => {
-    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-};
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const empty = () => ({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [] }, ageGroups: [], rooms: [], teachers: [], usualBlocks: [], absences: [], covers: [], messages: [] });
@@ -31,7 +29,7 @@ async function choose(el, name, csv) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     forgetHeldImports();
 });
 

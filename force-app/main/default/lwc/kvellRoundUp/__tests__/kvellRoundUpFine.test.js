@@ -1,5 +1,5 @@
 import { roundUp } from 'c/kvellRoundUp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Ben is out 9 to 11 on Monday, so Toddlers is under then, unless the admin marked it fine (D92).
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };

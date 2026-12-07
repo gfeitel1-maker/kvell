@@ -2,7 +2,8 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 import { placesById } from 'c/coveragePlaces';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Special programs on Coverage (D106): the small center with a Saturday Family Gym in the Gym
 // (9:00 AM to 12:00 PM, needs 2, on Saturday 12) and an After-School Club in Pre-K on Monday
@@ -21,10 +22,9 @@ function render(date, overrides = {}, input = {}) {
 
 const heads = (el) => [...el.shadowRoot.querySelectorAll('.head .room-head')];
 const segs = (el, id) => [...el.shadowRoot.querySelectorAll(`.column[data-room-id="${id}"] .seg`)];
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-113 a special program is its own column after the rooms', () => {

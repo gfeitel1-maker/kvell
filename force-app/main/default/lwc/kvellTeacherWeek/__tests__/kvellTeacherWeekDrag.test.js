@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { smallCenter, awkwardCenter, MONDAY, NEXT_MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
+import { flush, listen, changes, clearPage } from 'kvell-test/testSupport';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th. The grid draws 1.5px a minute.
 const YESTERDAY = '2026-12-06';
@@ -28,15 +29,8 @@ function render(data = center(), teacherId = 't-ana', today = MONDAY) {
     return el;
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
-const listen = (el, name) => {
-    const handler = jest.fn();
-    el.addEventListener(name, handler);
-    return handler;
-};
-const changes = (handler) => handler.mock.calls.map((c) => c[0].detail.change);
 const block = (el, id) => $(el, `button[data-block-id="${id}"]`);
 const status = (el) => $(el, '.kv-status').textContent;
 const preview = (el) => $(el, '.seg_preview');
@@ -73,7 +67,7 @@ async function drag(el, id, { dx = 0, dy = 0, ctrl = false, meta = false, drop =
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('dragging a usual block on a teacher\'s week', () => {

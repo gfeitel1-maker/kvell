@@ -1,7 +1,9 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { addDays } from 'c/coverageRules';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
+import { testHost } from 'kvell-test/testHost';
 
 function render(data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] })) {
     const el = createElement('c-kvell-app', { is: KvellApp });
@@ -26,7 +28,6 @@ async function renderDay(data) {
 
 const view = (el) => el.shadowRoot.querySelector('c-kvell-daily-view');
 const nav = (el, which) => el.shadowRoot.querySelector(`[data-nav="${which}"]`);
-const flush = () => Promise.resolve();
 // What a holder loads around today (Monday, December 7): the month from its 1st, and 31 days on.
 const TODAYS = { from: '2026-12-01', to: '2027-01-07' };
 
@@ -48,7 +49,7 @@ function holder(el) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('Kvell app shell', () => {
@@ -1016,11 +1017,11 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
     test('a message waiting in To send is said, with a link there, and the next room under opens from the line', async () => {
         const data = under();
         const el = await renderDay(data);
-        const token = await choose(el, 't-cara');
-        // The reload after the save holds the cover and the draft it made (kvellMessages).
-        el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] };
-        el.saved = { token, ok: true, error: null };
-        await flush();
+        const host = testHost(el, data);
+        await choose(el, 't-cara');
+        // The reload after the save holds the cover and the draft the save sequence made for Cara (kvellMessages).
+        await host.settle();
+        expect(host.data().messages.map((m) => [m.teacherId, m.status])).toEqual([['t-cara', 'draft']]);
         expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is waiting in To send.');
         const toSend = q(el, '[data-action="to-send"]');
         const next = q(el, '[data-action="next-under"]');
@@ -1039,6 +1040,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] });
         const el = await renderDay(data);
         const token = await choose(el, 't-cara');
+        // The cover saved and reloaded with no draft waiting (made by hand: the door would draft Cara's message).
         el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
         el.saved = { token, ok: true, error: null };
         await flush();

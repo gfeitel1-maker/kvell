@@ -1,5 +1,5 @@
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters). Today is Monday 7 December 2026.
 const YESTERDAY = '2026-12-06';

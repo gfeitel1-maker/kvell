@@ -1,5 +1,5 @@
 import { heldDay } from 'c/coverageHeld';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every plan asked of the rules, to count how often a day is tried.
 const tried = [];

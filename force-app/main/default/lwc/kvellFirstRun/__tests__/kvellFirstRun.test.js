@@ -1,26 +1,21 @@
-import { createElement } from 'lwc';
 import KvellFirstRun from 'c/kvellFirstRun';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
 const CENTER = { name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] };
 const empty = (center = CENTER) => ({ center, ageGroups: [], rooms: [], teachers: [], usualBlocks: [] });
 
-const flush = () => Promise.resolve();
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const rows = (el) => $$(el, '.kv-row').map((b) => [b.querySelector('b').textContent, b.querySelector('.kv-row-what span').textContent, b.querySelector('.kv-tag')?.textContent ?? '', b.getAttribute('aria-current')]);
 const warnings = (el) => $$(el, '.pane > .kv-warning').map((p) => p.textContent);
 
 function render(data) {
-    const el = createElement('c-kvell-first-run', { is: KvellFirstRun });
-    el.data = data;
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-first-run', KvellFirstRun, { data, today: MONDAY });
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SETUP-61 the steps of the first setup, and what each still lacks', () => {

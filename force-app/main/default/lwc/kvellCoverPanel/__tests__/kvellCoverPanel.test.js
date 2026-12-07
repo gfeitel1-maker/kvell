@@ -1,23 +1,18 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { leadCenter as smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { leadCenter as smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage, mount } from 'kvell-test/testSupport';
 
 function render(data, request, words) {
-    const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });
-    el.request = request;
-    el.options = coverOptions(data, MONDAY, request.roomId, request.start, request.end);
-    el.rooms = data.rooms;
-    el.words = words;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-cover-panel', KvellCoverPanel, { request, options: coverOptions(data, MONDAY, request.roomId, request.start, request.end), rooms: data.rooms, words });
 }
 
 const all = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const factsOf = (el, id) => all(el, `.option[data-teacher-id="${id}"] .facts li`).map((li) => li.textContent);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('assign cover panel', () => {

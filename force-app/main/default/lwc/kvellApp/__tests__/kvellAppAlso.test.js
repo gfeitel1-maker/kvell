@@ -1,11 +1,11 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 // After a cover saves on Coverage: the same teacher for the room's other times under (the morning
 // test's friction 2), and what Assign cover is given to show how to reach each teacher.
 
-const flush = () => Promise.resolve();
 const q = (el, s) => el.shadowRoot.querySelector(s);
 const all = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const view = (el) => q(el, 'c-kvell-daily-view');
@@ -46,7 +46,7 @@ async function chooseCara(el, sent, start, end) {
 const offers = (el) => all(el, '.also button').map((b) => b.textContent);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-65 after a cover saves, the same teacher for the room\'s other times under', () => {

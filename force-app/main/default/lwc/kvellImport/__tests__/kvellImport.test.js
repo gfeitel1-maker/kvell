@@ -1,7 +1,9 @@
 import { createElement } from 'lwc';
 import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { settle, clearPage } from 'kvell-test/testSupport';
+import { testHost } from 'kvell-test/testHost';
 
 const AGE = [{ header: 'Age group' }, { header: 'Children per teacher' }];
 const ROOMS = [{ header: 'Room' }, { header: 'Age groups' }, { header: 'Children' }];
@@ -18,9 +20,6 @@ function workbook() {
     ]);
 }
 
-const settle = async () => {
-    for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));  
-};
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const text = (el) => el.shadowRoot.textContent.replace(/\s+/g, ' ');
@@ -50,7 +49,7 @@ function answer(el, value) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
     forgetHeldImports();
     jest.restoreAllMocks();
 });
@@ -185,8 +184,9 @@ describe('IMPORT-9 the questions are answered on the screen before Save', () => 
 
 describe('IMPORT-11 saving in order, a phase at a time', () => {
     test('IMPORT-11 IMPORT-12 each phase goes with its own token after the answer to the one before, and the report says what saved', async () => {
-        let data = smallCenter();
-        const { el, sent } = render(data);
+        const { el, sent } = render();
+        // Salesforce stood in for by the in-memory door; each phase is answered when the test says.
+        const host = testHost(el, smallCenter(), { late: true });
         const imported = jest.fn();
         el.addEventListener('imported', imported);
         await choose(el, [['center.xlsx', workbook()]]);
@@ -203,30 +203,23 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         el.saved = { token: 'other', ok: true };
         await settle();
         expect(sent).toHaveLength(1);
-        data = { ...data, ageGroups: [...data.ageGroups, { id: 'g-two', name: 'Twos', childrenPerTeacher: 6 }] };
-        el.data = data;
-        el.saved = { token: sent[0].token, ok: true, error: null };
-        await settle();
+        await host.answer();
+        const twos = host.data().ageGroups.find((g) => g.name === 'Twos').id;
         expect(sent[1].changes.map((c) => c.record)).toEqual([
-            { name: 'Robins', childCount: 12, displayOrder: 3, active: true, napStart: null, napEnd: null, ageGroupIds: ['g-two'] },
+            { name: 'Robins', childCount: 12, displayOrder: 3, active: true, napStart: null, napEnd: null, ageGroupIds: [twos] },
             { id: 'r-tod', childCount: 9, ageGroupIds: ['tod'] }
         ]);
         expect(sent[1].token).not.toBe(sent[0].token);
-        data = { ...data, rooms: [...data.rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount: 9 } : r)), { id: 'r-rob', name: 'Robins', childCount: 12, displayOrder: 3, active: true, napStart: null, napEnd: null, ageGroupIds: ['g-two'] }] };
-        el.data = data;
-        el.saved = { token: sent[1].token, ok: true };
-        await settle();
+        await host.answer();
+        const robins = host.data().rooms.find((r) => r.name === 'Robins').id;
         expect(sent[2].changes.map((c) => c.record)).toEqual([{ name: 'Eli Newman', active: true, qualifiedLead: false, role: 'assistant' }]);
-        data = { ...data, teachers: [...data.teachers, { id: 't-eli', name: 'Eli Newman', role: 'assistant', active: true, qualifiedLead: false }] };
-        el.data = data;
-        el.saved = { token: sent[2].token, ok: true };
-        await settle();
+        await host.answer();
+        const eli = host.data().teachers.find((t) => t.name === 'Eli Newman').id;
         expect(sent[3].changes).toHaveLength(5);
-        expect(sent[3].changes[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't-eli', kind: 'room', roomId: 'r-rob', weekday: 1, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null } });
-        data = { ...data, usualBlocks: [...data.usualBlocks, ...sent[3].changes.map((c, i) => ({ id: `u${i}`, ...c.record }))] };
-        el.data = data;
-        el.saved = { token: sent[3].token, ok: true };
-        await settle();
+        expect(sent[3].changes[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: eli, kind: 'room', roomId: robins, weekday: 1, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null } });
+        await host.answer();
+        // What the door holds now is what the file gave.
+        expect(host.data().usualBlocks.filter((b) => b.teacherId === eli)).toHaveLength(5);
         expect($(el, '.kv-status').textContent).toBe('Saved.');
         expect(el.shadowRoot.activeElement).toBe($(el, '.report-title'));
         expect($$(el, '.box').map((b) => [...b.querySelectorAll('h4, li')].map((n) => n.textContent).join(' '))).toEqual([
@@ -237,7 +230,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         ]);
         expect(text(el)).toContain('Kvell now holds what the file gave. Check Rooms and Teachers to see it.');
         expect(imported).toHaveBeenCalledTimes(1);
-        expect([el.data, el.saved.token]).toEqual([data, sent[3].token]);
+        expect([el.data, el.saved.token]).toEqual([host.data(), sent[3].token]);
         expect(el.isStillSaving()).toBe(false);
         $(el, '[data-action="again"]').click();
         await settle();
@@ -246,14 +239,13 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
     });
 
     test('IMPORT-12 a refusal stops the import and says what was and wasn\'t saved, and that the same file can be imported again', async () => {
-        const data = smallCenter();
-        const { el, sent } = render(data);
+        const { el, sent } = render();
+        const host = testHost(el, smallCenter());
         await choose(el, [['center.xlsx', workbook()]]);
         await answer(el, 'assistant');
+        host.refuseNext('Children per teacher must be 1 or more!');
         $(el, '[data-action="save"]').click();
-        await settle();
-        el.saved = { token: sent[0].token, ok: false, error: 'Children per teacher must be 1 or more!' };
-        await settle();
+        await host.settle();
         expect(sent).toHaveLength(1);
         expect($(el, '.kv-status').textContent).toBe('The import stopped part way. What was saved is listed below.');
         expect($$(el, '.box li').map((li) => [li.textContent, li.className])).toEqual([

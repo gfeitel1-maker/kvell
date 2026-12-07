@@ -1,8 +1,8 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
-import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard, takeFrameNotes } from 'c/kvellAutosave';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { frameHeard, takeFrameNotes } from 'c/kvellAutosave';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, saves, resetPage } from 'kvell-test/testSupport';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
 const msg = (id, teacherId, extra = {}) => ({
@@ -40,12 +40,6 @@ function render(data = standard()) {
 const $ = (el, sel) => (typeof el === 'string' ? current.shadowRoot.querySelector(el) : el.shadowRoot.querySelector(sel));
 const $$ = (el, sel) => [...(typeof el === 'string' ? current : el).shadowRoot.querySelectorAll(typeof el === 'string' ? el : sel)];
 const text = (node) => node?.textContent.replace(/\s+/g, ' ').trim();
-const flush = () => new Promise((r) => setTimeout(r, 0));
-const saves = (el) => {
-    const handler = jest.fn();
-    el.addEventListener('save', handler);
-    return () => handler.mock.calls.map((c) => c[0].detail.change);
-};
 const choose = async (el, id) => {
     $(el, `.kv-row[data-id="${id}"]`).click();
     await flush();
@@ -56,10 +50,8 @@ const click = async (el, sel) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    resetPage(); // the page, and the drafts and saves kept for the tab
     jest.restoreAllMocks();
-    forgetKept();
-    forgetOrphans();
 });
 /** Type in the message's text and, unless told not to, leave the box (which finishes it). */
 /** The "Not saved yet" line, each control and word on its own. */

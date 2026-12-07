@@ -1,19 +1,14 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { smallCenter, awkwardCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, listen, clearPage, mount } from 'kvell-test/testSupport';
 
 const WEDNESDAY = '2026-12-09';
 
 function render(data, teacherId, today = MONDAY) {
-    const el = createElement('c-kvell-teacher-week', { is: KvellTeacherWeek });
-    el.data = data;
-    el.today = today;
-    el.teacherId = teacherId;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-teacher-week', KvellTeacherWeek, { data, today, teacherId });
 }
 
-const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const column = (el, date) => $(el, `.column[data-date="${date}"]`);
@@ -22,14 +17,9 @@ const segs = (el, date) => [...column(el, date).querySelectorAll('.seg:not([aria
 const closedBands = (el, date) => [...column(el, date).querySelectorAll('.seg[aria-hidden="true"]')];
 const shown = (el, date) => segs(el, date).map((s) => s.querySelector('.seg-label')?.textContent ?? '');
 const said = (el, date) => segs(el, date).map((s) => s.querySelector('.sr').textContent);
-const listen = (el, name) => {
-    const handler = jest.fn();
-    el.addEventListener(name, handler);
-    return handler;
-};
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('one teacher\'s week', () => {

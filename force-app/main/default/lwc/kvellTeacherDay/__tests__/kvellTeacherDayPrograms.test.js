@@ -2,12 +2,13 @@ import { createElement } from 'lwc';
 import KvellTeacherDay from 'c/kvellTeacherDay';
 import { planDay } from 'c/coverageRules';
 import { placesById } from 'c/coveragePlaces';
-import { programCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Ben covers the After-School Club (D106) on Monday, 3:30 PM to 6:00 PM. Invented.
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-120 a teacher covering a special program on Coverage\'s Teachers view', () => {

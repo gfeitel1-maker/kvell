@@ -1,6 +1,6 @@
 import { coverageColumn, dayStrip, fineWords, problemStretches, daySummary } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
-import { smallCenter as center, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as center, MONDAY } from 'kvell-test/testCenters';
 
 // Ben is out 9 to 11, so Toddlers is 1 of 2 then; Dana marked it fine 9:00 to 10:15 (D92).
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };

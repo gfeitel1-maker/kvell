@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellDateField from 'c/kvellDateField';
 import { readDate as read, shortDate as dateLabel } from 'c/kvellDateTime';
+import { clearPage } from 'kvell-test/testSupport';
 
 const readDate = (text, today) => read(text, { today });
 
@@ -14,6 +15,7 @@ function make(props = {}) {
 }
 const $ = (el, sel) => el.shadowRoot.querySelector(sel);
 const input = (el) => $(el, 'input');
+// Its own strength (two microtasks), not testSupport's flush: these tests wait for a re-render that follows the first.
 const flush = () => Promise.resolve().then(() => Promise.resolve());
 async function type(el, text, how = 'change') {
     const box = input(el);
@@ -26,7 +28,7 @@ async function type(el, text, how = 'change') {
 const key = (node, k) => node.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked from a calendar', () => {

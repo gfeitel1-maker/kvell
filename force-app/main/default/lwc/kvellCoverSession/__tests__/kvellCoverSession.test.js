@@ -1,6 +1,6 @@
 import { planDay } from 'c/coverageRules';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
-import { smallCenter, programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Assign cover's conversation without any screen: the change sent, what each answer says, what is
 // offered next. The frame's own tests (kvellApp) check only that it is wired in.

@@ -1,6 +1,6 @@
 import { heldDay, isHeld, holdsAll, windowAround, centeredOn, neededForToday } from 'c/coverageHeld';
 import { planDay } from 'c/coverageRules';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const RANGE = { from: '2026-12-01', to: '2026-12-31' };

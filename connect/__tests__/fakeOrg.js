@@ -4,7 +4,7 @@
  * and answers as the door does. Every name here is invented. Monday 2026-12-07 is "today" (9:00 AM
  * in New York).
  */
-import { memoryDoor } from '../../preview/memoryDoor';
+import { memoryDoor } from 'kvell-test/memoryDoor';
 
 export const NOW = Date.UTC(2026, 11, 7, 14, 0);
 export const SEEN = '2026-12-07T14:00:00.000Z';

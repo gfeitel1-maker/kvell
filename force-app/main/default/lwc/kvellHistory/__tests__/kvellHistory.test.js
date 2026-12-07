@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellHistory from 'c/kvellHistory';
+import { flush, clearPage } from 'kvell-test/testSupport';
 
 const MONDAY = '2026-12-07';
 const DATA = { center: { timeZone: 'America/New_York' }, words: {} };
@@ -19,7 +20,6 @@ function render({ today = MONDAY, data = DATA } = {}) {
     return { el, asked };
 }
 
-const flush = () => Promise.resolve();
 const q = (el, s) => el.shadowRoot.querySelector(s);
 const qa = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 const answer = (el, extra = {}) => {
@@ -27,7 +27,7 @@ const answer = (el, extra = {}) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('R16 HIST-12 the History screen', () => {

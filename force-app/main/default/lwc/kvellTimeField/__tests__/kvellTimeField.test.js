@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTimeField from 'c/kvellTimeField';
 import { readTime, clock as timeLabel } from 'c/kvellDateTime';
+import { clearPage } from 'kvell-test/testSupport';
 
 function make(props = {}) {
     const el = createElement('c-kvell-time-field', { is: KvellTimeField });
@@ -19,7 +20,7 @@ async function type(el, text, how = 'change') {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SETUP-77 one time field: typed any way, shown the Kvell way', () => {

@@ -1,7 +1,7 @@
 import { planDay } from 'c/coverageRules';
 import { placesById, placeName, isProgram, programWhere, comparePlaces, sortPlaces, inPlaceOrder, nextPlaceUnder, coverPlaceId, coverPlaceFields, NO_NAME } from 'c/coveragePlaces';
 
-import { programCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY } from 'kvell-test/testCenters';
 
 const rooms = (list) => list.map(([id, name, displayOrder]) => ({ id, name, displayOrder }));
 

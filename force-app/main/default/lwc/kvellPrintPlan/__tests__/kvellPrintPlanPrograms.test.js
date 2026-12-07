@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellPrintPlan from 'c/kvellPrintPlan';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Special programs (D106) on paper: their own page like a room; on a closed day only they print.
 
@@ -16,7 +17,7 @@ const rooms = (el) => [...el.shadowRoot.querySelectorAll('section.room')];
 const rows = (room) => [...room.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent));
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('special programs in the daily plan', () => {

@@ -1,5 +1,5 @@
 import { planDay, problemSubjects, PROBLEM_KINDS } from 'c/coverageRules';
-import { smallCenter, awkwardCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY } from 'kvell-test/testCenters';
 
 describe('what a problem is about', () => {
     const data = smallCenter({

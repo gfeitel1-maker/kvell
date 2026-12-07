@@ -3,7 +3,7 @@ import {
     otherSpecialDays, sentSpecialDays, specialDayDraft, specialDayRecord
 } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/coveragePlaces';
-import { smallCenter, programCenter, SATURDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, programCenter, SATURDAY } from 'kvell-test/testCenters';
 
 // The Calendar's rules on their own: the checks Setup and the Calendar share (D109). Every name is invented.
 

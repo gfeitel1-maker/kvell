@@ -1,13 +1,10 @@
 import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
+import { flush, clearPage, mount } from 'kvell-test/testSupport';
 
 function render(data, today = MONDAY) {
-    const el = createElement('c-kvell-home', { is: KvellHome });
-    el.data = data;
-    el.today = today;
-    document.body.appendChild(el);
-    return el;
+    return mount('c-kvell-home', KvellHome, { data, today });
 }
 
 const group = (el, key) => el.shadowRoot.querySelector(`[data-group="${key}"]`);
@@ -15,7 +12,6 @@ const panel = (el, key) => el.shadowRoot.querySelector(`[data-panel="${key}"]`);
 const tag = (row) => row.querySelector('.kv-tag')?.textContent ?? '';
 const rowsOf = (el, key) => [...group(el, key).querySelectorAll('.kv-row')];
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
-const flush = () => Promise.resolve();
 const opened = (el) => {
     const handler = jest.fn();
     el.addEventListener('openday', handler);
@@ -23,7 +19,7 @@ const opened = (el) => {
 };
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('home', () => {

@@ -1,6 +1,7 @@
 // Time off's teacher field (U9, U19), on its own. Every name here is invented.
 import { createElement } from 'lwc';
 import KvellTeacherPicker, { teacherMatches, exactMatch } from 'c/kvellTeacherPicker';
+import { clearPage } from 'kvell-test/testSupport';
 
 const TEACHERS = [
     { id: 't-ana', name: 'Ana Example' },
@@ -53,7 +54,7 @@ describe('LEAVE-16 the teacher field: one type-ahead (a combobox)', () => {
     }
 
     afterEach(() => {
-        while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+        clearPage();
     });
 
     test('its label, hint and error sit inside it and describe the box; required is said', async () => {

@@ -1,9 +1,10 @@
 import { createElement } from 'lwc';
 import KvellNav from 'c/kvellNav';
+import { clearPage } from 'kvell-test/testSupport';
 
 describe('list of screens', () => {
     afterEach(() => {
-        while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+        clearPage();
     });
 
     test('SHOW-21 each screen is a button with what waits beside it; the current one is marked; choosing one asks to go there', () => {

@@ -11,7 +11,7 @@ import {
     usualRoomBlocks
 } from 'c/coverageRules';
 
-import { smallCenter as center, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as center, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);

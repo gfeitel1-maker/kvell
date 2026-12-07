@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Every plan asked for, with the data set it was asked from and the plan given back.
 const asked = [];
@@ -17,6 +18,7 @@ jest.mock('c/coverageRules', () => {
 });
 
 const RANGE = { from: '2026-12-01', to: '2027-01-07' };
+// Its own strength (four microtasks), not testSupport's flush: a screen inside the app renders after the app does.
 const flush = async () => {
     for (let i = 0; i < 4; i++) await Promise.resolve();
 };
@@ -55,7 +57,7 @@ function plannedOnce(calls) {
 const dates = (calls) => [...new Set(calls.map((c) => c.date))].sort();
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-15 a reload plans each day at most once, and only the days shown', () => {

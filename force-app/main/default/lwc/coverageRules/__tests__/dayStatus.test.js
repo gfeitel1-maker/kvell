@@ -1,6 +1,6 @@
 import { planDay, openWeekdays, dayStatus, whyClosed, isOpenOn, nextOpenDay } from 'c/coverageRules';
 
-import { smallCenter, programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 const SUNDAY = '2026-12-13';
 const withCenter = (extra = {}) => smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], ...extra } });

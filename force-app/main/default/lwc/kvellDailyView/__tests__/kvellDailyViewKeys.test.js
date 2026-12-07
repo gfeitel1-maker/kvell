@@ -1,7 +1,8 @@
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
-import { smallCenter as data, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as data, MONDAY } from 'kvell-test/testCenters';
+import { flushTask as flush, clearPage } from 'kvell-test/testSupport';
 
 // Invented: Ben is out 9 to 11, so Toddlers is under then; Pre-K keeps its own hours, 9 to 3 (R24).
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };
@@ -19,7 +20,6 @@ function render(input = center()) {
     return el;
 }
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const stops = (el) => [...el.shadowRoot.querySelectorAll('[tabindex="0"]')].map((e) => e.dataset.nav);
 const focused = (el) => el.shadowRoot.activeElement?.dataset.nav;
 const nav = (el, id) => el.shadowRoot.querySelector(`[data-nav="${id}"]`);
@@ -31,7 +31,7 @@ async function press(el, key) {
 }
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('SHOW-96 the grid is one Tab stop, moved by the arrow keys (U6)', () => {

@@ -1,7 +1,8 @@
 import { createElement } from 'lwc';
 import KvellTeacherDay from 'c/kvellTeacherDay';
 import { planDay } from 'c/coverageRules';
-import { smallCenter, awkwardCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 function render(data, date = MONDAY, extra = {}) {
     const el = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
@@ -17,7 +18,7 @@ const column = (el, id) => $(el, `ul.column[data-teacher-id="${id}"]`);
 const stretches = (el, id) => [...column(el, id).querySelectorAll('li:not([aria-hidden])')].map((li) => [li.className, li.querySelector('.seg-label')?.textContent ?? '', li.querySelector('.sr').textContent]);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('Coverage\'s Teachers view', () => {

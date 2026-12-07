@@ -1,5 +1,5 @@
 import { planDay, coverOptions, problemSubjects } from 'c/coverageRules';
-import { smallCenter as center, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as center, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Ben is out 9 to 11 on Monday, so Toddlers (8 children, 4 per teacher, needs 2) is 1 short then.
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };

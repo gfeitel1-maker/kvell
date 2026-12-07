@@ -2,7 +2,8 @@ import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
 import { placesById } from 'c/coveragePlaces';
-import { programCenter, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, SATURDAY } from 'kvell-test/testCenters';
+import { clearPage } from 'kvell-test/testSupport';
 
 // Assign cover for a special program (D106): the Saturday Family Gym, 9:00 AM to 12:00 PM, needs 2;
 // Ana already covers it in the first test's second render. All invented.
@@ -21,7 +22,7 @@ function render(overrides = {}, staffing = { have: 0, need: 2 }) {
 const q = (el, s) => el.shadowRoot.querySelector(s);
 
 afterEach(() => {
-    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    clearPage();
 });
 
 describe('ACT-71 Assign cover for a special program', () => {
