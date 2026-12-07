@@ -451,17 +451,59 @@ describe('API-25 HIST-3 HIST-4 two changes through the connector at once go one 
         expect(org.records.messages.map((m) => m.Status__c)).toEqual(['Discarded']);
     });
 
-    test('D93 two changes worked out from one read: the second carries that read\'s time, so the door refuses it over the first', async () => {
+    test('D93 two of the session\'s own changes to one record from one read: both save, never refused over its own first', async () => {
         const { org, session } = setup();
         await session.load('2026-12-07');
         const [first, second] = await Promise.all([
-            session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' } }),
-            session.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r2', date: '2026-12-07', start: '14:00', end: '16:00' } })
+            session.save({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', email: 'ana.new@center.test' } }),
+            session.save({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', mobile: '555-0100' } })
+        ]);
+        expect([first.ok, second.ok]).toEqual([true, true]);
+        expect(org.records.teachers[0]).toMatchObject({ Email__c: 'ana.new@center.test', Mobile__c: '555-0100' });
+        const [seenFirst, seenSecond] = changes(org).map((b) => b.change.seen);
+        expect(seenFirst).toBe(SEEN);
+        expect(seenSecond > SEEN).toBe(true); // moved on to the re-read after its own first change
+    });
+
+    test('D93 the session\'s change, then another admin\'s, then its second worked out before both: refused over the other admin\'s', async () => {
+        const { org, session } = setup();
+        await session.load('2026-12-07');
+        const post = org.api.post;
+        org.api.post = async (resource, body) => {
+            const answer = await post(resource, body);
+            // Jordan saves the same teacher right after the first change.
+            if (body.change?.label?.startsWith('Changed') && org.door.history.length === 1) {
+                org.door.apply({ label: 'Changed Ana Example', seen: org.door.now(), steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: 't-ana', fields: { Mobile__c: '555-0199' }, name: 'Ana Example' }] }, { by: 'u2' });
+            }
+            return answer;
+        };
+        const [first, second] = await Promise.all([
+            session.save({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', email: 'ana.new@center.test' } }),
+            session.save({ type: 'saveRecord', kind: 'teacher', record: { id: 't-ana', mobile: '555-0100' } })
         ]);
         expect(first.ok).toBe(true);
-        expect(second).toMatchObject({ ok: false, kind: 'changed', message: 'Cara Float is already covering Toddlers 1, 1:00 PM to 3:00 PM: You placed that cover at 9:00 AM since you opened it. Nothing was saved.' });
-        expect(changes(org).filter((b) => b.change.area === 'Covers').map((b) => b.change.seen)).toEqual([SEEN, SEEN]);
-        expect(org.records.covers).toHaveLength(1);
+        expect(second).toMatchObject({ ok: false, kind: 'changed', message: expect.stringMatching(/^Jordan changed Ana Example at \d+:\d\d [AP]M since you opened it\. Nothing was saved\.$/) });
+        expect(org.records.teachers[0].Mobile__c).toBe('555-0199');
+    });
+
+    test('only the tool call holding the session skips the queue: a read from outside it waits until the call is done', async () => {
+        const { session } = setup();
+        let release;
+        const held = new Promise((resolve) => (release = resolve));
+        const order = [];
+        const call = session.exclusive(async () => {
+            await session.load('2026-12-07');
+            order.push('tool read');
+            await held;
+            order.push('tool done');
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const outside = session.load('2027-03-15').then(() => order.push('outside read'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(order).toEqual(['tool read']);
+        release();
+        await Promise.all([call, outside]);
+        expect(order).toEqual(['tool read', 'tool done', 'outside read']);
     });
 
     test('a read asked for while a change is under way waits for it, so it shows what the change saved', async () => {

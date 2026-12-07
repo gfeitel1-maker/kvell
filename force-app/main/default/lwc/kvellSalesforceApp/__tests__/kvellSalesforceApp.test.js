@@ -5,6 +5,7 @@ import applyChange from '@salesforce/apex/KvellController.applyChange';
 import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
+import { memoryDoor } from '../../../../../../preview/memoryDoor';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
@@ -830,17 +831,49 @@ describe('HIST-11 D93 changes made elsewhere', () => {
         expect(changesSince).toHaveBeenCalledTimes(afterSave);
     });
 
-    test('D93 HIST-3 two quick saves: the second carries when the records it was worked out from were read, not the first one\'s reload', async () => {
+    /** Salesforce stood in for by the in-memory door, which refuses a change over a record saved since it was read. */
+    function overDoor() {
+        const door = memoryDoor(JSON.parse(JSON.stringify(RECORDS)), { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+        loadCenter.mockImplementation(async ({ fromDate, toDate }) => door.load(fromDate, toDate));
+        applyChange.mockImplementation(async ({ change }) => door.apply(change));
+        changesSince.mockImplementation(async ({ since }) => {
+            const from = Math.floor(Date.parse(since) / 1000) * 1000;
+            return { now: door.now(), me: 'u1', entries: door.history.filter((e) => Date.parse(e.at) >= from).map((e) => ({ id: e.id, byId: e.byId })) };
+        });
+        return door;
+    }
+
+    test('D93 HIST-3 two quick saves of the admin\'s own to one record: both save, the second never refused over the first', async () => {
+        const door = overDoor();
         const el = render();
         await settle();
-        loadCenter.mockResolvedValue({ now: '2026-12-08T03:00:09.000Z', me: 'u1', records: RECORDS });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 }, token: 'one' });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers 1 (east)' }, token: 'two' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'two', ok: true });
+        expect(alertText(el)).toBeUndefined();
+        expect(door.records.rooms[0]).toMatchObject({ Child_Count__c: 9, Name: 'Toddlers 1 (east)' });
+        const [first, second] = doorCalls().map((c) => c.seen);
+        expect(first).toBe(SEEN);
+        expect(second > SEEN).toBe(true); // moved on to the re-read after the tab's own first change
+    });
+
+    test('D93 HIST-3 the admin\'s save, then another admin\'s, then a second save worked out before both: refused, nothing overwritten', async () => {
+        const door = overDoor();
+        applyChange.mockImplementation(async ({ change }) => {
+            const answer = door.apply(change);
+            // Jordan saves the same room right after the first change.
+            if (door.history.length === 1) door.apply({ label: 'Changed Toddlers 1', seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Child_Count__c: 12 }, name: 'Toddlers 1' }] }, { by: 'u2' });
+            return answer;
+        });
+        const el = render();
+        await settle();
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
-        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One' } });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 }, token: 'two' });
         await settle();
+        expect(app(el).saved).toMatchObject({ token: 'two', ok: false, error: expect.stringMatching(/^Jordan changed Toddlers 1 at \d+:\d\d [AP]M since you opened it\. Nothing was saved\.$/) });
         expect(doorCalls().map((c) => c.seen)).toEqual([SEEN, SEEN]);
-        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
-        await settle();
-        expect(doorCalls()[2].seen).toBe('2026-12-08T03:00:09.000Z');
+        expect(door.records.rooms[0].Child_Count__c).toBe(12);
     });
 
     test('ACT-50 a change that can\'t be put together is said and answered, and the tab goes on looking for changes', async () => {

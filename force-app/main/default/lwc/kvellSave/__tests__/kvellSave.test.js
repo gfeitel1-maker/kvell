@@ -94,6 +94,20 @@ describe('HIST-1 HIST-3 the save sequence', () => {
         expect(await saver.save({ type: 'removeRecord', kind: 'room', id: 'r1' })).toMatchObject({ ok: false, kind: 'problem', code: 'K7Q-4MX', message: 'For support: K7Q-4MX.' });
     });
 
+    test('D93 an older read time moves on to the latest read only when everything saved since was its own', async () => {
+        const sent = async (since) => {
+            const { door } = adapter();
+            door.since = since;
+            await saveSequence(door).save({ type: 'removeRecord', kind: 'room', id: 'r1' }, { seen: '2026-12-07T13:00:00.000Z' });
+            return door.apply.mock.calls[0][0].seen;
+        };
+        expect(await sent(async () => [])).toBe('2026-12-07T14:00:00.000Z');
+        expect(await sent(async () => [{ id: 'someone else' }])).toBe('2026-12-07T13:00:00.000Z');
+        expect(await sent(async () => null)).toBe('2026-12-07T13:00:00.000Z');
+        expect(await sent(async () => Promise.reject(new Error('offline')))).toBe('2026-12-07T13:00:00.000Z');
+        expect(await sent(undefined)).toBe('2026-12-07T13:00:00.000Z');
+    });
+
     test('MSG-12 sending goes to the adapter\'s send with the history\'s words, and is never offered to Undo', async () => {
         const { door } = adapter();
         const saver = saveSequence(door);

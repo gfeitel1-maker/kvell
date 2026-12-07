@@ -21,6 +21,8 @@
  *                                         from), Salesforce's time first; `again` is the one retry after a
  *                                         read that failed. Throws when it can't read.
  *   held() -> { data, seen }              the records held now and when they were read.
+ *   since(seen) -> entries | null         (optional) the history entries saved since `seen`, each with
+ *                                         its `id`, or null when that can't be told for sure.
  *   today() -> 'YYYY-MM-DD'               today at the center.
  *
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
@@ -57,7 +59,9 @@ export function centeredOn(range) {
  * - save(change, options) waits for the changes before it, then runs this one; `options.begin` is
  *   called as its turn starts (not for an Undo with nothing to undo); `options.data` and
  *   `options.seen` (when given) are the records the change was worked out from and when they were
- *   read, used in place of those held when its turn comes (D93). Resolves to null for a change type it
+ *   read, used in place of those held when its turn comes (D93). That time moves on to the latest
+ *   read only when everything saved in between was this sequence's own (since), so a quick second
+ *   change is never refused over the admin's own first one, and always over anyone else's. Resolves to null for a change type it
  *   doesn't know; { asked } when Kvell asks first (nothing done, nothing read); otherwise
  *   { ok, kind, message, said, code, answer, entryIds, drafted, draftProblem }. A door that throws
  *   rejects this save only; the next still runs.
@@ -66,6 +70,7 @@ export function centeredOn(range) {
 export function saveSequence(door, { now = () => Date.now() } = {}) {
     let tail = Promise.resolve();
     const undoStack = []; // this sequence's own changes, newest last: { entryId, label }
+    const own = new Set(); // every history entry this sequence saved
     const group = () => `g${now()}-${++groups}`;
 
     async function reload(date, around) {
@@ -74,6 +79,24 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         } catch {
             return door.reload(date, true, around);
         }
+    }
+
+    /**
+     * D93: when a change's records were read. A change worked out before this sequence's own last
+     * re-read is sent with that re-read's time only when every change saved since it was read was
+     * this sequence's own; otherwise (anyone else's, or it can't be told) with its own read time, so
+     * the door refuses it over the other change.
+     */
+    async function seenFor(captured, held) {
+        if (captured === undefined) return held.seen;
+        if (!captured || !held.seen || captured >= held.seen || !door.since) return captured;
+        try {
+            const entries = await door.since(captured);
+            if (Array.isArray(entries) && entries.every((e) => own.has(e?.id))) return held.seen;
+        } catch {
+            // Can't be told: kept strict.
+        }
+        return captured;
     }
 
     async function run(change, { begin, seen, data, ...options }) {
@@ -99,12 +122,13 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 answer = { ok: false, message: e?.message || 'Kvell couldn\'t put that change together. Nothing was saved.' };
             }
             if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
-            else if (!answer) answer = await door.apply({ ...described, group: group(), seen: seen === undefined ? held.seen : seen, words, steps }, options);
+            else if (!answer) answer = await door.apply({ ...described, group: group(), seen: await seenFor(seen, held), words, steps }, options);
             if (change.type === 'sendMessages') described = null; // sent messages are never offered to Undo
         }
         answer = answer ?? {};
         if (answer.kind === 'ask') return { asked: answer };
         const ok = answer.ok === true;
+        if (ok && answer.entryId) own.add(answer.entryId);
         if (undoing && (ok || answer.kind === 'changed' || answer.kind === 'refused')) {
             // Done, or never possible now (someone changed it since): the next Undo goes to the one before.
             undoStack.pop();
@@ -152,6 +176,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         const words = after?.words;
         const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
         const answer = (await door.apply({ ...describeChange(asChange, after), group: group(), seen: door.held().seen, words: words ?? {}, steps: toDoorSteps(asChange, after) }, {})) ?? {};
+        if (answer.ok && answer.entryId) own.add(answer.entryId);
         const problem = answer.ok
             ? ''
             : `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;

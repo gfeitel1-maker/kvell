@@ -54,12 +54,12 @@ export function centerRecords() {
 
 /**
  * The door over REST as the connector sees it: get and post, with every call kept. `org.next` holds
- * answers given in place of the door's, in turn (null: the door answers as usual); `org.history` is
- * what a history read answers.
+ * answers given in place of the door's, in turn (null: the door answers as usual); `org.history`,
+ * when set, is what a history read answers in place of the door's own history.
  */
 export function fakeOrg(records = centerRecords()) {
     const door = memoryDoor(records, { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
-    const org = { door, records: door.records, calls: [], history: [], next: [] };
+    const org = { door, records: door.records, calls: [], history: null, next: [] };
     const strip = (r) => ({ ...r, absences: r.absences.map((a) => ({ ...a, Reason__c: null })), requests: r.requests.map((q) => ({ ...q, Text__c: null })) });
     const clone = (x) => JSON.parse(JSON.stringify(x));
     org.api = {
@@ -69,7 +69,8 @@ export function fakeOrg(records = centerRecords()) {
                 const read = door.load(params?.from, params?.to);
                 return { ok: true, now: read.now, me: read.me, records: strip(read.records) };
             }
-            return { ok: true, entries: org.history, more: false, me: 'u1' };
+            const entries = org.history ?? [...door.history].reverse().map(({ id, label, area, action, at, byId, by }) => ({ id, label, area, action, at, byId, by }));
+            return { ok: true, entries, more: false, me: 'u1' };
         },
         async post(resource, body) {
             org.calls.push({ post: resource, body: clone(body) });

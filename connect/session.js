@@ -5,14 +5,16 @@
  * and turned into door steps as a screen does, sent to Kvell's one door, the records read again, and
  * the teachers it moved get their messages drafted and saved through the door, so an action here
  * leaves exactly what the same action on a screen leaves (API-8). Tool calls run one at a time
- * (exclusive), and reads and changes outside them in the order asked for; a change is worked out,
- * sent, read again and drafted against the records it was worked out from (their dates and when
- * they were read), so two tool calls at once never draft against each other's records. Nothing is
+ * (exclusive, which only callTool uses), and reads and changes outside them in the order asked
+ * for; a change is worked out, sent, read again and drafted against the records it was worked out
+ * from (their dates and when they were read), so two tool calls at once never draft against each
+ * other's records. Nothing is
  * sent by drafting (D30). The session is the save sequence's REST adapter, and keeps Kvell's
  * ask-first: a change or a send Kvell asks about first comes back as { asked }.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { toCenterData } from 'c/kvellRecords';
-import { todayIn } from 'c/coverageRules';
+import { addDays, todayIn } from 'c/coverageRules';
 import { windowAround, centeredOn, saveSequence } from 'c/kvellSave';
 
 export { windowAround };
@@ -38,13 +40,14 @@ export class KvellSession {
         this.seen = null;
         this.me = null;
         this.turns = Promise.resolve(); // reads, changes and tool calls, one at a time, in the order asked for
-        this.inside = false; // a tool call has the session: its own reads and changes run at once
+        this.turn = new AsyncLocalStorage(); // set inside the tool call holding the session (exclusive)
         this.saver = saveSequence(
             {
                 apply: (change, { confirm } = {}) => this.post({ action: 'change', change }, confirm),
                 send: (ids, label, { confirm } = {}) => this.post({ action: 'send', ids }, confirm),
                 reload: (date, again, around) => this.read(date ?? windowOf(around ?? this.data)),
                 held: () => ({ data: this.data, seen: this.seen }),
+                since: (seen) => this.since(seen),
                 today: () => this.today()
             },
             { now }
@@ -74,9 +77,12 @@ export class KvellSession {
         return turn;
     }
 
-    /** In its turn, unless a tool call holding the session asks (its reads and changes are already in turn). */
+    /**
+     * In its turn, unless the tool call holding the session asks: its own reads and changes are
+     * already in turn. Anyone else, even while a tool call holds it, waits.
+     */
     whenFree(work) {
-        return this.inside ? work() : this.inTurn(work);
+        return this.turn.getStore() === this ? work() : this.inTurn(work);
     }
 
     /**
@@ -84,14 +90,7 @@ export class KvellSession {
      * another tool call's read never lands between them.
      */
     exclusive(work) {
-        return this.inTurn(async () => {
-            this.inside = true;
-            try {
-                return await work();
-            } finally {
-                this.inside = false;
-            }
-        });
+        return this.inTurn(() => this.turn.run(this, work));
     }
 
     /** The center's records around `date` (today when not given), read fresh once the reads and changes before are done. */
@@ -139,6 +138,35 @@ export class KvellSession {
         const result = await this.queued({ type: 'sendMessages', ids }, { confirm });
         if (result.asked) return result;
         return result.answer;
+    }
+
+    /**
+     * The history entries saved since `seen` (each with its id), read from the history of the days
+     * from then to now on the center's clock; null when that can't be told for sure (more than a
+     * day apart, a history too long to show whole, or a read that failed).
+     */
+    async since(seen) {
+        const from = Math.floor(Date.parse(seen) / 1000) * 1000;
+        if (Number.isNaN(from)) return null;
+        const dayOf = (ms) => {
+            try {
+                return todayIn(this.data?.center?.timeZone, ms);
+            } catch {
+                return todayIn(undefined, ms);
+            }
+        };
+        const first = dayOf(from);
+        const last = dayOf(Math.max(this.now(), from));
+        if (last > addDays(first, 1)) return null;
+        const entries = [];
+        for (const day of first === last ? [first] : [first, last]) {
+            const answer = await this.api.get('history', { day });
+            if (!answer?.ok || answer.more) return null;
+            const at = (e) => Date.parse(String(e.at ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
+            // An entry whose time can't be read is kept, so it counts as not this session's own.
+            entries.push(...(answer.entries ?? []).filter((e) => !(at(e) < from)));
+        }
+        return entries;
     }
 
     /** One day's history, newest first, as the History screen reads it. */

@@ -47,6 +47,7 @@ export default class KvellSalesforceApp extends LightningElement {
         send: (ids, label) => this.send(ids, label),
         reload: (date, again) => this.reload(date, again),
         held: () => ({ data: this.data, seen: this.seen }),
+        since: (seen) => this.changesSince(seen),
         today: () => this.today
     });
 
@@ -233,6 +234,16 @@ export default class KvellSalesforceApp extends LightningElement {
         } catch (e) {
             return { ok: false, message: messageOf(e) };
         }
+    }
+
+    /**
+     * The history entries saved since `seen` (HIST-11's own ask), for the save sequence to tell
+     * whether they were all this tab's; null when there may be more than the 50 it answers with.
+     */
+    async changesSince(seen) {
+        const answer = await changesSince({ since: seen });
+        const entries = answer?.entries ?? [];
+        return entries.length >= 50 ? null : entries;
     }
 
     /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */
