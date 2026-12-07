@@ -40,12 +40,20 @@ const cssFiles = fs
     .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.css')).map((f) => path.join(lwc, dir, f)));
 
 describe('SHOW-1 one visual system', () => {
-    test('SHOW-133 the side panel sticks, and the drawer opens, below the header Salesforce keeps over the page', () => {
+    test('SHOW-133 the side panel, the screens list and every sticky column stay below the header Salesforce keeps over the page', () => {
         const css = fs.readFileSync(SHARED, 'utf8');
         expect(css).toMatch(/\.kv-panel \{[^}]*top: calc\(var\(--kv-host-top, 0px\) \+ var\(--kv-space-4\)\);/);
         expect(css).toMatch(/\.kv-panel\.kv-panel-open \{[^}]*top: var\(--kv-host-top, 0px\);/);
         const host = fs.readFileSync(path.join(lwc, 'kvellSalesforceApp', 'kvellSalesforceApp.css'), 'utf8');
         expect(host).toMatch(/:host \{\s*--kv-host-top: \d+px;/);
+        // Every other sticky column keeps clear of it too: nothing sticks at a plain offset from the top.
+        for (const file of cssFiles) {
+            const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+            for (const rule of css.match(/\{[^{}]*position: sticky;[^{}]*\}/g) ?? []) {
+                const top = rule.match(/[\s;{]top: ([^;]+);/);
+                if (top && !/^0$/.test(top[1]) || top && file.endsWith('kvellApp.css')) expect([path.basename(file), top[1]]).toEqual([path.basename(file), expect.stringContaining('--kv-host-top')]);
+            }
+        }
     });
 
     test('only the shared style file names colours', () => {

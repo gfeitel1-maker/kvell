@@ -15,7 +15,7 @@
 
 .sections {
     position: sticky;
-    top: var(--kv-space-4);
+    top: calc(var(--kv-host-top, 0px) + var(--kv-space-4));
     display: grid;
     gap: 2px;
     padding: var(--kv-space-2);
