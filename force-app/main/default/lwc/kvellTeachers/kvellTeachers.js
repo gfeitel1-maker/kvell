@@ -583,9 +583,18 @@ export default class KvellTeachers extends LightningElement {
         const { drop, block } = this.state;
         if (!drop) return;
         const b = this.blockById(drop.id);
+        if (!b) {
+            // The block was removed while it was dragged (the records reloaded meanwhile).
+            this.update({ drop: null, status: `That block is no longer in the usual schedule. Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+            return;
+        }
         const plan = this.dropPlan(b, drop.day, drop.copy);
         if (!plan.ok) {
             this.update({ drop: null, status: `${plan.why} Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+            return;
+        }
+        if (!plan.change) {
+            this.update({ drop: null, status: plan.said });
             return;
         }
         const token = `block-${++tokens}`;
