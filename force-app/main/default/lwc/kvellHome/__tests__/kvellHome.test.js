@@ -47,7 +47,7 @@ describe('home', () => {
         expect(css('kvellHome/kvellHome.css')).toMatch(/^@import 'c\/kvellStyles';/);
     });
 
-    test('SHOW-17 time-off requests still to process are listed by who, days and kind, never the message; each opens on the Time off screen (D84)', async () => {
+    test('SHOW-17 time-off requests still to process are listed by who and days, never the message or a reason (D25, D99); each opens on the Time off screen (D84)', async () => {
         const data = smallCenter({
             requests: [
                 { id: 'q1', teacherId: 't-ben', status: 'new', kind: 'sick', startDate: TUESDAY, text: 'PRIVATE-MESSAGE' },
@@ -60,12 +60,12 @@ describe('home', () => {
             ]
         });
         const el = render(data);
-        expect(rowsOf(el, 'requests').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent, tag(r)])).toEqual([
-            ['No teacher matched', 'First day not given, until Sun, Dec 20', 'Other'],
-            ['No teacher matched', 'No dates yet', 'Vacation'],
-            ['Ben Sample', 'Tue, Dec 8', 'Sick'],
-            ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11', 'Other'],
-            ['No teacher matched', 'soon', 'Other']
+        expect(rowsOf(el, 'requests').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
+            ['No teacher matched', 'First day not given, until Sun, Dec 20'],
+            ['No teacher matched', 'No dates yet'],
+            ['Ben Sample', 'Tue, Dec 8'],
+            ['pat@example.org (no teacher matched)', 'Wed, Dec 9 to Fri, Dec 11'],
+            ['No teacher matched', 'soon']
         ]);
         expect([group(el, 'requests').querySelector('[aria-hidden]').textContent, group(el, 'requests').querySelector('h2').getAttribute('aria-label')]).toEqual(['· 5', 'Time off requests, 5 to look at']);
         expect(el.shadowRoot.innerHTML).not.toContain('PRIVATE-MESSAGE');

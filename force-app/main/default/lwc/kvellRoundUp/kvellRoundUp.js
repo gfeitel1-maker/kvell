@@ -6,7 +6,6 @@ import { weekLabel } from 'c/kvellDates';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const KINDS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 export function emptyView() {
@@ -184,8 +183,9 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         }
     }
 
-    // Time-off requests still to process (D65): who, their days and the kind, never the message or a
-    // reason (D25). Each opens on the Time off screen (D84), where requests are processed.
+    // Time-off requests still to process (D65): who and their days, never the message or a reason
+    // (D25): a request's kind is now one of the center's reasons (D99), so it isn't shown here either.
+    // Each opens on the Time off screen (D84), where requests are processed.
     const requests = (data.requests ?? [])
         .filter(isNew)
         .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
@@ -194,7 +194,6 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             mark: 'kv-mark-away',
             title: r.teacherId ? teacherName(r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${w('teacher')} matched)` : `No ${w('teacher')} matched`,
             detail: requestDates(r),
-            tag: KINDS[r.kind] ?? 'Other',
             actions: [{ key: 'request', label: 'Open in Time off', primary: true, screen: 'leave', requestId: r.id }]
         }));
 

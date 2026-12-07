@@ -12,13 +12,13 @@ import { word, Word } from 'c/kvellWords';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, NO_NAME } from 'c/kvellGrid';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
+import { requestReason } from 'c/kvellDates';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const MAX_DAYS = 60; // as the Time off screen: a request of more than 60 days is refused
 const HOLD_AFTER = 31; // the records one read holds after a date
-const KIND_LABELS = { sick: 'Sick', vacation: 'Vacation', other: 'Other' };
 const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced' };
 const SOURCE_LABELS = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
 
@@ -265,9 +265,9 @@ async function readTimeOff(session, args) {
     const found = (data.requests ?? []).filter(SHOWS[show]).sort((a, b) => String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || byName(whoOf(a, data), whoOf(b, data)));
     const lines = [heading(session, today), `Time off ${word('requests', data.words)}, ${show}: ${found.length}`];
     for (const r of found) {
-        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${KIND_LABELS[r.kind] ?? 'Other'}, ${STATUS_LABELS[r.status] ?? 'New'}, ${SOURCE_LABELS[r.source] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
+        lines.push(`- ${whoOf(r, data)}: ${datesText(r.startDate, r.endDate)}, ${timesText(r.start, r.end)}. ${STATUS_LABELS[r.status] ?? 'New'}, ${SOURCE_LABELS[r.source] ?? 'pasted'}${r.replacesId ? '. It changes an earlier request' : ''}.`);
     }
-    lines.push('', `This is each ${word('request', data.words)}'s ${word('teacher', data.words)}, days, times, kind and status. It is not the ${word('request', data.words)}'s own words or any ${word('absence', data.words)} ${word('reason', data.words)}: those stay on Kvell's Time off screen.`);
+    lines.push('', `This is each ${word('request', data.words)}'s ${word('teacher', data.words)}, days, times and status. It is not the ${word('request', data.words)}'s own words or any ${word('absence', data.words)} ${word('reason', data.words)}: those stay on Kvell's Time off screen.`);
     return { text: lines.join('\n') };
 }
 
@@ -423,11 +423,12 @@ export function acceptChange(data, request) {
     const name = nameOf(data.teachers, request.teacherId);
     if (request.replacesId) throw new Refusal(`This ${w('request')} changes an earlier one. Accept it on Kvell's Time off screen, where it shows what it will remove first.`);
     if (request.status === 'accepted' || request.status === 'replaced') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
-    const kind = KIND_LABELS[request.kind] ? request.kind : 'other';
+    // D99, LEAVE-73: the request's reason as Time off shows it (the closest of the center's own), with no mapping.
+    const reason = requestReason(request, data.center?.absenceReasons).reason || null;
     const record = {
         id: request.id,
         teacherId: request.teacherId || null,
-        kind,
+        reason,
         startDate: request.startDate || null,
         endDate: request.endDate && request.endDate !== request.startDate ? request.endDate : null,
         start: request.start ?? null,
@@ -471,9 +472,6 @@ export function acceptChange(data, request) {
         else days.push(date);
     }
     if (!days.length && !already) throw new Refusal('The center is closed on every one of these days.');
-    const reasons = (center.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim()).map((r) => r.trim());
-    const label = KIND_LABELS[kind].toLowerCase();
-    const reason = reasons.find((r) => r.toLowerCase() === label) ?? reasons.find((r) => r.toLowerCase().startsWith(label)) ?? KIND_LABELS[kind];
     const change = {
         type: 'saveRecords',
         changes: [
