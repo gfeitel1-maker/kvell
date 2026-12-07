@@ -512,7 +512,7 @@ describe('one teacher\'s week', () => {
     });
 });
 
-describe('ACT-18 removing a cover from a teacher\'s week', () => {
+describe('ACT-18 SHOW-135 removing a cover from a teacher\'s week: asked first, and sent with a token of its own', () => {
     const coverData = () => smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '10:00', end: '11:00' }] });
     const block = (el) => $(el, 'button.seg_cover');
     const focused = (el) => el.shadowRoot.activeElement;

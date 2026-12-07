@@ -1,5 +1,7 @@
 import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
@@ -46,27 +48,28 @@ async function record(el, teacherId, date = MONDAY) {
     form.querySelector(`[role="option"][data-id="${teacherId}"]`).click();
     await flush();
     await setField(form, 'input[data-field="date"]', date);
+    // Recording is an action: only the press makes it (LEAVE-16).
     await click(el, '[data-action="save-absence"]');
 }
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
+    forgetKept();
+    forgetOrphans();
 });
 
-describe('LEAVE-60 after recording an absence, Kvell says what it does to that day and closes the form', () => {
-    test('LEAVE-60 Save waits for its answer, then closes Record absence and counts the rooms under, with the way to Coverage', async () => {
+describe('LEAVE-60 after recording an absence, Kvell says what it does to that day', () => {
+    test('LEAVE-60 SHOW-134 the new absence saves once Record absence is pressed, says so once answered and counts the rooms under, with the way to Coverage; the editor stays on it', async () => {
         const el = render();
         const sent = saves(el);
         const opened = jest.fn();
         el.addEventListener('openday', opened);
         await record(el, 't-ben');
-        expect(text($(el, '.note span'))).toBe('Saving: Ben Sample, Mon, Dec 7, whole day…');
-        expect($(el, '[data-action="save-absence"]').getAttribute('aria-disabled')).toBe('true');
-        // A second press sends nothing more.
+        expect([text($(el, '[data-status="record"]')), $(el, '[data-status="record"]').getAttribute('role'), $(el, '.note')]).toEqual(['Saving…', 'status', null]);
+        // A press of Record absence meanwhile sends nothing more.
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
-        expect(text($(el, '.note span'))).toBe('Still saving the last one…');
         // An answer to another change settles nothing.
         el.saved = { token: 'other', ok: true };
         await flush();
@@ -77,7 +80,8 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         await flush();
         await flush();
         expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
-        expect($(el, '[data-panel="record"]')).toBeNull();
+        expect([text($(el, '[data-panel="record"] .kv-panel-kind')), text($(el, '[data-status="record"]')), el.shadowRoot.activeElement === $(el, '.note')]).toEqual(['Change absence · Mon, Dec 7', 'Saved.', false]);
+        expect(sent()).toHaveLength(1); // the Save pressed meanwhile changed nothing, so nothing more goes
         const link = $(el, '[data-action="openday"]');
         expect([link.className, text(link)]).toEqual(['kv-link kv-link_forward kv-focus', 'Open Mon, Dec 7 in Coverage']);
         link.click();
@@ -97,6 +101,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         const fine = render();
         const fineSent = saves(fine);
         await record(fine, 't-cara');
+        fine.data = data({ absences: [{ id: 'c1', teacherId: 't-cara', date: MONDAY }] });
         fine.saved = { token: fineSent()[0].token, ok: true };
         await flush();
         expect(text($(fine, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. Every room is covered on Mon, Dec 7.');
@@ -106,25 +111,269 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         const closed = render(closedData);
         const closedSent = saves(closed);
         await record(closed, 't-cara');
+        closed.data = { ...closedData, absences: [{ id: 'c1', teacherId: 't-cara', date: MONDAY }] };
         closed.saved = { token: closedSent()[0].token, ok: true };
         await flush();
         expect(text($(closed, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. The center is closed on Mon, Dec 7.');
     });
 
-    test('LEAVE-60 a refusal keeps the form as typed, says why, and Save works again', async () => {
+    test('LEAVE-60 SHOW-134 a refusal keeps the form as typed, says it wasn\'t saved (Salesforce\'s words are the frame\'s), and Record absence tries again', async () => {
         const el = render();
         const sent = saves(el);
         await record(el, 't-ben');
         el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce was busy.' };
         await flush();
-        expect(text($(el, '.note span'))).toBe('Not saved: Salesforce was busy. It is still in the form; Save tries again.');
+        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved. What you typed is still here.");
+        expect([$(el, '.note'), text(el.shadowRoot).includes('Salesforce was busy')]).toEqual([null, false]);
         const form = $(el, '[data-panel="record"]');
-        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, $(el, '[data-action="save-absence"]').getAttribute('aria-disabled')]).toEqual(['t-ben', null]);
+        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-ben', 'Not saved yet']);
         await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(2);
         el.saved = { token: sent()[1].token, ok: false };
         await flush();
-        expect(text($(el, '.note span'))).toBe('Not saved: the absence could not be saved. It is still in the form; Save tries again.');
+        expect(text($(el, '[data-status="record"]'))).toBe("Ben Sample's absence on Mon, Dec 7 wasn't saved. What you typed is still here.");
+    });
+
+    test('LEAVE-16 SHOW-134 a new absence not recorded yet survives leaving the screen and coming back, and is never made until pressed', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[role="tab"][data-section="absences"]');
+        await click(el, '[data-action="record"]');
+        let form = $(el, '[data-panel="record"]');
+        await setField(form, 'input[data-field="wholeDay"]', false);
+        await setField(form, 'input[data-field="start"]', '10:00');
+        expect(sent()).toEqual([]);
+        // The screen goes (another screen chosen) and comes back: what was typed is there.
+        document.body.removeChild(el);
+        const again = render();
+        const againSent = saves(again);
+        await click(again, '[role="tab"][data-section="absences"]');
+        await click(again, '[data-action="record"]');
+        form = $(again, '[data-panel="record"]');
+        expect([form.querySelector('input[data-field="wholeDay"]').checked, form.querySelector('input[data-field="start"]').value]).toEqual([false, '10:00']);
+        // Never pressed, so nothing is marked wrong yet.
+        expect(form.querySelector('input[data-field="start"]').getAttribute('aria-invalid')).toBe('false');
+        await setField(form, 'input[data-field="end"]', '11:00');
+        form.querySelector('input[data-field="teacherId"]').value = '';
+        form.querySelector('input[data-field="teacherId"]').dispatchEvent(new CustomEvent('input'));
+        await flush();
+        form.querySelector('[role="option"][data-id="t-cara"]').click();
+        await flush();
+        expect(againSent()).toEqual([]);
+        await click(again, '[data-action="save-absence"]');
+        expect(againSent().map((c) => c.record)).toEqual([{ teacherId: 't-cara', date: MONDAY, start: '10:00', end: '11:00', reason: null }]);
+    });
+});
+
+describe('SHOW-134 a change made while a new absence is being recorded is never lost', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    async function pickReason(el, reason) {
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = reason;
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+    }
+    const closeForm = () => (el) => click(el, '[data-panel="record"] [data-action="close-panel"]');
+
+    test('SHOW-134 LEAVE-16 changed after the press and closed before the answer: once made, the change goes to the absence made, never a second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        expect(sent()).toHaveLength(1);
+        await closeForm()(el);
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: MONDAY, reason: 'Sick' } });
+        // Its answer is still said where the admin is.
+        el.data = data({ absences: [{ ...MADE, reason: 'Sick' }] });
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Mon, Dec 7/);
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SHOW-134 LEAVE-16 changed after the press and closed: refused, everything typed comes back in Record absence, made only by the press', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        await closeForm()(el);
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        await click(el, '[data-action="record"]');
+        const form = $(el, '[data-panel="record"]');
+        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, form.querySelector('select[data-field="reason"]').value]).toEqual(['t-ben', 'Sick']);
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()[1].record).toMatchObject({ teacherId: 't-ben', reason: 'Sick' });
+        expect(sent()[1].record.id).toBeUndefined();
+    });
+
+    test('SHOW-134 LEAVE-16 Record absence opened again while the new one is still being made takes that save back: pressing again makes nothing twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        await closeForm()(el);
+        await click(el, '[data-action="record"]');
+        const form = $(el, '[data-panel="record"]');
+        expect([form.querySelector('select[data-field="reason"]').value, text($(el, '[data-status="record"]'))]).toEqual(['Sick', 'Saving…']);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toHaveLength(1);
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+    });
+});
+
+describe('SHOW-134 a new absence whose answer is late, refused or unknown is adopted once it appears', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    const UNKNOWN = "Kvell can't tell whether that saved; check it, then Try again.";
+    const heading = (el) => text($(el, '[data-panel="record"] h2'));
+
+    test('SHOW-134 LEAVE-16 a slow Record absence answered late becomes its Change editor: no second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        expect(sent()).toHaveLength(1);
+        // Records for other changes arrive first; then the records holding it, then its late answer.
+        el.data = data();
+        await flush();
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).toBeNull();
+        expect(heading(el)).toBe('Ben Sample');
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SHOW-134 LEAVE-16 an outcome that can\'t be told, then the absence appears on a reload: adopted, never offered to record again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).not.toBeNull();
+        // A later reload holds it after all.
+        el.data = data({ absences: [MADE] });
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).toBeNull();
+        expect(heading(el)).toBe('Ben Sample');
+        expect(sent()).toHaveLength(1);
+        // Changes now go to it, as a change.
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = 'Sick';
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+    });
+
+    test('D93 LEAVE-16 Record absence refused clearly made nothing: an absence another admin records for that day is never adopted, nothing sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        el.saved = { token: sent()[0].token, ok: false, error: 'Ben Sample is already absent then.' };
+        await flush();
+        el.data = data({ absences: [MADE] });
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).not.toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SHOW-134 LEAVE-16 refused, its form put away, then the absence appears: said, and Record absence starts afresh', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await click(el, '[data-panel="record"] [data-action="close-panel"]');
+        el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        el.data = data({ absences: [MADE] });
+        await flush();
+        expect(text($(el, '.note span'))).toMatch(/^Ben Sample's absence on Mon, Dec 7 is recorded after all/);
+        // Record absence starts afresh: it never offers that absence to record again.
+        await click(el, '[data-action="record"]');
+        expect($(el, '[data-panel="record"] input[data-field="teacherId"]').dataset.chosen ?? '').toBe('');
+        expect(sent()).toHaveLength(1);
+    });
+});
+
+describe('SHOW-134 saves outlive the Time off screen; a new absence is never recorded twice', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    async function pickReason(el, reason) {
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = reason;
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+    }
+    async function openRecord(el) {
+        await click(el, '[role="tab"][data-section="absences"]');
+        await click(el, '[data-action="record"]');
+    }
+
+    test('SHOW-134 LEAVE-16 the screen goes while a new absence is being made, back before its answer: Record absence takes that save back, never a second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        document.body.removeChild(el);
+        const back = render();
+        const sentBack = saves(back);
+        await openRecord(back);
+        expect([$(back, '[data-panel="record"] select[data-field="reason"]').value, text($(back, '[data-status="record"]'))]).toEqual(['Sick', 'Saving…']);
+        await click(back, '[data-action="save-absence"]');
+        expect(sentBack()).toEqual([]);
+        back.data = data({ absences: [MADE] });
+        back.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sentBack()).toEqual([expect.objectContaining({ type: 'saveRecord', kind: 'absence', record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
+    });
+
+    test('SHOW-134 LEAVE-16 the screen goes while a new absence is being made, the frame hears yes: back, the change goes to the absence made, never a second one', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        document.body.removeChild(el);
+        expect(frameHeard({ token: sent()[0].token, ok: true })).not.toBeNull();
+        const back = render(data({ absences: [MADE] }));
+        const sentBack = saves(back);
+        await openRecord(back);
+        // The absence made, opened: its own editor, not a fresh Record absence to press again.
+        expect($(back, '[data-action="save-absence"]')).toBeNull();
+        expect(sentBack().filter((c) => !c.record?.id)).toEqual([]);
+        expect(sentBack()).toEqual([expect.objectContaining({ record: expect.objectContaining({ id: 'a-new', reason: 'Sick' }) })]);
+    });
+
+    test('SHOW-134 an absence\'s change refused while the screen was gone comes back refused: nothing sent on opening it', async () => {
+        const el = render(data({ absences: [MADE] }));
+        const sent = saves(el);
+        await click(el, '[role="tab"][data-section="absences"]');
+        $(el, 'tr[data-id="a-new"]').click();
+        await flush();
+        await pickReason(el, 'Sick');
+        expect(sent()).toHaveLength(1);
+        document.body.removeChild(el);
+        frameHeard({ token: sent()[0].token, ok: false, error: 'No.' });
+        const back = render(data({ absences: [MADE] }));
+        const sentBack = saves(back);
+        await click(back, '[role="tab"][data-section="absences"]');
+        $(back, 'tr[data-id="a-new"]').click();
+        await flush();
+        expect([$(back, '[data-panel="record"] select[data-field="reason"]').value, sentBack(), Boolean($(back, '[data-panel="record"] [data-action="try-again"]'))]).toEqual(['Sick', [], true]);
     });
 });
 
@@ -158,5 +407,30 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         const none = render(data());
         expect($(none, '[data-note="address"]')).toBeNull();
         expect(text($(none, '[data-note="not-built"]'))).toMatch(/^Forwarding emails to Kvell isn't set up yet/);
+    });
+
+    test('SHOW-134 an absence closed while it is being recorded is still answered: "Saved", or the form as typed back again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await click(el, '[data-panel="record"] [data-action="close-panel"]');
+        expect($(el, '[data-panel="record"]')).toBeNull();
+        el.data = data({ absences: [{ id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null }] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
+
+        const no = render();
+        const noSent = saves(no);
+        await record(no, 't-cara');
+        await click(no, '[data-panel="record"] [data-action="close-panel"]');
+        no.saved = { token: noSent()[0].token, ok: false, error: 'Salesforce was busy.' };
+        await flush();
+        expect(text($(no, '.note span'))).toBe("Cara Float's absence on Mon, Dec 7 wasn't saved. What you typed is kept; open it again to finish.");
+        await click(no, '[data-action="record"]');
+        const form = $(no, '[data-panel="record"]');
+        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, text(form.querySelector('[data-note="held"]'))]).toEqual(['t-cara', 'Not saved yet']);
+        await click(no, '[data-action="save-absence"]');
+        expect(noSent()).toHaveLength(2);
     });
 });

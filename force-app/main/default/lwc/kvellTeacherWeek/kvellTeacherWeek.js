@@ -7,9 +7,10 @@ import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { whereWords } from 'c/kvellWhere';
 import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
+import { NO_SAVES, send as track, settle, reasonOf } from 'c/kvellSaveTracker';
+import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
 const ROLES = ['lead', 'assistant', 'float'];
-let tokens = 0; // each Make inactive's or cover removal's own token, so only the answer to it settles it
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
 const DEFAULT_HOURS = ['07:00', '18:00'];
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -57,10 +58,10 @@ export default class KvellTeacherWeek extends LightningElement {
     status = '';
     focusNext = null; // where focus goes after the next render
     asked = null; // the last date asked for, so each is asked for once
-    pendingInactive = null; // Make inactive sent and not yet answered: { token, teacherId }
-    removing = null; // the cover whose Remove is being asked about: { coverId, segKey, date, label, question }
-    pendingRemove = null; // a cover removal sent and not yet answered: { token, teacher, room, on, start, end }
-    pendingMove = null; // a block moved or copied, sent and not yet answered: { token, done, failed }
+    // Make inactive, a cover removed and a block moved or copied, each sent with its own token and
+    // settled only by the answer to it (kvellSaveTracker): { what: 'inactive' | 'remove' | 'move', ... }.
+    saves = NO_SAVES;
+    removing = NOT_ASKING; // the cover whose Remove is being asked about (kvellAskFirst): { id, question, segKey, date, label, pending }
     drag = null; // a block being dragged: { blockId, segKey, pointerId, x, y, dragging, to?, copy?, refused? }
     menu = null; // a block chosen: { blockId, segKey, date, mode: null | 'move' | 'copy', form: { weekday, start, end }, errors }
     clickAfterDrag = false; // the click a drop sends is not a choice
@@ -108,22 +109,18 @@ export default class KvellTeacherWeek extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        if (this.pendingMove && value?.token === this.pendingMove.token) {
-            const { done, failed } = this.pendingMove;
-            const why = typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
-            this.status = value.ok ? done : `${failed}: ${why || 'it could not be saved'}.`;
-            this.pendingMove = null;
+        const { saves, settled } = settle(this.saves, value);
+        if (!settled) return;
+        this.saves = saves;
+        if (settled.what === 'move') {
+            this.status = value.ok ? settled.done : `${settled.failed}: ${reasonOf(value.error)}.`;
             return;
         }
-        if (this.pendingRemove && value?.token === this.pendingRemove.token) {
-            this.status = coverRemovedText(this.pendingRemove, value, this.input.data?.words);
-            this.pendingRemove = null;
+        if (settled.what === 'remove') {
+            this.status = coverRemovedText(settled, value, this.input.data?.words);
             return;
         }
-        const pending = this.pendingInactive;
-        if (!pending || !value || value.token !== pending.token) return;
-        this.pendingInactive = null;
-        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === pending.teacherId);
+        const teacher = (this.input.data?.teachers ?? []).find((t) => t.id === settled.teacherId);
         const why = !value.ok && typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
         if (teacher?.active === false) this.status = `${this.view.name} is now inactive.`;
         else this.status = `${this.view.name} is still active${why ? `: ${why}` : ''}.`;
@@ -145,10 +142,8 @@ export default class KvellTeacherWeek extends LightningElement {
         // Another teacher starts again at the week containing today.
         this.asking = false;
         this.status = '';
-        this.pendingInactive = null;
-        this.removing = null;
-        this.pendingRemove = null;
-        this.pendingMove = null;
+        this.saves = NO_SAVES;
+        this.removing = NOT_ASKING;
         this.menu = null;
         this.drag = null;
         this.change({ teacherId: value, offset: 0 });
@@ -177,7 +172,7 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Another week: a question, a chosen block or a drag on this one goes. */
     leaveWeek() {
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.menu = null;
         this.drag = null;
     }
@@ -321,10 +316,8 @@ export default class KvellTeacherWeek extends LightningElement {
             this.status = moved.said;
             return;
         }
-        const token = `teacher-week-${++tokens}`;
-        this.pendingMove = { token, done: moved.done, failed: moved.failed };
         this.status = moved.said;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...moved.change, how: copy ? 'copy' : 'move', token } } }));
+        this.send({ ...moved.change, how: copy ? 'copy' : 'move' }, { what: 'move', done: moved.done, failed: moved.failed });
     }
 
     // ---------- a block's Move… and Copy… (TEACH-43), the route without dragging ----------
@@ -337,7 +330,7 @@ export default class KvellTeacherWeek extends LightningElement {
         }
         const { blockId, segKey } = event.currentTarget.dataset;
         const b = this.blockById(blockId);
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.asking = false;
         this.status = '';
         this.menu = { blockId, segKey, mode: null, form: { weekday: String(b.weekday), start: b.start, end: b.end }, errors: {} };
@@ -420,14 +413,12 @@ export default class KvellTeacherWeek extends LightningElement {
         const day = longDate(cover.date);
         const what = word('cover', words);
         this.menu = null;
-        this.removing = {
-            coverId,
+        this.removing = ask(coverId, `Remove this ${what}? ${this.view.name} ${word('covering', words)} ${room}, ${day}, ${spoken(cover.start, cover.end)}.`, {
             segKey,
             date: cover.date,
             label: `Remove this ${what}`,
-            question: `Remove this ${what}? ${this.view.name} ${word('covering', words)} ${room}, ${day}, ${spoken(cover.start, cover.end)}.`,
             pending: { teacher: this.view.name, room, on: ` on ${day}`, start: cover.start, end: cover.end }
-        };
+        });
         this.status = '';
         this.focusNext = '[data-action="cover-remove"]';
     }
@@ -435,12 +426,12 @@ export default class KvellTeacherWeek extends LightningElement {
     /** Keep sends nothing, and focus goes back to the cover block. */
     keepCover() {
         this.focusNext = `[data-seg-key="${this.removing.segKey}"]`;
-        this.removing = null;
+        this.removing = NOT_ASKING;
     }
 
     /** Escape on the Remove question answers Keep. */
     coverKey(event) {
-        if (event.key === 'Escape') this.keepCover();
+        if (escapeKeeps(event)) this.keepCover();
     }
 
     /**
@@ -448,13 +439,18 @@ export default class KvellTeacherWeek extends LightningElement {
      * in Salesforce's words. The block goes with the reload, so focus goes to its day's heading.
      */
     removeCover() {
-        const { coverId, date, pending } = this.removing;
-        const token = `teacher-week-${++tokens}`;
-        this.pendingRemove = { token, ...pending };
-        this.removing = null;
+        const { id: coverId, date, pending } = this.removing;
+        this.removing = NOT_ASKING;
         this.status = `Removing ${pending.teacher}'s ${word('cover', this.input.data?.words)}.`;
         this.focusNext = `.day-head[data-date="${date}"]`;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'cover', id: coverId, token } } }));
+        this.send({ type: 'removeRecord', kind: 'cover', id: coverId }, { what: 'remove', ...pending });
+    }
+
+    /** A change sent with a token of its own (kvellSaveTracker), settled only by the answer to it (`saved`). */
+    send(change, about) {
+        const out = track(this.saves, change, about, 'teacher-week');
+        this.saves = out.saves;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
     recordAbsence() {
@@ -479,15 +475,13 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** Escape on the Make inactive question cancels it, as Cancel does. */
     inactiveKey(event) {
-        if (event.key === 'Escape') this.cancelInactive();
+        if (escapeKeeps(event)) this.cancelInactive();
     }
 
     /** An inactive teacher is kept with their past days; nobody is deleted (ACCESS-3). */
     makeInactive() {
         const record = { id: this.input.teacherId, active: false };
-        const token = `teacher-week-${++tokens}`;
-        this.pendingInactive = { token, teacherId: this.input.teacherId };
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'teacher', record, token } } }));
+        this.send({ type: 'saveRecord', kind: 'teacher', record }, { what: 'inactive', teacherId: this.input.teacherId });
         this.focusNext = '[data-action="schedule"]';
         this.asking = false;
         this.status = `Making ${this.view.name} inactive.`;

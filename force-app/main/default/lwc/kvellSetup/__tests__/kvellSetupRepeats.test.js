@@ -1,5 +1,7 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Special days that repeat weekly (R23) in Setup's Special days section. Every name is invented.
@@ -34,8 +36,10 @@ const saves = (el) => {
         return change;
     });
 };
+/** SHOW-134: no Save to press; the editor's own finish, asked for by a press (Add special day, Try again), sends now. */
 async function click(el, selector) {
-    $(el, selector).click();
+    if (selector === '[data-save="special"]') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+    else $(el, selector).click();
     await flush();
 }
 // Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
@@ -54,6 +58,8 @@ async function type(input, value) {
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134).
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 // The box and its error: inside Kvell's date and time fields (U5), or beside the control.
@@ -62,6 +68,8 @@ const errorOf = (el, field) => { const node = special(el, field); return (node.s
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
+    forgetOrphans();
 });
 
 describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> until …"', () => {
@@ -75,8 +83,8 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
         expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every Friday');
         await type(special(el, 'label'), 'Friday early close');
         await tick($(el, '.editor input[value="hours"]'), true);
-        await type(special(el, 'closeTime'), '15:30');
         await tick(special(el, 'repeats'), true);
+        await type(special(el, 'closeTime'), '15:30');
         expect(boxOf(special(el, 'repeatUntil')).getAttribute('aria-required')).toBe('true');
         await click(el, '[data-save="special"]');
         expect(errorOf(el, 'repeatUntil')).toBe('Choose the last day it repeats.');
@@ -97,7 +105,6 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
         expect(special(el, 'repeats').checked).toBe(true);
         expect(special(el, 'repeatUntil').value).toBe('2027-01-08');
         await type(special(el, 'closeTime'), '15:00');
-        await click(el, '[data-save="special"]');
         expect(sent()[0].record).toEqual({ id: 's-fri', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:00', roomIds: [], repeatUntil: '2027-01-08' });
     });
 
@@ -126,36 +133,38 @@ describe('SETUP-72 removing a repeat in Setup removes every day of it, and says 
 });
 
 describe('SETUP-93 Setup shows the one special-day editor (D109)', () => {
-    test('SETUP-93 a room ticked clears the date\'s error it may have fixed; changing a repeat says it changes every day', async () => {
+    test('SETUP-93 a room ticked judges the date again (it may have fixed it); changing a repeat says it changes every day', async () => {
         const el = render();
+        const sent = saves(el);
         await click(el, '[data-section="special"]');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Trip');
         await type(special(el, 'date'), '2026-12-12');
         await click(el, '[data-save="special"]');
         expect(errorOf(el, 'date')).toBe('The center is closed on Saturdays already: a special day must change something.');
+        // The day is still a Saturday the center never opens, so the error is said again, and nothing is sent.
         await tick($(el, '.editor [data-id="r-pre"]'), true);
-        expect(errorOf(el, 'date')).toBe('');
-        await click(el, '[data-action="cancel"]');
+        expect([errorOf(el, 'date') !== '', sent()]).toEqual([true, []]);
         await click(el, '[data-edit="s-fri"]');
         expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Dec 11.');
     });
 });
 
 describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another section is open', () => {
-    test('SETUP-93 typed, away to The center and back: Escape keeps it, and leaving Setup still asks', async () => {
+    test('SETUP-93 SHOW-134 typed, away to The center and back: still open as it was; leaving Setup never asks', async () => {
         const el = render(center([]));
+        const sent = saves(el);
         await click(el, '[data-section="special"]');
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Staff training');
-        await type(special(el, 'date'), '2026-12-09');
         await click(el, '[data-section="center"]');
         await click(el, '[data-section="special"]');
-        expect(special(el, 'label').value).toBe('Staff training');
-        special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
-        await flush();
-        expect($(el, '.editor')).not.toBeNull();
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect([special(el, 'label').value, sent()]).toEqual(['Staff training', []]);
+        expect(el.isStillSaving()).toBe(false);
+        await type(special(el, 'date'), '2026-12-09');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
     });
 
     test('SETUP-93 SETUP-70 a repeat starting in another year says its year', async () => {

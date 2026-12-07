@@ -7,6 +7,8 @@ import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
+import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
+
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
@@ -169,8 +171,8 @@ export default class KvellApp extends LightningElement {
     }
 
     /**
-     * A teacher or room chosen in the search (SHOW-65): their week. With changes here not saved it
-     * says so and stays, as choosing a screen does (SHOW-35).
+     * A teacher or room chosen in the search (SHOW-65): their week, at once (changes save as the
+     * admin works, SHOW-134); only an import still saving says so and stays (SHOW-35).
      */
     openFound(event) {
         const { kind, id } = event.detail;
@@ -231,8 +233,8 @@ export default class KvellApp extends LightningElement {
     firstRun = false; // the first setup shows on Today: the center had no rooms or no teachers (SETUP-60)
     firstRunFinished = false; // Open Today was pressed: the first setup doesn't come back in this tab
 
-    leaveNote = ''; // said when a screen is chosen in the list while Setup, Rooms or Teachers has changes not saved
-    leavingTo = null; // that screen: chosen again, the frame goes there without the changes (SHOW-35)
+    leaveNote = ''; // said when a screen is chosen while an import is still saving (SHOW-35)
+    leavingTo = null; // that screen: chosen again, the frame goes there, stopping the import part way
     _saved;
 
     /**
@@ -246,7 +248,17 @@ export default class KvellApp extends LightningElement {
         return this._saved;
     }
     set saved(value) {
+        this.hear(value);
+    }
+
+    /** An answer to a change sent with a token, from the host. */
+    hear(value) {
         this._saved = value;
+        // A save handed over by a screen that has gone (SHOW-134): answered here, and a change kept
+        // after it sent now, so nothing typed is lost with the screen.
+        const heard = frameHeard(value);
+        if (heard?.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
+        if (heard) return;
         if (value && value.token === this.undoToken) {
             this.undoToken = null;
             this.frameNote = value.ok ? value.said || 'Undone.' : value.error || "It couldn't be undone.";
@@ -333,6 +345,8 @@ export default class KvellApp extends LightningElement {
         return this.state.data;
     }
     set data(value) {
+        // The records held now, for a change a screen that has gone leaves to the frame (SHOW-134).
+        noteRecords(value);
         this.update({ data: value });
     }
 
@@ -640,8 +654,8 @@ export default class KvellApp extends LightningElement {
     /**
      * A screen chosen in the list of screens: focus moves to the new screen's title, so it never
      * stays in the list looking like a second chosen screen, and the keyboard goes on into the screen.
-     * While Setup, Rooms or Teachers has changes not saved, the frame says so and stays; that screen
-     * chosen again goes there without them, as "Open their week" does (SHOW-35, TEACH-4).
+     * Nothing asks about changes not saved: they save as the admin works (D108, SHOW-134). Only an
+     * import still saving says so and stays; that screen chosen again goes there (SHOW-35).
      */
     chooseScreen(event) {
         const { screen } = event.detail;
@@ -651,16 +665,16 @@ export default class KvellApp extends LightningElement {
         this.show(event.detail);
     }
 
-    /** While Setup, Rooms or Teachers has changes not saved, the first choice of `key` says so and stays (SHOW-35). */
+    /** While an import is still saving (Today's first setup, Setup), the first choice of `key` says so and stays (SHOW-35). */
     mustStay(key, label) {
         const tag = screenOf(this.screen)?.editor;
         const editor = tag && this.template.querySelector(tag);
-        if (!editor?.hasUnsavedChanges() || this.leavingTo === key) return false;
+        if (!editor?.isStillSaving?.() || this.leavingTo === key) return false;
         // From the phone's menu (now closed), focus goes back to Menu, under the note.
         if (this.phone) this.focusNext = 'menu-button';
         else if (this.focusNext === 'menu-button') this.focusNext = null;
         this.leavingTo = key;
-        this.leaveNote = `Some changes here aren't saved. Save them first, or choose ${label} again to leave without them.`;
+        this.leaveNote = `The import is still saving. Wait for it to finish, or choose ${label} again to leave and stop it part way.`;
         return true;
     }
 
@@ -885,6 +899,9 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
+        const notes = takeFrameNotes();
+        if (notes.length) this.frameNote = notes.join(' ');
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
@@ -926,4 +943,3 @@ function moveBy(date, unit, n) {
     const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Number(date.slice(8)), last)).padStart(2, '0')}`;
 }
-

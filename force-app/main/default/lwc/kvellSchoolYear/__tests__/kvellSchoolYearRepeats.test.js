@@ -1,4 +1,6 @@
 import { createElement } from 'lwc';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { repeatWords } from 'c/kvellCalendarRules';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
@@ -31,8 +33,18 @@ const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? n
 const $$ = (el, s) => roots(el).flatMap((r) => [...r.querySelectorAll(s)]);
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
 const text = (el, s) => $(el, s)?.textContent;
+/**
+ * SHOW-134: no Save to press. Asked for by hand (Enter in a box, or the special-day editor's own
+ * finish), the change is sent now, as a Save press did.
+ */
 async function click(el, s) {
-    $(el, s).click();
+    const save = /^\[data-save="(\w+)"\]$/.exec(s);
+    // A press: a new one's own button (Add special day, Add special program, Place it), else Enter.
+    const press = save && el.shadowRoot.querySelector(save[1] === 'program' ? '[data-action="add-program-now"]' : '[data-action="place-it"]');
+    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+    else if (press) press.click();
+    else if (save) el.shadowRoot.querySelector(save[1] === 'program' ? '.program-form' : '.placing').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    else $(el, s).click();
     await flush();
 }
 // Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
@@ -53,6 +65,8 @@ const repeatErrors = (el) => $$(el, '.repeat .kv-error, .repeat c-kvell-date-fie
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 function saves(el) {
@@ -82,6 +96,8 @@ const ev = (summary, start, ...more) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, `
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
+    forgetOrphans();
 });
 
 describe('SETUP-71 the Calendar shows each repeat on every day it applies', () => {
@@ -155,18 +171,17 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Friday early close');
         await tick($(el, 'input[value="hours"]'), true);
-        await type($(el, '[data-special="closeTime"]'), '15:30');
         expect($(el, '[data-special="repeatUntil"]')).toBeNull();
         expect($(el, '.repeat .kv-check').textContent).toBe('Repeats every Friday');
         await tick($(el, '[data-special="repeats"]'), true);
-        await click(el, '[data-save="special"]');
+        await type($(el, '[data-special="closeTime"]'), '15:30');
         expect(repeatErrors(el)).toEqual(['Choose the last day it repeats.']);
         expect(sent()).toEqual([]);
         await type($(el, '[data-special="repeatUntil"]'), '2026-12-11');
-        expect(repeatErrors(el)).toEqual([]);
-        await click(el, '[data-save="special"]');
         expect(repeatErrors(el)).toEqual(['Choose a day after Fri, Dec 11, 2026.']);
         await type($(el, '[data-special="repeatUntil"]'), '2027-06-18');
+        expect(repeatErrors(el)).toEqual([]);
+        expect(sent()).toEqual([]);
         await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18' } }]);
         await answer(el, center([{ id: 'new', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18', skippedDates: [] }]));

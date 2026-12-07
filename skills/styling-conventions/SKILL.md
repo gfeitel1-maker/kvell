@@ -110,15 +110,17 @@ Never put a card inside a card. For an inner grouping inside a card, use a borde
 | `kv-button` | solid blue, white words, 600, padding 8px 14px, 8px corners, lifts on hover | the one main action of a card or panel (Save, Accept, Send, Make inactive, the yes of an ask-first) |
 | `kv-button kv-button_secondary` | white, blue outline and words | every other action (Add, Cancel, Change, Choose a file, Close) |
 | `+ kv-button_small` | padding 4px 8px, `--kv-text-sm` | actions inside a row, a table cell, a panel head (Close), toggles and filter chips |
-| `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, Cancel beside Save the text, "Add to Monday" |
+| `kv-button kv-button_text` | blue words, no outline, no fill, underline on hover, at least 24px tall | a quiet action in a row: Remove, Don't send, "Add to Monday" |
 | `kv-button … kv-selected` | the chosen shade plus a 1px inset blue ring that completes the outline (D73) | a toggle that is on: Today, This week, This month, a chosen filter chip. Pair it with `aria-pressed` or `aria-checked`. |
 | `[disabled]` or `[aria-disabled='true']` | white, grey border, muted words, no lift, default cursor | can't be used now. The reason goes in a hint (`kv-label`) or `title`. "You are here" is shown as chosen, not as disabled. |
 
 Every button also gets **`kv-focus`** (the keyboard ring). Labels are a verb plus an object. One `kv-button` without `_secondary` per card or panel.
 ```html
-<div class="kv-actions">
-    <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>Save</button>
-    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+<!-- Editors save as the admin works (D108, SHOW-134): no Save button. The row shows only while
+     changes are held unsaved; Try again only after a refusal. -->
+<div lwc:if={isHeld} class="kv-actions">
+    <button lwc:if={isRefused} type="button" class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+    <button type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
     <span class="kv-label">Not saved yet</span>
 </div>
 ```
@@ -218,7 +220,7 @@ The hatch only ever means under. Every mark also carries words: a visible count 
 | `kv-error` | a `<span>` under the control, given an `id` | the error. Point `aria-describedby` at it and set `aria-invalid` on the control. Empty, it takes no room. |
 | `kv-fieldset` | a `<fieldset>` of checkboxes or radios | no frame, a grid with an 8px gap; its `<legend>` (no class) is a bold sm label inside the group; a `<p>` hint in it has no margins. Add `kv-box` after it for a framed group (Time off's "What it asks for"). |
 | `kv-pair` | a `<div>` around two fields | side by side, equal columns, 12px gap, tops in line |
-| `kv-actions` | the action row | flex, wrap, 8px gap, centred: the main button first, then Cancel, then "Not saved yet" |
+| `kv-actions` | the action row | flex, wrap, 8px gap, centred: the main button first (Try again, after a refusal), then Cancel, then "Not saved yet" |
 
 ```html
 <label class="kv-field">
@@ -349,7 +351,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 **Forms.**
 - Fields are `kv-field`s in a grid. Two side by side go in `kv-pair`. Many go in an auto-fill grid (Setup `.fields`, minmax 200px). A field that spans the row is `.wide` (`grid-column: 1 / -1`).
 - A group of checkboxes or radios is a `<fieldset class="kv-fieldset">` with a plain `<legend>`.
-- The action row is `kv-actions`: the main button first, then Cancel, then the "Not saved yet" `kv-label`.
+- The action row is `kv-actions`: the main button first, then Cancel, then the "Not saved yet" `kv-label`. An editor that saves as the admin works (SHOW-134) has no Save: its row shows only while changes are held unsaved, with Try again after a refusal; the saving status ("Saving…", "Saved.") goes in the screen's `role="status"` line.
 
 **Asking first, on the line** (never a modal: "Remove it?", "Send 5 messages?", "Make inactive?"). The question and its two answers appear where the admin acted.
 - In a row or table cell: the question as a `kv-label` span, then a small `kv-button` (the yes) and a small secondary "Keep".

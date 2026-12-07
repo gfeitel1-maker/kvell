@@ -1,6 +1,8 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { toRecordFields, toCenterData } from 'c/kvellRecords';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name and address here is invented.
@@ -33,13 +35,16 @@ async function type(el, value) {
 }
 /** The texts a field's aria-describedby points at, in order (ids are made unique when rendered). */
 const described = (el, input) => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => $(el, `[id="${id}"]`).textContent);
+/** The box left: its change is finished and saved when it can be (SHOW-134). */
 async function save(el) {
-    $(el, '[data-save="center"]').click();
+    $(el, 'input[data-field="kvellEmail"]').dispatchEvent(new CustomEvent('change'));
     await flush();
 }
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
+    forgetOrphans();
 });
 
 describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup', () => {

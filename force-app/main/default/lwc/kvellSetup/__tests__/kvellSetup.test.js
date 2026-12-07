@@ -1,6 +1,8 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { DEFAULT_WORDS } from 'c/kvellWords';
+import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 function center(extra = {}) {
@@ -45,6 +47,7 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 }
 
 const flush = () => Promise.resolve();
+const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
@@ -60,7 +63,7 @@ const saves = (el) => {
     // Each change carries its own token; what was asked for is the rest of it.
     return () => handler.mock.calls.map((c) => {
         const { token, ...change } = c[0].detail.change;
-        expect(token).toMatch(/^setup-\d+$/);
+        expect(token).toMatch(/^(setup|special)-\d+$/);
         return change;
     });
 };
@@ -81,13 +84,47 @@ async function type(input, value) {
     }
     await flush();
 }
-async function tick(input, checked) {
-    input.checked = checked;
+/** A plain box left: the change typed in it is finished (SHOW-134). */
+async function leave(input) {
     input.dispatchEvent(new CustomEvent('change'));
     await flush();
 }
+/** One step through a list (an arrow key, or a pick): kept, not finished (SHOW-134). */
+async function step(select, value) {
+    select.value = value;
+    select.dispatchEvent(new CustomEvent('input'));
+    select.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+/** A choice picked in a list and the list left: the change is finished. */
+async function choose(select, value) {
+    await step(select, value);
+    select.dispatchEvent(new CustomEvent('blur'));
+    await flush();
+}
+async function tick(input, checked) {
+    input.checked = checked;
+    input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
+    await flush();
+}
+/**
+ * SHOW-134: there is no Save to press; Enter in a section (or the special-day editor's own finish
+ * asked for by a press: Add special day for a new day, Try again, Enter on a saved one) sends the
+ * change now, as a Save press did.
+ */
+function saveNow(el, what) {
+    if (what === 'special') {
+        el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+        return;
+    }
+    el.shadowRoot.querySelector('.form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+}
 async function click(el, selector) {
-    $(el, selector).click();
+    const save = /^\[data-save="(\w+)"\]$/.exec(selector);
+    if (save) saveNow(el, save[1]);
+    else $(el, selector).click();
     await flush();
 }
 // Every error shown, in order, those inside Kvell's time and date fields included.
@@ -105,6 +142,8 @@ const shownZone = (select) => [...select.options].filter((o) => o.value === sele
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
+    forgetOrphans();
 });
 
 describe('setup', () => {
@@ -150,7 +189,7 @@ describe('setup', () => {
         expect(nothing.data).toBeUndefined();
     });
 
-    test('SETUP-2 the center\'s name, hours, open days and time zone are saved together', async () => {
+    test('SETUP-2 SHOW-134 the center\'s name, hours, open days and time zone are saved together, as each change is finished', async () => {
         const el = render();
         const sent = saves(el);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'closeTime').value, field(el, 'timeZone').value])
@@ -158,20 +197,28 @@ describe('setup', () => {
         expect($$(el, '[data-day]').map((d) => [d.parentElement.textContent, d.checked])).toEqual([
             ['Monday', true], ['Tuesday', true], ['Wednesday', true], ['Thursday', true], ['Friday', true], ['Saturday', false], ['Sunday', false]
         ]);
+        // No Save to press: a key typed sends nothing, leaving the box sends the center as Save did.
+        expect($(el, '[data-save="center"]')).toBeNull();
         await type(field(el, 'name'), '  Maple Street  ');
+        expect(sent()).toEqual([]);
+        await leave(field(el, 'name'));
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: {
+            id: 'ctr', name: 'Maple Street', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York' } }]);
+        expect($(el, '[role="status"]').textContent).toBe('Saving…');
+        expect($(el, '[data-section="center"] .unsaved')).toBeNull();
+        // Changes finished while it saves go once it is answered, as one change.
         await type(field(el, 'openTime'), '07:30');
         await tick($(el, '[data-day="6"]'), true);
         await tick($(el, '[data-day="1"]'), false);
         // Chosen from the list by its plain name, saved by its full name.
         expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Eastern (New York)']);
-        await type(field(el, 'timeZone'), 'America/Chicago');
-        expect($(el, '[data-section="center"] .unsaved').textContent).toBe('Not saved yet');
-        await click(el, '[data-save="center"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: {
-            id: 'ctr', name: 'Maple Street', openTime: '07:30', closeTime: '18:00', openWeekdays: [2, 3, 4, 5, 6], timeZone: 'America/Chicago' } }]);
+        await choose(field(el, 'timeZone'), 'America/Chicago');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center({ name: 'Maple Street' }));
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: {
+            id: 'ctr', name: 'Maple Street', openTime: '07:30', closeTime: '18:00', openWeekdays: [2, 3, 4, 5, 6], timeZone: 'America/Chicago' } });
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        // Not saved until the records show it (SETUP-7).
-        expect($(el, '[data-section="center"] .unsaved').textContent).toBe('Not saved yet');
+        // Saved only when the records show it (SETUP-7).
         await answer(el, center({ name: 'Maple Street', openTime: '07:30', openWeekdays: [6, 2, 3, 4, 5], timeZone: 'America/Chicago' }));
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
         expect($(el, '[data-section="center"] .unsaved')).toBeNull();
@@ -209,11 +256,11 @@ describe('setup', () => {
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', "Choose the center's time zone."]);
         expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Choose a time zone']);
-        // Text Kvell's time field can't read leaves no time (SETUP-77).
+        // Text Kvell's time field can't read is never taken as blank: refused in words, nothing sent (SETUP-77).
         await type(field(el, 'openTime'), 'seven');
         await type(field(el, 'timeZone'), 'UTC');
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Enter a time.']);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Write a time such as 7:30 AM or 2:15 PM.']);
         expect(field(el, 'name').getAttribute('aria-invalid')).toBeNull();
     });
 
@@ -229,17 +276,17 @@ describe('setup', () => {
         await click(offset, '[data-save="center"]');
         expect(errors(offset)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
         expect([sent(), offsetSent()]).toEqual([[], []]);
-        // Etc/UTC and "utc" are UTC: the list shows UTC, and saving sends its full name.
+        // Etc/UTC and "utc" are UTC: the list shows UTC, and a change saves its full name.
         for (const held of ['Etc/UTC', 'utc']) {
             const utc = render(center({ timeZone: held }));
             const utcSent = saves(utc);
             expect(shownZone(field(utc, 'timeZone')).map((o) => o.textContent)).toEqual(['UTC (no daylight saving)']);
-            await click(utc, '[data-save="center"]');
+            await type(field(utc, 'name'), 'Renamed');
+            await leave(field(utc, 'name'));
             expect(utcSent()[0].record.timeZone).toBe('UTC');
         }
-        // Picking another from the list clears the error.
-        await type(field(el, 'timeZone'), 'America/Phoenix');
-        await click(el, '[data-save="center"]');
+        // Picking another from the list clears the error, and saves.
+        await choose(field(el, 'timeZone'), 'America/Phoenix');
         expect(sent()[0].record.timeZone).toBe('America/Phoenix');
     });
 
@@ -247,8 +294,9 @@ describe('setup', () => {
         const el = render(center({ openWeekdays: [1, 'Funday', 3] }));
         const sent = saves(el);
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, false, true, false, false, false, false]);
-        expect($(el, '.unknown-days').textContent).toBe('An unknown day in the records will be removed when you save.');
-        await click(el, '[data-save="center"]');
+        expect($(el, '.unknown-days').textContent).toBe('An unknown day in the records is removed when the center next saves.');
+        await type(field(el, 'name'), 'Renamed');
+        await leave(field(el, 'name'));
         expect(sent()[0].record.openWeekdays).toEqual([1, 3]);
         const none = render(center({ openWeekdays: ['Funday'] }));
         expect($$(none, '[data-day]').every((d) => !d.checked)).toBe(true);
@@ -301,7 +349,7 @@ describe('setup', () => {
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: { room: 'classroom', rooms: 'classrooms', teacher: 'educator', message: 'note' } } }]);
     });
 
-    test('SETUP-3 Back to Kvell\'s words fills in the defaults, saved only when the admin saves; a word too long is refused', async () => {
+    test('SETUP-3 SHOW-134 Back to Kvell\'s words asks first, then saves Kvell\'s words as one change that Undo takes back; a word too long is refused', async () => {
         const data = center();
         data.words = { rooms: 'classrooms' };
         const el = render(data);
@@ -310,32 +358,35 @@ describe('setup', () => {
         await click(el, '[data-action="default-words"]');
         // It asks first, and nothing changes until the admin says to put them back.
         expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, focused(el).dataset.action])
-            .toEqual(["Put the center's 1 word back to Kvell's? It is lost once you save.", 'classrooms', 'defaults-yes']);
-        await click(el, '[data-action="defaults-yes"]');
-        // U22: Undo takes focus and puts the center's words back; nothing was saved.
-        expect([$(el, '.confirm'), focused(el).dataset.action]).toEqual([null, 'undo-defaults']);
-        expect($(el, '[data-key="rooms"]').value).toBe('');
-        expect($(el, '[data-action="default-words"]')).toBeNull();
-        expect($(el, '[role="status"]').textContent).toBe("Kvell's words are filled in. Save to use them, or Undo.");
-        await click(el, '[data-action="undo-defaults"]');
-        expect([$(el, '[data-key="rooms"]').value, focused(el).dataset.action, $(el, '[data-action="undo-defaults"]')]).toEqual(['classrooms', 'default-words', null]);
-        expect($(el, '[role="status"]').textContent).toBe("The center's words are back in their boxes.");
-        expect($(el, '[data-action="cancel-section"]')).toBeNull();
-        await click(el, '[data-action="default-words"]');
-        await click(el, '[data-action="defaults-yes"]');
+            .toEqual(["Put the center's 1 word back to Kvell's? Undo brings it back.", 'classrooms', 'defaults-yes']);
         expect(sent()).toEqual([]);
+        await click(el, '[data-action="defaults-yes"]');
+        expect([$(el, '.confirm'), $(el, '[data-key="rooms"]').value, $(el, '[data-action="default-words"]')]).toEqual([null, '', null]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: {} } }]);
+        expect([$(el, '[role="status"]').textContent, focused(el).dataset.heading]).toEqual(['Saving…', '']);
+        expect($(el, '[data-action="undo-defaults"]')).toBeNull();
+        // The frame's Undo puts the center's word back: the records arrive with it, and the box follows them.
+        const back = center();
+        back.words = {};
+        await answer(el, back);
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        el.data = data;
+        await flush();
+        expect($(el, '[data-key="rooms"]').value).toBe('classrooms');
         await type($(el, '[data-key="nap"]'), 'x'.repeat(41));
-        await click(el, '[data-save="words"]');
+        await leave($(el, '[data-key="nap"]'));
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Use 40 characters or fewer.']);
         expect($(el, '[data-key="nap"]').getAttribute('aria-invalid')).toBe('true');
+        expect(sent()).toHaveLength(1);
         await type($(el, '[data-key="nap"]'), '');
-        await click(el, '[data-save="words"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', words: {} } }]);
+        await leave($(el, '[data-key="nap"]'));
+        expect(sent()).toHaveLength(1);
     });
 
-    test('SETUP-4 absence reasons: add, rename, move up and down, remove, then saved in order', async () => {
+    test('SETUP-4 SHOW-134 absence reasons: add, rename, move up and down, each saved as it is done, in order', async () => {
         const el = render();
         const sent = saves(el);
+        const data = () => center({ absenceReasons: sent().at(-1).record.absenceReasons });
         await open(el, 'reasons');
         const names = () => $$(el, '.reason-input').map((i) => i.value);
         expect(names()).toEqual(['Sick', 'Vacation', 'Training']);
@@ -344,7 +395,9 @@ describe('setup', () => {
         await click(el, '[data-action="add-reason"]');
         expect(names()).toEqual(['Sick', 'Vacation', 'Training', 'Appointment']);
         expect($(el, '.new-reason').value).toBe('');
-        expect($(el, '[role="status"]').textContent).toBe('Added Appointment. Save to keep it.');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Sick', 'Vacation', 'Training', 'Appointment'] } }]);
+        expect($(el, '[role="status"]').textContent).toBe('Saving…');
+        await answer(el, data());
         await type($(el, '.new-reason'), 'Family');
         const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
         $(el, '.new-reason').dispatchEvent(enter);
@@ -353,35 +406,54 @@ describe('setup', () => {
         $(el, '.new-reason').dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
         await flush();
         expect(names()).toEqual(['Sick', 'Vacation', 'Training', 'Appointment', 'Family']);
+        await answer(el, data());
         await type($$(el, '.reason-input')[1], 'Planned leave');
-        const keyOf = (i) => $$(el, '.reason-input')[i].dataset.key;
-        const training = keyOf(2);
-        await click(el, `[data-key="${training}"][data-by="-1"]`);
+        expect(sent()).toHaveLength(2);
+        await leave($$(el, '.reason-input')[1]);
+        expect(sent()[2].record.absenceReasons).toEqual(['Sick', 'Planned leave', 'Training', 'Appointment', 'Family']);
+        await answer(el, data());
+        await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect(names()).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 5.');
-        expect(focused(el).dataset.key).toBe(training);
-        expect(focused(el).dataset.by).toBe('-1');
-        await click(el, `[data-key="${training}"][data-by="-1"]`);
+        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
+        expect(sent()[3].record.absenceReasons).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
+        await answer(el, data());
+        await click(el, '[data-key="reason-1"][data-by="-1"]');
         expect(names()[0]).toBe('Training');
         // At the top its Move up turns off, so focus goes to its name.
         expect(focused(el).className).toContain('reason-input');
-        expect(focused(el).dataset.key).toBe(training);
-        expect($(el, `[data-key="${training}"][data-by="-1"]`).disabled).toBe(true);
-        expect($(el, `[data-key="${training}"][data-by="-1"]`).getAttribute('aria-label')).toBe('Move Training up');
-        const family = keyOf(4);
-        expect($(el, `[data-key="${family}"][data-by="1"]`).disabled).toBe(true);
-        await click(el, `[data-key="${keyOf(3)}"][data-by="1"]`);
+        expect(focused(el).dataset.key).toBe('reason-0');
+        expect($(el, '[data-key="reason-0"][data-by="-1"]').disabled).toBe(true);
+        expect($(el, '[data-key="reason-0"][data-by="-1"]').getAttribute('aria-label')).toBe('Move Training up');
+        expect($(el, '[data-key="reason-4"][data-by="1"]').disabled).toBe(true);
+        await answer(el, data());
+        await click(el, '[data-key="reason-3"][data-by="1"]');
         expect(names()).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
-        const sick = keyOf(1);
-        await click(el, `[data-key="${sick}"][data-remove-reason]`);
-        expect(names()).toEqual(['Training', 'Planned leave', 'Family', 'Appointment']);
-        expect($(el, '[role="status"]').textContent).toBe('Removed Sick. Save to keep the change.');
-        expect(focused(el).value).toBe('Planned leave');
-        await click(el, '[data-save="reasons"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Training', 'Planned leave', 'Family', 'Appointment'] } }]);
+        expect(sent().at(-1).record.absenceReasons).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
     });
 
-    test('SETUP-4 a blank, too long or repeated reason is refused in words; removing the last leaves focus on the new one', async () => {
+    test('SETUP-4 SHOW-135 removing a reason saves the list, so it asks first on its line; Keep or Escape keeps it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'reasons');
+        const names = () => $$(el, '.reason-input').map((i) => i.value);
+        await click(el, '[data-remove-reason="reason-0"]');
+        expect([$(el, '.reason-actions .kv-label').textContent, focused(el)]).toEqual(['Remove it?', $(el, '[data-confirm-reason="reason-0"]')]);
+        expect($(el, '[data-confirm-reason="reason-0"]').getAttribute('aria-label')).toBe('Yes, remove Sick');
+        await click(el, '[data-keep-reason="reason-0"]');
+        expect([names(), focused(el), sent()]).toEqual([['Sick', 'Vacation', 'Training'], $(el, '[data-remove-reason="reason-0"]'), []]);
+        await click(el, '[data-remove-reason="reason-0"]');
+        $(el, '[data-confirm-reason="reason-0"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([names(), focused(el), sent()]).toEqual([['Sick', 'Vacation', 'Training'], $(el, '[data-remove-reason="reason-0"]'), []]);
+        await click(el, '[data-remove-reason="reason-0"]');
+        await click(el, '[data-confirm-reason="reason-0"]');
+        expect(names()).toEqual(['Vacation', 'Training']);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Vacation', 'Training'] } }]);
+        expect(focused(el).value).toBe('Vacation');
+    });
+
+    test('SETUP-4 a blank, too long or repeated reason is refused in words and nothing is sent; removing the last leaves focus on the new one', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'reasons');
@@ -398,12 +470,13 @@ describe('setup', () => {
         await type(inputs[0], ' ');
         await type(inputs[1], ' SICK ');
         await type(inputs[2], 'z'.repeat(81));
-        await click(el, '[data-save="reasons"]');
+        await leave(inputs[2]);
         expect(sent()).toEqual([]);
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Name this reason or remove it.', 'Use 80 characters or fewer.']);
+        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
         await type(inputs[0], 'Sick');
         await type(inputs[2], 'Training');
-        await click(el, '[data-save="reasons"]');
+        await leave(inputs[2]);
         expect(errors(el)).toEqual(['One thing to fix before saving.', '"SICK" is on the list twice.']);
         expect($$(el, '.reason-input')[1].getAttribute('aria-invalid')).toBe('true');
         // A blank row reads by its number; removing every row leaves focus on the new reason.
@@ -412,28 +485,28 @@ describe('setup', () => {
         $$(el, '[data-by="1"]')[1].click();
         await flush();
         expect($(el, '[role="status"]').textContent).toBe('Reason is now number 3 of 3.');
-        for (let i = 0; i < 3; i++) await click(el, '[data-remove-reason]');
-        expect($(el, '[role="status"]').textContent).toBe('Removed reason. Save to keep the change.');
+        for (let i = 0; i < 3; i++) {
+            await click(el, '[data-remove-reason]');
+            await click(el, '[data-confirm-reason]');
+        }
         expect(focused(el).className).toContain('new-reason');
-        await click(el, '[data-save="reasons"]');
+        // Only the empty list could be saved: one change, sent once.
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: [] } }]);
     });
 
-    test('SETUP-4 a reason typed but not added stops the save, in words, and marks the list not saved yet', async () => {
+    test('SETUP-4 SHOW-134 a reason typed but not added stays in its box, kept while the admin is away, and is never saved until added', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'reasons');
-        await type($(el, '.new-reason'), '   ');
-        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
         await type($(el, '.new-reason'), 'Jury duty');
-        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
-        await click(el, '[data-save="reasons"]');
-        expect(sent()).toEqual([]);
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Add this reason or clear it before saving.']);
-        expect(focused(el)).toBe($(el, '.new-reason'));
-        await click(el, '[data-action="add-reason"]');
-        await click(el, '[data-save="reasons"]');
-        expect(sent()[0].record.absenceReasons).toEqual(['Sick', 'Vacation', 'Training', 'Jury duty']);
+        expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
+        document.body.removeChild(el);
+        const back = render();
+        const sentBack = saves(back);
+        await open(back, 'reasons');
+        expect($(back, '.new-reason').value).toBe('Jury duty');
+        await click(back, '[data-action="add-reason"]');
+        expect([sent(), sentBack()[0].record.absenceReasons]).toEqual([[], ['Sick', 'Vacation', 'Training', 'Jury duty']]);
     });
 
     test('SETUP-4 words and reasons are saved on the center, so it must be saved first', async () => {
@@ -442,10 +515,10 @@ describe('setup', () => {
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Sick');
         await click(el, '[data-action="add-reason"]');
-        await click(el, '[data-save="reasons"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first (under The center)."]);
         await open(el, 'words');
-        await click(el, '[data-save="words"]');
+        await type($(el, '[data-key="room"]'), 'class');
+        await leave($(el, '[data-key="room"]'));
         expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first (under The center)."]);
         expect(sent()).toEqual([]);
     });
@@ -467,41 +540,53 @@ describe('setup', () => {
         expect($(el, '[data-remove="s-new"]').className).toBe('kv-button kv-button_text kv-focus');
     });
 
-    test('SETUP-5 add a special day: closed all day for chosen rooms, or open late and close early', async () => {
+    test('SETUP-5 SHOW-134 add a special day: made the first time it can be saved, then changed as itself', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'special');
         await click(el, '.add-special');
         expect($(el, '.editor').getAttribute('aria-label')).toBe('Add special day');
         expect(focused(el)).toBe(special(el, 'date'));
-        expect($(el, '.add-special').disabled).toBe(true);
         expect($$(el, '.editor [data-id]').map((c) => [c.parentElement.textContent, c.checked])).toEqual([['Toddlers', false], ['Pre-K', false]]);
         expect($(el, '.editor input[value="closed"]').checked).toBe(true);
         expect(special(el, 'openTime')).toBeNull();
+        // The date alone can't be saved: nothing is sent, and the missing name is said in place.
         await type(special(el, 'date'), '2027-01-04');
+        expect(sent()).toEqual([]);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
+        expect($(el, '[data-section="special"] .unsaved').textContent).toBe('Not saved yet');
         await type(special(el, 'label'), ' Snow ');
-        await tick($(el, '.editor [data-id="r-tod"]'), true);
-        await click(el, '[data-save="special"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-01-04', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] } }]);
+        expect(sent()).toEqual([]);
+        await leave(special(el, 'label'));
+        // Nothing is made before its press, Add special day (SHOW-134).
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-01-04', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [] } }]);
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        expect($(el, '.editor')).not.toBeNull();
+        // A room ticked meanwhile goes once the day is made, as a change to that day, never a second day.
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        expect(sent()).toHaveLength(1);
         const saved = center();
-        saved.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: ['r-tod'] });
+        saved.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
+        await answer(el, saved);
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'specialDay', record: { id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] } });
+        saved.center.specialDays.at(-1).roomIds = ['r-tod'];
         await answer(el, saved);
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
-        expect($(el, '.editor')).toBeNull();
-        expect(focused(el)).toBe($(el, '.add-special'));
+        // Close puts it away; another Add starts afresh.
+        await click(el, '[data-action="close-special"]');
+        expect([$(el, '.editor'), focused(el)]).toEqual([null, $(el, '[data-edit="s-snow"]')]);
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-01-05');
         await type(special(el, 'label'), 'Short day');
         await tick($(el, '.editor input[value="hours"]'), true);
         await type(special(el, 'openTime'), '08:00');
-        await type(special(el, 'closeTime'), '15:00');
         await click(el, '[data-save="special"]');
-        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-01-05', label: 'Short day', closed: false, openTime: '08:00', closeTime: '15:00', roomIds: [] } });
+        expect(sent()[2].record).toEqual({ date: '2027-01-05', label: 'Short day', closed: false, openTime: '08:00', closeTime: null, roomIds: [] });
     });
 
-    test('SETUP-5 edit a special day: its row is shaded, a room no longer in use stays listed to untick; Cancel saves nothing', async () => {
+    test('SETUP-5 SHOW-134 change a special day: its row is shaded, a room no longer in use stays listed to untick; Cancel drops what can\'t be saved', async () => {
         const data = center();
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
         data.center.specialDays[1].roomIds = ['r-pre', 'r-old', 'r-gone'];
@@ -517,46 +602,28 @@ describe('setup', () => {
         expect($$(el, '.editor [data-id]').map((c) => [c.parentElement.textContent, c.checked])).toEqual([
             ['Toddlers', false], ['Pre-K', true], ['Old room (not in use)', true], ['(no name) (not in use)', true]
         ]);
-        await tick($(el, '.editor [data-id="r-old"]'), false);
-        await tick($(el, '.editor [data-id="r-gone"]'), false);
+        // Rooms no longer in use can't be saved: each change is held, said, and Cancel puts the day back.
         await type(special(el, 'closeTime'), '12:00');
+        expect(sent()).toEqual([]);
         expect($(el, '[data-section="special"] .unsaved').textContent).toBe('Not saved yet');
         await click(el, '[data-action="cancel"]');
-        expect(sent()).toEqual([]);
-        expect($(el, '.editor')).toBeNull();
-        expect($(el, '[data-section="special"] .unsaved')).toBeNull();
-        // Escape closes the editor too; another key doesn't.
+        expect([sent(), special(el, 'closeTime').value, $(el, '[data-section="special"] .unsaved')]).toEqual([[], '13:00', null]);
+        // Another day's Change: the open one gives way without a word.
+        await click(el, '[data-edit="s-old"]');
+        expect($(el, '.editor h3').textContent).toBe('Change Thanksgiving');
         await click(el, '[data-edit="s-new"]');
+        await tick($(el, '.editor [data-id="r-old"]'), false);
+        await tick($(el, '.editor [data-id="r-gone"]'), false);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: {
+            id: 's-new', date: '2026-12-18', label: 'Staff training', closed: false, openTime: null, closeTime: '13:00', roomIds: ['r-pre'] } }]);
+        // Escape closes it, as Close does; another key doesn't.
         special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
         await flush();
         expect($(el, '.editor')).not.toBeNull();
         special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flush();
         expect($(el, '.editor')).toBeNull();
-        expect(focused(el)).toBe($(el, '.add-special'));
-        await click(el, '[data-edit="s-new"]');
-        await tick($(el, '.editor [data-id="r-old"]'), false);
-        await tick($(el, '.editor [data-id="r-gone"]'), false);
-        await type(special(el, 'closeTime'), '12:00');
-        await click(el, '[data-save="special"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: {
-            id: 's-new', date: '2026-12-18', label: 'Staff training', closed: false, openTime: null, closeTime: '12:00', roomIds: ['r-pre'] } }]);
-        // While an editor is open, no row's Edit can replace it.
-        expect($$(el, '[data-edit]').every((b) => b.disabled)).toBe(true);
-        $(el, '[data-edit="s-old"]').click();
-        await flush();
-        expect($(el, '.editor h3').textContent).toBe('Change Staff training');
-        const edited = center();
-        edited.center.specialDays[1] = { ...edited.center.specialDays[1], closeTime: '12:00' };
-        await answer(el, edited);
-        expect($(el, '.editor')).toBeNull();
-        expect($$(el, '[data-edit]').some((b) => b.disabled)).toBe(false);
-        await click(el, '[data-edit="s-old"]');
-        await tick($(el, '.editor input[value="hours"]'), true);
-        await type(special(el, 'openTime'), '10:00');
-        await tick($(el, '.editor input[value="closed"]'), true);
-        await click(el, '[data-save="special"]');
-        expect(sent()[1].record).toEqual({ id: 's-old', date: '2026-11-26', label: 'Thanksgiving', closed: true, openTime: null, closeTime: null, roomIds: [] });
+        expect(focused(el)).toBe($(el, '[data-edit="s-new"]'));
     });
 
     test('SETUP-5 removing a special day asks first; Keep keeps it', async () => {
@@ -607,7 +674,6 @@ describe('setup', () => {
         await type(special(el, 'date'), '2027-02-30');
         await type(special(el, 'label'), 'n'.repeat(81));
         await tick($(el, '.editor input[value="hours"]'), true);
-        await click(el, '[data-save="special"]');
         expect(errors(el)).toEqual([
             '3 things to fix before saving.',
             'Choose a date.',
@@ -625,16 +691,19 @@ describe('setup', () => {
             [['07:00', '18:00'], ['Those are the usual hours: a special day must change something.']],
             [['', '07:00'], ['That leaves no open hours. To close for the day, choose "Closed all day".']]
         ];
+        // Each pair given at once, as one change, so the step between them isn't saved.
+        const editor = el.shadowRoot.querySelector('c-kvell-special-day-editor');
         for (const [[openTime, closeTime], expected] of tries) {
-            await type(special(el, 'openTime'), openTime);
-            await type(special(el, 'closeTime'), closeTime);
-            await click(el, '[data-save="special"]');
+            editor.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: { ...editor.draft, openTime, closeTime }, clears: ['openTime', 'closeTime', 'change'] } }));
+            editor.dispatchEvent(new CustomEvent('finish', { detail: { focus: false } }));
+            await flush();
             expect([openTime, closeTime, errors(el).slice(1)]).toEqual([openTime, closeTime, expected]);
         }
         expect(boxOf(special(el, 'closeTime')).getAttribute('aria-invalid')).toBe('true');
         expect(sent()).toEqual([]);
-        await type(special(el, 'openTime'), '17:55');
         await type(special(el, 'closeTime'), '');
+        await type(special(el, 'openTime'), '17:55');
+        expect(sent()).toEqual([]);
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
     });
@@ -649,34 +718,34 @@ describe('setup', () => {
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Weekend');
         await type(special(el, 'date'), '2027-01-09');
-        await click(el, '[data-save="special"]');
         expect(errors(el).slice(1)).toEqual(['The center is closed on Saturdays already: a special day must change something.']);
+        await click(el, '[data-save="special"]');
         expect(focused(el)).toBe(special(el, 'date'));
         // Closed for the whole center by Thanksgiving already.
-        await type(special(el, 'date'), '2026-11-26');
         await tick($(el, '.editor [data-id="r-pre"]'), true);
-        await click(el, '[data-save="special"]');
+        await type(special(el, 'date'), '2026-11-26');
         expect(errors(el).slice(1)).toEqual(['Thanksgiving already closes the center that day: a special day must change something.']);
         // Painting closes both rooms that day: Pre-K alone is already closed, the whole center isn't.
         await type(special(el, 'date'), '2027-01-11');
-        await click(el, '[data-save="special"]');
         expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day: a special day must change something.']);
+        expect(sent()).toEqual([]);
         await tick($(el, '.editor [data-id="r-pre"]'), false);
+        expect(sent()).toEqual([]);
         await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-01-11', label: 'Weekend', closed: true, openTime: null, closeTime: null, roomIds: [] } }]);
-        // Editing Thanksgiving itself is not refused by Thanksgiving; an unnamed closing reads plainly.
+        // Changing Thanksgiving itself is not refused by Thanksgiving; an unnamed closing reads plainly.
         const other = center({ openWeekdays: [1, 2, 3, 4, 5, 6] });
         other.center.specialDays.push({ id: 's-blank', date: '2027-01-09', label: ' ', closed: true });
         const second = render(other);
         const sentSecond = saves(second);
         await open(second, 'special');
         await click(second, '[data-edit="s-old"]');
-        await click(second, '[data-save="special"]');
+        await type(special(second, 'label'), 'Thanksgiving Day');
+        await leave(special(second, 'label'));
         expect(sentSecond()).toHaveLength(1);
         await click(second, '.add-special');
         await type(special(second, 'label'), 'Saturday trip');
         await type(special(second, 'date'), '2027-01-09');
-        await click(second, '[data-save="special"]');
         expect(errors(second).slice(1)).toEqual(['Another special day already closes the center that day: a special day must change something.']);
     });
 
@@ -722,25 +791,58 @@ describe('setup', () => {
         expect($$(twice, '.editor [data-id]')).toHaveLength(0);
     });
 
-    test('SETUP-7 nothing is saved until Save; unsaved changes in one section stay while another is open, and a reload keeps them', async () => {
+    test('SETUP-7 SHOW-134 a change is saved once finished; a draft that can\'t be saved stays in its section, said in the list, while another is open and when the records reload', async () => {
         const el = render();
         const sent = saves(el);
-        await type(field(el, 'name'), 'Changed name');
+        await type(field(el, 'name'), ' ');
+        await leave(field(el, 'name'));
+        expect(sent()).toEqual([]);
         await open(el, 'reasons');
-        await type($$(el, '.reason-input')[0], 'Unwell');
+        await type($$(el, '.reason-input')[0], '');
+        await leave($$(el, '.reason-input')[0]);
         expect($$(el, '.sections .unsaved').map((u) => u.closest('button').dataset.section)).toEqual(['center', 'reasons']);
-        el.data = center({ name: 'Reloaded name', absenceReasons: ['Reloaded'] });
+        el.data = center({ name: 'Reloaded name', absenceReasons: ['Reloaded', 'Vacation', 'Training'] });
         await flush();
-        expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['Unwell', 'Vacation', 'Training']);
+        expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['', 'Vacation', 'Training']);
+        expect($(el, '[role="status"]').textContent).toBe(`${'Absence reasons'} was changed elsewhere; check before saving.`);
         await open(el, 'center');
-        expect(field(el, 'name').value).toBe('Changed name');
+        expect(field(el, 'name').value).toBe(' ');
         await open(el, 'words');
         expect($(el, '[data-key="room"]').value).toBe('');
         expect(sent()).toEqual([]);
-        expect($(el, '[role="status"]').textContent).toBe('');
     });
 
-    test('SETUP-7 a save Salesforce refuses loses nothing: the draft stays, still marked not saved, and the status never says Saved', async () => {
+    test('SHOW-134 a draft that can\'t be saved shows its error tied to its field and survives leaving Setup and coming back', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), '');
+        await leave(field(el, 'name'));
+        const errorId = field(el, 'name').getAttribute('aria-describedby');
+        expect($(el, `[id="${errorId}"]`).textContent).toBe('Give the center a name.');
+        expect(field(el, 'name').getAttribute('aria-invalid')).toBe('true');
+        await open(el, 'special');
+        await click(el, '[data-edit="s-mid"]');
+        await type(special(el, 'label'), '');
+        await leave(special(el, 'label'));
+        document.body.removeChild(el);
+        // Back on Setup: both drafts are there as they were, their errors said again, nothing sent.
+        const back = render();
+        const sentBack = saves(back);
+        await flush();
+        expect([field(back, 'name').value, $(back, '[data-section="center"] .unsaved').textContent]).toEqual(['', 'Not saved yet']);
+        expect(errors(back)).toEqual(['One thing to fix before saving.', 'Give the center a name.']);
+        await open(back, 'special');
+        await click(back, '[data-edit="s-mid"]');
+        expect([special(back, 'label').value, errors(back)]).toEqual(['', ['One thing to fix before saving.', 'Give it a name, such as Staff training.']]);
+        expect([sent(), sentBack()]).toEqual([[], []]);
+        // Fixed, it saves.
+        await open(back, 'center');
+        await type(field(back, 'name'), 'Maple');
+        await leave(field(back, 'name'));
+        expect(sentBack()[0].record.name).toBe('Maple');
+    });
+
+    test('SETUP-7 SHOW-134 a save Salesforce refuses loses nothing: what was typed stays, Not saved yet with Try again, and the status never says Saved', async () => {
         const data = center();
         data.words = { rooms: 'classrooms' };
         const el = render(data);
@@ -753,99 +855,56 @@ describe('setup', () => {
             return again;
         };
         await type(field(el, 'name'), 'Maple Street');
-        await click(el, '[data-save="center"]');
-        // As in Salesforce: a refusal is shown, the records reload unchanged, then the save is answered (kvellSalesforceApp, ACT-12).
+        await leave(field(el, 'name'));
+        // As in Salesforce: a refusal is shown by the frame, the records reload unchanged, then the save is answered.
         await answer(el, unchanged(), { ok: false });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe("The center wasn't saved. What you typed is still here.");
         expect(field(el, 'name').value).toBe('Maple Street');
         expect(unsaved()).toEqual(['center']);
+        expect($(el, '.kv-actions').textContent).toBe('Try againCancelNot saved yet');
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'classroom');
-        await click(el, '[data-save="words"]');
-        await open(el, 'reasons');
-        await type($$(el, '.reason-input')[0], 'Unwell');
-        await click(el, '[data-save="reasons"]');
+        await leave($(el, '[data-key="room"]'));
         await open(el, 'special');
-        await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-01-04');
-        await type(special(el, 'label'), 'Snow');
-        await click(el, '[data-save="special"]');
         await click(el, '[data-remove="s-mid"]');
         await click(el, '[data-confirm="s-mid"]');
-        expect(sent()).toHaveLength(5);
-        // Records that arrive for another change settle none of them: each still waits for its own answer.
+        expect(sent()).toHaveLength(3);
+        // Records that arrive for another change settle none of them.
         el.data = unchanged();
         el.saved = { token: 'another-screen-1', ok: true, error: null };
-        el.saved = null;
         await flush();
         expect(status()).toBe('Saving…');
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         // The removal is refused: the day stays.
-        await answer(el, unchanged(), { ok: false, which: 4 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        await answer(el, unchanged(), { ok: false, which: 2 });
+        expect(status()).toBe("Late start wasn't removed.");
         expect($(el, 'tr[data-id="s-mid"]')).not.toBeNull();
-        expect([special(el, 'date').value, special(el, 'label').value]).toEqual(['2027-01-04', 'Snow']);
-        expect(unsaved()).toEqual(['center', 'words', 'reasons', 'special']);
-        // The words are saved now; the rest still are not, and the refused center keeps the status
-        // line from saying "Saved." (SETUP-7: only the latest answer must never decide it).
+        // The words are saved; the refused center keeps the status line from saying "Saved." (SETUP-7).
         const wordsSaved = unchanged();
-        wordsSaved.words = { rooms: 'classrooms', room: ' classroom ', teacher: 'teacher' };
+        wordsSaved.words = { rooms: 'classrooms', room: 'classroom' };
         await answer(el, wordsSaved, { which: 1 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
-        expect(unsaved()).toEqual(['center', 'reasons', 'special']);
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
-        // A yes whose records hold no center reads as not saved.
-        await answer(el, { rooms: data.rooms, words: wordsSaved.words }, { which: 2 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
-        expect(unsaved()).toEqual(['center', 'reasons', 'special']);
-        expect(special(el, 'label').value).toBe('Snow');
-        // Then the special day is saved and its editor closes; the center and the list, saved again, are too.
-        const all = center({ name: 'Maple Street', absenceReasons: ['Unwell', 'Vacation', 'Training'] });
-        all.words = wordsSaved.words;
-        all.center.specialDays = all.center.specialDays.filter((d) => d.id !== 's-mid');
-        all.center.specialDays.push({ id: 's-unnamed', date: '2027-01-04', closed: true });
-        all.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true });
-        await answer(el, all, { which: 3 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
-        expect($(el, '.editor')).toBeNull();
-        await open(el, 'reasons');
-        await click(el, '[data-save="reasons"]');
-        await answer(el, all);
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe(NOT_YET);
+        expect(unsaved()).toEqual(['center']);
+        // Try again sends the center again; once the records hold it, Saved.
         await open(el, 'center');
-        await click(el, '[data-save="center"]');
+        await click(el, '[data-action="try-again"]');
+        expect(sent()[3].record.name).toBe('Maple Street');
+        const all = center({ name: 'Maple Street' });
+        all.words = wordsSaved.words;
         await answer(el, all);
         expect(status()).toBe('Saved.');
         expect(unsaved()).toEqual([]);
     });
 
-    test('SETUP-7 a draft changed again after Save stays not saved; an editor closed meanwhile stays closed; an edited day is matched by its id', async () => {
+    test('SETUP-7 a yes whose records don\'t hold the save is not saved; records with no center at all close the screen', async () => {
         const el = render();
         const sent = saves(el);
         await type(field(el, 'name'), 'First');
-        await click(el, '[data-save="center"]');
-        await type(field(el, 'name'), 'Second');
-        await open(el, 'special');
-        await click(el, '[data-edit="s-new"]');
-        await type(special(el, 'closeTime'), '12:00');
-        await click(el, '[data-save="special"]');
-        await click(el, '[data-action="cancel"]');
-        await click(el, '.add-special');
-        await type(special(el, 'label'), 'Kept open');
+        await leave(field(el, 'name'));
+        await answer(el, center());
+        expect([$(el, '[role="status"]').textContent, $(el, '[data-section="center"] .unsaved').textContent]).toEqual(["The center wasn't saved. What you typed is still here.", 'Not saved yet']);
+        expect(field(el, 'name').value).toBe('First');
+        await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
-        const saved = center({ name: 'First' });
-        saved.center.specialDays[1] = { ...saved.center.specialDays[1], closeTime: '12:00' };
-        await answer(el, saved, { which: 0 });
-        // The special day's save still waits, so not "Saved." yet.
-        expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        await answer(el, saved, { which: 1 });
-        expect($(el, '[role="status"]').textContent).toBe('Saved.');
-        expect(special(el, 'label').value).toBe('Kept open');
-        await open(el, 'center');
-        expect(field(el, 'name').value).toBe('Second');
-        expect($(el, '[data-section="center"] .unsaved').textContent).toBe('Not saved yet');
-        // Records with no center at all match nothing.
-        await click(el, '[data-save="center"]');
         await answer(el, undefined);
         expect($(el, '.setup')).toBeNull();
     });
@@ -879,7 +938,6 @@ describe('setup', () => {
         expect(field(el, 'name').getAttribute('aria-describedby')).toBeNull();
         await type(field(el, 'name'), '');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
-        await click(el, '[data-save="center"]');
         expect(described(field(el, 'name'))).toEqual(['Give the center a name.']);
         expect($$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'name').id).textContent).toBe('Name (required)');
         const first = $(el, '[data-day="1"]');
@@ -894,15 +952,15 @@ describe('setup', () => {
         expect(described($(el, '[data-key="room"]'))).toEqual(["Kvell's word: room"]);
         await type($(el, '[data-key="room"]'), 'r'.repeat(41));
         await type($(el, '[data-key="float"]'), 'f'.repeat(41));
-        await click(el, '[data-save="words"]');
+        await leave($(el, '[data-key="float"]'));
         expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: room", 'Use 40 characters or fewer.']);
         expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: float (a teacher who moves between rooms)", 'Use 40 characters or fewer.']);
         await open(el, 'reasons');
         await type($$(el, '.reason-input')[0], '');
-        await type($(el, '.new-reason'), 'Sick');
-        await click(el, '[data-save="reasons"]');
+        await leave($$(el, '.reason-input')[0]);
         expect(described($$(el, '.reason-input')[0])).toEqual(['Name this reason or remove it.']);
-        expect(described($(el, '.new-reason'))).toEqual(['Add this reason or clear it before saving.']);
+        await click(el, '[data-action="add-reason"]');
+        expect(described($(el, '.new-reason'))).toEqual(['Type a reason to add.']);
         expect($$(el, '.reason-input')[1].getAttribute('aria-describedby')).toBeNull();
         await open(el, 'special');
         await click(el, '.add-special');
@@ -919,55 +977,49 @@ describe('setup', () => {
         await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Odd');
         await type(special(el, 'openTime'), '06:00');
-        await click(el, '[data-save="special"]');
         expect(described(special(el, 'openTime'))).toEqual(['Blank: the usual time', 'The center usually opens at 7:00 AM. A special day can open later, not earlier.']);
         // An error about no one field: focus lands on the message itself.
         const blank = render({ rooms: [] });
         await open(blank, 'words');
+        await type($(blank, '[data-key="room"]'), 'class');
         await click(blank, '[data-save="words"]');
         expect(blank.shadowRoot.activeElement).toBe($(blank, '.focus-error'));
         expect(blank.shadowRoot.activeElement.textContent).toBe("Save the center's details first (under The center).");
     });
 
-    test('SETUP-11 a field\'s error goes as soon as that field changes; the other errors stay until Save checks again', async () => {
+    test('SETUP-11 a field\'s error goes as soon as that field changes; the other errors stay until the change is finished', async () => {
         const el = render();
         const sent = saves(el);
         // The center: opening and closing times are judged together, so they clear together.
         await type(field(el, 'name'), ' ');
+        for (const d of $$(el, '[data-day]')) await tick(d, false);
         await type(field(el, 'openTime'), '18:00');
         await type(field(el, 'closeTime'), '07:00');
-        for (const d of $$(el, '[data-day]')) await tick(d, false);
-        await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['3 things to fix before saving.', 'Give the center a name.', 'Closing must be after opening.', 'Choose at least one day the center is open.']);
-        await type(field(el, 'openTime'), '07:00');
-        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Give the center a name.', 'Choose at least one day the center is open.']);
-        expect(field(el, 'closeTime').getAttribute('aria-invalid')).toBeNull();
-        await tick($(el, '[data-day="1"]'), true);
+        // Typed in, a box's error goes at once, before it is finished.
+        boxOf(field(el, 'openTime')).value = '07:00';
+        boxOf(field(el, 'openTime')).dispatchEvent(new CustomEvent('input'));
         await type(field(el, 'name'), 'Maple');
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', 'Choose at least one day the center is open.']);
+        await tick($(el, '[data-day="1"]'), true);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Closing must be after opening.']);
+        await type(field(el, 'openTime'), '07:00');
+        await type(field(el, 'closeTime'), '18:00');
         expect(errors(el)).toEqual([]);
-        // Words and reasons.
+        expect(sent()).toHaveLength(1);
+        // Words.
         await open(el, 'words');
         await type($(el, '[data-key="nap"]'), 'x'.repeat(41));
         await type($(el, '[data-key="room"]'), 'y'.repeat(41));
-        await click(el, '[data-save="words"]');
+        await leave($(el, '[data-key="room"]'));
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Use 40 characters or fewer.', 'Use 40 characters or fewer.']);
         await type($(el, '[data-key="nap"]'), 'rest');
         expect([$(el, '[data-key="nap"]').getAttribute('aria-invalid'), $(el, '[data-key="room"]').getAttribute('aria-invalid')]).toEqual([null, 'true']);
-        await open(el, 'reasons');
-        await type($(el, '.new-reason'), 'Jury duty');
-        await type($$(el, '.reason-input')[0], ' ');
-        await click(el, '[data-save="reasons"]');
-        expect(errors(el)).toHaveLength(3);
-        await type($(el, '.new-reason'), '');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Name this reason or remove it.']);
-        await type($$(el, '.reason-input')[0], 'Sick');
-        expect(errors(el)).toEqual([]);
         // A special day: a time clears both times and what the day changes; the rooms clear on a tick.
         await open(el, 'special');
         await click(el, '.add-special');
         await type(special(el, 'date'), '2027-02-01');
         await tick($(el, '.editor input[value="hours"]'), true);
-        await click(el, '[data-save="special"]');
         expect(errors(el)).toEqual([
             '2 things to fix before saving.',
             'Give it a name, such as Staff training.',
@@ -975,16 +1027,6 @@ describe('setup', () => {
         ]);
         await type(special(el, 'closeTime'), '13:00');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
-        await type(special(el, 'label'), 'Early close');
-        expect(errors(el)).toEqual([]);
-        await type(special(el, 'date'), 'not a date');
-        await click(el, '[data-save="special"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
-        await tick($(el, '.editor input[value="closed"]'), true);
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
-        await type(special(el, 'date'), '2027-02-01');
-        expect(errors(el)).toEqual([]);
-        expect(sent()).toEqual([]);
     });
 
     test('SETUP-11 a special day\'s rooms error goes once a room is ticked or unticked', async () => {
@@ -992,12 +1034,14 @@ describe('setup', () => {
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
         data.center.specialDays[1].roomIds = ['r-pre', 'r-old'];
         const el = render(data);
+        const sent = saves(el);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await click(el, '[data-save="special"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Old room is no longer in use: untick it to save.']);
         await tick($(el, '.editor [data-id="r-old"]'), false);
         expect(errors(el)).toEqual([]);
+        expect(sent()[0].record.roomIds).toEqual(['r-pre']);
     });
 
     test('SETUP-11 every control is a named button or a labelled input; a special day with odd values still reads plainly', async () => {
@@ -1019,7 +1063,7 @@ describe('setup', () => {
             for (const b of $$(el, 'button, input[type="checkbox"], input[type="radio"]')) expect(b.className).toContain('kv-focus');
             for (const f of $$(el, '.kv-input, .kv-select, .kv-textarea')) expect([f.outerHTML.slice(0, 60), f.classList.contains('kv-focus')]).toEqual([f.outerHTML.slice(0, 60), false]);
         }
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-action="close-special"]');
         expect($$(el, '.days tbody tr').map((r) => [...r.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent))).toEqual([
             ['not a date', 'Special day', 'Changes nothing'],
             ['2026-02-30', 'Leap', 'Closes at 12:00 PM'],
@@ -1032,9 +1076,6 @@ describe('setup', () => {
 });
 
 describe('setup, saving once and what the rules would refuse', () => {
-    const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
-    const status = (el) => $(el, '[role="status"]').textContent;
-
     test('SETUP-6 a special day naming a room no longer in use is refused in words, on the rooms, until it is unticked', async () => {
         const data = center();
         data.rooms = [...data.rooms, { id: 'r-old', name: 'Old room', displayOrder: 9, active: false }];
@@ -1050,11 +1091,9 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect($(el, `[id="${boxes[0].getAttribute('aria-describedby')}"]`).textContent).toBe('Old room, (no name) are no longer in use: untick them to save.');
         expect(focused(el)).toBe(boxes[0]);
         await tick($(el, '.editor [data-id="r-gone"]'), false);
-        await click(el, '[data-save="special"]');
         expect(errors(el).slice(1)).toEqual(['Old room is no longer in use: untick it to save.']);
         expect(sent()).toEqual([]);
         await tick($(el, '.editor [data-id="r-old"]'), false);
-        await click(el, '[data-save="special"]');
         expect(sent()[0].record.roomIds).toEqual(['r-pre']);
         expect($(el, '.editor [data-id="r-tod"]').getAttribute('aria-invalid')).toBeNull();
     });
@@ -1139,60 +1178,81 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sentSecond()).toHaveLength(1);
     });
 
-    test('SETUP-7 a new special day sent, its editor closed before the answer, and the same day entered again is refused, not sent twice', async () => {
+    test('SETUP-7 SHOW-134 a new special day sent, its editor closed before the answer: Add special day brings it back as sent, so it is never sent twice', async () => {
         const el = render();
         const sent = saves(el);
-        const enterSnow = async () => {
-            await click(el, '.add-special');
-            await type(special(el, 'date'), '2026-12-18');
-            await type(special(el, 'label'), 'Snow');
-            await click(el, '[data-save="special"]');
-        };
         await open(el, 'special');
-        await enterSnow();
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2026-12-18');
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
-        await click(el, '[data-action="cancel"]');
-        await enterSnow();
-        expect(errors(el).slice(1)).toEqual(['Snow already closes the center that day: a special day must change something.']);
+        await click(el, '[data-action="close-special"]');
+        await click(el, '.add-special');
+        expect([special(el, 'label').value, $(el, '[role="status"]').textContent]).toEqual(['Snow', 'Saving…']);
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
-        // Refused, the first one is gone: the same day can be entered again.
+        // Refused, the answer is said in the editor it came back to, what was typed kept; its press sends it again.
         await answer(el, center(), { ok: false });
+        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved. What you typed is still here.");
+        expect(special(el, 'label').value).toBe('Snow');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(2);
     });
 
-    test('SETUP-7 pressing Save twice sends one save: a new center is made once, and its Save says it is unavailable until the records answer', async () => {
+    test('SETUP-7 SHOW-134 a special day\'s editor closed while its save waits: the answer still says "Saved.", or keeps what was typed to open again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2026-12-18');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        const made = center();
+        made.center.specialDays.push({ id: 's-snow2', date: '2026-12-18', label: 'Snow', closed: true, roomIds: [] });
+        await answer(el, made);
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        // Refused after Close: said, and Add brings back what was typed.
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Ice');
+        await type(special(el, 'date'), '2026-12-21');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-action="close-special"]');
+        await answer(el, made, { ok: false });
+        expect($(el, '[role="status"]').textContent).toBe("Ice wasn't saved. What you typed is kept; open it again to finish.");
+        await click(el, '.add-special');
+        expect(special(el, 'label').value).toBe('Ice');
+        // Back still refused: nothing is sent until it is edited or its press, Add special day.
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()).toHaveLength(3);
+    });
+
+    test('SETUP-7 SHOW-134 one save at a time: a new center is made once, changes finished meanwhile going once it is answered', async () => {
         const el = render({ rooms: [] });
         const sent = saves(el);
         await type(field(el, 'name'), 'Hill House');
         await type(field(el, 'openTime'), '08:00');
         await type(field(el, 'closeTime'), '17:00');
-        await type(field(el, 'timeZone'), 'America/Denver');
-        const save = $(el, '[data-save="center"]');
-        save.click();
-        save.click();
-        await flush();
-        expect(sent()).toHaveLength(1);
-        expect(save.getAttribute('aria-disabled')).toBe('true');
-        expect(status(el)).toBe('Still saving…');
+        await choose(field(el, 'timeZone'), 'America/Denver');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { name: 'Hill House', openTime: '08:00', closeTime: '17:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Denver' } }]);
         await click(el, '[data-save="center"]');
+        await tick($(el, '[data-day="5"]'), false);
         expect(sent()).toHaveLength(1);
-        // Refused: the records come back without it, and Save works again.
+        // Refused: the records come back without it; what was typed stays, and Try again sends it, still new.
         await answer(el, { rooms: [] }, { ok: false });
-        expect(status(el)).toBe(NOT_YET);
-        expect($(el, '[data-save="center"]').getAttribute('aria-disabled')).toBeNull();
-        await click(el, '[data-save="center"]');
+        expect($(el, '[role="status"]').textContent).toBe("The center wasn't saved. What you typed is still here.");
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
         expect(sent()[1].record).not.toHaveProperty('id');
-        // The other sections' Saves are not held up by the center's.
-        expect($(el, '[data-save="center"]').getAttribute('aria-disabled')).toBe('true');
-        await open(el, 'words');
-        expect($(el, '[data-save="words"]').getAttribute('aria-disabled')).toBeNull();
-        await open(el, 'reasons');
-        expect($(el, '[data-save="reasons"]').getAttribute('aria-disabled')).toBeNull();
+        expect(sent()[1].record.openWeekdays).toEqual([1, 2, 3, 4]);
     });
 
-    test('SETUP-7 a new special day saved twice is sent once; typed in while saving, it becomes the saved day, so the next Save changes it', async () => {
+    test('SETUP-7 a new special day is sent once; typed in while saving, it becomes the saved day, and the next change changes it', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'special');
@@ -1201,156 +1261,144 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'label'), 'Snow');
         await tick($(el, '.editor input[value="hours"]'), true);
         await type(special(el, 'closeTime'), '12:00');
-        $(el, '[data-save="special"]').click();
-        $(el, '[data-save="special"]').click();
-        await flush();
+        expect(sent()).toEqual([]);
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         await type(special(el, 'label'), 'Snow day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
         const saved = center();
         saved.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
         await answer(el, saved);
-        expect(status(el)).toBe('Saved.');
         expect($(el, '.editor h3').textContent).toBe('Change Snow');
         expect(special(el, 'label').value).toBe('Snow day');
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBeNull();
-        await click(el, '[data-save="special"]');
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'specialDay', record: {
             id: 's-snow', date: '2027-01-04', label: 'Snow day', closed: false, openTime: null, closeTime: '12:00', roomIds: [] } });
-        // An existing day typed in while it saves keeps its own id.
-        await type(special(el, 'closeTime'), '11:00');
-        const again = center();
-        again.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow day', closed: false, openTime: null, closeTime: '12:00', roomIds: [] });
-        await answer(el, again);
-        expect($(el, '.editor h3').textContent).toBe('Change Snow');
-        await click(el, '[data-save="special"]');
-        expect(sent()[2].record).toMatchObject({ id: 's-snow', closeTime: '11:00' });
     });
 
-    test('SETUP-7 a special day made but one of its rooms refused: the editor takes on the day made, so trying again fixes it, not doubles it', async () => {
+    test('SETUP-7 a special day made but one of its rooms refused: the editor takes on the day made, so Try again fixes it, not doubles it', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'special');
         await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-01-04');
-        await type(special(el, 'label'), 'Trip');
         await tick($(el, '.editor [data-id="r-tod"]'), true);
+        await type(special(el, 'label'), 'Trip');
+        await type(special(el, 'date'), '2027-01-04');
         await click(el, '[data-save="special"]');
         // Salesforce made the day but refused its room: the records hold a whole-center closing.
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: [] });
         await answer(el, part, { ok: false });
-        expect(status(el)).toBe(NOT_YET);
+        expect($(el, '[role="status"]').textContent).toBe("Trip wasn't saved. What you typed is still here.");
         expect($(el, '.editor h3').textContent).toBe('Change Trip');
         expect($(el, 'tr[data-id="s-trip"]').className).toBe('kv-selected');
-        await click(el, '[data-save="special"]');
+        await click(el, '[data-action="try-again"]');
         expect(sent()[1].record).toEqual({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] });
     });
 
-    test('SETUP-7 a refused save of an existing day, or of an editor since closed, changes no editor', async () => {
+    test('SETUP-7 a refused save of an existing day keeps what was typed; one of an editor since closed changes no editor', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'closeTime'), '12:00');
-        await click(el, '[data-save="special"]');
         await answer(el, center(), { ok: false });
         expect($(el, '.editor h3').textContent).toBe('Change Staff training');
         expect(special(el, 'closeTime').value).toBe('12:00');
         await click(el, '[data-action="cancel"]');
+        expect(special(el, 'closeTime').value).toBe('13:00');
         await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Trip');
+        await type(special(el, 'date'), '2027-01-04');
         await click(el, '[data-save="special"]');
-        await click(el, '[data-action="cancel"]');
-        await click(el, '.add-special');
+        await click(el, '[data-action="close-special"]');
+        await click(el, '[data-edit="s-old"]');
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: ['r-tod'] });
         await answer(el, part, { ok: false });
-        expect($(el, '.editor h3').textContent).toBe('Add special day');
+        expect($(el, '.editor h3').textContent).toBe('Change Thanksgiving');
         expect(sent()).toHaveLength(2);
     });
 
-    test('SETUP-7 the status says Saved only when no save waits and no refused one is still open, whichever answer came last', async () => {
+    test('SETUP-7 the status says Saved only when no save waits and no refused one is still held, whichever answer came last', async () => {
         const el = render();
         saves(el);
+        const status = () => $(el, '[role="status"]').textContent;
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'closeTime'), '12:00');
-        await click(el, '[data-save="special"]');
         await answer(el, center(), { ok: false });
-        expect(status(el)).toBe(NOT_YET);
-        // A words save answered yes while the refused day's editor is still open: still not saved.
+        expect(status()).toBe("Staff training wasn't saved. What you typed is still here.");
+        // A words save answered yes while the refused day is still held: still not saved.
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'classroom');
-        await click(el, '[data-save="words"]');
+        await leave($(el, '[data-key="room"]'));
         const withWords = center();
         withWords.words = { room: 'classroom' };
         await answer(el, withWords);
-        expect(status(el)).toBe(NOT_YET);
-        // The day's editor closed (its change dropped), a center save waiting: a words yes says nothing yet.
+        expect(status()).toBe(NOT_YET);
+        // The day's change dropped, a center save waiting: a words yes says nothing yet.
         await open(el, 'special');
         await click(el, '[data-action="cancel"]');
         await open(el, 'center');
         await type(field(el, 'name'), 'Maple Street');
-        await click(el, '[data-save="center"]');
+        await leave(field(el, 'name'));
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'room box');
-        await click(el, '[data-save="words"]');
+        await leave($(el, '[data-key="room"]'));
         const both = center({ name: 'Maple Street' });
         both.words = { room: 'room box' };
         await answer(el, both);
-        expect(status(el)).toBe('Saving…');
+        expect(status()).toBe('Saving…');
         await answer(el, both, { which: -2 });
-        expect(status(el)).toBe('Saved.');
+        expect(status()).toBe('Saved.');
     });
 
-    test('SETUP-7 a reload for an earlier save settles no later one: a new special day waiting its turn stays saving, so it is never sent twice', async () => {
+    test('SETUP-7 a reload for an earlier save settles no later one: a new special day waiting its answer stays saving, so it is never sent twice', async () => {
         const el = render();
         const sent = saves(el);
         await type(field(el, 'name'), 'Maple Street');
-        await click(el, '[data-save="center"]');
+        await leave(field(el, 'name'));
         await open(el, 'special');
         await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2027-01-04');
         await click(el, '[data-save="special"]');
         // The center's save and its reload are done first; the special day hasn't been made yet.
         await answer(el, center({ name: 'Maple Street' }), { which: 0 });
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
-        expect($(el, '[data-section="special"] .unsaved').textContent).toBe('Not saved yet');
-        await click(el, '[data-save="special"]');
-        expect(status(el)).toBe('Still saving…');
+        expect($(el, '[role="status"]').textContent).toBe('Saving…');
+        await tick($(el, '.editor [data-id="r-pre"]'), true);
         expect(sent()).toHaveLength(2);
-        // Then its own answer comes, with the day made.
+        // Then its own answer comes, with the day made; the room ticked meanwhile goes to that day.
         const made = center({ name: 'Maple Street' });
         made.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
         await answer(el, made, { which: 1 });
-        expect(status(el)).toBe('Saved.');
-        expect($(el, '.editor')).toBeNull();
+        expect(sent()[2].record).toMatchObject({ id: 's-snow', roomIds: ['r-pre'] });
         expect($(el, '[data-section="center"] .unsaved')).toBeNull();
     });
 
     test('SETUP-7 a refused special day, its editor then closed or the day removed, waits for nothing: no later records settle it', async () => {
         const el = render();
         const sent = saves(el);
+        const status = () => $(el, '[role="status"]').textContent;
         await open(el, 'special');
         await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2027-01-04');
         await click(el, '[data-save="special"]');
         await answer(el, center(), { ok: false });
         await click(el, '[data-action="cancel"]');
+        expect($(el, '.editor')).toBeNull();
         // Records that hold such a day later, made elsewhere, are just records: nothing says Saved.
         const later = center();
         later.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
         el.data = later;
         await flush();
-        expect(status(el)).toBe(NOT_YET);
-        // The same for an edited day refused, then removed.
+        expect(status()).toBe('Your changes were dropped; nothing was saved.');
+        // The same for a changed day refused, then removed.
         await click(el, '[data-edit="s-mid"]');
         await type(special(el, 'label'), 'Later start');
-        await click(el, '[data-save="special"]');
+        await leave(special(el, 'label'));
         await answer(el, later, { ok: false });
         await click(el, '[data-remove="s-mid"]');
         await click(el, '[data-confirm="s-mid"]');
@@ -1359,7 +1407,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         // An answer to no save of this screen changes nothing.
         el.saved = { token: 'setup-unknown', ok: true, error: null };
         await flush();
-        expect(status(el)).toBe('Saving…');
+        expect(status()).toBe('Saving…');
         expect(el.saved.token).toBe('setup-unknown');
     });
 
@@ -1376,9 +1424,8 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect($(el, '.days tbody tr[data-id="s-break"] td').textContent).toBe('Mon, Feb 15, 2027');
         // Checked against the special days beyond the dates held too (D51).
         await click(el, '.add-special');
-        await type(special(el, 'date'), '2027-02-15');
         await type(special(el, 'label'), 'Snow');
-        await click(el, '[data-save="special"]');
+        await type(special(el, 'date'), '2027-02-15');
         expect(errors(el)).toContain('Winter break already closes the center that day: a special day must change something.');
         await type(special(el, 'date'), '2027-03-01');
         await click(el, '[data-save="special"]');
@@ -1387,13 +1434,11 @@ describe('setup, saving once and what the rules would refuse', () => {
         saved.range = data.range;
         saved.center.specialDays.push(data.center.specialDays[3], { id: 's-snow', date: '2027-03-01', label: 'Snow', closed: true, roomIds: [] });
         await answer(el, saved);
-        expect(status(el)).toBe('Saved.');
-        expect($(el, '.editor')).toBeNull();
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
         expect($(el, 'tr[data-id="s-snow"]')).not.toBeNull();
-        // Edited later, it is changed by its id, not made again.
-        await click(el, '[data-edit="s-snow"]');
+        // Changed later, it is changed by its id, not made again.
         await type(special(el, 'label'), 'Snow day');
-        await click(el, '[data-save="special"]');
+        await leave(special(el, 'label'));
         expect(sent()[1].record).toMatchObject({ id: 's-snow', label: 'Snow day' });
         expect(sent()).toHaveLength(2);
     });
@@ -1416,58 +1461,51 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(1);
     });
 
-    test('SETUP-7 Escape closes the special day editor only while nothing in it has changed', async () => {
+    test('SETUP-7 SHOW-134 Escape closes the special day editor; a draft that can\'t be saved yet is kept for when it is opened again', async () => {
         const el = render();
+        const sent = saves(el);
         await open(el, 'special');
         await click(el, '.add-special');
         const escape = () => special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await type(special(el, 'label'), 'Staff');
         escape();
         await flush();
+        expect([$(el, '.editor'), sent()]).toEqual([null, []]);
+        expect($(el, '[data-section="special"] .unsaved')).toBeNull();
+        await click(el, '.add-special');
         expect(special(el, 'label').value).toBe('Staff');
-        // Typed back to how it opened, Escape closes it again.
-        await type(special(el, 'label'), '');
-        escape();
-        await flush();
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a date.']);
+        await click(el, '[data-action="cancel"]');
         expect($(el, '.editor')).toBeNull();
-        await click(el, '[data-edit="s-new"]');
-        await tick($(el, '.editor [data-id="r-tod"]'), true);
-        escape();
-        await flush();
-        expect($(el, '.editor')).not.toBeNull();
+        await click(el, '.add-special');
+        expect(special(el, 'label').value).toBe('');
     });
 
-    test('SETUP-7 a new reason typed and cleared again leaves the list saved; a changed list stays not saved', async () => {
+    test('SETUP-7 a new reason typed and cleared again changes nothing; a list that can\'t be saved stays Not saved yet', async () => {
         const el = render();
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Jury duty');
-        expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
         await type($(el, '.new-reason'), '');
         expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
-        await type($$(el, '.reason-input')[0], 'Unwell');
-        await type($(el, '.new-reason'), 'x');
-        await type($(el, '.new-reason'), '');
+        await type($$(el, '.reason-input')[0], 'Vacation');
+        await leave($$(el, '.reason-input')[0]);
         expect($(el, '[data-section="reasons"] .unsaved').textContent).toBe('Not saved yet');
-        const blank = render({ rooms: [] });
-        await open(blank, 'reasons');
-        await type($(blank, '.new-reason'), 'a');
-        await type($(blank, '.new-reason'), '');
-        expect($(blank, '[data-section="reasons"] .unsaved')).toBeNull();
     });
 
     test('SETUP-11 moving a reason keeps focus on that reason and says where it went', async () => {
         const el = render();
+        const sent = saves(el);
         await open(el, 'reasons');
-        const key = $$(el, '.reason-input')[2].dataset.key;
-        await click(el, `[data-key="${key}"][data-by="-1"]`);
+        await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
-        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual([key, '-1']);
+        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
+        await answer(el, center({ absenceReasons: sent().at(-1).record.absenceReasons }));
         // At the top its Move up turns off, so focus goes to its name.
-        await click(el, `[data-key="${key}"][data-by="-1"]`);
+        await click(el, '[data-key="reason-1"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 1 of 3.');
-        expect(focused(el)).toBe($(el, `.reason-input[data-key="${key}"]`));
-        await click(el, `[data-key="${key}"][data-by="1"]`);
-        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual([key, '1']);
+        expect(focused(el)).toBe($(el, '.reason-input[data-key="reason-0"]'));
+        await click(el, '[data-key="reason-0"][data-by="1"]');
+        expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '1']);
     });
 
     test('SETUP-1 SETUP-5 a chosen table row has a full outline drawn on its cells, never one edge, and Setup draws no buttons of its own', () => {
@@ -1533,18 +1571,19 @@ describe('setup after the round 1 review', () => {
         expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
     });
 
-    test('SETUP-3 Back to Kvell\'s words is a quiet action beside Save that asks first; Keep these or Escape keeps the words, back on the button', async () => {
+    test('SETUP-3 Back to Kvell\'s words is a quiet action that asks first; Keep these or Escape keeps the words, back on the button', async () => {
         const data = center();
         data.words = { room: 'classroom', rooms: 'classrooms' };
         const el = render(data);
+        const sent = saves(el);
         await open(el, 'words');
         const reset = $(el, '[data-action="default-words"]');
-        // U22: a quiet text action after Save, never the outlined button in the header where Add sits on other screens.
+        // U22: a quiet text action, never the outlined button in the header where Add sits on other screens.
         expect([reset.className, reset.closest('.kv-actions') !== null, reset.closest('.kv-panel-head'), reset.getAttribute('aria-expanded')])
             .toEqual(['kv-button kv-button_text kv-focus', true, null, 'false']);
         await click(el, '[data-action="default-words"]');
         expect([$(el, '.confirm p').textContent, $(el, '[data-action="default-words"]').getAttribute('aria-expanded')])
-            .toEqual(["Put all 2 of the center's words back to Kvell's? They are lost once you save.", 'true']);
+            .toEqual(["Put all 2 of the center's words back to Kvell's? Undo brings them back.", 'true']);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action]).toEqual([null, 'classroom', 'default-words']);
@@ -1554,69 +1593,48 @@ describe('setup after the round 1 review', () => {
         expect($(el, '.confirm')).not.toBeNull();
         $(el, '.confirm').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action]).toEqual([null, 'classroom', 'default-words']);
-        // Undo goes once a word is typed or the section is cancelled; with no word of the center's own, nothing is offered.
-        await click(el, '[data-action="default-words"]');
-        await click(el, '[data-action="defaults-yes"]');
-        await type($(el, '[data-key="nap"]'), 'rest');
-        expect($(el, '[data-action="undo-defaults"]')).toBeNull();
-        await type($(el, '[data-key="nap"]'), '');
-        expect($(el, '[data-action="default-words"]')).toBeNull();
-        await click(el, '[data-action="cancel-section"]');
-        expect($(el, '[data-key="room"]').value).toBe('classroom');
-        await click(el, '[data-action="default-words"]');
-        await click(el, '[data-action="defaults-yes"]');
-        await click(el, '[data-action="cancel-section"]');
-        expect([$(el, '[data-action="undo-defaults"]'), $(el, '[data-key="room"]').value]).toEqual([null, 'classroom']);
+        expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action, sent()]).toEqual([null, 'classroom', 'default-words', []]);
     });
 
-    test('SETUP-11 every Save says what it saves ("Save the center"), as its name too; Add a special day is the secondary button', async () => {
-        const data = center();
-        data.words = { absence: 'leave', reasons: 'causes' };
-        const el = render(data);
-        // Named by what it saves (U16), shown and read alike: no separate spoken name.
-        const save = (key) => [$(el, `[data-save="${key}"]`).textContent, $(el, `[data-save="${key}"]`).getAttribute('aria-label')];
-        expect(save('center')).toEqual(['Save the center', null]);
-        await open(el, 'words');
-        expect(save('words')).toEqual(['Save the words', null]);
-        await open(el, 'reasons');
-        expect(save('reasons')).toEqual(['Save the leave causes', null]);
-        await open(el, 'channels');
-        expect(save('channels')).toEqual(['Save the ways to send', null]);
+    test('SETUP-11 SHOW-134 no section has a Save to press; Add a special day is the secondary button', async () => {
+        const el = render();
+        expect($$(el, '[data-save]')).toEqual([]);
+        for (const section of ['words', 'reasons', 'channels']) {
+            await open(el, section);
+            expect([section, $$(el, '[data-save]')]).toEqual([section, []]);
+        }
         await open(el, 'special');
         expect($(el, '.add-special').className).toBe('kv-button kv-button_secondary kv-focus add-special');
         await click(el, '.add-special');
-        expect([save('special'), $(el, '.add-special').className]).toEqual([['Save the special day', null], 'kv-button kv-button_secondary kv-focus add-special']);
+        expect([$$(el, '[data-save]'), $(el, '[data-action="close-special"]').textContent]).toEqual([[], 'Close']);
     });
 });
 
 describe('setup after the round 2 review', () => {
-    test('SETUP-7 a section with changes not saved says so beside its Save, and Cancel puts back what is saved, sending nothing', async () => {
+    test('SETUP-7 SHOW-134 a section holding changes that can\'t be saved says so beside Cancel, which puts back what is saved, sending nothing', async () => {
         const el = render();
         const sent = saves(el);
         await open(el, 'reasons');
         const actions = () => $(el, '.kv-actions').textContent;
-        expect(actions()).toBe('Save the absence reasons');
-        $(el, '.new-reason').value = 'Jury duty';
-        $(el, '.new-reason').dispatchEvent(new CustomEvent('input'));
-        await flush();
-        await click(el, '[data-action="add-reason"]');
-        expect(actions()).toBe('Save the absence reasonsCancelNot saved yet');
-        expect($$(el, '.reason-input').map((i) => i.value)).toContain('Jury duty');
+        expect(actions()).toBe('');
+        await type($$(el, '.reason-input')[0], '');
+        await leave($$(el, '.reason-input')[0]);
+        expect(actions()).toBe('CancelNot saved yet');
         await click(el, '[data-action="cancel-section"]');
-        expect($$(el, '.reason-input').map((i) => i.value)).not.toContain('Jury duty');
-        expect([actions(), $(el, '.status').textContent, focused(el).dataset.save]).toEqual(['Save the absence reasons', 'Your changes were dropped; nothing was saved.', 'reasons']);
+        expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['Sick', 'Vacation', 'Training']);
+        expect([actions(), $(el, '.status').textContent, focused(el).dataset.heading]).toEqual(['', 'Your changes were dropped; nothing was saved.', '']);
         expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
         // The center and the words: the same.
         await open(el, 'center');
-        await type(field(el, 'name'), 'Renamed');
+        await type(field(el, 'name'), '');
+        await leave(field(el, 'name'));
         await click(el, '[data-action="cancel-section"]');
-        expect(field(el, 'name').value).not.toBe('Renamed');
+        expect(field(el, 'name').value).toBe('Maple Street Early Learning');
         await open(el, 'words');
-        await type($(el, '[data-key="room"]'), 'classroom');
-        await click(el, '[data-action="default-words"]');
+        await type($(el, '[data-key="room"]'), 'r'.repeat(41));
+        await leave($(el, '[data-key="room"]'));
         await click(el, '[data-action="cancel-section"]');
-        expect([$(el, '[data-key="room"]').value, $(el, '.confirm')]).toEqual(['', null]);
+        expect($(el, '[data-key="room"]').value).toBe('');
         expect(sent()).toEqual([]);
     });
 
@@ -1661,13 +1679,10 @@ describe('setup after the round 2 review', () => {
         expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet. It can be connected when the center has it in Salesforce.');
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
-        expect($(el, '[data-section="channels"] .unsaved').textContent).toBe('Not saved yet');
-        const select = field(el, 'defaultChannel');
-        select.value = 'copy';
-        select.dispatchEvent(new CustomEvent('change'));
-        await flush();
-        await click(el, '[data-save="channels"]');
-        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy' } }]);
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email' } }]);
+        await answer(el, center({ channels: ['email', 'copy'], defaultChannel: 'email' }));
+        await choose(field(el, 'defaultChannel'), 'copy');
+        expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy' } });
         // Saved only once the records hold it.
         await answer(el, center({ channels: ['email', 'copy'], defaultChannel: 'copy' }));
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
@@ -1680,16 +1695,14 @@ describe('setup after the round 2 review', () => {
         const boxes = () => $$(el, '[data-channel]');
         await tick(boxes()[0], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.selected])).toEqual([['copy', true]]);
+        await answer(el, center({ channels: ['copy'], defaultChannel: 'copy' }));
         await tick(boxes()[1], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose a way above first']);
-        await click(el, '[data-save="channels"]');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages. Copy needs nothing set up.']);
         expect($(el, 'fieldset.channels').getAttribute('aria-describedby')).toMatch(/^channels-error/);
-        await tick(boxes()[0], true);
-        expect(errors(el)).toEqual([]);
         await click(el, '[data-action="cancel-section"]');
-        expect(boxes().map((b) => b.checked)).toEqual([true, true, false, false, false]);
-        expect(sent()).toEqual([]);
+        expect(boxes().map((b) => b.checked)).toEqual([false, true, false, false, false]);
+        expect(sent()).toHaveLength(1);
         const unset = render(center({ channels: ['email', 'copy'], defaultChannel: null }));
         const unsetSent = saves(unset);
         await open(unset, 'channels');
@@ -1701,23 +1714,21 @@ describe('setup after the round 2 review', () => {
         const noneSent = saves(none);
         await open(none, 'channels');
         await tick(none.shadowRoot.querySelector('[data-channel="copy"]'), true);
-        await click(none, '[data-save="channels"]');
         expect(noneSent()).toEqual([]);
         expect(none.shadowRoot.querySelector('.focus-error').textContent).toBe("Save the center's details first (under The center).");
     });
 });
 
-describe('SHOW-35 the frame asks before leaving Setup with changes not saved', () => {
-    test('changes typed in a section, or a special day open in its form, count as not saved; Cancel puts them away', async () => {
+describe('SHOW-35 only an import still saving holds the frame', () => {
+    test('SHOW-35 changes typed in a section, or a special day open, never hold it; the import still saving does', async () => {
         const el = render();
-        expect(el.hasUnsavedChanges()).toBe(false);
-        await type($(el, '[data-field="name"]'), 'Renamed Center');
-        expect(el.hasUnsavedChanges()).toBe(true);
-        await click(el, '[data-action="cancel-section"]');
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
+        await type($(el, '[data-field="name"]'), '');
         await open(el, 'special');
         await click(el, '.add-special');
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving()).toBe(false);
+        $(el, 'c-kvell-import').isStillSaving = () => true;
+        expect(el.isStillSaving()).toBe(true);
     });
 });
 
@@ -1736,7 +1747,7 @@ describe('SETUP-50 Special days point at the Calendar', () => {
 });
 
 describe('SETUP-64 Import from a spreadsheet is one of Setup\'s sections', () => {
-    test('SETUP-64 it shows the import, keeps it while another section is open, passes its saves on and counts a file read but not saved', async () => {
+    test('SETUP-64 it shows the import, keeps it while another section is open, passes its saves on, and only an import still saving holds the frame', async () => {
         const el = render();
         const sent = saves(el);
         const importer = $(el, 'c-kvell-import');
@@ -1754,6 +1765,287 @@ describe('SETUP-64 Import from a spreadsheet is one of Setup\'s sections', () =>
         el.saved = { token: 'setup-99', ok: true };
         await flush();
         expect(importer.saved).toEqual({ token: 'setup-99', ok: true });
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
     });
 });
+
+describe('SHOW-134 review: nothing queued is lost, nothing old written back, new days by press', () => {
+    const withDay = (data, id, fields) => ({ ...data, center: { ...data.center, specialDays: data.center.specialDays.map((x) => (x.id === id ? { ...x, ...fields } : x)) } });
+
+    test('SETUP-7 SHOW-134 a change finished while a special day\'s save waits is not lost by Close: it is sent once that save is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'label'), 'Staff day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        await type(special(el, 'label'), 'Staff day two');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        await answer(el, withDay(center(), 's-new', { label: 'Staff day' }));
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-new', label: 'Staff day two' });
+        expect($(el, '[role="status"]').textContent).toBe('Saving…');
+        await answer(el, withDay(center(), 's-new', { label: 'Staff day two' }));
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 refused: a blur sends nothing again; Try again does, with what the records now hold in the fields not typed (D93)', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Maple Street');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        // Someone else changed the closing time meanwhile; the save is refused over it.
+        await answer(el, center({ closeTime: '17:30' }), { ok: false });
+        expect(field(el, 'closeTime').value).toBe('17:30');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ name: 'Maple Street', closeTime: '17:30' });
+    });
+
+    test('SETUP-7 SHOW-134 another admin changes a field typed here: said, and not sent until it is edited again or Try again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Mine');
+        el.data = center({ name: 'Theirs' });
+        await flush();
+        expect($(el, '[role="status"]').textContent).toBe('The center was changed elsewhere; check before saving.');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(0);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()[0].record).toMatchObject({ name: 'Mine' });
+    });
+
+    test('SETUP-7 SHOW-134 "Saved." goes when an edit can\'t be saved, and when an Undo reaches the form', async () => {
+        const el = render();
+        saves(el);
+        await type(field(el, 'name'), 'Maple');
+        await leave(field(el, 'name'));
+        await answer(el, center({ name: 'Maple' }));
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        el.data = center();
+        await flush();
+        expect([boxOf(field(el, 'name')).value, $(el, '[role="status"]').textContent]).toEqual(['Maple Street Early Learning', '']);
+        await type(field(el, 'name'), 'Maple');
+        await leave(field(el, 'name'));
+        await answer(el, center({ name: 'Maple' }));
+        await type(field(el, 'name'), ' ');
+        await leave(field(el, 'name'));
+        expect($(el, '[role="status"]').textContent).toBe('');
+    });
+
+    test('SETUP-7 SETUP-93 a new special day is made only by its press, Add special day; its errors show as the admin works', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Snow');
+        await leave(special(el, 'label'));
+        await type(special(el, 'date'), '2026-12-21');
+        expect(sent()).toEqual([]);
+        expect($(el, '[data-action="add-special-day"]').textContent).toBe('Add special day');
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()[0]).toMatchObject({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Snow', date: '2026-12-21' } });
+    });
+
+    test('SETUP-11 SHOW-134 the time zone list saves when it is left, not on each step through it', async () => {
+        const el = render();
+        const sent = saves(el);
+        const zone = field(el, 'timeZone');
+        await step(zone, 'America/Chicago');
+        await step(zone, 'America/Denver');
+        expect(sent()).toEqual([]);
+        zone.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent().map((c) => c.record.timeZone)).toEqual(['America/Denver']);
+    });
+});
+
+describe('SHOW-134 an editor opened again while its save still waits', () => {
+    test('SETUP-7 SHOW-134 a special day opened again while its save waits takes that save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'label'), 'Staff day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        await click(el, '[data-edit="s-new"]');
+        expect([special(el, 'label').value, sent().length, $(el, '[role="status"]').textContent]).toEqual(['Staff day', 1, 'Saving…']);
+        await type(special(el, 'label'), 'Staff morning');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const made = center();
+        made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-new' ? { ...x, label: 'Staff day' } : x));
+        await answer(el, made, { which: 0 });
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-new', label: 'Staff morning' });
+    });
+
+    test('SETUP-7 SHOW-134 a section left and opened again while its save waits keeps that save: it never hands it away, so nothing is sent twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Hill House');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        await open(el, 'special');
+        await open(el, 'center');
+        expect([field(el, 'name').value, sent().length]).toEqual(['Hill House', 1]);
+        const named = center();
+        named.center = { ...named.center, name: 'Hill House' };
+        await answer(el, named);
+        expect(sent()).toHaveLength(1);
+    });
+});
+
+describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
+    const withIce = () => {
+        const data = center();
+        data.center.specialDays = [...data.center.specialDays, { id: 's-ice', date: '2026-12-21', label: 'Ice', closed: true, roomIds: [] }];
+        return data;
+    };
+    const pressIce = async (el) => {
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Ice');
+        await type(special(el, 'date'), '2026-12-21');
+        await click(el, '[data-save="special"]');
+    };
+
+    test('SETUP-7 SHOW-134 a new special day being made when Setup goes, back before its answer: Add takes that save back, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressIce(el);
+        expect(sent()).toHaveLength(1);
+        const firstToken = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '.add-special');
+        expect([special(back, 'label').value, $(back, '[role="status"]').textContent]).toEqual(['Ice', 'Saving…']);
+        await click(back, '[data-save="special"]');
+        expect(again()).toEqual([]);
+        // Its answer comes here.
+        back.data = withIce();
+        back.saved = { token: firstToken, ok: true };
+        await flush();
+        expect(again()).toEqual([]);
+        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 its answer heard by the frame while Setup is gone: back, Add opens the day made with the change typed after the press, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressIce(el);
+        await type(special(el, 'label'), 'Ice storm');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const firstToken = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token: firstToken, ok: true });
+        const back = render(withIce());
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '.add-special');
+        expect(again()).toEqual([expect.objectContaining({ type: 'saveRecord', kind: 'specialDay', record: expect.objectContaining({ id: 's-ice', label: 'Ice storm' }) })]);
+        expect($(back, '[role="status"]').textContent).not.toMatch(/press Add/);
+    });
+
+    test('SETUP-7 SHOW-134 a change to an existing day refused while Setup is gone comes back refused: nothing sent on opening', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'label'), 'Staff day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: false, error: 'No.' });
+        const back = render();
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '[data-edit="s-new"]');
+        expect([special(back, 'label').value, again()]).toEqual(['Staff day', []]);
+        expect($(back, '[data-action="try-again"]')).not.toBeNull();
+    });
+
+    test('SETUP-7 SHOW-134 a section\'s save waiting when Setup goes: back before its answer, the section takes it back, never sent twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Hill House');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await flush();
+        expect([field(back, 'name').value, again()]).toEqual(['Hill House', []]);
+        back.data = center({ name: 'Hill House' });
+        back.saved = { token, ok: true };
+        await flush();
+        expect(again()).toEqual([]);
+        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+    });
+});
+
+describe('SHOW-134 round 4: a new special day made after all is adopted, never added twice', () => {
+    const snowMade = () => {
+        const data = center();
+        data.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
+        return data;
+    };
+    const pressSnow = async (el) => {
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-04');
+        await type(special(el, 'label'), 'Snow');
+        await leave(special(el, 'label'));
+        await click(el, '[data-action="add-special-day"]');
+    };
+
+    test('SETUP-7 SHOW-134 a slow add answered late adopts the day made: no second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        expect(sent()).toHaveLength(1);
+        // Other records arrive meanwhile; then, late, the day and its answer.
+        el.data = center();
+        await flush();
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, snowMade());
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SETUP-7 SHOW-134 an add whose outcome can\'t be told: once the day appears in the records it is adopted, its Add gone, a change typed since sent to it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        el.data = center();
+        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+        await flush();
+        expect($(el, '[data-action="add-special-day"]')).not.toBeNull();
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        expect(sent()).toHaveLength(1);
+        // The next reload holds it: made after all.
+        el.data = snowMade();
+        await flush();
+        await flush();
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-snow', roomIds: ['r-tod'] });
+    });
+});
+

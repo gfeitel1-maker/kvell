@@ -1,5 +1,5 @@
 import { createElement } from 'lwc';
-import KvellImport from 'c/kvellImport';
+import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -51,6 +51,7 @@ function answer(el, value) {
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetHeldImports();
     jest.restoreAllMocks();
 });
 
@@ -85,7 +86,7 @@ describe('IMPORT-2 a file Kvell can\'t read', () => {
         ]);
         expect(el.shadowRoot.activeElement).toBe($(el, '.file-error'));
         expect($(el, '[data-action="choose"]')).not.toBeNull();
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
     });
 
     test('IMPORT-2 a file that breaks the reader some other way says so plainly', async () => {
@@ -117,13 +118,13 @@ describe('IMPORT-8 what the file will do, before anything saves', () => {
         expect(rooms.querySelector('.kv-label').textContent).toBe('1 to add · 1 to change · 0 already the same · 0 problems');
         expect([...rooms.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Row 3: Toddlers: children from 8 to 9.', 'Row 2: add Robins, Twos, 12 children.']);
         expect(text(el)).toContain('Nothing is removed: rooms, teachers and usual schedule blocks the file leaves out stay as they are, and so does every absence and cover.');
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving()).toBe(false);
         $(el, '[data-action="start-over"]').click();
         await settle();
         expect($(el, '.kv-status').textContent).toBe('Nothing was saved.');
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="choose"]'));
         expect(sent).toEqual([]);
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
     });
 
     test('IMPORT-8 a long list shows its first rows and "Show all"; sheets Kvell doesn\'t read are named; a file with none of its sheets says so', async () => {
@@ -197,7 +198,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         expect(text(el)).toContain('Saving the import');
         expect($$(el, '.progress li').map((li) => li.textContent.replace(/\s+/g, ' '))).toEqual(['Age groups: Saving…', 'Rooms and their age groups: Waiting', 'Teachers: Waiting', 'Usual schedule blocks: Waiting']);
         expect($(el, '.kv-status').textContent).toBe('Saving age groups (1 of 4)…');
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving()).toBe(true);
         // An answer to another token settles nothing.
         el.saved = { token: 'other', ok: true };
         await settle();
@@ -237,7 +238,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         expect(text(el)).toContain('Kvell now holds what the file gave. Check Rooms and Teachers to see it.');
         expect(imported).toHaveBeenCalledTimes(1);
         expect([el.data, el.saved.token]).toEqual([data, sent[3].token]);
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.isStillSaving()).toBe(false);
         $(el, '[data-action="again"]').click();
         await settle();
         expect($(el, '[data-action="choose"]')).not.toBeNull();
@@ -288,7 +289,23 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
 });
 
 describe('IMPORT-14 a file read and not saved', () => {
-    test('IMPORT-14 is worked out again when the records reload, and counts as changes not saved', async () => {
+    test('IMPORT-14 SHOW-134 a file read and not saved is held while the import is away and comes back where it was, answers and all', async () => {
+        const { el } = render();
+        await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,4\n')]]);
+        expect(text(el)).toContain('Row 2: add Robins, 4 children.');
+        document.body.removeChild(el);
+        const { el: back, sent } = render();
+        expect(text(back)).toContain('Row 2: add Robins, 4 children.');
+        expect($(back, '.kv-status').textContent).toBe('The list from rooms.csv is still here; nothing from it is saved yet.');
+        expect(sent).toEqual([]);
+        // Choose another file lets it go: nothing comes back.
+        $(back, '[data-action="start-over"]').click();
+        document.body.removeChild(back);
+        const { el: fresh } = render();
+        expect($(fresh, '[data-action="choose"]')).not.toBeNull();
+    });
+
+    test('IMPORT-14 is worked out again when the records reload, and only an import saving holds the frame', async () => {
         const { el } = render();
         await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,4\n')]]);
         expect(text(el)).toContain('Row 2: add Robins, 4 children.');
@@ -297,6 +314,6 @@ describe('IMPORT-14 a file read and not saved', () => {
         el.data = data;
         await settle();
         expect(text(el)).toContain('Row 2: Robins is already in Kvell as the file has it.');
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving()).toBe(false);
     });
 });

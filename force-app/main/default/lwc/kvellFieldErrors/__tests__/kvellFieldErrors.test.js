@@ -1,0 +1,47 @@
+// Field errors, the same on every editing screen (ROOMS-13, D108). Every name here is invented.
+import { NO_ERRORS, clearField, fieldAria, hasErrors, summaryWords, firstInError } from 'c/kvellFieldErrors';
+
+const NAP = ['napStart', 'napEnd'];
+
+describe('SHOW-134 field errors', () => {
+    test.each([
+        ['its own error', { name: 'Give it a name.', childCount: 'A number.' }, 'name', { childCount: 'A number.' }],
+        ['both nap times when one changes', { napStart: 'x', napEnd: 'y', name: 'z' }, 'napEnd', { name: 'z' }],
+        ['nothing when it had none', { name: 'z' }, 'childCount', { name: 'z' }]
+    ])('a field changed clears %s', (_, errors, field, left) => {
+        expect(clearField(errors, field, [NAP])).toEqual(left);
+    });
+
+    test('nothing to clear gives the same errors back', () => {
+        const errors = { name: 'z' };
+        expect(clearField(errors, 'childCount')).toBe(errors);
+        expect(clearField(undefined, 'name')).toBe(NO_ERRORS);
+    });
+
+    test.each([
+        ['an error and a hint', { name: 'Give it a name.' }, 'Lower first.', { error: 'Give it a name.', invalid: 'true', hintId: 'hint-name', describedBy: 'error-name hint-name' }],
+        ['an error alone', { name: 'Give it a name.' }, '', { invalid: 'true', hintId: null, describedBy: 'error-name' }],
+        ['a hint alone', {}, 'Lower first.', { error: '', invalid: 'false', describedBy: 'hint-name' }],
+        ['neither', undefined, '', { error: '', invalid: 'false', describedBy: null }]
+    ])('fieldAria ties %s to the field', (_, errors, hint, expected) => {
+        expect(fieldAria(errors, 'name', hint)).toMatchObject({ errorId: 'error-name', ...expected });
+    });
+
+    test.each([
+        [{}, '', false],
+        [{ a: 'x' }, 'One thing to fix before saving.', true],
+        [{ a: 'x', b: 'y' }, '2 things to fix before saving.', true],
+        [undefined, '', false]
+    ])('summary of %j', (errors, words, any) => {
+        expect(summaryWords(errors)).toBe(words);
+        expect(hasErrors(errors)).toBe(any);
+    });
+
+    test.each([
+        [['name', 'childCount', 'napStart'], { napStart: 'x', childCount: 'y' }, 'childCount'],
+        [['name'], {}, null],
+        [undefined, { name: 'x' }, null]
+    ])('firstInError keeps the form\'s order %#', (order, errors, first) => {
+        expect(firstInError(order, errors)).toBe(first);
+    });
+});

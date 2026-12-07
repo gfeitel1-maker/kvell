@@ -10,6 +10,7 @@
                     <template for:each={ageGroups} for:item="group">
                         <button key={group.id} class={group.className} aria-pressed={group.pressed} data-id={group.id} onclick={chooseAgeGroup}>
                             <span class="kv-row-what"><b>{group.name}</b><span>{group.facts}</span></span>
+                            <span lwc:if={group.notSaved} class="kv-tag">Not saved yet</span>
                         </button>
                     </template>
                 </template>
@@ -37,6 +38,7 @@
                                 <button key={room.id} class={room.className} aria-pressed={room.pressed} data-id={room.id} onclick={chooseRoom}>
                                     <span class="kv-row-what"><b>{room.name}</b><span>{room.facts}</span></span>
                                     <span lwc:if={room.inactive} class="kv-tag">Inactive</span>
+                                    <span lwc:if={room.notSaved} class="kv-tag">Not saved yet</span>
                                 </button>
                             </template>
                         </div>
@@ -59,11 +61,11 @@
                     <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                         aria-label={closeLabel} onclick={closePanel}>Close</button>
                 </div>
-                <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
+                <p lwc:if={hasErrors} class="kv-error" aria-live="polite">{errorSummary}</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>
                     <input id="field-name" class="kv-input" type="text" aria-required="true" maxlength="80" data-field="name" value={fields.name.value}
-                        aria-invalid={fields.name.invalid} aria-describedby={fields.name.describedBy} oninput={edit} />
+                        aria-invalid={fields.name.invalid} aria-describedby={fields.name.describedBy} oninput={edit} onchange={finishField} />
                     <span lwc:if={fields.name.error} class="kv-error" id={fields.name.errorId}>{fields.name.error}</span>
                 </div>
                 <template lwc:if={isRoomEditor}>
@@ -71,30 +73,30 @@
                         <div class="kv-field">
                             <label for="field-childCount">{fields.childCount.label}</label>
                             <input id="field-childCount" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="childCount" aria-required="true" value={fields.childCount.value}
-                                aria-invalid={fields.childCount.invalid} aria-describedby={fields.childCount.describedBy} oninput={edit} />
+                                aria-invalid={fields.childCount.invalid} aria-describedby={fields.childCount.describedBy} oninput={edit} onchange={finishField} />
                             <span lwc:if={fields.childCount.error} class="kv-error" id={fields.childCount.errorId}>{fields.childCount.error}</span>
                             <span lwc:if={fields.childCount.hint} class="kv-label" id={fields.childCount.hintId}>{fields.childCount.hint}</span>
                         </div>
                         <div class="kv-field">
                             <label for="field-displayOrder">{fields.displayOrder.label}</label>
                             <input id="field-displayOrder" class="kv-input" type="number" min="0" step="1" inputmode="numeric" data-field="displayOrder" value={fields.displayOrder.value}
-                                aria-invalid={fields.displayOrder.invalid} aria-describedby={fields.displayOrder.describedBy} oninput={edit} />
+                                aria-invalid={fields.displayOrder.invalid} aria-describedby={fields.displayOrder.describedBy} oninput={edit} onchange={finishField} />
                             <span lwc:if={fields.displayOrder.error} class="kv-error" id={fields.displayOrder.errorId}>{fields.displayOrder.error}</span>
                             <span lwc:if={fields.displayOrder.hint} class="kv-label" id={fields.displayOrder.hintId}>{fields.displayOrder.hint}</span>
                         </div>
                     </div>
                     <div class="kv-pair">
                         <c-kvell-time-field data-field="openTime" label={fields.openTime.label} hint={fields.openTime.hint} value={fields.openTime.value}
-                            error={fields.openTime.error} data-invalid={fields.openTime.invalid} onchange={edit}></c-kvell-time-field>
+                            error={fields.openTime.error} data-invalid={fields.openTime.invalid} onchange={finishField}></c-kvell-time-field>
                         <c-kvell-time-field data-field="closeTime" label={fields.closeTime.label} hint={fields.closeTime.hint} value={fields.closeTime.value}
-                            error={fields.closeTime.error} data-invalid={fields.closeTime.invalid} onchange={edit}></c-kvell-time-field>
+                            error={fields.closeTime.error} data-invalid={fields.closeTime.invalid} onchange={finishField}></c-kvell-time-field>
                     </div>
                     <p class="kv-label note" data-note="hours">{hoursNote}</p>
                     <div class="kv-pair">
                         <c-kvell-time-field data-field="napStart" label={fields.napStart.label} hint={fields.napStart.hint} value={fields.napStart.value}
-                            error={fields.napStart.error} data-invalid={fields.napStart.invalid} onchange={edit}></c-kvell-time-field>
+                            error={fields.napStart.error} data-invalid={fields.napStart.invalid} onchange={finishField}></c-kvell-time-field>
                         <c-kvell-time-field data-field="napEnd" label={fields.napEnd.label} hint={fields.napEnd.hint} value={fields.napEnd.value}
-                            error={fields.napEnd.error} data-invalid={fields.napEnd.invalid} onchange={edit}></c-kvell-time-field>
+                            error={fields.napEnd.error} data-invalid={fields.napEnd.invalid} onchange={finishField}></c-kvell-time-field>
                     </div>
                     <fieldset class="kv-fieldset">
                         <legend>{ageGroupLegend}</legend>
@@ -108,7 +110,7 @@
                         <span lwc:if={mixedNote} class="kv-label note">{mixedNote}</span>
                     </fieldset>
                     <label class="kv-check">
-                        <input type="checkbox" class="kv-focus" data-field="active" checked={draftActive} aria-describedby="hint-active" onchange={edit} />
+                        <input type="checkbox" class="kv-focus" data-field="active" checked={draftActive} aria-describedby="hint-active" onchange={finishField} />
                         <span>Active</span>
                     </label>
                     <span class="kv-label" id="hint-active">{activeHint}</span>
@@ -118,7 +120,7 @@
                         <label for="field-childrenPerTeacher">{fields.childrenPerTeacher.label}</label>
                         <input id="field-childrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="childrenPerTeacher" aria-required="true"
                             value={fields.childrenPerTeacher.value} aria-invalid={fields.childrenPerTeacher.invalid}
-                            aria-describedby={fields.childrenPerTeacher.describedBy} oninput={edit} />
+                            aria-describedby={fields.childrenPerTeacher.describedBy} oninput={edit} onchange={finishField} />
                         <span lwc:if={fields.childrenPerTeacher.error} class="kv-error" id={fields.childrenPerTeacher.errorId}>{fields.childrenPerTeacher.error}</span>
                         <span class="kv-label" id={fields.childrenPerTeacher.hintId}>{fields.childrenPerTeacher.hint}</span>
                     </div>
@@ -126,17 +128,18 @@
                         <label for="field-napChildrenPerTeacher">{fields.napChildrenPerTeacher.label}</label>
                         <input id="field-napChildrenPerTeacher" class="kv-input" type="number" min="1" step="1" inputmode="numeric" data-field="napChildrenPerTeacher"
                             value={fields.napChildrenPerTeacher.value} aria-invalid={fields.napChildrenPerTeacher.invalid}
-                            aria-describedby={fields.napChildrenPerTeacher.describedBy} oninput={edit} />
+                            aria-describedby={fields.napChildrenPerTeacher.describedBy} oninput={edit} onchange={finishField} />
                         <span lwc:if={fields.napChildrenPerTeacher.error} class="kv-error" id={fields.napChildrenPerTeacher.errorId}>{fields.napChildrenPerTeacher.error}</span>
                         <span class="kv-label" id={fields.napChildrenPerTeacher.hintId}>{fields.napChildrenPerTeacher.hint}</span>
                     </div>
                     <p lwc:if={ageGroupUse} class="kv-label note" data-note="use">{ageGroupUse}</p>
                     <p class="kv-label note">{neverDeletedNote}</p>
                 </template>
-                <div class="kv-actions">
-                    <button type="submit" class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting}>{saveLabel}</button>
-                    <button lwc:if={hasChanges} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
-                    <span lwc:if={hasChanges} class="kv-label">Not saved yet</span>
+                <div lwc:if={showActions} class="kv-actions">
+                    <button lwc:if={isNewRecord} type="button" class="kv-button kv-focus" data-action="add-new" onclick={addNew}>{addNewLabel}</button>
+                    <button lwc:elseif={isRefused} type="button" class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+                    <button lwc:if={isHeld} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                    <span lwc:if={isHeld} class="kv-label">Not saved yet</span>
                 </div>
             </form>
             <p lwc:else class="kv-card kv-surface kv-empty editor-empty">{emptyEditorText}</p>

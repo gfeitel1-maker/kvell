@@ -1,72 +1,259 @@
 import { LightningElement, api } from 'lwc';
 import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
-import { specialDayProblems, specialDayRecord, specialDaySnapshot as snapshot, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
+import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { shortDate } from 'c/kvellDateTime';
+import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting, madeFrom } from 'c/kvellAutosave';
+import { kept, letGo } from 'c/kvellDraft';
+import { idsOf, madeBy, aboutFor, waitingFor, forget, waiting } from 'c/kvellSaveTracker';
+import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 
 const TIMES = ['openTime', 'closeTime'];
 
 /**
+ * The checks every special day gets, on Setup and the Calendar alike (SETUP-6, SETUP-13, SETUP-70):
+ * { errors, record }, `record` null while anything is wrong. `sent` are new special days sent from
+ * elsewhere and not yet in the records, which count (SETUP-7).
+ */
+export function checkSpecialDay(d, { data, words, sent = [] }) {
+    const errors = specialDayProblems(d, { data: data ?? {}, words, others: otherSpecialDays(d, data, sent) });
+    if (hasErrors(errors)) return { errors, record: null };
+    const held = (data?.center?.specialDays ?? []).find((x) => x.id === d.id);
+    return { errors: NO_ERRORS, record: specialDayRecord(d, held) };
+}
+
+// ---------- the host's side: one special day saved as the admin works, the same on both screens ----------
+
+const sorted = (list) => [...(list ?? [])].sort();
+const sameList = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const daysIn = (data) => data?.center?.specialDays ?? [];
+
+/** Where a special day's draft is kept while the admin is away (kvellDraft): by its id, or a new one by where it was added. */
+export function specialKey(draft, where = '') {
+    return `specialDay:${draft?.id ?? `new${where ? `:${where}` : ''}`}`;
+}
+
+/**
+ * An editor opened again while its save, handed to the screen (`saves`) when it closed, still waits
+ * (SHOW-134): that save comes back into the editor, answered there, so nothing is sent twice (nor a new
+ * record made twice); a change kept after it is the draft, and goes once the save is answered. `key`
+ * is where the editor's draft is kept; `fresh` the draft it would otherwise open on. Returns
+ * { saves, st }: `st` null when none of the screen's saves is this editor's.
+ */
+export function takeBack(saves, key, fresh) {
+    const mine = forget(saves, (about) => about?.key !== key);
+    if (!waiting(mine)) return { saves, st: null };
+    const back = kept(key);
+    letGo(key);
+    const last = waitingFor(mine).at(-1);
+    const ed = { draft: back?.draft ?? last.draft, baseline: last.draft };
+    return { saves: forget(saves, { key }), st: { ...start(fresh), ed, saves: mine, again: true, status: SAVING } };
+}
+
+/**
+ * A new special day whose press was made before the admin left (kept with what finds it, SHOW-134):
+ * { st, lost }. `st`, the editor on the day made since, found again in the records (its label sent,
+ * not known before), with what was typed after the press, to send now; null when there is none.
+ * `lost`: the press was made but the day isn't in the records (refused, or its answer missed), said
+ * so the admin checks the list before pressing again.
+ */
+export function madeSpecial(where, data) {
+    const key = specialKey(null, where);
+    const back = kept(key);
+    if (!back?.making) return { st: null, lost: false };
+    const made = madeFrom(back, daysIn(data), (x) => (x.label ?? '').trim() === back.making.name);
+    if (!made) return { st: null, lost: true };
+    letGo(key);
+    const stored = specialDayDraft(made);
+    return { st: resume({ draft: { ...back.draft, id: made.id, original: stored.original }, baseline: stored }), lost: false };
+}
+
+/** The editor opened on `held` (or a new day on `date`): a draft kept from before comes back as it was. */
+export function openSpecial(held, date, where = '') {
+    const draft = specialDayDraft(held ?? null, date);
+    const back = kept(specialKey(draft, where));
+    return back ? resume(back) : start(draft);
+}
+
+/**
+ * A change finished in the editor: checked (checkSpecialDay) and, when it can be saved, the one
+ * change to send, with its token. A new day is made only by its press, Add special day (`byHand`);
+ * it carries the ids known before it, so the day it made is found (SETUP-7: never made twice).
+ * `byHand` (a press: Add special day, Try again, Enter on a saved day) also sends a draft held over
+ * a refusal or a change made elsewhere.
+ */
+export function finishSpecial(st, { data, words, sent, key, byHand = false }) {
+    const d = st.ed.draft;
+    return finish(st, {
+        byHand,
+        // Once its press has sent it, changes finished while it is being made go after it (one save at a time).
+        explicit: !d.id && !isWaiting(st),
+        check: (draft) => checkSpecialDay(draft, { data, words, sent }),
+        change: (record) => ({ type: 'saveRecord', kind: 'specialDay', record }),
+        // `key`: where its draft is kept, so a refusal answered after the editor closed keeps it there.
+        about: { isNew: !d.id, known: idsOf(daysIn(data)), key: key ?? specialKey(d), specialDay: true },
+        name: d.label?.trim() || d.original || 'The special day',
+        prefix: 'special'
+    });
+}
+
+/** The records hold the day as it was sent: by its id, or a new one by what it is. */
+function holds(data, about) {
+    const record = about.record;
+    return daysIn(data).some((x) => (record.id ? x.id === record.id : !about.known?.has(x.id))
+        && x.date === record.date && (x.label ?? '').trim() === record.label && Boolean(x.closed) === record.closed
+        && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime
+        && sameList(x.roomIds, record.roomIds) && (x.repeatUntil ?? null) === (record.repeatUntil ?? null));
+}
+
+/**
+ * The answer to one of the editor's saves (SETUP-7, SETUP-42): saved only when Salesforce said yes
+ * and the reloaded records hold it. A new day once made (even in part, a room refused) is the one
+ * the editor changes from then on, keeping what was typed. `settled` is null for anyone else's answer.
+ */
+export function answerSpecial(st, value, data) {
+    const waited = aboutFor(st?.saves, value);
+    if (!waited) return { st, settled: null };
+    // What was sent, as the records should now hold it.
+    const about = { ...waited, record: specialDayRecord(waited.draft) };
+    const confirmed = confirmSpecial(waited, value, data);
+    // Refused: the day as the records now hold it, so fields not typed take what someone else saved (D93).
+    const id = st.ed.draft.id;
+    const held = id && daysIn(data).find((x) => x.id === id);
+    const out = answer(st, confirmed, held ? specialDayDraft(held) : undefined);
+    if (!about.isNew || out.st.ed.draft.id) return out;
+    const record = about.record;
+    const made = madeBy(daysIn(data), about.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
+    if (!made) return out;
+    const original = record.label || 'Special day';
+    const { draft, baseline } = out.st.ed;
+    return { ...out, st: { ...out.st, ed: { draft: { ...draft, id: made.id, original }, baseline: { ...baseline, id: made.id, original } } } };
+}
+
+/**
+ * SETUP-7, SETUP-42: an answer of yes to a special day's save counts only once the reloaded records
+ * hold what was sent; otherwise it is answered as not confirmed.
+ */
+export function confirmSpecial(about, value, data) {
+    if (!value?.ok || holds(data, { ...about, record: specialDayRecord(about.draft) })) return value;
+    return { ...value, ok: false, error: "Salesforce didn't confirm it" };
+}
+
+/**
+ * SETUP-7, SETUP-93: the new special days sent and not yet in the records, from any of a screen's
+ * saves still waiting (an editor's, one since closed, or a file's days being added: `about.newDays`),
+ * each with a stand-in id, so the checks count them and the same day is never sent twice.
+ */
+export function sentDays(saveLists, data) {
+    const out = [];
+    let n = 0;
+    for (const saves of saveLists) {
+        for (const about of waitingFor(saves)) {
+            n++;
+            const records = about?.newDays ?? (about?.isNew && about.draft ? [specialDayRecord(about.draft)] : []);
+            records.forEach((record, i) => {
+                if (!holds(data, { known: about.known ?? new Set(), record })) out.push({ ...record, id: `sent:${n}:${i}` });
+            });
+        }
+    }
+    return out;
+}
+
+/**
+ * A new day whose save was refused, or whose outcome can't be told, may have been made all the
+ * same: looked for on every reload (by the label sent, not known before) and, once there, adopted.
+ * The editor then changes it, held no more, its Add special day gone (SHOW-134); `adopted` tells the
+ * screen to send a change typed since.
+ */
+export function adoptSpecial(st, data) {
+    if (!st?.making || st.ed?.draft?.id) return st;
+    const made = madeFrom(st, daysIn(data), (x) => (x.label ?? '').trim() === st.making.name);
+    if (!made) return st;
+    const stored = specialDayDraft(made);
+    return {
+        ...st,
+        ed: { draft: { ...st.ed.draft, id: made.id, original: stored.original }, baseline: stored },
+        held: '',
+        refusedDraft: undefined,
+        conflicts: [],
+        making: undefined,
+        status: '',
+        adopted: true
+    };
+}
+
+/** The records brought the day being changed: fields not typed in follow them (SHOW-134); a new one made meanwhile is adopted. */
+export function followSpecial(st, data) {
+    st = adoptSpecial(st, data);
+    const id = st?.ed?.draft?.id;
+    const held = id && daysIn(data).find((x) => x.id === id);
+    if (!held) return st;
+    return follow(st, specialDayDraft(held), held.label?.trim() || 'Special day');
+}
+
+/** What a field's change may have fixed, so those errors go (SETUP-11, SETUP-93). */
+export function clearsFor(field) {
+    if (TIMES.includes(field)) return [...TIMES, 'change'];
+    if (field === 'date') return ['date', 'change', 'repeatUntil'];
+    if (field === 'closed') return [...TIMES, 'change'];
+    if (field === 'repeats') return ['repeatUntil'];
+    if (field === 'roomIds') return ['rooms', 'change', 'date'];
+    return [field];
+}
+
+/**
  * The one special-day editor (D109): Setup and the Calendar show this same box, with the same fields,
- * checks (SETUP-6, SETUP-13, SETUP-70, kvellCalendarRules) and behaviour. Its host keeps the list
- * around it, the status line and the save itself.
+ * checks (checkSpecialDay) and behaviour. It saves as the admin works (D108, SHOW-134): its host
+ * keeps the draft, its errors and its save (kvellAutosave), the list around it and the status line.
  *
- * Inputs: `draft` (openedDraft: a draft with a `token` of the host's for each opening, a new token
- * starting the editor afresh, and what it held when it opened, `opened`, so a copy drawn again
- * still knows what was changed), `data`, `words` (the center's words), `today`, `dateFixed` (the date is
- * the day in context, as on the Calendar, so no date field: a date problem is said at the top),
- * `sent` (new special days sent from elsewhere and not yet in the records, which the checks count,
- * SETUP-7) and `saving` (its save is waiting for its answer: Save says it is unavailable; a press is
- * still checked and passed on, for the host to say it is still saving).
- * Events: `draftchange` { draft } on every change, the host keeping it as the new `draft`;
- * `save` { draft, record } when Save is pressed and nothing is wrong; `refused` { errors } when
- * something is (each field says what, and focus goes to the first); `cancel` from Cancel, or from
- * Escape while nothing has changed since it opened.
- * Methods: `changed` (anything changed since it opened), `focusOn('first' | 'save')`.
+ * Inputs: `draft`, `errors` (the host's, from checkSpecialDay), `held` ('' | 'invalid' | 'refused':
+ * changes held unsent, shown "Not saved yet" with Cancel, and Try again when refused), `data`,
+ * `words`, `today`, `dateFixed` (the date is the day in context, as on the Calendar, so no date
+ * field: a date problem is said at the top).
+ * Events: `draftchange` { draft, clears } on every key and change (the host keeps it as the new
+ * `draft`, clearing the errors in `clears`); `finish` { focus, byHand } when the admin finishes a
+ * change (leaves the name, ticks a room, leaves the What changes choice, reads a date or time; Enter
+ * and Try again ask for focus on the first thing to fix); `byHand` is a press: Add special day (a
+ * new day is made only by it), Try again, or Enter on a saved day; `cancel` from Cancel; `close` from
+ * Close or Escape.
+ * Methods: `focusOn('first' | 'error')`.
  */
 export default class KvellSpecialDayEditor extends LightningElement {
     @api data;
     @api words;
     @api today;
     @api dateFixed = false;
-    @api sent = [];
-    @api saving = false;
-    _draft;
-    start = null; // what the draft held when it opened, for a draft that doesn't say (`opened`)
-    errors = {};
-    focusAfter = null;
+    @api held = '';
+    @api draft;
+    _errors = NO_ERRORS;
 
     @api
-    get draft() {
-        return this._draft;
+    get errors() {
+        return this._errors;
     }
-    set draft(value) {
-        if (value?.token !== this._draft?.token) {
-            this.start = value ? snapshot(value) : null;
-            this.errors = {};
-        }
-        this._draft = value;
+    set errors(value) {
+        this._errors = value ?? NO_ERRORS;
     }
 
-    /** Whether anything was changed since it opened (Escape closes it only unchanged). */
-    @api
-    get changed() {
-        return Boolean(this._draft) && snapshot(this._draft) !== (this._draft.opened ?? this.start);
-    }
-
-    /** Focus its first field (the date, or the name when the date is fixed) or its Save. */
+    /** Focus its first field (the date, or the name when the date is fixed), or the first thing to fix. */
     @api
     focusOn(what) {
-        const target = what === 'save' ? '[data-save="special"]' : this.dateFixed ? '[data-special="label"]' : '[data-special="date"]';
+        const target = what === 'error'
+            ? '[aria-invalid="true"], [data-invalid="true"], .focus-error'
+            : this.dateFixed ? '[data-special="label"]' : '[data-special="date"]';
         this.template.querySelector(target)?.focus();
     }
 
     get d() {
-        return this._draft;
+        return this.draft;
     }
 
     get title() {
         return this.d.id ? `Change ${this.d.original}` : 'Add special day';
+    }
+
+    get closeLabel() {
+        return this.d.id ? `Close ${this.d.original}` : 'Close the new special day';
     }
 
     get dateField() {
@@ -131,74 +318,98 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     get hasErrors() {
-        return Object.keys(this.errors).length > 0;
+        return hasErrors(this.errors);
     }
 
     get errorSummary() {
-        const n = Object.keys(this.errors).length;
-        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+        return summaryWords(this.errors);
     }
 
-    get savingAttr() {
-        return this.saving ? 'true' : null;
+    get notSavedYet() {
+        return this.held ? NOT_SAVED_YET : '';
     }
 
-    /** The draft changed: the host keeps it; the errors it may have fixed go (Save checks everything again). */
-    edit(changes, clears) {
-        this._draft = { ...this._draft, ...changes };
-        if (clears.some((k) => k in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([k]) => !clears.includes(k)));
-        this.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: this._draft } }));
+    get refused() {
+        return this.held === 'refused';
     }
 
-    editField(event) {
+    /** A new day is made only by its press (SHOW-134). */
+    get isNew() {
+        return !this.d.id;
+    }
+
+    /** The draft changed: the host keeps it and drops the errors it may have fixed. */
+    edit(field, value) {
+        this.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: { ...this.d, [field]: value }, clears: clearsFor(field) } }));
+    }
+
+    finish(focus = false, byHand = false) {
+        this.dispatchEvent(new CustomEvent('finish', { detail: { focus, byHand } }));
+    }
+
+    /** A key typed in the name: kept, not sent. */
+    typeField(event) {
+        this.edit(event.target.dataset.special, event.target.value);
+    }
+
+    /** The name left (its change), or a date or time read: the change is finished. */
+    finishField(event) {
         const { special } = event.target.dataset;
-        // Times are judged together and with what the day changes; the date also decides what it changes.
-        const clears = TIMES.includes(special) ? [...TIMES, 'change'] : special === 'date' ? ['date', 'change', 'repeatUntil'] : [special];
-        this.edit({ [special]: event.target.value }, clears);
+        if (event.target.value !== this.d[special]) this.edit(special, event.target.value);
+        this.finish();
     }
 
+    /** Closed, or other hours: kept as the choice moves (arrow keys step through it); saved once the choice is left. */
     chooseClosed(event) {
-        this.edit({ closed: event.target.value === 'closed' }, [...TIMES, 'change']);
+        this.edit('closed', event.target.value === 'closed');
+    }
+
+    leaveChange(event) {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        this.finish();
     }
 
     toggleRepeat(event) {
-        this.edit({ repeats: event.target.checked }, ['repeatUntil']);
+        this.edit('repeats', event.target.checked);
+        this.finish();
     }
 
     /** A room ticked or unticked: what it changes, and whether the date already closes those rooms, are judged again. */
     toggleRoom(event) {
         const { id } = event.target.dataset;
         const rooms = this.d.roomIds.filter((r) => r !== id);
-        this.edit({ roomIds: event.target.checked ? [...rooms, id] : rooms }, ['rooms', 'change', 'date']);
+        this.edit('roomIds', event.target.checked ? [...rooms, id] : rooms);
+        this.finish();
     }
 
-    /** Escape closes it only while nothing has changed; once something has, Cancel is there to throw it away. */
+    /** Enter in the name finishes it at once, focus going to anything left to fix. */
+    nameKey(event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        this.finish(true, !this.isNew);
+    }
+
+    /** Escape (no list or calendar open inside) closes it, as Close does: what can be saved is, the rest kept. */
     editorKey(event) {
-        if (event.key === 'Escape' && !this.changed) this.cancel();
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.close();
+    }
+
+    tryAgain() {
+        this.finish(true, true);
+    }
+
+    /** Add special day: the new day is made now, or focus goes to what to fix. */
+    add() {
+        this.finish(true, true);
     }
 
     cancel() {
-        this.errors = {};
         this.dispatchEvent(new CustomEvent('cancel'));
     }
 
-    save() {
-        const d = this.d;
-        const held = (this.data?.center?.specialDays ?? []).find((x) => x.id === d.id);
-        const errors = specialDayProblems(d, { data: this.data ?? {}, words: this.words, others: otherSpecialDays(d, this.data, this.sent ?? []) });
-        this.errors = errors;
-        if (Object.keys(errors).length) {
-            this.focusAfter = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
-            this.dispatchEvent(new CustomEvent('refused', { detail: { errors } }));
-            return;
-        }
-        this.dispatchEvent(new CustomEvent('save', { detail: { draft: d, record: specialDayRecord(d, held) } }));
-    }
-
-    renderedCallback() {
-        if (!this.focusAfter) return;
-        const target = this.template.querySelector(this.focusAfter);
-        this.focusAfter = null;
-        if (target) target.focus();
+    close() {
+        this.dispatchEvent(new CustomEvent('close'));
     }
 }

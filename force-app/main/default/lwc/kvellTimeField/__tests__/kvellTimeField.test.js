@@ -94,12 +94,27 @@ describe('SETUP-77 one time field: typed any way, shown the Kvell way', () => {
         expect(input(el).value).toBe('2:00 PM');
     });
 
-    test('text it cannot read empties the value and says how to write a time, until the box changes', async () => {
+    test('SHOW-134 Escape while typing takes what is typed first, so a form closing on Escape keeps it', async () => {
+        const el = make();
+        const seen = [];
+        el.addEventListener('change', (e) => seen.push(e.target.value));
+        input(el).value = '8:15 AM';
+        input(el).dispatchEvent(new CustomEvent('input'));
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Promise.resolve();
+        expect(seen).toEqual(['08:15']);
+        // Escape with nothing typed changes nothing.
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(seen).toHaveLength(1);
+    });
+
+    test('text it cannot read is kept as typed, never blank, and says how to write a time, until the box changes', async () => {
         const el = make({ value: '07:30' });
         const seen = [];
         el.addEventListener('change', (e) => seen.push(e.target.value));
         await type(el, 'soon');
-        expect(seen).toEqual(['']);
+        // Never blank, which would wipe the saved value: the text as typed, marked unreadable.
+        expect([seen, el.unreadable]).toEqual([['soon'], true]);
         const error = el.shadowRoot.querySelector('.kv-error');
         expect(error.textContent).toBe('Write a time such as 7:30 AM or 2:15 PM.');
         expect(input(el).getAttribute('aria-invalid')).toBe('true');

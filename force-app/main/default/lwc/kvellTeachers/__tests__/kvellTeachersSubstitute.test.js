@@ -62,8 +62,6 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         name.value = 'Sam Spare-Two';
         name.dispatchEvent(new CustomEvent('change'));
         await flush();
-        $(el, '[data-action="save"]').click();
-        await flush();
         expect(saved.mock.calls[0][0].detail.change.record).toMatchObject({ id: 't-sam', role: 'substitute' });
     });
 });

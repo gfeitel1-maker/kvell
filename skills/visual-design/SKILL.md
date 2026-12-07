@@ -172,7 +172,7 @@ The one restrained accent for problems is deep blue plus the diagonal pattern pl
 - **Button (D45):**
   - Main: solid blue with white text. Secondary: white with a blue outline.
   - Each panel or card has at most one main button.
-  - Labels are a verb plus an object ("Assign cover", "Save the room").
+  - Labels are a verb plus an object ("Assign cover", "Record absence").
   - Disabled: white with a grey border and muted text, no lift.
   - Pressed: scale to 0.98 for 100ms.
 - **Link-style action:** going to another screen ("Open its week", "‹ All teachers") is a text link in blue with an arrow, never a button. Buttons do things; links go places.

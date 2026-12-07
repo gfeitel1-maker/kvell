@@ -447,8 +447,10 @@ describe('Kvell app shell, home', () => {
         });
     });
 
-    test('SHOW-35 leaving Setup, Rooms or Teachers with changes not saved says so and stays; that screen chosen again leaves without them', async () => {
+    test('SHOW-35 SHOW-134 leaving Setup, Rooms or Teachers with something typed goes at once, asking nothing; only an import still saving asks', async () => {
         const el = render();
+        const saves = [];
+        el.addEventListener('save', (e) => saves.push(e.detail.change));
         const inner = (tag) => el.shadowRoot.querySelector(tag).shadowRoot;
         const typeIn = async (tag, selector, value) => {
             const input = inner(tag).querySelector(selector);
@@ -457,6 +459,7 @@ describe('Kvell app shell, home', () => {
             input.dispatchEvent(new CustomEvent('change'));
             await flush();
         };
+        const q = (host, selector) => host.shadowRoot.querySelector(selector);
         const note = () => el.shadowRoot.querySelector('.leave-status');
         const cases = [
             ['setup', 'c-kvell-setup', async () => typeIn('c-kvell-setup', '[data-field="name"]', 'Renamed Center')],
@@ -474,34 +477,27 @@ describe('Kvell app shell, home', () => {
         for (const [screen, tag, change] of cases) {
             go(el, screen);
             await flush();
-            // Nothing typed: the list of screens goes straight on.
-            go(el, 'calendar');
-            await flush();
-            expect([el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual(['Calendar', '']);
-            go(el, screen);
-            await flush();
             await change();
             go(el, 'leave');
             await flush();
-            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent, note().getAttribute('role')])
-                .toEqual([true, "Some changes here aren't saved. Save them first, or choose Time off again to leave without them.", 'status']);
-            // Another screen chosen asks again, naming it; the same one chosen again leaves without the changes.
-            go(el, 'home');
-            await flush();
-            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent]).toEqual([true, "Some changes here aren't saved. Save them first, or choose Today again to leave without them."]);
-            go(el, 'home');
-            await flush();
-            expect([el.shadowRoot.querySelector(tag), el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
+            expect([el.shadowRoot.querySelector(tag), el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual([null, 'Time off', '']);
         }
-        // Leaving from inside the screen (its own link already asked) is never asked again.
-        go(el, 'rooms');
+        // Each finished change was sent as the admin worked, before leaving.
+        expect(saves.map((c) => [c.type, c.kind ?? null, Boolean(c.token)])).toEqual(expect.arrayContaining([['saveRecord', 'room', true], ['saveRecord', 'teacher', true]]));
+        // An import still saving says so and stays; the same screen chosen again goes.
+        go(el, 'setup');
         await flush();
-        inner('c-kvell-rooms').querySelector('[data-list="rooms"] button.kv-row[data-id="r-pre"]').click();
+        q(el, 'c-kvell-setup').isStillSaving = () => true;
+        go(el, 'leave');
         await flush();
-        await typeIn('c-kvell-rooms', '[data-field="name"]', 'Pre-K Two');
-        el.shadowRoot.querySelector('c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: 'r-pre' } }));
+        expect([Boolean(q(el, 'c-kvell-setup')), note().textContent, note().getAttribute('role')])
+            .toEqual([true, 'The import is still saving. Wait for it to finish, or choose Time off again to leave and stop it part way.', 'status']);
+        go(el, 'home');
         await flush();
-        expect(el.shadowRoot.querySelector('.title').textContent).toBe('Pre-K');
+        expect(note().textContent).toBe('The import is still saving. Wait for it to finish, or choose Today again to leave and stop it part way.');
+        go(el, 'home');
+        await flush();
+        expect([q(el, 'c-kvell-setup'), q(el, '.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
     });
 
     test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
@@ -1265,12 +1261,12 @@ describe('SETUP-60 a center with no rooms or no teachers opens on the first setu
         el.data = smallCenter();
         await flush();
         expect(Boolean(first())).toBe(true);
-        // A file read and not saved there stops a move to another screen, as Setup's changes do (SHOW-35).
-        first().hasUnsavedChanges = () => true;
+        // A spreadsheet still saving there stops a move to another screen (SHOW-35).
+        first().isStillSaving = () => true;
         go(el, 'rooms');
         await flush();
-        expect(q(el, '.leave-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Rooms again to leave without them.");
-        first().hasUnsavedChanges = () => false;
+        expect(q(el, '.leave-status').textContent).toBe('The import is still saving. Wait for it to finish, or choose Rooms again to leave and stop it part way.');
+        first().isStillSaving = () => false;
         first().dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
         await flush();
         expect(q(el, '.title').textContent).toBe('Teachers');
