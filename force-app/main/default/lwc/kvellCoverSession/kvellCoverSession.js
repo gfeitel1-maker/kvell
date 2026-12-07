@@ -1,0 +1,209 @@
+import { coverOptions } from 'c/coverageRules';
+import { word, Word } from 'c/kvellWords';
+import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
+import { placesById, placeName, nextPlaceUnder, coverPlaceFields } from 'c/coveragePlaces';
+
+/**
+ * Assign cover's conversation, without any screen: what Assign cover is given for a stretch, the
+ * change sent when a teacher is chosen or a cover removed, and, once each answer comes back, what
+ * is said and what is offered next (the message waiting, the next room under, "Also cover").
+ * Both Coverage's grid and Today's phone sheet use it (SHOW-70); the frame holds the session,
+ * decides where an answer is said, and moves focus.
+ *
+ * A session is { pending, status, next, also }, never changed in place:
+ * - pending: the covers sent and not yet answered, by token: { home, removing?, teacher, teacherId?,
+ *   room, roomId?, date, start, end } (home: sent from Today's sheet, answered on Today);
+ * - status: what has been said about the covers chosen, sentence after sentence;
+ * - next: after a cover saved, { roomId, message } (the room covered; whether a message to its
+ *   teacher waits in To send), for the ways on (U12);
+ * - also: after a cover saved on the grid, { teacherId, teacher, roomId, date, sent }, to offer the
+ *   same teacher for the room's other times under (ACT-65).
+ *
+ * `data` is the records held (docs/data.md), `date` the day shown, `plan` that day planned.
+ */
+export const NEW_SESSION = Object.freeze({ pending: Object.freeze({}), status: '', next: null, also: null });
+
+/**
+ * What Assign cover is given for `request` ({ roomId, start, end, assign? }): the teachers to choose
+ * from (`options`; none when the stretch was opened only for its covers, assign false), who is
+ * covering there already (`covers`: [{ id, name, start, end }], ACT-18) and where the stretch
+ * stands (`staffing`: { have, need }, SHOW-32). `refused` when the rules refuse the request (its
+ * room made inactive or gone by new records): Assign cover closes (SHOW-26). `dayCovers`: the day's
+ * cover records, each with roomId its place's id.
+ */
+export function assignCover({ data, date, plan, dayCovers = [], request }) {
+    if (!request || !plan) return { options: [], covers: [], staffing: null, refused: false };
+    const at = plan.rooms.find((r) => r.roomId === request.roomId)?.staffing?.find((s) => s.start <= request.start && s.end > request.start);
+    const staffing = at && Number.isInteger(at.need) ? { have: at.have, need: at.need } : null;
+    const covers = dayCovers
+        .filter((c) => c.roomId === request.roomId && typeof c.start === 'string' && typeof c.end === 'string' && c.start < request.end && c.end > request.start)
+        .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end }))
+        .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
+    if (request.assign === false) return { options: [], covers, staffing, refused: false };
+    try {
+        return { options: coverOptions(data, date, request.roomId, request.start, request.end), covers, staffing, refused: false };
+    } catch (e) {
+        if (!String(e?.message).startsWith('Refused:')) throw e;
+        return { options: [], covers, staffing, refused: true };
+    }
+}
+
+/**
+ * A teacher chosen in Assign cover for `request` on `date`: what was said before is no longer said,
+ * and the cover goes with its own token, so only the answer to it says whether it saved (S1).
+ * Returns { session, change }.
+ */
+export function chooseTeacher(session, { data, date, request, teacherId, token, home = false }) {
+    const { roomId, start, end } = request;
+    return send(quiet(session), data, { teacherId, roomId, date, start, end }, token, home);
+}
+
+/**
+ * "Also cover" pressed for `times` ([{ start, end }]): each saved as its own cover, one after
+ * another, each with its own token from `newToken()`; what was said stays, and these times are no
+ * longer offered (ACT-65). Returns { session, changes }.
+ */
+export function chooseAlso(session, { data, times, newToken }) {
+    const { teacherId, roomId, date } = session.also;
+    let next = { ...session, also: { ...session.also, sent: [...session.also.sent, ...times] } };
+    const changes = [];
+    for (const { start, end } of times) {
+        const sent = send(next, data, { teacherId, roomId, date, start, end }, newToken(), false);
+        next = sent.session;
+        changes.push(sent.change);
+    }
+    return { session: next, changes };
+}
+
+/**
+ * A cover removed (after Remove was asked and answered): `record` is the cover record, its roomId
+ * its place's id. It goes with a token, so it is said removed only once its answer comes back
+ * (ACT-18). Returns { session, change }.
+ */
+export function chooseRemove(session, { data, record, token, home = false }) {
+    const pending = { removing: true, home, teacher: teacherName(data, record.teacherId), room: roomName(data, record.roomId), date: record.date, start: record.start, end: record.end };
+    const next = quiet(session);
+    return {
+        session: { ...next, pending: { ...next.pending, [token]: pending } },
+        change: { type: 'removeRecord', kind: 'cover', id: record.id, token }
+    };
+}
+
+/**
+ * The answer `saved` ({ token, ok, error }) to a change: when it answers a cover of this session,
+ * the cover is no longer waited for and, where it is said (`where`: 'home' for Today, 'grid' for
+ * Coverage's Rooms view, else null), its sentence is added to what was said, in the center's
+ * words: that it saved, that a message to its teacher waits in To send, or why it didn't (ACT-16,
+ * SHOW-70). A cover for a day other than `date` names its day. Any other answer leaves the session
+ * as it is (the same object).
+ */
+export function answer(session, saved, { data, date, where }) {
+    const pending = saved && session.pending[saved.token];
+    if (!pending) return session;
+    const left = { ...session.pending };
+    delete left[saved.token];
+    const result = { ...session, pending: left };
+    if (where !== (pending.home ? 'home' : 'grid')) return result;
+    const words = data?.words;
+    const on = pending.date === date ? '' : ` on ${longDate(pending.date)}`;
+    let said;
+    let next = null; // the ways on only after a cover saved
+    let also = result.also;
+    if (pending.removing) {
+        said = coverRemovedText({ ...pending, on }, saved, words);
+        also = null;
+    } else if (saved.ok) {
+        said = `${pending.teacher} is now ${word('covering', words)} ${pending.room}${on}, ${spoken(pending.start, pending.end)}.`;
+        // The records held now are those after the save: a draft to that teacher for that day waits in To send.
+        const waiting = (data?.messages ?? []).some((m) => m.teacherId === pending.teacherId && m.date === pending.date && (m.status === 'draft' || m.status === 'failed'));
+        if (waiting) said += ` A ${word('message', words)} to ${pending.teacher} is waiting in To send.`;
+        next = { roomId: pending.roomId, message: waiting };
+        if (!pending.home) {
+            const same = also?.teacherId === pending.teacherId && also?.roomId === pending.roomId && also?.date === pending.date;
+            also = { teacherId: pending.teacherId, teacher: pending.teacher, roomId: pending.roomId, date: pending.date, sent: same ? also.sent : [] };
+        }
+    } else {
+        const why = (typeof saved.error === 'string' ? saved.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
+        said = `${Word('cover', words)} for ${pending.teacher} in ${pending.room}${on} wasn't saved: ${why}.`;
+        // An "Also cover" that didn't save is offered again.
+        if (also) also = { ...also, sent: also.sent.filter((t) => t.start !== pending.start || t.end !== pending.end) };
+    }
+    return { ...result, status: result.status ? `${result.status} ${said}` : said, next, also };
+}
+
+/**
+ * What was said is no longer said (another day, view or screen, or a new Assign cover). With
+ * `ways`, the ways on go too (Undo: the cover they follow may be what is undone).
+ */
+export function quiet(session, { ways = false } = {}) {
+    if (!session.status && !(ways && session.next)) return session;
+    return { ...session, status: '', ...(ways ? { next: null } : {}) };
+}
+
+/**
+ * The ways on after a cover saved, while what was said shows (U12, ACT-65):
+ * - toSend: a message to its teacher waits in To send;
+ * - nextUnder: { roomId, label } while any place is under: "Next room under" or "Next special
+ *   program under" in the center's words, naming the first place under after the one covered, in
+ *   the order every screen shows places, else the first (R35, SHOW-132); roomId is the room covered,
+ *   from which the grid opens the same one (nextPlaceUnder);
+ * - also: { label, rows, allLabel } when the facts show the same teacher free for the room's other
+ *   times under on `date` (alsoCoverTimes), leaving out those already sent: each row
+ *   { key, start, end, label } "Also cover Toddlers 1:00 PM to 1:30 PM with Cara Float", and
+ *   allLabel "Cover all 3 with Cara Float" when there is more than one (else null).
+ */
+export function waysOn(session, { data, plan, date }) {
+    const shown = Boolean(session.status);
+    const words = data?.words;
+    const toSend = shown && Boolean(session.next?.message);
+    let nextUnder = null;
+    if (shown && session.next && plan?.rooms?.some((r) => r.under.length > 0)) {
+        const place = nextPlaceUnder(plan.rooms, placesById(data), session.next.roomId);
+        nextUnder = { roomId: session.next.roomId, label: `Next ${word(place?.kind === 'program' ? 'program' : 'room', words)} ${word('under', words)}` };
+    }
+    const rows = shown ? alsoRows(session.also, data, plan, date) : [];
+    const also = rows.length
+        ? { label: `Also cover ${roomName(data, session.also.roomId)} with ${session.also.teacher}`, rows, allLabel: rows.length > 1 ? `Cover all ${rows.length} with ${session.also.teacher}` : null }
+        : null;
+    return { toSend, nextUnder, also };
+}
+
+// ---------- inside ----------
+
+const alsoCache = new WeakMap(); // each offer's rows, worked out once per records and plan (coverOptions is not cheap)
+
+/** ACT-65: the "Also cover" rows, worked out again from the records held, so a time covered meanwhile drops out. */
+function alsoRows(also, data, plan, date) {
+    if (!also || !plan || also.date !== date) return [];
+    const cached = alsoCache.get(also);
+    if (cached && cached.plan === plan && cached.data === data) return cached.rows;
+    const room = roomName(data, also.roomId);
+    const rows = alsoCoverTimes(data, plan, also.roomId, also.teacherId)
+        .filter((t) => !also.sent.some((x) => x.start < t.end && x.end > t.start))
+        .map((t) => ({ key: `${t.start}-${t.end}`, start: t.start, end: t.end, label: `Also cover ${room} ${spoken(t.start, t.end)} with ${also.teacher}` }));
+    alsoCache.set(also, { plan, data, rows });
+    return rows;
+}
+
+/** One cover sent with its own token: { session, change }. ACT-67: a special program's cover names it (programId), never as a room (R29). */
+function send(session, data, cover, token, home) {
+    const { teacherId, roomId, date, start, end } = cover;
+    const pending = { home, teacher: teacherName(data, teacherId), teacherId, roomId, room: roomName(data, roomId), date, start, end };
+    return {
+        session: { ...session, pending: { ...session.pending, [token]: pending } },
+        change: { type: 'addCover', cover: { teacherId, date, start, end, ...coverPlaceFields(data, roomId) }, token }
+    };
+}
+
+function teacherName(data, teacherId) {
+    return data?.teachers?.find((t) => t.id === teacherId)?.name?.trim() || NO_NAME;
+}
+
+function roomName(data, roomId) {
+    return data ? placeName(data, roomId) : NO_NAME;
+}
+
+/** "2026-12-08" as "Tuesday, December 8", as a sentence names a day. */
+function longDate(date) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+}
