@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeacherDay from 'c/kvellTeacherDay';
 import { planDay } from 'c/coverageRules';
-import { placesById } from 'c/kvellGrid';
+import { placesById } from 'c/coveragePlaces';
 import { programCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Ben covers the After-School Club (D106) on Monday, 3:30 PM to 6:00 PM. Invented.

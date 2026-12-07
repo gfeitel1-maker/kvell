@@ -7,9 +7,10 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
+import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes, dayStatus, isOpenOn } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, placeName, programLine } from 'c/kvellGrid';
+import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
+import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { requestReason } from 'c/kvellDates';
@@ -126,7 +127,8 @@ async function readDay(session, args) {
     const programs = plan.rooms.filter((r) => r.kind === 'program');
     const programLines = programs.map((r) => `- ${programLine(data, r.programId, { start: r.hours.open, end: r.hours.close })}`);
     const programsRunning = programs.length ? ['', `${Word('programs', words)} running`, ...programLines] : [];
-    if (plan.closed && plan.programsOnly) {
+    const status = dayStatus(plan);
+    if (status === 'programsOnly') {
         // API-22: a closed day with a special program running: the closed-day sentence, the programs,
         // and those needing a look, as Today lists them.
         lines.push(`${closedDayText(data, date, session.today())} Only the ${w('programs')} below run; nobody else is planned in.`, ...programsRunning);
@@ -134,7 +136,7 @@ async function readDay(session, args) {
         lines.push('', `${Word('programs', words)} needing a look ${coverage.count}`);
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('program')} is fully staffed.`);
-    } else if (plan.closed) {
+    } else if (status === 'closed') {
         lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`, ...programsRunning);
     } else {
         lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`, ...programsRunning);
@@ -143,9 +145,9 @@ async function readDay(session, args) {
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('room')} is fully staffed.`);
     }
-    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byName(placeName(data, a.programId ?? a.roomId), placeName(data, b.programId ?? b.roomId)) || String(a.start).localeCompare(String(b.start)));
+    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => compareNames(placeName(data, coverPlaceId(a)), placeName(data, coverPlaceId(b))) || String(a.start).localeCompare(String(b.start)));
     lines.push('', `${Word('cover', words)}s`);
-    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`) : [`- None.`]));
+    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`) : [`- None.`]));
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
@@ -192,10 +194,11 @@ async function readTeacherWeek(session, args) {
     for (const day of weekOf(date)) {
         const plan = planDay(data, day);
         // R30: a closed day still lists a special program the teacher covers that day.
-        const segs = plan.closed && !plan.programsOnly ? [] : dayOf(data, teacher.id, day);
+        const status = dayStatus(plan);
+        const segs = status === 'closed' ? [] : dayOf(data, teacher.id, day);
         let said;
         if (segs.length) said = segs.map((s) => `${placeText(s, data)} ${spoken(s.start, s.end)}`).join('; ');
-        else said = plan.closed ? 'Closed' : 'Not scheduled';
+        else said = status !== 'open' ? 'Closed' : 'Not scheduled';
         lines.push(`- ${shortDate(day)}: ${said}`);
     }
     lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${word('cover', data.words)}s and ${word('absence', data.words)}s now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.`);
@@ -212,7 +215,7 @@ async function readRoomWeek(session, args) {
     const words = data.words;
     const what = word(program ? 'program' : 'room', words);
     const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${what})` : ''}`];
-    const at = (c) => (program ? c.programId === room.id : !c.programId && c.roomId === room.id);
+    const at = (c) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
     for (const day of weekOf(date)) {
         const planned = planDay(data, day).rooms.find((r) => r.roomId === room.id);
         if (!planned?.hours) {
@@ -408,7 +411,7 @@ async function assignCover(session, args, ctx) {
     const option = options.find((o) => o.teacherId === teacher.id);
     if (!option) throw new Refusal(`${teacher.name.trim()} isn't one of the ${word('teachers', data.words)} Assign cover lists (only active ${word('teachers', data.words)} can cover).`);
     // API-23: a cover for a special program names it (programId), never as a room (ACT-67).
-    const place = room.kind === 'program' ? { programId: room.id } : { roomId: room.id };
+    const place = coverPlaceFields(data, room.id);
     const result = await session.save({ type: 'addCover', cover: { teacherId: teacher.id, ...place, date, start, end } }, ctx);
     const shown = `What Assign cover showed for them: ${optionText(option, data).slice(option.name.trim().length + 2)}.`;
     const answer = await afterChange(session, result, `${teacher.name.trim()} is now ${word('covering', data.words)} ${room.name.trim()}, ${spoken(start, end)}. ${shown}`, date);
@@ -423,10 +426,10 @@ async function removeCover(session, args, ctx) {
     // API-24: a cover in a special program is found by the program's name too.
     const room = placeArg(session, args.room);
     const words = data.words;
-    const at = (c) => (room.kind === 'program' ? c.programId === room.id : !c.programId && c.roomId === room.id);
+    const at = (c) => coverPlaceId(c) === room.id; // the place a cover staffs (R29)
     const theirs = (data.covers ?? []).filter((c) => c.date === date && c.teacherId === teacher.id && at(c) && (!start || c.start === start));
     if (theirs.length !== 1) {
-        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`);
+        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, coverPlaceId(c))}, ${spoken(c.start, c.end)}`);
         if (theirs.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('cover', words)} in ${room.name.trim()} on ${shortDate(date)}: ${list(theirs.map((c) => spoken(c.start, c.end)))}. Say which by its start time.`);
         throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${word('cover', words)}s: ${that.length ? that.join('; ') : 'none'}.`);
     }
@@ -487,8 +490,7 @@ export function acceptChange(data, request) {
     if ((data.teachers ?? []).find((t) => t.id === record.teacherId)?.active === false) throw new Refusal(`${name} is no longer an active ${w('teacher')}. Choose who it is from on Kvell's Time off screen.`);
     const reach = addDays(record.startDate, HOLD_AFTER);
     if (last > reach) throw new Refusal(`Kvell can't hold all of these days at once to check them against the ${w('absence')} records (it can hold ${shortDate(record.startDate)} to ${shortDate(reach)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`);
-    const center = data.center ?? {};
-    const isOpen = (date) => !(Array.isArray(center.openWeekdays) && !center.openWeekdays.includes(weekdayOf(date))) && !specialDaysOn(center.specialDays, date).some((s) => s.closed && !(s.roomIds ?? []).length);
+    const isOpen = (date) => isOpenOn(data.center, date); // R34
     const overlaps = (a, b) => (!a.start && !a.end) || (!b.start && !b.end) || (a.start < b.end && b.start < a.end);
     const coversAll = (held, wanted) => {
         if (held.some((h) => !h.start && !h.end)) return true;

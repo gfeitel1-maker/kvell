@@ -1,5 +1,5 @@
-import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText, alsoCoverTimes, closedDayWhy, closedDayText, nextOpenDay } from 'c/kvellGrid';
-import { planDay } from 'c/coverageRules';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, weekDays, clock, spoken, coverRemovedText, alsoCoverTimes, closedDayText } from 'c/kvellGrid';
+import { nextOpenDay, planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
@@ -144,9 +144,9 @@ describe('SHOW-33 whole columns and SHOW-31 the day strip and now', () => {
     });
 
     test('ROOMS-8 TEACH-13 a week shows the center\'s open days: Monday to Friday unless it says otherwise, every day when none are usable', () => {
-        expect(openWeekdays(undefined)).toEqual([1, 2, 3, 4, 5]);
-        expect(openWeekdays({ openWeekdays: ['6', 1, 1, 3, 9, 'x'] })).toEqual([1, 3, 6]);
-        expect(openWeekdays({ openWeekdays: [] })).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        expect(weekDays(undefined)).toEqual([1, 2, 3, 4, 5]);
+        expect(weekDays({ openWeekdays: ['6', 1, 1, 3, 9, 'x'] })).toEqual([1, 3, 6]);
+        expect(weekDays({ openWeekdays: [] })).toEqual([1, 2, 3, 4, 5, 6, 7]);
     });
 });
 
@@ -179,9 +179,11 @@ describe('SHOW-107 SHOW-108 a closed day in one sentence, and the next day the c
     const center = (extra = {}) => smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], ...extra } });
 
     test('SHOW-107 why it is closed: a special day\'s name, else the weekday the center never opens', () => {
+        // The words after the sentence, on today ("Today is a closed day. …").
+        const closedDayWhy = (data, date) => closedDayText(data, date, date).replace(/^Today is a closed day\.\s?/, '');
         expect(closedDayWhy(center(), SATURDAY)).toBe("The center doesn't open on Saturdays.");
         const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: ' Labor Day ' }, { id: 's2', date: MONDAY, closed: true, roomIds: ['r-pre'], label: 'Pre-K trip' }] });
-        expect(closedDayWhy(labor, MONDAY)).toBe('Labor Day');
+        expect(closedDayWhy(labor, MONDAY)).toBe('Labor Day.');
         expect(closedDayWhy(center({ specialDays: [{ id: 's3', date: MONDAY, closed: true }] }), MONDAY)).toBe('');
         expect(closedDayWhy(center({ specialDays: [{ id: 's4', date: '2026-12-13', closed: true }] }), '2026-12-13')).toBe("The center doesn't open on Sundays.");
         expect(closedDayWhy(center(), MONDAY)).toBe('');

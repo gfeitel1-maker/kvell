@@ -10,6 +10,8 @@
  * The day is worked out in 5-minute slots.
  */
 
+import { coverPlaceId, programWhere, compareNames } from 'c/coveragePlaces';
+
 export const SLOT_MINUTES = 5;
 
 /**
@@ -248,7 +250,6 @@ function analyse(data, date) {
 function prepare(data, date) {
     const center = data.center ?? {};
     const weekday = weekdayOf(date);
-    const openWeekdays = new Set((center.openWeekdays ?? [1, 2, 3, 4, 5]).map(wholeNumber));
     const usualOpen = toMinutes(center.openTime ?? '00:00');
     const usualClose = toMinutes(center.closeTime ?? '24:00');
     const problems = [];
@@ -263,7 +264,7 @@ function prepare(data, date) {
         date,
         weekday,
         // R2: a weekday the center isn't open (special days may close more, below).
-        closed: !openWeekdays.has(weekday),
+        closed: !openWeekdays(center).includes(weekday),
         usualOpen,
         usualClose,
         // R13a: the lead check is off unless the center asks for it (D74).
@@ -306,10 +307,10 @@ function prepare(data, date) {
     return ctx;
 }
 
-/** R29: a cover's place inside the rules: its program when it names one, else its room. */
+/** R29: a cover's place inside the rules: its program when it names one, else its room (coverPlaceId). */
 function placeOfCover(c) {
     if (!c.programId) return c;
-    return { ...c, roomId: c.programId, program: true, twoPlaces: Boolean(c.roomId) };
+    return { ...c, roomId: coverPlaceId(c), program: true, twoPlaces: Boolean(c.roomId) };
 }
 
 /**
@@ -348,13 +349,12 @@ function prepareProgramDays(ctx, data) {
             problem(ctx, { rule: 'R31', kind: refused, recordKind: own ? 'programDay' : 'program', recordId: own ? d.id : program.id, programId: program.id });
             continue;
         }
-        const room = program.roomId ? ctx.roomsById.get(program.roomId) : null;
         const entry = {
             id: program.id,
             programDayId: d.id,
             program,
             name: program.name,
-            place: room ? room.name : typeof program.place === 'string' ? program.place : '',
+            place: programWhere(data, program).text,
             open: toMinutes(start),
             close: toMinutes(end)
         };
@@ -362,7 +362,8 @@ function prepareProgramDays(ctx, data) {
         ctx.runningById.set(program.id, entry);
         ctx.roomHours.set(program.id, { closed: false, open: entry.open, close: entry.close, usualOpen: entry.open, usualClose: entry.close });
     }
-    ctx.running.sort((a, b) => a.open - b.open || COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
+    // R35: names compared as the places' order compares them ("Club 2" before "Club 10").
+    ctx.running.sort((a, b) => a.open - b.open || compareNames(a.name, b.name) || byKey(a.id, b.id));
 }
 
 /**
@@ -449,6 +450,65 @@ function checkTeacherLinks(ctx) {
             if (!ctx.teachersById.has(r.teacherId)) problem(ctx, { rule: 'R12', kind: 'unknownTeacher', recordKind, recordId: r.id });
         }
     }
+}
+
+// ---------- the day's status (R34) ----------
+
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/**
+ * R34: the center's open weekdays, 1 (Monday) to 7 (Sunday), in order, each once: Monday to Friday
+ * when the center sets none; a weekday sent as text ("1") is read as the number, and anything that
+ * isn't a weekday is left out. A list with no usable weekday opens on none, as planDay plans it.
+ */
+export function openWeekdays(center) {
+    const listed = Array.isArray(center?.openWeekdays) ? center.openWeekdays : [1, 2, 3, 4, 5];
+    return ALL_WEEKDAYS.filter((n) => listed.some((v) => wholeNumber(v) === n));
+}
+
+/**
+ * R34, R30: a day's status from its plan: 'open', 'closed', or 'programsOnly' (the center closed,
+ * with special programs running).
+ */
+export function dayStatus(plan) {
+    if (!plan.closed) return 'open';
+    return plan.programsOnly ? 'programsOnly' : 'closed';
+}
+
+/**
+ * R34: why the center is closed on a date, from its records alone: { specialDays, weekday }, where
+ * specialDays are the names of the special days closing the whole center that day (each once, a
+ * blank name left out) and weekday is the date's weekday when the center never opens on it (else
+ * null); null when neither closes it. A screen says the names first, else the weekday (D104).
+ * Special days that only narrow the hours, yet together leave none, close the plan's day (R11) but
+ * aren't a reason here.
+ */
+export function whyClosed(center, date) {
+    const weekday = weekdayOf(date);
+    const closing = specialDaysOn(center?.specialDays, date).filter((d) => d.closed && !(d.roomIds ?? []).length);
+    const closedWeekday = !openWeekdays(center).includes(weekday);
+    if (!closing.length && !closedWeekday) return null;
+    const names = closing.map((d) => (typeof d.label === 'string' ? d.label.trim() : '')).filter(Boolean);
+    return { specialDays: [...new Set(names)], weekday: closedWeekday ? weekday : null };
+}
+
+/** R34: whether the center opens on a date: an open weekday no special day closes for everyone (whyClosed). */
+export function isOpenOn(center, date) {
+    return whyClosed(center, date) === null;
+}
+
+/**
+ * R34: the first day after `date` the center opens, as the rules plan it, looking up to a year
+ * ahead; null when none does. Whether the center opens depends only on its open weekdays and its
+ * special days, which are held whatever dates the other records are held for, so the search is not
+ * stopped at the records held: a long break still finds its first day back.
+ */
+export function nextOpenDay(data, date) {
+    for (let n = 1; n <= 366; n++) {
+        const next = addDays(date, n);
+        if (isOpenOn(data?.center, next) && !planDay(data, next).closed) return next;
+    }
+    return null;
 }
 
 /**

@@ -3,7 +3,7 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import { planDay } from 'c/coverageRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 import { addDays } from 'c/coverageRules';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 function render(data = smallCenter(), { today = TUESDAY, roomId = 'r-tod' } = {}) {
     const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });
@@ -93,6 +93,14 @@ describe("one room's week", () => {
         expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a closed day. Labor Day.');
         expect(marks(segs(el, '2026-12-10').at(-1))).toEqual(['kv-mark-closed']);
         expect(segs(el, '2026-12-11').map(marks)[0]).toEqual(['kv-mark-under']);
+    });
+
+    test('ROOMS-8 R34 a closed day with only a special program running is closed for the room, with the closed-day sentence', () => {
+        // The After-School Club runs on Monday; Labor Day closes the whole center then, so only the club runs (R30).
+        const data = programCenter();
+        data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Labor Day', closed: true }] };
+        const monday = segs(render(data), MONDAY);
+        expect([monday.length, marks(monday[0]), monday[0].getAttribute('title')]).toEqual([1, ['kv-mark-closed'], 'Monday, December 7 is a closed day. Labor Day.']);
     });
 
     test('ROOMS-8 previous and next week move a week at a time; This week comes back', async () => {

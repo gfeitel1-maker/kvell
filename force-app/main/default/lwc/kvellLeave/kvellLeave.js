@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, weekdayOf, checkTimes, specialDaysOn, planDay } from 'c/coverageRules';
+import { addDays, weekdayOf, checkTimes, planDay, dayStatus, isOpenOn, openWeekdays } from 'c/coverageRules';
 import { NO_NAME, spoken, daySummary } from 'c/kvellGrid';
 import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
@@ -477,7 +477,7 @@ export default class KvellLeave extends LightningElement {
         if (!this.readings.has(key)) {
             // Only an active teacher is matched (LEAVE-1); "to close" ends at the center's closing time (LEAVE-3);
             // the reason is the closest of the center's own (LEAVE-70).
-            const guess = readRequest(r.text, day, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, undefined, this.reasonNames);
+            const guess = readRequest(r.text, day, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, openWeekdays(this._data?.center), this.reasonNames);
             delete guess.scattered; // shown from the text, as for pasted text
             this.readings.set(key, guess);
         }
@@ -950,11 +950,9 @@ export default class KvellLeave extends LightningElement {
         this.send({ type: 'saveRecord', kind: 'request', record: this.draftRecord(this.chosenRequest.status ?? 'new'), token });
     }
 
-    /** Is the center open that day: an open weekday, and not closed all day for everyone. */
+    /** Is the center open that day: an open weekday, and not closed all day for everyone (R34). */
     isOpen(date) {
-        const center = this._data?.center ?? {};
-        if (Array.isArray(center.openWeekdays) && !center.openWeekdays.includes(weekdayOf(date))) return false;
-        return !specialDaysOn(center.specialDays, date).some((s) => s.closed && !(s.roomIds ?? []).length);
+        return isOpenOn(this._data?.center, date);
     }
 
     /** Is this date inside the records held (all of them when the data doesn't say which). */
@@ -1283,7 +1281,7 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         // Only an active teacher is matched to the sender (LEAVE-1); "to close" ends at the center's usual closing time (LEAVE-3).
-        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, undefined, this.reasonNames);
+        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, openWeekdays(this._data?.center), this.reasonNames);
         delete guess.scattered; // shown from the text, not saved
         const record = { source: this.add.source, status: 'new', text, ...guess };
         this.send({ type: 'saveRecord', kind: 'request', record });
@@ -1738,7 +1736,7 @@ export default class KvellLeave extends LightningElement {
         const w = (k) => word(k, this.words);
         const on = shortDate(date);
         const plan = planDay(this._data, date);
-        if (plan.closed) return `The center is closed on ${on}.`;
+        if (dayStatus(plan) !== 'open') return `The center is closed on ${on}.`;
         const n = daySummary(plan).roomsUnder;
         if (!n) return `Every ${w('room')} is covered on ${on}.`;
         return `${n} ${n === 1 ? w('room') : w('rooms')} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;

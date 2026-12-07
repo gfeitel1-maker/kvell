@@ -1,8 +1,9 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
+import { planDay, coverOptions, addDays, weekdayOf, dayStatus, nextOpenDay } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText, nextOpenDay, placesById, placeName } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText } from 'c/kvellGrid';
+import { placesById, placeName, isProgram, nextPlaceUnder, coverPlaceId, coverPlaceFields } from 'c/coveragePlaces';
 import { weekLabel } from 'c/kvellDates';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
@@ -326,21 +327,10 @@ export default class KvellApp extends LightningElement {
 
     /**
      * The place under that "Next … under" opens: the first under after the one just covered, in the
-     * grid's order (the rooms by their order and name, then the special programs as planned), else the first.
+     * order every screen shows places (R35), else the first. The grid opens the same one (nextPlaceUnder).
      */
     nextUnderPlace() {
-        const places = placesById(this.state.data);
-        const byName = new Intl.Collator('en', { numeric: true }).compare;
-        const name = (r) => places.get(r.roomId)?.name?.trim() || NO_NAME;
-        const isProgram = (r) => r.kind === 'program';
-        const order = (this.plan?.rooms ?? [])
-            .map((r, i) => ({ r, i }))
-            .sort((a, b) => Number(isProgram(a.r)) - Number(isProgram(b.r))
-                || (isProgram(a.r) ? a.i - b.i : (places.get(a.r.roomId)?.displayOrder ?? 0) - (places.get(b.r.roomId)?.displayOrder ?? 0) || byName(name(a.r), name(b.r))))
-            .map(({ r }) => r);
-        const after = order.findIndex((r) => r.roomId === this.coverNext?.roomId);
-        const under = (r) => r.under.length > 0;
-        return order.slice(after + 1).find(under) ?? order.find(under) ?? null;
+        return nextPlaceUnder(this.plan?.rooms, placesById(this.state.data), this.coverNext?.roomId);
     }
 
     openToSend() {
@@ -409,7 +399,7 @@ export default class KvellApp extends LightningElement {
     /** A room's name chosen on the grid: its week (U14); a special program's: the Calendar, where it is set up (SHOW-113). */
     openRoom(event) {
         const { roomId } = event.detail;
-        if ((this.state.data?.programs ?? []).some((p) => p.id === roomId)) this.show({ screen: 'calendar' });
+        if (isProgram(this.state.data, roomId)) this.show({ screen: 'calendar' });
         else this.show({ screen: 'room', roomId });
     }
 
@@ -880,17 +870,18 @@ export default class KvellApp extends LightningElement {
         const held = data && date && planned && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
-        // D104: a closed day says why, and offers the next day the center opens.
-        if (this.plan?.closed && (data !== before.data || date !== before.date || this.state.today !== before.today || !this.closedNote)) {
+        // D104: a closed day says why, and offers the next day the center opens (R34).
+        const closed = Boolean(this.plan) && dayStatus(this.plan) !== 'open';
+        if (closed && (data !== before.data || date !== before.date || this.state.today !== before.today || !this.closedNote)) {
             this.closedNote = closedDayText(data, date, this.state.today);
             this.nextOpen = nextOpenDay(data, date);
-        } else if (!this.plan?.closed) {
+        } else if (!closed) {
             this.closedNote = '';
             this.nextOpen = null;
         }
         if (!held) this.dayCovers = [];
         // A cover for a special program is shown in the program's column, whose id is its roomId in the plan (R29).
-        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date).map((c) => (c.programId ? { ...c, roomId: c.programId } : c));
+        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date).map((c) => ({ ...c, roomId: coverPlaceId(c) }));
         this.options = [];
         this.panelCovers = [];
         this.staffing = null;
@@ -1015,10 +1006,9 @@ export default class KvellApp extends LightningElement {
             start,
             end
         });
-        // ACT-67: a cover for a special program names it (programId), never as a room.
-        const program = (this.state.data?.programs ?? []).some((p) => p.id === roomId);
+        // ACT-67: a cover for a special program names it (programId), never as a room (R29).
         const { roomId: placeId, ...rest } = cover;
-        const sent = program ? { ...rest, programId: placeId } : cover;
+        const sent = { ...rest, ...coverPlaceFields(this.state.data, placeId) };
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: sent, token } } }));
     }
 

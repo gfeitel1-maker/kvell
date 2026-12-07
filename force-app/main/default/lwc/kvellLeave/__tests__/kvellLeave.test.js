@@ -702,16 +702,16 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toEqual([]);
     });
 
-    test('a center without open weekdays set counts every day as open', async () => {
+    test('R34 a center without open weekdays set opens Monday to Friday, as the rules plan it', async () => {
         const data = center();
         delete data.center;
         delete data.absences;
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-12', start: null, end: null };
+        data.requests[0] = { ...data.requests[0], startDate: '2026-12-12', endDate: '2026-12-14', start: null, end: null };
         const el = render(data);
         const sent = saves(el);
         await choose(el, 'rq-1');
         await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes[0].record.date).toBe('2026-12-12');
+        expect(sent()[0].changes.filter((c) => c.kind === 'absence').map((c) => c.record.date)).toEqual(['2026-12-14']);
     });
 });
 

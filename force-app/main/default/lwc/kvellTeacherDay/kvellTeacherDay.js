@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { toMinutes } from 'c/coverageRules';
+import { toMinutes, dayStatus } from 'c/coverageRules';
+import { sortPlaces } from 'c/coveragePlaces';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken, clock } from 'c/kvellGrid';
 
@@ -115,12 +116,12 @@ export default class KvellTeacherDay extends LightningElement {
     }
 
     get isClosed() {
-        return Boolean(this.input.plan.closed);
+        return dayStatus(this.input.plan) !== 'open';
     }
 
-    /** TEACH-54: the teachers' columns, on an open day and on a closed day with a special program running (R30). */
+    /** TEACH-54: the teachers' columns, on an open day and on a closed day with a special program running (R30, R34). */
     get gridShown() {
-        return !this.input.plan.closed || Boolean(this.input.plan.programsOnly);
+        return dayStatus(this.input.plan) !== 'closed';
     }
 
     /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
@@ -179,15 +180,13 @@ function placeOf(seg, words, roomName, isProgram) {
 /** Everything the template draws, from the inputs. */
 function layOut({ plan, teachers, rooms, words, now, width }) {
     const empty = { columns: [], groups: [], hourLabels: [], hourLines: [], gridStyle: '', bodyStyle: '', nowLine: null };
-    if (!plan || (plan.closed && !plan.programsOnly)) return empty;
+    if (!plan || dayStatus(plan) === 'closed') return empty;
     const roomsById = new Map((rooms ?? []).map((r) => [r.id, r]));
     const isProgram = (id) => roomsById.get(id)?.kind === 'program';
     const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
     const recordsById = new Map((teachers ?? []).map((t) => [t.id, t]));
-    // The rooms in the center's order (display order, then name), as the Rooms view shows them.
-    const roomOrder = [...roomsById.values()]
-        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(roomName(a.id), roomName(b.id)))
-        .map((r) => r.id);
+    // The rooms in the center's order (display order, then name, R35), as the Rooms view shows them.
+    const roomOrder = sortPlaces([...roomsById.values()]).map((r) => r.id);
     const rank = (roomId) => (roomId && roomOrder.includes(roomId) ? roomOrder.indexOf(roomId) : roomOrder.length);
     const working = plan.teachers
         .filter((t) => recordsById.get(t.teacherId)?.active !== false && t.segments.length > 0)
@@ -206,7 +205,7 @@ function layOut({ plan, teachers, rooms, words, now, width }) {
     const columns = working.map((t, i) => {
         const first = i === 0 || working[i - 1].home !== t.home;
         // On a closed day only special programs run, so nobody has a usual room: they are grouped under the programs (TEACH-54).
-        const none = plan.programsOnly ? Word('programs', words) : `No usual ${word('room', words)}`;
+        const none = dayStatus(plan) === 'programsOnly' ? Word('programs', words) : `No usual ${word('room', words)}`;
         if (first) groups.push({ key: `g-${t.home ?? 'none'}`, name: t.home ? roomName(t.home) : none, from: i + 2, to: i + 2 });
         groups.at(-1).to = i + 3;
         const segments = [];

@@ -206,8 +206,12 @@ describe('the teachers list', () => {
         expect(namesIn(el, 'placed')).toEqual(['Dov Test']);
         expect(namesIn(el, 'unplaced')).toEqual(['Ana Example', 'Ben Sample', 'Cara Float']);
         expect(factsOf(el, 't-ben')).toBe('No room · Assistant, qualified as lead');
-        // With no open days set, every day is open (as the schedule shows), so Saturday places Ben.
+        // R34: open days listed but none usable open on none, as the rules plan it, so nobody is placed;
+        // Saturday listed as text ("6") is read as Saturday and places Ben.
         el.data = { ...data, center: { ...data.center, openWeekdays: [] } };
+        await flush();
+        expect(namesIn(el, 'placed')).toEqual([]);
+        el.data = { ...data, center: { ...data.center, openWeekdays: ['1', '6'] } };
         await flush();
         expect(namesIn(el, 'placed')).toEqual(['Ben Sample', 'Dov Test']);
     });
@@ -948,7 +952,8 @@ describe('the usual schedule', () => {
         el.data = center({ center: { ...smallCenter().center, openWeekdays: [] } });
         await flush();
         expect($$(el, '.day').map((d) => d.dataset.day)).toEqual(['1', '2', '3', '4', '5', '6', '7']);
-        expect($$(el, '.day p').map((p) => p.textContent).filter((t) => t.includes('closed'))).toEqual([]);
+        // R34: listed but none usable, the center opens on none, as the rules plan it: each day says so.
+        expect($$(el, '.day p').map((p) => p.textContent).filter((t) => t.includes('closed'))).toHaveLength(7);
     });
 
     test('TEACH-10 a new block is added from today on, with no room unless it is a room block', async () => {

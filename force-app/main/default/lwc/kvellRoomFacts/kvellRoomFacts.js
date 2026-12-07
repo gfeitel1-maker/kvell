@@ -1,5 +1,6 @@
-import { clock, NO_NAME } from 'c/kvellGrid';
+import { clock } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { sortPlaces, nameOf } from 'c/coveragePlaces';
 
 /**
  * A room and its age groups in words, shared by the Rooms screen and one room's week so both say
@@ -41,15 +42,8 @@ export function AgeGroupsWord(words) {
     return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-/** A name as shown: trimmed, or "(no name)", never an id. */
-export function nameOf(record) {
-    return (typeof record?.name === 'string' && record.name.trim()) || NO_NAME;
-}
-
-/** Rooms in the center's order: display order, then name (as the grid orders them). */
-export function sortRooms(rooms) {
-    return [...(rooms ?? [])].sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0) || byName(nameOf(a), nameOf(b)));
-}
+/** A name as shown: trimmed, or "(no name)", never an id (the places' own, R35). */
+export { nameOf };
 
 /** Age groups by name. */
 export function sortAgeGroups(ageGroups) {
@@ -62,7 +56,7 @@ export function sortAgeGroups(ageGroups) {
  */
 export function youngestFirst(ageGroups, rooms) {
     const first = new Map();
-    sortRooms(rooms).forEach((room, at) => {
+    sortPlaces(rooms).forEach((room, at) => {
         for (const id of room.ageGroupIds ?? []) if (!first.has(id)) first.set(id, at);
     });
     const rank = (g) => (first.has(g.id) ? first.get(g.id) : Infinity);

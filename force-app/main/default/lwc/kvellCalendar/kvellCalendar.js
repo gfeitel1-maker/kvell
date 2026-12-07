@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { addDays, weekdayOf, planDay, specialDaysOn } from 'c/coverageRules';
-import { NO_NAME, spoken, placesById } from 'c/kvellGrid';
+import { addDays, weekdayOf, planDay, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { spoken } from 'c/kvellGrid';
+import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word } from 'c/kvellWords';
 
 const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -161,13 +162,11 @@ export default class KvellCalendar extends LightningElement {
         if (range && (date < range.from || date > range.to)) return [];
         const plan = planDay(data, date);
         // A closed day lists only the special programs running on it (R30).
-        if (plan.closed && !plan.programsOnly) return [];
-        // The rooms and the special programs, programs after the rooms (R27).
-        const rooms = placesById(data);
-        const name = (id) => rooms.get(id)?.name?.trim() || NO_NAME;
-        return plan.rooms
+        if (dayStatus(plan) === 'closed') return [];
+        // The rooms and the special programs, programs after the rooms, in the shared order (R27, R35).
+        const name = (id) => placeName(data, id);
+        return inPlaceOrder(plan.rooms, placesById(data))
             .filter((r) => r.under.length)
-            .sort((a, b) => (rooms.get(a.roomId)?.displayOrder ?? 0) - (rooms.get(b.roomId)?.displayOrder ?? 0) || name(a.roomId).localeCompare(name(b.roomId)))
             .map((r) => {
                 const times = r.under.reduce((joined, s) => {
                     const last = joined[joined.length - 1];
@@ -197,7 +196,7 @@ export default class KvellCalendar extends LightningElement {
         const words = data.words;
         const counted = `${programs.length} ${word(programs.length === 1 ? 'program' : 'programs', words)}`;
         const line = (text, i) => ({ key: `p${i}`, text });
-        if (!plan.closed) {
+        if (dayStatus(plan) === 'open') {
             // In the month a special day's name is the cell's last line, so the programs go before it.
             const at = !isWeek && specialDaysOn(data.center?.specialDays, day.date).length ? day.facts.length - 1 : day.facts.length;
             const facts = [...day.facts.slice(0, at), line(counted, 0), ...day.facts.slice(at)];

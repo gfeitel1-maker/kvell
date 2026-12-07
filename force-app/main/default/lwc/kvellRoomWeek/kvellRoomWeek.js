@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays, closedDayText } from 'c/kvellGrid';
+import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
@@ -120,7 +120,7 @@ function layOut({ data, today, roomId, weeks }) {
 
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
-    const dates = openWeekdays(data.center).map((weekday) => addDays(monday, weekday - 1));
+    const dates = weekDays(data.center).map((weekday) => addDays(monday, weekday - 1));
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
     // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
@@ -134,7 +134,7 @@ function layOut({ data, today, roomId, weeks }) {
 
     const plans = dates.map((date) => (held(date) ? planDay(data, date) : null));
     // The span of the open days; closed and unloaded days take it as it is. With none open, the center's hours.
-    const ranges = plans.filter((p) => p && !p.closed).map(timeRange);
+    const ranges = plans.filter((p) => p && dayStatus(p) === 'open').map(timeRange);
     const range = ranges.length
         ? { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)) }
         : timeRange({ hours: { open: data.center?.openTime ?? '07:00', close: data.center?.closeTime ?? '18:00' } });
@@ -185,14 +185,15 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }
-    const planned = plan.rooms.find((r) => r.roomId === room.id);
+    // On a closed day with only special programs running (R30) the room isn't planned: it is closed.
+    const planned = plan.rooms.find((r) => r.roomId === room.id) ?? { roomId: room.id, kind: 'room', hours: null };
     const special = specialDaysOn(data.center?.specialDays, date).find((d) => !(d.roomIds ?? []).length || d.roomIds.includes(room.id));
     const label = special?.label?.trim() ?? '';
     const roomName = `${name}, ${said}`;
     const column = coverageColumn({ planned, room, roomName, range, words });
     if (!planned.hours) {
         // The center closed (D104's sentence), or only this room (its special day's name, or the word).
-        const sentence = plan.closed ? closedDayText(data, date, today) : `${roomName}: ${label || Word('closedDay', words)}.`;
+        const sentence = dayStatus(plan) !== 'open' ? closedDayText(data, date, today) : `${roomName}: ${label || Word('closedDay', words)}.`;
         const segments = column.segments.map((s) => ({ ...s, label: Word('closedDay', words), title: sentence, ariaLabel: sentence }));
         return { ...base, needs: '', listLabel: `${said}, ${Word('closedDay', words)}`, special: label, segments, columnClass: 'column' };
     }
