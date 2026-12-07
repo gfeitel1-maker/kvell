@@ -204,7 +204,7 @@
                                         onpointerup={dropBlock} onpointercancel={cancelDrag} onkeydown={dragKey}>
                                         <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
                                         <span lwc:if={row.saved} class="kv-label block-saved">Saved</span>
-                                        <span lwc:if={row.unsaved} class="kv-tag block-unsaved">Not saved yet</span>
+                                        <span lwc:if={row.unsaved} class="kv-tag">Not saved yet</span>
                                         <button class="kv-button kv-button_text kv-focus block-change" data-action="change" data-id={row.id}
                                             aria-label={row.changeLabel} aria-expanded={row.expanded} onclick={changeBlock}>Change</button>
                                         <span lwc:if={row.note} class="kv-label block-note">{row.note}</span>
