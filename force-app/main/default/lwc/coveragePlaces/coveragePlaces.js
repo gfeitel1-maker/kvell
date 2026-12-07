@@ -1,27 +1,25 @@
 /**
  * Kvell's places: the rooms and the special programs (D106) a day's plan holds side by side (R27).
  *
- * Plain JavaScript with no Salesforce code and no imports, beside the coverage rules, so the
- * Windows version and the connector reuse it unchanged. It is the one place that says what a place
- * is (its id, kind, name and where it is), the one order places are shown in (R35), and which place
- * a cover staffs (R29). Every screen and the connector ask here instead of working it out again.
+ * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
+ * connector reuse it unchanged. It is the one place screens and the connector ask what a place is
+ * (its id, kind, name and where it is), the one order places are shown in (R35), and which place a
+ * cover staffs (R29). The few pieces the rules' own plan needs (where a program is, the name order,
+ * a cover's place) are kept in coverageRules, which imports nothing, and handed on from here.
  */
+
+import { coverPlaceId, programWhere, compareNames } from 'c/coverageRules';
+
+export { coverPlaceId, programWhere, compareNames };
 
 export const NO_NAME = '(no name)';
 
-// Names compared as a person reads them: "Room 2" before "Room 10", letter case aside.
-const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 const byKey = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const placesCache = new WeakMap();
 
 /** A place's name as shown: trimmed, or "(no name)", never an id. */
 export function nameOf(place) {
     return (typeof place?.name === 'string' && place.name.trim()) || NO_NAME;
-}
-
-/** R35: two names in the order a person reads them ("Room 2" before "Room 10"). */
-export function compareNames(a, b) {
-    return NAMES.compare(a ?? '', b ?? '');
 }
 
 /**
@@ -60,18 +58,6 @@ export function placeName(data, id) {
 /** R27: whether an id is a special program's rather than a room's. */
 export function isProgram(data, id) {
     return placesById(data).get(id)?.kind === 'program';
-}
-
-/**
- * R27: where a special program is: its room's name when it names a room that is there with a name,
- * else the place typed; blank when neither. { text, roomId }: roomId is the room's when the text is
- * its name, else null, so the words around it can tell a room from a place typed.
- */
-export function programWhere(data, program) {
-    const room = program?.roomId ? (data?.rooms ?? []).find((r) => r.id === program.roomId) : null;
-    const roomName = typeof room?.name === 'string' ? room.name.trim() : '';
-    if (roomName) return { text: roomName, roomId: room.id };
-    return { text: typeof program?.place === 'string' ? program.place.trim() : '', roomId: null };
 }
 
 /**
@@ -115,11 +101,6 @@ export function nextPlaceUnder(planned, places, afterId) {
     const after = order.findIndex((r) => r.roomId === afterId);
     const under = (r) => r.under.length > 0;
     return order.slice(after + 1).find(under) ?? order.find(under) ?? null;
-}
-
-/** R29: the place a cover staffs: its special program when it names one, else its room. */
-export function coverPlaceId(cover) {
-    return cover?.programId ? cover.programId : cover?.roomId;
 }
 
 /** R29: what a cover for a place names: { programId } for a special program, else { roomId } (ACT-67). */

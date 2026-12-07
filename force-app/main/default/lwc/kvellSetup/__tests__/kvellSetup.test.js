@@ -250,6 +250,12 @@ describe('setup', () => {
         expect($(render(), '.unknown-days')).toBeNull();
     });
 
+    test('SETUP-2 R34 weekdays the records hold as text ("6") are read as those days, as the rules read them', async () => {
+        const el = render(center({ openWeekdays: ['1', '2', 3, '6'] }));
+        expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, false, false, true, false]);
+        expect($(el, '.unknown-days')).toBeNull();
+    });
+
     test('SETUP-2 a center not saved before is created', async () => {
         const data = { rooms: [] };
         const el = render(data);

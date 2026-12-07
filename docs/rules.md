@@ -122,7 +122,9 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   themselves: `dayStatus(plan)`, `openWeekdays(center)`, `whyClosed(center, date)`,
   `isOpenOn(center, date)` and `nextOpenDay(data, date)` in coverageRules say it (R34). What a place
   is, where a program is, the order places are shown in and the place a cover staffs come from
-  `coveragePlaces` beside the rules, plain JavaScript with no imports (R35). "Next … under" names and
+  `coveragePlaces` beside the rules (R35), plain JavaScript over them. The rules themselves import
+  nothing (a check in `scripts/rules.test.js`), so the pieces their own plan needs (where a program
+  is, the name order, a cover's place) live in coverageRules and coveragePlaces hands them on. "Next … under" names and
   opens the same place (`nextPlaceUnder`). Special days that each narrow the hours but together
   leave none close the plan's day (R11) without being a reason `whyClosed` gives; screens that only
   ask whether the center opens (Time off counting closed days) don't see that rare case.

@@ -10,8 +10,6 @@
  * The day is worked out in 5-minute slots.
  */
 
-import { coverPlaceId, programWhere, compareNames } from 'c/coveragePlaces';
-
 export const SLOT_MINUTES = 5;
 
 /**
@@ -305,6 +303,31 @@ function prepare(data, date) {
     prepareProgramDays(ctx, data);
     checkOverrides(ctx);
     return ctx;
+}
+
+/** R29: the place a cover staffs: its special program when it names one, else its room. */
+export function coverPlaceId(cover) {
+    return cover?.programId ? cover.programId : cover?.roomId;
+}
+
+/**
+ * R27: where a special program is: its room's name when it names a room that is there with a name,
+ * else the place typed; blank when neither. { text, roomId }: roomId is the room's when the text is
+ * its name, else null, so the words around it can tell a room from a place typed.
+ */
+export function programWhere(data, program) {
+    const room = program?.roomId ? (data?.rooms ?? []).find((r) => r.id === program.roomId) : null;
+    const roomName = typeof room?.name === 'string' ? room.name.trim() : '';
+    if (roomName) return { text: roomName, roomId: room.id };
+    return { text: typeof program?.place === 'string' ? program.place.trim() : '', roomId: null };
+}
+
+// Names compared as a person reads them: "Room 2" before "Room 10", letter case aside.
+const NAMES = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** R35: two names in the order a person reads them ("Room 2" before "Room 10"). */
+export function compareNames(a, b) {
+    return NAMES.compare(a ?? '', b ?? '');
 }
 
 /** R29: a cover's place inside the rules: its program when it names one, else its room (coverPlaceId). */

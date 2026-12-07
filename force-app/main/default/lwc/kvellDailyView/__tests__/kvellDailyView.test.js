@@ -711,4 +711,15 @@ describe('ACT-16 the next room under opens from the grid (U12)', () => {
         expect(assign.mock.calls[1][0].detail).toEqual({ roomId: 'r-tod', start: '09:00', end: '11:00' });
         expect(render(data()).openNextUnder('r-tod')).toBe(false);
     });
+
+    test('R35 openNextUnder skips a stretch flagged only for no lead: it opens the next place under, as "Next … under" names it', () => {
+        // Toddlers has no lead 9:00 to 10:00 but enough teachers (Cara covers Ana); Pre-K is under 1:00 to 2:00.
+        const el = render(leadCenter({ absences: [absent('t-ana', '09:00', '10:00'), absent('t-dov', '13:00', '14:00')],
+            covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] }));
+        expect(segs(el, 'r-tod').some((s) => marks(s).includes('kv-mark-nolead') && !marks(s).includes('kv-mark-under'))).toBe(true);
+        const assign = jest.fn();
+        el.addEventListener('assigncover', assign);
+        expect(el.openNextUnder('r-pre')).toBe(true);
+        expect(assign.mock.calls[0][0].detail).toMatchObject({ roomId: 'r-pre', start: '13:00' });
+    });
 });

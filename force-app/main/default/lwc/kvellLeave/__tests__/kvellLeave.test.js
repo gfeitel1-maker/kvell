@@ -934,6 +934,21 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect($(el, '[data-note="unchecked"]')).not.toBeNull();
     });
 
+    test('LEAVE-2 R34 "next week" runs over the center\'s own open days, pasted or read from an email', async () => {
+        const data = center();
+        data.center = { ...data.center, openWeekdays: [1, 2, 3, 4, 5, '6'] };
+        const el = render(data);
+        const sent = saves(el);
+        await click(el, '[data-action="add"]');
+        await setField(panel(el, 'add'), 'textarea', 'From: ana@center.test\n\nI am out all next week', 'input');
+        await click(el, '[data-action="save-request"]');
+        expect(sent()[0].record).toMatchObject({ teacherId: 't-ana', startDate: '2026-12-14', endDate: '2026-12-19' });
+        // An email not yet read is read the same way when it is shown.
+        const mailed = render(center({ center: data.center, requests: [{ id: 'rq-m', source: 'email', status: 'new', text: 'From: ana@center.test\n\nI am out all next week' }] }));
+        await choose(mailed, 'rq-m');
+        expect([$(mailed, 'input[data-field="startDate"]').value, $(mailed, 'input[data-field="endDate"]').value]).toEqual(['2026-12-14', '2026-12-19']);
+    });
+
     test('LEAVE-1 only an active teacher is matched to the sender', async () => {
         const data = center();
         data.teachers = [...data.teachers.map((t) => (t.id === 't-ben' ? { ...t, active: false } : t)), { id: 't-new', name: 'Ana Again', active: true, email: 'shared@center.test' }, { id: 't-gone', name: 'Old Ana', active: false, email: 'SHARED@center.test' }];
