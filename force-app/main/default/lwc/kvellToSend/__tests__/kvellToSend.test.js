@@ -598,6 +598,29 @@ describe('MSG-12 MSG-14 sending one, and what came of it', () => {
         await flush();
         expect(text($('.status'))).toBe('Nothing was sent.');
     });
+
+    test('MSG-42 SHOW-134 a Send whose outcome can\'t be told is said as such, never as "Nothing was sent", and nothing is sent again by itself', async () => {
+        const el = render();
+        const sent = saves(el);
+        const UNKNOWN = "Kvell can't tell whether it was sent; check Sent before sending it again.";
+        await choose(el, 'm1');
+        await click(el, '[data-action="send"]');
+        el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        expect(text($('.status'))).toBe(UNKNOWN);
+        expect(text($('.status'))).not.toMatch(/Nothing was sent|Not sent/);
+        el.data = standard();
+        await flush();
+        await flush();
+        expect(sent()).toHaveLength(1);
+        // "Email N messages" the same way.
+        await click(el, '[data-action="send-all"]');
+        await click(el, '[data-action="send-all-yes"]');
+        el.saved = { token: sent()[1].token, ok: false, error: UNKNOWN };
+        await flush();
+        expect(text($('.status'))).toBe(UNKNOWN);
+        expect(sent()).toHaveLength(2);
+    });
 });
 
 describe('MSG-14 Sent and failed shows the last 30 days, with why one failed and Retry', () => {

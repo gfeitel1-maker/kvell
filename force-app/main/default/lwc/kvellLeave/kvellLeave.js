@@ -221,6 +221,29 @@ export default class KvellLeave extends LightningElement {
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
         this.takeWantedRecord();
+        this.adoptMade();
+    }
+
+    /**
+     * A new absence refused, or whose outcome couldn't be told, found in the records after all
+     * (SHOW-134): adopted, never offered to record again. Open, Record absence becomes its Change
+     * editor, anything changed since going to it; put away, the form starts afresh. Said either way.
+     */
+    adoptMade() {
+        if (this.editingId || !this.rec?.making || isWaiting(this.rec)) return;
+        const d = this.rec.ed.draft;
+        const made = madeFrom({ making: this.rec.making }, this._data?.absences, (a) => a.teacherId === d.teacherId && a.date === d.date);
+        if (!made) return;
+        letGo(this.recordKey(null));
+        const values = this.absenceValues(made);
+        this.tell(`${this.absenceName(values)} is recorded after all; nothing more is recorded for it.`, made.date);
+        if (!this.recording) {
+            this.rec = start({ ...this.emptyForm(), date: d.date || this._today || '' });
+            return;
+        }
+        this.editingId = made.id;
+        this.rec = resume({ draft: { ...d }, baseline: values });
+        if (hasChanges(this.rec.ed)) this.finishRecord({ leaving: true });
     }
 
     /**

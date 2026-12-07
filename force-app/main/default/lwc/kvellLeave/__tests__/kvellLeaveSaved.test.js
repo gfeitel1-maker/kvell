@@ -234,6 +234,68 @@ describe('SHOW-134 a change made while a new absence is being recorded is never 
     });
 });
 
+describe('SHOW-134 a new absence whose answer is late, refused or unknown is adopted once it appears', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    const UNKNOWN = "Kvell can't tell whether that saved; check it, then Try again.";
+    const heading = (el) => text($(el, '[data-panel="record"] h2'));
+
+    test('SHOW-134 LEAVE-16 a slow Record absence answered late becomes its Change editor: no second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        expect(sent()).toHaveLength(1);
+        // Records for other changes arrive first; then the records holding it, then its late answer.
+        el.data = data();
+        await flush();
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).toBeNull();
+        expect(heading(el)).toBe('Ben Sample');
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SHOW-134 LEAVE-16 an outcome that can\'t be told, then the absence appears on a reload: adopted, never offered to record again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).not.toBeNull();
+        // A later reload holds it after all.
+        el.data = data({ absences: [MADE] });
+        await flush();
+        await flush();
+        expect($(el, '[data-action="save-absence"]')).toBeNull();
+        expect(heading(el)).toBe('Ben Sample');
+        expect(sent()).toHaveLength(1);
+        // Changes now go to it, as a change.
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = 'Sick';
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+    });
+
+    test('SHOW-134 LEAVE-16 refused, its form put away, then the absence appears: said, and Record absence starts afresh', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await click(el, '[data-panel="record"] [data-action="close-panel"]');
+        el.saved = { token: sent()[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        el.data = data({ absences: [MADE] });
+        await flush();
+        expect(text($(el, '.note span'))).toMatch(/^Ben Sample's absence on Mon, Dec 7 is recorded after all/);
+        // Record absence starts afresh: it never offers that absence to record again.
+        await click(el, '[data-action="record"]');
+        expect($(el, '[data-panel="record"] input[data-field="teacherId"]').dataset.chosen ?? '').toBe('');
+        expect(sent()).toHaveLength(1);
+    });
+});
+
 describe('SHOW-134 saves outlive the Time off screen; a new absence is never recorded twice', () => {
     const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
     async function pickReason(el, reason) {

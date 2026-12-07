@@ -124,7 +124,10 @@ export default class KvellToSend extends LightningElement {
         const p = done.settled;
         if (!value.ok) {
             const why = (typeof value.error === 'string' ? value.error.trim() : '') || 'Salesforce said no.';
-            this.status = p.what === 'send' ? `Nothing was sent: ${why}` : `Not saved: ${why}`;
+            // Whether it went can't be told (the call failed on its own): said in the host's words,
+            // never as "Nothing was sent", and nothing is sent again by itself (MSG-42, SHOW-134).
+            if (/^Kvell can't tell whether/.test(why)) this.status = why;
+            else this.status = p.what === 'send' ? `Nothing was sent: ${why}` : `Not saved: ${why}`;
             return;
         }
         if (p.what === 'save') {
