@@ -50,14 +50,14 @@
                     <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
                     <div lwc:if={isRoomsView} class="day-status-row">
                         <p class="kv-status kv-label day-status" role="status">{coverStatus}</p>
-                        <button lwc:if={showToSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
-                        <button lwc:if={showNextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{nextUnderLabel}</button>
+                        <button lwc:if={ways.toSend} class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
+                        <button lwc:if={ways.nextUnder} class="kv-link kv-link_forward kv-focus" data-action="next-under" onclick={openNextUnder}>{ways.nextUnder.label}</button>
                         <!-- After a cover saved: the same teacher for the room's other times under, when the facts show them free (ACT-65). -->
-                        <div lwc:if={showAlso} class="also" role="group" aria-label={alsoGroupLabel}>
-                            <template for:each={alsoRows} for:item="row">
+                        <div lwc:if={showAlso} class="also" role="group" aria-label={ways.also.label}>
+                            <template for:each={ways.also.rows} for:item="row">
                                 <button key={row.key} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also" data-start={row.start} data-end={row.end} onclick={alsoCover}>{row.label}</button>
                             </template>
-                            <button lwc:if={alsoAllShown} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{alsoAllLabel}</button>
+                            <button lwc:if={ways.also.allLabel} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="also-all" onclick={alsoCoverAll}>{ways.also.allLabel}</button>
                         </div>
                     </div>
                     <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
@@ -101,14 +101,14 @@
                 </div>
                 <!-- Calendar is where the school year is set up (D91). -->
                 <c-kvell-school-year lwc:if={isCalendar} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate} onneeddata={passNeedData}></c-kvell-school-year>
-                <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={roomId} age-group-id={ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
-                <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
-                <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={teacherId} request-id={requestId} record-absence={recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
-                <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={messageId} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
+                <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
+                <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
+                <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
+                <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
                 <c-kvell-history lwc:if={isHistory} data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
-                <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
-                <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
+                <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
+                <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
         </main>
         <!-- On a phone, Today's Assign cover opens as a full-screen sheet: the same Assign cover (SHOW-70). -->
