@@ -476,6 +476,18 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         expect(text(many, '.covers-note')).toBe('Its 4 shifts go with it: Ana Example, Mon, Dec 7; Ben Sample, Mon, Dec 7; Cara Float, Mon, Dec 7; and 1 more.');
     });
 
+    test('ACT-75 a repeat shortened in Change takes the covers on the dates dropped, which the answer names', async () => {
+        const el = render(center({ covers }));
+        const sent = saves(el);
+        await click(el, `.day[data-date="${SATURDAY}"]`);
+        await click(el, '[data-change-placed="pd-gym"]');
+        await tick($(el, '[data-place="repeats"]'), false);
+        await click(el, '[data-save="placing"]');
+        expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: expect.objectContaining({ id: 'pd-gym', repeatUntil: null }) });
+        await answer(el, center({ covers: [covers[0]], programDays: [{ ...GYM_DAYS, repeatUntil: null }, CLUB_DAY] }));
+        expect(text(el, '.kv-status')).toBe('Saved Saturday Family Gym on Sat, Dec 12; its 1 cover on the dates it no longer runs went with it.');
+    });
+
     test('ACT-75 a cover on a date another placed day of the program still runs stays, and with none the day is removed alone', async () => {
         const again = { id: 'pd-gym-2', programId: 'p-gym', date: '2026-12-19', repeatUntil: null, skippedDates: [], start: '10:00', end: '11:00' };
         const el = render(center({ covers, programDays: [GYM_DAYS, again, CLUB_DAY] }));

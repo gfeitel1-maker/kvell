@@ -242,6 +242,75 @@ private class KvellProgramsTest {
         Assert.areEqual(SATURDAY, again.Date__c);
     }
 
+    private static Kvell_Cover__c gymCover(Date day) {
+        return new Kvell_Cover__c(
+            Teacher__c = [SELECT Id FROM Kvell_Teacher__c].Id, Program__c = gym().Id, Date__c = day,
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)
+        );
+    }
+
+    // ACT-75
+    @IsTest
+    static void aPlacedDayRemovedTakesItsCoversFoundInSalesforceLeavingADateAnotherDayRunsOnAndUndoBringsThemBack() {
+        Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
+        // Another placed day runs on December 19 too, so that date's cover stays.
+        insert new Kvell_Program_Day__c(Program__c = gym().Id, Date__c = SATURDAY.addDays(7));
+        insert new List<Kvell_Cover__c>{ gymCover(SATURDAY.addDays(-7)), gymCover(SATURDAY.addDays(7)), gymCover(SATURDAY.addDays(28)) };
+        Map<String, Object> removed;
+        Map<String, Object> back;
+        System.runAs(admin('Dana')) {
+            // Only the day is sent: the door finds its covers itself.
+            removed = send(change('Removed Saturday Family Gym on every Saturday', new List<Object>{
+                new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday' }
+            }));
+            Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+            List<Kvell_Cover__c> left = [SELECT Date__c FROM Kvell_Cover__c ORDER BY Date__c];
+            Assert.areEqual(2, left.size());
+            Assert.areEqual(SATURDAY.addDays(7), left[0].Date__c);
+            Assert.areEqual(SATURDAY.addDays(28), left[1].Date__c); // never a date the day ran on
+            back = send(new Map<String, Object>{ 'undo' => removed.get('entryId') });
+        }
+        Assert.areEqual(true, back.get('ok'), String.valueOf(back));
+        Assert.areEqual(3, [SELECT COUNT() FROM Kvell_Cover__c]);
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Program_Day__c]);
+    }
+
+    // ACT-75
+    @IsTest
+    static void aRepeatShortenedOrADateTakenOffTakesThoseDatesCoversOnly() {
+        Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
+        insert new List<Kvell_Cover__c>{ gymCover(SATURDAY.addDays(-14)), gymCover(SATURDAY.addDays(-7)), gymCover(SATURDAY), gymCover(SATURDAY.addDays(7)) };
+        Map<String, Object> shortened;
+        System.runAs(admin('Dana')) {
+            shortened = send(change('Changed Saturday Family Gym', new List<Object>{
+                new Map<String, Object>{ 'op' => 'update', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday',
+                    'fields' => new Map<String, Object>{ 'Repeat_Until__c' => String.valueOf(SATURDAY.addDays(-7)).left(10), 'Skipped_Dates__c' => String.valueOf(SATURDAY.addDays(-14)).left(10) } }
+            }));
+        }
+        Assert.areEqual(true, shortened.get('ok'), String.valueOf(shortened));
+        List<Kvell_Cover__c> left = [SELECT Date__c FROM Kvell_Cover__c];
+        Assert.areEqual(1, left.size());
+        Assert.areEqual(SATURDAY.addDays(-7), left[0].Date__c);
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Repeat_Until__c = :SATURDAY.addDays(-7)]);
+    }
+
+    @IsTest
+    static void aPlacedDayRunsOnItsDateAndWeeklyUntilItsLastDateExceptTheDaysTakenOff() {
+        Kvell_Program_Day__c d = new Kvell_Program_Day__c(Date__c = SATURDAY, Repeat_Until__c = SATURDAY.addDays(14), Skipped_Dates__c = String.valueOf(SATURDAY.addDays(7)).left(10));
+        Assert.isTrue(KvellDoor.runsOn(d, SATURDAY));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(7)));
+        Assert.isTrue(KvellDoor.runsOn(d, SATURDAY.addDays(14)));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(21)));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(1)));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(-7)));
+        Assert.isFalse(KvellDoor.runsOn(null, SATURDAY));
+        // Days taken off read as kvellRecords reads them: commas, semicolons or spaces between.
+        d.Skipped_Dates__c = String.valueOf(SATURDAY).left(10) + '; ' + String.valueOf(SATURDAY.addDays(14)).left(10);
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY));
+        Assert.isTrue(KvellDoor.runsOn(d, SATURDAY.addDays(7)));
+        Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(14)));
+    }
+
     // ACT-68 HIST-15
     @IsTest
     static void removingAProgramTakesItsDaysWithItUndoPutsThemBackAndAProgramACoverStaffsIsRefusedInWords() {

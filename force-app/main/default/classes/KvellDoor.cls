@@ -91,6 +91,7 @@ public with sharing class KvellDoor {
 
     private static Map<String, Object> run(Map<String, Object> change, String label) {
         Datetime seen = parseSeen(change.get('seen'));
+        takenOff.clear();
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
@@ -100,7 +101,10 @@ public with sharing class KvellDoor {
             String op = (String) step.get('op');
             if (op == 'cover') touched.add(cover(step, seen, made));
             else if (op == 'create') touched.add(create(step, made));
-            else if (op == 'update') touched.add(changeRecord(step, seen, made));
+            else if (op == 'update') {
+                if (step.get('o') == 'Kvell_Program_Day__c') touched.addAll(programDayChanged(step, seen, made));
+                touched.add(changeRecord(step, seen, made));
+            }
             else if (op == 'delete') touched.addAll(remove(step, seen, made));
             else if (op == 'links') touched.addAll(links(step, seen, made));
             else throw new RefusalException('Kvell doesn\'t know how to make that change.');
@@ -299,13 +303,15 @@ public with sharing class KvellDoor {
     private static List<Map<String, Object>> remove(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String o = objectOf(step);
         Id id = idOf(step);
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        if (takenOff.contains(id)) return out; // a cover this change already took off with its program day (ACT-75)
         List<String> names = storedFields(o);
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
         if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
             throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
         }
-        List<Map<String, Object>> out = new List<Map<String, Object>>();
         if (o == 'Kvell_Program__c') out.addAll(removeProgramDays(id, name(step, o)));
+        if (o == 'Kvell_Program_Day__c') out.addAll(coversTakenOff(current, null, seen, name(step, o)));
         if (o == 'Kvell_Special_Day__c') {
             List<Kvell_Special_Day_Room__c> rooms = [
                 SELECT Id, Special_Day__c, Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :id WITH USER_MODE
@@ -346,6 +352,84 @@ public with sharing class KvellDoor {
         }
         if (!days.isEmpty()) delete as user days;
         return out;
+    }
+
+    /** The covers this change has taken off with a program day, so a step naming one again is done (ACT-75). */
+    private static Set<Id> takenOff = new Set<Id>();
+
+    /** ACT-75: a placed day changed so it runs on fewer dates (its repeat shortened, a date taken off) takes those dates' covers with it. */
+    private static List<Map<String, Object>> programDayChanged(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
+        String o = 'Kvell_Program_Day__c';
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        SObject current = locked(o, idOf(step), storedFields(o), name(step, o), 'Nothing was saved.');
+        // The day itself first, so a day changed since is named before any of its covers.
+        if (seen != null && (Datetime) current.get('LastModifiedDate') > seen) {
+            throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
+        }
+        SObject after = current.clone(true, true);
+        Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
+        for (String field : given.keySet()) {
+            if (field != 'Id') after.put(field, typed(describe(fieldMap, o, field), resolve(given.get(field), made)));
+        }
+        return coversTakenOff(current, after, seen, name(step, o));
+    }
+
+    /**
+     * ACT-75: the covers for a program on the dates a placed day stops running on (`after` is null when
+     * it is removed), a date another of its placed days still runs on left out, each removed into the
+     * history so Undo brings it back. Found in Salesforce, so covers beyond the dates a screen holds go
+     * too; one changed since the admin read their records is refused, as any change is (D93).
+     */
+    private static List<Map<String, Object>> coversTakenOff(SObject before, SObject after, Datetime seen, String label) {
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        Id programId = (Id) before.get('Program__c');
+        Date first = (Date) before.get('Date__c');
+        if (programId == null || first == null) return out;
+        if (after != null && after.get('Program__c') != programId) after = null;
+        Date last = before.get('Repeat_Until__c') == null ? first : (Date) before.get('Repeat_Until__c');
+        Id dayId = before.Id;
+        List<Kvell_Program_Day__c> others = [
+            SELECT Id, Date__c, Repeat_Until__c, Skipped_Dates__c FROM Kvell_Program_Day__c WHERE Program__c = :programId AND Id != :dayId WITH USER_MODE
+        ];
+        List<String> names = storedFields('Kvell_Cover__c');
+        List<SObject> covers = Database.queryWithBinds(
+            'SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name, Teacher__r.Name, ' + String.join(names, ', ')
+                + ' FROM Kvell_Cover__c WHERE Program__c = :programId AND Date__c >= :first AND Date__c <= :last FOR UPDATE',
+            new Map<String, Object>{ 'programId' => programId, 'first' => first, 'last' => last }, AccessLevel.USER_MODE
+        );
+        List<SObject> gone = new List<SObject>();
+        for (SObject c : covers) {
+            Date day = (Date) c.get('Date__c');
+            if (!runsOn(before, day) || runsOn(after, day)) continue;
+            Boolean stillRuns = false;
+            for (Kvell_Program_Day__c other : others) stillRuns = stillRuns || runsOn(other, day);
+            if (stillRuns) continue;
+            SObject teacher = c.getSObject('Teacher__r');
+            String who = teacher == null || String.isBlank((String) teacher.get('Name')) ? '(no name)' : ((String) teacher.get('Name')).trim();
+            String coverLabel = who + '\'s ' + word('cover', 'cover') + ' in ' + label + ' on ' + day.format();
+            if (seen != null && (Datetime) c.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(c, coverLabel, 'Nothing was saved.'));
+            Map<String, Object> fields = new Map<String, Object>();
+            for (String field : names) fields.put(field, plain(c.get(field)));
+            out.add(entry('Kvell_Cover__c', c.Id, 'delete', coverLabel, fields, null));
+            gone.add(c);
+            takenOff.add(c.Id);
+        }
+        if (!gone.isEmpty()) delete as user gone;
+        return out;
+    }
+
+    /** R27, as R23: a placed day runs on its date, and weekly until its last date, except the days taken off. */
+    @TestVisible
+    private static Boolean runsOn(SObject d, Date day) {
+        if (d == null || day == null || d.get('Date__c') == null) return false;
+        String skipped = (String) d.get('Skipped_Dates__c');
+        for (String s : String.isBlank(skipped) ? new List<String>() : skipped.split('[,;\\s]+')) { // as kvellRecords reads it
+            if (s.trim() == String.valueOf(day).left(10)) return false;
+        }
+        Date first = (Date) d.get('Date__c');
+        if (day == first) return true;
+        Date until = (Date) d.get('Repeat_Until__c');
+        return until != null && day > first && day <= until && Math.mod(first.daysBetween(day), 7) == 0;
     }
 
     /**
