@@ -1,5 +1,4 @@
-import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sheetDefinitions, readTime, weekdaysOf, daysPhrase, nameKey, sortedSections } from '../importPlan';
-import { clock } from 'c/kvellDateTime';
+import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sortedSections } from '../importPlan';
 import { readSpreadsheet, writeWorkbook } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -39,7 +38,7 @@ describe('IMPORT-4 the template', () => {
         const p = plan({ Classrooms: [['Classroom', 'Levels', 'Children'], ['Robins', 'Bluebirds', 4]] }, { words, data: empty() });
         expect(texts(section(p, 'rooms').problems)).toEqual([`Row 2: "Robins" has no level Kvell knows: "Bluebirds" isn't on the Levels sheet or in Kvell. Kvell will add the classroom without one; add its level in Classrooms.`]);
         expect(phaseLabel('rooms', words)).toBe('Classrooms and their levels');
-        expect(sheetDefinitions(words).usualWeek.columns[0].header).toBe('Educator');
+        expect(templateSheets(words)[3].columns[0].header).toBe('Educator');
     });
 });
 
@@ -335,6 +334,9 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         expect(section(p, 'usualWeek').problems).toEqual([]);
     });
 
+    // One usual-week row, read through the plan; a 12-hour sheet is one that writes PM in another cell.
+    const weekRow = (days, start, twelve = false) => plan({ Teachers: [TEACHERS, ['Eli Newman', 'Lead']], 'Usual week': [WEEK, ['Eli Newman', days, 'Break', null, start, twelve ? '11:55 PM' : '23:55']] }, { data: empty() });
+
     test.each([
         [0.3125, false, { time: '07:30' }],
         [0.75, true, { time: '18:00' }],
@@ -344,8 +346,8 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         ['0:15', true, { time: '00:15' }],
         ['7:30', false, { time: '07:30' }],
         ['7', false, { time: '07:00' }],
-        ['7:30', true, { ask: { am: '07:30', pm: '19:30' } }],
-        ['3:00', false, { ask: { am: '03:00', pm: '15:00' } }],
+        ['7:30', true, { ask: ['07:30', '19:30'] }],
+        ['3:00', false, { ask: ['03:00', '15:00'] }],
         ['7:30 PM', false, { time: '19:30' }],
         ['12:15 am', false, { time: '00:15' }],
         ['12 p.m.', false, { time: '12:00' }],
@@ -353,18 +355,21 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         ['7:30:00 AM', false, { time: '07:30' }],
         ['Noon', false, { time: '12:00' }],
         ['730', false, { time: '07:30' }],
-        ['730', true, { ask: { am: '07:30', pm: '19:30' } }],
+        ['730', true, { ask: ['07:30', '19:30'] }],
         ['1230', true, { time: '12:30' }],
         ['midnight', false, { time: '00:00' }],
         ['12 noon', true, { time: '12:00' }],
-        ['', false, { bad: true }],
-        ['13:00 PM', false, { bad: true }],
-        ['24:00', false, { bad: true }],
-        ['7:75', false, { bad: true }],
-        [1.5, false, { bad: true }],
-        [null, false, { bad: true }]
+        ['', false, { bad: 'Starts is empty.' }],
+        ['13:00 PM', false, { bad: '"13:00 PM" isn\'t a time. Write it like 7:30 AM.' }],
+        ['24:00', false, { bad: '"24:00" isn\'t a time. Write it like 7:30 AM.' }],
+        ['7:75', false, { bad: '"7:75" isn\'t a time. Write it like 7:30 AM.' }],
+        [1.5, false, { bad: '"1.5" isn\'t a time. Write it like 7:30 AM.' }],
+        [null, false, { bad: 'Starts is empty.' }]
     ])('IMPORT-10 the time %p (12-hour sheet: %p) reads as %p', (cell, twelve, expected) => {
-        expect(readTime(cell, twelve)).toEqual(expected);
+        const p = weekRow('Monday', cell, twelve);
+        const asked = p.questions.find((q) => q.id.startsWith('time:'));
+        const read = asked ? { ask: asked.choices.map((c) => c.value) } : p.steps.blocks.length ? { time: p.steps.blocks[0].block.start } : { bad: texts(section(p, 'usualWeek').problems)[0].replace('Row 2: ', '') };
+        expect(read).toEqual(expected);
     });
 
     test.each([
@@ -383,13 +388,19 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         ['Mon-Funday', null],
         ['', null]
     ])('IMPORT-10 the days %p read as %p', (cell, expected) => {
-        expect(weekdaysOf(cell)).toEqual(expected);
+        const p = weekRow(cell, '08:00');
+        expect(p.steps.blocks.length ? p.steps.blocks.map((s) => s.block.weekday) : null).toEqual(expected);
+        if (!expected) expect(texts(section(p, 'usualWeek').problems)).toEqual([`Row 2: "${cell}" isn't a day Kvell can read. Write a day such as Monday, or days such as Monday to Friday.`]);
     });
 
     test('IMPORT-10 days and times said back plainly', () => {
-        expect([daysPhrase([5, 1, 2, 3, 4]), daysPhrase([1, 3]), daysPhrase([1, 3, 5]), daysPhrase([2])]).toEqual(['Monday to Friday', 'Monday and Wednesday', 'Monday, Wednesday and Friday', 'Tuesday']);
-        expect([clock('00:05'), clock('12:00'), clock('23:55')]).toEqual(['12:05 AM', '12:00 PM', '11:55 PM']);
-        expect(nameKey('  Ana   EXAMPLE ')).toBe('ana example');
+        const said = (days, start) => texts(section(weekRow(days, start), 'usualWeek').adds);
+        expect(said('Fri, Mon, Tue, Wed, Thu', '00:05')).toEqual(["Row 2: add Eli Newman's Monday to Friday, break 12:05 AM to 11:55 PM."]);
+        expect(said('Wed, Mon', '12:00')).toEqual(["Row 2: add Eli Newman's Monday and Wednesday, break 12:00 PM to 11:55 PM."]);
+        expect(said('Mon, Wed, Fri', '08:00')).toEqual(["Row 2: add Eli Newman's Monday, Wednesday and Friday, break 8:00 AM to 11:55 PM."]);
+        expect(said('Tue', '08:00')).toEqual(["Row 2: add Eli Newman's Tuesday, break 8:00 AM to 11:55 PM."]);
+        // A name matches ignoring case and extra spaces.
+        expect(texts(section(plan({ Teachers: [TEACHERS, ['  Ana   EXAMPLE ', 'Lead']] }), 'teachers').same)).toEqual(['Row 2: Ana   EXAMPLE is already in Kvell as the file has it.']);
     });
 });
 

@@ -17,9 +17,8 @@ global with sharing class KvellApi {
     private static final Integer MANY = 5;
     /** How long a yes stays good. */
     private static final Integer CONFIRM_MINUTES = 5;
-    // As support codes: characters that can't be mistaken for one another (no 0/O, 1/I/L, 2/Z, 5/S, 8/B).
-    private static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
-    private static final Integer LOGS_PER_HOUR = 50;
+    // As support codes: characters that can't be mistaken for one another.
+    private static final String CODE_CHARACTERS = KvellAnswers.CODE_CHARACTERS;
 
     /** What the connector may change, and how: everything else is refused (API-9). */
     private static final Map<String, Set<String>> ALLOWED = new Map<String, Set<String>>{
@@ -29,17 +28,12 @@ global with sharing class KvellApi {
     };
     private static final Set<String> DRAFT_STATUSES = new Set<String>{ 'Draft', 'Discarded' };
 
-    private static final String NO_ACCESS =
-        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
-
     @TestVisible
     private static Boolean failInTest = false; // lets a test meet a problem Kvell can't explain
     @TestVisible
     private static Long minuteInTest = null; // lets a test move the clock on past a yes's 5 minutes
     @TestVisible
     private static String keyInTest = 'test'; // a test's stand-in for the signed-in session
-
-    private static Map<String, Object> centerWords;
 
     // ---------- the two doors ----------
 
@@ -66,7 +60,7 @@ global with sharing class KvellApi {
         } catch (AuraHandledException e) {
             return refused(e.getMessage());
         } catch (Exception e) {
-            if (isAccess(e)) return refused(NO_ACCESS);
+            if (KvellAnswers.isAccess(e)) return refused(KvellAnswers.NO_ACCESS);
             return problem('Reading ' + what, e, 'Kvell couldn\'t read that, and nothing was changed.');
         }
     }
@@ -88,7 +82,7 @@ global with sharing class KvellApi {
         } catch (AuraHandledException e) {
             return refused(e.getMessage());
         } catch (Exception e) {
-            if (isAccess(e)) return refused(NO_ACCESS);
+            if (KvellAnswers.isAccess(e)) return refused(KvellAnswers.NO_ACCESS);
             return problem('Connector: ' + action, e, 'Something went wrong, and nothing was done.');
         }
     }
@@ -223,7 +217,7 @@ global with sharing class KvellApi {
             return refused('Kvell couldn\'t tell which ' + word('messages', 'messages') + ' to send, so nothing was sent.');
         }
         if (ids.isEmpty()) return refused('Choose a ' + word('message', 'message') + ' to send.');
-        if (!Schema.SObjectType.Kvell_Message__c.isUpdateable()) return refused(NO_ACCESS);
+        if (!Schema.SObjectType.Kvell_Message__c.isUpdateable()) return refused(KvellAnswers.NO_ACCESS);
         List<Kvell_Message__c> found = [
             SELECT Id, Status__c, Channel__c, Date__c, Teacher__r.Name, LastModifiedDate
             FROM Kvell_Message__c WHERE Id IN :ids WITH USER_MODE ORDER BY Date__c, Teacher__r.Name, Id
@@ -317,64 +311,25 @@ global with sharing class KvellApi {
         return uri.substringAfterLast('/');
     }
 
+    // Kvell's answers are KvellAnswers' (HIST-10, API-16): access, refusals, support codes and the center's words.
+
     private static Map<String, Object> refused(String message) {
-        return new Map<String, Object>{ 'ok' => false, 'kind' => 'refused', 'message' => message };
+        return KvellAnswers.refused(message);
     }
 
-    private static Boolean isAccess(Exception e) {
-        return e instanceof SecurityException || (e instanceof QueryException && e.getMessage().containsIgnoreCase('access'))
-            || e instanceof System.NoAccessException;
-    }
-
-    /**
-     * A problem Kvell can't explain: kept for support under a six-character code, as the door keeps
-     * its own (HIST-10), and said with the code at the end (API-16).
-     */
     private static Map<String, Object> problem(String doing, Exception e, String what) {
-        String code = '';
-        for (Integer i = 0; i < 6; i++) {
-            Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), CODE_CHARACTERS.length()) + CODE_CHARACTERS.length(), CODE_CHARACTERS.length());
-            code += CODE_CHARACTERS.substring(at, at + 1) + (i == 2 ? '-' : '');
-        }
-        try {
-            Datetime hourAgo = Datetime.now().addHours(-1);
-            Id me = UserInfo.getUserId();
-            if ([SELECT COUNT() FROM Kvell_Support_Log__c WHERE CreatedById = :me AND CreatedDate >= :hourAgo WITH USER_MODE] < LOGS_PER_HOUR) {
-                insert as user new Kvell_Support_Log__c(
-                    Code__c = code, Where__c = doing.abbreviate(255),
-                    Detail__c = (e.getTypeName() + ': ' + e.getMessage() + '\n' + e.getStackTraceString()).abbreviate(32768)
-                );
-            }
-        } catch (Exception logFailed) {
-            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + logFailed.getMessage());
-        }
-        return new Map<String, Object>{
-            'ok' => false, 'kind' => 'problem', 'code' => code,
-            'message' => what + ' Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.'
-        };
+        return KvellAnswers.problem(doing, e, what);
     }
 
     private static AuraHandledException refusal(String message) {
-        AuraHandledException e = new AuraHandledException(message);
-        e.setMessage(message);
-        return e;
+        return KvellAnswers.refusal(message);
     }
 
     // ---------- words ----------
 
-    /** The center's word for a term (D48), read once a request. */
+    /** The center's word for a term (D48). */
     private static String word(String key, String fallback) {
-        if (centerWords == null) {
-            centerWords = new Map<String, Object>();
-            List<Kvell_Center__c> centers = [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
-            try {
-                if (!centers.isEmpty() && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
-            } catch (Exception e) {
-                centerWords = new Map<String, Object>(); // unreadable words: Kvell's own
-            }
-        }
-        Object custom = centerWords.get(key);
-        return custom instanceof String && String.isNotBlank((String) custom) ? ((String) custom).trim() : fallback;
+        return KvellAnswers.word(key, fallback);
     }
 
     /** The center's plural: its own word when it has one, otherwise the word with an s. */

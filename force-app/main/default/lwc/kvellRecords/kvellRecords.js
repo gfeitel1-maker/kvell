@@ -341,7 +341,10 @@ const FIELDS = {
         teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
         status: ['Status__c', (s) => MESSAGE_STATUS_NAMES[s] ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => MESSAGE_KIND_NAMES[k] ?? k],
         edited: ['Edited__c'], editedBy: ['Edited_By__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
-    }
+    },
+    // A link's own record, for a center loaded whole (preview/asRecords.js); a change sets links through the door (toDoorSteps).
+    roomAgeGroup: { roomId: ['Room__c'], ageGroupId: ['Age_Group__c'] },
+    specialDayRoom: { specialDayId: ['Special_Day__c'], roomId: ['Room__c'] }
 };
 
 /**

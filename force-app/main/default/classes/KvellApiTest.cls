@@ -135,6 +135,20 @@ private class KvellApiTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Change__c]);
     }
 
+    // API-2 API-14
+    @IsTest
+    static void someoneWithoutKvellAdminIsRefusedBeforeKvellAsksFirst() {
+        User outsider = admin(null);
+        Integer absencesBefore = [SELECT COUNT() FROM Kvell_Absence__c];
+        Map<String, Object> answer;
+        System.runAs(outsider) {
+            answer = post(new Map<String, Object>{ 'action' => 'change', 'change' => change(absences(6)) });
+        }
+        Assert.areEqual(new Map<String, Object>{ 'ok' => false, 'kind' => 'refused', 'message' => KvellAnswers.NO_ACCESS }, answer);
+        Assert.areEqual(absencesBefore, [SELECT COUNT() FROM Kvell_Absence__c]);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Support_Log__c]);
+    }
+
     // API-8
     @IsTest
     static void aChangeGoesThroughKvellsDoorAsAScreenSendsItWithItsHistoryAndRefusals() {

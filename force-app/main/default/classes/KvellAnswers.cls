@@ -1,0 +1,130 @@
+/**
+ * Kvell's answers in one place, for the door (KvellDoor), the connector (KvellApi) and the
+ * screens' Apex (KvellController): the refusal for someone without access, a refusal a screen can
+ * show, a problem Kvell can't explain kept under a support code (HIST-10, API-16), and the
+ * center's words for a term (D48). An answer that isn't a success is { ok: false, kind, message }.
+ * It reads and writes as the signed-in admin (user mode, with sharing).
+ */
+public with sharing class KvellAnswers {
+    public static final String NO_ACCESS =
+        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
+
+    /** A code's characters, which can't be mistaken for one another: no 0/O, 1/I/L, 2/Z, 5/S, 8/B. */
+    public static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
+    @TestVisible
+    private static final Integer LOGS_PER_HOUR = 50;
+
+    private static Map<String, Object> centerWords;
+    private static Map<String, Object> sentWords = new Map<String, Object>();
+
+    // ---------- answers ----------
+
+    /** { ok: false, kind, message }. */
+    public static Map<String, Object> answer(String kind, String message) {
+        return new Map<String, Object>{ 'ok' => false, 'kind' => kind, 'message' => message };
+    }
+
+    /** A refusal in plain words: nothing was done. */
+    public static Map<String, Object> refused(String message) {
+        return answer('refused', message);
+    }
+
+    /**
+     * Salesforce refusing the person's access, in any of the ways it says so. A query in user mode of
+     * an object the person can't read says the object "is not supported" (seen in Kvell's org).
+     */
+    public static Boolean isAccess(Exception e) {
+        return e instanceof SecurityException || e instanceof System.NoAccessException
+            || (e instanceof QueryException && (e.getMessage().containsIgnoreCase('access') || e.getMessage().containsIgnoreCase('is not supported')));
+    }
+
+    /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
+    public static AuraHandledException refusal(String message) {
+        AuraHandledException e = new AuraHandledException(message);
+        e.setMessage(message);
+        return e;
+    }
+
+    /**
+     * A problem Kvell can't explain, kept under a support code: { ok: false, kind: 'problem', code,
+     * message }, the message being what didn't happen with the code at the end (HIST-10, API-16).
+     */
+    public static Map<String, Object> problem(String doing, Exception e, String what) {
+        String code = supportCode(doing, e);
+        return new Map<String, Object>{
+            'ok' => false, 'kind' => 'problem', 'code' => code,
+            'message' => what + ' Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.'
+        };
+    }
+
+    /**
+     * A six-character code ("K7Q-4MX") with the problem kept under it in the support log, after any
+     * rollback so the log stays (at most 50 a person an hour, so a loop can't fill the org). The
+     * code is returned even when the log couldn't be kept, so the admin always has something to pass on.
+     */
+    public static String supportCode(String doing, Exception problem) {
+        String code = '';
+        for (Integer i = 0; i < 6; i++) {
+            Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), CODE_CHARACTERS.length()) + CODE_CHARACTERS.length(), CODE_CHARACTERS.length());
+            code += CODE_CHARACTERS.substring(at, at + 1) + (i == 2 ? '-' : '');
+        }
+        try {
+            Datetime hourAgo = Datetime.now().addHours(-1);
+            Id me = UserInfo.getUserId();
+            Integer lately = [SELECT COUNT() FROM Kvell_Support_Log__c WHERE CreatedById = :me AND CreatedDate >= :hourAgo WITH USER_MODE];
+            if (lately < LOGS_PER_HOUR) {
+                insert as user new Kvell_Support_Log__c(
+                    Code__c = code, Where__c = doing.abbreviate(255),
+                    Detail__c = (problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString()).abbreviate(32768)
+                );
+            }
+        } catch (Exception e) {
+            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getMessage());
+        }
+        return code;
+    }
+
+    // ---------- the center's words ----------
+
+    /** The words a screen sent with a change, used only for a term the center record has no word for. */
+    public static void wordsSent(Map<String, Object> words) {
+        sentWords = words == null ? new Map<String, Object>() : words;
+    }
+
+    /**
+     * The center's word for a term (D48), read from the center record once a request; else the word
+     * a screen sent; else Kvell's own. Unreadable words are Kvell's own.
+     */
+    public static String word(String key, String fallback) {
+        String held = wordIn(heldWords(), key);
+        if (held != null) return held;
+        String sent = wordIn(sentWords, key);
+        return sent != null ? sent : fallback;
+    }
+
+    private static String wordIn(Map<String, Object> words, String key) {
+        Object custom = words.get(key);
+        return custom instanceof String && String.isNotBlank((String) custom) ? ((String) custom).trim() : null;
+    }
+
+    private static Map<String, Object> heldWords() {
+        if (centerWords == null) {
+            centerWords = new Map<String, Object>();
+            // Someone who can't read the center gets Salesforce's refusal, answered as no access (isAccess).
+            List<Kvell_Center__c> centers = [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
+            try {
+                if (!centers.isEmpty() && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
+            } catch (Exception e) {
+                centerWords = new Map<String, Object>(); // unreadable words: Kvell's own
+            }
+        }
+        return centerWords;
+    }
+
+    /** Forgets the words read, so a test can change the center's words within one test. */
+    @TestVisible
+    private static void forgetWords() {
+        centerWords = null;
+        sentWords = new Map<String, Object>();
+    }
+}

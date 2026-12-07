@@ -2,8 +2,10 @@
  * An example center (in the rules' shape, as preview/centers builds it) as the Salesforce records
  * KvellController.loadCenter would answer with, so the preview can hold them in the in-memory door
  * (memoryDoor.js) and read them back through kvellRecords, as Kvell in Salesforce does. Field names
- * come from kvellRecords' own table (toRecordFields); links, and who made or sent a record, are
- * written as Salesforce holds them. Every name in the example centers is invented.
+ * come from kvellRecords' own table (toRecordFields); who made or sent a record is written as
+ * Salesforce holds it. Every name in the example centers is invented. The demo loader
+ * (demoRecords.js) writes its import files from these records too, with `link` writing a link's
+ * parent as the import names it.
  */
 import { toRecordFields } from 'c/kvellRecords';
 
@@ -17,7 +19,8 @@ const fieldsOf = (kind, record) => {
     return { Id: record.id, ...fields };
 };
 
-export function recordsOf(data) {
+/** data: an example center in the rules' shape; link(id): how a link record names its parent (the id itself). */
+export function recordsOf(data, { link = (id) => id } = {}) {
     const { specialDays = [], ...center } = data.center ?? {};
     const records = { centers: [], rooms: [], roomAgeGroups: [], specialDays: [], specialDayRooms: [] };
     // An empty center (the first run, SETUP-60) has no center record at all.
@@ -27,11 +30,11 @@ export function recordsOf(data) {
     }
     for (const { ageGroupIds = [], ...room } of data.rooms ?? []) {
         records.rooms.push(fieldsOf('room', room));
-        for (const g of ageGroupIds) records.roomAgeGroups.push({ Id: `rag-${room.id}-${g}`, Room__c: room.id, Age_Group__c: g });
+        for (const g of ageGroupIds) records.roomAgeGroups.push(fieldsOf('roomAgeGroup', { id: `rag-${room.id}-${g}`, roomId: link(room.id), ageGroupId: g }));
     }
     for (const { roomIds = [], ...day } of specialDays) {
         records.specialDays.push(fieldsOf('specialDay', day));
-        for (const r of roomIds) records.specialDayRooms.push({ Id: `sdr-${day.id}-${r}`, Special_Day__c: day.id, Room__c: r });
+        for (const r of roomIds) records.specialDayRooms.push(fieldsOf('specialDayRoom', { id: `sdr-${day.id}-${r}`, specialDayId: link(day.id), roomId: r }));
     }
     for (const [list, kind] of Object.entries(LISTS)) {
         records[list] = (data[list] ?? []).map((r) => {

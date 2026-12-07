@@ -26,15 +26,11 @@ public with sharing class KvellDoor {
     };
     private static final Set<String> AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };
     private static final Set<String> ACTIONS = new Set<String>{ 'Added', 'Changed', 'Removed', 'Sent', 'Undone' };
-    // Characters that can't be mistaken for one another: no 0/O, 1/I/L, 2/Z, 5/S, 8/B.
-    private static final String CODE_CHARACTERS = '34679ACDEFGHJKMNPQRTUVWXY';
-    private static final Integer LOGS_PER_HOUR = 50;
     private static final Integer RECORDS_LENGTH = 131072;
 
     @TestVisible
     private static Boolean failInTest = false; // lets a test meet a problem Kvell can't explain
 
-    private static Map<String, Object> words = new Map<String, Object>();
     private static String timeZoneId;
 
     /** One change from a screen, as JSON: { label, area, action, group, seen, words, steps } or { undo, words }. */
@@ -45,10 +41,11 @@ public with sharing class KvellDoor {
         } catch (Exception e) {
             return answer('refused', 'Kvell couldn\'t read that change. Reload the page and try again.');
         }
-        words = change.get('words') instanceof Map<String, Object> ? (Map<String, Object>) change.get('words') : new Map<String, Object>();
+        // The center's words are read from its record; those the screen sent fill in only a term it has no word for.
+        KvellAnswers.wordsSent(change.get('words') instanceof Map<String, Object> ? (Map<String, Object>) change.get('words') : null);
         String label = String.isBlank((String) change.get('label')) ? 'A change' : (String) change.get('label');
         // Every change is kept in the history, so someone who can't write it can't change anything (ACCESS-5).
-        if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', NO_ACCESS);
+        if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', KvellAnswers.NO_ACCESS);
         Savepoint sp = Database.setSavepoint();
         try {
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
@@ -66,23 +63,16 @@ public with sharing class KvellDoor {
             return answer('refused', e.getDmlMessage(0)); // a validation rule's own words, not Salesforce's wrapper
         } catch (Exception e) {
             Database.rollback(sp);
-            if (isAccess(e)) return answer('refused', NO_ACCESS);
-            String code = supportCode(label, e);
-            return answer('problem', 'Something went wrong, and nothing was saved. Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.');
+            if (KvellAnswers.isAccess(e)) return answer('refused', KvellAnswers.NO_ACCESS);
+            Map<String, Object> problem = KvellAnswers.problem(label, e, 'Something went wrong, and nothing was saved.');
+            problem.remove('code'); // a screen's answer is { ok, kind, message }: the code ends the message
+            return problem;
         }
     }
 
-    private static Boolean isAccess(Exception e) {
-        return e instanceof SecurityException || (e instanceof QueryException && e.getMessage().containsIgnoreCase('access'))
-            || (e instanceof System.NoAccessException);
-    }
-
     private static Map<String, Object> answer(String kind, String message) {
-        return new Map<String, Object>{ 'ok' => false, 'kind' => kind, 'message' => message };
+        return KvellAnswers.answer(kind, message);
     }
-
-    private static final String NO_ACCESS =
-        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
 
     // ---------- a change ----------
 
@@ -225,7 +215,7 @@ public with sharing class KvellDoor {
         if (!Schema.SObjectType.Kvell_Cover__c.isCreateable()
             || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()
             || !Schema.SObjectType.Kvell_Room__c.isAccessible()) {
-            throw new RefusalException(NO_ACCESS);
+            throw new RefusalException(KvellAnswers.NO_ACCESS);
         }
         if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
             throw new RefusalException('That teacher isn\'t in Kvell any more.');
@@ -659,36 +649,6 @@ public with sharing class KvellDoor {
         return new Map<String, Object>{ 'o' => o, 'id' => id, 'op' => op, 'name' => label, 'before' => before, 'after' => after };
     }
 
-    // ---------- support codes ----------
-
-    /**
-     * A problem Kvell can't explain: kept under a short code, after the change was rolled back so the
-     * log stays (at most 50 a person an hour, so a loop can't fill the org). The code is returned
-     * even when the log couldn't be kept, so the admin always has something to pass on.
-     */
-    @TestVisible
-    private static String supportCode(String doing, Exception problem) {
-        String code = '';
-        for (Integer i = 0; i < 6; i++) {
-            Integer at = Math.mod(Math.mod(Crypto.getRandomInteger(), CODE_CHARACTERS.length()) + CODE_CHARACTERS.length(), CODE_CHARACTERS.length());
-            code += CODE_CHARACTERS.substring(at, at + 1) + (i == 2 ? '-' : '');
-        }
-        try {
-            Datetime hourAgo = Datetime.now().addHours(-1);
-            Id me = UserInfo.getUserId();
-            Integer lately = [SELECT COUNT() FROM Kvell_Support_Log__c WHERE CreatedById = :me AND CreatedDate >= :hourAgo WITH USER_MODE];
-            if (lately < LOGS_PER_HOUR) {
-                insert as user new Kvell_Support_Log__c(
-                    Code__c = code, Where__c = doing.abbreviate(255),
-                    Detail__c = (problem.getTypeName() + ': ' + problem.getMessage() + '\n' + problem.getStackTraceString()).abbreviate(32768)
-                );
-            }
-        } catch (Exception e) {
-            System.debug(LoggingLevel.ERROR, 'Kvell support log not kept: ' + e.getMessage());
-        }
-        return code;
-    }
-
     // ---------- reading records ----------
 
     private static String objectOf(Map<String, Object> step) {
@@ -773,8 +733,7 @@ public with sharing class KvellDoor {
     }
 
     private static String word(String key, String fallback) {
-        Object custom = words.get(key);
-        return custom instanceof String && String.isNotBlank((String) custom) ? ((String) custom).trim() : fallback;
+        return KvellAnswers.word(key, fallback);
     }
 
     private static String name(Map<String, Object> step, String fallback) {

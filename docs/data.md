@@ -64,7 +64,10 @@ Three steps, each in one place:
    (HIST-3).
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through
-   unchanged so the rules show them.
+   unchanged so the rules show them. Its writing half, `toRecordFields`, is the only code that
+   writes them: saves, the preview's records (`preview/asRecords.js`) and the demo loader
+   (`preview/demoRecords.js`) all go through it. `scripts/metadata.test.js` checks that every
+   field `toCenterData` reads is one `loadCenter` queries.
 3. **`coverageRules.planDay(data, date)`** works out the day.
 
 The Windows version (Part B) will replace steps 1 and 2 with its own loader and keep step 3.
