@@ -15,6 +15,14 @@ afterEach(() => {
 });
 
 describe('special programs on Today', () => {
+    test('SHOW-17 a cover of a special program during its teacher\'s absence names the program, opens it, and counts it once', () => {
+        const data = programCenter({ covers: [gymCover('09:00', '12:00')], absences: [{ id: 'a1', teacherId: 't-ana', date: SATURDAY }] });
+        const view = roundUp({ data, today: SATURDAY });
+        const row = view.groups.find((g) => g.key === 'coverage').rows.find((r) => r.id === 'absent-cover-cg');
+        expect([row.title, row.detail, row.actions[0].roomId]).toEqual(['Ana Example', 'Covering Saturday Family Gym, 9:00 AM to 12:00 PM, while absent: it fills nothing', 'p-gym']);
+        expect(view.roomsShort).toBe(1);
+    });
+
     test('SHOW-121 a closed day with a special program running says the closed-day sentence, then the program, and lists it short under coverage', async () => {
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const view = roundUp({ data, today: SATURDAY });

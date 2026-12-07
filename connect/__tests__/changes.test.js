@@ -151,6 +151,9 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         const sick = acceptChange(data, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-18', endDate: '2026-12-22' });
         expect(sick.done).toBe('Accepted. Recorded for Ana Example on 2 days (Fri, Dec 18 to Tue, Dec 22); 3 closed days skipped.');
         expect(sick.change.changes[0].record.reason).toBe('Sick leave');
+        // A closed day that repeats weekly (R23) is closed on every week it repeats, as on the Time off screen.
+        const fridays = acceptChange({ ...data, center: { ...data.center, specialDays: [{ date: '2026-12-04', repeatUntil: '2027-01-01', closed: true }] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-17', endDate: '2026-12-18' });
+        expect(fridays.done).toBe('Accepted. Recorded for Ana Example on 1 day (Thu, Dec 17); 1 closed day skipped.');
         delete data.center.openWeekdays;
         expect(acceptChange({ ...data, absences: undefined, center: { specialDays: [] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-19' }).change.changes[0].record).toMatchObject({ date: '2026-12-19', reason: null });
         expect(acceptChange({ teachers: [], center: {} }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-19' }).done).toBe('Accepted. Recorded for (no name) on 1 day (Sat, Dec 19).');

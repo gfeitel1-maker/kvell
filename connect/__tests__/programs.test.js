@@ -32,6 +32,10 @@ describe('special programs through the connector', () => {
         const options = (await call('read_cover_options', { date: '2026-12-07', room: 'Toddlers 1', start: '16:00', end: '17:00' })).text;
         expect(options).toContain('Cara Float: Covering After-School Club, 4:00 PM to 5:00 PM');
         expect(`${day}${week}${options}`).not.toContain('(no name)');
+        // R30: on a closed day a program runs, the teacher covering it is said there, not "Closed".
+        const anaWeek = (await call('read_teacher_week', { teacher: 'Ana Example', date: '2026-12-12' })).text;
+        expect(anaWeek).toContain('Sat, Dec 12: Covering Saturday Family Gym 9:00 AM to 12:00 PM');
+        expect(anaWeek).toContain('Sun, Dec 13: Closed');
     });
 
     test('API-21 reading a day lists the special programs running, each in one line, on a closed day too', async () => {

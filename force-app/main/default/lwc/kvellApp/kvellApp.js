@@ -54,12 +54,12 @@ const PHONE = '(max-width: 599.98px)';
  * Also: `undoable` ({ label } of what Undo would take back, or null), `notice` ({ text }: changes
  * made elsewhere that just arrived, D93) and `history` ({ day, area, entries, more, me, loading,
  * error }), each said or shown by the frame.
- * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence? } and
+ * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence?, messageId? } and
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */
 export default class KvellApp extends LightningElement {
-    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null, recordAbsence: null };
+    state = { data: undefined, today: undefined, date: undefined, request: null, screen: 'home', view: 'rooms', focusRoom: null, roomId: null, ageGroupId: null, teacherId: null, requestId: null, recordAbsence: null, messageId: null };
     plan;
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
@@ -474,6 +474,11 @@ export default class KvellApp extends LightningElement {
         return this.state.recordAbsence;
     }
 
+    /** Today's failed message asked To send to open it (MSG-14, U3), else null. */
+    get messageId() {
+        return this.state.messageId;
+    }
+
     get focusRoom() {
         return this.state.focusRoom;
     }
@@ -789,13 +794,13 @@ export default class KvellApp extends LightningElement {
      * its teacher field instead of the title (SHOW-92); a teacher's week sends `teacherId`, and focus
      * goes to the date (LEAVE-23).
      */
-    show({ screen, roomId, ageGroupId, teacherId, requestId, recordAbsence }) {
+    show({ screen, roomId, ageGroupId, teacherId, requestId, recordAbsence, messageId }) {
         if (!SCREENS.includes(screen)) return;
         this.coverStatus = '';
         this.leaveNote = '';
         this.frameNote = '';
         this.leavingTo = null;
-        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null, recordAbsence: recordAbsence ?? null });
+        this.update({ screen, request: null, focusRoom: null, roomId: roomId ?? null, ageGroupId: ageGroupId ?? null, teacherId: teacherId ?? null, requestId: requestId ?? null, recordAbsence: recordAbsence ?? null, messageId: messageId ?? null });
         // Time off puts focus in Record absence itself when it is asked to record one, from Today
         // (SHOW-92, the teacher field) or from a teacher's week (LEAVE-23, the date); the title mustn't take it back.
         this.focusTitle = !recordAbsence && !(screen === 'leave' && teacherId);
@@ -967,6 +972,14 @@ export default class KvellApp extends LightningElement {
         this.returnFocus = { roomId: this.state.request.roomId };
         this.update({ request: null });
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'cover', id: cover.id, token } } }));
+    }
+
+    /** ACT-60 on a phone (SHOW-70): the sheet's Assign cover isn't in the grid, so its mark is saved here, for the sheet's day. */
+    markFine(event) {
+        event.stopPropagation();
+        const { roomId, start, end, note } = event.detail;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'override', record: { roomId, date: this.state.date, start, end, note } } } }));
+        this.closeCover();
     }
 
     /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
