@@ -145,14 +145,14 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(refused({ startDate: '2026-12-12', endDate: '2026-12-13' })).toBe('The center is closed on every one of these days.');
         const plan = acceptChange(data, { id: 'q', teacherId: 't1', status: 'setAside', kind: 'odd', startDate: '2026-12-09', endDate: '2026-12-09', start: '09:00', end: '09:30' });
         expect(plan.done).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
-        expect(plan.change.changes).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'q', teacherId: 't1', kind: 'other', startDate: '2026-12-09', endDate: null, start: '09:00', end: '09:30', status: 'accepted', checked: true } }]);
+        expect(plan.change.changes).toEqual([{ type: 'saveRecord', kind: 'request', record: { id: 'q', teacherId: 't1', reason: null, startDate: '2026-12-09', endDate: null, start: '09:00', end: '09:30', status: 'accepted', checked: true } }]);
         const joined = acceptChange({ ...data, absences: [{ teacherId: 't1', date: '2026-12-10', start: '10:00', end: '11:00' }, { teacherId: 't1', date: '2026-12-10', start: '09:00', end: '10:00' }] }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-10', start: '09:00', end: '11:00' });
         expect(joined.done).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
         const sick = acceptChange(data, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-18', endDate: '2026-12-22' });
         expect(sick.done).toBe('Accepted. Recorded for Ana Example on 2 days (Fri, Dec 18 to Tue, Dec 22); 3 closed days skipped.');
         expect(sick.change.changes[0].record.reason).toBe('Sick leave');
         delete data.center.openWeekdays;
-        expect(acceptChange({ ...data, absences: undefined, center: { specialDays: [] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-19' }).change.changes[0].record).toMatchObject({ date: '2026-12-19', reason: 'Sick' });
+        expect(acceptChange({ ...data, absences: undefined, center: { specialDays: [] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-19' }).change.changes[0].record).toMatchObject({ date: '2026-12-19', reason: null });
         expect(acceptChange({ teachers: [], center: {} }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-19' }).done).toBe('Accepted. Recorded for (no name) on 1 day (Sat, Dec 19).');
     });
 });

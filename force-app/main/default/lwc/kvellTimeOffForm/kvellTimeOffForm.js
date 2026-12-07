@@ -24,6 +24,9 @@ export const PROBLEMS = Object.freeze({
     failed: "It didn't send. Check your connection and try again."
 });
 
+// FORM-21 (D99): still these three, never the center's own reason list, so the public page reads
+// nothing (FORM-2). Time off shows the closest of the center's reasons when the request is opened
+// (LEAVE-71) and Accept records the one the admin keeps.
 const KINDS = [
     { key: 'sick', label: 'Sick' },
     { key: 'vacation', label: 'Vacation' },

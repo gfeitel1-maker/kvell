@@ -52,7 +52,7 @@ For each center it opens `?center=<key>` fresh and:
    - someone whose break or planning time it takes;
    - someone not scheduled (who must be phoned and asked);
    - otherwise whoever's move does least harm.
-   Never someone absent or already in the room. Ties keep the panel's alphabetical order.
+   Never someone absent or already in the room. Ties keep the panel's order: its groups by the facts (D98), alphabetical within each.
 4. **Reviews and sends every drafted message** in To send: opens each one, uses Kvell's text when the
    day changed after an edit, then Send, or Copy the text and Mark as sent when it can't be emailed.
 5. **Prints the daily plan** from Today (the print dialog is stubbed) and saves what would print as

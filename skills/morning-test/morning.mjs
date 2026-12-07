@@ -270,7 +270,11 @@ async function coverLoop() {
  * or planning time it would take, then someone not scheduled (who has to be phoned and asked). Otherwise the one whose move does least harm. Ties keep the
  * panel's own (alphabetical) order.
  */
-function choose(rows) {
+function choose(grouped) {
+    // D98: a partial fit's row says its parts on one line ("Free 10:45 AM to 11:00 AM, then in
+    // Threes 2"); read it as the parts it names, so the same rules pick the same teacher.
+    const part = (p) => p.replace(/^then /, '').replace(/^free\b/i, 'On shift, not in a room').replace(/^./, (c) => c.toUpperCase());
+    const rows = grouped.map((row) => ({ ...row, facts: row.facts.flatMap((f) => f.split(', then ').map(part)) }));
     const usable = rows.map((row, index) => ({ row, index })).filter(({ row }) => !row.facts.some((f) => /^Absent|^Already in this room/.test(f)));
     const free = usable.filter(({ row }) => row.effects.length === 0);
     const onShift = free.find(({ row }) => row.facts.length && row.facts.every((f) => /not in a room/i.test(f)));

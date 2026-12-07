@@ -29,11 +29,12 @@
                 </div>
                 <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
                 <div class="filters">
-                    <div class="filter-row">
-                        <span id="filter-kind" class="filter-label">Kind</span>
-                        <div class="chips" role="radiogroup" aria-labelledby="filter-kind" onkeydown={moveChoice}>
-                            <template for:each={kindChips} for:item="c">
-                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="kind" onclick={filterKind}>{c.label}</button>
+                    <!-- The center's own reasons (D99, LEAVE-72); with no list set up there is nothing to filter by. -->
+                    <div lwc:if={hasReasonFilter} class="filter-row">
+                        <span id="filter-reason" class="filter-label">{reasonFilterLabel}</span>
+                        <div class="chips" role="radiogroup" aria-labelledby="filter-reason" onkeydown={moveChoice}>
+                            <template for:each={reasonChips} for:item="c">
+                                <button key={c.key} class={c.className} role="radio" aria-checked={c.checked} tabindex={c.tabIndex} data-key={c.key} data-filter="reason" onclick={filterReason}>{c.label}</button>
                             </template>
                         </div>
                     </div>
@@ -83,7 +84,7 @@
                     </div>
                     <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
                     <p lwc:if={addView.hasError} class="kv-error" role="alert">Check the marked field.</p>
-                    <p class="kv-label">Kvell reads the sender, days, times and kind from it. You check them before accepting.</p>
+                    <p class="kv-label">Kvell reads the sender, days, times and {reasonWord} from it. You check them before accepting.</p>
                     <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                     <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
@@ -165,14 +166,18 @@
                         </div>
                         <p lwc:if={detail.unmatched} class="kv-label">{detail.unmatchedText}</p>
                         <p lwc:if={detail.scattered} class="guess" data-note="scattered">{scatteredText}</p>
-                        <label class="kv-field">
-                            <span>Kind</span>
-                            <select class="kv-select" data-field="kind" onchange={editDraft}>
-                                <template for:each={detail.kindOptions} for:item="k">
-                                    <option key={k.key} value={k.key} selected={k.selected}>{k.label}</option>
+                        <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
+                        <div class="kv-field">
+                            <label for="request-reason">{detail.reasonLabel}</label>
+                            <select id="request-reason" class="kv-select" data-field="reason" aria-describedby="request-reason-hint" onchange={editDraft}>
+                                <option value="" selected={detail.noReasonSelected}>None given</option>
+                                <template for:each={detail.reasonOptions} for:item="r">
+                                    <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
                                 </template>
                             </select>
-                        </label>
+                            <span lwc:if={detail.reasonWas} id="request-reason-hint" class="kv-label" data-note="reason-was">{detail.reasonWas}</span>
+                            <span lwc:if={detail.noReasons} class="kv-label" data-note="no-reasons">{detail.noReasonsText}</span>
+                        </div>
                         <div class="kv-pair">
                             <label class="kv-field">
                                 <span>First day (required)</span>
@@ -231,7 +236,7 @@
                         <button lwc:if={detail.showSave} class="kv-button kv-button_secondary kv-focus" data-action="save-changes" disabled={detail.saveDisabled} onclick={saveDraft}>Save changes</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
                     </div>
-                    <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day, with the kind as its {reasonWord} (the center's own {reasonWord} when one matches).</p>
+                    <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day.</p>
                     <p lwc:if={detail.guessed} class="kv-label" data-note="accept-checks">Accepting also marks what was read from the message as checked.</p>
                 </div>
             </div>

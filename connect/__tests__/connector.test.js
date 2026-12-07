@@ -230,21 +230,21 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect((await call('read_teacher_week', { teacher: 'Cara Float' })).text).toContain('On shift, not in a classroom');
     });
 
-    test('time off lists each request\'s teacher, days, kind and status; messages their route and text; history its changes', async () => {
+    test('time off lists each request\'s teacher, days and status, never its reason (D25, D99); messages their route and text; history its changes', async () => {
         const { org, call } = setup();
         org.records.requests.push({ Id: 'q-5', Teacher__c: null, From__c: 'someone@else.test', Source__c: 'Email', Kind__c: 'Odd', Status__c: 'New' });
         org.records.requests.push({ Id: 'q-6', Teacher__c: null, Source__c: 'Weird', Status__c: 'Accepted', Start_Date__c: '2026-12-01', End_Date__c: '2026-12-02', Start_Time__c: '09:00:00.000Z', End_Time__c: '11:00:00.000Z' });
         const fresh = (await call('read_time_off', {})).text;
         expect(fresh).toContain('Time off requests, new: 4');
-        expect(fresh).toContain('- someone@else.test (no teacher matched): No dates yet, whole day. Other, New, forwarded by email.');
-        expect(fresh).toContain('- Ana Example: Wed, Dec 9, whole day. Sick, New, pasted.');
-        expect(fresh).toContain('- Dov Test: Mon, Dec 14 to Fri, Dec 18, whole day. Vacation, New, the teacher form.');
-        expect(fresh).toContain('- Cara Float: Thu, Dec 10, whole day. Other, New, forwarded by email. It changes an earlier request.');
-        expect((await call('read_time_off', { show: 'set aside' })).text).toContain('- Ben Sample: Fri, Dec 11, whole day. Other, Set aside, from a file.');
+        expect(fresh).toContain('- someone@else.test (no teacher matched): No dates yet, whole day. New, forwarded by email.');
+        expect(fresh).toContain('- Ana Example: Wed, Dec 9, whole day. New, pasted.');
+        expect(fresh).toContain('- Dov Test: Mon, Dec 14 to Fri, Dec 18, whole day. New, the teacher form.');
+        expect(fresh).toContain('- Cara Float: Thu, Dec 10, whole day. New, forwarded by email. It changes an earlier request.');
+        expect((await call('read_time_off', { show: 'set aside' })).text).toContain('- Ben Sample: Fri, Dec 11, whole day. Set aside, from a file.');
         const accepted = (await call('read_time_off', { show: 'Accepted' })).text;
-        expect(accepted).toContain('- No teacher matched: Tue, Dec 1 to Wed, Dec 2, 9:00 AM to 11:00 AM. Other, Accepted, pasted.');
+        expect(accepted).toContain('- No teacher matched: Tue, Dec 1 to Wed, Dec 2, 9:00 AM to 11:00 AM. Accepted, pasted.');
         org.records.requests = [{ Id: 'q-7', Teacher__c: 't-ana', Status__c: 'Odd', End_Date__c: '2026-12-20' }];
-        expect((await call('read_time_off', {})).text).toContain('- Ana Example: First day not given, until Sun, Dec 20, whole day. Other, New, pasted.');
+        expect((await call('read_time_off', {})).text).toContain('- Ana Example: First day not given, until Sun, Dec 20, whole day. New, pasted.');
         org.records.teachers[3].Email__c = null;
         org.records.messages.push(
             { Id: 'm1', Teacher__c: 't-ana', Date__c: '2026-12-08', Status__c: 'Draft', Channel__c: 'Salesforce Email', Body__c: 'Hi Ana,\nYou cover Infants 3.', Kind__c: 'Update', Changed_Since_Edit__c: true },

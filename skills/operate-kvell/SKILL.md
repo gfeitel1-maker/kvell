@@ -37,7 +37,7 @@ Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-
 2. **Never invent people or data.** When a name isn't found, Kvell lists the names it has. Ask the
    person which one; never guess.
 3. **Never suggest, rank or pick who should cover** (D23). `read_cover_options` lists everyone
-   alphabetically with facts, as Assign cover does. The person chooses; then you assign that teacher.
+   grouped by the facts (free, on a break, in another room, not scheduled, already there, absent), alphabetical within each group, as Assign cover does (D98). The person chooses; then you assign that teacher.
 4. **The yes is the person's.** Sending messages, and a change saving more than five records (a
    long Accept), ask first, and Kvell enforces it:
    - Over MCP, Kvell asks the person itself on their own screen. Don't also ask in the chat, and

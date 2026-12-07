@@ -49,7 +49,7 @@ describe('Salesforce records to rules input', () => {
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
         expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
         expect(data.teachers[1].qualifiedLead).toBe(false);
-        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
+        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', reason: 'Sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
@@ -104,7 +104,7 @@ describe('Salesforce records to rules input', () => {
         raw.requests[0] = { ...raw.requests[0], Source__c: 'Fax', Kind__c: 'Jury duty', Status__c: 'Pending' };
         raw.requests.push({ Id: 'q2', Teacher__c: 't1', Source__c: '', Kind__c: null });
         const data = toCenterData(raw);
-        expect(data.requests[0]).toMatchObject({ source: 'Fax', kind: 'Jury duty', status: 'Pending' });
+        expect(data.requests[0]).toMatchObject({ source: 'Fax', kind: 'Jury duty', reason: 'Jury duty', status: 'Pending' });
         expect([data.requests[1].source, data.requests[1].kind, data.requests[1].status]).toEqual(['', null, undefined]);
         expect(toCenterData({ centers: [{ Id: 'c1', Name: 'A' }, { Id: 'c1', Name: 'B' }] }).center.name).toBe('A');
     });
@@ -137,6 +137,18 @@ describe('Salesforce records to rules input', () => {
         expect(planDay(empty, MONDAY).rooms).toEqual([]);
         const two = toCenterData({ centers: [{ Id: 'c2', Open_Time__c: '08:00:00.000Z' }, { Id: 'c1', Open_Time__c: '07:00:00.000Z' }, { Id: 'c3' }] });
         expect(two.center.openTime).toBe('07:00');
+    });
+});
+
+describe('DATA-28 a request\'s reason is the center\'s own, held as its name in the Kind field (D99)', () => {
+    test('read and written exactly as it is; an old Sick, Vacation or Other reads as it came, never changed here', () => {
+        const raw = (kind) => toCenterData({ requests: [{ Id: 'q', Kind__c: kind }] }).requests[0];
+        expect(raw('Planned leave')).toMatchObject({ reason: 'Planned leave' });
+        expect(raw('Vacation')).toMatchObject({ reason: 'Vacation', kind: 'vacation' });
+        expect(raw(undefined).reason).toBeNull();
+        expect(toRecordFields('request', { id: 'q', reason: 'Planned leave' }).fields).toEqual({ Id: 'q', Kind__c: 'Planned leave' });
+        expect(toRecordFields('request', { id: 'q', reason: 'sick' }).fields).toEqual({ Id: 'q', Kind__c: 'sick' });
+        expect(toRecordFields('request', { id: 'q', reason: null }).fields).toEqual({ Id: 'q', Kind__c: null });
     });
 });
 

@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
 import { checkTimes } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
+import { groupOptions } from './coverGroups';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
@@ -11,9 +12,11 @@ const asked = new Set();
 const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
 
 /**
- * Assign cover (R14): every active teacher, alphabetically, with plain facts about where they are
- * for the chosen time and what choosing them would do to other rooms (D36). Kvell never ranks,
- * recommends or pre-selects anyone (D23), and never shows an absence reason (D25).
+ * Assign cover (R14): every active teacher, grouped by the facts for the chosen time (D98, SHOW-100:
+ * free, on a break or planning time, in another room, not scheduled, already in this room, absent),
+ * alphabetically within each group, with plain facts about where they are and what choosing them
+ * would do to other rooms (D36). Kvell never ranks, recommends or pre-selects anyone (D23), and
+ * never shows an absence reason (D25).
  *
  * Above them, who is already covering the room in that stretch, each with Remove, which asks first
  * in its row ("Remove this cover?" Remove / Keep); Keep sends nothing (ACT-18). A stretch chosen
@@ -22,7 +25,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * As in the approved Option B (D80, U2): headed by the room, with what this is and when in a muted
  * line and a small Collapse; a line saying where the stretch stands and what one more teacher does
  * ("1 of 2 now. One more teacher makes it 2 of 2."); a Find field that narrows the teachers by name
- * as the admin types (the list stays alphabetical, D23), taking focus when Assign cover opens and
+ * as the admin types (across every group, keeping their headings, SHOW-102), taking focus when Assign cover opens and
  * saying how many are shown; what choosing a teacher would do as a problem tag with the drawn icon;
  * and a fade at the bottom while more of the list lies below.
  *
@@ -36,7 +39,7 @@ const EMAIL = /^[^\s@?&#]+@[^\s@?&#]+$/;
  * time ("Their break, 1:00 PM to 1:30 PM, would be lost", SHOW-86, D26); shows how to reach them
  * from their record, their email and mobile as links, so the admin can call someone in (SHOW-85);
  * and has "Asked, waiting", a tick for the admin alone, kept while this window is open and never
- * saved (ACT-66). The list stays alphabetical and nobody is hidden (D23, D36).
+ * saved (ACT-66). Nobody is hidden or ranked (D23, D98).
  *
  * Opened in place on the grid it closes with Collapse; opened as a phone's full-screen sheet
  * (`sheet`) it fills the screen and closes with Close (SHOW-88).
@@ -285,39 +288,112 @@ export default class KvellCoverPanel extends LightningElement {
         return this.isSheet ? 'Close' : 'Collapse';
     }
 
+    /** Every teacher shown (Find narrows them), in their groups' order (D98). */
     get rows() {
+        return this.groups.flatMap((g) => g.rows);
+    }
+
+    /**
+     * SHOW-100: the teachers grouped by the facts for the stretch, alphabetical within each group,
+     * each group with its heading and count and named as a list for a screen reader ("Free then, 3
+     * teachers"). Find narrows every group by name and keeps the headings of those with anyone left
+     * (SHOW-102). Nobody is ranked, starred, suggested or hidden (D23, SHOW-103).
+     */
+    get groups() {
         const typed = this.search.trim().toLowerCase();
-        return (this.options ?? []).filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed)).map((o) => {
-            const name = o.name?.trim() || NO_NAME;
-            const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...this.effectText(e) }));
-            // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
-            if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}`, when: '' });
-            // The Assign button is described by the teacher's facts and effects, so a screen reader
-            // hears where they are and what choosing them would do with the button (ACT-19).
-            const factsId = `facts-${o.teacherId}`;
-            const effectsId = `effects-${o.teacherId}`;
-            const lostId = `lost-${o.teacherId}`;
-            const lost = o.facts
-                .filter((f) => f.status === 'break' || f.status === 'planning')
-                .map((f, i) => ({ key: `l${i}`, text: `Their ${word(f.status, this.words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
-            return {
-                teacherId: o.teacherId,
-                factsId,
-                effectsId,
-                lostId,
-                describedBy: [factsId, lost.length > 0 ? lostId : '', effects.length > 0 ? effectsId : ''].filter(Boolean).join(' '),
-                name,
-                lost,
-                hasLost: lost.length > 0,
-                ...this.contactOf(o.teacherId, name),
-                asked: this.askedIds.includes(o.teacherId),
-                // "Assign", as the panel is named: one word for the action on every screen (U15).
-                chooseLabel: `Assign ${name}`,
-                facts: o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` })),
-                effects,
-                hasEffects: effects.length > 0
-            };
+        const shown = (this.options ?? []).filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed));
+        return groupOptions(shown).map((g) => {
+            const n = g.options.length;
+            const heading = this.groupHeading(g.key);
+            const count = `${n} ${word(n === 1 ? 'teacher' : 'teachers', this.words)}`;
+            return { key: g.key, headingId: `group-${g.key}`, title: `${heading} · ${n}`, spoken: `${heading}, ${count}`, rows: g.options.map((o) => this.rowOf(o)) };
         });
+    }
+
+    /** Each group's heading, in the center's words. */
+    groupHeading(key) {
+        const w = (k) => word(k, this.words);
+        return {
+            free: 'Free then',
+            away: `On ${aWord('break', this.words)} or ${w('planning')} then`,
+            elsewhere: `In another ${w('room')} then`,
+            off: 'Not scheduled then',
+            here: `Already in this ${w('room')} then`,
+            absent: `${Word('absent', this.words)} then`
+        }[key];
+    }
+
+    /** One teacher's row: where they are, what choosing them would take or do, how to reach them. */
+    rowOf(o) {
+        const name = o.name?.trim() || NO_NAME;
+        const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...this.effectText(e) }));
+        // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
+        if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `Choosing them fills nothing while they are ${word('absent', this.words)}`, when: '' });
+        // The Assign button is described by the teacher's facts and effects, so a screen reader
+        // hears where they are and what choosing them would do with the button (ACT-19).
+        const factsId = `facts-${o.teacherId}`;
+        const effectsId = `effects-${o.teacherId}`;
+        const lostId = `lost-${o.teacherId}`;
+        const lost = o.facts
+            .filter((f) => f.status === 'break' || f.status === 'planning')
+            .map((f, i) => ({ key: `l${i}`, text: `Their ${word(f.status, this.words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
+        // A partial fit says each part on one line (SHOW-101): "Free 10:45 AM to 11:00 AM, then in Threes 2".
+        const facts = o.partial
+            ? [{ key: 'f0', text: this.partialText(o.facts) }]
+            : o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` }));
+        return {
+            teacherId: o.teacherId,
+            factsId,
+            effectsId,
+            lostId,
+            describedBy: [factsId, lost.length > 0 ? lostId : '', effects.length > 0 ? effectsId : ''].filter(Boolean).join(' '),
+            name,
+            lost,
+            hasLost: lost.length > 0,
+            ...this.contactOf(o.teacherId, name),
+            asked: this.askedIds.includes(o.teacherId),
+            // "Assign", as the panel is named: one word for the action on every screen (U15).
+            chooseLabel: `Assign ${name}`,
+            facts,
+            effects,
+            hasEffects: effects.length > 0
+        };
+    }
+
+    /** "Free 10:45 AM to 11:00 AM, then in Threes 2": each part with its times, the last running to the end. */
+    partialText(facts) {
+        return facts
+            .map((f, i) => {
+                const what = this.partWords(f);
+                const said = i === 0 ? what.charAt(0).toUpperCase() + what.slice(1) : `then ${what}`;
+                return i === facts.length - 1 ? said : `${said} ${spoken(f.start, f.end)}`;
+            })
+            .join(', ');
+    }
+
+    /** One part of a partial fit, in lower case: "free", "in Threes 2", "on break", "not scheduled". */
+    partWords(fact) {
+        const w = (k) => word(k, this.words);
+        switch (fact.status) {
+            case 'onShift':
+                return 'free';
+            case 'notScheduled':
+                return 'not scheduled';
+            case 'inThisRoom':
+                return `already in this ${w('room')}`;
+            case 'inRoom':
+                return `in ${this.roomName(fact.roomId)}`;
+            case 'covering':
+                return `${w('covering')} ${this.roomName(fact.roomId)}`;
+            case 'break':
+                return `on ${w('break')}`;
+            case 'planning':
+                return w('planning');
+            case 'absent':
+                return w('absent');
+            default:
+                return 'double-booked';
+        }
     }
 
     /** SHOW-85: their email and mobile from their record, each a link when it can be one. */

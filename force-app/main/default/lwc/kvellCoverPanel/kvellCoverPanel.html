@@ -82,7 +82,7 @@
             <p lwc:if={isEmpty} class="kv-empty">{emptyText}</p>
             <template lwc:if={isAssign}>
                 <template lwc:if={hasOptions}>
-                    <!-- Type part of a name to narrow the list, which stays alphabetical (U2, D23). Its label is the
+                    <!-- Type part of a name to narrow every group, keeping their headings (SHOW-102). Its label is the
                          section's only one, set apart from who is covering above it (U4). -->
                     <label class={findClass}>
                         <span>{findLabel}</span>
@@ -90,8 +90,15 @@
                     </label>
                     <p class="kv-label shown" role="status">{shownText}</p>
                 </template>
-                <ul class="options">
-                    <template for:each={rows} for:item="row">
+                <!-- Grouped by the facts for the stretch, alphabetical within each group (D98, SHOW-100): each group a
+                     list named by its heading and count ("Free then, 3 teachers"); nobody ranked or hidden (D23). -->
+                <template for:each={groups} for:item="group">
+                <div key={group.key} class="group" data-group={group.key}>
+                <div class="kv-group-head">
+                    <h3 class="kv-title" id={group.headingId} aria-label={group.spoken}>{group.title}</h3>
+                </div>
+                <ul class="options" aria-labelledby={group.headingId}>
+                    <template for:each={group.rows} for:item="row">
                         <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
                             <div class="option-text">
                                 <span class="option-name">{row.name}</span>
@@ -134,7 +141,9 @@
                         </li>
                     </template>
                 </ul>
-                <p lwc:if={noMatches} class="kv-muted no-match">{noMatchText}</p>
+                </div>
+                </template>
+                <p lwc:if={noMatches} class="kv-empty no-match">{noMatchText}</p>
             </template>
         </div>
     </section>

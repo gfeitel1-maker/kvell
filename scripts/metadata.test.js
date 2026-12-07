@@ -115,6 +115,14 @@ describe('Salesforce files', () => {
         }
     });
 
+    test('DATA-28 a request\'s reason is text labelled Reason, as long as an absence\'s, so any of the center\'s reasons (and an old Sick, Vacation or Other) fits', () => {
+        const field = (api, file) => objects.find((o) => o.api === api).fields.find((f) => f.file === file).doc;
+        const request = field('Kvell_Request__c', 'Kind__c.field-meta.xml');
+        const absence = field('Kvell_Absence__c', 'Reason__c.field-meta.xml');
+        expect([text(request, 'type'), text(request, 'label'), text(request, 'length')]).toEqual(['Text', 'Reason', text(absence, 'length')]);
+        expect(request.getElementsByTagName('valueSet').length).toBe(0);
+    });
+
     test('auto-numbered names start at 1, set inside the name field (the org refuses it outside); unique comes after type', () => {
         for (const o of objects) {
             const top = [...o.doc.documentElement.children].map((e) => e.tagName);
