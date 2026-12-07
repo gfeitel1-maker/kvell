@@ -173,6 +173,7 @@ export default class KvellSetup extends LightningElement {
         }
         this.edits = edits;
         if (this.special) this.special = followSpecial(this.special, value);
+        this.sendAdopted();
         if (!this.newReasonTaken) {
             this.newReasonTaken = true;
             this.newReason = kept('setup:newReason')?.draft?.text ?? '';
@@ -1139,6 +1140,16 @@ export default class KvellSetup extends LightningElement {
      * The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise.
      * A new day is made only by its press, Add special day (`byHand`).
      */
+    /**
+     * A new special day refused (or its outcome unknown) and found in the records since: adopted as
+     * that day (SHOW-134); what was typed after its press is sent to it now.
+     */
+    sendAdopted() {
+        if (!this.special?.adopted) return;
+        this.special = { ...this.special, adopted: false };
+        this.finishSpecialNow(false);
+    }
+
     finishSpecialNow(focus, byHand = false) {
         if (!this.special) return;
         if (focus && !hasChanges(this.special.ed)) {

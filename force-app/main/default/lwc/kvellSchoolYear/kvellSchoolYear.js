@@ -140,10 +140,47 @@ export default class KvellSchoolYear extends LightningElement {
         this.source = value;
         // Each open editor follows the records: fields not typed in show what they hold (SHOW-134).
         if (this.special) this.special = followSpecial(this.special, value);
+        this.adoptMade(value);
         const held = this.heldProgram;
         if (this.programEd && held) this.programEd = this.followed(this.programEd, this.programDraft(held), nameOf(held));
         const day = this.placingEd && this.programDays.find((d) => d.id === this.placing.id);
         if (day) this.placingEd = this.followed(this.placingEd, this.placedDraft(day, this.placing), nameOf(this.placingProgram));
+    }
+
+    /**
+     * A new special day, program or placing whose save was refused, or whose outcome can't be told,
+     * may have been made all the same: on every reload it is looked for (as it would be found once
+     * made) and, once there, adopted. Its editor then changes it, its Add or Place gone, and a change
+     * typed since goes to it (SHOW-134).
+     */
+    adoptMade(data) {
+        if (this.special?.adopted) {
+            this.special = { ...this.special, adopted: false };
+            this.finishSpecialNow(false);
+        }
+        const program = this.programEd;
+        if (program?.making && this.programId === 'new') {
+            const made = madeFrom(program, data?.programs ?? [], (x) => (x.name ?? '').trim() === program.making.name);
+            if (made) {
+                this.programId = made.id;
+                this.programEd = this.adopted(program, made.id, this.programDraft(made));
+                this.finishProgram(false);
+            }
+        }
+        const placing = this.placingEd;
+        if (placing?.making && !placing.ed.draft.id) {
+            const d = placing.ed.draft;
+            const made = madeFrom(placing, data?.programDays ?? [], (x) => x.programId === d.programId && x.date === d.date);
+            if (made) {
+                this.placingEd = this.adopted(placing, made.id, this.placedDraft(made, { ...d, id: made.id }));
+                this.finishPlacing(false);
+            }
+        }
+    }
+
+    /** An editor on a new one, now on the record made: held no more, nothing waiting to make it again. */
+    adopted(st, id, stored) {
+        return { ...st, ed: { draft: { ...st.ed.draft, id }, baseline: stored }, held: '', refusedDraft: undefined, conflicts: [], making: undefined, status: '' };
     }
 
     /** An editor following the records, its words said in the status line when what was typed met a change made elsewhere. */

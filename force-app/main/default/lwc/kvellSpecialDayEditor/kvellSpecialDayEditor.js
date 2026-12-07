@@ -159,8 +159,32 @@ export function sentDays(saveLists, data) {
     return out;
 }
 
-/** The records brought the day being changed: fields not typed in follow them (SHOW-134). */
+/**
+ * A new day whose save was refused, or whose outcome can't be told, may have been made all the
+ * same: looked for on every reload (by the label sent, not known before) and, once there, adopted.
+ * The editor then changes it, held no more, its Add special day gone (SHOW-134); `adopted` tells the
+ * screen to send a change typed since.
+ */
+export function adoptSpecial(st, data) {
+    if (!st?.making || st.ed?.draft?.id) return st;
+    const made = madeFrom(st, daysIn(data), (x) => (x.label ?? '').trim() === st.making.name);
+    if (!made) return st;
+    const stored = specialDayDraft(made);
+    return {
+        ...st,
+        ed: { draft: { ...st.ed.draft, id: made.id, original: stored.original }, baseline: stored },
+        held: '',
+        refusedDraft: undefined,
+        conflicts: [],
+        making: undefined,
+        status: '',
+        adopted: true
+    };
+}
+
+/** The records brought the day being changed: fields not typed in follow them (SHOW-134); a new one made meanwhile is adopted. */
 export function followSpecial(st, data) {
+    st = adoptSpecial(st, data);
     const id = st?.ed?.draft?.id;
     const held = id && daysIn(data).find((x) => x.id === id);
     if (!held) return st;

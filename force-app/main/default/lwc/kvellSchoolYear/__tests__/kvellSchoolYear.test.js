@@ -1120,3 +1120,45 @@ describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', 
         expect(again()).toEqual([]);
     });
 });
+
+describe('SHOW-134 round 4: a new special day made after all is adopted on the Calendar', () => {
+    const snowMade = () => {
+        const data = center();
+        data.center.specialDays.push({ id: 's-snow', date: '2026-12-08', label: 'Snow', closed: true, roomIds: [] });
+        return data;
+    };
+    const pressSnow = async (el) => {
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        await click(el, '[data-action="add-special-day"]');
+    };
+
+    test('SETUP-42 SHOW-134 a slow add answered late adopts the day made: no second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        el.data = center();
+        await flush();
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, snowMade());
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SETUP-42 SHOW-134 an add whose outcome can\'t be told is adopted once the day appears: its Add gone, never added twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        await answer(el, center(), false, "Kvell can't tell whether that saved; check it, then Try again.");
+        expect($(el, '[data-action="add-special-day"]')).not.toBeNull();
+        el.data = snowMade();
+        await flush();
+        await flush();
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect($(el, '[data-special="label"]').value).toBe('Snow');
+        expect(sent()).toHaveLength(1);
+    });
+});
+

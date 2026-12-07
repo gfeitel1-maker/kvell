@@ -1996,3 +1996,56 @@ describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
         expect($(back, '[role="status"]').textContent).toBe('Saved.');
     });
 });
+
+describe('SHOW-134 round 4: a new special day made after all is adopted, never added twice', () => {
+    const snowMade = () => {
+        const data = center();
+        data.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
+        return data;
+    };
+    const pressSnow = async (el) => {
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'date'), '2027-01-04');
+        await type(special(el, 'label'), 'Snow');
+        await leave(special(el, 'label'));
+        await click(el, '[data-action="add-special-day"]');
+    };
+
+    test('SETUP-7 SHOW-134 a slow add answered late adopts the day made: no second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        expect(sent()).toHaveLength(1);
+        // Other records arrive meanwhile; then, late, the day and its answer.
+        el.data = center();
+        await flush();
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, snowMade());
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SETUP-7 SHOW-134 an add whose outcome can\'t be told: once the day appears in the records it is adopted, its Add gone, a change typed since sent to it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressSnow(el);
+        el.data = center();
+        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+        await flush();
+        expect($(el, '[data-action="add-special-day"]')).not.toBeNull();
+        await tick($(el, '.editor [data-id="r-tod"]'), true);
+        expect(sent()).toHaveLength(1);
+        // The next reload holds it: made after all.
+        el.data = snowMade();
+        await flush();
+        await flush();
+        expect($(el, '.editor h3').textContent).toBe('Change Snow');
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-snow', roomIds: ['r-tod'] });
+    });
+});
+

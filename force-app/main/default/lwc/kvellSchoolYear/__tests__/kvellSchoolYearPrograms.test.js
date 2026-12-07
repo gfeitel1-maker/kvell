@@ -833,3 +833,87 @@ describe('SHOW-134 re-review: the Calendar\'s saves outlive the screen', () => {
         expect($(back, '[data-action="try-program"]')).not.toBeNull();
     });
 });
+
+describe('SHOW-134 round 4: a new program or placing made after all is adopted', () => {
+    const STORY = { name: 'Story Hour', active: true, roomId: null, place: 'Library', start: '10:00', end: '11:00', ageGroupId: null, childCount: null, staffNeeded: 1 };
+    const pressStory = async (el) => {
+        await click(el, '[data-action="add-program"]');
+        await type($(el, '[data-program="name"]'), 'Story Hour');
+        await choose($(el, 'input[name="program-where"][value="place"]'), 'place');
+        await type($(el, '[data-program="place"]'), 'Library');
+        await type($(el, 'c-kvell-time-field[data-program="start"]'), '10');
+        await type($(el, 'c-kvell-time-field[data-program="end"]'), '11');
+        await choose($(el, 'input[name="program-who"][value="staff"]'), 'staff');
+        await type($(el, '[data-program="staffNeeded"]'), '1');
+        await click(el, '[data-action="add-program-now"]');
+    };
+    const unknown = (el) => {
+        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+    };
+
+    test('SETUP-84 SHOW-134 a slow program add answered late adopts the program made: no second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressStory(el);
+        el.data = center();
+        await flush();
+        await click(el, '[data-action="add-program-now"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center({ programs: [GYM, CLUB, { id: 'p-new', ...STORY }] }));
+        expect(text(el, '.kv-panel-title')).toBe('Story Hour');
+        expect($(el, '[data-action="add-program-now"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SETUP-84 SHOW-134 a program add whose outcome can\'t be told is adopted once it appears; a change typed since goes to it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressStory(el);
+        el.data = center();
+        unknown(el);
+        await flush();
+        expect($(el, '[data-action="add-program-now"]')).not.toBeNull();
+        await type($(el, '[data-program="place"]'), 'Big library', 'change');
+        expect(sent()).toHaveLength(1);
+        el.data = center({ programs: [GYM, CLUB, { id: 'p-new', ...STORY }] });
+        await flush();
+        expect($(el, '[data-action="add-program-now"]')).toBeNull();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'p-new', place: 'Big library' });
+    });
+
+    test('SETUP-86 SHOW-134 a placing whose outcome can\'t be told is adopted once it appears: Place it gone, never placed twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toHaveLength(1);
+        el.data = center();
+        unknown(el);
+        await flush();
+        expect($(el, '[data-action="place-it"]')).not.toBeNull();
+        el.data = center({ programDays: [GYM_DAYS, CLUB_DAY, { id: 'pd-new', programId: 'p-gym', date: '2026-12-16', repeatUntil: null, skippedDates: [], start: null, end: null }] });
+        await flush();
+        expect($(el, '[data-action="place-it"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('SETUP-86 SHOW-134 a slow placing answered late adopts the placing made: no second placing', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        el.data = center();
+        await flush();
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center({ programDays: [GYM_DAYS, CLUB_DAY, { id: 'pd-new', programId: 'p-gym', date: '2026-12-16', repeatUntil: null, skippedDates: [], start: null, end: null }] }));
+        expect($(el, '[data-action="place-it"]')).toBeNull();
+        expect(sent()).toHaveLength(1);
+    });
+});
+
