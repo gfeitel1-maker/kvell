@@ -24,6 +24,14 @@ describe('SETUP-75 the rooms with changes or covers', () => {
         expect(changedRooms(short, MONDAY)).toEqual(['r-tod']);
     });
 
+    test('SETUP-75 R1 a usual block the rules refuse puts nobody in a room, so their absence marks no room changed on the print or the day summary', () => {
+        // Cara, on shift in no room, also has a Pre-K block whose "effective until" isn't a date: it never applies (R1).
+        const data = smallCenter({ absences: [absent('t-cara', '09:00', '11:00')] });
+        data.usualBlocks = [...data.usualBlocks, { id: 'b5', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00', effectiveUntil: 'next June' }];
+        expect(changedRooms(data, MONDAY)).toEqual([]);
+        expect(daySheet(data, MONDAY).rooms.find((r) => r.id === 'r-pre').today).toBe('Fully staffed');
+    });
+
     test('SETUP-75 a closed day, a day not loaded or no data has none; rooms with no order sort by name; the answer is kept per data set', () => {
         expect(changedRooms(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { date: SATURDAY })] }), SATURDAY)).toEqual([]);
         expect(changedRooms({ ...smallCenter({ absences: [absent('t-ben', null, null)] }), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY)).toEqual([]);
