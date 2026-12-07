@@ -1,4 +1,5 @@
-import { toCenterData, toDoorSteps, describeChange, recordName, toRecordFields } from 'c/kvellRecords';
+import { toCenterData, toDoorSteps, toRecordFields } from 'c/kvellRecords';
+import { describeChange, recordName } from 'c/kvellChangeWords';
 import { planDay } from 'c/coverageRules';
 
 // Invented records: a room marked fine on Monday by Dana (D92).

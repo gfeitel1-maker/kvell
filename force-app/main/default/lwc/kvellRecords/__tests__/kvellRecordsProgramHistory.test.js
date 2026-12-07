@@ -1,4 +1,4 @@
-import { describeChange } from 'c/kvellRecords';
+import { describeChange } from 'c/kvellChangeWords';
 
 // How the history names changes to special programs (D106). Every name here is invented.
 const data = {

@@ -27,7 +27,8 @@
  *
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
  */
-import { describeChange, toDoorSteps, undoneAsChange } from 'c/kvellRecords';
+import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
+import { describeChange } from 'c/kvellChangeWords';
 import { draftsFor } from 'c/kvellMessages';
 import { word } from 'c/kvellWords';
 import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
