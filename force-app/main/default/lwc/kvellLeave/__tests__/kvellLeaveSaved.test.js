@@ -163,6 +163,75 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
     });
 });
 
+describe('SHOW-134 a change made while a new absence is being recorded is never lost', () => {
+    const MADE = { id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null };
+    async function pickReason(el, reason) {
+        const select = $(el, '[data-panel="record"] select[data-field="reason"]');
+        select.value = reason;
+        select.dispatchEvent(new CustomEvent('change'));
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+    }
+    const closeForm = () => (el) => click(el, '[data-panel="record"] [data-action="close-panel"]');
+
+    test('SHOW-134 LEAVE-16 changed after the press and closed before the answer: once made, the change goes to the absence made, never a second absence', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        expect(sent()).toHaveLength(1);
+        await closeForm()(el);
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1]).toMatchObject({ type: 'saveRecord', kind: 'absence', record: { id: 'a-new', teacherId: 't-ben', date: MONDAY, reason: 'Sick' } });
+        // Its answer is still said where the admin is.
+        el.data = data({ absences: [{ ...MADE, reason: 'Sick' }] });
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        expect(text($(el, '.note span'))).toMatch(/^Changed: Ben Sample, Mon, Dec 7/);
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SHOW-134 LEAVE-16 changed after the press and closed: refused, everything typed comes back in Record absence, made only by the press', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        await closeForm()(el);
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        await click(el, '[data-action="record"]');
+        const form = $(el, '[data-panel="record"]');
+        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, form.querySelector('select[data-field="reason"]').value]).toEqual(['t-ben', 'Sick']);
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()[1].record).toMatchObject({ teacherId: 't-ben', reason: 'Sick' });
+        expect(sent()[1].record.id).toBeUndefined();
+    });
+
+    test('SHOW-134 LEAVE-16 Record absence opened again while the new one is still being made takes that save back: pressing again makes nothing twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        await pickReason(el, 'Sick');
+        await closeForm()(el);
+        await click(el, '[data-action="record"]');
+        const form = $(el, '[data-panel="record"]');
+        expect([form.querySelector('select[data-field="reason"]').value, text($(el, '[data-status="record"]'))]).toEqual(['Sick', 'Saving…']);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toHaveLength(1);
+        el.data = data({ absences: [MADE] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'a-new', reason: 'Sick' });
+    });
+});
+
 describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and added', () => {
     test('LEAVE-61 with the address set in Setup, the note says to forward to it, shows it and copies it', async () => {
         const writeText = jest.fn(() => Promise.resolve());

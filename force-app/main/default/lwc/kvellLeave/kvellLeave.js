@@ -8,9 +8,9 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 
@@ -274,6 +274,9 @@ export default class KvellLeave extends LightningElement {
         // A change finished after it, kept when its editor went: sent now that this one is saved.
         if (back.change) this.send(back.change);
         const absence = s.prefix === 'absence';
+        // A new absence made after its form went: a change made to it meanwhile goes to the absence
+        // made (never a second one), or stays kept when it can't be saved (SHOW-134).
+        if (absence && s.ok && !s.id && this.sendLaterToMade(s)) return;
         if (back.kept && absence && !s.id && !this.editingId && !hasChanges(this.rec.ed)) {
             // A new absence refused after its form was put away: the empty form shows it again, as typed.
             this.rec = resume(back.kept);
@@ -290,6 +293,38 @@ export default class KvellLeave extends LightningElement {
             this.markChecked(s.id);
             this.tell(back.status);
         }
+    }
+
+    /**
+     * The change kept after a new absence's press (its form put away before the answer), now that
+     * the absence is made: sent to it as a change, or kept under it to open again. True when there
+     * was one.
+     */
+    sendLaterToMade(settled) {
+        const from = this.recordKey(null);
+        const later = kept(from);
+        const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === settled.draft.teacherId && a.date === settled.draft.date);
+        if (!later || !made) return false;
+        letGo(from);
+        const ed = { draft: later.draft, baseline: this.absenceValues(made) };
+        const f = later.draft;
+        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(f.wholeDay ? null : f.start, f.wholeDay ? null : f.end)}`;
+        const out = finish(resume(ed), {
+            check: (draft) => this.recordCheck(draft, made.id),
+            change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
+            about: { id: made.id, isNew: false, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence', key: this.recordKey(made.id) },
+            prefix: 'absence',
+            name: this.absenceName(f),
+            byHand: true
+        });
+        this.tell(`Saved: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        if (!out.change) {
+            keep(this.recordKey(made.id), ed);
+            return true;
+        }
+        this.away = merge(this.away, out.st.saves);
+        this.send(out.change);
+        return true;
     }
 
     /** An editor put away while its save waits hands that save to the screen, which still answers it. */
@@ -1370,6 +1405,9 @@ export default class KvellLeave extends LightningElement {
     /** Record absence opens the editor empty, or as the admin left it (while one is being changed, starts a new one instead). Nothing is made until it is pressed in the form. */
     startRecording() {
         if (this.editingId) this.stopEditing();
+        // A new absence still being made comes back to its form, with what was changed after its press.
+        const key = this.recordKey(null);
+        if (waiting(forget(this.away, (about) => about.key !== key))) this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
         this.recording = true;
         this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] h2';
@@ -1406,12 +1444,29 @@ export default class KvellLeave extends LightningElement {
      * Open Record absence on an absence (or a new one, id null) with `values`, or as the admin left it
      * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
      */
-    openRecord(id, values, { fresh = false } = {}) {
+    openRecord(id, values, { fresh = false, takeBack = true } = {}) {
         this.editingId = id;
         this.recordSearch = null;
-        const left = fresh ? null : kept(this.recordKey(id));
-        letGo(this.recordKey(id));
         this.putAway(this.rec);
+        const key = this.recordKey(id);
+        // Its save still waiting (the form put away before the answer): opened by the admin, the form
+        // takes that save back, so it is answered here and nothing is made twice; otherwise what was
+        // changed after it stays kept for that answer (SHOW-134).
+        const mine = forget(this.away, (about) => about.key !== key);
+        if (waiting(mine)) {
+            if (!takeBack) {
+                this.rec = start(values);
+                return;
+            }
+            const left = kept(key);
+            letGo(key);
+            this.away = forget(this.away, { key });
+            const last = waitingFor(mine).at(-1);
+            this.rec = { ...start(values), ed: { draft: left?.draft ?? last.draft, baseline: last.draft }, saves: mine, again: true, status: SAVING };
+            return;
+        }
+        const left = fresh ? null : kept(key);
+        letGo(key);
         this.rec = left ? resume(left) : start(values);
         if (left) this.finishRecord({ leaving: true });
     }
@@ -1422,9 +1477,10 @@ export default class KvellLeave extends LightningElement {
      */
     leaveRecord() {
         if (this.recording) this.finishRecord({ leaving: true });
-        // A new absence already sent is in flight, not a draft: kept, its form could be pressed and
-        // make it twice; its answer is still said, and a refusal brings it back (settleAway).
-        if (!this.editingId && isWaiting(this.rec)) {
+        // A new absence already sent is in flight: only what was changed after the press is kept,
+        // never a pressable form that could make it twice. Once it is made that change goes to it,
+        // and a refusal brings everything typed back (settleAway, SHOW-134).
+        if (!this.editingId && isWaiting(this.rec) && !hasChanges(this.rec.ed)) {
             letGo(this.recordKey(null));
             return;
         }
@@ -1435,7 +1491,8 @@ export default class KvellLeave extends LightningElement {
     stopEditing(leaving = true) {
         if (leaving) this.leaveRecord();
         this.comboOpen = null;
-        this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
+        // Not opened by the admin: a new absence still being made stays with its answer.
+        this.openRecord(null, { ...this.emptyForm(), date: this.form.date }, { takeBack: false });
     }
 
     /** Record absence's form as the admin has it (the draft of its editor). */
@@ -1703,10 +1760,9 @@ export default class KvellLeave extends LightningElement {
      * the one it has), a date, times, the day's records held (LEAVE-22) and no clash. Returns the
      * absence to save, or the problems.
      */
-    recordCheck(f) {
+    recordCheck(f, editing = this.editingId) {
         const errors = [];
         const add = (field, text) => errors.push({ field, text });
-        const editing = this.editingId;
         const keeps = Boolean(editing) && (this._data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
         if (!keeps && !this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
         if (!isDate(f.date)) add('date', 'Enter the date.');
