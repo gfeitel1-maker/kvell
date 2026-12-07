@@ -235,15 +235,15 @@ public with sharing class KvellDoor {
                 Boolean ours = dayIds.contains(String.valueOf(r.get('id')))
                     || String.valueOf(before.get('Program__c')) == program || String.valueOf(after.get('Program__c')) == program;
                 if (!ours) continue;
-                String by = e.CreatedById == UserInfo.getUserId() ? 'You'
+                String who = e.CreatedById == UserInfo.getUserId() ? 'You'
                     : e.CreatedBy == null ? 'Someone' : String.isBlank(e.CreatedBy.FirstName) ? e.CreatedBy.Name : e.CreatedBy.FirstName;
-                throw new ChangedSinceException(daysChangedText(by, programName, e.CreatedDate));
+                throw new ChangedSinceException(daysChangedText(who, programName, e.CreatedDate));
             }
         }
     }
 
-    private static String daysChangedText(String by, String programName, Datetime at) {
-        return by + ' changed the days ' + programName + ' is placed on ' + when(at) + ' since you opened it. Nothing was saved.';
+    private static String daysChangedText(String who, String programName, Datetime at) {
+        return who + ' changed the days ' + programName + ' is placed on ' + when(at) + ' since you opened it. Nothing was saved.';
     }
 
     /** A new record. A field's value "@ref" is the id of a record an earlier step made. */
