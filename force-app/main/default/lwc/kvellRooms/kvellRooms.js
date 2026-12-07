@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word } from 'c/kvellWords';
 import {
-    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, sortAgeGroups, ratioOf, childText, checkRoom, checkAgeGroup
+    ageGroupsWord, AgeGroupsWord, nameOf, sortRooms, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
 import { clock } from 'c/kvellGrid';
 import { checkTimes } from 'c/coverageRules';
@@ -334,12 +334,7 @@ export default class KvellRooms extends LightningElement {
      * room that uses each (the center's display order), then those no room uses, by name.
      */
     get youngestFirst() {
-        const first = new Map();
-        sortRooms(this.roomList).forEach((room, at) => {
-            for (const id of room.ageGroupIds ?? []) if (!first.has(id)) first.set(id, at);
-        });
-        const rank = (g) => (first.has(g.id) ? first.get(g.id) : Infinity);
-        return sortAgeGroups(this.groupList).sort((a, b) => rank(a) - rank(b));
+        return youngestFirst(this.groupList, this.roomList);
     }
 
     get hasAgeGroups() {
@@ -640,12 +635,8 @@ export default class KvellRooms extends LightningElement {
         if (this.pending) return; // the last save hasn't been answered: a second press sends nothing
         this.leaving = false;
         const kind = this.chosen.kind;
-        const checked = kind === 'room' ? checkRoom(this.draft, this.words) : checkAgeGroup(this.draft, this.words);
-        const hours = kind === 'room' ? hoursErrors(this.draft, this.data?.center ?? {}) : {};
-        const errors = { ...checked.errors, ...hours };
-        // ROOMS-40: the room's own hours go with it; a blank one is saved blank (the center's).
-        let record = Object.keys(hours).length ? null : checked.record;
-        if (record && kind === 'room') record = { ...record, openTime: this.draft.openTime || null, closeTime: this.draft.closeTime || null };
+        const checked = kind === 'room' ? checkRoom(this.draft, this.words, this.data?.center ?? {}) : checkAgeGroup(this.draft, this.words);
+        const { errors, record } = checked;
         this.errors = errors;
         if (!record) {
             this.status = '';
@@ -730,27 +721,6 @@ function roomDraft(room) {
         active: room.active !== false,
         ageGroupIds: [...(room.ageGroupIds ?? [])]
     };
-}
-
-/**
- * ROOMS-40: a room's own hours, checked as Salesforce checks them (on 5-minute marks, closing after
- * opening), a blank one standing for the center's, so a room closing before the center opens is refused.
- */
-function hoursErrors(draft, center) {
-    const errors = {};
-    for (const key of HOURS) {
-        const refused = draft[key] ? checkTimes(draft[key], '24:00') : null;
-        if (refused) errors[key] = refused === 'notOnFiveMinutes' ? 'Use a time on a 5-minute mark, such as 6:30 or 6:35.' : 'Enter a time, or leave it blank.';
-    }
-    if (Object.keys(errors).length || (!draft.openTime && !draft.closeTime)) return errors;
-    const open = draft.openTime || center.openTime;
-    const close = draft.closeTime || center.closeTime;
-    if (open && close && checkTimes(open, close)) {
-        errors.closeTime = draft.openTime && draft.closeTime
-            ? 'Closing must be after opening.'
-            : `Closing must be after opening: the center's ${draft.openTime ? 'closing' : 'opening'} time is ${clock(draft.openTime ? close : open)}.`;
-    }
-    return errors;
 }
 
 function ageGroupDraft(group) {
