@@ -6,9 +6,9 @@ import {
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
-import { start, resume, typed, finish, answer, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
-import { idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { firstInError } from 'c/kvellFieldErrors';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
@@ -52,6 +52,7 @@ export default class KvellRooms extends LightningElement {
     records;
     chosen = null; // { kind: 'room' | 'ageGroup', id } (id null = new)
     editing = null; // the open editor's autosave (kvellAutosave): its draft, errors and the save waiting
+    away = NO_SAVES; // saves of editors closed while they waited: still answered in the status line
     status = '';
     opener = null; // the selector of the button that opened the editor
     focusNext = null; // what to focus once the screen has drawn
@@ -97,6 +98,15 @@ export default class KvellRooms extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        // A save of an editor closed while it waited: "Saved.", or the refusal, with what was typed
+        // kept so opening it again brings it back (SHOW-134).
+        const gone = answerAway(this.away, value);
+        if (gone.settled) {
+            this.away = gone.saves;
+            this.status = gone.status;
+            if (gone.kept) keep(gone.settled.key, gone.kept);
+            return;
+        }
         if (!this.editing) return;
         const { st, settled } = answer(this.editing, value);
         if (!settled) return;
@@ -591,11 +601,11 @@ export default class KvellRooms extends LightningElement {
         // A room still in the records whose row a search now hides gives its focus to the search (ROOMS-15).
         const id = this.chosen?.kind === 'room' ? this.chosen.id : null;
         const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
-        const waited = isWaiting(this.editing);
+        // A save still waiting is handed to the screen, which says its answer once it comes.
+        if (isWaiting(this.editing)) this.away = merge(this.away, this.editing.saves);
         this.chosen = null;
         this.editing = null;
         this.focusNext = hidden ? '[data-search]' : this.opener;
-        if (waited) this.status = ''; // a save no longer waited for here leaves no "Saving…" behind; the frame says a refusal
     }
 
     /** A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet. */
@@ -630,7 +640,7 @@ export default class KvellRooms extends LightningElement {
         const { st, change } = finish(this.editing, {
             check: (d) => (kind === 'room' ? checkRoom(d, this.words, this.data?.center ?? {}) : checkAgeGroup(d, this.words)),
             change: (record) => ({ type: 'saveRecord', kind, record }),
-            about: { kind, isNew: !this.chosen.id, known: idsOf(list) },
+            about: { kind, isNew: !this.chosen.id, known: idsOf(list), key: keyOf(this.chosen) },
             name: String(this.draft.name ?? '').trim(),
             prefix: 'rooms',
             leaving,

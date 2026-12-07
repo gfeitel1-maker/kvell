@@ -65,6 +65,9 @@ app.addEventListener('save', async (e) => {
         ? (result.ok ? `${result.said} (until reload)` : `Not undone: ${result.message}`)
         : (result.ok ? 'Saved (until reload).' : `Not saved: ${result.message}`);
     status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
+    // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
+    // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
+    if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${result.message}`, result.draftProblem].filter(Boolean).join(' ') };
     if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : result.message, said: result.said ?? null };
 });
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is

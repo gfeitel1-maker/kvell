@@ -497,7 +497,7 @@ describe('asked for a room or age group', () => {
         expect(navigate).toHaveBeenCalledTimes(1);
     });
 
-    test('ROOMS-3 closing the editor while Save waits clears the "Saving" line, and the late answer changes nothing', async () => {
+    test('ROOMS-3 SHOW-134 an editor closed while its save waits still says the answer: Saved, or the refusal with what was typed kept', async () => {
         const el = render();
         const handler = saved(el);
         await chooseRoom(el, 'r-tod');
@@ -506,10 +506,20 @@ describe('asked for a room or age group', () => {
         expect($(el, '.kv-status').textContent).toBe('Saving…');
         $(el, 'form').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
-        expect($(el, '.kv-status')?.textContent ?? '').toBe('');
+        expect($(el, '.kv-status').textContent).toBe('Saving…');
         await answer(el, handler, 0);
-        expect($(el, '.kv-status')?.textContent ?? '').toBe('');
-        expect($(el, 'form')).toBeNull();
+        expect([$(el, '.kv-status').textContent, $(el, 'form')]).toEqual(['Saved.', null]);
+        // Refused after Close: said, and what was typed comes back when it is opened again.
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'childCount', '7');
+        await submit(el);
+        $(el, '[data-action="close"]').click();
+        await flush();
+        await answer(el, handler, 1, false, 'No.');
+        expect($(el, '.kv-status').textContent).toBe("Toddlers wasn't saved. What you typed is kept; open it again to finish.");
+        expect(cells($(el, 'button.kv-row[data-id="r-tod"]'))[2]).toBe('Not saved yet');
+        await chooseRoom(el, 'r-tod');
+        expect($(el, '[data-field="childCount"]').value).toBe('7');
     });
 
     test('ROOMS-3 changes typed while a new room is saved stay, aimed at the room that arrived', async () => {
@@ -1019,7 +1029,9 @@ describe('the side panel', () => {
         await flush();
         expect(handler.mock.calls[0][0].detail.change.record).toMatchObject({ id: 'r-pre', childCount: 11 });
         expect($(el, 'form')).toBeNull();
-        expect($(el, '.kv-status').textContent).toBe('');
+        expect($(el, '.kv-status').textContent).toBe('Saving…');
+        await answer(el, handler, 0);
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
         expect(el.shadowRoot.activeElement).toBe($(el, 'button.kv-row[data-id="r-pre"]'));
         expect($(el, 'aside').className).toBe('side kv-panel');
         // What can't be saved yet is kept, said, and marked on its row; choosing it again brings it back.
