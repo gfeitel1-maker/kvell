@@ -3,11 +3,15 @@
         <template lwc:if={isClosed}>
             <div class="kv-card kv-surface kv-notice closed-day">
                 <p class="closed-text">{closedSentence}</p>
+                <!-- SHOW-114: a special program running on the closed day, one line each, before its grid. -->
+                <template for:each={programLines} for:item="line">
+                    <p key={line.key} class="program-runs">{line.text}</p>
+                </template>
                 <!-- D104: on a closed day, a way to the next day the center opens. -->
                 <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
             </div>
         </template>
-        <template lwc:else>
+        <template lwc:if={showsGrid}>
             <p lwc:if={hasNoRooms} class="kv-card kv-surface kv-notice">{noRoomsText}</p>
             <template lwc:else>
                 <div class="above">

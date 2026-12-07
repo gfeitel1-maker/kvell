@@ -88,6 +88,8 @@ export function needsAttention(planned) {
  * (D103), and strip is the room's whole day in a thin line (D80), from dayStrip.
  */
 export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
+    // A special program (D106, R27) isn't open or closed: outside its hours it isn't running.
+    const program = planned.kind === 'program';
     const w = (k) => word(k, words);
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
     const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
@@ -133,7 +135,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
-    if (open > range.start) add(range.start, open, ['closed'], 'not open yet', false);
+    if (open > range.start) add(range.start, open, ['closed'], program ? 'not running yet' : 'not open yet', false);
 
     // Each five minutes: need, teachers present, and whether a lead is there.
     const slots = Math.max(0, (close - open) / STEP);
@@ -186,7 +188,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), count, fine);
         i = j;
     }
-    if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
+    if (close < range.end) add(close, range.end, ['closed'], program ? 'finished' : 'closed', false);
     return { needs: needsText(planned, words, room), segments, strip: dayStrip(segments, range, words) };
 }
 
