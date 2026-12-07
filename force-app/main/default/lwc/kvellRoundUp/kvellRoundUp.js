@@ -9,7 +9,7 @@ const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 export function emptyView() {
-    return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 function dateLabel(date) {
@@ -273,6 +273,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
         // requests are counted once, beside Time off, where they are dealt with.
         needs: coverageRooms.size + setup.length,
+        // Coverage's count beside the screens (D105): the rooms in today's coverage, each counted once.
+        roomsShort: coverageRooms.size,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,

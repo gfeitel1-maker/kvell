@@ -385,7 +385,7 @@ describe('Kvell app shell, home', () => {
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
         expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
         expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
-        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home']);
+        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home', 'day']);
         const screens = [
             ['calendar', 'c-kvell-school-year', 'Calendar'],
             ['rooms', 'c-kvell-rooms', 'Rooms'],
@@ -690,7 +690,7 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
-    test('SHOW-21 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs', async () => {
+    test('SHOW-21 SHOW-112 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs; Coverage its rooms', async () => {
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
@@ -703,6 +703,7 @@ describe('Kvell app shell, home', () => {
         const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['home', String(listed), `, ${listed} to check`],
+            ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
@@ -1214,12 +1215,13 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         expect(shown()).toBe('2026-12-28');
     });
 
-    test('SHOW-44 Calendar opens the school year setup; the list of screens names Coverage and Calendar by what they hold', async () => {
+    test('SHOW-44 SHOW-112 Calendar opens the school year setup; the list of screens shows counts, never descriptions', async () => {
         const el = render();
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
-        expect(items.filter((i) => ['day', 'calendar'].includes(i.key)).map((i) => [i.key, i.label, i.hint])).toEqual([
-            ['day', 'Coverage', 'day to month'],
-            ['calendar', 'Calendar', 'school year']
+        expect(items.some((i) => i.hint)).toBe(false);
+        expect(items.filter((i) => ['day', 'calendar'].includes(i.key)).map((i) => [i.key, i.label])).toEqual([
+            ['day', 'Coverage'],
+            ['calendar', 'Calendar']
         ]);
         go(el, 'calendar');
         await flush();

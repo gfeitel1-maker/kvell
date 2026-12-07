@@ -610,8 +610,9 @@ export default class KvellApp extends LightningElement {
         return [
             // Today's count holds rooms and setup needs, so it is said as what Today asks: "3 to check" (U19).
             { key: 'home', label: 'Today', ...badge(counts.needs, 'to check') },
-            { key: 'day', label: 'Coverage', hint: 'day to month' },
-            { key: 'calendar', label: 'Calendar', hint: 'school year' },
+            // D105: a count of what needs the admin there, never a description; nothing when nothing does.
+            { key: 'day', label: 'Coverage', ...badge(counts.roomsShort, `${word(counts.roomsShort === 1 ? 'room' : 'rooms', words)} to cover today`) },
+            { key: 'calendar', label: 'Calendar' },
             { key: 'sep1', separator: true },
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
