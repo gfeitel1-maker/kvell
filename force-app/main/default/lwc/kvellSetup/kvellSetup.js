@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/coverageRules';
-import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
+import { DEFAULT_WORDS, word, Word, aWord, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, isDate, timeProblem, repeats, repeatWords, specialDayDraft, openedDraft, sentSpecialDays, shortDate } from 'c/kvellCalendarRules';
@@ -390,6 +390,18 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- words ----------
 
+    /**
+     * A plural box left blank while its singular is renamed: the screens use a plural made from the
+     * center's singular (kvellWords' one plural rule), so the hint says which, and from what. Only
+     * said, never saved: the box stays blank.
+     */
+    madePlural(key, value) {
+        const one = singularKey(key);
+        if (!one || value.trim()) return '';
+        const made = word(key, this.wordsDraft);
+        return made === DEFAULT_WORDS[key] ? '' : `. Left blank, the screens say "${made}", from your "${word(one, this.wordsDraft)}"`;
+    }
+
     get wordRows() {
         return SHOWN_WORDS.map((key) => {
             const value = this.wordsDraft[key] ?? '';
@@ -399,7 +411,7 @@ export default class KvellSetup extends LightningElement {
                 key,
                 label: DEFAULT_WORDS[key].charAt(0).toUpperCase() + DEFAULT_WORDS[key].slice(1),
                 // Kvell's own word under every box, so a blank box never looks like a typed word (U17).
-                hint: `Kvell's word: ${DEFAULT_WORDS[key]}${WORD_HINTS[key] ? ` (${WORD_HINTS[key]})` : ''}`,
+                hint: `Kvell's word: ${DEFAULT_WORDS[key]}${WORD_HINTS[key] ? ` (${WORD_HINTS[key]})` : ''}${this.madePlural(key, value)}`,
                 inputId: `${key}-word`,
                 hintId: `${key}-hint`,
                 changed,

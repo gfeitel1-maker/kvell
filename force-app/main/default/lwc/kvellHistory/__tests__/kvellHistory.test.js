@@ -107,6 +107,11 @@ describe('R16 HIST-12 the History screen', () => {
         expect(q(el, '[data-action="show-all"]')).toBeNull();
     });
 
+    test('SHOW-2 a chip\'s plural is made by spelling from the center\'s word, never an added "s"', () => {
+        const { el } = render({ data: { ...DATA, words: { cover: 'switch', absence: 'leave day', usualSchedule: 'weekly rota', room: 'class', teacher: 'Educator' } } });
+        expect(qa(el, '[role="radio"]').map((c) => c.textContent)).toEqual(['All', 'Switches', 'Leave days', 'Weekly rotas', 'Classes', 'Educators', 'Setup', 'Requests', 'Messages']);
+    });
+
     test('arrow keys, Home and End move the area choice along the chips', async () => {
         const { el, asked } = render();
         await flush();

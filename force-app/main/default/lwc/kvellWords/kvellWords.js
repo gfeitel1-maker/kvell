@@ -51,6 +51,11 @@ const PLURAL_KEYS = Object.freeze({
 });
 const SINGULAR_KEYS = Object.freeze(Object.fromEntries(Object.entries(PLURAL_KEYS).map(([one, many]) => [many, one])));
 
+/** The singular key a plural key is made from ("rooms" gives "room"), or null for any other key. */
+export function singularKey(key) {
+    return SINGULAR_KEYS[key] ?? null;
+}
+
 /** The center's own word for a key, trimmed, or null when it set none. */
 function own(key, centerWords) {
     const custom = centerWords?.[key];

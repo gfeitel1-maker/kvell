@@ -215,6 +215,15 @@ describe('SETUP-85 a program\'s days and removing it', () => {
         expect($(el, '[data-action="remove-program"]')).toBeNull();
         expect(text(el, '.covers-held')).toBe("It has 1 cover placed, so it can't be removed. Untick Active to stop it running.");
     });
+
+    test('SETUP-85 SHOW-2 its covers are counted in the center\'s word, with the center\'s plural', async () => {
+        const cover = (id) => ({ id, teacherId: 't-cara', programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' });
+        const data = center({ covers: [cover('c1'), cover('c2')] });
+        data.words = { cover: 'switch' };
+        const el = render(data);
+        await click(el, '[data-program="p-gym"]');
+        expect(text(el, '.covers-held')).toBe("It has 2 switches placed, so it can't be removed. Untick Active to stop it running.");
+    });
 });
 
 describe('SETUP-86 placing a special program on days', () => {
