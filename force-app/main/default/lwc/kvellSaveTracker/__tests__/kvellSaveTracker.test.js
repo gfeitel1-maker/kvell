@@ -1,5 +1,5 @@
 // The save tracker every editing screen uses (HIST-3, D108). Every name here is invented.
-import { NO_SAVES, send, settle, waiting, waitingFor, forget, reasonOf, notSavedWords, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, waitingFor, forget, merge, aboutFor, reasonOf, notSavedWords, idsOf, madeBy } from 'c/kvellSaveTracker';
 
 describe('SHOW-134 one save tracker', () => {
     test('each change goes with a token of its own, and only its answer settles it', () => {
@@ -35,6 +35,17 @@ describe('SHOW-134 one save tracker', () => {
         expect(waiting(undefined)).toBe(false);
         expect(waitingFor(undefined)).toEqual([]);
         expect(forget(undefined, {})).toBe(NO_SAVES);
+    });
+
+    test('merge waits for both; aboutFor looks without settling', () => {
+        const a = send(NO_SAVES, { type: 'saveRecord' }, { id: 'x' });
+        const b = send(NO_SAVES, { type: 'saveRecord' }, { id: 'y' });
+        const both = merge(a.saves, b.saves);
+        expect(waitingFor(both)).toEqual([{ id: 'x' }, { id: 'y' }]);
+        expect(aboutFor(both, { token: b.change.token })).toEqual({ id: 'y' });
+        expect(aboutFor(both, { token: 'nope' })).toBeNull();
+        expect(aboutFor(undefined, null)).toBeNull();
+        expect(merge(undefined, undefined)).toBe(NO_SAVES);
     });
 
     test.each([

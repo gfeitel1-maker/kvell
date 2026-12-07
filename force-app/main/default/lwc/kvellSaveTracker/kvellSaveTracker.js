@@ -17,7 +17,11 @@
  *                                          why, said } (`why`: Salesforce's words, '' when saved)
  *   waiting(saves, match?)              -> a save is waiting (one whose `about` matches, when given)
  *   waitingFor(saves, match?)           -> the `about` of each save waiting (that matches)
- *   forget(saves, match)                -> those saves no longer waited for (an editor closed)
+ *   forget(saves, match)                -> those saves no longer waited for
+ *   merge(saves, other)                 -> both waited for (an editor closed hands its saves to
+ *                                          the screen, which still answers them)
+ *   aboutFor(saves, answer)             -> the `about` of the save `answer` answers, before settling
+ *                                          it, or null
  *   reasonOf(error)                     -> Salesforce's words without their closing stop
  *   notSavedWords(name, error)          -> "Pre-K wasn't saved: <Salesforce's words>."
  *   idsOf(list)                         -> the ids there before a save, for madeBy
@@ -67,6 +71,15 @@ export function waitingFor(saves, match) {
 export function forget(saves, match) {
     const keep = (saves?.waiting ?? []).filter((s) => !matches(match)(s.about));
     return keep.length ? { waiting: keep } : NO_SAVES;
+}
+
+export function merge(saves, other) {
+    const list = [...(saves?.waiting ?? []), ...(other?.waiting ?? [])];
+    return list.length ? { waiting: list } : NO_SAVES;
+}
+
+export function aboutFor(saves, answer) {
+    return (saves?.waiting ?? []).find((s) => answer?.token && s.token === answer.token)?.about ?? null;
 }
 
 /** Salesforce's own words for a refusal, without their closing full stop. */

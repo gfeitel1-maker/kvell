@@ -1,5 +1,6 @@
 // Autosave for one editor (D108). Every name here is invented.
-import { start, resume, typed, finish, answer, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { NO_SAVES } from 'c/kvellSaveTracker';
 import { edit, edited } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', napStart: '', napEnd: '' };
@@ -114,5 +115,21 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(notSaved(st)).toBe(true);
         expect(isWaiting(null)).toBe(false);
         expect(notSaved(null)).toBe(false);
+    });
+
+    test('a save of an editor closed while it waited is still answered: "Saved.", or the draft kept to open again', () => {
+        const one = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const two = finish(typed(start(ROOM), 'childCount', '15'), opts);
+        let away = merge(merge(NO_SAVES, one.st.saves), two.st.saves);
+        expect(answerAway(away, { token: 'other' })).toMatchObject({ settled: null, status: '', kept: null });
+        const ok = answerAway(away, { token: one.change.token, ok: true });
+        expect([ok.status, ok.kept]).toEqual([SAVED, null]);
+        away = ok.saves;
+        const no = answerAway(away, { token: two.change.token, ok: false, error: 'No.' });
+        expect(no.status).toBe("Pre-K wasn't saved. What you typed is kept; open it again to finish.");
+        expect(no.kept).toEqual({ draft: { ...ROOM, childCount: '15' }, baseline: ROOM });
+        expect(isWaiting({ saves: no.saves })).toBe(false);
+        const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
+        expect(answerAway(unnamed.st.saves, { token: unnamed.change.token, ok: false }).status).toMatch(/^That change wasn't saved/);
     });
 });

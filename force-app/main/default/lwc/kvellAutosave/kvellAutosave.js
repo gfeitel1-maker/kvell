@@ -48,11 +48,17 @@
  *   cancel(st)                         -> the draft as saved, errors gone
  *   follow(st, stored, who)            -> the records brought `stored`; typed fields stay (no change
  *                                         while a save waits: its answer settles it)
+ *   answerAway(saves, saved)           -> { saves, settled, status, kept }: the answer to a save of an
+ *                                         editor since closed (its saves handed to the screen with
+ *                                         kvellSaveTracker's merge). `status` is "Saved." or that it
+ *                                         wasn't saved; `kept` (refused only) is the draft as typed, to
+ *                                         keep (kvellDraft's keep) so opening it again brings it back
  *
  * Plain JavaScript with no Salesforce import.
  */
 import { edited, edit, hasChanges, sent, refused, putBack, sameValues, follow as followDraft } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+export { merge } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
 
 export const SAVING = 'Saving…';
@@ -125,4 +131,18 @@ export function follow(st, stored, who) {
     const { ed, elsewhere } = followDraft(st.ed, stored);
     if (ed === st.ed) return st;
     return { ...st, ed, status: elsewhere ? `${who} was changed elsewhere; check before saving.` : st.status };
+}
+
+export function answerAway(saves, saved) {
+    const out = settle(saves, saved);
+    if (!out.settled) return { saves: out.saves, settled: null, status: '', kept: null };
+    const { settled } = out;
+    if (settled.ok) return { saves: out.saves, settled, status: SAVED, kept: null };
+    const who = settled.name || 'That change';
+    return {
+        saves: out.saves,
+        settled,
+        status: `${who} wasn't saved. What you typed is kept; open it again to finish.`,
+        kept: { draft: settled.draft, baseline: settled.before }
+    };
 }
