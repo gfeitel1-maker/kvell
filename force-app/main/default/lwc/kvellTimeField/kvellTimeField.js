@@ -1,7 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { readTime, clock } from 'c/kvellDateTime';
-
-let nextId = 1;
+import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInput } from 'c/kvellTypedField';
 
 /**
  * Kvell's one time field (U5). A plain text box, one Tab stop with one name, that takes a time
@@ -32,7 +31,7 @@ export default class KvellTimeField extends LightningElement {
     // Marked wrong with no words of its own: one error shared by two boxes (Start and End) sits under the other.
     @api invalid = false;
 
-    uid = `kv-time-${nextId++}`;
+    ids = fieldIds('kv-time');
     text = '';
     cantRead = false;
     _value = '';
@@ -46,30 +45,26 @@ export default class KvellTimeField extends LightningElement {
         // A stored time Kvell can't read ("7am" in an old record) shows as it is, so it can be seen and fixed.
         const raw = v ? String(v) : '';
         const readable = /^\d{1,2}:\d{2}/.test(raw);
-        this._value = readable ? raw.slice(0, 5) : raw;
-        if (!this.editing) {
-            this.text = readable ? clock(raw) : raw;
-            this.cantRead = false;
-        }
+        takeValue(this, readable ? raw.slice(0, 5) : raw, readable ? clock(raw) : raw);
     }
 
     /** Focus the box itself, as a screen does after a refused save. */
     @api
     focus() {
-        this.template.querySelector('input')?.focus();
+        focusInput(this);
     }
 
     get inputId() {
-        return `${this.uid}-input`;
+        return this.ids.inputId;
     }
     get hintId() {
-        return `${this.uid}-hint`;
+        return this.ids.hintId;
     }
     get errorId() {
-        return `${this.uid}-error`;
+        return this.ids.errorId;
     }
     get shownError() {
-        return this.error || (this.cantRead ? 'Write a time such as 7:30 AM or 2:15 PM.' : '');
+        return shownError(this, 'Write a time such as 7:30 AM or 2:15 PM.');
     }
     get ariaInvalid() {
         return this.shownError || this.invalid ? 'true' : 'false';
@@ -78,30 +73,15 @@ export default class KvellTimeField extends LightningElement {
         return this.required ? 'true' : 'false';
     }
     get describedBy() {
-        return [this.hint ? this.hintId : '', this.shownError ? this.errorId : ''].filter(Boolean).join(' ') || null;
+        return describedBy(this);
     }
 
     typing(event) {
-        // The box's own input event stays inside: the screen hears one change, with the time read.
-        event.stopPropagation();
-        this.editing = true;
-        this.text = event.target.value;
-        this.cantRead = false;
+        typing(this, event);
     }
 
     commit() {
-        this.editing = false;
-        const typedText = String(this.text ?? '').trim();
-        const read = typedText ? readTime(typedText) : '';
-        this.cantRead = read === null;
-        // Unreadable text stays the value, as typed: never a blank that would wipe a saved time.
-        const next = read ?? typedText;
-        if (read) this.text = clock(read);
-        this.template.querySelector('input').value = this.text;
-        if (next !== this._value || read === null) {
-            this._value = next;
-            this.dispatchEvent(new CustomEvent('change'));
-        }
+        commit(this, readTime, clock);
     }
 
     key(event) {
