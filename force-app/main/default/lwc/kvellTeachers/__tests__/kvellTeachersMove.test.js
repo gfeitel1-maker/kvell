@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
+import { forgetKept } from 'c/kvellDraft';
 import { planChange, canMove } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -93,6 +94,7 @@ async function type(el, field, value) {
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
 });
 
 describe('Move… and Copy… on the usual schedule', () => {
@@ -109,7 +111,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         await flush();
         expect($(el, '[data-form] [data-action="move-block"]')).toBeNull();
         expect($(el, '[data-form] [data-action="remove"]')).not.toBeNull();
-        $(el, '[data-action="cancel-block"]').click();
+        $(el, '[data-action="close-block"]').click();
         await flush();
         expect(row(el, 'odd').className).toBe('block');
         expect([canMove({ kind: 'room', weekday: 1, start: '9:00', end: '10:00' }, MONDAY), canMove({ kind: 'party', weekday: 1, start: '09:00', end: '10:00' }, MONDAY)]).toEqual([false, false]);
@@ -322,13 +324,20 @@ describe('dragging a block to another day on the usual schedule', () => {
         expect(saves).not.toHaveBeenCalled();
     });
 
-    test('TEACH-44 a drop closes an open block form, saying when typed changes went with it', async () => {
+    test('TEACH-44 SHOW-134 a drop closes an open block form: a change finished there was saved already, one that can\'t be saved is kept and said', async () => {
         const el = await render();
+        const saves = listen(el, 'save');
         row(el, 'm4').querySelector('[data-action="change"]').click();
         await flush();
         await type(el, 'start', '14:30');
         await drag(el, 'm1', 150);
-        expect([status(el), $(el, '[data-form]')]).toEqual(["Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on. Your change to the block on Wednesday wasn't saved.", null]);
+        expect([status(el), $(el, '[data-form]')]).toEqual(['Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on.', null]);
+        expect(changes(saves).map((c) => c.token.split('-')[0])).toEqual(['block', 'block']);
+        row(el, 'm4').querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, 'start', '17:00');
+        await drag(el, 'm1', 150);
+        expect([status(el), $(el, '[data-form]')]).toEqual(["Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on. Your change to the block on Wednesday isn't saved yet; choose its Change to finish it.", null]);
         await startMove(el, 'm2', 'move-block');
         await type(el, 'start', '10:30');
         await drag(el, 'm2', 150);

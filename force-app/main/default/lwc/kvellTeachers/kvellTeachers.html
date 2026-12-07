@@ -24,6 +24,7 @@
                                     <b>{row.name}</b>
                                     <span class="facts">{row.facts}</span>
                                 </span>
+                                <span lwc:if={row.unsaved} class="kv-tag">Not saved yet</span>
                             </button>
                         </template>
                     </section>
@@ -45,22 +46,23 @@
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                             aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
                     </div>
-                    <div class="fields">
+                    <p lwc:if={view.editor.summary} class="kv-error" role="alert">{view.editor.summary}</p>
+                    <div class="fields" onkeydown={fieldKey}>
                         <label class="kv-field">
                             <span>Name (required)</span>
-                            <input class="kv-input" data-field="name" aria-required="true" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.nameInvalid}
-                                aria-describedby="name-error" onchange={editField} />
-                            <span id="name-error" class="kv-error">{view.editor.nameError}</span>
+                            <input class="kv-input" data-field="name" aria-required="true" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.fields.name.invalid}
+                                aria-describedby={view.editor.fields.name.describedBy} oninput={typeField} onchange={editField} />
+                            <span id={view.editor.fields.name.errorId} class="kv-error">{view.editor.fields.name.error}</span>
                         </label>
                         <label class="kv-field">
                             <span>Role (required)</span>
-                            <select class="kv-select" data-field="role" aria-required="true" data-value={view.editor.draft.role} aria-invalid={view.editor.roleInvalid}
-                                aria-describedby="role-error" onchange={editField}>
+                            <select class="kv-select" data-field="role" aria-required="true" data-value={view.editor.draft.role} aria-invalid={view.editor.fields.role.invalid}
+                                aria-describedby={view.editor.fields.role.describedBy} onchange={editField}>
                                 <template for:each={view.editor.roles} for:item="role">
                                     <option key={role.key} value={role.value} selected={role.selected}>{role.label}</option>
                                 </template>
                             </select>
-                            <span id="role-error" class="kv-error">{view.editor.roleError}</span>
+                            <span id={view.editor.fields.role.errorId} class="kv-error">{view.editor.fields.role.error}</span>
                         </label>
                         <div class="kv-field wide">
                             <label class="kv-check">
@@ -72,15 +74,15 @@
                         </div>
                         <label class="kv-field wide">
                             <span>Email</span>
-                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} maxlength={view.editor.limits.email} aria-invalid={view.editor.emailInvalid}
-                                aria-describedby="email-error" onchange={editField} />
-                            <span id="email-error" class="kv-error">{view.editor.emailError}</span>
+                            <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} maxlength={view.editor.limits.email} aria-invalid={view.editor.fields.email.invalid}
+                                aria-describedby={view.editor.fields.email.describedBy} oninput={typeField} onchange={editField} />
+                            <span id={view.editor.fields.email.errorId} class="kv-error">{view.editor.fields.email.error}</span>
                         </label>
                         <label class="kv-field">
                             <span>Mobile</span>
                             <input class="kv-input" type="tel" data-field="mobile" value={view.editor.draft.mobile} maxlength={view.editor.limits.mobile}
-                                aria-invalid={view.editor.mobileInvalid} aria-describedby="mobile-error" onchange={editField} />
-                            <span id="mobile-error" class="kv-error">{view.editor.mobileError}</span>
+                                aria-invalid={view.editor.fields.mobile.invalid} aria-describedby={view.editor.fields.mobile.describedBy} oninput={typeField} onchange={editField} />
+                            <span id={view.editor.fields.mobile.errorId} class="kv-error">{view.editor.fields.mobile.error}</span>
                         </label>
                         <label class="kv-field wide">
                             <span>{view.editor.channelLabel}</span>
@@ -100,10 +102,10 @@
                             <span id="active-hint" class="kv-label">{view.editor.activeHint}</span>
                         </div>
                     </div>
-                    <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>{view.editor.saveLabel}</button>
-                        <button lwc:if={view.editor.hasChanges} class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
-                        <span lwc:if={view.editor.hasChanges} class="kv-label">Not saved yet</span>
+                    <div lwc:if={view.editor.notSavedYet} class="kv-actions">
+                        <button lwc:if={view.editor.refused} class="kv-button kv-focus" data-action="retry" onclick={retryTeacher}>Try again</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
+                        <span class="kv-label" data-note="not-saved">{view.editor.notSavedYet}</span>
                     </div>
                 </section>
 
@@ -128,6 +130,7 @@
                                     <template lwc:if={row.isForm}>
                                         <li key={row.key} class="kv-box block-form" data-form onkeydown={blockFormKey}>
                                             <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
+                                            <p lwc:if={view.schedule.form.summary} class="kv-error" role="alert">{view.schedule.form.summary}</p>
                                             <div class="form-fields">
                                                 <label lwc:if={view.schedule.form.showDay} class="kv-field">
                                                     <span>Day</span>
@@ -166,9 +169,15 @@
                                                         data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
                                                 </div>
                                             </div>
-                                            <div class="kv-actions">
-                                                <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>{view.schedule.form.saveLabel}</button>
+                                            <div lwc:if={view.schedule.form.isMove} class="kv-actions">
+                                                <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveMoveForm}>{view.schedule.form.saveLabel}</button>
                                                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
+                                            </div>
+                                            <div lwc:else class="kv-actions">
+                                                <button lwc:if={view.schedule.form.refused} class="kv-button kv-focus" data-action="retry-block" onclick={retryBlock}>Try again</button>
+                                                <button lwc:if={view.schedule.form.notSavedYet} class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
+                                                <span lwc:if={view.schedule.form.notSavedYet} class="kv-label" data-note="not-saved">{view.schedule.form.notSavedYet}</span>
+                                                <button class="kv-button kv-button_secondary kv-focus" data-action="close-block" onclick={closeBlockForm}>Close</button>
                                             </div>
                                             <div lwc:if={view.schedule.form.showMore} class="block-more" data-id={row.id} onkeydown={removeKey}>
                                                 <template lwc:if={row.movable}>
@@ -195,6 +204,7 @@
                                         onpointerup={dropBlock} onpointercancel={cancelDrag} onkeydown={dragKey}>
                                         <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
                                         <span lwc:if={row.saved} class="kv-label block-saved">Saved</span>
+                                        <span lwc:if={row.unsaved} class="kv-tag block-unsaved">Not saved yet</span>
                                         <button class="kv-button kv-button_text kv-focus block-change" data-action="change" data-id={row.id}
                                             aria-label={row.changeLabel} aria-expanded={row.expanded} onclick={changeBlock}>Change</button>
                                         <span lwc:if={row.note} class="kv-label block-note">{row.note}</span>
@@ -204,6 +214,7 @@
                             <p lwc:else class="kv-label">{section.empty}</p>
                             <button lwc:if={section.canAdd} class="kv-button kv-button_text kv-focus add" data-action="add-block"
                                 data-day={section.day} onclick={startBlock}>{section.addLabel}</button>
+                            <span lwc:if={section.unsaved} class="kv-tag">Not saved yet</span>
                         </section>
                     </template>
                 </section>
