@@ -3,16 +3,17 @@ import { addDays, planDay, dayStatus, openWeekdays } from 'c/coverageRules';
 import { NO_NAME, daySummary } from 'c/kvellGrid';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
-import { isNew } from 'c/kvellRoundUp';
 import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
-import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
+import { isHeld } from 'c/coverageHeld';
+import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isNew, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
+import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
@@ -477,14 +478,7 @@ export default class KvellLeave extends LightningElement {
      * they land on, as a tab list and a radio group do; Tab leaves the row.
      */
     moveChoice(event) {
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-        if (!step && event.key !== 'Home' && event.key !== 'End') return;
-        event.preventDefault();
-        const buttons = [...event.currentTarget.querySelectorAll('button')];
-        const at = buttons.indexOf(event.target);
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (at + step + buttons.length) % buttons.length;
-        buttons[index].click();
-        buttons[index].focus();
+        moveAlong(event);
     }
 
     // ---------- requests ----------

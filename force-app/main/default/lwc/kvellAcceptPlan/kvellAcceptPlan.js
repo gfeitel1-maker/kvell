@@ -74,9 +74,6 @@ export function alreadyAbsent(absences, record, exceptId = null) {
     return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(a, record));
 }
 
-// Is this date inside the records held: coverageHeld's one answer (LEAVE-22), handed on for the Time off screen.
-export { isHeld };
-
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 /**

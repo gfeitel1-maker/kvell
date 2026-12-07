@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { addDays } from 'c/coverageRules';
 import { Plural } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
+import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 // The history's areas (Kvell_Change__c.Area__c), each named in the center's words for its chip.
 const AREAS = [
@@ -112,14 +113,7 @@ export default class KvellHistory extends LightningElement {
 
     /** Arrow keys move the choice along the chips (a radio group), Home and End to either end. */
     moveChoice(event) {
-        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-        if (!step && event.key !== 'Home' && event.key !== 'End') return;
-        event.preventDefault();
-        const buttons = [...event.currentTarget.querySelectorAll('button')];
-        const at = buttons.indexOf(event.target);
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1 : (at + step + buttons.length) % buttons.length;
-        buttons[index].click();
-        buttons[index].focus();
+        moveAlong(event);
     }
 
     get chips() {
