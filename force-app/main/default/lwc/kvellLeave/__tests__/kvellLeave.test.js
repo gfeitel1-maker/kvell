@@ -2982,7 +2982,7 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         const sent = saves(el);
         await choose(el, 'rq-2');
         expect(panel(el, 'request').querySelector('select[data-field="reason"]').value).toBe('Planned leave');
-        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Vacation", which isn\'t on the center\'s reason list. Kvell chose the closest; check it.');
+        expect(text($(el, '[data-note="reason-was"]'))).toBe('It came as "Vacation". Kvell chose the closest reason on the center\'s list; check it.');
         expect($(el, 'select[data-field="reason"]').getAttribute('aria-describedby')).toBe($(el, '[data-note="reason-was"]').id);
         // Shown only: no change sent, and Save changes not offered.
         expect([sent(), $(el, '[data-action="save-changes"]')]).toEqual([[], null]);

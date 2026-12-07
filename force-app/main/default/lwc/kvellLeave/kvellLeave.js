@@ -839,8 +839,9 @@ export default class KvellLeave extends LightningElement {
         const shown = this.reasonOf(r);
         let reasonWas = '';
         if (shown.was && d.reason === shown.reason) {
-            const came = `It came as "${shown.was}", which isn't on the center's ${reason} list.`;
-            reasonWas = shown.reason ? `${came} Kvell chose the closest; check it.` : `${came} Choose one.`;
+            reasonWas = shown.reason
+                ? `It came as "${shown.was}". Kvell chose the closest ${reason} on the center's list; check it.`
+                : `It came as "${shown.was}", which isn't on the center's ${reason} list. Choose one.`;
         }
         return {
             reasonLabel: Word('reason', words),
