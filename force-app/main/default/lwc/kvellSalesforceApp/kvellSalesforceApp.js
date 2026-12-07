@@ -198,7 +198,7 @@ export default class KvellSalesforceApp extends LightningElement {
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
             (result) => this.saidAfter(change, result),
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.
-            (e) => this.saidAfter(change, begun ? { ok: false, message: messageOf(e), entryIds: [] } : null)
+            (e) => this.saidAfter(change, begun ? { ok: false, unknown: outcomeUnknown(e), message: messageOf(e), entryIds: [] } : null)
         );
         return this.queue;
     }
@@ -224,7 +224,9 @@ export default class KvellSalesforceApp extends LightningElement {
         }
         for (const id of result.entryIds) this.known.add(id);
         this.undoable = this.saver.undoable();
-        const failed = result.ok ? null : result.message || messageOf(null);
+        // A change whose outcome can't be told says so, in words of its own (SHOW-134, MSG-42).
+        const unknown = !result.ok && (result.unknown || result.answer?.unknown);
+        const failed = result.ok ? null : unknown ? unknownWords(change) : result.message || messageOf(null);
         if (failed && change.type !== 'undo') this.error = failed;
         if (result.draftProblem) this.error = this.error ? `${this.error} ${result.draftProblem}` : result.draftProblem;
         this.saving--;
@@ -239,7 +241,9 @@ export default class KvellSalesforceApp extends LightningElement {
         try {
             return await applyChange({ change: JSON.stringify(change) });
         } catch (e) {
-            return { ok: false, message: messageOf(e) };
+            // The call itself failed (Salesforce's own time limit, the network): whether it saved
+            // can't be told, which is said as such, not as a refusal (SHOW-134).
+            return { ok: false, unknown: outcomeUnknown(e), message: messageOf(e) };
         }
     }
 
@@ -259,7 +263,8 @@ export default class KvellSalesforceApp extends LightningElement {
             await sendMessages({ messageIds: ids, label });
             return { ok: true };
         } catch (e) {
-            return { ok: false, message: messageOf(e) };
+            // Whether any went can't be told: said so, never as "nothing was sent" (MSG-42).
+            return { ok: false, unknown: outcomeUnknown(e), message: messageOf(e) };
         }
     }
 
@@ -346,4 +351,21 @@ function messageOf(error) {
         words(error)
     ].find(Boolean);
     return found ?? 'Something went wrong. Please try again.';
+}
+
+/** What is said when Kvell can't tell whether a change went through (a call that failed on its own time limit). */
+export function unknownWords(change) {
+    return change?.type === 'sendMessages'
+        ? "Kvell can't tell whether it was sent; check Sent before sending it again."
+        : "Kvell can't tell whether that saved; check it, then Try again.";
+}
+
+/**
+ * A call that failed on its own, not refused by Kvell: Salesforce's time limit, or the network gone.
+ * Whether the change went through can't be told then (SHOW-134). A refusal Kvell's Apex gives in its
+ * own words is a clear answer, not one of these.
+ */
+export function outcomeUnknown(error) {
+    if (error === undefined || error === null) return true;
+    return /timed? ?out|time limit|LimitException|failed to fetch|network|offline/i.test(messageOf(error));
 }

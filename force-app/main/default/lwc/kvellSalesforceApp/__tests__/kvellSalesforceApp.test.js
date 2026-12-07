@@ -171,10 +171,11 @@ describe('Kvell in Salesforce', () => {
         save(el, cover);
         await settle();
         expect(alertText(el)).toBe('Use a 5-minute mark.');
+        // A call that failed with nothing said: whether it saved can't be told (SHOW-134).
         applyChange.mockRejectedValueOnce(undefined);
         save(el, cover);
         await settle();
-        expect(alertText(el)).toBe('Something went wrong. Please try again.');
+        expect(alertText(el)).toBe("Kvell can't tell whether that saved; check it, then Try again.");
     });
 
     test('HIST-10 a problem Kvell can\'t explain is said with its support code, word for word', async () => {
@@ -190,6 +191,24 @@ describe('Kvell in Salesforce', () => {
 });
 
 describe('Kvell in Salesforce, the awkward moments', () => {
+    test('SHOW-134 MSG-42 a call that fails on its own is answered as an outcome that can\'t be told, never as a clear refusal', async () => {
+        const el = render();
+        await flush();
+        applyChange.mockImplementationOnce(() => Promise.reject({ body: { message: 'Read timed out' } }));
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'slow-1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'slow-1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." });
+        sendMessages.mockImplementationOnce(() => Promise.reject({ body: { message: 'Read timed out' } }));
+        save(el, { type: 'sendMessages', ids: ['m1'], token: 'send-1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'send-1', ok: false, error: "Kvell can't tell whether it was sent; check Sent before sending it again." });
+        // A clear refusal keeps Salesforce's own words.
+        applyChange.mockImplementationOnce(() => Promise.resolve({ ok: false, kind: 'refused', message: 'Name is too long.' }));
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'no-1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'no-1', ok: false, error: 'Name is too long.' });
+    });
+
     test('SHOW-134 every change sent with a token is answered: one Kvell doesn\'t know, and one asked about first', async () => {
         const el = render();
         await flush();
@@ -432,8 +451,9 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             loadCenter.mockRejectedValueOnce(new Error('Failed to fetch'));
             save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
             await settle();
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: 'Failed to fetch', said: null });
-            expect(alertText(el)).toBe('Failed to fetch');
+            // No network: whether it saved can't be told, said as such (SHOW-134).
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again.", said: null });
+            expect(alertText(el)).toBe("Kvell can't tell whether that saved; check it, then Try again.");
         });
 
         test("ACT-13 a load asked for during a save's reload is waited for: the answer and the next change come only once records read after the save are held", async () => {
@@ -731,7 +751,7 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
         applyChange.mockRejectedValueOnce(new Error('Failed to fetch'));
         save(el, { type: 'undo', token: 'u1' });
         await settle();
-        expect(app(el).saved).toMatchObject({ token: 'u1', ok: false, error: 'Failed to fetch' });
+        expect(app(el).saved).toMatchObject({ token: 'u1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." });
         expect(doorCalls().at(-1).undo).toBe('e2');
         const said = 'Jordan changed Toddlers 1 at 9:20 AM after your change. Nothing was undone.';
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'changed', message: said });

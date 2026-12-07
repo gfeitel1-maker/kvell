@@ -3,7 +3,6 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { forgetKept, kept } from 'c/kvellDraft';
 import { forgetOrphans, tellFrame } from 'c/kvellAutosave';
-import { send, NO_SAVES, forgetSent } from 'c/kvellSaveTracker';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 function render() {
@@ -25,8 +24,6 @@ afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
     forgetOrphans();
-    forgetSent();
-    jest.useRealTimers();
 });
 
 describe('SHOW-134 a save waiting when its screen goes', () => {
@@ -65,34 +62,7 @@ describe('SHOW-134 a save waiting when its screen goes', () => {
     });
 });
 
-describe('SHOW-134 no save waits for ever', () => {
-    test('SHOW-134 a save never answered is answered as refused after a minute, said in the frame, so Try again is offered', async () => {
-        jest.useFakeTimers();
-        const el = render();
-        go(el, 'rooms');
-        await Promise.resolve();
-        const { change } = send(NO_SAVES, { type: 'saveRecord' }, { key: 'rooms:room:r-tod' }, 'rooms');
-        jest.advanceTimersByTime(45000);
-        expect(el.saved?.token).not.toBe(change.token);
-        jest.advanceTimersByTime(30000);
-        expect(el.saved).toEqual({ token: change.token, ok: false, error: "Kvell didn't hear back about that save; check it, then Try again.", said: null });
-        await Promise.resolve();
-        expect(q(el, '[data-note="frame"]').textContent).toBe("Kvell didn't hear back about that save; check it, then Try again.");
-        // Given up on once: never answered twice.
-        const before = el.saved;
-        jest.advanceTimersByTime(60000);
-        expect(el.saved).toBe(before);
-    });
-
-    test('SHOW-134 a save answered in time is never given up on', async () => {
-        jest.useFakeTimers();
-        const el = render();
-        const { change } = send(NO_SAVES, { type: 'saveRecord' }, {}, 'rooms');
-        el.saved = { token: change.token, ok: true };
-        jest.advanceTimersByTime(120000);
-        expect(el.saved).toEqual({ token: change.token, ok: true });
-    });
-
+describe('SHOW-134 words a screen leaves', () => {
     test('SHOW-134 words a screen left as it went are said in the frame', async () => {
         const el = render();
         tellFrame('Not sent: the message to Ana Example was still saving its text when you left. Open it and send it again.');

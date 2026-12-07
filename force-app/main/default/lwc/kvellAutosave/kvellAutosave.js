@@ -91,8 +91,9 @@ export function start(values) {
 
 export function resume(ed) {
     const plain = { draft: ed.draft, baseline: ed.baseline };
-    if (!ed.refused) return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '' };
-    return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: 'refused', refusedDraft: ed.draft };
+    const making = ed.making ? { making: ed.making } : {};
+    if (!ed.refused) return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: '', ...making };
+    return { ed: plain, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '', held: 'refused', refusedDraft: ed.draft, ...making };
 }
 
 export function keptOf(st) {
@@ -101,6 +102,7 @@ export function keptOf(st) {
     // A new record still being made: what finds it once made (madeFrom), so it comes back as that
     // record, never as a second Add.
     if (first?.isNew) ed = { ...ed, making: { name: first.name, known: [...(first.known ?? [])] } };
+    else if (st.making) ed = { ...ed, making: st.making };
     const held = (st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft)) || (st.conflicts ?? []).length > 0;
     return held ? { ...ed, refused: true } : ed;
 }
@@ -111,6 +113,7 @@ export function keptOf(st) {
  * the name sent), or null.
  */
 export function madeFrom(keptEd, list, match) {
+    // An open editor (its `making`, after a refused or unknown create) is looked up the same way.
     if (!keptEd?.making) return null;
     const { name, known } = keptEd.making;
     return madeBy(list, new Set(known), match ?? ((r) => String(r?.name ?? '').trim() === name));
@@ -176,8 +179,11 @@ export function answer(st, saved, stored) {
         conflicts = out.conflicts;
         if (out.conflicts.length) status = `${who} wasn't saved: it was changed elsewhere; check before saving.`;
     }
+    // A new record refused, or whose outcome can't be told, may still have been made: what finds it
+    // on every reload (madeFrom), so it is adopted, never offered to Add again.
+    const making = settled.isNew ? { name: settled.name, known: [...(settled.known ?? [])] } : st.making;
     return {
-        st: { ...st, saves, again: false, ed, status, held: 'refused', refusedDraft: ed.draft, conflicts },
+        st: { ...st, saves, again: false, ed, status, held: 'refused', refusedDraft: ed.draft, conflicts, making },
         settled: { ...settled, again: false }
     };
 }
@@ -227,7 +233,7 @@ export function answerAway(saves, saved) {
             saves: out.saves,
             settled,
             status: `${who} wasn't saved. What you typed is kept; open it again to finish.`,
-            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true },
+            kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
     }
