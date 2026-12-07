@@ -8,6 +8,11 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
+import { start, resume, typed as typedIn, finish, answer as answerSave, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
+import { NO_SAVES, send as sendTracked, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { clearField, firstInError } from 'c/kvellFieldErrors';
+import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
@@ -26,7 +31,21 @@ const HOLD_BEFORE = 7;
 const HOLD_AFTER = 31;
 const UNCHECKED = 'Read from the message, not checked yet';
 const SCATTERED = 'More than one day is mentioned, not all in a row. Only the first is filled in; check the days.';
-let tokens = 0; // each Accept's and Save changes' own token, so only the answer to it settles it
+// The fields judged together: whole day and both times share the times' error.
+const ERROR_GROUPS = [['wholeDay', 'start', 'end', 'times']];
+// The order the fields come in each form, so Enter moves focus to the first one in error.
+const REQUEST_ORDER = ['teacherId', 'startDate', 'endDate', 'times'];
+const RECORD_ORDER = ['teacherId', 'date', 'times'];
+
+/** A form's refusals ({ field, text }, field null for none) as one error per field, its texts joined; 'note' is about no field. */
+function errorsOf(list) {
+    const errors = {};
+    for (const { field, text } of list) {
+        const key = field ?? 'note';
+        errors[key] = errors[key] ? `${errors[key]} ${text}` : text;
+    }
+    return errors;
+}
 
 /** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"; All: "5 requests"). */
 const STATUS_COUNT = { all: ['', ''], new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
@@ -43,18 +62,23 @@ const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New'
  *   appear, D25); a form records one without a preview (D37); one can be removed.
  * Kvell never suggests who should cover (D23).
  *
+ * Changes save themselves as the admin works (D108, SHOW-134): a request's teacher, days, times and
+ * reason, and Record absence (a new absence made the first time it can be saved, then changed), each
+ * sent when a field is finished (left, ticked or picked), one save at a time, through kvellAutosave.
+ * What can't be saved yet stays, marked "Not saved yet", and is kept while the admin is away
+ * (kvellDraft's keep), so nothing typed is lost; nothing asks before moving on. Every change goes
+ * with a token (kvellSaveTracker) and is said only once its own answer comes back.
+ *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token, `requestId` (a request to open on Requests) and `teacherId`
  * (a teacher to choose in Record absence).
- * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record },
+ * Events: `save` { change } with { type: 'saveRecord', kind: 'absence' | 'request', record, token },
  * { type: 'saveRecords', changes, token } (Accept: its absences, then the request, saved in that
- * order, answered through `saved`) or { type: 'removeRecord', kind: 'absence', id }; `openday`
+ * order) or { type: 'removeRecord', kind: 'absence', id, token }, each answered through `saved`; `openday`
  * { date }; `needdata` { date, to? } when a day to check lies outside the records held
  * (data.range), or Earlier or Later asks for other dates (`to`: the last day that must be held
  * with `date`).
  */
-let absenceTokens = 0; // each absence save's own token, so only the answer to it settles it
-
 export default class KvellLeave extends LightningElement {
     _data;
     _today;
@@ -63,28 +87,23 @@ export default class KvellLeave extends LightningElement {
     statusFilter = 'new';
     chosenId = null;
     adding = false;
-    draft = null;
-    dirty = false;
+    req = null; // the chosen request's editor (kvellAutosave): its teacher, days, times and reason
     checked = [];
-    requestErrors = []; // { field, text }, as formErrors
     note = null;
     add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
     pendingText = null;
     knownIds = [];
     teacherFilter = '';
-    form = this.emptyForm();
-    formErrors = []; // { field, text }: field is the control it is about, or null for none
-    confirmRemoveId = null;
+    rec = start(this.emptyForm()); // Record absence's editor (kvellAutosave)
+    recordSearch = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
+    asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
+    actions = NO_SAVES; // the decisions sent and waiting for their answers: Accept, Set aside, Link, Add request, Remove
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after its editor closes
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
-    pendingAccept = null; // an Accept sent and not yet answered: { id, token, draft, record, done, date }
-    pendingSave = null; // a Save changes sent and not yet answered: { id, token, draft }
-    pendingRecord = null; // an absence saved from Record absence, not yet answered: { token, date, done, what }
     plan = null; // what a change's Accept (or Cancel the earlier request) will do, shown before it is done (LEAVE-27)
     acceptedHere = {}; // requests accepted here (answered yes), by id, as saved, until the next records arrive
     reading = 0; // counts file reads and openings of Add request, so only the latest read fills the box
-    leaveAsked = null; // the request chosen while changes here weren't saved, until it is chosen again
     rangeAsked = null; // the dates held when Earlier or Later was pressed, until other dates arrive
     scatter = { text: null, value: false }; // whether the chosen request's text lists separate days
     readings = new Map(); // forwarded emails as read here, by id, day and text (LEAVE-52); emptied when records arrive
@@ -121,10 +140,15 @@ export default class KvellLeave extends LightningElement {
         this.section = 'absences';
         this.note = null;
         // Record absence opens; someone no longer active is not chosen in it (Save would refuse them).
+        if (!this.activeTeachers.some((t) => t.id === id)) {
+            if (this.editingId) this.stopEditing();
+            this.recording = true;
+            return;
+        }
+        this.leaveRecord();
         this.recording = true;
-        if (!this.activeTeachers.some((t) => t.id === id)) return;
-        this.editingId = null;
-        this.form = { ...this.form, teacherId: id, search: this.teacherName(id) };
+        // Chosen for the admin, not by them: nothing saves until they finish a field (or press Save).
+        this.openRecord(null, { ...this.emptyForm(), date: this.form.date, teacherId: id }, { fresh: true });
         this.teacherFilter = id;
         this.filterSearch = null;
         this.focusDate = true;
@@ -149,18 +173,16 @@ export default class KvellLeave extends LightningElement {
         const asked = this.wantedRecord;
         if (!asked || !this._data) return;
         this.wantedRecord = null;
-        Object.assign(this, { section: 'absences', note: null, recording: true, editingId: null, confirmRemoveId: null, formErrors: [], comboOpen: null });
+        this.leaveRecord();
+        Object.assign(this, { section: 'absences', note: null, recording: true, asking: NOT_ASKING, comboOpen: null });
         // The center's own entry, matched whatever its capitals or spaces (as Today matched it, SHOW-90).
         const wanted = String(asked.reason ?? '').trim().toLowerCase();
         const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
-        this.form = { ...this.emptyForm(), date: asked.date || this.form.date, reason };
-        this.focusNext = '[data-panel="record"] [data-field="teacherId"]';
         // A teacher found on Today (U8, SHOW-69): chosen when active, focus going on to the date.
-        if (asked.teacherId && this.activeTeachers.some((t) => t.id === asked.teacherId)) {
-            this.form = { ...this.form, teacherId: asked.teacherId, search: this.teacherName(asked.teacherId) };
-            this.focusNext = null;
-            this.focusDate = true;
-        }
+        const found = asked.teacherId && this.activeTeachers.some((t) => t.id === asked.teacherId);
+        this.openRecord(null, { ...this.emptyForm(), date: asked.date || this.form.date, reason, teacherId: found ? asked.teacherId : '' }, { fresh: true });
+        this.focusNext = found ? null : '[data-panel="record"] [data-field="teacherId"]';
+        this.focusDate = Boolean(found);
     }
 
     @api
@@ -183,20 +205,26 @@ export default class KvellLeave extends LightningElement {
         // The first records after a request is accepted here speak for it again, whatever status they
         // show (someone may have moved it back meanwhile). Records arriving with the yes come before it.
         this.acceptedHere = {};
-        // A reason taken out of the center's list (in Setup) can't be saved from Record absence.
-        if (this.form.reason && !this.reasons.includes(this.form.reason)) this.form = { ...this.form, reason: '' };
         // The absence being changed was removed (here or by someone else): the editor goes back to recording one.
-        if (this.editingId && !(value?.absences ?? []).some((a) => a.id === this.editingId)) this.stopEditing();
-        if (this.chosenId && !this.dirty) this.resetDraft();
+        const editing = this.editingId && (value?.absences ?? []).find((a) => a.id === this.editingId);
+        if (this.editingId && !editing && !isWaiting(this.rec)) this.stopEditing(false);
+        // Untouched fields follow the records (Undo, or someone else's change); typed ones stay (SHOW-134).
+        else if (editing) this.rec = follow(this.rec, this.absenceValues(editing), this.absenceName(this.absenceValues(editing)));
+        // A reason taken out of the center's list (in Setup) can't be saved from Record absence.
+        if (this.form.reason && !this.reasons.includes(this.form.reason)) this.rec = typedIn(this.rec, 'reason', '');
+        this.followRequest();
+        // Record absence waiting on its day's records (LEAVE-22) saves once they are here.
+        if (this.rec.errors.note && this.recording && this.isHeld(this.form.date)) this.finishRecord();
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
         this.takeWantedRecord();
     }
 
     /**
-     * The answer to a change sent with a token: { token, ok, error }. An Accept or Save changes is
-     * settled only by the answer to its own token, never by records that arrive for another change.
-     * The admin's corrections stay in the form until it answers yes: a refusal keeps them to try again.
+     * The answer to a change sent with a token: { token, ok, error }. Each is settled only by the
+     * answer to its own token, never by records that arrive for another change: an Accept, Set aside,
+     * Link, Add request or Remove (`actions`), or an autosave of the request or of Record absence.
+     * What the admin typed stays until a yes: a refusal keeps it to try again.
      */
     @api
     get saved() {
@@ -205,48 +233,58 @@ export default class KvellLeave extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (!value) return;
-        // Salesforce's own words for what went wrong, without their closing full stop.
-        const why = (fallback) => (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || fallback;
-        const accept = this.pendingAccept;
-        if (accept && value.token === accept.token) {
-            this.pendingAccept = null;
-            if (!value.ok) {
-                this.say(`Not accepted: ${why('not everything could be saved')}. Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`);
-                return;
-            }
-            // Shown as accepted even if the records can't be reloaded, so Accept isn't offered twice.
-            this.acceptedHere = { ...this.acceptedHere, [accept.id]: accept.record };
-            this.settle(accept);
-            this.say(accept.done, accept.date);
+        const done = settle(this.actions, value);
+        if (done.settled) {
+            this.actions = done.saves;
+            this.settleAction(done.settled);
             return;
         }
-        const record = this.pendingRecord;
-        if (record && value.token === record.token) {
-            this.settleRecord(record, value, why);
-            return;
-        }
-        const save = this.pendingSave;
-        if (save && value.token === save.token) {
-            this.pendingSave = null;
-            if (!value.ok) {
-                const kept = save.id === this.chosenId && this.dirty ? ' Your changes are still here; Save changes tries again.' : '';
-                this.say(`Not saved: ${why('the changes could not be saved')}.${kept}`);
+        if (this.req) {
+            const out = answerSave(this.req, value);
+            if (out.settled) {
+                this.req = out.st;
+                this.settleRequest(out.settled);
                 return;
             }
-            this.settle(save);
-            this.say('Changes saved.');
+        }
+        const out = answerSave(this.rec, value);
+        if (out.settled) {
+            this.rec = out.st;
+            this.settleRecord(out.settled);
         }
     }
 
-    /**
-     * A request's change saved: it counts as checked, and the form shows it as saved, unless the
-     * admin has typed more since it was sent (that typing stays, still to save).
-     */
-    settle({ id, draft }) {
-        this.markChecked(id);
-        if (id !== this.chosenId || draft !== this.draft) return;
-        this.dirty = false;
-        this.resetDraft();
+    /** A decision answered: said in words, a refusal with Salesforce's own words for what went wrong. */
+    settleAction(a) {
+        const why = a.why;
+        if (a.kind === 'accept') {
+            if (!a.ok) {
+                this.say(`Not accepted: ${a.why === 'it could not be saved' ? 'not everything could be saved' : why}. Any days that did save are in the ${word('absence', this.words)} records; Accept again records the rest.`);
+                if (a.id === this.chosenId) this.finishRequest(); // a change finished while the Accept saved goes now
+                return;
+            }
+            // Shown as accepted even if the records can't be reloaded, so Accept isn't offered twice.
+            this.acceptedHere = { ...this.acceptedHere, [a.id]: a.record };
+            this.markChecked(a.id);
+            // The form shows the request as saved, unless the admin typed more since it was sent.
+            if (a.id === this.chosenId && this.req?.ed.draft === a.draft) this.req = start(this.draftOf(this.chosenRequest));
+            this.say(a.done, a.date);
+            this.finishRequest(); // a change finished while the Accept saved goes now
+            return;
+        }
+        if (a.kind === 'add') {
+            if (a.ok) return; // it opens here once it arrives (see `data`)
+            this.pendingText = null;
+            this.adding = true;
+            this.add = { text: a.text, source: a.source, fileName: a.fileName, error: '', errorField: 'text' };
+            this.say(`The request wasn't added: ${why}. What you pasted is still here.`);
+            return;
+        }
+        if (!a.ok) {
+            this.say(`${a.refusal}: ${why}.`);
+            return;
+        }
+        this.say(a.saying);
     }
 
     @api
@@ -255,7 +293,7 @@ export default class KvellLeave extends LightningElement {
     }
     set today(value) {
         this._today = value;
-        if (!this.form.date) this.form = { ...this.form, date: value ?? '' };
+        if (!this.form.date && !hasChanges(this.rec.ed)) this.rec = start({ ...this.form, date: value ?? '' });
     }
 
     /** A request opened from the home's list (SHOW-17): chosen on Requests, under New. */
@@ -542,40 +580,115 @@ export default class KvellLeave extends LightningElement {
         return request.from?.trim() ? `${request.from.trim()} (no ${word('teacher', this.words)} matched)` : `No ${word('teacher', this.words)} matched`;
     }
 
-    /** The form shows the chosen request as saved, its teacher field showing its teacher. */
-    resetDraft() {
-        this.draft = this.draftOf(this.chosenRequest);
-        this.draftSearch = null;
+    /** The chosen request's form as the admin has it (the draft of its editor). */
+    get draft() {
+        return this.req?.ed.draft ?? null;
     }
 
     draftOf(request) {
         return draftOf(request, this.reasonNames);
     }
 
-    choose(id) {
-        this.chosenId = id;
-        this.plan = null;
-        this.adding = false;
-        this.dirty = false;
-        this.leaveAsked = null;
-        this.requestErrors = [];
-        this.resetDraft();
+    requestKey(id) {
+        return `leave:request:${id}`;
+    }
+
+    /** "Ana Example's request" (or "The request" with no teacher matched), for the status line. */
+    requestName(r) {
+        return r?.teacherId ? `${this.teacherName(r.teacherId)}'s request` : 'The request';
     }
 
     /**
-     * Choosing another request with changes here not saved says so first and stays; choosing it
-     * again moves without them. Choosing the one already open keeps what was typed.
+     * Open a request: its form as saved, or as the admin left it when it couldn't be saved yet
+     * (kept while they were away, SHOW-134), which is then tried again.
      */
+    choose(id) {
+        this.leaveRequest();
+        this.chosenId = id;
+        this.plan = null;
+        this.adding = false;
+        this.draftSearch = null;
+        const left = kept(this.requestKey(id));
+        letGo(this.requestKey(id));
+        this.req = left ? resume(left) : start(this.draftOf(this.chosenRequest));
+        if (left) this.finishRequest();
+    }
+
+    /** Moving away from the open request: what is finished is saved, and what can't be saved yet is kept. */
+    leaveRequest() {
+        if (!this.req || !this.chosenId) return;
+        this.finishRequest();
+        keep(this.requestKey(this.chosenId), this.req.ed);
+    }
+
+    /** The records arrived: the open request's untouched fields follow them; typed ones stay. */
+    followRequest() {
+        if (!this.chosenId) return;
+        const r = this.chosenRequest;
+        if (!r) return;
+        if (!this.req?.ed.draft) {
+            this.req = start(this.draftOf(r));
+            return;
+        }
+        this.req = follow(this.req, this.draftOf(r), this.requestName(r));
+    }
+
+    /**
+     * A finished change to the request (a field left, a date or time picked, a teacher chosen) is
+     * saved as Save changes did, marking what was read as checked (D85), unless it can't be saved
+     * yet; not while its Accept saves, which sends the form as it is.
+     */
+    finishRequest({ submit = false } = {}) {
+        if (!this.req?.ed.draft || this.acceptWaiting(this.chosenId)) return;
+        const id = this.chosenId;
+        const out = finish(this.req, {
+            check: (draft) => this.requestCheck(draft, id),
+            change: (record) => ({ type: 'saveRecord', kind: 'request', record }),
+            about: { id },
+            prefix: 'request',
+            name: this.requestName(this.chosenRequest)
+        });
+        this.req = out.st;
+        if (out.change) this.send(out.change);
+        if (submit) this.focusFirst('request', REQUEST_ORDER, this.req.errors);
+    }
+
+    /** The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it). */
+    requestCheck(draft, id) {
+        const list = checkDraft(draft, { forAccept: false, words: this.words });
+        // A name typed that matches no one isn't taken as clearing the teacher.
+        if (!draft.teacherId && this.draftSearch?.trim()) list.unshift({ field: 'teacherId', text: `Choose the ${word('teacher', this.words)} it is from.` });
+        if (list.length) return { errors: errorsOf(list), record: null };
+        const record = draftRecord(id, draft, null);
+        delete record.status;
+        return { errors: {}, record };
+    }
+
+    /** The request's autosave answered: saved, it counts as checked (D85); again when the admin finished more meanwhile. */
+    settleRequest(settled) {
+        if (!settled.ok) return;
+        this.markChecked(settled.id);
+        if (settled.id === this.chosenId && settled.again) this.finishRequest();
+    }
+
+    /** Cancel: the request's form as saved again; nothing is sent. */
+    cancelRequest() {
+        this.req = { ...cancelEditor(this.req), status: '' };
+        this.draftSearch = null;
+        letGo(this.requestKey(this.chosenId));
+        this.focusNext = '[data-panel="request"] h2';
+    }
+
+    tryRequestAgain() {
+        this.finishRequest({ submit: true });
+    }
+
+    /** Choosing another request saves what is finished and keeps what can't be saved yet; nothing asks (D108). */
     chooseRequest(event) {
         const id = event.currentTarget.dataset.id;
         if (id === this.chosenId) {
             this.adding = false;
             this.focusIfDrawer('[data-panel="request"]');
-            return;
-        }
-        if (this.dirty && this.leaveAsked !== id) {
-            this.leaveAsked = id;
-            this.say("Some changes to this request aren't saved. Save changes first, or choose the other request again to leave without them.");
             return;
         }
         this.note = null;
@@ -610,9 +723,9 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Close (top right of every panel) or Escape puts the panel away, with focus back on what opened
-     * it: New request closes (U20); a request is put away, its row focused, unless changes to
-     * it aren't saved, which is said first (pressed again, it goes without them, as LEAVE-12); Record
-     * absence closes, focus back on the row's name or on Record absence.
+     * it: New request closes (U20); a request is put away, its row focused, what is finished saved
+     * and what can't be saved yet kept for when it is chosen again (D108); Record absence closes the
+     * same way, focus back on the row's name or on Record absence.
      */
     closePanel() {
         if (this.isAbsences) {
@@ -627,25 +740,18 @@ export default class KvellLeave extends LightningElement {
             this.cancelAdding();
             return;
         }
-        if (this.dirty && this.leaveAsked !== 'close') {
-            this.leaveAsked = 'close';
-            this.say("Some changes to this request aren't saved. Save changes first, or press Close again to leave without them.");
-            return;
-        }
         const id = this.chosenId;
+        this.leaveRequest();
         this.chosenId = null;
-        this.draft = null;
-        this.dirty = false;
+        this.req = null;
         this.plan = null;
-        this.leaveAsked = null;
-        this.requestErrors = [];
         this.focusNext = `.kv-row[data-id="${id}"]`;
     }
 
     /** Escape anywhere in a panel puts it away (the teacher field's own Escape closes only its list). */
     panelKey(event) {
         if (event.key !== 'Escape') return;
-        // Escape on "Remove this absence?" keeps it, as Keep does (LEAVE-17); otherwise the panel goes.
+        // Escape on "Remove this absence?" keeps it, as Keep does (LEAVE-17, SHOW-135); otherwise the panel goes.
         if (this.askingRemove) this.keepAbsence();
         else this.closePanel();
     }
@@ -655,8 +761,9 @@ export default class KvellLeave extends LightningElement {
         const d = this.draft;
         const status = STATUSES.some((s) => s.key === r.status) ? r.status : 'new';
         // The admin's check is saved on the request (Checked__c), so the mark doesn't come back after a reload.
-        // While the admin is changing it the mark is hidden; it goes for good only once a change saves.
-        const guessed = !this.dirty && r.source !== 'form' && status !== 'accepted' && r.checked !== true && !this.checked.includes(r.id);
+        // While the admin is changing it (or it saves) the mark is hidden; it goes for good once a change saves.
+        const changing = hasChanges(this.req.ed) || isWaiting(this.req);
+        const guessed = !changing && r.source !== 'form' && status !== 'accepted' && r.checked !== true && !this.checked.includes(r.id);
         const words = this.words;
         const editable = status === 'new' || status === 'setAside';
         const cancelsEarlier = editable && Boolean(r.replacesId) && !d.startDate && !d.endDate;
@@ -691,11 +798,11 @@ export default class KvellLeave extends LightningElement {
             ...this.reasonView(r, d),
             fieldsClass: `kv-fieldset kv-box fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
-            ...this.errorView(this.requestErrors, ['teacherId', 'startDate', 'endDate', 'times']),
-            // Save changes shows only once something here has changed (or while it saves), so it isn't one more choice to puzzle over (U8).
-            showSave: this.dirty || this.pendingSave?.id === r.id,
-            saveDisabled: Boolean(this.pendingSave) || this.pendingAccept?.id === r.id,
-            saving: this.pendingAccept?.id === r.id,
+            ...this.errorView(this.req.errors, ['teacherId', 'startDate', 'endDate', 'times']),
+            // Changes save themselves (SHOW-134): the status line says so; "Not saved yet" only for what is held.
+            status: this.req.status,
+            ...this.heldView(this.req),
+            saving: this.acceptWaiting(r.id),
             scattered: guessed && this.listsSeparateDays(r.text, this.readingDay(r))
         };
     }
@@ -766,13 +873,18 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         if (action === 'link') {
-            this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, replacesId: relatedRequest(this.chosenRequest, this.requests, this.draft.teacherId).request.id } });
-            this.say('Linked as a change to the earlier request. Accept shows what will change before anything is saved.');
+            const record = { id: this.chosenId, replacesId: relatedRequest(this.chosenRequest, this.requests, this.draft.teacherId).request.id };
+            this.sendAction({ type: 'saveRecord', kind: 'request', record }, {
+                saying: 'Linked as a change to the earlier request. Accept shows what will change before anything is saved.',
+                refusal: 'Not linked'
+            });
             return;
         }
         const record = action === 'unlink' ? { id: this.chosenId, replacesId: null, separate: true } : { id: this.chosenId, separate: true };
-        this.send({ type: 'saveRecord', kind: 'request', record });
-        this.say(action === 'unlink' ? "Kept as a separate request. Accept records only this request's days." : 'Kept as a request of its own.');
+        this.sendAction({ type: 'saveRecord', kind: 'request', record }, {
+            saying: action === 'unlink' ? "Kept as a separate request. Accept records only this request's days." : 'Kept as a request of its own.',
+            refusal: 'Not saved'
+        });
     }
 
     /**
@@ -826,38 +938,22 @@ export default class KvellLeave extends LightningElement {
         return word('reason', this.words);
     }
 
+    /** A field of the request picked or changed (each of them is finished as it changes): saved when it can be (SHOW-134). */
     editDraft(event) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
-        this.draft = { ...this.draft, [field]: value };
-        this.dirty = true;
-        this.leaveAsked = null;
+        this.req = typedIn(this.req, field, value, ERROR_GROUPS);
         this.plan = null; // what a change would do depends on what is here
+        this.finishRequest();
     }
 
     markChecked(id) {
         if (!this.checked.includes(id)) this.checked = [...this.checked, id];
     }
 
-    /** The request as the draft has it, or the problems in words. */
-    checkDraft({ forAccept }) {
-        return checkDraft(this.draft, { forAccept, words: this.words });
-    }
-
-    draftRecord(status) {
-        return draftRecord(this.chosenId, this.draft, status);
-    }
-
-    /** Save changes: sent with its own token; the changes stay in the form until it is answered yes (see `saved`). */
-    saveDraft() {
-        if (this.pendingSave || this.pendingAccept?.id === this.chosenId) return;
-        const errors = this.checkDraft({ forAccept: false });
-        this.refuse('requestErrors', errors, 'request');
-        if (errors.length) return;
-        const token = `save-${++tokens}`;
-        this.pendingSave = { id: this.chosenId, token, draft: this.draft };
-        this.say('Saving…');
-        this.send({ type: 'saveRecord', kind: 'request', record: this.draftRecord(this.chosenRequest.status ?? 'new'), token });
+    /** An Accept of that request (of any, with no id) is still waiting for its answer. */
+    acceptWaiting(id) {
+        return waiting(this.actions, (a) => a.kind === 'accept' && (id === undefined || a.id === id));
     }
 
     /** Is this date inside the records held (all of them when the data doesn't say which). */
@@ -881,12 +977,12 @@ export default class KvellLeave extends LightningElement {
 
     startPlan(cancel) {
         // Another request's Accept is still saving: one at a time, said in words.
-        if (this.pendingAccept) {
+        if (this.acceptWaiting()) {
             this.say('Still saving the last Accept. Press Accept again once it says it is done.');
             return;
         }
         const plan = this.acceptPlan(cancel);
-        this.refuse('requestErrors', plan.errors, 'request');
+        this.refuse(plan.errors);
         if (plan.errors.length) return;
         if (plan.earlier) {
             this.plan = plan;
@@ -904,7 +1000,7 @@ export default class KvellLeave extends LightningElement {
     confirmPlan() {
         const shown = this.plan;
         const plan = this.acceptPlan(shown.cancel);
-        this.refuse('requestErrors', plan.errors, 'request');
+        this.refuse(plan.errors);
         if (plan.errors.length) {
             this.plan = null;
             return;
@@ -936,52 +1032,42 @@ export default class KvellLeave extends LightningElement {
 
     /** Send what an Accept will do as one change with its own token; said once it is answered (see `saved`). */
     sendPlan(plan) {
-        const token = `accept-${++tokens}`;
-        // In the preview the answer comes at once.
-        this.pendingAccept = { id: plan.id, token, draft: this.draft, record: plan.record, done: plan.done, date: plan.date };
         this.say(plan.saying);
-        this.send({ type: 'saveRecords', changes: plan.changes, token });
+        // In the preview the answer comes at once.
+        this.sendAction({ type: 'saveRecords', changes: plan.changes }, { kind: 'accept', id: plan.id, draft: this.draft, record: plan.record, done: plan.done, date: plan.date }, 'accept');
     }
 
     /**
-     * Set aside (or Move back to new) changes only the status. With changes here not saved it says
-     * so first and stays; pressed again, it goes ahead without them. Not while this request's Accept saves.
-     * A duplicate is set aside the same way (Set aside as a duplicate): nothing is deleted (ACCESS-9).
+     * A decision sent with its own token (SHOW-135): `about.saying` is said once its answer is yes,
+     * `about.refusal` starts what is said when it is refused, with Salesforce's own words.
+     */
+    sendAction(change, about, prefix = 'leave') {
+        const out = sendTracked(this.actions, change, about, prefix);
+        this.actions = out.saves;
+        this.send(out.change);
+    }
+
+    /**
+     * Set aside (or Move back to new) changes only the status, sent with its own token and said once
+     * answered. What was typed on the request stays as it is (saved as it was finished, or held).
+     * Not while this request's Accept saves. A duplicate is set aside the same way (Set aside as a
+     * duplicate): nothing is deleted (ACCESS-9).
      */
     setAside(event, duplicate = false) {
-        if (this.pendingAccept?.id === this.chosenId) return;
+        if (this.acceptWaiting(this.chosenId)) return;
         const status = this.chosenRequest.status === 'setAside' ? 'new' : 'setAside';
-        if (this.dirty && this.leaveAsked !== 'set-aside') {
-            this.leaveAsked = 'set-aside';
-            this.say(`Some changes to this request aren't saved. Save changes first, or press ${status === 'new' ? 'Move back to new' : duplicate ? 'Set aside as a duplicate' : 'Set aside'} again to go ahead without them.`);
-            return;
-        }
-        this.send({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, status } });
-        this.dirty = false;
-        this.leaveAsked = null;
-        this.resetDraft();
-        this.requestErrors = [];
         this.plan = null;
-        this.say(status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}. Find it under Set aside.`);
+        this.sendAction({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, status } }, {
+            saying: status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}. Find it under Set aside.`,
+            refusal: status === 'new' ? 'Not moved back to new' : 'Not set aside'
+        });
     }
 
     // ---------- adding a request ----------
 
-    /**
-     * With changes to the open request not saved, Add request says so first and stays, since the
-     * request added would open in their place; pressed again, it goes on without them (LEAVE-12).
-     */
+    /** Add request: what is finished on the open request is saved, and what can't be saved yet kept (D108). */
     startAdding() {
-        if (this.dirty && this.leaveAsked !== 'add') {
-            this.leaveAsked = 'add';
-            this.say("Some changes to this request aren't saved. Save changes first, or press Add request again to leave without them.");
-            return;
-        }
-        if (this.dirty) {
-            this.dirty = false;
-            this.leaveAsked = null;
-            this.resetDraft();
-        }
+        this.leaveRequest();
         this.adding = true;
         this.note = null;
         this.reading++;
@@ -1073,7 +1159,9 @@ export default class KvellLeave extends LightningElement {
         const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, openWeekdays(this._data?.center), this.reasonNames);
         delete guess.scattered; // shown from the text, not saved
         const record = { source: this.add.source, status: 'new', text, ...guess };
-        this.send({ type: 'saveRecord', kind: 'request', record });
+        this.sendAction({ type: 'saveRecord', kind: 'request', record }, { kind: 'add', text: this.add.text, source: this.add.source, fileName: this.add.fileName });
+        this.leaveRequest();
+        this.req = null;
         this.pendingText = text;
         this.adding = false;
         this.chosenId = null;
@@ -1160,7 +1248,7 @@ export default class KvellLeave extends LightningElement {
     showEarlier() {
         const { from, to } = this._data.range;
         this.rangeAsked = { from, to, earlier: true };
-        this.confirmRemoveId = null;
+        this.asking = NOT_ASKING;
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(from, -(HOLD_AFTER + 1)) } }));
     }
 
@@ -1168,7 +1256,7 @@ export default class KvellLeave extends LightningElement {
     showLater() {
         const { from, to } = this._data.range;
         this.rangeAsked = { from, to, earlier: false };
-        this.confirmRemoveId = null;
+        this.asking = NOT_ASKING;
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(to, HOLD_BEFORE + 1) } }));
     }
 
@@ -1178,7 +1266,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get askingRemove() {
-        return Boolean(this.editingId) && this.confirmRemoveId === this.editingId;
+        return Boolean(this.editingId) && isAsked(this.asking, this.editingId);
     }
 
     get removeLabel() {
@@ -1190,66 +1278,113 @@ export default class KvellLeave extends LightningElement {
         return `Remove this ${word('absence', this.words)}?`;
     }
 
-    // The pressed button is replaced by others, so focus moves to the one now in its place.
+    // Removing still asks first (SHOW-135). The pressed button is replaced by others, so focus moves to the one now in its place.
     askRemove() {
-        this.confirmRemoveId = this.editingId;
+        this.asking = ask(this.editingId, this.removeQuestion);
         this.focusNext = '[data-panel="record"] [data-action="remove"]';
     }
 
     keepAbsence() {
-        this.confirmRemoveId = null;
+        this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] [data-action="ask-remove"]';
     }
 
-    /** Removed: the editor closes, focus going to Record absence, since the row is gone. */
+    /**
+     * Removed: sent with its own token, said once answered (or why not). The editor closes, focus
+     * going to Record absence, since the row goes; anything not saved in it goes with the absence.
+     */
     removeAbsence() {
-        this.send({ type: 'removeRecord', kind: 'absence', id: this.editingId });
-        this.confirmRemoveId = null;
+        const id = this.editingId;
+        const absence = Word('absence', this.words);
+        this.sendAction({ type: 'removeRecord', kind: 'absence', id }, { saying: `${absence} removed.`, refusal: `${absence} not removed` });
+        this.asking = NOT_ASKING;
+        letGo(this.recordKey(id));
+        this.rec = start(this.rec.ed.baseline); // nothing typed on it is saved or kept now
         this.stopEditing();
         this.recording = false;
         this.focusNext = '[data-action="record"]';
-        this.say(`${Word('absence', this.words)} removed.`);
     }
 
     get recordLabel() {
         return `Record ${word('absence', this.words)}`;
     }
 
-    /** Record absence opens the editor empty (or, while one is being changed, starts a new one instead). */
+    /** Record absence opens the editor empty, or as left when it couldn't be saved yet (while one is being changed, starts a new one instead). */
     startRecording() {
         if (this.editingId) this.stopEditing();
         this.recording = true;
-        this.confirmRemoveId = null;
+        this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] h2';
+        // A new absence left when it couldn't be saved yet shows again, with what stopped it.
+        if (hasChanges(this.rec.ed)) this.finishRecord();
     }
 
     /** Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9). */
     changeAbsence(event) {
         const a = (this._data?.absences ?? []).find((x) => x.id === event.currentTarget.dataset.id);
-        const inactive = this.teachers.some((t) => t.id === a.teacherId && t.active === false);
-        this.editingId = a.id;
+        this.leaveRecord();
         this.recording = true;
-        this.confirmRemoveId = null;
-        this.formErrors = [];
+        this.asking = NOT_ASKING;
         this.comboOpen = null;
-        this.form = {
+        this.openRecord(a.id, this.absenceValues(a));
+        this.focusNext = '[data-panel="record"] h2';
+    }
+
+    /** An absence as Record absence's form has it. */
+    absenceValues(a) {
+        return {
             teacherId: a.teacherId ?? '',
-            search: `${this.teacherName(a.teacherId)}${inactive ? ' (inactive)' : ''}`,
             date: a.date ?? '',
             wholeDay: !a.start && !a.end,
             start: a.start ?? '',
             end: a.end ?? '',
             reason: this.reasons.includes(a.reason) ? a.reason : ''
         };
-        this.focusNext = '[data-panel="record"] h2';
     }
 
-    /** Back to recording a new absence, the form empty on the same date. */
-    stopEditing() {
-        this.editingId = null;
-        this.formErrors = [];
+    recordKey(id) {
+        return `leave:absence:${id ?? 'new'}`;
+    }
+
+    /**
+     * Open Record absence on an absence (or a new one, id null) with `values`, or as the admin left it
+     * when it couldn't be saved yet (kept while they were away, SHOW-134), which is then tried again.
+     */
+    openRecord(id, values, { fresh = false } = {}) {
+        this.editingId = id;
+        this.recordSearch = null;
+        const left = fresh ? null : kept(this.recordKey(id));
+        letGo(this.recordKey(id));
+        this.rec = left ? resume(left) : start(values);
+        if (left) this.finishRecord();
+    }
+
+    /** Leaving the absence in the editor: what is finished is saved, what can't be saved yet is kept for later. */
+    leaveRecord() {
+        if (this.recording) this.finishRecord();
+        keep(this.recordKey(this.editingId), this.rec.ed);
+    }
+
+    /** Back to recording a new absence, the form empty on the same date; what was left there is kept (D108). */
+    stopEditing(leaving = true) {
+        if (leaving) this.leaveRecord();
         this.comboOpen = null;
-        this.form = { ...this.emptyForm(), date: this.form.date };
+        this.openRecord(null, { ...this.emptyForm(), date: this.form.date });
+    }
+
+    /** Record absence's form as the admin has it (the draft of its editor). */
+    get form() {
+        return this.rec.ed.draft;
+    }
+
+    /** What Record absence's teacher box shows: what is typed, or the teacher chosen (an inactive one said so). */
+    get recordSearchShown() {
+        if (this.recordSearch !== null) return this.recordSearch;
+        const id = this.form.teacherId;
+        // An absence held with no teacher shows as such, rather than as an empty box.
+        if (!id) return this.editingId ? this.teacherName(id) : '';
+        const inactive = this.teachers.some((t) => t.id === id && t.active === false);
+        return `${this.teacherName(id)}${inactive ? ' (inactive)' : ''}`;
     }
 
     /** The center's absence reasons, as Record absence offers them. */
@@ -1283,7 +1418,7 @@ export default class KvellLeave extends LightningElement {
     comboSource(name) {
         if (name === 'record') {
             const f = this.form;
-            return { search: f.search, chosen: f.teacherId, text: this.teacherName(f.teacherId), options: this.activeTeachers };
+            return { search: this.recordSearchShown, chosen: f.teacherId, text: this.recordSearchShown, options: this.activeTeachers };
         }
         if (name === 'request') {
             const id = this.draft?.teacherId ?? '';
@@ -1344,7 +1479,11 @@ export default class KvellLeave extends LightningElement {
             noReasonSelected: !f.reason,
             noReasons: reasons.length === 0,
             noReasonsText: `No ${word('reason', words)} list is set up yet; it is kept in Setup.`,
-            ...this.errorView(this.formErrors, ['teacherId', 'date', 'times'])
+            ...this.errorView(this.rec.errors, ['teacherId', 'date', 'times']),
+            status: this.rec.status,
+            ...this.heldView(this.rec),
+            // A new absence not made yet keeps Save, for a form filled in for the admin (from Today or a teacher's week).
+            showSave: !this.editingId
         };
     }
 
@@ -1352,10 +1491,12 @@ export default class KvellLeave extends LightningElement {
         return { ...this.comboView('filter'), noMatchesText: `No ${word('teacher', this.words)} with ${aWord('absence', this.words)} here is called that.` };
     }
 
+    /** A field of Record absence picked or changed: saved when it can be (SHOW-134). */
     editForm(event) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
-        this.form = { ...this.form, [field]: value };
+        this.rec = typedIn(this.rec, field, value, ERROR_GROUPS);
+        this.finishRecord();
     }
 
     /**
@@ -1368,7 +1509,10 @@ export default class KvellLeave extends LightningElement {
         const typed = search.trim().toLowerCase();
         const exact = this.comboSource(name).options.filter((t) => t.name.toLowerCase() === typed);
         const id = exact.length === 1 ? exact[0].id : '';
-        if (name === 'record') this.form = { ...this.form, search, teacherId: id };
+        if (name === 'record') {
+            this.recordSearch = search;
+            if (id !== this.form.teacherId) this.rec = typedIn(this.rec, 'teacherId', id);
+        }
         if (name === 'request') {
             this.draftSearch = search;
             this.setDraftTeacher(id);
@@ -1388,10 +1532,13 @@ export default class KvellLeave extends LightningElement {
         this.activeOption = Math.max(0, this.comboMatches(name).findIndex((t) => t.id === chosen));
     }
 
-    /** Leaving a field closes its list; the filter goes back to showing who it filters by. */
+    /** Leaving a field closes its list (the filter goes back to showing who it filters by) and finishes it: a teacher field saves (SHOW-134). */
     closeTeachers(event) {
         this.comboOpen = null;
-        if (event.currentTarget.dataset.combo === 'filter') this.filterSearch = null;
+        const name = event.currentTarget.dataset.combo;
+        if (name === 'filter') this.filterSearch = null;
+        if (name === 'record') this.finishRecord();
+        if (name === 'request') this.finishRequest();
     }
 
     /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes the list. */
@@ -1430,10 +1577,19 @@ export default class KvellLeave extends LightningElement {
     }
 
     pickTeacher(name, id) {
-        if (name === 'record') this.form = { ...this.form, teacherId: id, search: this.teacherName(id) };
+        if (name === 'record') {
+            this.recordSearch = null;
+            this.rec = typedIn(this.rec, 'teacherId', id);
+            this.comboOpen = null;
+            this.finishRecord();
+            return;
+        }
         if (name === 'request') {
             this.draftSearch = null;
             this.setDraftTeacher(id);
+            this.comboOpen = null;
+            this.finishRequest();
+            return;
         }
         if (name === 'filter') {
             this.filterSearch = null;
@@ -1442,18 +1598,17 @@ export default class KvellLeave extends LightningElement {
         this.comboOpen = null;
     }
 
-    /** The request's teacher changed: a change to save, as any other (LEAVE-12). */
+    /** The request's teacher changed: a change saved once finished, as any other (LEAVE-12). */
     setDraftTeacher(id) {
+        this.req = { ...this.req, errors: clearField(this.req.errors, 'teacherId') };
         if (id === this.draft.teacherId) return;
-        this.draft = { ...this.draft, teacherId: id };
-        this.dirty = true;
-        this.leaveAsked = null;
+        this.req = typedIn(this.req, 'teacherId', id);
         this.plan = null;
     }
 
     setFilter(id) {
         this.teacherFilter = id;
-        this.confirmRemoveId = null;
+        this.asking = NOT_ASKING;
     }
 
     /** A date as Kvell writes it ("Mon, Dec 7"), with the year when it isn't this year's; empty when there is none (U16). */
@@ -1461,61 +1616,103 @@ export default class KvellLeave extends LightningElement {
         return isDate(date) ? shortDate(date, this._today) : '';
     }
 
-    /** Record an absence: checked in words, then saved without a preview (D37). */
-    saveAbsence() {
-        const f = this.form;
-        const errors = [];
-        const add = (field, text) => errors.push({ field, text });
-        // Only an active teacher can be chosen (one sent from an inactive teacher's week is not);
-        // an absence being changed may keep the teacher it already has.
-        const kept = Boolean(this.editingId) && (this._data?.absences ?? []).some((a) => a.id === this.editingId && a.teacherId === f.teacherId);
-        if (!kept && !this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
-        if (!isDate(f.date)) add('date', 'Enter the date.');
-        if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
-        const record = { ...(this.editingId ? { id: this.editingId } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
-        if (!errors.length && !this.isHeld(f.date)) {
-            // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
-            this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
-            add(null, `Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. Press Save again in a moment.`);
-        }
-        if (!errors.length && alreadyAbsent(this._data?.absences, record, this.editingId)) {
-            add('date', `${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
-        }
-        this.refuse('formErrors', errors, 'record');
-        if (errors.length) return;
-        if (this.pendingRecord) {
-            this.say('Still saving the last one…');
-            return;
-        }
-        // Saved with a token (LEAVE-60): the form stays, Save unavailable, until the answer says what happened.
-        const token = `absence-${++absenceTokens}`;
-        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(record.start, record.end)}`;
-        this.pendingRecord = { token, date: f.date, done: `${this.editingId ? 'Changed' : 'Saved'}: ${what}.`, what };
-        this.comboOpen = null;
-        this.send({ type: 'saveRecord', kind: 'absence', record, token });
-        this.say(`Saving: ${what}…`);
-    }
-
-    get savingAbsence() {
-        return this.pendingRecord ? 'true' : null;
+    /** "Ben Sample's absence on Mon, Dec 7", for the status line. */
+    absenceName(f) {
+        const absence = word('absence', this.words);
+        const day = isDate(f.date) ? ` on ${shortDate(f.date)}` : '';
+        return f.teacherId ? `${this.teacherName(f.teacherId)}'s ${absence}${day}` : `The ${absence}${day}`;
     }
 
     /**
-     * LEAVE-60: an absence saved closes Record absence and says what it does to that day, counted in
-     * rooms (D83) from the records now held: "Saved: Avery, Mon, Dec 7, whole day. 4 rooms are under
-     * on Mon, Dec 7.", with Open Mon, Dec 7 in Coverage beside it. A refusal keeps the form as typed.
+     * Record absence's checks (D37: no preview): an active teacher (an absence being changed may keep
+     * the one it has), a date, times, the day's records held (LEAVE-22) and no clash. Returns the
+     * absence to save, or the problems.
      */
-    settleRecord(record, value, why) {
-        this.pendingRecord = null;
-        if (!value.ok) {
-            this.say(`Not saved: ${why(`the ${word('absence', this.words)} could not be saved`)}. It is still in the form; Save tries again.`);
-            return;
+    recordCheck(f) {
+        const errors = [];
+        const add = (field, text) => errors.push({ field, text });
+        const editing = this.editingId;
+        const keeps = Boolean(editing) && (this._data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
+        if (!keeps && !this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
+        if (!isDate(f.date)) add('date', 'Enter the date.');
+        if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
+        const record = { ...(editing ? { id: editing } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
+        if (!errors.length && !this.isHeld(f.date)) {
+            // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
+            this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
+            add(null, `Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. It saves once they are here.`);
         }
-        this.editingId = null;
-        this.recording = false;
-        this.formErrors = [];
-        this.form = { ...this.emptyForm(), date: record.date };
-        this.say(`${record.done} ${this.dayEffect(record.date)}`, record.date);
+        if (!errors.length && alreadyAbsent(this._data?.absences, record, editing)) {
+            add('date', `${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
+        }
+        return errors.length ? { errors: errorsOf(errors), record: null } : { errors: {}, record };
+    }
+
+    /**
+     * A finished change to Record absence saves (SHOW-134): a new absence is made the first time it
+     * can be saved, then changed; one save at a time. `submit` (Save, Enter, Try again) also takes a
+     * form filled in for the admin as finished, and moves focus to the first field in error.
+     */
+    finishRecord({ submit = false } = {}) {
+        if (!this.recording && !submit) return;
+        let st = this.rec;
+        const f = st.ed.draft;
+        if (submit && !this.editingId && !hasChanges(st.ed)) st = { ...st, ed: { ...st.ed, baseline: {} } };
+        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(f.wholeDay ? null : f.start, f.wholeDay ? null : f.end)}`;
+        const out = finish(st, {
+            check: (draft) => this.recordCheck(draft),
+            change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
+            about: { id: this.editingId, known: idsOf(this._data?.absences), what, date: f.date },
+            prefix: 'absence',
+            name: this.absenceName(f)
+        });
+        // Save pressed on a form nobody changed shows what is missing, but holds nothing as "Not saved yet".
+        this.rec = submit && !this.editingId && !hasChanges(this.rec.ed) && !out.change ? { ...out.st, ed: this.rec.ed, held: '' } : out.st;
+        if (out.change) {
+            this.comboOpen = null;
+            this.send(out.change);
+        }
+        if (submit) this.focusFirst('record', RECORD_ORDER, this.rec.errors);
+    }
+
+    saveAbsence() {
+        this.finishRecord({ submit: true });
+    }
+
+    tryRecordAgain() {
+        this.finishRecord({ submit: true });
+    }
+
+    /** Cancel: the absence as saved again (a new one not made yet: emptied); nothing is sent. */
+    cancelRecord() {
+        letGo(this.recordKey(this.editingId));
+        this.rec = { ...cancelEditor(this.rec), status: '' };
+        this.recordSearch = null;
+        this.focusNext = '[data-panel="record"] h2';
+    }
+
+    /**
+     * LEAVE-60: an absence saved says what it does to that day, counted in rooms (D83) from the
+     * records now held: "Saved: Avery, Mon, Dec 7, whole day. 4 rooms are under on Mon, Dec 7.", with
+     * Open Mon, Dec 7 in Coverage beside it, without taking focus from where the admin is working. A
+     * new one becomes the absence the editor changes. A refusal keeps the form as typed (the status
+     * line says so; the frame gives Salesforce's words).
+     */
+    settleRecord(settled) {
+        if (!settled.ok) return;
+        if (!settled.id) {
+            const made = madeBy(this._data?.absences, settled.known, (a) => a.teacherId === settled.draft.teacherId && a.date === settled.draft.date);
+            if (!made) {
+                // Saved, but not found: the editor starts afresh rather than make it a second time.
+                this.openRecord(null, { ...this.emptyForm(), date: settled.date });
+                this.tell(`Saved: ${settled.what}. Choose it in the list to change it.`, settled.date);
+                return;
+            }
+            this.editingId = made.id;
+            this.rec = { ...this.rec, ed: { draft: this.rec.ed.draft, baseline: this.absenceValues(made) } };
+        }
+        this.tell(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
+        if (settled.again) this.finishRecord();
     }
 
     /** What a day now looks like, in rooms under (D83), from the records held. */
@@ -1531,20 +1728,29 @@ export default class KvellLeave extends LightningElement {
 
     // ---------- shared ----------
 
-    /**
-     * Hold a form's refusals ({ field, text }) and, when one is about a field, move focus to the
-     * first field marked wrong after the render; one about no field leaves focus where it is.
-     */
-    refuse(key, errors, panelKey) {
-        this[key] = errors;
-        if (errors.some((e) => e.field)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"]`;
+    /** Accept's refusals ({ field, text }) on the request's form, focus moving to the first field marked (LEAVE-24). */
+    refuse(errors) {
+        this.req = { ...this.req, errors: errorsOf(errors) };
+        this.focusFirst('request', REQUEST_ORDER, this.req.errors);
+    }
+
+    /** Focus the first field in error in a form's own order; an error about no field leaves focus where it is. */
+    focusFirst(panelKey, order, errors) {
+        if (firstInError(order, errors)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"]`;
+    }
+
+    /** "Not saved yet", Cancel and (after a refusal) Try again: shown only while changes are held (SHOW-134). */
+    heldView(st) {
+        const held = heldReason(st);
+        return { held: Boolean(held), heldText: NOT_SAVED_YET, refused: held === 'refused' };
     }
 
     /**
      * Each field's error, beside it and describing it ({field}Error, {field}Invalid), and a short
-     * summary to announce: "Check the marked field(s)" and whatever is about no one field.
+     * summary to announce: "Check the marked field(s)" and whatever is about no one field ('note').
      */
-    errorView(errors, fields) {
+    errorView(byField, fields) {
+        const errors = Object.entries(byField ?? {}).map(([key, text]) => ({ field: key === 'note' ? null : key, text }));
         const view = {};
         for (const field of fields) {
             const text = errors
@@ -1569,6 +1775,25 @@ export default class KvellLeave extends LightningElement {
     say(text, date = null) {
         this.note = { text, date };
         this.focusNote = true;
+    }
+
+    /** Said in the same place, but focus stays where the admin is working (an autosave answered). */
+    tell(text, date = null) {
+        this.note = { text, date };
+    }
+
+    /** The screen goes (another screen chosen): nothing asks (D108); what can't be saved yet is kept for when the admin comes back. */
+    disconnectedCallback() {
+        if (this.req && this.chosenId) keep(this.requestKey(this.chosenId), this.req.ed);
+        keep(this.recordKey(this.editingId), this.rec.ed);
+    }
+
+    /** A new absence left when it couldn't be saved yet comes back with the screen (SHOW-134). */
+    connectedCallback() {
+        const left = kept(this.recordKey(null));
+        if (!left) return;
+        letGo(this.recordKey(null));
+        this.rec = resume(left);
     }
 
     /** A textarea's text can't be bound in the template; keep the add box showing what is held. */

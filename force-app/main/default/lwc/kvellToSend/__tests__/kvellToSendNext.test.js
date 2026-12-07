@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
+import { forgetKept } from 'c/kvellDraft';
 import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 // Every name is invented. Ana and Dov have addresses; Cara prefers Copy.
@@ -38,6 +39,7 @@ const click = async (el, sel) => {
 };
 
 afterEach(() => {
+    forgetKept();
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
 });
 
@@ -72,13 +74,13 @@ describe('MSG-30 Send and open next, so a run of messages goes in one pass', () 
         expect(text($(el, '[data-panel-title]'))).toBe('Cara Float');
     });
 
-    test('MSG-30 when the message didn\'t go, or the next one is gone meanwhile, nothing else opens; a changed text must be saved first', async () => {
+    test('MSG-30 when the message didn\'t go, or the next one is gone meanwhile, nothing else opens; a text that can\'t be saved holds it', async () => {
         const messages = [msg('m1', 't-ana'), msg('m2', 't-dov')];
         const el = render(centerWith(messages));
         const sent = saves(el);
         await click(el, '.kv-row[data-id="m1"]');
         const area = $(el, 'textarea[data-field="body"]');
-        area.value = 'Edited';
+        area.value = ' ';
         area.dispatchEvent(new CustomEvent('input'));
         await flush();
         await click(el, '[data-action="send-next"]');
@@ -97,17 +99,17 @@ describe('MSG-30 Send and open next, so a run of messages goes in one pass', () 
         el.saved = { token: sent()[1].token, ok: true };
         await flush();
         expect($(el, '[data-panel-title]')).toBeNull();
-        // A copy with changed text must be saved before it is marked sent.
+        // A copy with an empty text can't be marked sent until the text is fixed (SHOW-134).
         const copy = render(centerWith([msg('c1', 't-cara', { channel: 'copy' }), msg('c2', 't-dov')]));
         const copySent = saves(copy);
         await click(copy, '.kv-row[data-id="c1"]');
         const box = $(copy, 'textarea[data-field="body"]');
-        box.value = 'Changed';
+        box.value = '';
         box.dispatchEvent(new CustomEvent('input'));
         await flush();
         await click(copy, '[data-action="send-next"]');
         expect(copySent()).toEqual([]);
-        expect(text($(copy, '.status'))).toBe('Save the text first, or cancel your changes, so the record matches what you sent.');
+        expect(text($(copy, '.status'))).toBe('Fix the text first, or cancel your changes, so the record matches what you sent.');
     });
 });
 
@@ -137,8 +139,8 @@ describe('MSG-31 the changed-since tag names who edited when two admins work', (
         const area = $(el, 'textarea[data-field="body"]');
         area.value = 'My own words';
         area.dispatchEvent(new CustomEvent('input'));
+        area.dispatchEvent(new CustomEvent('change'));
         await flush();
-        await click(el, '[data-action="save-text"]');
         expect(sent()[0].record).toEqual({ id: 'm1', body: 'My own words', edited: true, changedSinceEdit: false, editedBy: 'u-me' });
         el.saved = { token: sent()[0].token, ok: true };
         await flush();

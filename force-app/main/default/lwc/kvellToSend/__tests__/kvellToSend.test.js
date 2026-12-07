@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
+import { forgetKept } from 'c/kvellDraft';
 import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
@@ -56,7 +57,21 @@ const click = async (el, sel) => {
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
+    forgetKept();
 });
+/** Type in the message's text and, unless told not to, leave the box (which finishes it). */
+/** The "Not saved yet" line, each control and word on its own. */
+const held = () => {
+    const line = $('[data-note="held"]');
+    return line ? [...line.children].map(text) : null;
+};
+async function typeText(value, leave = true) {
+    const area = $('textarea[data-field="body"]');
+    area.value = value;
+    area.dispatchEvent(new CustomEvent('input'));
+    if (leave) area.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
 
 describe('MSG-10 To send lists the drafts by date, and opens one in the panel', () => {
     test('drafts grouped by date, each with its teacher, how it goes and its tag; sent, failed and discarded aren\'t here', async () => {
@@ -134,33 +149,57 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
 });
 
 describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the admin\'s', () => {
-    test('changing and saving the text marks it edited; Cancel drops it; an empty text is refused', async () => {
+    test('SHOW-134 MSG-42 a changed text saves itself when left, marked edited; an empty one is held with its error, kept while away, and Cancel drops it', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'm1');
-        const area = $('textarea[data-field="body"]');
-        area.value = 'Hi Ana, new words';
-        area.dispatchEvent(new CustomEvent('input'));
+        // Typing alone sends nothing; leaving the box saves it, once.
+        await typeText('Hi Ana, new words ', false);
+        expect(sent()).toEqual([]);
+        $('textarea[data-field="body"]').dispatchEvent(new CustomEvent('change'));
         await flush();
-        await click(el, '[data-action="cancel-text"]');
-        expect(text($('.status'))).toBe('Your changes to the text were dropped.');
-        area.value = '   ';
-        area.dispatchEvent(new CustomEvent('input'));
-        await flush();
-        await click(el, '[data-action="save-text"]');
-        expect(text($('.status'))).toBe("A message can't be empty. Write something, or use Kvell's text.");
-        area.value = 'Hi Ana, new words ';
-        area.dispatchEvent(new CustomEvent('input'));
-        await flush();
-        await click(el, '[data-action="save-text"]');
         const [change] = sent();
-        expect(change).toMatchObject({ type: 'saveRecord', kind: 'message', record: { id: 'm1', body: 'Hi Ana, new words', edited: true, changedSinceEdit: false } });
-        await click(el, '[data-action="send"]');
-        expect(sent()).toHaveLength(1); // still saving: nothing more is sent
+        expect(change).toMatchObject({ type: 'saveRecord', kind: 'message', record: { id: 'm1', body: 'Hi Ana, new words', edited: true, changedSinceEdit: false }, token: expect.stringMatching(/^message-\d+$/) });
+        expect(text($('.status'))).toBe('Saving…');
         el.saved = { token: 'someone-else', ok: true };
+        await flush();
+        expect(text($('.status'))).toBe('Saving…');
+        el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'Hi Ana, new words', edited: true } : m)));
         el.saved = { token: change.token, ok: true };
         await flush();
-        expect(text($('.status'))).toBe('Saved.');
+        expect([text($('.status')), $('[data-note="held"]')]).toEqual(['Saved.', null]);
+        // An empty text can't be saved: said beside the box, tied to it, held, and nothing sent.
+        await typeText('   ');
+        const area = $('textarea[data-field="body"]');
+        const error = area.parentElement.querySelector('.kv-error');
+        expect([sent().length, area.getAttribute('aria-invalid'), area.getAttribute('aria-describedby') === error.id, text(error), held()])
+            .toEqual([1, 'true', true, "A message can't be empty. Write something, or use Kvell's text.", ['Cancel', 'Not saved yet']]);
+        // Left for another message and back, it is still there.
+        await choose(el, 'm2');
+        await choose(el, 'm1');
+        expect([$('textarea[data-field="body"]').value.trim(), held()]).toEqual(['', ['Cancel', 'Not saved yet']]);
+        await click(el, '[data-action="cancel-text"]');
+        expect([text($('.status')), $('textarea[data-field="body"]').value.trim(), $('[data-note="held"]'), sent().length]).toEqual(['Your changes to the text were dropped.', 'Hi Ana, new words', null, 1]);
+    });
+
+    test('SHOW-134 MSG-42 a refused text keeps what was typed, with Try again; Undo takes back a saved one', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words');
+        el.saved = { token: sent()[0].token, ok: false, error: 'Locked.' };
+        await flush();
+        expect([text($('.status')), $('textarea[data-field="body"]').value, held()])
+            .toEqual(["The message to Ana Example wasn't saved. What you typed is still here.", 'New words', ['Try again', 'Cancel', 'Not saved yet']]);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()[1].record.body).toBe('New words');
+        el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'New words', edited: true } : m)));
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        // Undo (in the frame) puts the old text back: its reload reaches the box.
+        el.data = standard();
+        await flush();
+        expect([$('textarea[data-field="body"]').value, $('[data-note="held"]'), sent()]).toEqual(['Hi t-ana', null, [sent()[0], sent()[1]]]);
     });
 
     test('changed since edited shows both texts; Use Kvell\'s text and Keep mine save the choice', async () => {
@@ -189,24 +228,31 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         ]);
     });
 
-    test('a changed text must be saved before it is sent or marked sent', async () => {
+    test('SHOW-134 MSG-42 Send and Mark as sent send what is saved: a text being typed saves first and the message goes after it; one that can\'t be saved holds them', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'm1');
-        const area = $('textarea[data-field="body"]');
-        area.value = 'Other words';
-        area.dispatchEvent(new CustomEvent('input'));
-        await flush();
+        await typeText('Other words', false);
         await click(el, '[data-action="send"]');
-        expect(text($('.status'))).toBe('Save the text first, or cancel your changes, so the teacher gets what you see.');
-        await choose(el, 'm3');
-        const copyArea = $('textarea[data-field="body"]');
-        copyArea.value = 'Other words';
-        copyArea.dispatchEvent(new CustomEvent('input'));
+        expect(sent().map((c) => c.type)).toEqual(['saveRecord']);
+        expect(text($('.status'))).toBe('Saving the text first. Sending the message to Ana Example…');
+        el.saved = { token: sent()[0].token, ok: true };
         await flush();
+        expect(sent()[1]).toEqual({ type: 'sendMessages', ids: ['m1'], token: expect.stringMatching(/^message-\d+$/) });
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        // Refused, the text holds the message back: nothing is sent.
+        await choose(el, 'm3');
+        await typeText('Copy words', false);
         await click(el, '[data-action="mark-sent"]');
-        expect(text($('.status'))).toBe('Save the text first, or cancel your changes, so the record matches what you sent.');
-        expect(sent()).toEqual([]);
+        el.saved = { token: sent()[2].token, ok: false, error: 'No.' };
+        await flush();
+        expect(text($('.status'))).toBe("The message to Cara Float wasn't saved. What you typed is still here. Nothing was sent.");
+        expect(sent()).toHaveLength(3);
+        await typeText('');
+        await click(el, '[data-action="mark-sent"]');
+        expect(text($('.status'))).toBe('Fix the text first, or cancel your changes, so the record matches what you sent.');
+        expect(sent()).toHaveLength(3);
     });
 });
 

@@ -106,11 +106,14 @@
 
                             <label class="kv-field">
                                 <span>{panel.textLabel}</span>
-                                <textarea class="kv-textarea body" data-field="body" rows="12" oninput={editText}>{panel.text}</textarea>
+                                <textarea class="kv-textarea body" data-field="body" rows="12" aria-invalid={panel.textInvalid} aria-describedby="message-text-error" oninput={editText} onchange={textDone}>{panel.text}</textarea>
+                                <span id="message-text-error" class="kv-error">{panel.textError}</span>
                             </label>
-                            <div lwc:if={panel.changed} class="kv-actions">
-                                <button class="kv-button kv-button_secondary kv-focus" data-action="save-text" disabled={panel.busy} onclick={saveText}>Save the text</button>
+                            <!-- The text saves itself when left (SHOW-134); only a text held unsent says "Not saved yet", with Cancel, and Try again after a refusal. -->
+                            <div lwc:if={panel.held} class="kv-actions" data-note="held">
+                                <button lwc:if={panel.refused} class="kv-button kv-button_secondary kv-focus" data-action="try-again" onclick={tryTextAgain}>Try again</button>
                                 <button class="kv-button kv-button_text kv-focus" data-action="cancel-text" onclick={cancelText}>Cancel</button>
+                                <span class="kv-label">{panel.heldText}</span>
                             </div>
 
                             <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
