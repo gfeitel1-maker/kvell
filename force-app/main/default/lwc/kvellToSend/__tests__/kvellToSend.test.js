@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { forgetKept } from 'c/kvellDraft';
-import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
+import { forgetOrphans, frameHeard, takeFrameNotes } from 'c/kvellAutosave';
 import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
@@ -290,13 +290,16 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         expect([sends(sent), text($('.status'))]).toEqual([[], 'Saved.']);
     });
 
-    test('MSG-42 the screen goes while the text saves: nothing is sent when the answer comes', async () => {
+    test('MSG-42 SHOW-134 the screen goes while the text saves: nothing is sent when the answer comes, and the frame says so', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'm1');
         await typeText('New words for Ana', false);
+        takeFrameNotes();
         await click(el, '[data-action="send"]');
         document.body.removeChild(el);
+        // Said through the frame, never silently dropped.
+        expect(takeFrameNotes()).toEqual(['Not sent: the message to Ana Example was still saving its text when you left. Open it and send it again.']);
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
         expect(sends(sent)).toEqual([]);

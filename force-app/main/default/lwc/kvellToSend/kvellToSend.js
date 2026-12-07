@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
-import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, tellFrame, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
 import { keep, kept, letGo, keptKeys } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
@@ -525,17 +525,18 @@ export default class KvellToSend extends LightningElement {
     }
 
     /** A Send waiting for its text: not sent, and said so, since the admin moved on. */
-    dropSendAfter() {
+    dropSendAfter(how = 'moved on') {
         const after = this.sendAfter;
         if (!after) return '';
         this.sendAfter = null;
         const m = this.messages.find((x) => x.id === after.id);
-        return `Not sent: the ${word('message', this.words)} to ${m ? this.nameOf(m) : 'the teacher'} was still saving its text when you moved on. Open it and send it again.`;
+        return `Not sent: the ${word('message', this.words)} to ${m ? this.nameOf(m) : 'the teacher'} was still saving its text when you ${how}. Open it and send it again.`;
     }
 
     /** The screen goes: a text not saved is kept for when the admin comes back (D108); a Send waiting for it never goes. */
     disconnectedCallback() {
-        this.sendAfter = null;
+        // A Send waiting for its text never goes once the screen has gone; the frame says so.
+        tellFrame(this.dropSendAfter('left'));
         if (this.text && this.chosenId && notSaved(this.text)) keep(this.textKey(this.chosenId), keptOf(this.text));
         // Text saves still waiting go to the frame, which answers them (SHOW-134); a Send never goes with them.
         handOff(merge(this.away, this.text?.saves));

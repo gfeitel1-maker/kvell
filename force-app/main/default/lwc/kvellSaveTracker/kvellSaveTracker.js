@@ -32,6 +32,7 @@
  */
 
 let tokens = 0; // every save's own token, across every screen in the tab
+const sentAt = new Map(); // token -> when it was sent, until it is answered (overdue)
 
 export const NO_SAVES = Object.freeze({ waiting: Object.freeze([]) });
 
@@ -43,6 +44,7 @@ const matches = (match) => {
 
 export function send(saves, change, about = {}, prefix = 'save') {
     const token = `${prefix}-${++tokens}`;
+    sentAt.set(token, Date.now());
     return {
         saves: { waiting: [...(saves?.waiting ?? []), { token, about }] },
         change: { ...change, token }
@@ -100,4 +102,24 @@ export function idsOf(list) {
 /** The record a save created: one not known before it that matches (`match` a function of the record). */
 export function madeBy(list, known, match = () => true) {
     return (list ?? []).find((r) => !known?.has(r.id) && match(r)) ?? null;
+}
+
+/** The frame heard an answer to `token` (whoever waits for it): it is no longer outstanding. */
+export function answered(token) {
+    sentAt.delete(token);
+}
+
+/**
+ * Tokens sent more than `ms` ago with no answer heard, oldest first, given up on as they are
+ * returned: the frame answers each as refused, so no save waits for ever (SHOW-134).
+ */
+export function overdue(now = Date.now(), ms = 60000) {
+    const late = [...sentAt].filter(([, at]) => now - at > ms).map(([token]) => token);
+    late.forEach((token) => sentAt.delete(token));
+    return late;
+}
+
+/** Every outstanding token forgotten (a test's fresh start). */
+export function forgetSent() {
+    sentAt.clear();
 }

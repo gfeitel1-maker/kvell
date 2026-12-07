@@ -190,6 +190,18 @@ describe('Kvell in Salesforce', () => {
 });
 
 describe('Kvell in Salesforce, the awkward moments', () => {
+    test('SHOW-134 every change sent with a token is answered: one Kvell doesn\'t know, and one asked about first', async () => {
+        const el = render();
+        await flush();
+        save(el, { type: 'nonsense', token: 'odd-1' });
+        await settle();
+        expect(app(el).saved).toEqual({ token: 'odd-1', ok: false, error: "Kvell couldn't save that change. Nothing was saved.", said: null });
+        applyChange.mockImplementationOnce(() => Promise.resolve({ ok: false, kind: 'ask', message: 'Kvell asks first: this saves 6 records.' }));
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'ask-1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'ask-1', ok: false, error: 'Kvell asks first: this saves 6 records.' });
+    });
+
     test('the data says which dates it holds; a load already under way is not started twice', async () => {
         const el = render();
         await flush();

@@ -281,3 +281,32 @@ export function frameHeard(saved) {
 export function forgetOrphans() {
     orphans = NO_SAVES;
 }
+
+// ---------- the latest records the frame holds ----------
+
+/** The frame notes the records it holds on every change (noteRecords), so a change sent after its screen has gone is planned against them (latestRecords). */
+let latest;
+
+export function noteRecords(data) {
+    latest = data;
+}
+
+export function latestRecords() {
+    return latest;
+}
+
+// ---------- words a screen leaves for the frame as it goes ----------
+
+let frameNotes = [];
+
+/** A screen going says something the admin must hear (a Send not made): the frame says it next. */
+export function tellFrame(text) {
+    if (text) frameNotes = [...frameNotes, text];
+}
+
+/** What screens that went left to say, taken by the frame. */
+export function takeFrameNotes() {
+    const notes = frameNotes;
+    frameNotes = [];
+    return notes;
+}

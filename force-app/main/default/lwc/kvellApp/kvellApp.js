@@ -7,7 +7,12 @@ import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
-import { frameHeard } from 'c/kvellAutosave';
+import { frameHeard, noteRecords, takeFrameNotes } from 'c/kvellAutosave';
+import { answered, overdue } from 'c/kvellSaveTracker';
+
+/** Said when a save was never answered: the frame gives up on it after a minute (SHOW-134). */
+export const NO_ANSWER = "Kvell didn't hear back about that save; check it, then Try again.";
+const NO_ANSWER_MS = 60000;
 import { SCREENS, screenOf, labelOf, targetOf } from './screens';
 
 let tokens = 0; // each change's own token (a cover added or removed, an Undo), so only the answer to it says whether it saved
@@ -94,6 +99,7 @@ export default class KvellApp extends LightningElement {
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
+            this.giveUpOnLate();
         }, 15000);
         this.onKey = (event) => {
             this.undoKey(event);
@@ -247,6 +253,23 @@ export default class KvellApp extends LightningElement {
         return this._saved;
     }
     set saved(value) {
+        this.hear(value);
+    }
+
+    /**
+     * A save never answered (the host lost it): after a minute it is answered here as refused, one at
+     * a time, so no editor waits for ever and Try again is offered (SHOW-134).
+     */
+    giveUpOnLate() {
+        const [token] = overdue(Date.now(), NO_ANSWER_MS);
+        if (!token) return;
+        this.frameNote = NO_ANSWER;
+        this.hear({ token, ok: false, error: NO_ANSWER, said: null });
+    }
+
+    /** An answer to a change sent with a token, from the host or given up on here. */
+    hear(value) {
+        if (value?.token) answered(value.token);
         this._saved = value;
         // A save handed over by a screen that has gone (SHOW-134): answered here, and a change kept
         // after it sent now, so nothing typed is lost with the screen.
@@ -339,6 +362,8 @@ export default class KvellApp extends LightningElement {
         return this.state.data;
     }
     set data(value) {
+        // The records held now, for a change a screen that has gone leaves to the frame (SHOW-134).
+        noteRecords(value);
         this.update({ data: value });
     }
 
@@ -891,6 +916,9 @@ export default class KvellApp extends LightningElement {
     }
 
     renderedCallback() {
+        // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
+        const notes = takeFrameNotes();
+        if (notes.length) this.frameNote = notes.join(' ');
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
@@ -932,4 +960,3 @@ function moveBy(date, unit, n) {
     const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
     return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Number(date.slice(8)), last)).padStart(2, '0')}`;
 }
-

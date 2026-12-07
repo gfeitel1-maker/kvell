@@ -211,7 +211,13 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** The answer to a change, once it and its reloads are done. An undo's answer is said by the frame beside Undo, so it isn't said twice. */
     saidAfter(change, result) {
-        if (!result) return;
+        // Every change sent with a token is answered, whatever happened, so no screen waits for ever:
+        // a change Kvell doesn't know, one asked about first, or one that failed before it began.
+        if (!result || result.asked) {
+            if (result?.asked) this.saving--; // its turn began
+            if (change.token) this.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
+            return;
+        }
         if (result.nothing) {
             if (change.token) this.saved = { token: change.token, ok: false, error: result.message, said: null };
             return;
