@@ -19,6 +19,11 @@ export const DEEP = `function deep(root, sel, out=[]) { root.querySelectorAll('*
 export async function startChrome({ width, height, port, profile, prelude = '' }) {
     const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run',
         '--disable-extensions', `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore' });
+    const giveUp = (e) => {
+        chrome.kill();
+        rmSync(profile, { recursive: true, force: true });
+        throw e;
+    };
     let url;
     for (let i = 0; i < 50 && !url; i++) {
         try {
@@ -27,12 +32,17 @@ export async function startChrome({ width, height, port, profile, prelude = '' }
         } catch { /* not up yet */ }
         if (!url) await sleep(200);
     }
-    if (!url) {
-        chrome.kill();
-        throw new Error('Chrome did not start');
+    if (!url) giveUp(new Error('Chrome did not start'));
+    let ws;
+    try {
+        ws = new WebSocket(url);
+        await new Promise((r, rej) => {
+            ws.addEventListener('open', r);
+            ws.addEventListener('error', () => rej(new Error("Couldn't connect to Chrome")));
+        });
+    } catch (e) {
+        giveUp(e);
     }
-    const ws = new WebSocket(url);
-    await new Promise((r) => ws.addEventListener('open', r));
     let id = 0;
     const waiting = new Map();
     ws.addEventListener('message', (m) => {
