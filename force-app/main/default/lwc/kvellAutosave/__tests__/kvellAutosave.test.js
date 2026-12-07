@@ -277,4 +277,17 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(isWaiting({ saves: takeOrphans((key) => key.startsWith('teachers:')) })).toBe(true);
         expect(frameHeard({ token: three.change.token, ok: true })).toBeNull();
     });
+
+    test('SHOW-134 an outcome that can\'t be told is never said as "wasn\'t saved"', () => {
+        const out = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const unknown = { token: out.change.token, ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+        expect(answer(out.st, unknown).st.status).toBe("Kvell can't tell whether Pre-K saved. What you typed is still here; check it, then Try again.");
+        expect(answerAway(out.st.saves, unknown).status).toBe("Kvell can't tell whether Pre-K saved. What you typed is kept; open it again to check.");
+        // A new record whose outcome can't be told keeps what finds it.
+        const made = finish(typed(start({ id: null, name: 'Blue', childCount: '' }), 'childCount', '3'), { ...opts, name: 'Blue', about: { isNew: true, known: new Set(['r1']) } });
+        const st = answer(made.st, { ...unknown, token: made.change.token }).st;
+        expect(st.making).toEqual({ name: 'Blue', known: ['r1'] });
+        expect(madeFrom(st, [{ id: 'r9', name: 'Blue' }]).id).toBe('r9');
+    });
 });
+

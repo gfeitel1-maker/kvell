@@ -6,7 +6,7 @@ import {
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
-import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason, handOff, takeOrphans } from 'c/kvellAutosave';
+import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason, handOff, takeOrphans } from 'c/kvellAutosave';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
@@ -66,6 +66,7 @@ export default class KvellRooms extends LightningElement {
     }
     set data(value) {
         this.records = value;
+        this.adoptMade();
         this.refresh();
         this.chooseWanted();
     }
@@ -131,6 +132,26 @@ export default class KvellRooms extends LightningElement {
             if (made) this.becomeMade(settled, made);
         }
         if (settled.again) this.autosave();
+    }
+
+    /**
+     * A new room or age group whose save was refused, or whose outcome can't be told, may have been
+     * made after all: looked for on every reload and, once there, adopted, so Add is never offered
+     * for one that exists; a change typed since goes to it (SHOW-134).
+     */
+    adoptMade() {
+        const st = this.editing;
+        if (!st?.making || this.chosen?.id || isWaiting(st)) return;
+        const kind = this.chosen.kind;
+        const made = madeFrom(st, kind === 'room' ? this.roomList : this.groupList, (r) => nameOf(r) === st.making.name);
+        if (!made) return;
+        letGo(keyOf(this.chosen));
+        this.chosen = { kind, id: made.id };
+        const stored = kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
+        this.editing = { ...resume({ draft: { ...st.ed.draft, id: made.id }, baseline: stored }), status: SAVED };
+        this.status = SAVED;
+        this.opener = rowOf(this.chosen);
+        this.autosave();
     }
 
     /** The open room or age group as the records hold it now, in the editor's shape (null for a new one). */

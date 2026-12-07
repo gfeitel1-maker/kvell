@@ -1455,3 +1455,47 @@ describe('SHOW-134 re-review: saves outlive the screen; a new room is never made
         expect(handler.mock.calls.at(-1)[0].detail.change.record).toMatchObject({ childCount: 9, displayOrder: 4 });
     });
 });
+
+describe('SHOW-134 round 4: a new room made after all is adopted, never added twice', () => {
+    const blue = () => {
+        const data = withExtras();
+        return { ...data, rooms: [...data.rooms, { id: 'r-blue', name: 'Blue', displayOrder: 3, childCount: 10, active: true, ageGroupIds: [] }] };
+    };
+    const startBlue = async (el) => {
+        $(el, '[data-action="add-room"]').click();
+        await flush();
+        await type(el, 'name', 'Blue');
+        await type(el, 'childCount', '10');
+        await addNew(el);
+    };
+
+    test('SHOW-134 a slow Add room answered late adopts the room: no second one', async () => {
+        const el = render();
+        const handler = saved(el);
+        await startBlue(el);
+        await type(el, 'displayOrder', '7');
+        await leave(el, 'displayOrder');
+        el.data = blue();
+        await flush();
+        await answer(el, handler, 0);
+        expect([$(el, 'form h2').textContent, $(el, '[data-action="add-new"]')]).toEqual(['Blue', null]);
+        expect(handler.mock.calls.map((c) => c[0].detail.change.record.id ?? 'new')).toEqual(['new', 'r-blue']);
+    });
+
+    test('SHOW-134 an Add room whose outcome can\'t be told, then the room appears on reload: adopted, Add gone, a later change goes to it', async () => {
+        const el = render();
+        const handler = saved(el);
+        await startBlue(el);
+        await answer(el, handler, 0, false, "Kvell can't tell whether that saved; check it, then Try again.");
+        expect($(el, '.kv-status').textContent).toBe("Kvell can't tell whether Blue saved. What you typed is still here; check it, then Try again.");
+        expect($(el, '[data-action="add-new"]')).not.toBeNull();
+        await type(el, 'displayOrder', '7');
+        el.data = blue();
+        await flush();
+        await flush();
+        expect([$(el, 'form h2').textContent, $(el, '[data-action="add-new"]')]).toEqual(['Blue', null]);
+        expect(handler).toHaveBeenCalledTimes(2);
+        expect(handler.mock.calls[1][0].detail.change.record).toMatchObject({ id: 'r-blue', displayOrder: 7 });
+    });
+});
+

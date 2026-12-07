@@ -83,6 +83,9 @@ export const SAVING = 'Saving…';
 export const SAVED = 'Saved.';
 export const NOT_SAVED_YET = 'Not saved yet';
 
+/** The host's answer for a call whose outcome can't be told ("Kvell can't tell whether …"). */
+const unknownAnswer = (saved) => /can't tell whether/i.test(String(saved?.error ?? ''));
+
 const elsewhereWords = (who) => `${who} was changed elsewhere; check before saving.`;
 
 export function start(values) {
@@ -169,7 +172,8 @@ export function answer(st, saved, stored) {
     if (settled.ok) return { st: { ...st, saves, again: false, status: st.conflicts?.length ? st.status : SAVED }, settled: { ...settled, again } };
     const who = settled.name || 'That change';
     let ed = refused(st.ed, settled.before);
-    let status = `${who} wasn't saved. What you typed is still here.`;
+    // An outcome that can't be told is never said as "wasn't saved" (SHOW-134).
+    let status = unknownAnswer(saved) ? `Kvell can't tell whether ${who} saved. What you typed is still here; check it, then Try again.` : `${who} wasn't saved. What you typed is still here.`;
     let conflicts = [];
     if (stored) {
         // Refused, perhaps over someone else's change: the fields not typed take what the records
@@ -232,7 +236,7 @@ export function answerAway(saves, saved) {
         return {
             saves: out.saves,
             settled,
-            status: `${who} wasn't saved. What you typed is kept; open it again to finish.`,
+            status: unknownAnswer(saved) ? `Kvell can't tell whether ${who} saved. What you typed is kept; open it again to check.` : `${who} wasn't saved. What you typed is kept; open it again to finish.`,
             kept: { draft: later?.draft ?? settled.draft, baseline: settled.before, refused: true, ...(settled.isNew ? { making: { name: settled.name, known: [...(settled.known ?? [])] } } : {}) },
             change: null
         };
