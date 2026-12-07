@@ -932,3 +932,39 @@ describe('SETUP-80 one way to word a special day (D104)', () => {
         expect(specialDayWords({ closed: false, openTime: '09:30' }, {}, ['Pre-K'])).toBe('Pre-K opens at 9:30 AM');
     });
 });
+
+describe('SHOW-134 the Calendar holds a file read and not added', () => {
+    test('SETUP-42 SHOW-134 a special day\'s editor closed while its save waits: the answer is still said, and a refusal keeps what was typed', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        expect($(el, '.editor')).toBeNull();
+        await answer(el, center(), false, 'No.');
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is kept; open it again to finish.");
+        await click(el, '[data-action="add-special"]');
+        expect($(el, '[data-special="label"]').value).toBe('Snow');
+    });
+
+
+    test('SETUP-43 SETUP-48 SHOW-134 a file read and not added comes back, with the admin\'s changes, when the Calendar is shown again; cleared, it doesn\'t', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await type($(el, 'tr[data-key="ev-0"] .guess-kind'), 'none', 'change');
+        // The Calendar goes (another screen is chosen): nothing asks, nothing is sent.
+        document.body.removeChild(el);
+        const back = render();
+        await flush();
+        expect(text(back, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        expect(rows(back)[0]).toMatchObject({ kind: 'none', said: 'Changed by you' });
+        expect(text(back, '.kv-status')).toBe('The list from school.ics is still here; nothing from it is added yet.');
+        await click(back, '[data-action="clear-file"]');
+        document.body.removeChild(back);
+        const again = render();
+        await flush();
+        expect($(again, '.review-title')).toBeNull();
+    });
+});

@@ -5,12 +5,12 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
-import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, merge, aboutFor } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -199,9 +199,9 @@ export default class KvellSetup extends LightningElement {
         const records = this.source ?? {};
         for (const key of SECTIONS) {
             const st = this.edits[key];
-            const w = (st?.saves?.waiting ?? []).find((x) => x.token === value.token);
-            if (!w) continue;
-            const confirmed = value.ok && !w.about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const about = aboutFor(st?.saves, value);
+            if (!about) continue;
+            const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
             const out = answer(st, confirmed);
             const stored = storedOf(key, records);
             let next = follow(out.st, stored, this.sectionLabel(key));
@@ -220,6 +220,16 @@ export default class KvellSetup extends LightningElement {
                 if (out.settled.again) this.finishSpecialNow(false);
                 return;
             }
+        }
+        // A special day's save from an editor since closed is still answered here (SHOW-134): "Saved.",
+        // or not saved, its draft kept as typed to open again.
+        const away = aboutFor(this.saves, value);
+        if (away?.specialDay) {
+            const out = answerAway(this.saves, confirmSpecial(away, value, records));
+            this.saves = out.saves;
+            if (out.kept) keep(away.key, out.kept);
+            this.status = out.settled.ok ? this.overall(SAVED) : out.status;
+            return;
         }
         const { saves, settled } = settle(this.saves, value);
         if (!settled) return;
@@ -1013,7 +1023,7 @@ export default class KvellSetup extends LightningElement {
         const st = this.special;
         this.keepSpecial(st);
         // Its save still waiting is still counted (SETUP-7) and still answered here.
-        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.special = null;
     }
 

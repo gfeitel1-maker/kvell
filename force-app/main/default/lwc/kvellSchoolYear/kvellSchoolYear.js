@@ -11,12 +11,14 @@ import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     placedHours, programProblems, programRecord, placementProblems
 } from 'c/kvellCalendarRules';
-import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
+
+const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
@@ -184,19 +186,31 @@ export default class KvellSchoolYear extends LightningElement {
         }
         for (const which of ['programEd', 'placingEd']) {
             const st = this[which];
-            const w = (st?.saves?.waiting ?? []).find((x) => x.token === value.token);
-            if (!w) continue;
-            const confirmed = value.ok && !w.about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const about = aboutFor(st?.saves, value);
+            if (!about) continue;
+            const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
             const out = answer(st, confirmed);
             this[which] = out.st;
-            w.about.settle(out.settled, records);
+            about.settle(out.settled, records);
             if (out.settled.again) this[which === 'programEd' ? 'finishProgram' : 'finishPlacing'](false);
+            return;
+        }
+        // A save of an editor since closed is still answered here (SHOW-134): "Saved.", or not
+        // saved, its draft kept as typed for when it is opened again.
+        const away = aboutFor(this.saves, value);
+        if (away?.key && away.draft) {
+            const confirmed = away.specialDay
+                ? confirmSpecial(away, value, records)
+                : value.ok && away.matches && !away.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const out = answerAway(this.saves, confirmed);
+            this.saves = out.saves;
+            if (out.kept) keep(away.key, out.kept);
+            this.status = out.status;
             return;
         }
         const { saves, settled } = settle(this.saves, value);
         if (!settled) return;
         this.saves = saves;
-        // A save of an editor since closed has nothing left to settle: only said.
         if (!settled.done) {
             this.status = settled.ok ? SAVED : `${settled.name || 'That change'} wasn't saved.`;
             return;
@@ -212,6 +226,20 @@ export default class KvellSchoolYear extends LightningElement {
     disconnectedCallback() {
         this.leaving = true;
         this.closeEditors();
+        // A school-calendar file read and not yet added is held too, for when the admin comes back
+        // (SETUP-43, SHOW-134); never while its days are being added.
+        if (this.file && !this.addingDays) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
+        else letGo(FILE_KEY);
+    }
+
+    /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
+    connectedCallback() {
+        const held = kept(FILE_KEY);
+        if (!held) return;
+        letGo(FILE_KEY);
+        this.file = held.draft.file;
+        this.edits = held.draft.edits ?? {};
+        this.status = `The list from ${this.file.name} is still here; nothing from it is added yet.`;
     }
 
     get hasData() {
@@ -700,7 +728,7 @@ export default class KvellSchoolYear extends LightningElement {
                 return;
             }
         }
-        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays });
+        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays, key: specialKey(this.special.ed.draft, this.chosen) });
         this.special = out.st;
         if (out.change) {
             letGo(specialKey(out.st.ed.draft, this.chosen));
@@ -721,7 +749,7 @@ export default class KvellSchoolYear extends LightningElement {
         const key = specialKey(st.ed.draft, this.chosen);
         if (notSaved(st)) keep(key, st.ed);
         else letGo(key);
-        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.special = null;
     }
 
@@ -918,7 +946,7 @@ export default class KvellSchoolYear extends LightningElement {
             const key = `calendar:program:${this.programId}`;
             if (notSaved(st)) keep(key, st.ed);
             else letGo(key);
-            if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+            if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         }
         this.programId = null;
         this.programEd = null;
@@ -1097,6 +1125,7 @@ export default class KvellSchoolYear extends LightningElement {
             },
             change: (r) => ({ type: 'saveRecord', kind: 'program', record: r }),
             about: {
+                key: `calendar:program:${id}`,
                 matches: (data) => Boolean(find(data)),
                 settle: (settled, data) => {
                     const saved = find(data);
@@ -1360,7 +1389,7 @@ export default class KvellSchoolYear extends LightningElement {
         const key = this.placingKey(st.ed.draft);
         if (notSaved(st)) keep(key, st.ed);
         else letGo(key);
-        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
         this.placingEd = null;
     }
 
@@ -1553,6 +1582,7 @@ export default class KvellSchoolYear extends LightningElement {
             },
             change: (record) => ({ type: 'saveRecord', kind: 'programDay', record }),
             about: {
+                key: this.placingKey(d),
                 matches: (data) => Boolean(placed(data)),
                 settle: (settled, data) => {
                     const name = nameOf(this.programs.find((p) => p.id === sent.draft.programId));

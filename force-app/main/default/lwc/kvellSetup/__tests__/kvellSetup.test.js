@@ -1174,11 +1174,37 @@ describe('setup, saving once and what the rules would refuse', () => {
         await enterSnow();
         expect(errors(el).slice(1)).toEqual(['Snow already closes the center that day: a special day must change something.']);
         expect(sent()).toHaveLength(1);
-        // Refused, the first one is gone: the same day can be entered again.
+        // Refused, the first one is gone: the same day can be entered again. Its editor closed, the
+        // answer is still said, and what was typed is kept (SHOW-134).
         await answer(el, center(), { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved.");
+        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved. What you typed is kept; open it again to finish.");
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-7 SHOW-134 a special day\'s editor closed while its save waits: the answer still says "Saved.", or keeps what was typed to open again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2026-12-18');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        const made = center();
+        made.center.specialDays.push({ id: 's-snow2', date: '2026-12-18', label: 'Snow', closed: true, roomIds: [] });
+        await answer(el, made);
+        expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        // Refused after Close: said, and Add brings back what was typed.
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Ice');
+        await type(special(el, 'date'), '2026-12-21');
+        expect(sent()).toHaveLength(2);
+        await click(el, '[data-action="close-special"]');
+        await answer(el, made, { ok: false });
+        expect($(el, '[role="status"]').textContent).toBe("Ice wasn't saved. What you typed is kept; open it again to finish.");
+        await click(el, '.add-special');
+        expect(special(el, 'label').value).toBe('Ice');
     });
 
     test('SETUP-7 SHOW-134 one save at a time: a new center is made once, changes finished meanwhile going once it is answered', async () => {

@@ -5,7 +5,7 @@ import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays
 import { shortDate } from 'c/kvellDateTime';
 import { NOT_SAVED_YET, start, resume, finish, answer, follow } from 'c/kvellAutosave';
 import { kept } from 'c/kvellDraft';
-import { idsOf, madeBy } from 'c/kvellSaveTracker';
+import { idsOf, madeBy, aboutFor, waitingFor } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 
 const TIMES = ['openTime', 'closeTime'];
@@ -45,12 +45,13 @@ export function openSpecial(held, date, where = '') {
  * change to send, with its token. A new day carries the ids known before it, so the day it made is
  * found (SETUP-7: never made twice).
  */
-export function finishSpecial(st, { data, words, sent }) {
+export function finishSpecial(st, { data, words, sent, key }) {
     const d = st.ed.draft;
     return finish(st, {
         check: (draft) => checkSpecialDay(draft, { data, words, sent }),
         change: (record) => ({ type: 'saveRecord', kind: 'specialDay', record }),
-        about: { isNew: !d.id, known: idsOf(daysIn(data)) },
+        // `key`: where its draft is kept, so a refusal answered after the editor closed keeps it there.
+        about: { isNew: !d.id, known: idsOf(daysIn(data)), key: key ?? specialKey(d), specialDay: true },
         name: d.label?.trim() || d.original || 'The special day',
         prefix: 'special'
     });
@@ -71,11 +72,11 @@ function holds(data, about) {
  * the editor changes from then on, keeping what was typed. `settled` is null for anyone else's answer.
  */
 export function answerSpecial(st, value, data) {
-    const waiting = (st?.saves?.waiting ?? []).find((w) => w.token === value?.token);
-    if (!waiting) return { st, settled: null };
+    const waited = aboutFor(st?.saves, value);
+    if (!waited) return { st, settled: null };
     // What was sent, as the records should now hold it.
-    const about = { ...waiting.about, record: specialDayRecord(waiting.about.draft) };
-    const confirmed = value.ok && !holds(data, about) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+    const about = { ...waited, record: specialDayRecord(waited.draft) };
+    const confirmed = confirmSpecial(waited, value, data);
     const out = answer(st, confirmed);
     if (!about.isNew || out.st.ed.draft.id) return out;
     const record = about.record;
@@ -87,17 +88,28 @@ export function answerSpecial(st, value, data) {
 }
 
 /**
+ * SETUP-7, SETUP-42: an answer of yes to a special day's save counts only once the reloaded records
+ * hold what was sent; otherwise it is answered as not confirmed.
+ */
+export function confirmSpecial(about, value, data) {
+    if (!value?.ok || holds(data, { ...about, record: specialDayRecord(about.draft) })) return value;
+    return { ...value, ok: false, error: "Salesforce didn't confirm it" };
+}
+
+/**
  * SETUP-7, SETUP-93: the new special days sent and not yet in the records, from any of a screen's
  * saves still waiting (an editor's, one since closed, or a file's days being added: `about.newDays`),
  * each with a stand-in id, so the checks count them and the same day is never sent twice.
  */
 export function sentDays(saveLists, data) {
     const out = [];
+    let n = 0;
     for (const saves of saveLists) {
-        for (const w of saves?.waiting ?? []) {
-            const records = w.about?.newDays ?? (w.about?.isNew && w.about.draft ? [specialDayRecord(w.about.draft)] : []);
+        for (const about of waitingFor(saves)) {
+            n++;
+            const records = about?.newDays ?? (about?.isNew && about.draft ? [specialDayRecord(about.draft)] : []);
             records.forEach((record, i) => {
-                if (!holds(data, { known: w.about.known ?? new Set(), record })) out.push({ ...record, id: `sent:${w.token}:${i}` });
+                if (!holds(data, { known: about.known ?? new Set(), record })) out.push({ ...record, id: `sent:${n}:${i}` });
             });
         }
     }
