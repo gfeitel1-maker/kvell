@@ -165,7 +165,7 @@ describe('the frame on a phone', () => {
         const phone = css.slice(css.indexOf('@media (max-width: 599.98px)'));
         expect(phone).toMatch(/\.side \{\s*display: none;/);
         expect(phone).toMatch(/\.side_open \{\s*position: fixed;\s*inset: 0;/);
-        expect(phone).toMatch(/\.toolbar \{\s*position: sticky;\s*top: 0;/);
+        expect(phone).toMatch(/\.toolbar \{\s*position: sticky;\s*top: var\(--kv-host-top, 0px\);/);
         expect(phone).toMatch(/\.toolbar \.search \{\s*display: none;/);
         expect(phone).toMatch(/\.menu-button \{\s*display: inline-flex;/);
         expect(css).toMatch(/@media \(min-width: 721px\) and \(max-width: 1179\.98px\)/);
