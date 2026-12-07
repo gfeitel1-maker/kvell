@@ -14,10 +14,10 @@
  */
 import { word, Word } from 'c/kvellWords';
 import { readTime as readAnyTime, clock } from 'c/kvellDateTime';
+import { emailError } from 'c/kvellFieldErrors';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const EMAIL = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 
 /** Header and alias text, compared without case or punctuation. */
@@ -62,7 +62,8 @@ function sheetDefinitions(words) {
         const n = wholeNumber(v, 0);
         return n !== null && n <= 9999 ? n : null;
     };
-    const email = (v) => (EMAIL.test(cellText(v)) && cellText(v).length <= 80 ? cellText(v) : null);
+    // A teacher's Email__c is an Email field, which holds 80 characters; checked as the Teachers screen checks it.
+    const email = (v) => (cellText(v) && !emailError(cellText(v), 80) ? cellText(v) : null);
     return {
         ageGroups: {
             title: W('ageGroups'),

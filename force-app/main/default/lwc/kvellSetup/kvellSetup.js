@@ -8,13 +8,14 @@ import { isDate, shortDate } from 'c/kvellDateTime';
 import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
-import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
+import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
+const KVELL_EMAIL_LENGTH = 255; // the center's Kvell_Email__c is Text(255)
 const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
@@ -601,9 +602,8 @@ export default class KvellSetup extends LightningElement {
         // Kvell's own email address (ACCESS-36): optional, since it exists only once someone makes it in
         // Salesforce; when typed, it must look like an address, or forwarding to it would go nowhere.
         const kvellEmail = (d.kvellEmail ?? '').trim();
-        if (kvellEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kvellEmail) || kvellEmail.length > 255)) {
-            errors.kvellEmail = kvellEmail.length > 255 ? 'An email address can be at most 255 characters.' : "That doesn't look like an email address. Copy it whole, with the @ and everything after it.";
-        }
+        // Kvell_Email__c is Text(255); the address is checked as a teacher's is (one rule, one wording).
+        if (emailError(kvellEmail, KVELL_EMAIL_LENGTH)) errors.kvellEmail = emailError(kvellEmail, KVELL_EMAIL_LENGTH);
         if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
