@@ -3,6 +3,7 @@ import KvellSchoolYear from 'c/kvellSchoolYear';
 import { repeatWords } from 'c/kvellCalendarRules';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, errorsOf } from 'kvell-test/fieldDriver';
 
 // Special days that repeat weekly (R23) on the Calendar, and rooms with their own hours (R24). Every name is invented.
 const FRIDAYS = { id: 's-fri', date: '2026-12-04', repeatUntil: '2027-01-29', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };
@@ -45,21 +46,10 @@ async function click(el, s) {
     else $(el, s).click();
     await flush();
 }
-// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
-async function type(input, value, kind = 'input') {
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent(kind));
-    }
-    await flush();
-}
+// Kvell's time and date fields (U5) are typed into as a person does, then left; a plain control gets `kind` only.
+const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind] });
 /** The repeat's errors, those inside Kvell's date field included. */
-const repeatErrors = (el) => $$(el, '.repeat .kv-error, .repeat c-kvell-date-field').flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e])).map((e) => e.textContent);
+const repeatErrors = (el) => errorsOf($$(el, '.repeat .kv-error, .repeat c-kvell-date-field'));
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));

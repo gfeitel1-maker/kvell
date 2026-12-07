@@ -14,6 +14,7 @@ import { planDay, coverOptions } from 'c/coverageRules';
 import { utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, pressIn, isKvellField, shownError, shownText, labelOf, descriptionOf, markedWrong, markedRequired } from 'kvell-test/fieldDriver';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
 const REASON = 'Private reason 7731';
@@ -61,11 +62,13 @@ async function choose(el, id) {
     await flush();
 }
 /**
- * Set a field as the admin does. Kvell's own fields (date, time and teacher: components) are typed
- * into, in the box inside them, then left (a change); a list (select) is left once chosen.
+ * Set a field as the admin does. Kvell's own fields (date and time: fieldDriver; teacher: its box)
+ * are typed into, then left (a change); a list (select) is left once chosen.
  */
 async function setField(root, sel, value, type = 'change') {
     const host = root.querySelector(sel);
+    if (isKvellField(host)) return typeInto(host, value, { how: type });
+    // A teacher field (kvellTeacherPicker) is typed into in its own box.
     const node = host.shadowRoot ? host.shadowRoot.querySelector('input') : host;
     if (node.type === 'checkbox') node.checked = value;
     else node.value = value;
@@ -101,8 +104,22 @@ function deepAll(node, sel) {
     }
     return out;
 }
+/** Every field error shown under `node`, in page order: Kvell's date and time fields say theirs (fieldDriver), other components' are found inside them. */
+function fieldErrors(node) {
+    const out = [];
+    for (const child of node.children ?? []) {
+        if (isKvellField(child)) {
+            out.push(shownError(child));
+            continue;
+        }
+        if (child.matches('.kv-error[id]')) out.push(child.textContent);
+        if (child.shadowRoot) out.push(...fieldErrors(child.shadowRoot));
+        out.push(...fieldErrors(child));
+    }
+    return out;
+}
 function problems(el, scope = '') {
-    const fields = (scope ? $$(el, scope) : [el.shadowRoot]).flatMap((r) => deepAll(r, '.kv-error[id]')).map(text).filter(Boolean);
+    const fields = (scope ? $$(el, scope) : [el.shadowRoot]).flatMap(fieldErrors).map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean);
     return [...fields, ...$$(el, `${scope} .errors li:not([data-fields="true"])`).map(text)];
 }
 /**
@@ -1643,10 +1660,10 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         const el = render();
         await showAbsences(el);
         await click(el, 'tr[data-id="a-1"] [data-action="change"]');
-        const dateBox = () => panel(el, 'record').querySelector('[data-field="date"]').shadowRoot.querySelector('input');
-        await key(dateBox(), 'Tab');
+        const date = () => panel(el, 'record').querySelector('[data-field="date"]');
+        await pressIn(date(), 'Tab');
         expect(panel(el, 'record')).not.toBeNull();
-        await key(dateBox(), 'Escape');
+        await pressIn(date(), 'Escape');
         expect([panel(el, 'record'), el.shadowRoot.activeElement === $(el, 'tr[data-id="a-1"] [data-action="change"]')]).toEqual([null, true]);
     });
 
@@ -1655,10 +1672,7 @@ describe('LEAVE-20 usable by keyboard and screen reader', () => {
         const sent = saves(el);
         await showAbsences(el);
         await click(el, 'tr[data-id="a-2"] [data-action="change"]');
-        const endBox = panel(el, 'record').querySelector('[data-field="end"]').shadowRoot.querySelector('input');
-        endBox.value = '11:30a';
-        endBox.dispatchEvent(new CustomEvent('input'));
-        await key(endBox, 'Escape');
+        await typeInto(panel(el, 'record').querySelector('[data-field="end"]'), '11:30a', { how: 'escape' });
         expect([panel(el, 'record'), sent().map((c) => [c.record.id, c.record.end])]).toEqual([null, [['a-2', '11:30']]]);
     });
 });
@@ -1704,6 +1718,10 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
     // A field may be described by a hint as well; its error is the description that is a .kv-error.
     // One of Kvell's fields (date, time, teacher: a component) holds its box and its error inside it.
     const errorOf = (el, control) => {
+        // Kvell's date and time fields: marked, and described by their own error or the pair's one
+        // error read with them (From, kvellTimeField's sharedError), the hint left out.
+        if (isKvellField(control)) return [String(markedWrong(control)), descriptionOf(control).slice(control.hint ? 1 : 0).map((t) => t.replace(/\s+/g, ' ').trim()).join(' ')];
+        // A teacher field (kvellTeacherPicker) holds its box and error in its own root.
         const root = control.shadowRoot ?? el.shadowRoot;
         const box = control.shadowRoot ? root.querySelector('input') : control;
         return [
@@ -2525,12 +2543,12 @@ describe('LEAVE-9 the request\'s days, with the last day\'s hint under it (U8)',
         data.requests[1] = { ...data.requests[1], endDate: '2027-01-04' };
         const el = render(data);
         await choose(el, 'rq-2');
-        const box = (field) => $(el, `[data-field="${field}"]`).shadowRoot.querySelector('input');
-        expect([box('startDate').value, box('endDate').value]).toEqual(['Mon, Dec 21', 'Mon, Jan 4, 2027']);
-        const start = $(el, '[data-field="startDate"]').shadowRoot;
-        expect([text(start.querySelector('label')), start.querySelector('input').getAttribute('aria-required')]).toEqual(['First day (required)', 'true']);
+        const shown = (field) => shownText($(el, `[data-field="${field}"]`));
+        expect([shown('startDate'), shown('endDate')]).toEqual(['Mon, Dec 21', 'Mon, Jan 4, 2027']);
+        const start = $(el, '[data-field="startDate"]');
+        expect([labelOf(start), markedRequired(start)]).toEqual(['First day (required)', true]);
         await choose(el, 'rq-5');
-        expect([box('startDate').value, box('endDate').value]).toEqual(['', '']);
+        expect([shown('startDate'), shown('endDate')]).toEqual(['', '']);
     });
 });
 
@@ -2540,11 +2558,11 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         const sent = saves(el);
         await choose(el, 'rq-1');
         const p = panel(el, 'request');
-        const box = (field) => p.querySelector(`[data-field="${field}"]`).shadowRoot.querySelector('input');
-        expect([box('startDate').value, box('start').value, box('end').value]).toEqual(['Wed, Dec 9', '1:00 PM', '5:00 PM']);
+        const shown = (field) => shownText(p.querySelector(`[data-field="${field}"]`));
+        expect([shown('startDate'), shown('start'), shown('end')]).toEqual(['Wed, Dec 9', '1:00 PM', '5:00 PM']);
         await setField(p, '[data-field="end"]', '4p');
         await setField(p, '[data-field="endDate"]', '12/10');
-        expect([box('end').value, box('endDate').value]).toEqual(['4:00 PM', 'Thu, Dec 10']);
+        expect([shown('end'), shown('endDate')]).toEqual(['4:00 PM', 'Thu, Dec 10']);
         expect(sent().map((c) => [c.record.end, c.record.endDate])).toEqual([['16:00', null]]);
     });
 
@@ -2555,7 +2573,7 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         const p = panel(el, 'request');
         await setField(p, '[data-field="end"]', 'later');
         const end = p.querySelector('[data-field="end"]');
-        expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), sent()]).toEqual(['later', 'true', ['Write the times such as 7:30 AM or 2:15 PM.'], []]);
+        expect([shownText(end), end.dataset.invalid, problems(el), sent()]).toEqual(['later', 'true', ['Write the times such as 7:30 AM or 2:15 PM.'], []]);
         expect(held(el)).toEqual(['Cancel', 'Not saved yet']);
         // Record absence's times the same, with nothing sent on the press.
         await showAbsences(el);
@@ -2566,8 +2584,8 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         await setField(form, '[data-field="start"]', '9');
         await setField(form, '[data-field="end"]', 'noonish');
         await click(el, '[data-action="save-absence"]');
-        const box = (field) => form.querySelector(`[data-field="${field}"]`).shadowRoot.querySelector('input');
-        expect([box('date').value, box('start').value, box('end').value, problems(el, '[data-panel="record"]'), sent()]).toEqual([
+        const shown = (field) => shownText(form.querySelector(`[data-field="${field}"]`));
+        expect([shown('date'), shown('start'), shown('end'), problems(el, '[data-panel="record"]'), sent()]).toEqual([
             'Wed, Dec 9',
             '9:00 AM',
             'noonish',
@@ -2583,26 +2601,26 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         const p = panel(el, 'request');
         await setField(p, '[data-field="endDate"]', 'soon');
         const end = p.querySelector('[data-field="endDate"]');
-        expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), held(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
+        expect([shownText(end), end.dataset.invalid, problems(el), held(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
     });
 
     test('SHOW-134 a kept draft\'s unreadable day shows as typed when the request is chosen again or reopened, and emptying it saves no last day', async () => {
         const el = render();
         const sent = saves(el);
-        const endBox = () => panel(el, 'request').querySelector('[data-field="endDate"]').shadowRoot.querySelector('input');
+        const endDate = () => panel(el, 'request').querySelector('[data-field="endDate"]');
         await choose(el, 'rq-2'); // its last day is Wed, Dec 23
         await setField(panel(el, 'request'), '[data-field="endDate"]', 'soon');
         // Another request, then back: the kept draft shows "soon", marked, never an empty box.
         await choose(el, 'rq-1');
         await choose(el, 'rq-2');
-        expect([endBox().value, endBox().getAttribute('aria-invalid'), problems(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], []]);
+        expect([shownText(endDate()), markedWrong(endDate()), problems(el), sent()]).toEqual(['soon', true, ['The last day is not a date.'], []]);
         // Closed and opened again: the same.
         await click(el, '[data-panel="request"] [data-action="close-panel"]');
         await choose(el, 'rq-2');
-        expect([endBox().value, problems(el), sent()]).toEqual(['soon', ['The last day is not a date.'], []]);
+        expect([shownText(endDate()), problems(el), sent()]).toEqual(['soon', ['The last day is not a date.'], []]);
         // Emptying the box is a change: the request saved with no last day, nothing held.
         await setField(panel(el, 'request'), '[data-field="endDate"]', '');
-        expect([sent().map((c) => [c.record.id, c.record.endDate]), problems(el), endBox().value]).toEqual([[['rq-2', null]], [], '']);
+        expect([sent().map((c) => [c.record.id, c.record.endDate]), problems(el), shownText(endDate())]).toEqual([[['rq-2', null]], [], '']);
     });
 });
 

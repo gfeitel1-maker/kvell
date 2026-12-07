@@ -3,6 +3,7 @@ import KvellLeave from 'c/kvellLeave';
 import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, isKvellField, markedWrong } from 'kvell-test/fieldDriver';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
 // Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.
@@ -27,9 +28,11 @@ async function click(el, sel) {
     $(el, sel).click();
     await flush();
 }
-/** Set a field as the admin does: Kvell's own fields (date, time and teacher: components) are typed into, in the box inside them, then left. */
+/** Set a field as the admin does: Kvell's own fields (date and time: fieldDriver; teacher: its box) are typed into, then left. */
 async function setField(root, sel, value, type = 'change') {
     const host = root.querySelector(sel);
+    if (isKvellField(host)) return typeInto(host, value, { how: type });
+    // A teacher field (kvellTeacherPicker) is typed into in its own box.
     const node = host.shadowRoot ? host.shadowRoot.querySelector('input') : host;
     if (node.type === 'checkbox') node.checked = value;
     else node.value = value;
@@ -150,7 +153,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         form = $(again, '[data-panel="record"]');
         expect([form.querySelector('input[data-field="wholeDay"]').checked, form.querySelector('[data-field="start"]').value]).toEqual([false, '10:00']);
         // Never pressed, so nothing is marked wrong yet.
-        expect(form.querySelector('[data-field="start"]').shadowRoot.querySelector('input').getAttribute('aria-invalid')).toBe('false');
+        expect(markedWrong(form.querySelector('[data-field="start"]'))).toBe(false);
         await setField(form, '[data-field="end"]', '11:00');
         await setField(form, '[data-field="teacherId"]', '', 'input');
         option(form, '[data-id="t-cara"]').click();

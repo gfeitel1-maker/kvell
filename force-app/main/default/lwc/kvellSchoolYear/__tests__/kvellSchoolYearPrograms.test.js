@@ -5,6 +5,7 @@ import { programRecord } from 'c/kvellCalendarRules';
 import KvellApp from 'c/kvellApp';
 import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, errorsOf } from 'kvell-test/fieldDriver';
 
 // Special programs on the Calendar (D106): set up once, placed on days, repeating weekly if wanted.
 // Every name is invented.
@@ -49,18 +50,8 @@ async function click(el, s) {
     else $(el, s).click();
     await flush();
 }
-async function type(input, value, kind = 'input') {
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent(kind));
-    }
-    await flush();
-}
+// Kvell's time and date fields (U5) are typed into as a person does, then left; a plain control gets `kind` only.
+const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind] });
 /** One step through a list: kept, not finished (SHOW-134). */
 const step = (input, value) => type(input, value, 'change');
 /** A choice picked in a list and the list left: finished. */
@@ -82,10 +73,7 @@ async function answer(el, data, ok = true) {
     await flush();
 }
 /** Every error shown, those inside Kvell's own time and date fields included. */
-const errorsIn = (el, s) => $$(el, `${s} .kv-error, ${s} c-kvell-time-field, ${s} c-kvell-date-field`)
-    .flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e]))
-    .map((e) => e.textContent)
-    .filter(Boolean);
+const errorsIn = (el, s) => errorsOf($$(el, `${s} .kv-error, ${s} c-kvell-time-field, ${s} c-kvell-date-field`)).filter(Boolean);
 
 afterEach(() => {
     resetPage(); // the page, and the drafts and saves kept for the tab

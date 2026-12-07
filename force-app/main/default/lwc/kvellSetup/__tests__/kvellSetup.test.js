@@ -4,6 +4,7 @@ import { DEFAULT_WORDS } from 'c/kvellWords';
 import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, errorsOf, markedWrong, isKvellField, descriptionOf } from 'kvell-test/fieldDriver';
 
 function center(extra = {}) {
     const data = smallCenter();
@@ -62,19 +63,8 @@ async function open(el, section) {
     $(el, `[data-section="${section}"]`).click();
     await flush();
 }
-// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
-async function type(input, value) {
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent('input'));
-    }
-    await flush();
-}
+// Kvell's time and date fields (U5) are typed into as a person does, then left; a plain box is typed in, not left.
+const type = (input, value) => typeInto(input, value);
 /** A plain box left: the change typed in it is finished (SHOW-134). */
 async function leave(input) {
     input.dispatchEvent(new CustomEvent('change'));
@@ -119,12 +109,9 @@ async function click(el, selector) {
     await flush();
 }
 // Every error shown, in order, those inside Kvell's time and date fields included.
-const errors = (el) => $$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field')
-    .flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e]).map((x) => x.textContent));
+const errors = (el) => errorsOf($$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field'));
 const field = (el, name) => $(el, `[data-field="${name}"]`);
 const special = (el, name) => $(el, `[data-special="${name}"]`);
-// The box itself: inside Kvell's time and date fields (U5), or the control as it is.
-const boxOf = (node) => node.shadowRoot?.querySelector('input') ?? node;
 // What must be filled: a box marked required for screen readers, or one of Kvell's fields set required.
 const required = (el, scope = '') => $$(el, `${scope}[aria-required="true"], ${scope}c-kvell-time-field, ${scope}c-kvell-date-field`)
     .filter((i) => i.required || i.getAttribute('aria-required') === 'true');
@@ -235,8 +222,8 @@ describe('setup', () => {
         ]);
         expect($(el, '[role="alert"]').textContent).toBe('5 things to fix before saving.');
         expect(focused(el)).toBe(field(el, 'name'));
-        expect([field(el, 'name').getAttribute('aria-invalid'), field(el, 'timeZone').getAttribute('aria-invalid'), boxOf(field(el, 'closeTime')).getAttribute('aria-invalid')])
-            .toEqual(['true', 'true', 'true']);
+        expect([field(el, 'name').getAttribute('aria-invalid'), field(el, 'timeZone').getAttribute('aria-invalid'), markedWrong(field(el, 'closeTime'))])
+            .toEqual(['true', 'true', true]);
         await type(field(el, 'name'), 'Maple');
         await type(field(el, 'openTime'), '18:00');
         await type(field(el, 'closeTime'), '07:00');
@@ -688,7 +675,7 @@ describe('setup', () => {
             await flush();
             expect([openTime, closeTime, errors(el).slice(1)]).toEqual([openTime, closeTime, expected]);
         }
-        expect(boxOf(special(el, 'closeTime')).getAttribute('aria-invalid')).toBe('true');
+        expect(markedWrong(special(el, 'closeTime'))).toBe(true);
         expect(sent()).toEqual([]);
         await type(special(el, 'closeTime'), '');
         await type(special(el, 'openTime'), '17:55');
@@ -919,8 +906,8 @@ describe('setup', () => {
 
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
         const el = render();
-        const described = (input) => (boxOf(input).getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
-            .map((id) => (input.shadowRoot ? input.shadowRoot.querySelector(`[id="${id}"]`) : $(el, `[id="${id}"]`)).textContent);
+        const described = (input) => (isKvellField(input) ? descriptionOf(input) : (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean)
+            .map((id) => $(el, `[id="${id}"]`).textContent));
         const zoneLabel = $$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'timeZone').id);
         expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone (required)', true]);
         expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
@@ -986,8 +973,7 @@ describe('setup', () => {
         await type(field(el, 'closeTime'), '07:00');
         expect(errors(el)).toEqual(['3 things to fix before saving.', 'Give the center a name.', 'Closing must be after opening.', 'Choose at least one day the center is open.']);
         // Typed in, a box's error goes at once, before it is finished.
-        boxOf(field(el, 'openTime')).value = '07:00';
-        boxOf(field(el, 'openTime')).dispatchEvent(new CustomEvent('input'));
+        await typeInto(field(el, 'openTime'), '07:00', { how: 'input' });
         await type(field(el, 'name'), 'Maple');
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', 'Choose at least one day the center is open.']);
         await tick($(el, '[data-day="1"]'), true);
@@ -1819,7 +1805,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
         el.data = center();
         await flush();
-        expect([boxOf(field(el, 'name')).value, $(el, '[role="status"]').textContent]).toEqual(['Maple Street Early Learning', '']);
+        expect([field(el, 'name').value, $(el, '[role="status"]').textContent]).toEqual(['Maple Street Early Learning', '']);
         await type(field(el, 'name'), 'Maple');
         await leave(field(el, 'name'));
         await answer(el, center({ name: 'Maple' }));

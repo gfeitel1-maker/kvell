@@ -4,6 +4,7 @@ import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { frameHeard, noteRecords } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, resetPage } from 'kvell-test/testSupport';
+import { isKvellField, markedWrong, descriptionOf, shownError } from 'kvell-test/fieldDriver';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
 const YESTERDAY = '2026-12-06';
@@ -1023,9 +1024,10 @@ describe('the usual schedule', () => {
         const form = () => $(el, '[data-form]');
         const said = (field) => {
             const control = form().querySelector(`[data-field="${field}"]`);
-            const box = control.shadowRoot?.querySelector('input') ?? control;
+            if (isKvellField(control)) return [String(markedWrong(control)), descriptionOf(control).join(' ')];
+            const box = control;
             const ids = box.getAttribute('aria-describedby');
-            return [box.getAttribute('aria-invalid'), ids ? (control.shadowRoot ?? el.shadowRoot).querySelector(`[id="${ids}"]`)?.textContent ?? '' : ''];
+            return [box.getAttribute('aria-invalid'), ids ? el.shadowRoot.querySelector(`[id="${ids}"]`)?.textContent ?? '' : ''];
         };
         // Close with nothing usable: every error shows as it would have on Save, and the form is kept.
         await type(el, '[data-field="start"]', '10:00', form());
@@ -1467,7 +1469,7 @@ describe('SHOW-134 a usual-schedule block that is refused or left', () => {
         await flush();
         expect($(back, '[data-form] [data-field="start"]').value).toBe('10:00');
         expect($(back, '[data-form] [data-field="kind"]').value).toBe('break');
-        expect($(back, '[data-form] [data-field="end"]').shadowRoot.querySelector('.kv-error').textContent).toBe('Give a start and an end time.');
+        expect(shownError($(back, '[data-form] [data-field="end"]'))).toBe('Give a start and an end time.');
         await type(back, '[data-form] [data-field="end"]', '10:30');
         expect(changes(sent)[0].record).toMatchObject({ kind: 'break', weekday: 2, start: '10:00', end: '10:30' });
         expect(saved).not.toHaveBeenCalled();
@@ -1488,7 +1490,7 @@ describe('what these screens never show', () => {
         await choose(el, 't-cara');
         const invalid = (field, root = el.shadowRoot) => {
             const node = root.querySelector(`[data-field="${field}"]`);
-            return (node.shadowRoot?.querySelector('input') ?? node).getAttribute('aria-invalid');
+            return isKvellField(node) ? String(markedWrong(node)) : node.getAttribute('aria-invalid');
         };
         await type(el, '[data-field="name"]', ' ');
         await type(el, '[data-field="email"]', 'cara-at-nowhere');

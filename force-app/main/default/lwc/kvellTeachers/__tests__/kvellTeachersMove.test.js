@@ -4,6 +4,7 @@ import { forgetKept } from 'c/kvellDraft';
 import { planChange, canMove } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, listen, changes, clearPage } from 'kvell-test/testSupport';
+import { isKvellField, labelOf, shownError, shownText, markedWrong } from 'kvell-test/fieldDriver';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th.
 const YESTERDAY = '2026-12-06';
@@ -40,8 +41,8 @@ const day = (el, n) => $(el, `.day[data-day="${n}"]`);
 const status = (el) => $(el, '.kv-status').textContent;
 const err = (el, control) => $(el, `[id="${control.getAttribute('aria-describedby')}"]`);
 /** A time's box, and the times' one error, said under End, inside Kvell's time fields (U5). */
-const box = (el, field) => $(el, `[data-form] [data-field="${field}"]`).shadowRoot.querySelector('input');
-const timesError = (el) => $(el, '[data-form] [data-field="end"]').shadowRoot.querySelector('.kv-error')?.textContent ?? '';
+const timeField = (el, field) => $(el, `[data-form] [data-field="${field}"]`);
+const timesError = (el) => shownError(timeField(el, 'end'));
 /** Move to… or Copy to…, under the block's Change form opened in place (U7). */
 async function startMove(el, id, action) {
     if (!$(el, `[data-form] [data-action="${action}"][data-id="${id}"]`)) {
@@ -118,7 +119,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         const form = $(el, '[data-form]');
         expect(form.closest('.day').dataset.day).toBe('1');
         expect(form.querySelector('.form-title').textContent).toBe('Move Toddlers');
-        expect([...form.querySelectorAll('.kv-field > span:first-child, c-kvell-time-field')].map((s) => (s.shadowRoot ? s.shadowRoot.querySelector('label') : s).textContent)).toEqual(['Day', 'Start', 'End']);
+        expect([...form.querySelectorAll('.kv-field > span:first-child, c-kvell-time-field')].map((s) => (isKvellField(s) ? labelOf(s) : s.textContent))).toEqual(['Day', 'Start', 'End']);
         expect([...form.querySelectorAll('[data-field="weekday"] option')].map((o) => o.textContent)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
         expect(el.shadowRoot.activeElement).toBe(form.querySelector('[data-field="weekday"]'));
         expect($(el, '[data-action="save-block"]').textContent).toBe('Move the block');
@@ -140,7 +141,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         // Refused: the form stays with the typing and says why in Salesforce's words.
         el.saved = { token: changes(saves)[0].token, ok: false, error: 'Insufficient access.' };
         await flush();
-        expect([status(el), $(el, '[data-form] [data-field="start"]').value, box(el, 'start').value]).toEqual(["Toddlers wasn't moved: Insufficient access.", '09:00', '9:00 AM']);
+        expect([status(el), $(el, '[data-form] [data-field="start"]').value, shownText(timeField(el, 'start'))]).toEqual(["Toddlers wasn't moved: Insufficient access.", '09:00', '9:00 AM']);
         $(el, '[data-action="save-block"]').click();
         el.saved = { token: changes(saves)[1].token, ok: true };
         await flush();
@@ -154,7 +155,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         expect([$(el, '[data-form] .form-title').textContent, $(el, '[data-action="save-block"]').textContent]).toEqual(['Copy Break', 'Copy the block']);
         $(el, '[data-action="save-block"]').click();
         await flush();
-        expect([box(el, 'start').getAttribute('aria-invalid'), timesError(el)]).toEqual(['true', 'That overlaps Break, 10:00 AM to 10:15 AM, on Monday.']);
+        expect([markedWrong(timeField(el, 'start')), timesError(el)]).toEqual([true, 'That overlaps Break, 10:00 AM to 10:15 AM, on Monday.']);
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-form] [data-field="start"]'));
         await type(el, 'start', '06:00');
         $(el, '[data-action="save-block"]').click();

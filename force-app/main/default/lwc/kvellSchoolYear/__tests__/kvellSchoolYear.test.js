@@ -6,6 +6,7 @@ import { NO_NAME } from 'c/kvellGrid';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, shownError, descriptionOf, labelOf, markedWrong } from 'kvell-test/fieldDriver';
 
 // Each change carries its own token; what was asked for is the rest of it.
 const TOKEN = /^(year|special|program|placing)-\d+$/;
@@ -69,20 +70,8 @@ async function key(target, k) {
     await flush();
 }
 // Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
-async function type(input, value, kind = 'input') {
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent(kind));
-    }
-    await flush();
-}
-/** Inside one of Kvell's time or date fields: its box, or what it says. */
-const inField = (node, s = 'input') => node.shadowRoot.querySelector(s);
+// Kvell's time and date fields (U5) are typed into as a person does, then left; a plain control gets `kind` only.
+const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind] });
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
@@ -115,7 +104,7 @@ const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
     kind: tr.querySelector('.guess-kind').value,
     said: tr.querySelector('.said').textContent,
     time: tr.querySelector('.guess-time')?.value ?? null,
-    problem: tr.querySelector('.guess-time')?.shadowRoot.querySelector('.kv-error')?.textContent ?? null
+    problem: tr.querySelector('.guess-time') ? shownError(tr.querySelector('.guess-time')) || null : null
 }));
 
 afterEach(() => {
@@ -371,14 +360,14 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await type($(el, '[data-special="closeTime"]'), '19:00');
         await click(el, '[data-save="special"]');
         const close = () => $(el, '[data-special="closeTime"]');
-        expect(inField(close(), '.kv-error').textContent).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
+        expect(shownError(close())).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
         // Its hint, then its error, describe the box (inside Kvell's time field, SETUP-77).
-        expect(inField(close()).getAttribute('aria-describedby')).toBe(`${inField(close(), '.kv-label').id} ${inField(close(), '.kv-error').id}`);
+        expect(descriptionOf(close())).toEqual([close().hint, 'The center usually closes at 6:00 PM. A special day can close earlier, not later.']);
         await type($(el, '[data-special="closeTime"]'), '12:02');
         await click(el, '[data-save="special"]');
-        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        expect(shownError(close())).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
         await type($(el, '[data-special="label"]'), 'Snow day');
-        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        expect(shownError(close())).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
     });
 
     test('SETUP-41 SHOW-135 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
@@ -710,7 +699,7 @@ describe('SETUP-46 the guesses, marked as not checked', () => {
         expect(rows(el)[1]).toMatchObject({ kind: 'late', said: 'Changed by you', problem: 'Choose the time it opens.' });
         await type($(el, 'tr[data-key="ev-1"] .guess-time'), '09:30');
         expect(rows(el)[1]).toMatchObject({ time: '09:30', problem: null });
-        expect(inField($(el, 'tr[data-key="ev-1"] .guess-time'), 'label').textContent).toBe('Opens at');
+        expect(labelOf($(el, 'tr[data-key="ev-1"] .guess-time'))).toBe('Opens at');
         await type($(el, 'tr[data-key="ev-0"] .guess-kind'), 'none', 'change');
         expect(rows(el)[0]).toMatchObject({ kind: 'none', facts: '1 day' });
     });
@@ -739,8 +728,8 @@ describe('SETUP-47 which days are added', () => {
         await type(time(), '12:03');
         expect(rows(el)[5].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
         // The problem is said under the box and describes it (inside Kvell's time field, SETUP-77).
-        expect(inField(time()).getAttribute('aria-invalid')).toBe('true');
-        expect(inField(time()).getAttribute('aria-describedby')).toBe(inField(time(), '.kv-error').id);
+        expect(markedWrong(time())).toBe(true);
+        expect(descriptionOf(time())).toEqual(['Use a time on a 5-minute mark, such as 7:30 or 7:35.']);
         await type(time(), '06:30');
         expect(rows(el)[5].problem).toBe('Choose a time inside the usual hours (7:00 AM to 6:00 PM).');
         await type(time(), '13:00');

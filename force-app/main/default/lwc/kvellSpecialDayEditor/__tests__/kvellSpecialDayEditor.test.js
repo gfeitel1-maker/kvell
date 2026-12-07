@@ -5,6 +5,7 @@ import { typed } from 'c/kvellAutosave';
 import { keep, edit, edited } from 'c/kvellDraft';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flushTask as flush, resetPage } from 'kvell-test/testSupport';
+import { typeInto, errorsOf } from 'kvell-test/fieldDriver';
 
 // The one special-day editor Setup and the Calendar both show (D109). Every name is invented.
 
@@ -35,14 +36,8 @@ function render(draft, props = {}) {
 
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
-async function type(input, value) {
-    const box = input.shadowRoot?.querySelector('input');
-    const target = box ?? input;
-    target.value = value;
-    target.dispatchEvent(new CustomEvent('input'));
-    target.dispatchEvent(new CustomEvent('change'));
-    await flush();
-}
+// Typed and left: Kvell's date and time fields (U5) as a person does, a plain box the same.
+const type = (input, value) => typeInto(input, value, { native: ['input', 'change'] });
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
@@ -52,8 +47,7 @@ async function click(el, s) {
     $(el, s).click();
     await flush();
 }
-const errors = (el) => $$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field')
-    .flatMap((e) => (e.shadowRoot ? [...e.shadowRoot.querySelectorAll('.kv-error')] : [e])).map((e) => e.textContent).filter(Boolean);
+const errors = (el) => errorsOf($$(el, '.kv-error, c-kvell-time-field, c-kvell-date-field')).filter(Boolean);
 
 afterEach(() => {
     resetPage(); // the page, and the drafts and saves kept for the tab

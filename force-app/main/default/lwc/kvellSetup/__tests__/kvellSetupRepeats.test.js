@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
+import { typeInto, isKvellField, shownError, markedWrong, markedRequired } from 'kvell-test/fieldDriver';
 
 // Special days that repeat weekly (R23) in Setup's Special days section. Every name is invented.
 const FRIDAYS = { id: 's-fri', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };
@@ -31,19 +32,8 @@ async function click(el, selector) {
     else $(el, selector).click();
     await flush();
 }
-// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
-async function type(input, value) {
-    const box = input.shadowRoot?.querySelector('input');
-    if (box) {
-        box.value = value;
-        box.dispatchEvent(new CustomEvent('input'));
-        box.dispatchEvent(new CustomEvent('change'));
-    } else {
-        input.value = value;
-        input.dispatchEvent(new CustomEvent('input'));
-    }
-    await flush();
-}
+// Kvell's time and date fields (U5) are typed into as a person does, then left; a plain box is typed in, not left.
+const type = (input, value) => typeInto(input, value);
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
@@ -51,9 +41,8 @@ async function tick(input, checked) {
     if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
-// The box and its error: inside Kvell's date and time fields (U5), or beside the control.
-const boxOf = (node) => node.shadowRoot?.querySelector('input') ?? node;
-const errorOf = (el, field) => { const node = special(el, field); return (node.shadowRoot ?? node.closest('.kv-field')).querySelector('.kv-error')?.textContent ?? ''; };
+// A field's error: Kvell's date and time fields (U5) show their own, a plain control's is beside it.
+const errorOf = (el, field) => { const node = special(el, field); return isKvellField(node) ? shownError(node) : node.closest('.kv-field').querySelector('.kv-error')?.textContent ?? ''; };
 
 afterEach(() => {
     resetPage(); // the page, and the drafts and saves kept for the tab
@@ -72,10 +61,10 @@ describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> u
         await tick($(el, '.editor input[value="hours"]'), true);
         await tick(special(el, 'repeats'), true);
         await type(special(el, 'closeTime'), '15:30');
-        expect(boxOf(special(el, 'repeatUntil')).getAttribute('aria-required')).toBe('true');
+        expect(markedRequired(special(el, 'repeatUntil'))).toBe(true);
         await click(el, '[data-save="special"]');
         expect(errorOf(el, 'repeatUntil')).toBe('Choose the last day it repeats.');
-        expect(boxOf(special(el, 'repeatUntil')).getAttribute('aria-invalid')).toBe('true');
+        expect(markedWrong(special(el, 'repeatUntil'))).toBe(true);
         expect(sent()).toEqual([]);
         await type(special(el, 'repeatUntil'), '2027-06-18');
         expect(errorOf(el, 'repeatUntil')).toBe('');
