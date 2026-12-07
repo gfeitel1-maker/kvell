@@ -6,7 +6,8 @@ import { readRequest, readableText, requestReason } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
 import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
-import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isDate, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
+import { isDate } from 'c/kvellDateTime';
+import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
@@ -1457,9 +1458,7 @@ export default class KvellLeave extends LightningElement {
 
     /** A date as Kvell writes it ("Mon, Dec 7"), with the year when it isn't this year's; empty when there is none (U16). */
     dateEcho(date) {
-        if (!isDate(date)) return '';
-        const year = date.slice(0, 4);
-        return year === String(this._today ?? '').slice(0, 4) ? shortDate(date) : `${shortDate(date)}, ${year}`;
+        return isDate(date) ? shortDate(date, this._today) : '';
     }
 
     /** Record an absence: checked in words, then saved without a preview (D37). */

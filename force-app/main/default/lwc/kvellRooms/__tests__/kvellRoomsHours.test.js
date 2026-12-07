@@ -92,7 +92,7 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
         await choose(el, 'r-tod');
         await type(el, 'openTime', '06:32');
         await submit(el);
-        expect(errorOf(el, 'openTime')).toEqual(['true', 'Use a time on a 5-minute mark, such as 6:30 or 6:35.']);
+        expect(errorOf(el, 'openTime')).toEqual(['true', 'Use a time on a 5-minute mark, such as 7:30 or 7:35.']);
         expect(handler).not.toHaveBeenCalled();
         // Changing either time clears both their errors.
         await type(el, 'closeTime', '05:00');

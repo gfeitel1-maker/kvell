@@ -1,7 +1,8 @@
-import { addDays, weekdayOf, checkTimes, isOpenOn } from 'c/coverageRules';
+import { addDays, checkTimes, isOpenOn } from 'c/coverageRules';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
+import { isDate, shortDate as dateShown, timeWords } from 'c/kvellDateTime';
 
 /**
  * Accepting a time-off request, worked out in plain JavaScript (no Salesforce imports), so the
@@ -18,19 +19,12 @@ export const HOLD_AFTER = 31;
 
 // ---------- words ----------
 
-export function isDate(value) {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-/** "Wed, Dec 9", or the value as it came when it isn't a date ("No date" when there is none). */
-export function shortDate(date) {
-    if (!isDate(date)) return date || 'No date';
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+/**
+ * "Wed, Dec 9" (with the year when `today` is given and it isn't this year), or the value as it came
+ * when it isn't a date ("No date" when there is none).
+ */
+export function shortDate(date, today) {
+    return isDate(date) ? dateShown(date, today) : date || 'No date';
 }
 
 /** Times as said aloud ("9:00 AM to 11:00 AM"), "Whole day", or as stored when they can't be read. */
@@ -89,10 +83,8 @@ export function isHeld(range, date) {
 /** Times refused in words, as Record absence and a request's form say them; none when they are fine. */
 export function timeErrors(start, end) {
     if (!start || !end) return ['Enter a start and an end time, or choose whole day.'];
-    const refused = checkTimes(start, end);
-    if (refused === 'notOnFiveMinutes') return ['Times must be on five-minute marks, like 9:05.'];
-    if (refused === 'endNotAfterStart') return ['The end time must be after the start time.'];
-    return refused ? ['Those times could not be read.'] : [];
+    const refused = timeWords(checkTimes(start, end));
+    return refused ? [refused] : [];
 }
 
 /**

@@ -206,15 +206,18 @@ describe('Salesforce files', () => {
     test('DATA-1 DATA-5 every field kvellRecords reads from the loader\'s answer is one the loader queries', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
-        // Each list the loader answers with, its object, and the fields queried (a lookup's own name, Sent_By__r.Name, counts as Sent_By__r).
-        const queried = {};
-        for (const [, fields, objectApi] of body.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)/g)) {
-            queried[objectApi] = new Set([...(queried[objectApi] ?? []), ...fields.split(',').map((f) => f.trim().split('.')[0])]);
-        }
+        // Each list the loader answers with, and each query that fills it, separately: a query in the
+        // answer itself, or one put into a list it answers with (the earlier requests added to requests).
+        // A lookup's own name, Sent_By__r.Name, counts as Sent_By__r.
+        const fieldsOf = (query) => new Set(/SELECT ([\s\S]+?)\s+FROM \w+/.exec(query)[1].split(',').map((f) => f.trim().split('.')[0]));
         const lists = {};
-        for (const [, list, inline, variable] of body.matchAll(/result\.put\('(\w+)', (?:\[\s*SELECT [\s\S]+?FROM (\w+)|(\w+)\))/g)) {
-            lists[list] = inline ?? new RegExp(`List<(\\w+)> ${variable} =`).exec(body)[1];
+        for (const [, list, inline, variable] of body.matchAll(/result\.put\('(\w+)', (?:(\[\s*SELECT [\s\S]+?FROM \w+)|(\w+)\))/g)) {
+            lists[list] = inline
+                ? [fieldsOf(inline)]
+                : [...body.matchAll(new RegExp(`\\b${variable}(?: =|\\.addAll\\()\\s*\\[\\s*(SELECT [\\s\\S]+?FROM \\w+)`, 'g'))].map((m) => fieldsOf(m[1]));
         }
+        expect(lists.requests.length).toBe(2);
+        expect(Object.values(lists).every((queries) => queries.length > 0)).toBe(true);
         expect(Object.keys(lists).length).toBe(15);
         // toCenterData given one record in each list, noting every field it reads.
         const read = {};
@@ -222,7 +225,9 @@ describe('Salesforce files', () => {
         toCenterData(Object.fromEntries(Object.keys(lists).map((list) => [list, [record(list)]])));
         expect(Object.keys(read).sort()).toEqual(Object.keys(lists).sort());
         for (const [list, fields] of Object.entries(read)) {
-            for (const field of fields) expect([list, field, queried[lists[list]].has(field)]).toEqual([list, field, true]);
+            lists[list].forEach((queried, n) => {
+                for (const field of fields) expect([list, n, field, queried.has(field)]).toEqual([list, n, field, true]);
+            });
         }
     });
 

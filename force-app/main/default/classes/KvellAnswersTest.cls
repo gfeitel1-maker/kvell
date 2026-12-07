@@ -80,6 +80,7 @@ private class KvellAnswersTest {
         Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.', KvellAnswers.NO_ACCESS);
         Assert.isTrue(KvellAnswers.isAccess(new System.NoAccessException()));
         Assert.isTrue(KvellAnswers.isAccess(new QueryException('No access to entity')));
+        Assert.isTrue(KvellAnswers.isAccess(new QueryException('sObject type \'Kvell_Center__c\' is not supported.')));
         Assert.isFalse(KvellAnswers.isAccess(new QueryException('List has no rows for assignment')));
         Assert.isFalse(KvellAnswers.isAccess(new NullPointerException()));
         Assert.areEqual('Choose a day.', KvellAnswers.refusal('Choose a day.').getMessage());
@@ -100,16 +101,28 @@ private class KvellAnswersTest {
     }
 
     @IsTest
-    static void unreadableWordsOrNoCenterAreKvellsOwn() {
+    static void unreadableWordsAreKvellsOwn() {
         center('not words');
         User dana = admin('Dana');
-        User outsider = admin(null);
         System.runAs(dana) {
             Assert.areEqual('cover', KvellAnswers.word('cover', 'cover'));
         }
-        KvellAnswers.forgetWords();
+    }
+
+    // ACCESS-5
+    @IsTest
+    static void someoneWhoCantReadTheCenterMeetsSalesforcesRefusalAnsweredAsNoAccess() {
+        center('{"cover":"swap"}');
+        User outsider = admin(null);
+        Exception met;
         System.runAs(outsider) {
-            Assert.areEqual('cover', KvellAnswers.word('cover', 'cover'), 'a center the person can\'t read');
+            try {
+                KvellAnswers.word('cover', 'cover');
+            } catch (Exception e) {
+                met = e;
+            }
         }
+        Assert.isNotNull(met, 'the center\'s words are read as the person');
+        Assert.isTrue(KvellAnswers.isAccess(met), met.getTypeName() + ': ' + met.getMessage());
     }
 }

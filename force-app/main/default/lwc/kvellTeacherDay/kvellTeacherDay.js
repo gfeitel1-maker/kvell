@@ -2,7 +2,8 @@ import { LightningElement, api } from 'lwc';
 import { toMinutes, dayStatus } from 'c/coverageRules';
 import { sortPlaces } from 'c/coveragePlaces';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
-import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken, clock } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, fillColumns, spoken } from 'c/kvellGrid';
+import { clock, longDate } from 'c/kvellDateTime';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its words to hover and screen readers
@@ -127,7 +128,7 @@ export default class KvellTeacherDay extends LightningElement {
     /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
     get closedSentence() {
         const { plan, words } = this.input;
-        const when = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${plan.date}T00:00:00Z`));
+        const when = longDate(plan.date);
         return this.closedText || closedDaySentence(when, words);
     }
 

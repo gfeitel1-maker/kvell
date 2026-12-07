@@ -3,7 +3,8 @@ import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/c
 import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayWords, isDate, timeProblem, repeats, repeatWords, specialDayDraft, openedDraft, sentSpecialDays, shortDate } from 'c/kvellCalendarRules';
+import { specialDayWords, timeProblem, repeats, repeatWords, specialDayDraft, openedDraft, sentSpecialDays } from 'c/kvellCalendarRules';
+import { isDate, shortDate } from 'c/kvellDateTime';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons

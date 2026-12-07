@@ -13,7 +13,8 @@ import { spoken, problemStretches, problemWords, needsText, coverRemovedText, cl
 import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
-import { acceptPlan, alreadyAbsent, draftOf, timeErrors } from 'c/kvellAcceptPlan';
+import { acceptPlan, alreadyAbsent, draftOf, timeErrors, shortDate, datesText } from 'c/kvellAcceptPlan';
+import { isDate, fullDate, longDate } from 'c/kvellDateTime';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
@@ -26,24 +27,7 @@ export class Refusal extends Error {}
 
 // ---------- words ----------
 
-const isDate = (value) => {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
-};
-const fmt = (date, options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
-/** "Tuesday, December 8, 2026". */
-export const longDate = (date) => fmt(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-/** "Wed, Dec 9", as the Time off screen writes a date. */
-export const shortDate = (date) => (isDate(date) ? fmt(date, { weekday: 'short', month: 'short', day: 'numeric' }) : date || 'No date');
 const timesText = (start, end) => (!start && !end ? 'whole day' : spoken(start, end));
-const datesText = (startDate, endDate) => {
-    if (!startDate) return endDate ? `First day not given, until ${shortDate(endDate)}` : 'No dates yet';
-    return endDate && endDate !== startDate ? `${shortDate(startDate)} to ${shortDate(endDate)}` : shortDate(startDate);
-};
 const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0] ?? '');
 const norm = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 const nameOf = (records, id) => (records ?? []).find((r) => r.id === id)?.name?.trim() || NO_NAME;
@@ -51,7 +35,7 @@ const nameOf = (records, id) => (records ?? []).find((r) => r.id === id)?.name?.
 /** API-4: every answer starts with the center and the date it is about, on the center's clock. */
 function heading(session, date) {
     const name = session.data?.center?.name?.trim() || 'The center';
-    return `${name} · ${longDate(date)}${date === session.today() ? ' (today at the center)' : ''}`;
+    return `${name} · ${fullDate(date)}${date === session.today() ? ' (today at the center)' : ''}`;
 }
 
 // ---------- inputs ----------
@@ -319,10 +303,10 @@ async function readMessages(session) {
     const lines = [heading(session, session.today()), `${Word('messages', words)} to check in To send: ${drafts.length}`];
     for (const m of drafts) {
         const tags = [m.kind === 'update' ? 'Update' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
-        lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${longDate(m.date)}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
+        lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${fullDate(m.date)}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
-    for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${longDate(m.date)}: ${m.result || 'no reason given'}`);
+    for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${fullDate(m.date)}: ${m.result || 'no reason given'}`);
     lines.push('', `These are the drafts Kvell made when changes moved ${word('teachers', words)}; nothing has been sent. Sending is the person's: send_messages asks them first.`);
     return { text: lines.join('\n') };
 }
@@ -428,7 +412,7 @@ async function removeCover(session, args, ctx) {
     }
     const cover = theirs[0];
     const result = await session.save({ type: 'removeRecord', kind: 'cover', id: cover.id }, ctx);
-    const said = coverRemovedText({ teacher: teacher.name.trim(), room: room.name.trim(), on: ` on ${fmt(date, { weekday: 'long', month: 'long', day: 'numeric' })}`, start: cover.start, end: cover.end }, { ok: true }, words);
+    const said = coverRemovedText({ teacher: teacher.name.trim(), room: room.name.trim(), on: ` on ${longDate(date)}`, start: cover.start, end: cover.end }, { ok: true }, words);
     return afterChange(session, result, said, date);
 }
 

@@ -3,13 +3,10 @@ import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn,
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
-import { weekLabel } from 'c/kvellDates';
+import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
-const dayLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
-const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
-const utc = (date) => new Date(`${date}T00:00:00Z`);
 
 /**
  * One room's week (D42), like Shoresh's group view: the center's open days across the top (as one
@@ -170,9 +167,9 @@ function groupNames(room, data) {
 function dayColumn({ date, plan, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
-    const said = longDay.format(utc(date));
+    const said = longDate(date);
     // "Mon, Dec 7", as a teacher's week heads its days (one week frame for both, U13).
-    const heading = dayLabel.format(utc(date));
+    const heading = shortDate(date);
     const base = {
         date,
         label: heading,

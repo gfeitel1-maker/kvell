@@ -29,10 +29,13 @@ public with sharing class KvellAnswers {
         return answer('refused', message);
     }
 
-    /** Salesforce refusing the person's access, in any of the ways it says so. */
+    /**
+     * Salesforce refusing the person's access, in any of the ways it says so. A query in user mode of
+     * an object the person can't read says the object "is not supported" (seen in Kvell's org).
+     */
     public static Boolean isAccess(Exception e) {
-        return e instanceof SecurityException || (e instanceof QueryException && e.getMessage().containsIgnoreCase('access'))
-            || e instanceof System.NoAccessException;
+        return e instanceof SecurityException || e instanceof System.NoAccessException
+            || (e instanceof QueryException && (e.getMessage().containsIgnoreCase('access') || e.getMessage().containsIgnoreCase('is not supported')));
     }
 
     /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
@@ -90,7 +93,7 @@ public with sharing class KvellAnswers {
 
     /**
      * The center's word for a term (D48), read from the center record once a request; else the word
-     * a screen sent; else Kvell's own. Unreadable words, or a center the person can't read, are Kvell's own.
+     * a screen sent; else Kvell's own. Unreadable words are Kvell's own.
      */
     public static String word(String key, String fallback) {
         String held = wordIn(heldWords(), key);
@@ -107,8 +110,9 @@ public with sharing class KvellAnswers {
     private static Map<String, Object> heldWords() {
         if (centerWords == null) {
             centerWords = new Map<String, Object>();
+            // Someone who can't read the center gets Salesforce's refusal, answered as no access (isAccess).
+            List<Kvell_Center__c> centers = [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
             try {
-                List<Kvell_Center__c> centers = [SELECT Words__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
                 if (!centers.isEmpty() && String.isNotBlank(centers[0].Words__c)) centerWords = (Map<String, Object>) JSON.deserializeUntyped(centers[0].Words__c);
             } catch (Exception e) {
                 centerWords = new Map<String, Object>(); // unreadable words: Kvell's own

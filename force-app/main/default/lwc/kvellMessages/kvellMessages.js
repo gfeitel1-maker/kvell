@@ -2,6 +2,7 @@ import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, progra
 import { word, aWord } from 'c/kvellWords';
 import { programWhere } from 'c/kvellRoundUp';
 import { placesById, isProgram } from 'c/coveragePlaces';
+import { clock, longDate } from 'c/kvellDateTime';
 
 /**
  * Messages to teachers (R18, R19, D27, D29, D30; docs/protocol/messages.md): who a saved change
@@ -298,19 +299,6 @@ function placeText(s, data, sentence) {
 
 function times(s) {
     return `${clock(s.start)} to ${clock(s.end)}`;
-}
-
-/** "13:05" as "1:05 PM". */
-export function clock(time) {
-    const minutes = toMinutes(time);
-    const h = Math.floor(minutes / 60);
-    const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
-    return `${h % 12 === 0 ? 12 : h % 12}:${String(minutes % 60).padStart(2, '0')} ${suffix}`;
-}
-
-/** "2026-12-08" as "Tuesday, December 8". */
-export function longDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /**

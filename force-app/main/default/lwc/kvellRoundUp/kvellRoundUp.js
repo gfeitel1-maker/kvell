@@ -1,9 +1,10 @@
-import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, nextOpenDay, usualRoomBlocks } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, usualRoomBlocks } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId } from 'c/coveragePlaces';
 import { plural } from 'c/kvellRoomFacts';
-import { weekLabel } from 'c/kvellDates';
+import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
+import { datesText } from 'c/kvellAcceptPlan';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -13,10 +14,6 @@ export function emptyView() {
     return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
-function dateLabel(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}
-
 /**
  * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass
  * through from the records, DATA-2). The home, the list of screens and the Time off screen's New
@@ -24,25 +21,6 @@ function dateLabel(date) {
  */
 export function isNew(request) {
     return !DONE.includes(request?.status);
-}
-
-function shortDate(date) {
-    try {
-        weekdayOf(date);
-    } catch {
-        return date;
-    }
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}
-
-/** A request's days, as the Time off screen gives them. */
-function requestDates(r) {
-    if (!r.startDate) return r.endDate ? `First day not given, until ${shortDate(r.endDate)}` : 'No dates yet';
-    return r.endDate && r.endDate !== r.startDate ? `${shortDate(r.startDate)} to ${shortDate(r.endDate)}` : shortDate(r.startDate);
-}
-
-function toClock(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
 /**
@@ -73,7 +51,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const roomName = (id) => placeName(data, id);
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
     const day = open ? { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) } : { start: 0, end: 0 };
-    const clip = (s) => spoken(toClock(Math.max(toMinutes(s.start), day.start)), toClock(Math.min(toMinutes(s.end), day.end)));
+    const clip = (s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
     // R35: the rooms, then the special programs, in the order every screen shows them.
     const ordered = inPlaceOrder(open ? plan.rooms : [], roomsById).map((r) => ({ planned: r }));
 
@@ -205,7 +183,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
             id: `request-${r.id}`,
             mark: 'kv-mark-away',
             title: r.teacherId ? teacherName(r.teacherId) : r.from?.trim() ? `${r.from.trim()} (no ${w('teacher')} matched)` : `No ${w('teacher')} matched`,
-            detail: requestDates(r),
+            detail: datesText(r.startDate, r.endDate),
             actions: [{ key: 'request', label: 'Open in Time off', primary: true, screen: 'leave', requestId: r.id }]
         }));
 
@@ -276,7 +254,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const summaryText = !open
         ? ''
         : [
-              dateLabel(today),
+              longDate(today),
               ...coverage.filter((i) => i.mark === 'kv-mark-under').map((i) => `${i.title}: ${i.detail}`),
               ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
           ].join('\n');
@@ -424,7 +402,7 @@ export function daySheet(data, today) {
     const roomName = (id) => placeName(data, id);
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
     const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
-    const clip = (s) => spoken(toClock(Math.max(toMinutes(s.start), day.start)), toClock(Math.min(toMinutes(s.end), day.end)));
+    const clip = (s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(byName);
     const away = awayFrom(data, today, plan, false);
     const covers = plan.teachers
@@ -553,7 +531,7 @@ function calendarOf(data, today, planOf, weeks, months, leadCheck) {
         weekLabel: weekLabel(monday, sunday),
         shown: { from: ends[0], to: ends[3] },
         month: {
-            label: new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${first}T00:00:00Z`)),
+            label: monthYear(first),
             weekdays: DAY_NAMES.slice(1).map((d) => ({ key: d, name: d })),
             days
         }
@@ -585,7 +563,7 @@ function dayTile(date, plan, special, today, words, counted) {
     let className = 'day kv-target kv-focus';
     base.today = date === today;
     // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
-    let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${dateLabel(date)}`;
+    let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${longDate(date)}`;
     let facts;
     if (!plan) {
         label += ': not loaded yet';
@@ -638,7 +616,7 @@ function monthCell(date, plan, special, today, words, counted) {
     let className = 'cell kv-target kv-focus';
     const facts = [];
     // The date said once ("Tuesday, December 1: All covered", U18); it holds the number shown, and Today.
-    let label = `${dateLabel(date)}${base.today ? ', Today' : ''}`;
+    let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
     if (!plan) {
         label += ': not loaded yet';
     } else if (dayStatus(plan) !== 'open') {

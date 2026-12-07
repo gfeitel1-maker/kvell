@@ -1,4 +1,5 @@
-import { toMinutes, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
+import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
+import { clock, longDate, weekdayName } from 'c/kvellDateTime';
 import { word, Word, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
 import { NO_NAME, programWhere } from 'c/coveragePlaces';
 
@@ -97,8 +98,8 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
     const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
     const segments = [];
     const add = (from, to, kinds, said, actionable, count = '', fine = null) => {
-        const start = toClock(from);
-        const end = toClock(to);
+        const start = toTime(from);
+        const end = toTime(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
         const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
         const see = `see who is ${w('covering')}`;
@@ -222,7 +223,7 @@ export function dayStrip(segments, range, words) {
     }
     const pct = (m) => `${Math.round(((m - range.start) / span) * 1000) / 10}%`;
     const parts = runs.map((r) => ({ key: `${r.kind}-${r.from}`, className: `kv-strip-${r.kind}`, style: `left:${pct(r.from)};width:${pct(r.to - r.from + range.start)}` }));
-    const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toClock(r.from), toClock(r.to)));
+    const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toTime(r.from), toTime(r.to)));
     // Stretches marked fine (R20) aren't under, and aren't said as covered either (SHOW-60).
     const fines = [];
     for (const s of segments.filter((x) => x.fine)) {
@@ -230,7 +231,7 @@ export function dayStrip(segments, range, words) {
         if (last && last.to === s.from) last.to = s.to;
         else fines.push({ from: s.from, to: s.to });
     }
-    const fine = fines.length ? ` Marked fine ${fines.map((f) => spoken(toClock(f.from), toClock(f.to))).join(' and ')}.` : '';
+    const fine = fines.length ? ` Marked fine ${fines.map((f) => spoken(toTime(f.from), toTime(f.to))).join(' and ')}.` : '';
     let said;
     if (runs.length === 1 && runs[0].kind === 'closed' && runs[0].from === range.start && runs[0].to === range.end) said = 'Closed today.';
     else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.${fine}`;
@@ -318,9 +319,6 @@ export function weekDays(center) {
 
 // ---------- closed days ----------
 
-const LONG_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
-const WEEKDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long' });
-
 /**
  * Why the center is closed on a date, in words (D104), as the rules give it (whyClosed, R34): the
  * name of each special day that closes the whole center ("Labor Day"), else "The center doesn't open
@@ -331,7 +329,7 @@ function closedDayWhy(data, date) {
     const why = whyClosed(data?.center, date);
     if (!why) return '';
     if (why.specialDays.length) return why.specialDays.join(', ');
-    return why.weekday ? closedWeekdayReason(WEEKDAY.format(new Date(`${date}T00:00:00Z`))) : '';
+    return why.weekday ? closedWeekdayReason(weekdayName(date)) : '';
 }
 
 /**
@@ -340,7 +338,7 @@ function closedDayWhy(data, date) {
  * (always the date when `today` isn't given). Every closed-day sentence with why is made here (SHOW-107).
  */
 export function closedDayText(data, date, today) {
-    const when = date === today ? 'Today' : LONG_DAY.format(new Date(`${date}T00:00:00Z`));
+    const when = date === today ? 'Today' : longDate(date);
     return closedDaySentence(when, data?.words, closedDayWhy(data, date));
 }
 
@@ -383,8 +381,8 @@ export function problemStretches(planned, range) {
         const max = Math.max(...values);
         const held = counts.slice(i, j).every((c) => c === counts[i]) && counts[i] ? counts[i].split('|').map(Number) : null;
         stretches.push({
-            start: toClock(range.start + i * STEP),
-            end: toClock(range.start + j * STEP),
+            start: toTime(range.start + i * STEP),
+            end: toTime(range.start + j * STEP),
             short: max,
             uniform: values.every((v) => v === max),
             noLead: noLead[i],
@@ -453,22 +451,9 @@ export function alsoCoverTimes(data, plan, roomId, teacherId) {
 
 // ---------- names and time ----------
 
-function toClock(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
-
 /** "07:30" and "18:00" read aloud as "7:30 AM to 6:00 PM", the way the hour labels show time. */
 export function spoken(start, end) {
     return `${clock(start)} to ${clock(end)}`;
-}
-
-/** "13:05" as "1:05 PM". */
-export function clock(time) {
-    const minutes = toMinutes(time);
-    const h = Math.floor(minutes / 60);
-    const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
-    const twelve = h % 12 === 0 ? 12 : h % 12;
-    return `${twelve}:${String(minutes % 60).padStart(2, '0')} ${suffix}`;
 }
 
 function hourLabel(minutes) {

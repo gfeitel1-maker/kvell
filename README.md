@@ -22,12 +22,13 @@ preview never sends anything.
 |---|---|
 | `coverageRules` | The rules: plans a day, lists cover options, says what a problem is about. Plain JavaScript, no Salesforce, reused by the Windows version |
 | `kvellRecords` | Salesforce records to the rules input (`docs/data.md`). The only code that knows field names |
-| `kvellApp` | The screens without Salesforce: chosen date, toolbar, daily view, Assign cover |
+| `kvellApp` | The screens without Salesforce: the frame, chosen date, toolbar, daily view, Assign cover; its screens described once in `screens.js` |
 | `kvellSalesforceApp` | Kvell in Salesforce: loads records through `KvellController` (Apex) and saves covers |
 | `kvellHome` | The round-up home Kvell opens on: today's rooms that need a look, who's out, covers, the week and month (D64) |
 | `kvellDailyView` | The grid: rooms across, time down |
 | `kvellGrid` | One room's day laid out as a column, and how time is shown and read aloud |
 | `kvellCoverPanel` | Assign cover: everyone, alphabetically, with facts and effects |
+| `kvellCoverSession` | Assign cover's conversation without a screen: the change sent, what each answer says, what is offered next (grid and Today's phone sheet) |
 | `kvellMessages` | Messages to teachers: whom a saved change moves and what to tell them (R18, R19). Plain JavaScript on top of `coverageRules`, reused by the Windows version |
 | `kvellToSend` | To send: the drafted messages to review, change and send, and the last 30 days sent and failed |
 | `kvellWords`, `kvellStyles` | The center's words, and the one visual system |

@@ -613,7 +613,7 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
             await click(el, '[data-action="accept"]');
             return problems(el);
         };
-        expect(await errorsAfter('input[data-field="start"]', '13:02')).toEqual(['Times must be on five-minute marks, like 9:05.']);
+        expect(await errorsAfter('input[data-field="start"]', '13:02')).toEqual(['Use times on 5-minute marks, such as 7:30 or 7:35.']);
         expect(await errorsAfter('input[data-field="start"]', '18:00')).toEqual(['The end time must be after the start time.']);
         expect(await errorsAfter('input[data-field="start"]', '')).toEqual(['Enter a start and an end time, or choose whole day.']);
         await setField(p, 'input[data-field="wholeDay"]', true);
@@ -1766,7 +1766,7 @@ describe('LEAVE-21 odd or missing data never breaks the screen', () => {
         expect(text(panel(el, 'request').querySelector('.kv-panel-head + .kv-label'))).toBe('Pasted');
         await pickTeacher(panel(el, 'request'), 't-ana');
         await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Those times could not be read.']);
+        expect(problems(el)).toEqual(['Write the times such as 7:30 AM or 2:15 PM.']);
         // The request vanishing (removed elsewhere) goes back to choosing.
         el.data = { ...data, requests: [] };
         await flush();

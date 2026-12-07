@@ -29,9 +29,9 @@ describe('TEACH-8 a block form refused in words, by field', () => {
         ['a kind Kvell does not know', { kind: 'party' }, { kind: 'Choose what this block is.' }],
         ['a room block with no room', { roomId: '' }, { roomId: 'Choose the room.' }],
         ['a missing time', { end: '' }, { times: 'Give a start and an end time.' }],
-        ['an unreadable time', { start: 'soon' }, { times: 'Times must look like 9:00 AM.' }],
-        ['a time off the 5-minute marks', { start: '08:03' }, { times: 'Times must be on 5-minute marks, like 9:05.' }],
-        ['an end not after the start', { end: '08:00' }, { times: 'The end must be after the start.' }],
+        ['an unreadable time', { start: 'soon' }, { times: 'Write the times such as 7:30 AM or 2:15 PM.' }],
+        ['a time off the 5-minute marks', { start: '08:03' }, { times: 'Use times on 5-minute marks, such as 7:30 or 7:35.' }],
+        ['an end not after the start', { end: '08:00' }, { times: 'The end time must be after the start time.' }],
         ['several at once, the first said', { weekday: '0', roomId: '' }, { weekday: 'Choose a day.', roomId: 'Choose the room.' }]
     ])('TEACH-8 %s', (_, block, errors) => {
         expect(plan(form(block))).toEqual({ ok: false, why: Object.values(errors)[0], errors });
@@ -84,7 +84,7 @@ describe('TEACH-41 a move or copy refused in words, nothing to send', () => {
     test.each([
         ['a day the center is closed', 'move', 'm1', { weekday: 6, start: '08:00', end: '12:00' }, { weekday: 'The center is closed on Saturday.' }],
         ['no day', 'move', 'm1', { weekday: 0, start: '08:00', end: '12:00' }, { weekday: 'Choose a day.' }],
-        ['a time TEACH-8 refuses', 'copy', 'm1', { weekday: 2, start: '08:00', end: '07:00' }, { times: 'The end must be after the start.' }],
+        ['a time TEACH-8 refuses', 'copy', 'm1', { weekday: 2, start: '08:00', end: '07:00' }, { times: 'The end time must be after the start time.' }],
         ['outside the center\'s usual hours', 'move', 'm1', { weekday: 2, start: '06:00', end: '12:00' },
             { times: "That reaches outside the center's hours, 7:00 AM to 6:00 PM. Change on the usual schedule can set times outside them." }],
         ['over another of the same layer', 'copy', 'm1', { weekday: 2, start: '12:00', end: '14:00' }, { times: 'That overlaps Pre-K, 1:00 PM to 5:00 PM, on Tuesday.' }],
@@ -149,7 +149,7 @@ describe('TEACH-11 copying the first open weekday to the others', () => {
     test.each([
         ['no block on the first day', [], 'Add a block to Monday first.'],
         ['a block that needs fixing', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-tod', weekday: 1, start: '08:03', end: '09:00' }],
-            'Monday has a block that needs fixing first: Times must be on 5-minute marks, like 9:05.'],
+            'Monday has a block that needs fixing first: Use times on 5-minute marks, such as 7:30 or 7:35.'],
         ['a block in an inactive room', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-shut', weekday: 1, start: '08:00', end: '09:00' }],
             'Monday has a block in Shut room, which is inactive: change it first.'],
         ['a block whose room is not on the list', [{ id: 'x', teacherId: 't-ana', kind: 'room', roomId: 'r-gone', weekday: 1, start: '08:00', end: '09:00' }],

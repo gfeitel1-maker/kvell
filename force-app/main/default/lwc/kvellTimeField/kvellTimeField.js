@@ -1,51 +1,11 @@
 import { LightningElement, api } from 'lwc';
+import { readTime, clock } from 'c/kvellDateTime';
 
 let nextId = 1;
 
 /**
- * "13:05" as "1:05 PM", the way every Kvell screen writes a time; '' stays ''.
- */
-export function timeLabel(value) {
-    const m = /^(\d{1,2}):(\d{2})/.exec(value ?? '');
-    if (!m) return '';
-    const h = Number(m[1]);
-    const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
-    const twelve = h % 12 === 0 ? 12 : h % 12;
-    return `${twelve}:${m[2]} ${suffix}`;
-}
-
-/**
- * What the admin typed, as "HH:MM" (24-hour), or null when it isn't a time. Blank is ''.
- * Accepts "7:30", "730a", "7:30 PM", "7.30 p.m.", "14:00", "7", "noon" and "midnight".
- * A time written without AM or PM is read as a center's day runs (SETUP-77): 6 to 11 are the
- * morning, 12 is noon, and 1 to 5 are the afternoon; "0:30" and "13:00" up are read as written.
- */
-export function readTime(text) {
-    let s = String(text ?? '').trim().toLowerCase();
-    if (!s) return '';
-    if (s === 'noon') return '12:00';
-    if (s === 'midnight') return '00:00';
-    s = s.replace(/([ap])\.?\s*m\.?$/, '$1m').replace(/\./g, ':').replace(/\s+/g, '');
-    const m = /^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/.exec(s);
-    if (!m) return null;
-    let h = Number(m[1]);
-    const min = Number(m[2] ?? 0);
-    if (min > 59) return null;
-    const half = m[3]?.charAt(0);
-    if (half) {
-        if (h < 1 || h > 12) return null;
-        h = (h % 12) + (half === 'p' ? 12 : 0);
-    } else if (h > 23) {
-        return null;
-    } else if (h >= 1 && h <= 5 && !m[1].startsWith('0')) {
-        h += 12;
-    }
-    return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-}
-
-/**
  * Kvell's one time field (U5). A plain text box, one Tab stop with one name, that takes a time
- * however it is typed ("7:30", "730a", "2:15 PM") and shows it the Kvell way ("7:30 AM") once the
+ * however it is typed ("7:30", "730a", "2:15 PM"; kvellDateTime's readTime, SETUP-77) and shows it the Kvell way ("7:30 AM") once the
  * admin leaves it or presses Enter. The arrow keys move it by 5 minutes. Its label, hint and error
  * sit inside it, so they describe the box for screen readers (a label outside a shadow root can't).
  *
@@ -81,7 +41,7 @@ export default class KvellTimeField extends LightningElement {
         const readable = /^\d{1,2}:\d{2}/.test(raw);
         this._value = readable ? raw.slice(0, 5) : raw;
         if (!this.editing) {
-            this.text = readable ? timeLabel(raw) : raw;
+            this.text = readable ? clock(raw) : raw;
             this.unreadable = false;
         }
     }
@@ -127,7 +87,7 @@ export default class KvellTimeField extends LightningElement {
         const read = readTime(this.text);
         const next = read ?? '';
         this.unreadable = read === null;
-        if (read) this.text = timeLabel(read);
+        if (read) this.text = clock(read);
         this.template.querySelector('input').value = this.text;
         if (next !== this._value || read === null) {
             this._value = next;

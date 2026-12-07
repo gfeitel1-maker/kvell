@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
-import { specialDayProblems, specialDayRecord, specialDaySnapshot as snapshot, otherSpecialDays, closedLabel, repeatChoice, repeats, shortDate } from 'c/kvellCalendarRules';
+import { specialDayProblems, specialDayRecord, specialDaySnapshot as snapshot, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
+import { shortDate } from 'c/kvellDateTime';
 
 const TIMES = ['openTime', 'closeTime'];
 
