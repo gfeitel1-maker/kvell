@@ -1,0 +1,104 @@
+/**
+ * Autosave for one editor (D108): changes save themselves as the admin works, and nothing ever asks
+ * about changes not saved. Built on the edited draft (kvellDraft), the save tracker
+ * (kvellSaveTracker) and the field errors (kvellFieldErrors), so every editing screen saves the same
+ * way:
+ *
+ * - A change is saved when the admin finishes it (leaves a field, ticks a box, picks an option), not
+ *   on every key: `typed` keeps each key in the draft, `finish` sends. What is sent is the one
+ *   change a Save press would have sent, one change through the frame, so Undo takes it back.
+ * - Nothing is sent while the draft can't be saved: the errors show in place and the draft stays
+ *   (the screen keeps it while the admin is away, kvellDraft's keep), marked "Not saved yet".
+ * - One save at a time per editor: a change finished while one waits is sent once that one is
+ *   answered (`again`), so a new record is never created twice.
+ * - The status line says "Saving…", then "Saved.", or that it wasn't saved; Salesforce's own words
+ *   for a refusal are shown once, by the frame, and the draft keeps what was typed.
+ *
+ * An editor is a plain value, never changed in place:
+ *   { ed, errors, saves, again, status }
+ *
+ *   start(values)                      -> an editor with nothing changed
+ *   resume(ed)                         -> an editor around a kept draft
+ *   typed(st, field, value, groups?)   -> one field changed; its errors (and its group's) gone
+ *   finish(st, { check, change, about, prefix, name })
+ *                                      -> { st, change }: `change` is null (nothing to send: no
+ *                                         changes, errors shown, or one save still waits) or the
+ *                                         change to dispatch, already given its token. `check(draft)`
+ *                                         is the screen's own check: { errors, record }; `change(record)`
+ *                                         builds the change; `about` is kept with the save (for a new
+ *                                         record: `known`, the ids before, kvellSaveTracker's idsOf)
+ *   answer(st, saved)                  -> { st, settled }: `settled` null when the answer isn't to
+ *                                         this editor's save; otherwise { ...about, ok, why, said,
+ *                                         again } and the status says so. `again` means a change was
+ *                                         finished meanwhile: call finish once the screen has
+ *                                         settled (a new record found, kvellSaveTracker's madeBy)
+ *   isWaiting(st)                      -> a save of this editor waits
+ *   notSaved(st)                       -> changes held that aren't saved (nor waiting): the
+ *                                         "Not saved yet" marker, Cancel and keeping the draft
+ *   cancel(st)                         -> the draft as saved, errors gone
+ *   follow(st, stored, who)            -> the records brought `stored`; typed fields stay (no change
+ *                                         while a save waits: its answer settles it)
+ *
+ * Plain JavaScript with no Salesforce import.
+ */
+import { edited, edit, hasChanges, sent, refused, putBack, follow as followDraft } from 'c/kvellDraft';
+import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
+
+export const SAVING = 'Saving…';
+export const SAVED = 'Saved.';
+export const NOT_SAVED_YET = 'Not saved yet';
+
+export function start(values) {
+    return { ed: edited(values), errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '' };
+}
+
+export function resume(ed) {
+    return { ed, errors: NO_ERRORS, saves: NO_SAVES, again: false, status: '' };
+}
+
+export function typed(st, field, value, groups = []) {
+    return { ...st, ed: edit(st.ed, field, value), errors: clearField(st.errors, field, groups) };
+}
+
+export function finish(st, { check, change, about = {}, prefix = 'save', name = '' }) {
+    if (!hasChanges(st.ed)) return { st: st.again ? { ...st, again: false } : st, change: null };
+    const { errors, record } = check(st.ed.draft);
+    if (hasErrors(errors) || !record) return { st: { ...st, errors: errors ?? NO_ERRORS, status: '' }, change: null };
+    if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true }, change: null };
+    const { ed, before } = sent(st.ed);
+    const out = send(st.saves, change(record), { ...about, name, before, draft: st.ed.draft }, prefix);
+    return { st: { ...st, ed, errors: NO_ERRORS, saves: out.saves, again: false, status: SAVING }, change: out.change };
+}
+
+export function answer(st, saved) {
+    const { saves, settled } = settle(st.saves, saved);
+    if (!settled) return { st, settled: null };
+    const again = st.again;
+    if (settled.ok) return { st: { ...st, saves, again: false, status: SAVED }, settled: { ...settled, again } };
+    const who = settled.name || 'That change';
+    return {
+        st: { ...st, saves, again: false, ed: refused(st.ed, settled.before), status: `${who} wasn't saved. What you typed is still here.` },
+        settled: { ...settled, again: false }
+    };
+}
+
+export function isWaiting(st) {
+    return Boolean(st) && waiting(st.saves);
+}
+
+export function notSaved(st) {
+    return Boolean(st) && hasChanges(st.ed) && !waiting(st.saves);
+}
+
+export function cancel(st) {
+    return { ...st, ed: putBack(st.ed), errors: NO_ERRORS, again: false };
+}
+
+/** The records brought `stored`; a typed draft changed by someone else says so ("Pre-K was changed elsewhere; check before saving."). */
+export function follow(st, stored, who) {
+    if (!st || waiting(st.saves)) return st;
+    const { ed, elsewhere } = followDraft(st.ed, stored);
+    if (ed === st.ed) return st;
+    return { ...st, ed, status: elsewhere ? `${who} was changed elsewhere; check before saving.` : st.status };
+}

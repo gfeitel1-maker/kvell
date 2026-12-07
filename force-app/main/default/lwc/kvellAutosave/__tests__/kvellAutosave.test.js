@@ -1,0 +1,97 @@
+// Autosave for one editor (D108). Every name here is invented.
+import { start, resume, typed, finish, answer, isWaiting, notSaved, cancel, follow, SAVING, SAVED } from 'c/kvellAutosave';
+import { edit, edited } from 'c/kvellDraft';
+
+const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', napStart: '', napEnd: '' };
+const check = (d) => (/^\d+$/.test(d.childCount) ? { errors: {}, record: { ...d, childCount: Number(d.childCount) } } : { errors: { childCount: 'A whole number.' }, record: null });
+const opts = { check, change: (record) => ({ type: 'saveRecord', kind: 'room', record }), name: 'Pre-K', prefix: 'rooms' };
+
+describe('SHOW-134 autosave for one editor', () => {
+    test('a finished change that can be saved is sent once, as the one change Save sent', () => {
+        let st = typed(start(ROOM), 'childCount', '14');
+        const out = finish(st, opts);
+        expect(out.change).toMatchObject({ type: 'saveRecord', kind: 'room', record: { childCount: 14 } });
+        expect(out.change.token).toMatch(/^rooms-/);
+        st = out.st;
+        expect(st.status).toBe(SAVING);
+        expect(isWaiting(st)).toBe(true);
+        expect(notSaved(st)).toBe(false);
+        // Finishing again with nothing new sends nothing.
+        expect(finish(st, opts).change).toBeNull();
+        const done = answer(st, { token: out.change.token, ok: true });
+        expect(done.settled).toMatchObject({ ok: true, again: false, name: 'Pre-K' });
+        expect(done.st.status).toBe(SAVED);
+        expect(isWaiting(done.st)).toBe(false);
+    });
+
+    test('nothing changed: nothing sent', () => {
+        expect(finish(start(ROOM), opts).change).toBeNull();
+    });
+
+    test('a draft that can\'t be saved sends nothing, shows its error and stays not saved', () => {
+        const out = finish(typed(start(ROOM), 'childCount', 'many'), opts);
+        expect(out.change).toBeNull();
+        expect(out.st.errors).toEqual({ childCount: 'A whole number.' });
+        expect(out.st.ed.draft.childCount).toBe('many');
+        expect(notSaved(out.st)).toBe(true);
+        // Typing in that field clears its error; cancel puts back what is saved.
+        expect(typed(out.st, 'childCount', '1').errors).toEqual({});
+        const back = cancel(out.st);
+        expect(back.ed.draft).toBe(ROOM);
+        expect(back.errors).toEqual({});
+    });
+
+    test('a check that gives no record and no errors sends nothing', () => {
+        const out = finish(typed(start(ROOM), 'name', 'X'), { ...opts, check: () => ({ errors: undefined, record: null }) });
+        expect(out.change).toBeNull();
+        expect(out.st.errors).toEqual({});
+    });
+
+    test('a change finished while a save waits goes once that one is answered', () => {
+        const first = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const second = finish(typed(first.st, 'name', 'Pre-K Blue'), opts);
+        expect(second.change).toBeNull();
+        expect(second.st.again).toBe(true);
+        const done = answer(second.st, { token: first.change.token, ok: true });
+        expect(done.settled.again).toBe(true);
+        const third = finish(done.st, opts);
+        expect(third.change.record).toMatchObject({ name: 'Pre-K Blue', childCount: 14 });
+        // Again with nothing left to send just clears the flag.
+        const idle = finish({ ...answer(third.st, { token: third.change.token, ok: true }).st, again: true }, opts);
+        expect(idle).toMatchObject({ change: null, st: { again: false } });
+    });
+
+    test('a refusal keeps what was typed, not saved, and is said without repeating Salesforce\'s words', () => {
+        const out = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        const other = answer(out.st, { token: 'covers-9', ok: false });
+        expect(other.settled).toBeNull();
+        const refused = answer(out.st, { token: out.change.token, ok: false, error: 'Too many.' });
+        expect(refused.settled).toMatchObject({ ok: false, why: 'Too many', again: false });
+        expect(refused.st.status).toBe("Pre-K wasn't saved. What you typed is still here.");
+        expect(refused.st.ed.draft.childCount).toBe('14');
+        expect(notSaved(refused.st)).toBe(true);
+        const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
+        expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved. What you typed is still here.");
+    });
+
+    test('follow: untyped fields follow the records; typed ones stay and are said; a waiting save is left alone', () => {
+        const stored = { ...ROOM, napStart: '12:00', napEnd: '14:00' };
+        expect(follow(start(ROOM), stored, 'Pre-K').ed.draft).toEqual(stored);
+        const typedSt = finish(typed(start(ROOM), 'childCount', 'many'), opts).st;
+        const followed = follow(typedSt, stored, 'Pre-K');
+        expect(followed.ed.draft).toMatchObject({ childCount: 'many', napStart: '12:00' });
+        expect(followed.status).toBe('Pre-K was changed elsewhere; check before saving.');
+        const same = start(ROOM);
+        expect(follow(same, ROOM, 'Pre-K')).toBe(same);
+        const sending = finish(typed(start(ROOM), 'childCount', '9'), opts).st;
+        expect(follow(sending, stored, 'Pre-K')).toBe(sending);
+        expect(follow(null, stored, 'x')).toBeNull();
+    });
+
+    test('resume takes back a kept draft as not saved', () => {
+        const st = resume(edit(edited(ROOM), 'childCount', 'many'));
+        expect(notSaved(st)).toBe(true);
+        expect(isWaiting(null)).toBe(false);
+        expect(notSaved(null)).toBe(false);
+    });
+});

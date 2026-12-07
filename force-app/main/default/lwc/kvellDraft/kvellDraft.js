@@ -1,0 +1,125 @@
+/**
+ * One edited draft, the way every editing screen keeps it (D108): what the admin has typed (`draft`)
+ * and what is saved, or sent to be saved (`baseline`). Autosave builds on it: a change the admin
+ * finishes is sent when the draft differs from its baseline and can be saved, and the baseline
+ * then moves to what was sent; a refusal puts the baseline back, so the draft shows as not saved.
+ *
+ * An edited draft is a plain value { draft, baseline }, never changed in place, so a screen keeps
+ * it in a field and redraws when it changes. Values are compared as the admin sees them: text
+ * trimmed, a list in any order, blank and missing alike.
+ *
+ * Plain JavaScript with no Salesforce import.
+ *
+ *   edited(values)                  -> a draft with nothing changed
+ *   hasChanges(ed)                  -> the draft differs from its baseline
+ *   changedFields(ed)               -> the fields that differ, in the draft's order
+ *   edit(ed, field, value)          -> the draft with one field changed
+ *   sent(ed)                        -> { ed, before }: the baseline moves to the draft; `before` is the
+ *                                      baseline to put back if the save is refused
+ *   refused(ed, before)             -> the baseline put back, so what was sent shows as not saved
+ *   putBack(ed)                     -> the draft as saved (Cancel)
+ *   follow(ed, stored)              -> { ed, elsewhere }: the records brought `stored`; fields not typed
+ *                                      in follow them, typed ones stay, and `elsewhere` says that a
+ *                                      typed draft was changed by someone else (TEACH-4, ROOMS-3)
+ *   droppedWords({ name, isNew, kind }) -> what is said when typed changes go
+ *   sameValues(a, b)                -> two values (or two drafts) hold the same thing
+ *
+ * Drafts kept while the admin is away (D108: leaving a screen never loses what was typed):
+ *   keep(key, ed), kept(key), letGo(key), keptKeys(prefix), forgetKept()
+ * A screen keeps a draft that isn't saved when it goes, and takes it back when it shows the same
+ * record again. They last as long as the tab; nothing is stored anywhere else.
+ */
+
+const blank = (v) => v === null || v === undefined || v === '';
+
+/** One value as the admin sees it: text trimmed, blank alike, a list in any order. */
+function norm(value) {
+    if (blank(value)) return '';
+    if (typeof value === 'string') return value.trim();
+    if (Array.isArray(value)) return JSON.stringify(value.map(norm).sort());
+    if (typeof value === 'object') {
+        return JSON.stringify(Object.keys(value).sort().filter((k) => !blank(value[k])).map((k) => [k, norm(value[k])]));
+    }
+    return String(value);
+}
+
+/** Two values (or two whole drafts) hold the same thing. */
+export function sameValues(a, b) {
+    return norm(a) === norm(b);
+}
+
+export function edited(values) {
+    return { draft: values, baseline: values };
+}
+
+export function hasChanges(ed) {
+    return Boolean(ed?.draft) && !sameValues(ed.draft, ed.baseline);
+}
+
+export function changedFields(ed) {
+    if (!ed?.draft) return [];
+    return Object.keys(ed.draft).filter((k) => !sameValues(ed.draft[k], ed.baseline?.[k]));
+}
+
+export function edit(ed, field, value) {
+    return { ...ed, draft: { ...ed.draft, [field]: value } };
+}
+
+export function sent(ed) {
+    return { ed: { ...ed, baseline: ed.draft }, before: ed.baseline };
+}
+
+export function refused(ed, before) {
+    return { ...ed, baseline: before };
+}
+
+export function putBack(ed) {
+    return { ...ed, draft: ed.baseline };
+}
+
+/**
+ * The records brought `stored` for the draft's record. Nothing changes when it is what the baseline
+ * already holds. Otherwise fields the admin didn't type in follow the records, so a save never
+ * quietly writes back old values; fields typed in stay. `elsewhere` is true when something was typed
+ * and the record was changed by someone else, which the screen says in words.
+ */
+export function follow(ed, stored) {
+    if (!ed?.draft || sameValues(stored, ed.baseline)) return { ed, elsewhere: false };
+    const typed = hasChanges(ed);
+    const keys = new Set([...Object.keys(stored), ...Object.keys(ed.draft)]);
+    const draft = Object.fromEntries([...keys].map((k) => [k, sameValues(ed.draft[k], ed.baseline?.[k]) ? stored[k] : ed.draft[k]]));
+    return { ed: { draft, baseline: stored }, elsewhere: typed };
+}
+
+/** "Your changes to Pre-K weren't saved." or "The new room wasn't added." */
+export function droppedWords({ name, isNew, kind }) {
+    if (isNew) return `The new ${kind} wasn't added.`;
+    return `Your changes to ${name} weren't saved.`;
+}
+
+// ---------- drafts kept while the admin is away ----------
+
+const keptDrafts = new Map();
+
+export function keep(key, ed) {
+    if (hasChanges(ed)) keptDrafts.set(key, ed);
+    else keptDrafts.delete(key);
+}
+
+export function kept(key) {
+    return keptDrafts.get(key) ?? null;
+}
+
+export function letGo(key) {
+    keptDrafts.delete(key);
+}
+
+/** The keys kept that start with `prefix` ("rooms:"), so a list can mark the drafts not saved yet. */
+export function keptKeys(prefix = '') {
+    return [...keptDrafts.keys()].filter((k) => k.startsWith(prefix));
+}
+
+/** Every kept draft gone (a test's fresh start). */
+export function forgetKept() {
+    keptDrafts.clear();
+}
