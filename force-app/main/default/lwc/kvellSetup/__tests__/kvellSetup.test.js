@@ -1517,6 +1517,15 @@ describe('setup after the round 1 review', () => {
         expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(`${changed('room').id} ${changed('room').closest('.word').querySelector('span.kv-label').id}`);
         // Kvell's own word typed back, or a blank, is not a change.
         expect([changed('nap'), changed('teacher')]).toEqual([null, null]);
+        // SHOW-2: a plural box left blank says the plural the screens will use, made from the renamed
+        // singular; it stays blank and unmarked, so nothing more is saved.
+        const hint = (key) => $(el, `[data-key="${key}"]`).closest('.word').querySelector('span.kv-label').textContent;
+        expect(hint('rooms')).toBe('Kvell\'s word: rooms (more than one). Left blank, the screens say "classrooms", from your "classroom"');
+        expect([changed('rooms'), $(el, '[data-key="rooms"]').value]).toEqual([null, '']);
+        expect(hint('teachers')).toBe("Kvell's word: teachers (more than one)");
+        await type($(el, '[data-key="room"]'), 'class');
+        expect(hint('rooms')).toBe('Kvell\'s word: rooms (more than one). Left blank, the screens say "classes", from your "class"');
+        await type($(el, '[data-key="room"]'), 'classroom');
         await type($(el, '[data-key="rooms"]'), 'classrooms');
         expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", "Kvell's word: rooms (more than one)"]);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');

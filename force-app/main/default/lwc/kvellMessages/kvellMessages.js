@@ -1,5 +1,6 @@
 import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
+import { toTeacher } from 'c/kvellWhere';
 import { programWhere } from 'c/kvellRoundUp';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate } from 'c/kvellDateTime';
@@ -276,25 +277,9 @@ function roomName(data, roomId, at) {
     return `${program.name?.trim() || `${aWord('program', data.words)} no longer listed`}${where ? ` ${where}` : ''}`;
 }
 
-/** Where a stretch puts the teacher, in the center's words: "in Infants 1", "covering Twos 2", "on break". */
+/** Where a stretch puts the teacher, in the center's words as said to a teacher (kvellWhere): "in Infants 1", "covering Twos 2", "on break". */
 function placeText(s, data, sentence) {
-    const words = data.words;
-    switch (s.place) {
-        case 'room':
-            return s.covering ? `${word('covering', words)} ${roomName(data, s.roomId, s.at)}` : `${sentence ? 'in ' : ''}${roomName(data, s.roomId, s.at)}`;
-        case 'break':
-            return `${sentence ? 'on ' : ''}${word('break', words)}`;
-        case 'planning':
-            return `${sentence ? 'on ' : ''}${word('planning', words)}`;
-        case 'onShift':
-            return sentence ? 'on shift' : `on shift, not placed in ${aWord('room', words)}`;
-        case 'absent':
-            return `marked ${word('absent', words)}`;
-        case 'conflict':
-            return `placed in ${(s.roomIds ?? []).map((id) => roomName(data, id)).join(' and ')} at once`;
-        default:
-            return s.place;
-    }
+    return toTeacher(s, data.words, { name: (id) => roomName(data, id, id === s.roomId ? s.at : undefined) }, sentence);
 }
 
 function times(s) {

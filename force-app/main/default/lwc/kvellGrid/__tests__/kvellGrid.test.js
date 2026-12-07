@@ -2,6 +2,29 @@ import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, pro
 import { clock } from 'c/kvellDateTime';
 import { nextOpenDay, planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { needUnknownWords } from 'c/kvellGrid';
+import { NEED_UNKNOWN_REASONS } from 'c/coverageRules';
+
+describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word it', () => {
+    test.each([
+        ['badCount', "the child count can't be worked out", 'the child count needs fixing'],
+        ['badStaffCount', "the staff it needs can't be worked out", 'the number of staff it needs must be a whole number'],
+        ['unclearNeed', "the staff it needs can't be worked out", 'give it either how many staff it needs or an age group with how many children'],
+        ['invalidRatio', "the ratio can't be worked out", 'the ratio needs fixing'],
+        ['noAgeGroup', 'it has no age group', 'it has no age group; choose its age group'],
+        ['missingAgeGroup', "its age group isn't on the list", "its age group isn't on the list; choose another"],
+        [undefined, "it can't be worked out", 'check its setup']
+    ])('%s is worded for Coverage and for Today', (reason, why, fix) => {
+        expect(needUnknownWords({ needUnknown: reason }, {})).toEqual({ why, fix });
+    });
+
+    test('every reason the rules give has its words, in the center\'s words', () => {
+        for (const reason of NEED_UNKNOWN_REASONS) expect(needUnknownWords({ needUnknown: reason }, {}).fix).not.toBe('check its setup');
+        expect(needUnknownWords({ needUnknown: 'missingAgeGroup' }, { ageGroup: 'class' }).why).toBe("its class isn't on the list");
+        expect(needUnknownWords({ needUnknown: 'unclearNeed' }, { ageGroup: 'age band' }).fix).toBe('give it either how many staff it needs or an age band with how many children');
+        expect(needUnknownWords({ needUnknown: 'invalidRatio' }, { ratio: 'rule' }).fix).toBe('the rule needs fixing');
+    });
+});
 
 const block = (id, teacherId, kind, start, end, roomId) => ({ id, teacherId, kind, roomId, weekday: 1, start, end });
 
@@ -59,7 +82,11 @@ describe('room column layout', () => {
         const noGroup = leadCenter();
         noGroup.rooms = noGroup.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const ratio = planDay(noGroup, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
-        expect(problemWords(problemStretches(ratio, { start: 420, end: 1080 })[0], ratio, { ratio: 'rule' })).toBe("Need unknown: the rule can't be worked out");
+        expect(problemWords(problemStretches(ratio, { start: 420, end: 1080 })[0], ratio, { ageGroup: 'class' })).toBe('Need unknown: it has no class');
+        const badRatio = leadCenter();
+        badRatio.ageGroups = badRatio.ageGroups.map((g) => ({ ...g, childrenPerTeacher: 0 }));
+        const rule = planDay(badRatio, MONDAY).rooms.find((r) => r.roomId === 'r-pre');
+        expect(problemWords(problemStretches(rule, { start: 420, end: 1080 })[0], rule, { ratio: 'rule' })).toBe("Need unknown: the rule can't be worked out");
     });
 });
 

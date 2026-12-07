@@ -1,8 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word, aWord } from 'c/kvellWords';
-import { checkTimes } from 'c/coverageRules';
+import { word, aWord, count } from 'c/kvellWords';
+import { factLines, groupHeading } from 'c/kvellWhere';
+import { checkTimes, groupCoverOptions } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
-import { groupOptions } from './coverGroups';
 
 const focused = new WeakSet(); // panels that have taken focus once (not a field, so no re-render)
 // ACT-66: the teachers ticked "Asked, waiting", kept for as long as this window is open (every
@@ -127,7 +127,7 @@ export default class KvellCoverPanel extends LightningElement {
     get shownText() {
         if (!this.search.trim()) return '';
         const n = this.rows.length;
-        return `${n} ${word(n === 1 ? 'teacher' : 'teachers', this.words)} shown`;
+        return `${count(n, 'teacher', this.words)} shown`;
     }
 
     get noMatches() {
@@ -316,25 +316,22 @@ export default class KvellCoverPanel extends LightningElement {
     get groups() {
         const typed = this.search.trim().toLowerCase();
         const shown = (this.options ?? []).filter((o) => !typed || (o.name?.trim() || NO_NAME).toLowerCase().includes(typed));
-        return groupOptions(shown).map((g) => {
+        return groupCoverOptions(shown).map((g) => {
             const n = g.options.length;
             const heading = this.groupHeading(g.key);
-            const count = `${n} ${word(n === 1 ? 'teacher' : 'teachers', this.words)}`;
-            return { key: g.key, headingId: `group-${g.key}`, title: `${heading} · ${n}`, spoken: `${heading}, ${count}`, rows: g.options.map((o) => this.rowOf(o)) };
+            const counted = count(n, 'teacher', this.words);
+            return { key: g.key, headingId: `group-${g.key}`, title: `${heading} · ${n}`, spoken: `${heading}, ${counted}`, rows: g.options.map((o) => this.rowOf(o)) };
         });
     }
 
     /** Each group's heading, in the center's words. */
     groupHeading(key) {
-        const w = (k) => word(k, this.words);
-        return {
-            free: 'Free then',
-            away: `On ${aWord('break', this.words)} or ${w('planning')} then`,
-            elsewhere: `In another ${w('room')} then`,
-            off: 'Not scheduled then',
-            here: `Already in this ${this.placeWord} then`,
-            absent: `${Word('absent', this.words)} then`
-        }[key];
+        return groupHeading(key, this.words, this.placeWord);
+    }
+
+    /** How the places are named in a teacher's facts: by the panel's rooms, "this room" for the one covered. */
+    get places() {
+        return { name: (id) => this.roomName(id), here: this.placeWord };
     }
 
     /** One teacher's row: where they are, what choosing them would take or do, how to reach them. */
@@ -352,9 +349,7 @@ export default class KvellCoverPanel extends LightningElement {
             .filter((f) => f.status === 'break' || f.status === 'planning')
             .map((f, i) => ({ key: `l${i}`, text: `Their ${word(f.status, this.words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
         // A partial fit says each part on one line (SHOW-101): "Free 10:45 AM to 11:00 AM, then in Threes 2".
-        const facts = o.partial
-            ? [{ key: 'f0', text: this.partialText(o.facts) }]
-            : o.facts.map((f, i) => ({ key: `f${i}`, text: `${this.factText(f)}, ${spoken(f.start, f.end)}` }));
+        const facts = factLines(o.facts, o.partial, this.words, this.places).map((text, i) => ({ key: `f${i}`, text }));
         return {
             teacherId: o.teacherId,
             factsId,
@@ -372,42 +367,6 @@ export default class KvellCoverPanel extends LightningElement {
             effects,
             hasEffects: effects.length > 0
         };
-    }
-
-    /** "Free 10:45 AM to 11:00 AM, then in Threes 2": each part with its times, the last running to the end. */
-    partialText(facts) {
-        return facts
-            .map((f, i) => {
-                const what = this.partWords(f);
-                const said = i === 0 ? what.charAt(0).toUpperCase() + what.slice(1) : `then ${what}`;
-                return i === facts.length - 1 ? said : `${said} ${spoken(f.start, f.end)}`;
-            })
-            .join(', ');
-    }
-
-    /** One part of a partial fit, in lower case: "free", "in Threes 2", "on break", "not scheduled". */
-    partWords(fact) {
-        const w = (k) => word(k, this.words);
-        switch (fact.status) {
-            case 'onShift':
-                return 'free';
-            case 'notScheduled':
-                return 'not scheduled';
-            case 'inThisRoom':
-                return `already in this ${this.placeWord}`;
-            case 'inRoom':
-                return `in ${this.roomName(fact.roomId)}`;
-            case 'covering':
-                return `${w('covering')} ${this.roomName(fact.roomId)}`;
-            case 'break':
-                return `on ${w('break')}`;
-            case 'planning':
-                return w('planning');
-            case 'absent':
-                return w('absent');
-            default:
-                return 'double-booked';
-        }
     }
 
     /** SHOW-85: their email and mobile from their record, each a link when it can be one. */
@@ -443,30 +402,6 @@ export default class KvellCoverPanel extends LightningElement {
 
     get emptyText() {
         return this.isAssign ? `No active ${word('teachers', this.words)}.` : `Nobody is ${word('covering', this.words)} here now.`;
-    }
-
-    factText(fact) {
-        const w = (k) => word(k, this.words);
-        switch (fact.status) {
-            case 'onShift':
-                return `On shift, not in ${aWord('room', this.words)}`;
-            case 'notScheduled':
-                return 'Not scheduled';
-            case 'inThisRoom':
-                return `Already in this ${this.placeWord}`;
-            case 'inRoom':
-                return `In ${this.roomName(fact.roomId)}`;
-            case 'covering':
-                return `${Word('covering', this.words)} ${this.roomName(fact.roomId)}`;
-            case 'break':
-                return `On ${w('break')}`;
-            case 'planning':
-                return Word('planning', this.words);
-            case 'absent':
-                return Word('absent', this.words);
-            default:
-                return 'Double-booked';
-        }
     }
 
     /** What choosing them would do, with its times apart so they never wrap in the middle (U2). */

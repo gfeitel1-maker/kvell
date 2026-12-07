@@ -6,7 +6,7 @@ center's own words for its terms (D48), and every mark recognizable without a le
 | ID | Statement | Status |
 | --- | --- | --- |
 | SHOW-1 | Every screen MUST use the one shared style file, and only it MAY name colours. | in force |
-| SHOW-2 | The center's own words MUST replace Kvell's defaults for its terms wherever they appear. | in force |
+| SHOW-2 | The center's own words MUST replace Kvell's defaults for its terms wherever they appear; a plural or a count ("3 teachers") MUST follow one rule everywhere: the center's own plural when it sets one, else one made from its word for the singular by English spelling, never an added "s" (D3, D48). | in force |
 | SHOW-3 | Coverage's Rooms view (the daily view) MUST show rooms across the top in the center's order, each headed by its name as a link to that room's week ("Infants 3 ›", U14) and its day strip, and nothing else (SHOW-105, D103); what it needs ("Needs 2", "Needs 2, 1 at nap"; never "X to Y", which is kept for ratios, U10) MUST be said on hover over the head and to a screen reader, and time down the side (D31, D69); each room is one column of its coverage, with no teachers (D67). | in force |
 | SHOW-4 | An under stretch MUST be striped blue with a full outline, never colour alone, show its count, say how many under on hover and for screen readers, and open Assign cover (D62, D70, D73). | in force |
 | SHOW-5 | The lead check exists only in the rules and is off for every center: there is no setting for it until D74's open question is settled. Where the rules report a stretch with no lead present, it MUST have a dashed blue outline all round, say so on hover and for screen readers, and open Assign cover (D73). | in force |

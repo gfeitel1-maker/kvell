@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes, dayStatus } from 'c/coverageRules';
-import { word, Word, closedDaySentence } from 'c/kvellWords';
+import { word, Word, count, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, spoken } from 'c/kvellGrid';
 import { clock, longDate } from 'c/kvellDateTime';
 import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
@@ -286,7 +286,7 @@ export default class KvellDailyView extends LightningElement {
         if (!s) return '';
         const programs = this.layout.columns.filter((c) => c.program).length;
         const rooms = s.count - programs;
-        const also = programs ? ` · ${programs} ${word(programs === 1 ? 'program' : 'programs', this.words)}` : '';
+        const also = programs ? ` · ${count(programs, 'program', this.words)}` : '';
         if (!rooms) return `${Word('programs', this.words)} ${s.first}–${s.last} of ${s.count}`;
         const last = Math.min(s.last, rooms);
         // Scrolled past every room: the programs in view, counted among the programs.
@@ -624,7 +624,7 @@ function underLink(columns, words) {
     const programs = short.filter((c) => c.program).length;
     const rooms = short.length - programs;
     const parts = [];
-    if (rooms) parts.push(`${rooms} ${word(rooms === 1 ? 'room' : 'rooms', words)}`);
-    if (programs) parts.push(`${programs} ${word(programs === 1 ? 'program' : 'programs', words)}`);
+    if (rooms) parts.push(count(rooms, 'room', words));
+    if (programs) parts.push(count(programs, 'program', words));
     return `Go to the ${parts.join(' and ')} ${word('under', words)}`;
 }

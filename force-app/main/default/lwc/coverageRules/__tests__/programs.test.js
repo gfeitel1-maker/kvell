@@ -86,6 +86,39 @@ describe('special programs placed on days (D106)', () => {
         expect(entry(planDay(withProgram({ childCount: -2 }), MONDAY), 'p-club').children).toBeNull();
     });
 
+    test.each([
+        // [what the program says, why its need is unknown]
+        [{}, null],
+        [{ staffNeeded: 3 }, 'unclearNeed'],
+        [{ ageGroupId: null }, 'unclearNeed'],
+        [{ ageGroupId: null, staffNeeded: -1 }, 'badStaffCount'],
+        [{ ageGroupId: 'gone' }, 'missingAgeGroup'],
+        [{ childCount: -2 }, 'badCount'],
+        [{ ageGroupId: 'zero' }, 'invalidRatio'],
+        [{ ageGroupId: 'endless' }, 'invalidRatio']
+    ])('R28 a program saying %j carries why its need is unknown: %s', (changes, why) => {
+        const data = withProgram(changes);
+        const odd = { ...data, ageGroups: [...data.ageGroups, { id: 'zero', name: 'Zero', childrenPerTeacher: 0 }, { id: 'endless', name: 'Endless', childrenPerTeacher: Infinity }] };
+        expect(entry(planDay(odd, MONDAY), 'p-club').needUnknown).toBe(why);
+    });
+
+    test('R6 R12 a room carries why its need is unknown: the child count first, then no age group, one missing, or an unusable ratio', () => {
+        const room = (changes, groups) => {
+            const data = smallCenter();
+            const ageGroups = groups ? groups(data.ageGroups) : data.ageGroups;
+            return entry(planDay({ ...data, ageGroups, rooms: data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ...changes } : r)) }, MONDAY), 'r-pre').needUnknown;
+        };
+        expect([
+            room({}),
+            room({ childCount: -1 }),
+            room({ childCount: -1, ageGroupIds: [] }),
+            room({ ageGroupIds: [] }),
+            room({ ageGroupIds: ['gone'] }),
+            room({}, (groups) => groups.map((g) => ({ ...g, childrenPerTeacher: 0 }))),
+            room({}, (groups) => groups.map((g) => ({ ...g, childrenPerTeacher: Infinity })))
+        ]).toEqual([null, 'badCount', 'badCount', 'noAgeGroup', 'missingAgeGroup', 'invalidRatio', 'invalidRatio']);
+    });
+
     test('R28 a program counted in staff has no child count (null), and its unknown need is said as the staff it needs', () => {
         expect(entry(planDay(center(), SATURDAY), 'p-gym').children).toBeNull();
         const unclear = planDay(withProgram({ staffNeeded: 3 }), MONDAY);

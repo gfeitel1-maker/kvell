@@ -3,6 +3,8 @@ import KvellHome from 'c/kvellHome';
 import KvellApp from 'c/kvellApp';
 import { roundUp, daySheet, changedRooms, programWhere } from 'c/kvellRoundUp';
 import { buildWeek } from 'c/kvellTeacherWeek';
+import { planDay } from 'c/coverageRules';
+import { problemStretches, problemWords } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
 // Special programs (D106) on Today: listed and counted like a room, said on a closed day, printed.
@@ -107,6 +109,17 @@ describe('special programs on Today', () => {
         expect(need.actions[0]).toMatchObject({ label: 'Fix it on the Calendar', screen: 'calendar' });
         const ratio = programCenter({ ageGroups: programCenter().ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)) });
         expect(roundUp({ data: ratio, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-club').detail).toBe("Its need can't be worked out: the ratio needs fixing");
+        // R28: why comes from the plan, so Today and Coverage agree: a missing age group is said as missing on both
+        // (Coverage once said the ratio), and a bad child count as the child count (Today once said the ratio).
+        const club = (change) => {
+            const data = programCenter({ programs: programCenter().programs.map((p) => (p.id === 'p-club' ? { ...p, ...change } : p)) });
+            const planned = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'p-club');
+            const [stretch] = problemStretches(planned, { start: 15.5 * 60, end: 18 * 60 });
+            return [roundUp({ data, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.find((r) => r.id === 'unknown-p-club').detail, problemWords(stretch, planned)];
+        };
+        expect(club({ ageGroupId: 'gone' })).toEqual(["Its need can't be worked out: its age group isn't on the list; choose another", "Need unknown: its age group isn't on the list"]);
+        expect(club({ childCount: 'many' })).toEqual(["Its need can't be worked out: the child count needs fixing", "Need unknown: the child count can't be worked out"]);
+        expect(club({ ageGroupId: null, staffNeeded: -1 })).toEqual(["Its need can't be worked out: the number of staff it needs must be a whole number", "Need unknown: the staff it needs can't be worked out"]);
         // The lead check on: the club has no usual schedule, and that isn't a setup need.
         const lead = programCenter();
         lead.center = { ...lead.center, leadRequired: true };

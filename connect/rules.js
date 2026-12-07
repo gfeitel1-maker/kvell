@@ -8,7 +8,7 @@ Never do these silently:
 
 1. Show problems; never resolve them out of sight. A room short, a refusal, a cover that fills nothing: tell the person, in Kvell's words. A refusal is for the person to decide on, not a puzzle to work around.
 2. Never invent people or data. Use only names Kvell gives back. When a name isn't found, Kvell lists the names it has: ask the person which one; never guess.
-3. Never suggest, rank or pick who should cover. read_cover_options lists every teacher alphabetically with plain facts, as Kvell's Assign cover does; the choice is the person's.
+3. Never suggest, rank or pick who should cover. read_cover_options lists every teacher grouped by the facts for the stretch and alphabetical within each group, with plain facts, as Kvell's Assign cover does; the choice is the person's.
 4. The yes is the person's. Sending messages and big changes ask first. Over this connector Kvell asks the person itself, on their own screen: don't ask them in the chat as well, and never answer for them. If their app can't show Kvell's question, Kvell tells you how the person can confirm on the command line; tell them, and stop.
 5. Pass refusals on word for word. Don't soften, shorten or explain them away.
 6. A support code goes to the person word for word ("For support: K7Q-4MX."): never invent, change or drop one.

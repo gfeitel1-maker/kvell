@@ -48,6 +48,59 @@ describe('SHOW-2 words (D3, D48)', () => {
     });
 });
 
+describe('SHOW-2 TEACH-24 ROOMS-12 SETUP-8 one plural rule and counts in the center\'s words', () => {
+    const { plural, Plural, pluralOf, count } = require('c/kvellWords');
+
+    test.each([
+        // [key, center's words, plural]
+        ['room', {}, 'rooms'],
+        ['room', { room: 'class' }, 'classes'],
+        ['room', { room: 'family', rooms: ' families ' }, 'families'],
+        ['room', { rooms: 'spaces' }, 'spaces'],
+        ['ageGroup', { ageGroup: 'child', ageGroups: 'children' }, 'children'],
+        ['ageGroup', { ageGroup: 'class' }, 'classes'],
+        ['ageGroup', { ageGroup: 'class', ageGroups: '  ' }, 'classes'],
+        ['teacher', { teacher: 'Educator' }, 'Educators'],
+        ['program', { program: 'activity' }, 'activities'],
+        ['message', { message: 'note', messages: 7 }, 'notes'],
+        ['cover', {}, 'covers'],
+        ['cover', { cover: 'stand-in' }, 'stand-ins'],
+        ['absence', { absence: 'leave day' }, 'leave days'],
+        ['usualSchedule', { usualSchedule: 'weekly rota' }, 'weekly rotas'],
+        ['problem', { problem: 'worry' }, 'worries'],
+        ['break', { break: 'pause' }, 'pauses']
+    ])('plural(%s, %j) is %s: the center\'s own plural, else made from its singular, never an added "s"', (key, words, expected) => {
+        expect(plural(key, words)).toBe(expected);
+    });
+
+    test('a plural word asked for by its own key follows the same rule, so every screen asking for "rooms" agrees', () => {
+        expect(word('rooms', { room: 'class' })).toBe('classes');
+        expect(word('ageGroups', { ageGroup: 'class' })).toBe('classes');
+        expect(word('ageGroups', { ageGroup: 'child', ageGroups: 'children' })).toBe('children');
+        expect(word('teachers', {})).toBe('teachers');
+        expect(Word('rooms', { room: 'class' })).toBe('Classes');
+        expect(Plural('cover', { cover: 'swap' })).toBe('Swaps');
+    });
+
+    test.each([
+        [0, 'teacher', {}, '0 teachers'],
+        [1, 'teacher', {}, '1 teacher'],
+        [3, 'teacher', {}, '3 teachers'],
+        [1, 'room', { room: 'class' }, '1 class'],
+        [2, 'room', { room: 'class' }, '2 classes'],
+        [2, 'ageGroup', { ageGroup: 'child', ageGroups: 'children' }, '2 children'],
+        [2, 'cover', { cover: 'swap' }, '2 swaps'],
+        [1, 'program', {}, '1 special program'],
+        [4, 'message', { messages: 'notes' }, '4 notes']
+    ])('count(%i, %s, %j) is "%s"', (n, key, words, expected) => {
+        expect(count(n, key, words)).toBe(expected);
+    });
+
+    test('English spelling rules for a plural made from a word', () => {
+        expect(['age group', 'class', 'box', 'family', 'day', 'bunch', 'dish'].map(pluralOf)).toEqual(['age groups', 'classes', 'boxes', 'families', 'days', 'bunches', 'dishes']);
+    });
+});
+
 describe('D104 one way to say a closed day', () => {
     const { closedDaySentence, closedWeekdayReason } = require('c/kvellWords');
     test('a sentence with the center\'s word, then why when it is known', () => {

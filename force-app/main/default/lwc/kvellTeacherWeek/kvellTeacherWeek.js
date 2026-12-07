@@ -3,7 +3,8 @@ import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubj
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
-import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
+import { whereWords } from 'c/kvellWhere';
 import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
 
 const ROLES = ['lead', 'assistant', 'float'];
@@ -506,33 +507,10 @@ function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
 
-/** Where the teacher is in one stretch, shown and said in the center's words. */
+/** Where the teacher is in one stretch, shown and said in the center's words, as every screen says it (kvellWhere). */
 function placeOf(seg, words, roomsById) {
-    const room = (id) => nameOf(roomsById.get(id));
     // TEACH-54: time in a special program is named for it, and said to be one.
-    const program = (id) => (roomsById.get(id)?.kind === 'program' ? `, ${aWord('program', words)}` : '');
-    switch (seg.place) {
-        case 'room':
-            return seg.coverId
-                ? { kind: 'cover', label: `${Word('covering', words)} ${room(seg.roomId)}`, said: `${word('covering', words)} ${room(seg.roomId)}${program(seg.roomId)}`, mark: 'kv-mark-cover' }
-                : { kind: 'room', label: room(seg.roomId), said: `in ${room(seg.roomId)}`, mark: 'kv-mark-ok' };
-        case 'break':
-            // The shared marks for where a teacher is, as Coverage's Teachers view draws them (U13, SHOW-42):
-            // a break is white with a line and muted words; grey means closed time on every week and the grid.
-            return { kind: 'break', label: Word('break', words), said: `on ${word('break', words)}`, mark: 'kv-mark-break' };
-        case 'planning':
-            return { kind: 'planning', label: Word('planning', words), said: word('planning', words), mark: 'kv-mark-break' };
-        case 'onShift':
-            return { kind: 'onShift', label: 'On shift', said: `on shift, in no ${word('room', words)}`, mark: 'kv-mark-shift' };
-        case 'absent':
-            return { kind: 'absent', label: Word('absent', words), said: word('absent', words), mark: 'kv-mark-absent' };
-        default: {
-            const names = seg.roomIds.map(room).join(' and ');
-            // Counted in no room: the shared double-booked problem mark (deep blue outline all round and
-            // the drawn warning icon, D59, D62), never the striped "under" mark kept for a room under ratio.
-            return { kind: 'conflict', label: `Double-booked: ${names}`, said: `double-booked in ${names}, counted in neither`, mark: 'kv-mark-double' };
-        }
-    }
+    return whereWords(seg, words, { name: (id) => nameOf(roomsById.get(id)), isProgram: (id) => roomsById.get(id)?.kind === 'program' });
 }
 
 /**
