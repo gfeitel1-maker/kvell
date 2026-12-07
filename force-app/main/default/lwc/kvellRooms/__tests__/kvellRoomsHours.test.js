@@ -94,9 +94,9 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
         await submit(el);
         expect(errorOf(el, 'openTime')).toEqual(['true', 'Use a time on a 5-minute mark, such as 7:30 or 7:35.']);
         expect(handler).not.toHaveBeenCalled();
-        // Changing either time clears both their errors.
+        // Each time is checked again as it is finished: the opening time is still off its mark.
         await type(el, 'closeTime', '05:00');
-        expect(errorOf(el, 'openTime')).toEqual(['false', '']);
+        expect(errorOf(el, 'openTime')).toEqual(['true', 'Use a time on a 5-minute mark, such as 7:30 or 7:35.']);
         await type(el, 'openTime', '06:30');
         await submit(el);
         expect(errorOf(el, 'closeTime')).toEqual(['true', 'Closing must be after opening.']);

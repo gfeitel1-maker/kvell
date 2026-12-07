@@ -6,8 +6,10 @@ import {
 import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
-
-let tokens = 0; // each save's own token, so only the answer to it settles that save
+import { start, resume, typed, finish, answer, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
+import { idsOf, madeBy } from 'c/kvellSaveTracker';
+import { firstInError } from 'c/kvellFieldErrors';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -23,15 +25,17 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * when the editor sits below the lists on a narrow screen); closing it returns focus to the button
  * that opened it; a failed check moves focus to the first field in error, in the form's order.
  *
- * Every save is sent with a token, and Save waits (aria-disabled, so focus stays put) until `saved`
- * answers that token, however many records arrive meanwhile, so a second press never adds a room
- * twice. A new room or age group stays in its editor until then; once saved, the one that arrived
- * becomes its "Change" editor. A refusal shows Salesforce's words in the status line and keeps
- * everything typed, and Save works again; a new room refused yet found in the records (made, its
- * age-group links refused) becomes its "Change" editor, so Save never adds it twice. Closing the
- * editor while a save waits forgets that save and clears its "Saving …" line.
+ * Changes save as the admin works (D108, SHOW-134, kvellAutosave): a field left, a box ticked or a
+ * time chosen sends the room or age group, the one change Save used to send, with a token of its
+ * own; only the answer to that token settles it, however many records arrive meanwhile. One save
+ * at a time: a change finished while one waits goes once it is answered, so a new room is made
+ * once, the first time it can be saved, and its editor then changes the one that arrived. Nothing
+ * is sent while the draft can't be saved: the errors show in place and the draft is kept, marked
+ * "Not saved yet" with Cancel, also when the editor closes or the screen goes (kvellDraft's keep),
+ * and it comes back when the same one (or Add, for a new one) is opened again. A refusal keeps
+ * what was typed, with Try again; Salesforce's words are said once, by the frame.
  *
- * "Open its week" with changes not saved says so and stays; pressed again, it leaves without them.
+ * Nothing asks before leaving: "Open its week", Close and choosing another one go at once.
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error } (the answer
  * to a save sent with a token, once it and its reload are done), and optionally `roomId` or `ageGroupId`:
@@ -47,14 +51,10 @@ export default class KvellRooms extends LightningElement {
 
     records;
     chosen = null; // { kind: 'room' | 'ageGroup', id } (id null = new)
-    draft = null;
-    baseline = null; // the draft as saved (or as sent to be saved): what "changes not saved" is measured from
-    leaving = false; // "Open its week" was pressed with changes not saved; pressed again, it leaves
-    errors = {};
+    editing = null; // the open editor's autosave (kvellAutosave): its draft, errors and the save waiting
     status = '';
     opener = null; // the selector of the button that opened the editor
     focusNext = null; // what to focus once the screen has drawn
-    pending = null; // a save sent and not yet answered: { token, kind, name, known: ids of that kind before, sent: the draft sent, before: the baseline before it }
     wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
     query = ''; // "Find by name" on the rooms list (ROOMS-15)
 
@@ -71,28 +71,25 @@ export default class KvellRooms extends LightningElement {
 
     /**
      * The open room or age group as the records now have it (as TEACH-4 does for teachers): fields
-     * not typed in follow the records, so Save never quietly writes back old values; fields typed
-     * in stay, and a change made elsewhere is said in words. While a save waits, its answer settles it.
+     * not typed in follow the records (an Undo too), so a save never quietly writes back old values;
+     * fields typed in stay, and a change made elsewhere is said in words. While a save waits, its
+     * answer settles it.
      */
     refresh() {
-        if (!this.chosen?.id || !this.draft || this.pending) return;
+        if (!this.chosen?.id || !this.editing) return;
         const room = this.chosen.kind === 'room';
         const record = room ? this.findRoom(this.chosen.id) : this.findAgeGroup(this.chosen.id);
         if (!record) return;
-        const stored = room ? roomDraft(record) : ageGroupDraft(record);
-        if (sameDraft(stored, this.baseline)) return;
-        const typed = !sameDraft(this.draft, this.baseline);
-        this.draft = Object.fromEntries(Object.keys(stored).map((k) => [k, sameField(this.draft[k], this.baseline[k]) ? stored[k] : this.draft[k]]));
-        this.baseline = stored;
-        if (!typed) return;
-        const who = record.name?.trim() || `This ${word(room ? 'room' : 'ageGroup', this.words)}`;
-        this.status = `${who} was changed elsewhere; check before saving.`;
+        const before = this.editing;
+        this.editing = follow(before, room ? roomDraft(record) : ageGroupDraft(record), record.name?.trim() || `This ${word(room ? 'room' : 'ageGroup', this.words)}`);
+        if (this.editing !== before) this.status = this.editing.status;
     }
 
     /**
-     * The answer to a save sent with a token: { token, ok, error }. Only the answer to the save
-     * being waited for settles it; by then the records hold what was saved, so a new record that
-     * arrived becomes its "Change" editor. Changes typed meanwhile stay.
+     * The answer to a save sent with a token: { token, ok, error }. Only the answer to the open
+     * editor's save settles it; by then the records hold what was saved, so a new record that
+     * arrived becomes its "Change" editor, keeping what was typed meanwhile. A change finished
+     * while it waited is sent now.
      */
     @api
     get saved() {
@@ -100,42 +97,39 @@ export default class KvellRooms extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        const pending = this.pending;
-        if (!pending || !value || value.token !== pending.token) return;
-        this.pending = null;
-        if (!value.ok) {
-            // Salesforce's own words, without their closing full stop; what was typed stays to save again.
-            const why = (typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be saved';
-            this.status = `${pending.name} wasn't saved: ${why}.`;
-            this.baseline = pending.before; // what was sent is not saved after all
+        if (!this.editing) return;
+        const { st, settled } = answer(this.editing, value);
+        if (!settled) return;
+        this.editing = st;
+        this.status = st.status;
+        if (settled.isNew) {
             // A new room can be made and then have its age-group links refused: it is in the
-            // records, so the editor changes it (keeping what was typed) rather than add it twice.
-            const made = !pending.sent.id && this.arrived(pending);
-            if (made) {
-                this.chosen = { kind: pending.kind, id: made.id };
-                this.draft = { ...this.draft, id: made.id };
-                this.baseline = pending.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
-                this.opener = rowOf(this.chosen);
+            // records either way, so the editor changes it rather than add it twice.
+            const list = settled.kind === 'room' ? this.roomList : this.groupList;
+            const made = madeBy(list, settled.known, (r) => nameOf(r) === settled.name);
+            if (!made && settled.ok) {
+                // Saved, but not found by the name sent: the editor closes rather than invite a second add.
+                const note = sameValues(st.ed.draft, settled.draft) ? '' : ' Changes typed since then weren\'t saved.';
+                letGo(keyOf(this.chosen));
+                this.close();
+                this.status = `Saved ${settled.name}: choose it from the list.${note}`;
+                return;
             }
-            return;
+            if (made) this.becomeMade(settled, made);
         }
-        this.status = `Saved ${pending.name}.`;
-        if (pending.sent.id) return;
-        const typed = !sameDraft(this.draft, pending.sent);
-        const made = this.arrived(pending);
-        if (!made) {
-            // Saved, but not found by the name sent: the editor closes rather than invite a second add.
-            const note = typed ? ' Changes typed since then weren\'t saved.' : '';
-            this.close();
-            this.status = `Saved ${pending.name}: choose it from the list.${note}`;
-            return;
-        }
-        const stored = pending.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
-        this.chosen = { kind: pending.kind, id: made.id };
-        this.draft = typed ? { ...this.draft, id: made.id } : stored;
-        this.baseline = stored;
+        if (settled.again) this.autosave();
+    }
+
+    /** The new one that arrived: its editor now changes it, keeping what was typed since. */
+    becomeMade(settled, made) {
+        letGo(keyOf(this.chosen));
+        const stored = settled.kind === 'room' ? roomDraft(made) : ageGroupDraft(made);
+        const typedSince = !sameValues(this.draft, settled.draft);
+        const draft = settled.ok && !typedSince ? stored : { ...this.draft, id: made.id };
+        this.chosen = { kind: settled.kind, id: made.id };
+        this.editing = { ...this.editing, ed: { ...edited(stored), draft } };
+        // Focus stays where the admin is working (SHOW-134); Close then returns it to the new row.
         this.opener = rowOf(this.chosen);
-        this.focusNext = '[data-editor-title]';
     }
 
     /** The room asked for (until it is chosen), or the room being changed. */
@@ -181,10 +175,10 @@ export default class KvellRooms extends LightningElement {
         this.focusNext = null;
     }
 
-    /** The record a pending save created: of its kind, not there before, with the name sent. */
-    arrived({ kind, name, known }) {
-        const list = kind === 'room' ? this.roomList : this.groupList;
-        return list.find((r) => !known.has(r.id) && nameOf(r) === name);
+    disconnectedCallback() {
+        // Leaving the screen never loses what was typed: a draft not saved is kept for when the
+        // admin comes back to it (SHOW-134).
+        if (this.editing && !isWaiting(this.editing)) keep(keyOf(this.chosen), this.editing.ed);
     }
 
     renderedCallback() {
@@ -262,7 +256,8 @@ export default class KvellRooms extends LightningElement {
                 // ratio: the ratio is on the age group's own row (ROOMS-1); its own hours only when it has them (ROOMS-41).
                 group: groupNames(room, groups, w),
                 facts: [childText(room.childCount), napShort(room, w), this.ownHoursText(room)].filter(Boolean).join(' · '),
-                inactive: room.active === false
+                inactive: room.active === false,
+                notSaved: this.keptHere.has(keyOf({ kind: 'room', id: room.id }))
             };
         });
     }
@@ -325,7 +320,8 @@ export default class KvellRooms extends LightningElement {
                 name: nameOf(group),
                 className: rowClass(chosen),
                 pressed: String(chosen),
-                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${count(using, 'room', w)}`
+                facts: `${ratioOf(group.childrenPerTeacher)}, ${word('nap', w)} ${napRatio} · used by ${count(using, 'room', w)}`,
+                notSaved: this.keptHere.has(keyOf({ kind: 'ageGroup', id: group.id }))
             };
         });
     }
@@ -347,6 +343,11 @@ export default class KvellRooms extends LightningElement {
         return `No ${word('ageGroups', w)} yet. Add one, then give each ${word('room', w)} its ${word('ageGroups', w)}.`;
     }
 
+    /** The rooms and age groups with a draft kept that isn't saved yet: their rows say so (SHOW-134). */
+    get keptHere() {
+        return new Set(keptKeys('rooms:'));
+    }
+
     isChosen(kind, id) {
         return Boolean(this.chosen && this.chosen.kind === kind && this.chosen.id === id);
     }
@@ -354,7 +355,15 @@ export default class KvellRooms extends LightningElement {
     // ---------- the editor ----------
 
     get hasEditor() {
-        return Boolean(this.draft);
+        return Boolean(this.editing);
+    }
+
+    get draft() {
+        return this.editing?.ed.draft ?? null;
+    }
+
+    get errors() {
+        return this.editing?.errors ?? {};
     }
 
     get isRoomEditor() {
@@ -374,12 +383,6 @@ export default class KvellRooms extends LightningElement {
         return Word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
     }
 
-    /** Save names what it saves (U16): "Save the room", "Save the new age group". */
-    get saveLabel() {
-        const what = word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
-        return this.chosen.id ? `Save the ${what}` : `Save the new ${what}`;
-    }
-
     get closeLabel() {
         return `Close ${this.editorTitle}`;
     }
@@ -393,15 +396,14 @@ export default class KvellRooms extends LightningElement {
         return this.hasEditor ? this.editorTitle : 'Editor';
     }
 
-    /** Changes not saved in the open editor, as "Open its week" asks about them: the frame asks before leaving Rooms (SHOW-35). */
-    @api
-    hasUnsavedChanges() {
-        return this.hasChanges;
+    /** Changes held unsent (they can't be saved yet, or were refused): "Not saved yet" and Cancel show only then. */
+    get isHeld() {
+        return Boolean(heldReason(this.editing));
     }
 
-    /** Typed changes not saved yet: Cancel is offered only then (D68: one panel pattern). */
-    get hasChanges() {
-        return Boolean(this.draft) && !sameDraft(this.draft, this.baseline);
+    /** Refused: Try again sends the same change once more. */
+    get isRefused() {
+        return heldReason(this.editing) === 'refused';
     }
 
     /** A saved room's editor offers its week; a new one has no week yet, and an age group none. */
@@ -510,11 +512,6 @@ export default class KvellRooms extends LightningElement {
         return `${Word('ageGroups', this.words)} are never deleted.`;
     }
 
-    /** Save waits for the answer to its token: it can't be used meanwhile, but keeps focus. */
-    get saveWaiting() {
-        return this.pending ? 'true' : null;
-    }
-
     get hasErrors() {
         return Object.keys(this.errors).length > 0;
     }
@@ -548,16 +545,45 @@ export default class KvellRooms extends LightningElement {
         this.open({ kind: 'ageGroup', id: null }, ageGroupDraft({}), '[data-action="add-age-group"]');
     }
 
+    /**
+     * Open an editor. The one open before is finished first (what can be saved is sent) and its
+     * draft kept if it isn't saved; a draft kept for this one comes back, checked again at once:
+     * its errors show, or it is sent now (SHOW-134).
+     */
     open(chosen, draft, opener) {
+        this.putAway();
         this.chosen = chosen;
-        this.draft = draft;
-        this.baseline = draft;
-        this.errors = {};
+        const keptEd = kept(keyOf(chosen));
+        this.editing = keptEd ? resume(keptEd) : start(draft);
         this.status = '';
         this.opener = opener;
         this.focusNext = '[data-editor-title]';
-        this.pending = null;
-        this.leaving = false;
+        if (!keptEd) return;
+        if (chosen.id) this.refresh();
+        this.autosave({ leaving: true });
+        if (notSaved(this.editing) && !this.status) this.status = 'Not saved yet: fix the fields marked, and it saves.';
+    }
+
+    /**
+     * The open editor goes: what can be saved is sent first, and a draft that can't be is kept for
+     * when the same one is opened again. Returns the words said when one is kept.
+     */
+    putAway() {
+        if (!this.editing) return '';
+        this.autosave({ leaving: true });
+        const key = keyOf(this.chosen);
+        if (notSaved(this.editing)) {
+            keep(key, this.editing.ed);
+            return this.keptNote;
+        }
+        letGo(key);
+        return '';
+    }
+
+    get keptNote() {
+        const what = word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
+        if (!this.chosen.id) return `The new ${what} isn't added yet; choose Add ${what} to finish it.`;
+        return `Your changes to ${this.editorTitle} aren't saved yet; choose it again to finish.`;
     }
 
     /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
@@ -565,38 +591,78 @@ export default class KvellRooms extends LightningElement {
         // A room still in the records whose row a search now hides gives its focus to the search (ROOMS-15).
         const id = this.chosen?.kind === 'room' ? this.chosen.id : null;
         const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
+        const waited = isWaiting(this.editing);
         this.chosen = null;
-        this.draft = null;
-        this.baseline = null;
-        this.errors = {};
+        this.editing = null;
         this.focusNext = hidden ? '[data-search]' : this.opener;
-        if (this.pending) this.status = ''; // a save no longer waited for leaves no "Saving …" behind
-        this.pending = null;
-        this.leaving = false;
+        if (waited) this.status = ''; // a save no longer waited for here leaves no "Saving…" behind; the frame says a refusal
     }
 
+    /** A key typed: kept in the draft, and that field's error goes (both nap times', or both hours', together). Nothing is sent yet. */
     edit(event) {
         const { field } = event.target.dataset;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-        this.draft = { ...this.draft, [field]: value };
-        this.leaving = false;
-        this.clearError(field);
+        this.editing = typed(this.editing, field, value, [NAP_TIMES, HOURS]);
     }
 
-    /**
-     * A field changed: its error goes, so a corrected field isn't still marked wrong (S5); Save
-     * checks everything again. The two nap times share their errors, so changing one clears both.
-     */
-    clearError(field) {
-        const gone = NAP_TIMES.includes(field) ? NAP_TIMES : HOURS.includes(field) ? HOURS : [field];
-        if (gone.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !gone.includes(key)));
+    /** A field finished (left, ticked, or a time chosen): kept, and the change saves if it can (SHOW-134). */
+    finishField(event) {
+        this.edit(event);
+        this.autosave();
     }
 
     toggleAgeGroup(event) {
         const { id } = event.target.dataset;
         const ids = this.draft.ageGroupIds.filter((x) => x !== id);
-        this.draft = { ...this.draft, ageGroupIds: event.target.checked ? [...ids, id] : ids };
-        this.leaving = false;
+        this.editing = typed(this.editing, 'ageGroupIds', event.target.checked ? [...ids, id] : ids);
+        this.autosave();
+    }
+
+    /**
+     * Send the draft if it has changes and can be saved, as the one change Save used to send
+     * (kvellAutosave). `byHand` (Enter, Try again) moves focus to the first field in error;
+     * `leaving` never sends again a draft just refused and unchanged since.
+     */
+    autosave({ byHand = false, leaving = false } = {}) {
+        if (!this.editing) return;
+        const kind = this.chosen.kind;
+        const list = kind === 'room' ? this.roomList : this.groupList;
+        const { st, change } = finish(this.editing, {
+            check: (d) => (kind === 'room' ? checkRoom(d, this.words, this.data?.center ?? {}) : checkAgeGroup(d, this.words)),
+            change: (record) => ({ type: 'saveRecord', kind, record }),
+            about: { kind, isNew: !this.chosen.id, known: idsOf(list) },
+            name: String(this.draft.name ?? '').trim(),
+            prefix: 'rooms',
+            leaving,
+            // As the admin works, only the fields they changed show errors; Enter, Try again and
+            // a kept draft coming back show every one.
+            touchedOnly: !byHand && !leaving
+        });
+        this.editing = st;
+        if (change) {
+            this.status = st.status;
+            this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
+            return;
+        }
+        if (byHand) this.focusFirstError();
+    }
+
+    /** The first field in error in the form's own order, so focus never skips one. */
+    focusFirstError() {
+        const inputs = [...this.template.querySelectorAll('form [data-field]')];
+        const first = firstInError(inputs.map((input) => input.dataset.field), this.errors);
+        inputs.find((input) => input.dataset.field === first)?.focus();
+    }
+
+    /** Enter in a field: the change saves now, or focus goes to what needs fixing. */
+    save(event) {
+        event.preventDefault();
+        this.autosave({ byHand: true });
+    }
+
+    /** After a refusal: the same change sent once more. */
+    tryAgain() {
+        this.autosave({ byHand: true });
     }
 
     /**
@@ -604,86 +670,44 @@ export default class KvellRooms extends LightningElement {
      * to go back to, so its panel closes. Focus stays in the form (or returns to Add).
      */
     cancel() {
+        letGo(keyOf(this.chosen));
         if (!this.chosen.id) {
             this.close();
             return;
         }
-        this.draft = this.baseline;
-        this.errors = {};
-        this.leaving = false;
+        this.editing = cancelEditing(this.editing);
         this.status = '';
         this.focusNext = '[data-editor-title]';
     }
 
-    /** Close (or Escape) puts the panel away, says when typed changes went with it, and returns focus to the row. */
+    /** Close (or Escape) puts the panel away, saying when a draft is kept unsaved, and returns focus to the row. */
     closePanel() {
-        const note = this.hasChanges ? this.droppedNote : '';
+        const note = this.putAway();
         this.close();
-        this.status = note;
-    }
-
-    get droppedNote() {
-        if (!this.chosen.id) return `The new ${word(this.isRoomEditor ? 'room' : 'ageGroup', this.words)} wasn't added.`;
-        return `Your changes to ${this.editorTitle} weren't saved.`;
+        if (note) this.status = note;
     }
 
     handleKey(event) {
         if (event.key === 'Escape') this.closePanel();
     }
 
-    save(event) {
-        event.preventDefault();
-        if (this.pending) return; // the last save hasn't been answered: a second press sends nothing
-        this.leaving = false;
-        const kind = this.chosen.kind;
-        const checked = kind === 'room' ? checkRoom(this.draft, this.words, this.data?.center ?? {}) : checkAgeGroup(this.draft, this.words);
-        const { errors, record } = checked;
-        this.errors = errors;
-        if (!record) {
-            this.status = '';
-            // The first field in error in the form's own order, so focus never skips one.
-            [...this.template.querySelectorAll('form [data-field]')].find((input) => errors[input.dataset.field]).focus();
-            return;
-        }
-        // The editor stays open with what was typed and Save waits until the answer to this token
-        // comes back (see `saved`); a new record has no id until then.
-        const token = `rooms-${++tokens}`;
-        const list = kind === 'room' ? this.roomList : this.groupList;
-        this.pending = { token, kind, name: record.name, known: new Set(list.map((r) => r.id)), sent: this.draft, before: this.baseline };
-        // What was sent is what will be saved, unless refused (then the baseline goes back).
-        this.baseline = this.draft;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind, record, token } } }));
-        this.status = `Saving ${record.name}. If Salesforce refuses it, what you typed stays here to correct.`;
-    }
-
-    /** Leaving with changes not saved says so first and stays; pressed again, it leaves without them. */
+    /** Its week, at once (SHOW-35): what can be saved is sent first, and a draft that can't be is kept. */
     openWeek(event) {
         event.preventDefault(); // a link to another screen, never to a page address
-        if (!this.leaving && !sameDraft(this.draft, this.baseline)) {
-            this.leaving = true;
-            this.status = "Some changes here aren't saved. Save them first, or choose Open its week again to leave without them.";
-            return;
-        }
-        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: event.currentTarget.dataset.id } }));
+        const roomId = event.currentTarget.dataset.id;
+        this.putAway();
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId } }));
     }
 }
+
+/** Where a room's or age group's draft is kept while the admin is away: "rooms:room:r1", "rooms:ageGroup:new". */
+const keyOf = ({ kind, id }) => `rooms:${kind}:${id ?? 'new'}`;
 
 /** A list row: a button like the Teachers and Leave rows (D68), shaded with a full outline when chosen (D73). */
 /** The selector of a room's or age group's row button. */
 const rowOf = ({ kind, id }) => `[data-list="${kind === 'room' ? 'rooms' : 'ageGroups'}"] button.kv-row[data-id="${id}"]`;
 
 const rowClass = (chosen) => `kv-row kv-focus${chosen ? ' kv-selected' : ''}`;
-
-/** Two drafts hold the same values (a room's age groups in any order). */
-function sameDraft(a, b) {
-    const norm = (d) => JSON.stringify({ ...d, ageGroupIds: d.ageGroupIds ? [...d.ageGroupIds].sort() : undefined });
-    return norm(a) === norm(b);
-}
-
-/** One field holds the same value in two drafts (a room's age groups in any order). */
-function sameField(a, b) {
-    return Array.isArray(a) ? sameDraft({ ageGroupIds: a }, { ageGroupIds: b }) : a === b;
-}
 
 /** A room's age group names, youngest first: "Infants", "Toddlers, Twos"; none says so. */
 function groupNames(room, groups, words) {
