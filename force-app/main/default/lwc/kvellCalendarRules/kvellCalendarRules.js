@@ -39,6 +39,12 @@ export function minutesOf(time) {
     }
 }
 
+/** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't `today`'s year (U11). */
+export function shortDate(date, today) {
+    const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year }).format(new Date(`${date}T00:00:00Z`));
+}
+
 /** Minutes after midnight as a clock time: "1:00 PM". */
 export function clockOf(minutes) {
     return clock(`${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
@@ -327,6 +333,20 @@ export function specialDayDraft(held, date = '') {
         repeats: repeats(held),
         repeatUntil: held.repeatUntil ?? ''
     };
+}
+
+/** What a special day's draft holds, to tell whether anything in it was changed. */
+export function specialDaySnapshot(d) {
+    return JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, [...(d.roomIds ?? [])].sort(), d.repeats, d.repeatUntil]);
+}
+
+/**
+ * SETUP-93: a draft as a screen opens the editor on it: with the screen's `token`, and what it held
+ * when it opened (`opened`), kept with the draft by the screen, so the editor still knows what was
+ * changed when it is drawn again (Setup draws it afresh after another section was open).
+ */
+export function openedDraft(draft, token) {
+    return { ...draft, token, opened: specialDaySnapshot(draft) };
 }
 
 /** SETUP-5, SETUP-70: the record a special day's draft saves; `held` is the day as the records hold it, if any. */

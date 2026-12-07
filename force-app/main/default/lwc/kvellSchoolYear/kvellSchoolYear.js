@@ -9,7 +9,7 @@ import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 import {
     WEEKDAYS, isDate, minutesOf, longDate, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
-    specialDayDraft, sentSpecialDays, placedHours, programProblems, programRecord, placementProblems
+    specialDayDraft, openedDraft, sentSpecialDays, placedHours, programProblems, programRecord, placementProblems
 } from 'c/kvellCalendarRules';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -604,7 +604,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** The shared special-day editor (D109) opens on a draft with a token of its own, its name taking focus (the date is the chosen day). */
     openEditor(draft) {
-        this.editor = { ...draft, token: ++tokens };
+        this.editor = openedDraft(draft, ++tokens);
         this.removing = null;
         this.status = '';
         this.editorFocus = 'first';

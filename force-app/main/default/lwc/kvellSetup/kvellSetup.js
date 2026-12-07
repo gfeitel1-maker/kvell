@@ -3,7 +3,7 @@ import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/c
 import { DEFAULT_WORDS, word, Word, aWord } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayWords, isDate, timeProblem, repeats, repeatWords, specialDayDraft, sentSpecialDays } from 'c/kvellCalendarRules';
+import { specialDayWords, isDate, timeProblem, repeats, repeatWords, specialDayDraft, openedDraft, sentSpecialDays, shortDate } from 'c/kvellCalendarRules';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -78,12 +78,6 @@ function without(object, key) {
 
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sorted = (list) => [...list].sort();
-
-/** A date as Kvell writes it everywhere ("Mon, Dec 7"), with the year only when it isn't this year's (U11). */
-function shortDate(date, today) {
-    const year = typeof today === 'string' && today.slice(0, 4) === date.slice(0, 4) ? undefined : 'numeric';
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year }).format(new Date(`${date}T00:00:00Z`));
-}
 
 /**
  * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
@@ -786,7 +780,7 @@ export default class KvellSetup extends LightningElement {
 
     /** Open the shared special-day editor (D109) on a draft; its token stays with it through every change. */
     openEditor(draft) {
-        this.special = { ...draft, token: this.nextKey++ };
+        this.special = openedDraft(draft, this.nextKey++);
         this.removing = null;
         this.errors = {};
         this.status = '';

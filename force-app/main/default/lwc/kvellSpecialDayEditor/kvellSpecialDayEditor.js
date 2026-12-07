@@ -1,19 +1,18 @@
 import { LightningElement, api } from 'lwc';
 import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
-import { specialDayProblems, specialDayRecord, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
+import { specialDayProblems, specialDayRecord, specialDaySnapshot as snapshot, otherSpecialDays, closedLabel, repeatChoice, repeats, shortDate } from 'c/kvellCalendarRules';
 
 const TIMES = ['openTime', 'closeTime'];
-const shortDate = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-const snapshot = (d) => JSON.stringify([d.date, d.label, d.closed, d.openTime, d.closeTime, [...d.roomIds].sort(), d.repeats, d.repeatUntil]);
 
 /**
  * The one special-day editor (D109): Setup and the Calendar show this same box, with the same fields,
  * checks (SETUP-6, SETUP-13, SETUP-70, kvellCalendarRules) and behaviour. Its host keeps the list
  * around it, the status line and the save itself.
  *
- * Inputs: `draft` (specialDayDraft, with a `token` of the host's for each opening; a new token
- * starts the editor afresh), `data`, `words` (the center's words), `today`, `dateFixed` (the date is
+ * Inputs: `draft` (openedDraft: a draft with a `token` of the host's for each opening, a new token
+ * starting the editor afresh, and what it held when it opened, `opened`, so a copy drawn again
+ * still knows what was changed), `data`, `words` (the center's words), `today`, `dateFixed` (the date is
  * the day in context, as on the Calendar, so no date field: a date problem is said at the top),
  * `sent` (new special days sent from elsewhere and not yet in the records, which the checks count,
  * SETUP-7) and `saving` (its save is waiting for its answer: Save says it is unavailable; a press is
@@ -32,7 +31,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     @api sent = [];
     @api saving = false;
     _draft;
-    start = null; // what the draft held when it opened
+    start = null; // what the draft held when it opened, for a draft that doesn't say (`opened`)
     errors = {};
     focusAfter = null;
 
@@ -51,7 +50,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     /** Whether anything was changed since it opened (Escape closes it only unchanged). */
     @api
     get changed() {
-        return Boolean(this._draft) && snapshot(this._draft) !== this.start;
+        return Boolean(this._draft) && snapshot(this._draft) !== (this._draft.opened ?? this.start);
     }
 
     /** Focus its first field (the date, or the name when the date is fixed) or its Save. */
@@ -92,7 +91,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
 
     get repeatNote() {
         const held = (this.data?.center?.specialDays ?? []).find((x) => x.id === this.d.id);
-        return this.d.id && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(this.d.date)}.` : '';
+        return this.d.id && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(this.d.date, this.today)}.` : '';
     }
 
     get roomsLegend() {

@@ -553,6 +553,19 @@ describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => 
         expect($$(el, '.editor .kv-error').map((e) => e.textContent)).toContain('Snow already closes the center that day: a special day must change something.');
         expect(sent()).toHaveLength(1);
     });
+
+    test('SETUP-93 Save while a save is waiting still checks: a draft with something wrong says so, and nothing more is sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow');
+        await click(el, '[data-save="special"]');
+        await type($(el, '[data-special="label"]'), '');
+        await click(el, '[data-save="special"]');
+        expect($$(el, '.editor .kv-error').map((e) => e.textContent)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
+        expect(sent()).toHaveLength(1);
+    });
 });
 
 describe('SETUP-43 dropping in the school\'s calendar', () => {
