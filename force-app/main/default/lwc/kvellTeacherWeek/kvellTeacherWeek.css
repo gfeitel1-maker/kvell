@@ -119,7 +119,10 @@
     content: '\203A' / '';
 }
 
+/* Raised over the grey of closed time, so a closed day drawn for a special program reads "Closed day" (TEACH-55). */
 .note {
+    position: relative;
+    z-index: 1;
     padding: var(--kv-space-2);
 }
 

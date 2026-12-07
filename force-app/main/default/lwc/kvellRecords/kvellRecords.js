@@ -450,7 +450,19 @@ function partLabel(part, data) {
             return `${verb} ${aWord('cover', words)}, ${teacher} in ${placeOf(r, data)}${onDay(r.date)}${atTimes(r.start, r.end)}`;
         case 'program':
             // HIST-15: "Added a special program, Saturday Family Gym".
-            return verb === 'Added' ? `Added ${aWord('program', words)}, ${recordName(part, data)}` : `${verb} ${recordName(part, data)}`;
+            if (verb === 'Added') return `Added ${aWord('program', words)}, ${recordName(part, data)}`;
+            // HIST-17: a change says it is to a special program, and making one inactive or active again says so.
+            if (verb === 'Changed') {
+                const held = data?.programs?.find((p) => p.id === part.record?.id);
+                const active = part.record?.active;
+                if (held && typeof active === 'boolean' && active !== (held.active !== false)) return `Made the ${word('program', words)} ${recordName(part, data)} ${active ? 'active again' : 'inactive'}`;
+                return `Changed the ${word('program', words)} ${recordName(part, data)}`;
+            }
+            {
+                // HIST-18: removing a special program removes its days with it, and says so.
+                const placed = (data?.programDays ?? []).some((d) => d.programId === part.id);
+                return `Removed the ${word('program', words)} ${recordName(part, data)}${placed ? ' and every day it was placed on' : ''}`;
+            }
         case 'programDay': {
             // HIST-15: "Placed Saturday Family Gym on Saturday, December 12"; a day taken off a repeat is that day removed (as DATA-27).
             const program = nameOf(data?.programs, r.programId);

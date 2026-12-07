@@ -1,9 +1,9 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { plural } from 'c/kvellRoomFacts';
 import { NO_NAME, spoken, needsText, closedDayText, placesById } from 'c/kvellGrid';
-import { changedRooms, daySheet } from 'c/kvellRoundUp';
+import { changedRooms, daySheet, closedWhy, programsRunText, programWhere } from 'c/kvellRoundUp';
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -50,6 +50,8 @@ export default class KvellPrintPlan extends LightningElement {
         if (day.closed) return { ...base, note: closedDayText(data, today, today) };
         return {
             ...base,
+            // SHOW-123: on a closed day with a special program running, that said first.
+            dayNote: day.note,
             outHead: `${Word('absent', words)} today`,
             out: day.out.length ? day.out.join(', ') : 'Nobody',
             coversHead: plural(Word('cover', words)),
@@ -75,10 +77,12 @@ export default class KvellPrintPlan extends LightningElement {
         const w = (k) => word(k, words);
         const date = longDate(today);
         const center = data.center?.name?.trim() || '';
-        const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '' };
+        const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
-        if (plan.closed) return { ...base, note: closedDayText(data, today, today) };
+        if (plan.closed && !plan.programsOnly) return { ...base, note: closedDayText(data, today, today) };
+        // SHOW-123: a closed day with a special program running prints only the programs, said under the title.
+        const dayNote = plan.programsOnly ? `${closedDaySentence(shortDate(today), words, closedWhy(data, today))} ${programsRunText(data, plan)}` : '';
         const roomsById = placesById(data); // rooms, and special programs after them (R27)
         const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
         const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
@@ -98,19 +102,27 @@ export default class KvellPrintPlan extends LightningElement {
                 const inRoom = plan.teachers.flatMap((t) =>
                     t.segments.filter((s) => s.place === 'room' && s.roomId === planned.roomId).map((s) => ({ ...s, teacherId: t.teacherId })));
                 const rows = stretches(planned, inRoom, w, teacherName, leadCheck);
+                // SHOW-123: a special program is its own page like a room, saying what it is and where.
+                const program = planned.kind === 'program';
+                const where = program ? programWhere(data, planned.programId) : '';
                 return {
                     ...room,
+                    what: program ? `${Word('program', words)}${where ? ` ${where}` : ''}` : '',
                     needs: needsText(planned, words, roomsById.get(planned.roomId)),
-                    hours: `open ${spoken(planned.hours.open, planned.hours.close)}`,
+                    hours: program ? spoken(planned.hours.open, planned.hours.close) : `open ${spoken(planned.hours.open, planned.hours.close)}`,
                     rows,
                     hasRows: rows.length > 0
                 };
             });
         if (only) {
             const scope = `Only ${w('rooms')} with changes or ${plural(w('cover'))}`;
-            return { ...base, rooms, scope: `${scope}: ${rooms.length} of ${plan.rooms.length} ${w(plan.rooms.length === 1 ? 'room' : 'rooms')}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
+            // Out of how many, rooms and special programs each named (SHOW-123): "4 of 30 rooms and 1 special program".
+            const programs = plan.rooms.filter((r) => r.kind === 'program').length;
+            const roomCount = plan.rooms.length - programs;
+            const of = [roomCount && `${roomCount} ${w(roomCount === 1 ? 'room' : 'rooms')}`, programs && `${programs} ${w(programs === 1 ? 'program' : 'programs')}`].filter(Boolean).join(' and ') || `0 ${w('rooms')}`;
+            return { ...base, rooms, dayNote, scope: `${scope}: ${rooms.length} of ${of}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
         }
-        return { ...base, rooms, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
+        return { ...base, rooms, dayNote, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
     }
 
     get whoHead() {

@@ -5,51 +5,53 @@
             <!-- D104: on a closed day, a way to the next day the center opens. -->
             <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={goToNextOpenDay}>Next open day</button>
         </div>
-        <p lwc:elseif={message} class="kv-card kv-surface kv-notice closed">{message}</p>
-        <div lwc:else class={frameClass}>
-            <div class="scroller kv-card kv-surface kv-grid" onscroll={measure}>
-                <div class="head" style={layout.gridStyle}>
-                    <div class="gutter"></div>
-                    <!-- Each usual room's name over its teachers' columns; for a screen reader it is in each column's name. -->
-                    <template for:each={layout.groups} for:item="group">
-                        <div key={group.key} class="group-head" style={group.style} aria-hidden="true">
-                            <span class="group-name kv-label">{group.name}</span>
-                        </div>
-                    </template>
-                    <template for:each={layout.columns} for:item="column">
-                        <div key={column.id} class={column.headClass}>
-                            <button class="teacher-name kv-link kv-link_forward kv-focus" data-teacher-id={column.id} aria-label={column.weekLabel} onclick={openTeacher}>{column.name}</button>
-                        </div>
-                    </template>
-                </div>
-                <div class="body" style={layout.bodyStyle}>
-                    <div class="lines" aria-hidden="true">
-                        <template for:each={layout.hourLines} for:item="line">
-                            <span key={line.key} class={line.className} style={line.style}></span>
+        <template lwc:if={gridShown}>
+            <p lwc:if={message} class="kv-card kv-surface kv-notice closed">{message}</p>
+            <div lwc:else class={frameClass}>
+                <div class="scroller kv-card kv-surface kv-grid" onscroll={measure}>
+                    <div class="head" style={layout.gridStyle}>
+                        <div class="gutter"></div>
+                        <!-- Each usual room's name over its teachers' columns; for a screen reader it is in each column's name. -->
+                        <template for:each={layout.groups} for:item="group">
+                            <div key={group.key} class="group-head" style={group.style} aria-hidden="true">
+                                <span class="group-name kv-label">{group.name}</span>
+                            </div>
+                        </template>
+                        <template for:each={layout.columns} for:item="column">
+                            <div key={column.id} class={column.headClass}>
+                                <button class="teacher-name kv-link kv-link_forward kv-focus" data-teacher-id={column.id} aria-label={column.weekLabel} onclick={openTeacher}>{column.name}</button>
+                            </div>
                         </template>
                     </div>
-                    <div class="gutter" aria-hidden="true">
-                        <template for:each={layout.hourLabels} for:item="hour">
-                            <span key={hour.key} class={hour.className} style={hour.style}>{hour.label}</span>
-                        </template>
-                        <span lwc:if={layout.nowLine} class="now-time" style={layout.nowLine.style}>{layout.nowLine.label}</span>
-                    </div>
-                    <template for:each={layout.columns} for:item="column">
-                        <ul key={column.id} class={column.columnClass} role="list" data-teacher-id={column.id} aria-label={column.listLabel}>
-                            <template for:each={column.segments} for:item="seg">
-                                <li lwc:if={seg.hidden} key={seg.key} class={seg.className} style={seg.style} aria-hidden="true">
-                                    <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
-                                </li>
-                                <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
-                                    <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
-                                    <span class="sr">{seg.said}</span>
-                                </li>
+                    <div class="body" style={layout.bodyStyle}>
+                        <div class="lines" aria-hidden="true">
+                            <template for:each={layout.hourLines} for:item="line">
+                                <span key={line.key} class={line.className} style={line.style}></span>
                             </template>
-                        </ul>
-                    </template>
-                    <div lwc:if={layout.nowLine} class="now-line" style={layout.nowLine.style} aria-hidden="true"></div>
+                        </div>
+                        <div class="gutter" aria-hidden="true">
+                            <template for:each={layout.hourLabels} for:item="hour">
+                                <span key={hour.key} class={hour.className} style={hour.style}>{hour.label}</span>
+                            </template>
+                            <span lwc:if={layout.nowLine} class="now-time" style={layout.nowLine.style}>{layout.nowLine.label}</span>
+                        </div>
+                        <template for:each={layout.columns} for:item="column">
+                            <ul key={column.id} class={column.columnClass} role="list" data-teacher-id={column.id} aria-label={column.listLabel}>
+                                <template for:each={column.segments} for:item="seg">
+                                    <li lwc:if={seg.hidden} key={seg.key} class={seg.className} style={seg.style} aria-hidden="true">
+                                        <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                    </li>
+                                    <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                        <span class="sr">{seg.said}</span>
+                                    </li>
+                                </template>
+                            </ul>
+                        </template>
+                        <div lwc:if={layout.nowLine} class="now-line" style={layout.nowLine.style} aria-hidden="true"></div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </template>
     </div>
 </template>

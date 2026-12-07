@@ -60,7 +60,7 @@ export function applyDoor(records, change, ids) {
     for (const step of change.steps ?? []) {
         if (step.op === 'cover') {
             const id = `new-${++ids.n}`;
-            records.covers.push({ Id: id, Teacher__c: step.teacherId, Room__c: step.roomId, Date__c: step.date, Start_Time__c: `${step.start}:00.000Z`, End_Time__c: `${step.end}:00.000Z` });
+            records.covers.push({ Id: id, Teacher__c: step.teacherId, ...(step.programId ? { Program__c: step.programId } : { Room__c: step.roomId }), Date__c: step.date, Start_Time__c: `${step.start}:00.000Z`, End_Time__c: `${step.end}:00.000Z` });
             made[step.ref] = id;
         } else if (step.op === 'create') {
             const id = `new-${++ids.n}`;
