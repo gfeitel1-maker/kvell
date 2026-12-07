@@ -47,7 +47,7 @@ async function click(el, s) {
     await flush();
 }
 // Kvell's time and date fields (U5) are typed into as a person does, then left; a plain control gets `kind` only.
-const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind] });
+const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind], settle: flush }); // a timer turn after, as this screen re-renders
 /** The repeat's errors, those inside Kvell's date field included. */
 const repeatErrors = (el) => errorsOf($$(el, '.repeat .kv-error, .repeat c-kvell-date-field'));
 async function tick(input, checked) {

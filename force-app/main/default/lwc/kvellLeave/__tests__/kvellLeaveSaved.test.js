@@ -1,10 +1,9 @@
-import { createElement } from 'lwc';
-import KvellLeave from 'c/kvellLeave';
 import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
-import { typeInto, isKvellField, markedWrong } from 'kvell-test/fieldDriver';
+import { ariaInvalidOf } from 'kvell-test/fieldDriver';
 import { testHost } from 'kvell-test/testHost';
+import { render as renderLeave, $, $$, text, click, setField, option } from './leaveKit';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
 // Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.
@@ -14,13 +13,8 @@ function data(overrides = {}) {
     return { ...d, requests: [], range: { from: '2026-12-01', to: '2026-12-31' }, ...overrides };
 }
 
-function render(d = data()) {
-    const el = createElement('c-kvell-leave', { is: KvellLeave });
-    el.data = d;
-    el.today = MONDAY;
-    document.body.appendChild(el);
-    return el;
-}
+/** Time off (leaveKit's render) over this file's center, on Monday. */
+const render = (d = data()) => renderLeave(d, MONDAY);
 /** Time off with the in-memory door behind it (testHost), each save answered when the test says. */
 function hosted(d = data()) {
     const el = render(d);
@@ -29,28 +23,6 @@ function hosted(d = data()) {
 /** The absence the door made for a teacher on a day. */
 const madeFor = (host, teacherId, date = MONDAY) => host.data().absences.find((a) => a.teacherId === teacherId && a.date === date);
 
-const $ = (el, sel) => el.shadowRoot.querySelector(sel);
-const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
-const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
-async function click(el, sel) {
-    $(el, sel).click();
-    await flush();
-}
-/** Set a field as the admin does: Kvell's own fields (date and time: fieldDriver; teacher: its box) are typed into, then left. */
-async function setField(root, sel, value, type = 'change') {
-    const host = root.querySelector(sel);
-    if (isKvellField(host)) return typeInto(host, value, { how: type });
-    // A teacher field (kvellTeacherPicker) is typed into in its own box.
-    const node = host.shadowRoot ? host.shadowRoot.querySelector('input') : host;
-    if (node.type === 'checkbox') node.checked = value;
-    else node.value = value;
-    if (host.shadowRoot && type === 'change') node.dispatchEvent(new CustomEvent('input'));
-    node.dispatchEvent(new CustomEvent(type));
-    await flush();
-}
-/** The matches a teacher field (kvellTeacherPicker) lists, and one of them. */
-const options = (root) => [...root.querySelectorAll('c-kvell-teacher-picker')].flatMap((p) => [...p.shadowRoot.querySelectorAll('[role="option"]')]);
-const option = (root, sel) => options(root).find((o) => o.matches(sel));
 async function record(el, teacherId, date = MONDAY) {
     await click(el, '[role="tab"][data-section="absences"]');
     await click(el, '[data-action="record"]');
@@ -159,7 +131,7 @@ describe('LEAVE-60 after recording an absence, Kvell says what it does to that d
         form = $(again, '[data-panel="record"]');
         expect([form.querySelector('input[data-field="wholeDay"]').checked, form.querySelector('[data-field="start"]').value]).toEqual([false, '10:00']);
         // Never pressed, so nothing is marked wrong yet.
-        expect(markedWrong(form.querySelector('[data-field="start"]'))).toBe(false);
+        expect(ariaInvalidOf(form.querySelector('[data-field="start"]'))).toBe('false');
         await setField(form, '[data-field="end"]', '11:00');
         await setField(form, '[data-field="teacherId"]', '', 'input');
         option(form, '[data-id="t-cara"]').click();

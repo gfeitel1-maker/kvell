@@ -71,7 +71,7 @@ async function key(target, k) {
 }
 // Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
 // Kvell's time and date fields (U5) are typed into as a person does, then left; a plain control gets `kind` only.
-const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind] });
+const type = (input, value, kind = 'input') => typeInto(input, value, { native: [kind], settle: flush }); // a timer turn after, as this screen re-renders
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));

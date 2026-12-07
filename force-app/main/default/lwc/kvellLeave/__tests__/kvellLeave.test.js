@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { MONDAY } from 'kvell-test/testCenters';
 import { flush, saves, resetPage } from 'kvell-test/testSupport';
-import { typeInto, pressIn, isKvellField, descriptionOf, markedWrong } from 'kvell-test/fieldDriver';
+import { typeInto, pressIn, isKvellField, descriptionOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 import { render, $, $$, text, panel, rows, click, choose, setField, answer, deepAll, problems, inTeacher, chosenTeacher, marked, offered, pickTeacher, showAbsenceList, showAbsences, center } from './leaveKit';
 
 // The Time off screen as a whole: never suggesting cover, the center's words, keyboard and screen reader, refusals tied to fields, odd data, and never losing a change (LEAVE-18 to 21, 24, SHOW-134).
@@ -159,7 +159,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
     const errorOf = (el, control) => {
         // Kvell's date and time fields: marked, and described by their own error or the pair's one
         // error read with them (From, kvellTimeField's sharedError), the hint left out.
-        if (isKvellField(control)) return [String(markedWrong(control)), descriptionOf(control).slice(control.hint ? 1 : 0).map((t) => t.replace(/\s+/g, ' ').trim()).join(' ')];
+        if (isKvellField(control)) return [ariaInvalidOf(control), descriptionOf(control).slice(control.hint ? 1 : 0).map((t) => t.replace(/\s+/g, ' ').trim()).join(' ')];
         // A teacher field (kvellTeacherPicker) holds its box and error in its own root.
         const root = control.shadowRoot ?? el.shadowRoot;
         const box = control.shadowRoot ? root.querySelector('input') : control;

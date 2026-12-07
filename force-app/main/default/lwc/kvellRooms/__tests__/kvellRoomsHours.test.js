@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
-import { typeInto, shownError, shownHint, labelOf, markedWrong, descriptionOf } from 'kvell-test/fieldDriver';
+import { typeInto, shownError, shownHint, labelOf, descriptionOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 // A room's own hours (R24) in the room editor and the rooms list. Every name is invented.
 function render(data = smallCenter()) {
@@ -32,7 +32,7 @@ const choose = async (el, id) => {
 };
 // Inside Kvell's time field (U5): its own label, hint, box and error.
 const timeField = (el, field) => $(el, `[data-field="${field}"]`);
-const errorOf = (el, field) => [String(markedWrong(timeField(el, field))), shownError(timeField(el, field))];
+const errorOf = (el, field) => [ariaInvalidOf(timeField(el, field)), shownError(timeField(el, field))];
 const withRooms = (changes) => {
     const data = smallCenter();
     return { ...data, rooms: data.rooms.map((r) => ({ ...r, ...(changes[r.id] ?? {}) })) };

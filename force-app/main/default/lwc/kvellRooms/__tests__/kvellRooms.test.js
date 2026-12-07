@@ -3,7 +3,7 @@ import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { frameHeard } from 'c/kvellAutosave';
 import { flush, resetPage } from 'kvell-test/testSupport';
-import { typeInto, isKvellField, shownError, labelOf, markedWrong } from 'kvell-test/fieldDriver';
+import { typeInto, isKvellField, shownError, labelOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 function render(data = withExtras()) {
     const el = createElement('c-kvell-rooms', { is: KvellRooms });
@@ -78,7 +78,7 @@ const chooseGroup = async (el, id) => {
 // Whether a field is marked wrong, and its error: Kvell's time fields (U5) show their own, a plain box's is beside it.
 const errorOf = (el, field) => {
     const node = $(el, `[data-field="${field}"]`);
-    if (isKvellField(node)) return [String(markedWrong(node)), shownError(node)];
+    if (isKvellField(node)) return [ariaInvalidOf(node), shownError(node)];
     return [node.getAttribute('aria-invalid'), node.closest('.kv-field').querySelector('.kv-error')?.textContent ?? ''];
 };
 

@@ -37,7 +37,7 @@ function render(draft, props = {}) {
 const $ = (el, s) => el.shadowRoot.querySelector(s);
 const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
 // Typed and left: Kvell's date and time fields (U5) as a person does, a plain box the same.
-const type = (input, value) => typeInto(input, value, { native: ['input', 'change'] });
+const type = (input, value) => typeInto(input, value, { native: ['input', 'change'], settle: flush }); // a timer turn after, as this editor re-renders
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));

@@ -12,14 +12,18 @@
  *                                       A plain control (input, select, textarea) gets its value (or a
  *                                       checkbox its `checked`) and the events in `native` (default
  *                                       ['input']): screens differ in what a plain box's change does.
+ *                                       `settle` is how long to wait after (default one microtask, flush);
+ *                                       a screen that re-renders after a timer passes testSupport's flushTask.
+ *                                       Any other `how` throws, so a typo never types without leaving.
  *   pressIn(field, key)                 a key pressed in the box (it bubbles out, as a person's does)
- *   shownError(field)                   the error the field shows: the screen's own, or its own words
- *                                       when what was typed can't be read; '' when none
+ *   shownError(field)                   the error the field shows, read from the page (its box's description,
+ *                                       less its hint and any error shared from its pair); '' when none
  *   descriptionOf(field)                the words the box is described by: hint, error, a shared error
  *   shownText(field)                    what the box shows ("7:30 AM", or text as typed)
  *   labelOf(field)                      the label tied to the box
  *   shownHint(field)                    the hint the box is described by, or ''
  *   markedWrong(field)                  the box is marked invalid for a screen reader
+ *   ariaInvalidOf(field)                the box's aria-invalid exactly as written ('true', 'false' or null)
  *   markedRequired(field)               the box is marked required for a screen reader
  *   errorsOf(nodes)                     each node's error words, in order: a field's shownError (none when
  *                                       it shows none), otherwise the node's text
@@ -33,7 +37,10 @@ function boxOf(field) {
     return field.shadowRoot.querySelector('input');
 }
 
-export async function typeInto(control, text, { how = 'change', native = ['input'] } = {}) {
+const HOWS = ['change', 'enter', 'escape', 'input'];
+
+export async function typeInto(control, text, { how = 'change', native = ['input'], settle = flush } = {}) {
+    if (!HOWS.includes(how)) throw new Error(`typeInto: how must be one of ${HOWS.join(', ')}, not "${how}".`);
     if (isKvellField(control)) {
         const box = boxOf(control);
         box.value = text;
@@ -46,7 +53,7 @@ export async function typeInto(control, text, { how = 'change', native = ['input
         else control.value = text;
         for (const name of native) control.dispatchEvent(new CustomEvent(name));
     }
-    await flush();
+    await settle();
 }
 
 export async function pressIn(field, key) {
@@ -64,9 +71,11 @@ export function descriptionOf(field) {
 }
 
 export function shownError(field) {
-    if (!field.error && !field.unreadable) return '';
+    // What the page says, in the order the field describes its box: hint, its own error, a pair's error.
     const words = descriptionOf(field);
-    if (field.hint) words.shift();
+    if (field.hint && words[0] === field.hint) words.shift();
+    // An error shared from the other box of a pair is read with this one but shown under the other.
+    if (words.length === 1 && field.sharedError && words[0] === field.sharedError && words[0] !== field.error) return '';
     return words[0] ?? '';
 }
 
@@ -77,6 +86,8 @@ export const labelOf = (field) => field.shadowRoot.querySelector(`label[for="${b
 export const shownHint = (field) => (field.hint ? descriptionOf(field)[0] ?? '' : '');
 
 export const markedWrong = (field) => boxOf(field).getAttribute('aria-invalid') === 'true';
+
+export const ariaInvalidOf = (field) => boxOf(field).getAttribute('aria-invalid');
 
 export const markedRequired = (field) => boxOf(field).getAttribute('aria-required') === 'true';
 
