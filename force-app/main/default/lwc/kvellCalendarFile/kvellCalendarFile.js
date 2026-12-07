@@ -11,9 +11,10 @@
  * time zone (the spec's local-time rule).
  */
 
+import { readDate as readAnyDate, readTime as readAnyTime } from 'c/kvellDateTime';
+
 const DAY_MS = 86400000;
 const BYDAY = { MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6, SU: 7 };
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MAX_OCCURRENCES = 1000; // a repeating event is expanded no further than this
 
 // Outlook writes Windows zone names in TZID; the browser knows the places.
@@ -266,81 +267,12 @@ export function csvColumns(header) {
 }
 
 /**
- * A date as a school writes it: 2026-09-07, 9/7/2026, 9/7/26, 09-07-2026 (month first, as in the
- * US), "Sep 7, 2026", "Monday, September 7 2026", "7 Sep 2026". A date with no year is put in the
- * school year starting in September of `yearStart`. Null when it isn't a date.
+ * A cell's date (SETUP-45), read by Kvell's one date reader: a date without a year falls in the school
+ * year starting in September of `yearStart`. Null when it isn't a date.
  */
-export function readDate(text, yearStart) {
-    if (typeof text === 'number') return serialDate(text);
-    const t = String(text ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
-    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t].*)?$/.exec(t);
-    if (m) return dateOf(Number(m[1]), Number(m[2]), Number(m[3]));
-    m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:\s.*)?$/.exec(t);
-    if (m) return withYear(Number(m[1]), Number(m[2]), m[3], yearStart);
-    const words = t.replace(/^[a-z]+,?\s+(?=[a-z]+\s+\d|\d)/, (w) => (MONTHS.includes(w.slice(0, 3)) ? w : ''));
-    m = /^([a-z]+)\.?\s+(\d{1,2}),?(?:\s+(\d{4}))?\b/.exec(words);
-    if (m && MONTHS.includes(m[1].slice(0, 3))) return withYear(MONTHS.indexOf(m[1].slice(0, 3)) + 1, Number(m[2]), m[3], yearStart);
-    m = /^(\d{1,2})\s+([a-z]+)\.?,?(?:\s+(\d{4}))?\b/.exec(words);
-    if (m && MONTHS.includes(m[2].slice(0, 3))) return withYear(MONTHS.indexOf(m[2].slice(0, 3)) + 1, Number(m[1]), m[3], yearStart);
-    return null;
-}
-
-/**
- * A date Excel holds as a plain number (a date cell formatted as a number; a fraction is its time of
- * day), 2000 to 2100 only, so a small number is never taken for a date. Dates in a date-formatted
- * cell arrive as text already. Excel's 1900 date system, the one Windows and today's Mac Excel use.
- */
-const isSerial = (n) => n >= 36526 && n < 73052; // January 1, 2000 to December 31, 2099
-
-function serialDate(serial) {
-    if (!isSerial(serial)) return null;
-    return fromMs(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS);
-}
-
-function withYear(month, day, year, yearStart) {
-    if (year) return dateOf(year.length === 2 ? 2000 + Number(year) : Number(year), month, day);
-    if (!yearStart) return null;
-    return dateOf(month >= 9 ? yearStart : yearStart + 1, month, day);
-}
-
-/**
- * A time as written: "12:00", "12:00 PM", "12pm", "12:30:00 PM", "noon", "13:30". Hours alone with no
- * am or pm read as the working day does: 7 to 11 morning, 12 noon, 1 to 6 afternoon. Null otherwise.
- */
-export function readTime(text) {
-    if (typeof text === 'number') {
-        // A whole number is an hour, read as the same number written in a CSV ("12", "1") is.
-        if (Number.isInteger(text)) return text >= 0 && text <= 23 ? readTime(String(text)) : null;
-        // A time Excel holds as a plain fraction of a day, or a date and time (a date's number, as
-        // readDate reads, with a fraction): its time of day. Any other number with a fraction is no
-        // time, as "12.5" written in a CSV isn't.
-        if (text > 0 && text < 1) return clockOf(Math.round(text * 1440));
-        return isSerial(text) ? clockOf(Math.round((text - Math.floor(text)) * 1440)) : null;
-    }
-    // A date and time in one cell ("2026-09-07 12:00", as a spreadsheet's date and time cell reads): its time.
-    const t = String(text ?? '').trim().toLowerCase().replace(/^\d{4}-\d{2}-\d{2}[ t](?=\d{2}:\d{2})/, '');
-    if (/^noon$|^12 ?noon$/.test(t)) return '12:00';
-    if (/^midnight$/.test(t)) return '00:00';
-    const m = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)?$/.exec(t);
-    if (!m) return null;
-    // A leading zero ("06:30") is a 24-hour clock, read as written.
-    return clockTime(Number(m[1]), Number(m[2] ?? 0), m[3], m[1].length === 2 && m[1].startsWith('0'));
-}
-
-const clockOf = (minutes) => (minutes >= 1440 ? null : `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
-
-/** Hours and minutes as "HH:MM"; with no am or pm, 1 to 6 are afternoon unless `asWritten`. */
-function clockTime(hour, minute, half, asWritten) {
-    if (hour > 23 || minute > 59) return null;
-    let h = hour;
-    if (half) {
-        if (hour < 1 || hour > 12) return null;
-        h = (hour % 12) + (half.startsWith('p') ? 12 : 0);
-    } else if (hour >= 1 && hour <= 6 && !asWritten) {
-        h = hour + 12;
-    }
-    return `${pad(h)}:${pad(minute)}`;
-}
+export const readDate = (cell, yearStart) => readAnyDate(cell, { yearStart }) || null;
+/** A cell's time, read by Kvell's one time reader (SETUP-77's rule for a time without AM or PM). Null when none. */
+export const readTime = (cell) => readAnyTime(cell) || null;
 
 const cellText = (cell) => String(cell ?? '').trim();
 
@@ -517,17 +449,12 @@ const CLOSED = /\b(closed|closure|closing|no school|no classes|no care|holiday|h
 // Days a school calendar often names alone ("Memorial Day"), on which most centers close; still a guess.
 const HOLIDAYS = /\b(labor day|labour day|memorial day|independence day|fourth of july|juneteenth|thanksgiving|christmas|new year'?s|martin luther king|mlk|presidents'? day|veterans'? day|columbus day|indigenous peoples'? day|good friday|rosh hashan?ah|yom kippur|sukkot|passover|eid)\b/;
 
-/** The first time written in a name: "at 12:00", "12pm", "11:30 a.m.", "noon"; null when none. */
+/** The first time written in a name: "at 12:00", "12pm", "11:30 a.m.", "noon"; null when none. Read as readTime reads it. */
 export function timeInText(text) {
     const t = String(text ?? '').toLowerCase();
     if (/\bnoon\b/.test(t)) return '12:00';
-    const withHalf = /\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?![a-z])/.exec(t);
-    if (withHalf) return clockTime(Number(withHalf[1]), Number(withHalf[2] ?? 0), withHalf[3], false);
-    const colon = /\b(\d{1,2}):(\d{2})\b/.exec(t);
-    if (colon) return clockTime(Number(colon[1]), Number(colon[2]), null, colon[1].startsWith('0'));
-    const at = /\b(?:at|by|until) (\d{1,2})\b(?![:/\d])/.exec(t);
-    if (at) return clockTime(Number(at[1]), 0, null, false);
-    return null;
+    const found = /\b(\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?))(?![a-z])/.exec(t) ?? /\b(\d{1,2}:\d{2})\b/.exec(t) ?? /\b(?:at|by|until) (\d{1,2})\b(?![:/\d])/.exec(t);
+    return found ? readTime(found[1]) : null;
 }
 
 function addHours(time, hours) {

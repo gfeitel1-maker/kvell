@@ -2,13 +2,14 @@ import { LightningElement, api } from 'lwc';
 import { weekdayOf, specialDayDates, programDayDates, programDayOccurs, openWeekdays, isOpenOn } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { plural as pluralOf } from 'c/kvellRoomFacts';
-import { clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
+import { spoken, programLine, closedDayText } from 'c/kvellGrid';
+import { clock, isDate, shortDate, shortDateYear, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
 import { NO_NAME, nameOf, compareNames, sortPlaces } from 'c/coveragePlaces';
 import { readCalendarFile, plusDays, fileKind } from 'c/kvellCalendarFile';
 import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 import {
-    WEEKDAYS, isDate, minutesOf, longDate, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
+    WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     specialDayDraft, openedDraft, sentSpecialDays, placedHours, programProblems, programRecord, placementProblems
 } from 'c/kvellCalendarRules';
 
@@ -30,10 +31,6 @@ function roomNameIn(data, id) {
 
 // ---------- the calendar's own helpers ----------
 
-const fullDate = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-const shortDate = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-const dayOfMonth = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-const monthName =(y, m) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(y, m - 1, 1)));
 const pad = (n) => String(n).padStart(2, '0');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
@@ -356,7 +353,7 @@ export default class KvellSchoolYear extends LightningElement {
             }
             const said = notes.map((n) => ({ ...n, date: `${this.noteDate(n)} ` }));
             const programSaid = programNotes.map((n) => ({ ...n, date: `${n.first === n.last ? shortDate(n.first) : this.noteDate(n)} ` }));
-            out.push({ key: first, title: monthName(y, m), cells, notes: said, programNotes: programSaid });
+            out.push({ key: first, title: monthYear(first), cells, notes: said, programNotes: programSaid });
         }
         return out;
     }
@@ -397,8 +394,8 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** "Dec 7", "Dec 21 to 23", or for a repeat's days in the month, "Fridays, Dec 4 to 25". */
     noteDate(n) {
-        if (n.first === n.last) return dayOfMonth(n.first);
-        const span = `${dayOfMonth(n.first)} to ${Number(n.last.slice(8))}`;
+        if (n.first === n.last) return monthDay(n.first);
+        const span = `${monthDay(n.first)} to ${Number(n.last.slice(8))}`;
         return n.repeatOf ? `${WEEKDAYS[weekdayOf(n.first) - 1]}s, ${span}` : span;
     }
 
@@ -1349,7 +1346,7 @@ export default class KvellSchoolYear extends LightningElement {
         const holds = (data) => (data.programDays ?? []).some((x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.programId === d.programId && x.date === d.date
             && (x.start || null) === record.start && (x.end || null) === record.end && (x.repeatUntil || null) === until);
         const name = nameOf(this.placingProgram);
-        const when = `${shortDate(d.date)}${until ? `, every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${longDate(until)}` : ''}`;
+        const when = `${shortDate(d.date)}${until ? `, every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${shortDateYear(until)}` : ''}`;
         // ACT-75: a changed day that no longer runs on some dates takes their covers with it (the door removes them); said once saved.
         const now = held ? { ...held, date: d.date, repeatUntil: until, skippedDates: record.skippedDates ?? held.skippedDates } : null;
         const taken = held ? this.coversTakenOff(held, this.placedDates(held).filter((date) => !programDayOccurs(now, date))) : [];

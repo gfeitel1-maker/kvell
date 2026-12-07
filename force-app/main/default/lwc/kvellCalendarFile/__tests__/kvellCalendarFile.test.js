@@ -216,6 +216,8 @@ describe('SETUP-45 reading a CSV file', () => {
         expect(readTime('1pm')).toBe('13:00');
         expect(readTime('1:30')).toBe('13:30');
         expect(readTime('06:30')).toBe('06:30');
+        // SETUP-77's one rule for a time without AM or PM: 1 to 5 the afternoon, 6 to 11 the morning.
+        expect([readTime('5:00'), readTime('6:30'), readTime('6')]).toEqual(['17:00', '06:30', '06:00']);
         expect(readTime('13:30')).toBe('13:30');
         expect(readTime('noon')).toBe('12:00');
         expect(readTime('midnight')).toBe('00:00');

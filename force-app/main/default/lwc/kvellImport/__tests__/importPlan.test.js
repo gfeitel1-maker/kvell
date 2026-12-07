@@ -1,4 +1,5 @@
-import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sheetDefinitions, readTime, weekdaysOf, daysPhrase, clock, nameKey, sortedSections } from '../importPlan';
+import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sheetDefinitions, readTime, weekdaysOf, daysPhrase, nameKey, sortedSections } from '../importPlan';
+import { clock } from 'c/kvellDateTime';
 import { readSpreadsheet, writeWorkbook } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 

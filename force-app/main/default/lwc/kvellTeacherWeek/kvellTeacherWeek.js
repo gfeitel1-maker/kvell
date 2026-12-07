@@ -4,7 +4,7 @@ import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, 
 import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
-import { weekLabel } from 'c/kvellDates';
+import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
 
 const ROLES = ['lead', 'assistant', 'float'];
 let tokens = 0; // each Make inactive's or cover removal's own token, so only the answer to it settles it
@@ -415,7 +415,7 @@ export default class KvellTeacherWeek extends LightningElement {
         if (!cover) return;
         const words = data.words;
         const room = placeName(data, coverPlaceId(cover));
-        const day = format(cover.date, { weekday: 'long', month: 'long', day: 'numeric' });
+        const day = longDate(cover.date);
         const what = word('cover', words);
         this.menu = null;
         this.removing = {
@@ -504,10 +504,6 @@ export default class KvellTeacherWeek extends LightningElement {
 
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
-}
-
-function format(date, options) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00:00Z`));
 }
 
 /** Where the teacher is in one stretch, shown and said in the center's words. */
@@ -647,13 +643,13 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
 
     const columns = days.map((day) => {
-        const fullDate = format(day.date, { weekday: 'long', month: 'long', day: 'numeric' });
+        const fullDate = longDate(day.date);
         const isToday = day.date === today;
         const column = {
             key: day.date,
             date: day.date,
             // "Mon, Dec 7", as one room's week heads its days (one week frame for both, U13).
-            name: format(day.date, { weekday: 'short', month: 'short', day: 'numeric' }),
+            name: shortDate(day.date),
             isToday,
             ariaCurrent: isToday ? 'date' : null,
             // A link to that day on the grid, as on a room's week (U13).

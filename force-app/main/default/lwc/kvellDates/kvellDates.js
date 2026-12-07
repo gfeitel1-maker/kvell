@@ -1,4 +1,5 @@
-import { addDays, weekdayOf } from 'c/coverageRules';
+import { addDays, weekdayOf, isDate } from 'c/coverageRules';
+import { readTime } from 'c/kvellDateTime';
 
 /**
  * Reading a time-off request (D65): who sent it, which days and times it is about, and which of the
@@ -371,10 +372,9 @@ function around(text, index, ranged) {
     return { returning: RETURN.test(before), until, backUntil: until && BACK_UNTIL.test(before) };
 }
 
-/** Hours as written to "HH:MM": with am or pm, or alone (9 to 11 is morning, 1 to 6 afternoon). */
+/** An hour as written, on the 24-hour clock: with am or pm, or alone as Kvell reads any time (SETUP-77: 6 to 11 the morning, 1 to 5 the afternoon). */
 function hour24(h, meridiem) {
-    if (meridiem) return (h % 12) + (meridiem === 'p' ? 12 : 0);
-    return h >= 1 && h <= 6 ? h + 12 : h;
+    return Number(readTime(meridiem ? `${h}${meridiem}m` : String(h)).slice(0, 2));
 }
 
 /** The first range of times, "1-5pm", "from 9 to 11:30", "9am to 12:15pm"; null when there isn't one. */
@@ -461,15 +461,6 @@ export function requestReason(request, reasons) {
     const named = list.find((r) => r.toLowerCase() === raw.toLowerCase());
     if (named) return { reason: named, was: '' };
     return { reason: closestReason(raw, list) ?? '', was: raw };
-}
-
-function isDate(value) {
-    try {
-        weekdayOf(value);
-        return true;
-    } catch {
-        return false;
-    }
 }
 
 /**
@@ -773,20 +764,4 @@ export function readableText(raw) {
         .filter((h) => headers[h])
         .map((h) => `${h.charAt(0).toUpperCase()}${h.slice(1)}: ${decodeWords(headers[h])}`);
     return [...top, '', bodyText(headers, body).trim()].join('\n').trim();
-}
-
-const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
-
-/**
- * A week's dates as both week views name them (one room's, one teacher's): "December 7 to 13,
- * 2026"; across months "November 30 to December 6, 2026"; across years both years. Dates are
- * ISO strings (YYYY-MM-DD).
- */
-export function weekLabel(first, last) {
-    const [y1, m1] = first.split('-');
-    const [y2, m2] = last.split('-');
-    const said = (date) => monthDay.format(new Date(`${date}T00:00:00Z`));
-    if (y1 !== y2) return `${said(first)}, ${y1} to ${said(last)}, ${y2}`;
-    if (m1 !== m2) return `${said(first)} to ${said(last)}, ${y2}`;
-    return `${said(first)} to ${Number(last.slice(8))}, ${y2}`;
 }

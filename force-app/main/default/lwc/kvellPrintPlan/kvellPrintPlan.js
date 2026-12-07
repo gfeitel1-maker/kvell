@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, toMinutes, dayStatus } from 'c/coverageRules';
+import { planDay, toMinutes, toTime, dayStatus } from 'c/coverageRules';
+import { longDate, fullDate } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 import { plural } from 'c/kvellRoomFacts';
 import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
@@ -8,10 +9,6 @@ import { changedRooms, daySheet, programsRunText, programWhere } from 'c/kvellRo
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
-
-function toClock(minutes) {
-    return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-}
 
 /**
  * Today's plan on paper (D43): the date, then each room in display order on its own page, with what
@@ -43,9 +40,9 @@ export default class KvellPrintPlan extends LightningElement {
         if (!this.isSummary || !data || !today) return null;
         const words = data.words;
         const w = (k) => word(k, words);
-        const date = longDate(today);
+        const date = fullDate(today);
         const center = data.center?.name?.trim() || '';
-        const base = { date, center, title: `Day summary · ${shortDate(today)}`, note: '' };
+        const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
         const day = daySheet(data, today);
         if (!day) return { ...base, note: "Today's records aren't loaded yet." };
         if (day.closed) return { ...base, note: closedDayText(data, today, today) };
@@ -76,9 +73,9 @@ export default class KvellPrintPlan extends LightningElement {
         if (this.isSummary || !data || !today) return null;
         const words = data.words;
         const w = (k) => word(k, words);
-        const date = longDate(today);
+        const date = fullDate(today);
         const center = data.center?.name?.trim() || '';
-        const base = { date, center, title: `Daily plan · ${shortDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
+        const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
         const status = dayStatus(plan);
@@ -131,14 +128,6 @@ export default class KvellPrintPlan extends LightningElement {
     }
 }
 
-function longDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}
-
-function shortDate(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-}
-
 /** The room's open hours as stretches where the need, the count, the lead and the people stay the same. */
 function stretches(planned, inRoom, w, teacherName, leadCheck) {
     const open = toMinutes(planned.hours.open);
@@ -174,8 +163,8 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
         if (noLead[i]) parts.push(`no ${w('lead')}`);
         const names = [...people[i]].map(([id, covering]) => `${teacherName(id)}${covering ? ` (${w('cover')})` : ''}`).sort(byName);
         rows.push({
-            key: toClock(open + i * STEP),
-            time: spoken(toClock(open + i * STEP), toClock(open + j * STEP)),
+            key: toTime(open + i * STEP),
+            time: spoken(toTime(open + i * STEP), toTime(open + j * STEP)),
             staffing: parts.join(', '),
             who: names.length ? names.join(', ') : 'Nobody',
             className: under || noLead[i] || n === null ? 'problem' : ''

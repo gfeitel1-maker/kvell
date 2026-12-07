@@ -1,5 +1,6 @@
 import { parseWords, word, aWord } from 'c/kvellWords';
 import { spoken } from 'c/kvellGrid';
+import { longDate } from 'c/kvellDateTime';
 import { placeName, coverPlaceId } from 'c/coveragePlaces';
 
 /**
@@ -382,7 +383,7 @@ const LINK_KINDS = { room: ['ageGroupIds', 'roomAgeGroups'], specialDay: ['roomI
 /** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
 function onDay(date) {
     if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
-    return ` on ${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))}`;
+    return ` on ${longDate(date)}`;
 }
 
 /** ", 10:45 AM to 11:15 AM"; nothing without both times. */

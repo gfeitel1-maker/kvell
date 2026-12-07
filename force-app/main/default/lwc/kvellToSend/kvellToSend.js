@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, aWord } from 'c/kvellWords';
-import { emailProblem, longDate } from 'c/kvellMessages';
+import { emailProblem } from 'c/kvellMessages';
+import { longDate } from 'c/kvellDateTime';
 
 let tokens = 0; // each change's own token, so only the answer to it settles it
 const NO_NAME = '(no name)';

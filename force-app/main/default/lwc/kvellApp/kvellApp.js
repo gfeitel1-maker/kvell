@@ -4,7 +4,7 @@ import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, nextPlaceUnder, coverPlaceId, coverPlaceFields } from 'c/coveragePlaces';
-import { weekLabel } from 'c/kvellDates';
+import { weekLabel, longDate, fullDate, monthYear } from 'c/kvellDateTime';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
 const alsoCaches = new WeakMap(); // each frame's "Also cover" times, worked out once per records and plan (not a field, so no re-render)
@@ -688,8 +688,8 @@ export default class KvellApp extends LightningElement {
             const monday = addDays(date, 1 - weekdayOf(date));
             return weekLabel(monday, addDays(monday, 6));
         }
-        if (unit === 'month') return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-        return longDate(date, true);
+        if (unit === 'month') return monthYear(date);
+        return fullDate(date);
     }
 
     /**
@@ -1069,8 +1069,3 @@ function moveBy(date, unit, n) {
     return `${year}-${String(month).padStart(2, '0')}-${String(Math.min(Number(date.slice(8)), last)).padStart(2, '0')}`;
 }
 
-/** "2026-12-08" as "Tuesday, December 8", with ", 2026" when `withYear`. */
-function longDate(date, withYear = false) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) })
-        .format(new Date(`${date}T00:00:00Z`));
-}

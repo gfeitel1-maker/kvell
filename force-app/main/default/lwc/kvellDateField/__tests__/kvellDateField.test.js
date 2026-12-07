@@ -1,5 +1,8 @@
 import { createElement } from 'lwc';
-import KvellDateField, { readDate, dateLabel } from 'c/kvellDateField';
+import KvellDateField from 'c/kvellDateField';
+import { readDate as read, shortDate as dateLabel } from 'c/kvellDateTime';
+
+const readDate = (text, today) => read(text, { today });
 
 const TODAY = '2026-12-07';
 
@@ -39,10 +42,12 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(readDate(typed, TODAY)).toBeNull();
     });
 
-    test('with no today given, "today" is this computer\'s today', () => {
+    test('with no today given, "today" is this computer\'s today', async () => {
         const now = new Date();
         const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        expect(readDate('today')).toBe(local);
+        const el = make({ today: '' });
+        await type(el, 'today');
+        expect(el.value).toBe(local);
     });
 
     test('labels days as Kvell writes them, with the year only when it is not this year', () => {
