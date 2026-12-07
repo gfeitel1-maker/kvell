@@ -38,7 +38,10 @@ const text = (el, s) => $(el, s)?.textContent;
  */
 async function click(el, s) {
     const save = /^\[data-save="(\w+)"\]$/.exec(s);
-    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true } }));
+    // A press: a new one's own button (Add special day, Add special program, Place it), else Enter.
+    const press = save && el.shadowRoot.querySelector(save[1] === 'program' ? '[data-action="add-program-now"]' : '[data-action="place-it"]');
+    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+    else if (press) press.click();
     else if (save) el.shadowRoot.querySelector(save[1] === 'program' ? '.program-form' : '.placing').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     else $(el, s).click();
     await flush();
@@ -61,6 +64,8 @@ const repeatErrors = (el) => $$(el, '.repeat .kv-error, .repeat c-kvell-date-fie
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 function saves(el) {
@@ -174,6 +179,8 @@ describe('SETUP-70 a special day can repeat every week until a chosen day', () =
         expect(repeatErrors(el)).toEqual(['Choose a day after Fri, Dec 11, 2026.']);
         await type($(el, '[data-special="repeatUntil"]'), '2027-06-18');
         expect(repeatErrors(el)).toEqual([]);
+        expect(sent()).toEqual([]);
+        await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18' } }]);
         await answer(el, center([{ id: 'new', date: '2026-12-11', label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [], repeatUntil: '2027-06-18', skippedDates: [] }]));
         expect(text(el, '.kv-status')).toBe('Saved Friday early close.');

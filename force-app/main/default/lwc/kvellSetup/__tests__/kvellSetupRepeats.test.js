@@ -35,9 +35,9 @@ const saves = (el) => {
         return change;
     });
 };
-/** SHOW-134: no Save to press; the editor's own finish, asked for by hand (Enter, Try again), sends now. */
+/** SHOW-134: no Save to press; the editor's own finish, asked for by a press (Add special day, Try again), sends now. */
 async function click(el, selector) {
-    if (selector === '[data-save="special"]') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true } }));
+    if (selector === '[data-save="special"]') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
     else $(el, selector).click();
     await flush();
 }
@@ -57,6 +57,8 @@ async function type(input, value) {
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134).
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 // The box and its error: inside Kvell's date and time fields (U5), or beside the control.
@@ -158,6 +160,8 @@ describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another secti
         expect([special(el, 'label').value, sent()]).toEqual(['Staff training', []]);
         expect(el.isStillSaving()).toBe(false);
         await type(special(el, 'date'), '2026-12-09');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
     });
 

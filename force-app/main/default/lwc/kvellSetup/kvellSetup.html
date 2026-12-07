@@ -38,7 +38,7 @@
                     </fieldset>
                     <div class="kv-field wide">
                         <label for="timeZone-field">Time zone (required)</label>
-                        <select id="timeZone-field" class="kv-select" data-field="timeZone" aria-required="true" data-value={timeZoneChoices.value} aria-invalid={invalid.timeZone} aria-describedby={described.timeZone} oninput={typeCenter} onchange={finishCenter}>
+                        <select id="timeZone-field" class="kv-select" data-field="timeZone" aria-required="true" data-value={timeZoneChoices.value} aria-invalid={invalid.timeZone} aria-describedby={described.timeZone} oninput={typeCenter} onchange={typeCenter} onblur={leaveTimeZone}>
                             <template for:each={timeZoneChoices.first} for:item="zone">
                                 <option key={zone.value} value={zone.value} selected={zone.selected}>{zone.label}</option>
                             </template>
@@ -159,7 +159,7 @@
                 </fieldset>
                 <div class="kv-field">
                     <label for="defaultChannel-field">The default way (required)</label>
-                    <select id="defaultChannel-field" class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel}>
+                    <select id="defaultChannel-field" class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel} onblur={leaveDefaultChannel}>
                         <template for:each={defaultChannelChoices} for:item="c">
                             <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
                         </template>

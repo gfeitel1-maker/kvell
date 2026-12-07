@@ -10,7 +10,7 @@
                 <input id="special-label-field" class="kv-input" data-special="label" aria-required="true" value={d.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={typeField} onchange={finishField} onkeydown={nameKey} />
                 <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
             </div>
-            <fieldset class="kv-fieldset wide" aria-describedby={described.change}>
+            <fieldset class="kv-fieldset wide" aria-describedby={described.change} onfocusout={leaveChange}>
                 <legend>What changes</legend>
                 <span lwc:if={errors.change} id="special-change-error" class="kv-error">{errors.change}</span>
                 <div class="checks">
@@ -40,7 +40,8 @@
             </fieldset>
         </div>
         <div class="kv-actions">
-            <button lwc:if={refused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+            <button lwc:if={isNew} class="kv-button kv-focus" data-action="add-special-day" onclick={add}>Add special day</button>
+            <button lwc:elseif={refused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
             <template lwc:if={notSavedYet}>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
                 <span class="kv-label not-saved">{notSavedYet}</span>

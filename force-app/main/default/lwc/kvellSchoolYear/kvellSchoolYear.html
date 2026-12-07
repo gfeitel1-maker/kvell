@@ -234,16 +234,16 @@
                                     aria-invalid={programInvalid.name} aria-describedby={programDescribed.name} oninput={typeProgram} onchange={editProgram} />
                                 <span lwc:if={programErrors.name} id="program-name-error" class="kv-error">{programErrors.name}</span>
                             </div>
-                            <fieldset class="kv-fieldset" aria-describedby={programDescribed.where}>
+                            <fieldset class="kv-fieldset" aria-describedby={programDescribed.where} onfocusout={leaveProgramChoice}>
                                 <legend>Where (required)</legend>
                                 <span lwc:if={programErrors.where} id="program-where-error" class="kv-error">{programErrors.where}</span>
                                 <div class="checks">
-                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="room" checked={whereRoom} aria-invalid={programInvalid.where} onchange={editProgram} />{whereRoomLabel}</label>
-                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="place" checked={wherePlace} aria-invalid={programInvalid.where} onchange={editProgram} />Somewhere else</label>
+                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="room" checked={whereRoom} aria-invalid={programInvalid.where} onchange={pickProgram} />{whereRoomLabel}</label>
+                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-where" data-program="where" value="place" checked={wherePlace} aria-invalid={programInvalid.where} onchange={pickProgram} />Somewhere else</label>
                                 </div>
                                 <div lwc:if={whereRoom} class="kv-field">
                                     <label for="program-room-field">{roomLabel}</label>
-                                    <select id="program-room-field" class="kv-select" data-program="roomId" aria-required="true" aria-invalid={programInvalid.roomId} aria-describedby={programDescribed.roomId} onchange={editProgram}>
+                                    <select id="program-room-field" class="kv-select" data-program="roomId" aria-required="true" aria-invalid={programInvalid.roomId} aria-describedby={programDescribed.roomId} onchange={pickProgram} onblur={leaveProgramChoice}>
                                         <option value="" selected={noRoomChosen}>{chooseRoomLabel}</option>
                                         <template for:each={programRoomOptions} for:item="r">
                                             <option key={r.id} value={r.id} selected={r.selected}>{r.name}</option>
@@ -265,17 +265,17 @@
                                     <c-kvell-time-field data-program="end" label="Ends at (required)" required value={program.end} error={programErrors.end} data-invalid={programInvalid.end} onchange={editProgram}></c-kvell-time-field>
                                 </div>
                             </fieldset>
-                            <fieldset class="kv-fieldset" aria-describedby={programDescribed.who}>
+                            <fieldset class="kv-fieldset" aria-describedby={programDescribed.who} onfocusout={leaveProgramChoice}>
                                 <legend>Who it's for (required)</legend>
                                 <span lwc:if={programErrors.who} id="program-who-error" class="kv-error">{programErrors.who}</span>
                                 <div class="checks">
-                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="group" checked={whoGroup} aria-invalid={programInvalid.who} onchange={editProgram} />An age group</label>
-                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="staff" checked={whoStaff} aria-invalid={programInvalid.who} onchange={editProgram} />A number of staff</label>
+                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="group" checked={whoGroup} aria-invalid={programInvalid.who} onchange={pickProgram} />An age group</label>
+                                    <label class="kv-check"><input type="radio" class="kv-focus" name="program-who" data-program="who" value="staff" checked={whoStaff} aria-invalid={programInvalid.who} onchange={pickProgram} />A number of staff</label>
                                 </div>
                                 <div lwc:if={whoGroup} class="kv-pair">
                                     <div class="kv-field">
                                         <label for="program-group-field">Age group (required)</label>
-                                        <select id="program-group-field" class="kv-select" data-program="ageGroupId" aria-required="true" aria-invalid={programInvalid.ageGroupId} aria-describedby={programDescribed.ageGroupId} onchange={editProgram}>
+                                        <select id="program-group-field" class="kv-select" data-program="ageGroupId" aria-required="true" aria-invalid={programInvalid.ageGroupId} aria-describedby={programDescribed.ageGroupId} onchange={pickProgram} onblur={leaveProgramChoice}>
                                             <option value="" selected={noGroupChosen}>Choose an age group</option>
                                             <template for:each={programGroupOptions} for:item="g">
                                                 <option key={g.id} value={g.id} selected={g.selected}>{g.name}</option>
@@ -302,7 +302,14 @@
                                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-program="active" checked={program.active} aria-describedby="program-active-hint" onchange={editProgram} />Active</label>
                                 <span id="program-active-hint" class="kv-label active-hint">An inactive one runs on none of its days, and keeps them.</span>
                             </template>
-                            <div lwc:if={programHeld} class="kv-actions">
+                            <div lwc:if={isNewProgram} class="kv-actions">
+                                <button class="kv-button kv-focus" data-action="add-program-now" onclick={addProgramNow}>{addProgramLabel}</button>
+                                <template lwc:if={programHeld}>
+                                    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-program" onclick={cancelProgram}>Cancel</button>
+                                    <span class="kv-label">{notSavedYet}</span>
+                                </template>
+                            </div>
+                            <div lwc:elseif={programHeld} class="kv-actions">
                                 <button lwc:if={programRefused} class="kv-button kv-focus" data-action="try-program" onclick={tryProgramAgain}>Try again</button>
                                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-program" onclick={cancelProgram}>Cancel</button>
                                 <span class="kv-label">{notSavedYet}</span>
@@ -336,7 +343,7 @@
                         <p lwc:if={hasPlaceErrors} class="kv-error" role="alert">{placeErrorSummary}</p>
                         <div lwc:if={showPlacingSelect} class="kv-field">
                             <label for="place-program-field">{placingProgramLabel}</label>
-                            <select id="place-program-field" class="kv-select" data-place="programId" aria-required="true" aria-invalid={placeInvalid.programId} aria-describedby={placeDescribed.programId} onchange={editPlacing}>
+                            <select id="place-program-field" class="kv-select" data-place="programId" aria-required="true" aria-invalid={placeInvalid.programId} aria-describedby={placeDescribed.programId} onchange={pickPlacing} onblur={leavePlacingChoice}>
                                 <option value="" selected={noPlacingProgram}>{choosePlacingLabel}</option>
                                 <template for:each={placingOptions} for:item="o">
                                     <option key={o.id} value={o.id} selected={o.selected}>{o.name}</option>
@@ -358,7 +365,8 @@
                             <p lwc:if={placingRepeatNote} class="kv-label repeat-note">{placingRepeatNote}</p>
                         </div>
                         <div class="kv-actions">
-                            <button lwc:if={placingRefused} class="kv-button kv-focus" data-action="try-placing" onclick={tryPlacingAgain}>Try again</button>
+                            <button lwc:if={isNewPlacing} class="kv-button kv-focus" data-action="place-it" onclick={placeItNow}>Place it</button>
+                            <button lwc:elseif={placingRefused} class="kv-button kv-focus" data-action="try-placing" onclick={tryPlacingAgain}>Try again</button>
                             <template lwc:if={placingHeld}>
                                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-placing" onclick={cancelPlacing}>Cancel</button>
                                 <span class="kv-label">{notSavedYet}</span>

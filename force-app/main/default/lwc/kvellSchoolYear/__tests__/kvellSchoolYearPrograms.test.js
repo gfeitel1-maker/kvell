@@ -41,7 +41,10 @@ const text = (el, s) => $(el, s)?.textContent;
  */
 async function click(el, s) {
     const save = /^\[data-save="(\w+)"\]$/.exec(s);
-    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true } }));
+    // A press: a new one's own button (Add special day, Add special program, Place it), else Enter.
+    const press = save && el.shadowRoot.querySelector(save[1] === 'program' ? '[data-action="add-program-now"]' : '[data-action="place-it"]');
+    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+    else if (press) press.click();
     else if (save) el.shadowRoot.querySelector(save[1] === 'program' ? '.program-form' : '.placing').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     else $(el, s).click();
     await flush();
@@ -58,10 +61,19 @@ async function type(input, value, kind = 'input') {
     }
     await flush();
 }
-const choose = (input, value) => type(input, value, 'change');
+/** One step through a list: kept, not finished (SHOW-134). */
+const step = (input, value) => type(input, value, 'change');
+/** A choice picked in a list and the list left: finished. */
+async function choose(input, value) {
+    await step(input, value);
+    input.dispatchEvent(new CustomEvent('blur'));
+    await flush();
+}
 async function tick(input, checked = true) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 function saves(el) {
@@ -172,8 +184,9 @@ describe('SETUP-84 saving a special program', () => {
         await answer(el, center(), false);
         expect(text(el, '.kv-status')).toBe("Story Hour wasn't saved. What you typed is still here.");
         expect($(el, '[data-program="name"]').value).toBe(' Story Hour ');
-        expect(text(el, '.program-form .kv-actions')).toBe('Try againCancelNot saved yet');
-        await click(el, '[data-action="try-program"]');
+        // Still not made: its own press, Add special program, tries again.
+        expect(text(el, '.program-form .kv-actions')).toBe('Add special programCancelNot saved yet');
+        await click(el, '[data-action="add-program-now"]');
         const held = center({ programs: [GYM, CLUB, { id: 'p-new', ...record }] });
         await answer(el, held);
         expect(text(el, '.kv-status')).toBe('Saved Story Hour. Place it on the days it runs.');
@@ -233,7 +246,7 @@ describe('SHOW-134 a program saves as the admin works', () => {
         await click(el, '[data-action="place-program"]');
         await choose($(el, '[data-place="programId"]'), 'p-gym');
         expect(errorsIn(el, '.placing')).toEqual(['One thing to fix before saving.', 'Saturday Family Gym is already on Sat, Dec 19, 2026.']);
-        expect(text(el, '.placing .kv-actions')).toBe('CancelNot saved yetClose');
+        expect(text(el, '.placing .kv-actions')).toBe('Place itCancelNot saved yetClose');
         await click(el, '[data-action="close-placing"]');
         expect($(el, '.placing')).toBeNull();
         await click(el, '[data-action="place-program"]');
@@ -285,12 +298,14 @@ describe('SHOW-134 a refused program or placing, opened again, waits for the adm
         await click(el, '.day[data-date="2026-12-16"]');
         await click(el, '[data-action="place-program"]');
         await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
         expect(sent()).toHaveLength(1);
         await answer(el, center(), false);
         await click(el, '[data-action="close-placing"]');
         await click(el, '[data-action="place-program"]');
         expect([$(el, '[data-place="programId"]').value, sent().length]).toEqual(['p-gym', 1]);
-        await click(el, '[data-action="try-placing"]');
+        // Not placed yet: its own press, Place it, tries again.
+        await click(el, '[data-action="place-it"]');
         expect(sent()).toHaveLength(2);
     });
 });
@@ -340,8 +355,10 @@ describe('SETUP-86 placing a special program on days', () => {
         expect([...$(el, '[data-place="programId"]').options].map((o) => o.textContent)).toEqual(['Choose a special program', 'After-School Club', 'Saturday Family Gym']);
         expect($(el, '[data-place="programId"] option').selected).toBe(true);
         expect($(el, 'c-kvell-date-field[data-place="date"]')).toBeNull();
-        // SHOW-134: placed as soon as it can be (the program chosen), then changed as that placed day.
+        // SHOW-134: placed by its press, Place it, then changed as that placed day.
         await choose($(el, '[data-place="programId"]'), 'p-club');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="place-it"]');
         const first = { programId: 'p-club', date: '2026-12-10', start: null, end: null };
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'programDay', record: first }]);
         expect($(el, 'c-kvell-time-field[data-place="start"]').hint).toBe('Blank: 3:30 PM, its usual time');
@@ -599,5 +616,93 @@ describe('SETUP-92 the frame answers the Calendar\'s saves', () => {
         app.saved = answer;
         await flush();
         expect(year.saved).toEqual(answer);
+    });
+});
+
+describe('SHOW-134 review: programs and placings', () => {
+    test('SETUP-84 SHOW-134 a change finished while a program\'s save waits is not lost by choosing another: it is sent once that save is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await type($(el, '[data-program="place"]'), 'Bigger gym', 'input');
+        await type($(el, '[data-program="place"]'), 'Bigger gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-program="p-club"]');
+        await answer(el, center({ programs: [{ ...GYM, place: 'Big gym' }, CLUB] }));
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'p-gym', place: 'Bigger gym' });
+    });
+
+    test('SETUP-84 SHOW-134 refused: a blur sends nothing again; Try again does', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        await answer(el, center(), false);
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="try-program"]');
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SETUP-84 SHOW-134 another admin changes a field typed here: said, and not sent until edited again or Try again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Mine', 'input');
+        el.data = center({ programs: [{ ...GYM, place: 'Theirs' }, CLUB] });
+        await flush();
+        expect(text(el, '.kv-status')).toBe('Saturday Family Gym was changed elsewhere; check before saving.');
+        await type($(el, '[data-program="place"]'), 'Mine', 'change');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="try-program"]');
+        expect(sent()[0].record).toMatchObject({ id: 'p-gym', place: 'Mine' });
+    });
+
+    test('SETUP-84 a new program is made only by its press, Add special program; its errors show as the admin works', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-action="add-program"]');
+        await type($(el, '[data-program="name"]'), 'Art Club', 'change');
+        await tick($$(el, '.program-form input[name="program-where"]')[1]);
+        await type($(el, '[data-program="place"]'), 'Studio', 'change');
+        await type($(el, '[data-program="start"]'), '15:00');
+        await type($(el, '[data-program="end"]'), '16:00');
+        await tick($$(el, '.program-form input[name="program-who"]')[1]);
+        await type($(el, '[data-program="staffNeeded"]'), '2', 'change');
+        $(el, '.program-form fieldset').dispatchEvent(new CustomEvent('focusout'));
+        await flush();
+        expect(sent()).toEqual([]);
+        expect(text(el, '[data-action="add-program-now"]')).toBe('Add special program');
+        await click(el, '[data-action="add-program-now"]');
+        expect(sent()[0]).toMatchObject({ type: 'saveRecord', kind: 'program', record: { name: 'Art Club', place: 'Studio', staffNeeded: 2 } });
+    });
+
+    test('SETUP-86 a new placing is made only by its press, Place it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        $(el, '[data-place="programId"]').dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="place-it"]');
+        expect(sent()[0]).toMatchObject({ type: 'saveRecord', kind: 'programDay', record: { programId: 'p-gym', date: '2026-12-16' } });
+    });
+
+    test('SETUP-84 SHOW-134 a program\'s room list saves when it is left, not on each step through it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-club"]');
+        const room = $(el, '[data-program="roomId"]');
+        await step(room, '');
+        await step(room, 'r-tod');
+        expect(sent()).toEqual([]);
+        room.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent().map((c) => c.record.roomId)).toEqual(['r-tod']);
     });
 });

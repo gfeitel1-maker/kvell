@@ -3,11 +3,11 @@ import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/c
 import { DEFAULT_WORDS, word, Word, aWord, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayWords, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
+import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
 import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send, settle, waiting, merge, aboutFor } from 'c/kvellSaveTracker';
+import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
@@ -202,9 +202,11 @@ export default class KvellSetup extends LightningElement {
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
             const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
-            const out = answer(st, confirmed);
             const stored = storedOf(key, records);
-            let next = follow(out.st, stored, this.sectionLabel(key));
+            // Refused (perhaps over someone else's change): the fields not typed take what the records
+            // hold now, so Try again never writes back old values (D93).
+            const out = answer(st, confirmed, stored);
+            let next = out.settled.ok ? follow(out.st, stored, this.sectionLabel(key)) : out.st;
             // Saved with nothing typed since: the form shows the records as they now hold it.
             if (out.settled.ok && !hasChanges(next.ed)) next = { ...next, ed: edited(stored) };
             this.edits = { ...this.edits, [key]: next };
@@ -228,7 +230,10 @@ export default class KvellSetup extends LightningElement {
             const out = answerAway(this.saves, confirmSpecial(away, value, records));
             this.saves = out.saves;
             if (out.kept) keep(away.key, out.kept);
-            this.status = out.settled.ok ? this.overall(SAVED) : out.status;
+            if (out.settled.ok && out.settled.isNew) this.rekeyMade(out.settled, records);
+            this.status = out.status === SAVED ? this.overall(SAVED) : out.status;
+            // A change finished after it, kept when the editor closed, goes now (SHOW-134).
+            if (out.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
             return;
         }
         const { saves, settled } = settle(this.saves, value);
@@ -240,6 +245,21 @@ export default class KvellSetup extends LightningElement {
         } else {
             this.status = settled.ok ? this.overall(SAVED) : `${settled.name} wasn't saved.`;
         }
+    }
+
+    /**
+     * A new special day made after its editor closed, with a change kept after it: that draft now
+     * belongs to the day made, so opening the day brings it back (never added twice).
+     */
+    rekeyMade(settled, records) {
+        const later = kept(settled.key);
+        if (!later) return;
+        const record = specialDayRecordOf(settled.draft);
+        const made = madeBy(records.center?.specialDays, settled.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
+        if (!made) return;
+        letGo(settled.key);
+        const stored = specialDayDraft(made);
+        keep(specialKey(stored), { draft: { ...later.draft, id: made.id, original: stored.original }, baseline: stored });
     }
 
     /** SETUP-7: "Saved." only once nothing else is waiting and no section holds a refused save. */
@@ -443,6 +463,8 @@ export default class KvellSetup extends LightningElement {
             return;
         }
         const out = finish(st, {
+            // Enter and Try again are presses: they also send a draft held over a refusal or a change made elsewhere.
+            byHand: focus,
             check: () => made,
             change: (record) => ({ type: 'saveRecord', kind: 'center', record }),
             about: { matches: made.matches ?? (() => true) },
@@ -894,9 +916,18 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('channels');
     }
 
+    /** The default way picked: kept as the list moves (arrow keys step through it); saved once the list is left. */
     chooseDefaultChannel(event) {
         this.typeIn('channels', 'defaultChannel', event.target.value);
+    }
+
+    leaveDefaultChannel() {
         this.finishSection('channels');
+    }
+
+    /** The time zone list left: its choice is finished (SHOW-134), not each step through it. */
+    leaveTimeZone() {
+        this.finishSection('center');
     }
 
     checkChannels() {
@@ -1037,11 +1068,14 @@ export default class KvellSetup extends LightningElement {
     }
 
     finishSpecialEvent(event) {
-        this.finishSpecialNow(event.detail.focus);
+        this.finishSpecialNow(event.detail.focus, event.detail.byHand);
     }
 
-    /** The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise. */
-    finishSpecialNow(focus) {
+    /**
+     * The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise.
+     * A new day is made only by its press, Add special day (`byHand`).
+     */
+    finishSpecialNow(focus, byHand = false) {
         if (!this.special) return;
         if (focus && !hasChanges(this.special.ed)) {
             const { errors } = checkSpecialDay(this.special.ed.draft, { data: this.source, words: this.words, sent: this.sentDays });
@@ -1052,7 +1086,7 @@ export default class KvellSetup extends LightningElement {
                 return;
             }
         }
-        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays });
+        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays, byHand });
         this.special = out.st;
         if (out.change) {
             letGo(specialKey(out.st.ed.draft));
@@ -1185,4 +1219,9 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = null;
         if (target) target.focus();
     }
+}
+
+/** A special day's draft as the record it sends (label trimmed), for finding the one it made. */
+function specialDayRecordOf(draft) {
+    return { date: draft.date, label: (draft.label ?? '').trim() };
 }

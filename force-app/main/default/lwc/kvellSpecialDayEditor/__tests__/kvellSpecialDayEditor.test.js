@@ -98,9 +98,18 @@ describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', ()
         await flush();
         expect(events.map((e) => e.name)).toEqual(['draftchange', 'finish']);
         await tick($(el, '[data-id="r-pre"]'), true);
-        expect(events.slice(-2)).toEqual([{ name: 'draftchange', detail: { draft: expect.objectContaining({ roomIds: ['r-pre'] }), clears: ['rooms', 'change', 'date'] } }, { name: 'finish', detail: { focus: false } }]);
+        expect(events.slice(-2)).toEqual([{ name: 'draftchange', detail: { draft: expect.objectContaining({ roomIds: ['r-pre'] }), clears: ['rooms', 'change', 'date'] } }, { name: 'finish', detail: { focus: false, byHand: false } }]);
+        // Enter on a new day asks for focus but makes nothing: only Add special day makes it (SHOW-134).
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        expect(events.at(-1)).toEqual({ name: 'finish', detail: { focus: true } });
+        expect(events.at(-1)).toEqual({ name: 'finish', detail: { focus: true, byHand: false } });
+        await click(el, '[data-action="add-special-day"]');
+        expect(events.at(-1)).toEqual({ name: 'finish', detail: { focus: true, byHand: true } });
+        // What changes (closed, or other hours) is kept as the choice moves, finished once it is left.
+        const before = events.length;
+        await tick($(el, 'input[value="hours"]'), true);
+        expect(events.slice(before).map((e) => e.name)).toEqual(['draftchange']);
+        $(el, 'input[value="hours"]').closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
+        expect(events.at(-1)).toEqual({ name: 'finish', detail: { focus: false, byHand: false } });
     });
 
     test('SETUP-93 SHOW-134 Escape and Close close it; Cancel and Try again show only while changes are held', async () => {
@@ -118,7 +127,9 @@ describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', ()
         await click(el, '[data-action="try-again"]');
         await click(el, '[data-action="cancel"]');
         expect(events.slice(-2).map((e) => e.name)).toEqual(['finish', 'cancel']);
-        expect(events.at(-2).detail).toEqual({ focus: true });
+        expect(events.at(-2).detail).toEqual({ focus: true, byHand: true });
+        // A saved day has no Add: its edits save themselves.
+        expect($(el, '[data-action="add-special-day"]')).toBeNull();
     });
 
     test('SETUP-93 SETUP-70 a repeat changed says it changes every day it repeats; a date or time read finishes the change', async () => {
@@ -161,7 +172,9 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         let st = openSpecial(null, '2026-12-08', '2026-12-08');
         expect(specialKey(st.ed.draft, '2026-12-08')).toBe('specialDay:new:2026-12-08');
         st = typed(st, 'label', 'Snow');
-        const first = finishSpecial(st, { data, sent: [] });
+        // Made only by its press (byHand): a finished change alone sends nothing.
+        expect(finishSpecial(st, { data, sent: [] }).change).toBeNull();
+        const first = finishSpecial(st, { data, sent: [], byHand: true });
         expect(first.change).toMatchObject({ type: 'saveRecord', kind: 'specialDay', record: { date: '2026-12-08', label: 'Snow' } });
         // The day sent counts for any other editor's checks until the records hold it.
         expect(sentDays([first.st.saves], data)).toEqual([expect.objectContaining({ label: 'Snow', id: expect.stringMatching(/^sent:/) })]);
@@ -181,7 +194,7 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
     test('SETUP-7 a yes the records don\'t hold is not saved; a refusal keeps what was typed and a day made in part is still the one changed', () => {
         const data = center();
         const st = typed(openSpecial(null, ''), 'date', '2026-12-08');
-        const out = finishSpecial(typed(st, 'label', 'Snow'), { data, sent: [] });
+        const out = finishSpecial(typed(st, 'label', 'Snow'), { data, sent: [], byHand: true });
         const unconfirmed = answerSpecial(out.st, { token: out.change.token, ok: true }, data);
         expect([unconfirmed.settled.ok, unconfirmed.st.held, unconfirmed.st.ed.draft.label]).toEqual([false, 'refused', 'Snow']);
         const made = { ...data, center: { ...data.center, specialDays: [...data.center.specialDays, { id: 's-part', date: '2026-12-08', label: 'Snow', closed: true, roomIds: ['r-gone'] }] } };

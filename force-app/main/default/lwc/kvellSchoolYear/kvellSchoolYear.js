@@ -9,7 +9,7 @@ import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
-    placedHours, programProblems, programRecord, placementProblems
+    placedHours, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
 import { start, resume, keptOf, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
@@ -189,7 +189,8 @@ export default class KvellSchoolYear extends LightningElement {
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
             const confirmed = value.ok && !about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
-            const out = answer(st, confirmed);
+            // Refused (perhaps over someone else's change): fields not typed take what the records hold now (D93).
+            const out = answer(st, confirmed, this.storedFor(which, st.ed.draft, records));
             this[which] = out.st;
             about.settle(out.settled, records);
             if (out.settled.again) this[which === 'programEd' ? 'finishProgram' : 'finishPlacing'](false);
@@ -205,7 +206,10 @@ export default class KvellSchoolYear extends LightningElement {
             const out = answerAway(this.saves, confirmed);
             this.saves = out.saves;
             if (out.kept) keep(away.key, out.kept);
+            if (out.settled.ok && out.settled.isNew) this.rekeyMade(out.settled, records);
             this.status = out.status;
+            // A change finished after it, kept when the editor closed, goes now (SHOW-134).
+            if (out.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
             return;
         }
         const { saves, settled } = settle(this.saves, value);
@@ -217,6 +221,43 @@ export default class KvellSchoolYear extends LightningElement {
         }
         if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
         else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Salesforce didn't confirm it");
+    }
+
+    /** A program's or placed day's draft as the records now hold it, or undefined for one not made yet. */
+    storedFor(which, draft, records) {
+        if (!draft?.id) return undefined;
+        if (which === 'programEd') {
+            const held = (records.programs ?? []).find((p) => p.id === draft.id);
+            return held ? this.programDraft(held) : undefined;
+        }
+        const day = (records.programDays ?? []).find((d) => d.id === draft.id);
+        return day ? this.placedDraft(day, draft) : undefined;
+    }
+
+    /**
+     * A new special day, program or placing made after its editor closed, with a change kept after
+     * it: that draft now belongs to the record made, so opening it brings it back (never made twice).
+     */
+    rekeyMade(settled, records) {
+        const later = kept(settled.key);
+        if (!later) return;
+        const sent = settled.draft;
+        let made;
+        let stored;
+        if (settled.specialDay) {
+            made = madeBy(records.center?.specialDays, settled.known, (x) => x.date === sent.date && (x.label ?? '').trim() === (sent.label ?? '').trim());
+            stored = made && specialDayDraft(made);
+        } else if (settled.key.startsWith('calendar:program:')) {
+            made = madeBy(records.programs, settled.known, (x) => (x.name ?? '').trim() === (sent.name ?? '').trim());
+            stored = made && this.programDraft(made);
+        } else {
+            made = madeBy(records.programDays, settled.known, (x) => x.programId === sent.programId && x.date === sent.date);
+            stored = made && this.placedDraft(made, sent);
+        }
+        if (!made) return;
+        letGo(settled.key);
+        const key = settled.specialDay ? specialKey(stored) : settled.key.startsWith('calendar:program:') ? `calendar:program:${made.id}` : this.placingKey(stored);
+        keep(key, { draft: { ...later.draft, id: made.id, ...(settled.specialDay ? { original: stored.original } : {}) }, baseline: stored });
     }
 
     /**
@@ -712,11 +753,14 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     finishSpecialEvent(event) {
-        this.finishSpecialNow(event.detail.focus);
+        this.finishSpecialNow(event.detail.focus, event.detail.byHand);
     }
 
-    /** The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise. */
-    finishSpecialNow(focus) {
+    /**
+     * The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise.
+     * A new day is made only by its press, Add special day (`byHand`).
+     */
+    finishSpecialNow(focus, byHand = false) {
         if (!this.special) return;
         // Asked for by hand (Enter, Try again) with nothing changed, it is still checked, so its problems are said.
         if (focus && !hasChanges(this.special.ed)) {
@@ -728,7 +772,7 @@ export default class KvellSchoolYear extends LightningElement {
                 return;
             }
         }
-        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays, key: specialKey(this.special.ed.draft, this.chosen) });
+        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays, key: specialKey(this.special.ed.draft, this.chosen), byHand });
         this.special = out.st;
         if (out.change) {
             letGo(specialKey(out.st.ed.draft, this.chosen));
@@ -1061,19 +1105,35 @@ export default class KvellSchoolYear extends LightningElement {
         this.programEd = typed(this.programEd, event.target.dataset.program, event.target.value, groupOf(PROGRAM_RELATED, event.target.dataset.program));
     }
 
-    /** A box left, a time read, a choice picked or a box ticked: the program's change is finished (SHOW-134). */
+    /** A box left, a time read or a box ticked: the program's change is finished (SHOW-134). */
     editProgram(event) {
-        const field = event.target.dataset.program;
-        const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-        if (value !== this.program[field]) this.programEd = typed(this.programEd, field, value, groupOf(PROGRAM_RELATED, field));
+        this.pickProgram(event);
         this.finishProgram(false);
     }
 
-    /** Enter in a box finishes the program's change at once, focus going to anything left to fix. */
+    /** A choice moved in a list or among radios: kept as it moves (arrow keys step through it), not finished yet. */
+    pickProgram(event) {
+        const field = event.target.dataset.program;
+        const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
+        if (value !== this.program[field]) this.programEd = typed(this.programEd, field, value, groupOf(PROGRAM_RELATED, field));
+    }
+
+    /** A list, or a group of radios, left: its choice is finished. */
+    leaveProgramChoice(event) {
+        if (event.currentTarget.contains?.(event.relatedTarget)) return;
+        this.finishProgram(false);
+    }
+
+    /** Enter in a box finishes the program's change at once, focus going to anything left to fix; a new one is made only by its press. */
     programKey(event) {
         if (event.key !== 'Enter' || event.target.tagName === 'BUTTON') return;
         event.preventDefault();
-        this.finishProgram(true);
+        this.finishProgram(true, this.programId !== 'new');
+    }
+
+    /** Add special program: the new one is made now, or focus goes to what to fix. */
+    addProgramNow() {
+        this.finishProgram(true, true);
     }
 
     /** Cancel drops what wasn't saved: a program back as saved, a new one never made closes. */
@@ -1091,15 +1151,15 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     tryProgramAgain() {
-        this.finishProgram(true);
+        this.finishProgram(true, true);
     }
 
     /**
      * SETUP-84: a change finished in the program's editor is sent when it can be saved, with a token of
-     * its own, settled only by the answer to it and the records holding it. A new one is made the first
-     * time it can be saved, then stays open as itself, ready to be placed on days.
+     * its own, settled only by the answer to it and the records holding it. A new one is made only by
+     * its press, Add special program (`byHand`), then stays open as itself, ready to be placed on days.
      */
-    finishProgram(focus) {
+    finishProgram(focus, byHand = false) {
         if (!this.programEd) return;
         // Asked for by hand (Enter) with nothing changed, it is still checked, so its problems are said.
         if (focus && !hasChanges(this.programEd.ed)) {
@@ -1115,17 +1175,23 @@ export default class KvellSchoolYear extends LightningElement {
         const id = this.programId;
         const norm = (v) => (v === '' || v === undefined ? null : v);
         const num = (v) => (norm(v) === null ? null : Number(v));
-        let record = null;
+        // What was last sent, so the records are checked for it (a change sent later, once this editor has
+        // closed, is checked for itself: SHOW-134).
+        let sent = null;
         const out = finish(this.programEd, {
+            byHand,
+            // Once its press has sent it, changes finished while it is being made go after it.
+            explicit: id === 'new' && !isWaiting(this.programEd),
             check: (d) => {
                 const errors = programProblems(d, { data: this.source, words: this.words });
                 if (hasErrors(errors)) return { errors, record: null };
-                record = programRecord(d);
-                return { errors: NO_ERRORS, record };
+                sent = programRecord(d);
+                return { errors: NO_ERRORS, record: sent };
             },
             change: (r) => ({ type: 'saveRecord', kind: 'program', record: r }),
             about: {
                 key: `calendar:program:${id}`,
+                known: before,
                 matches: (data) => Boolean(find(data)),
                 settle: (settled, data) => {
                     const saved = find(data);
@@ -1152,7 +1218,6 @@ export default class KvellSchoolYear extends LightningElement {
             name: (this.program.name ?? '').trim() || this.addProgramLabel,
             prefix: 'program'
         });
-        const sent = record;
         const same = (x) => (x.name ?? '').trim() === sent.name && (x.active !== false) === sent.active && norm(x.roomId) === sent.roomId
             && norm(typeof x.place === 'string' ? x.place.trim() : x.place) === sent.place && x.start === sent.start && x.end === sent.end
             && norm(x.ageGroupId) === sent.ageGroupId && num(x.childCount) === sent.childCount && num(x.staffNeeded) === sent.staffNeeded;
@@ -1518,11 +1583,30 @@ export default class KvellSchoolYear extends LightningElement {
         return { programId: this.placeErrors.programId ? 'place-program-error' : null };
     }
 
-    /** A date or time read, or a program picked: the placing's change is finished (SHOW-134). */
+    /** A date or time read: the placing's change is finished (SHOW-134). */
     editPlacing(event) {
+        this.pickPlacing(event);
+        this.finishPlacing(false);
+    }
+
+    /** A program picked in the list: kept as the list moves (arrow keys step through it); finished once the list is left. */
+    pickPlacing(event) {
         const field = event.target.dataset.place;
         if (event.target.value !== this.placing[field]) this.placingEd = typed(this.placingEd, field, event.target.value, groupOf(PLACING_RELATED, field));
+    }
+
+    leavePlacingChoice() {
         this.finishPlacing(false);
+    }
+
+    /** Place it: the new placing is made now, or focus goes to what to fix. */
+    placeItNow() {
+        this.finishPlacing(true, true);
+    }
+
+    /** A new placing is made only by its press (SHOW-134). */
+    get isNewPlacing() {
+        return !this.placing?.id;
     }
 
     togglePlacingRepeat(event) {
@@ -1544,19 +1628,19 @@ export default class KvellSchoolYear extends LightningElement {
     placingEnter(event) {
         if (event.key !== 'Enter' || event.target.tagName === 'BUTTON') return;
         event.preventDefault();
-        this.finishPlacing(true);
+        this.finishPlacing(true, Boolean(this.placing?.id));
     }
 
     tryPlacingAgain() {
-        this.finishPlacing(true);
+        this.finishPlacing(true, true);
     }
 
     /**
      * SETUP-86: a placing's change, once finished and it can be saved, goes with a token of its own, as
-     * kind 'programDay', settled by the answer and the records holding it. A new one is placed the first
-     * time it can be, then the editor changes that placed day.
+     * kind 'programDay', settled by the answer and the records holding it. A new one is placed only by
+     * its press, Place it (`byHand`), then the editor changes that placed day.
      */
-    finishPlacing(focus) {
+    finishPlacing(focus, byHand = false) {
         if (!this.placingEd) return;
         if (focus && !hasChanges(this.placingEd.ed)) {
             const errors = placementProblems(this.placing, { data: this.source, words: this.words });
@@ -1572,6 +1656,9 @@ export default class KvellSchoolYear extends LightningElement {
         const before = idsOf(this.programDays);
         let sent = null;
         const out = finish(this.placingEd, {
+            byHand,
+            // Once its press has sent it, changes finished while it is being placed go after it.
+            explicit: !d.id && !isWaiting(this.placingEd),
             check: (draft) => {
                 const errors = placementProblems(draft, { data: this.source, words: this.words });
                 if (hasErrors(errors)) return { errors, record: null };
@@ -1583,6 +1670,7 @@ export default class KvellSchoolYear extends LightningElement {
             change: (record) => ({ type: 'saveRecord', kind: 'programDay', record }),
             about: {
                 key: this.placingKey(d),
+                known: before,
                 matches: (data) => Boolean(placed(data)),
                 settle: (settled, data) => {
                     const name = nameOf(this.programs.find((p) => p.id === sent.draft.programId));

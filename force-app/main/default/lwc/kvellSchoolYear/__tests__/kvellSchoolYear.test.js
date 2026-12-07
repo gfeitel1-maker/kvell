@@ -53,7 +53,10 @@ const text = (el, s) => $(el, s)?.textContent;
  */
 async function click(el, s) {
     const save = /^\[data-save="(\w+)"\]$/.exec(s);
-    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true } }));
+    // A press: a new one's own button (Add special day, Add special program, Place it), else Enter.
+    const press = save && el.shadowRoot.querySelector(save[1] === 'program' ? '[data-action="add-program-now"]' : '[data-action="place-it"]');
+    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true, byHand: true } }));
+    else if (press) press.click();
     else if (save) el.shadowRoot.querySelector(save[1] === 'program' ? '.program-form' : '.placing').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     else $(el, s).click();
     await flush();
@@ -80,6 +83,8 @@ const inField = (node, s = 'input') => node.shadowRoot.querySelector(s);
 async function tick(input, checked) {
     input.checked = checked;
     input.dispatchEvent(new CustomEvent('change'));
+    // A choice among radios is finished once focus leaves the group (SHOW-134): picked, then left.
+    if (input.type === 'radio') input.closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
     await flush();
 }
 function saves(el) {
@@ -447,6 +452,8 @@ describe('SETUP-42 saving from the Calendar', () => {
         await tick(rooms[0], true);
         await tick(rooms[1], true);
         await tick(rooms[1], false);
+        // A new day is made only by its press, Add special day (SHOW-134).
+        await click(el, '[data-save="special"]');
     }
     const snow = { date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] };
 
@@ -477,7 +484,7 @@ describe('SETUP-42 saving from the Calendar', () => {
         expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
         expect($(el, '[data-special="label"]').value).toBe('Snow');
         expect(text(el, '.editor .not-saved')).toBe('Not saved yet');
-        await click(el, '[data-action="try-again"]');
+        await click(el, '[data-action="add-special-day"]');
         expect(sent()).toHaveLength(2);
         await answer(el, center(), true);
         expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
@@ -497,6 +504,8 @@ describe('SETUP-42 saving from the Calendar', () => {
         expect(text(el, '.kv-status')).toBe('Saved Late start.');
         $$(el, 'input[name="change"]')[0].checked = true;
         $$(el, 'input[name="change"]')[0].dispatchEvent(new CustomEvent('change'));
+        // The choice is finished once focus leaves the group.
+        $$(el, 'input[name="change"]')[0].closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
         await flush();
         expect(sent()[1].record).toEqual({ id: 's-late', date: '2027-01-11', label: 'Late start', closed: true, openTime: null, closeTime: null, roomIds: [] });
         await click(el, '[data-action="close-special"]');
@@ -940,6 +949,7 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="close-special"]');
         expect($(el, '.editor')).toBeNull();
@@ -949,7 +959,7 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         expect($(el, '[data-special="label"]').value).toBe('Snow');
         // Back still refused: nothing is sent until it is edited or Try again is pressed.
         expect(sent()).toHaveLength(1);
-        await click(el, '[data-action="try-again"]');
+        await click(el, '[data-action="add-special-day"]');
         expect(sent()).toHaveLength(2);
     });
 
@@ -970,5 +980,64 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         const again = render();
         await flush();
         expect($(again, '.review-title')).toBeNull();
+    });
+});
+
+describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
+    const withDay = (data, id, fields) => ({ ...data, center: { ...data.center, specialDays: data.center.specialDays.map((x) => (x.id === id ? { ...x, ...fields } : x)) } });
+
+    test('SETUP-42 SHOW-134 a change finished while a special day\'s save waits is not lost by Close: sent once that save is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        await type($(el, '[data-special="label"]'), 'Early', 'change');
+        expect(sent()).toHaveLength(1);
+        await type($(el, '[data-special="label"]'), 'Earlier', 'change');
+        await click(el, '[data-action="close-special"]');
+        await answer(el, withDay(center(), 's-early', { label: 'Early' }));
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-early', label: 'Earlier' });
+    });
+
+    test('SETUP-42 SHOW-134 refused over another admin\'s change: the fields not typed take theirs; Try again sends with them (D93)', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        await type($(el, '[data-special="label"]'), 'Early', 'change');
+        await answer(el, withDay(center(), 's-early', { closeTime: '14:00' }), false, 'Jordan changed it.');
+        await type($(el, '[data-special="label"]'), 'Early', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()[1].record).toMatchObject({ id: 's-early', label: 'Early', closeTime: '14:00' });
+    });
+
+    test('SETUP-42 SETUP-93 a new special day is made only by its press, Add special day', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="add-special-day"]');
+        expect(sent()[0]).toMatchObject({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Snow', date: '2026-12-08' } });
+    });
+
+    test('SETUP-93 SHOW-134 what changes (closed, or other hours) saves when the choice is left, not on each arrow step', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        // Moved with the arrow keys: each step a change event, focus staying in the group.
+        const closed = $(el, 'input[value="closed"]');
+        closed.checked = true;
+        closed.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent()).toEqual([]);
+        $(el, 'input[name="change"]').closest('fieldset').dispatchEvent(new CustomEvent('focusout'));
+        await flush();
+        expect(sent()).toHaveLength(1);
+        expect(sent()[0].record).toMatchObject({ id: 's-early', closed: true });
     });
 });

@@ -3,7 +3,7 @@ import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { shortDate } from 'c/kvellDateTime';
-import { NOT_SAVED_YET, start, resume, finish, answer, follow } from 'c/kvellAutosave';
+import { NOT_SAVED_YET, start, resume, finish, answer, follow, isWaiting } from 'c/kvellAutosave';
 import { kept } from 'c/kvellDraft';
 import { idsOf, madeBy, aboutFor, waitingFor } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -42,12 +42,17 @@ export function openSpecial(held, date, where = '') {
 
 /**
  * A change finished in the editor: checked (checkSpecialDay) and, when it can be saved, the one
- * change to send, with its token. A new day carries the ids known before it, so the day it made is
- * found (SETUP-7: never made twice).
+ * change to send, with its token. A new day is made only by its press, Add special day (`byHand`);
+ * it carries the ids known before it, so the day it made is found (SETUP-7: never made twice).
+ * `byHand` (a press: Add special day, Try again, Enter on a saved day) also sends a draft held over
+ * a refusal or a change made elsewhere.
  */
-export function finishSpecial(st, { data, words, sent, key }) {
+export function finishSpecial(st, { data, words, sent, key, byHand = false }) {
     const d = st.ed.draft;
     return finish(st, {
+        byHand,
+        // Once its press has sent it, changes finished while it is being made go after it (one save at a time).
+        explicit: !d.id && !isWaiting(st),
         check: (draft) => checkSpecialDay(draft, { data, words, sent }),
         change: (record) => ({ type: 'saveRecord', kind: 'specialDay', record }),
         // `key`: where its draft is kept, so a refusal answered after the editor closed keeps it there.
@@ -77,7 +82,10 @@ export function answerSpecial(st, value, data) {
     // What was sent, as the records should now hold it.
     const about = { ...waited, record: specialDayRecord(waited.draft) };
     const confirmed = confirmSpecial(waited, value, data);
-    const out = answer(st, confirmed);
+    // Refused: the day as the records now hold it, so fields not typed take what someone else saved (D93).
+    const id = st.ed.draft.id;
+    const held = id && daysIn(data).find((x) => x.id === id);
+    const out = answer(st, confirmed, held ? specialDayDraft(held) : undefined);
     if (!about.isNew || out.st.ed.draft.id) return out;
     const record = about.record;
     const made = madeBy(daysIn(data), about.known, (x) => x.date === record.date && (x.label ?? '').trim() === record.label);
@@ -144,9 +152,11 @@ export function clearsFor(field) {
  * `words`, `today`, `dateFixed` (the date is the day in context, as on the Calendar, so no date
  * field: a date problem is said at the top).
  * Events: `draftchange` { draft, clears } on every key and change (the host keeps it as the new
- * `draft`, clearing the errors in `clears`); `finish` { focus } when the admin finishes a change
- * (leaves the name, ticks or picks something, presses Enter, or Try again: `focus` then asks for
- * focus on the first thing to fix); `cancel` from Cancel; `close` from Close or Escape.
+ * `draft`, clearing the errors in `clears`); `finish` { focus, byHand } when the admin finishes a
+ * change (leaves the name, ticks a room, leaves the What changes choice, reads a date or time; Enter
+ * and Try again ask for focus on the first thing to fix); `byHand` is a press: Add special day (a
+ * new day is made only by it), Try again, or Enter on a saved day; `cancel` from Cancel; `close` from
+ * Close or Escape.
  * Methods: `focusOn('first' | 'error')`.
  */
 export default class KvellSpecialDayEditor extends LightningElement {
@@ -264,13 +274,18 @@ export default class KvellSpecialDayEditor extends LightningElement {
         return this.held === 'refused';
     }
 
+    /** A new day is made only by its press (SHOW-134). */
+    get isNew() {
+        return !this.d.id;
+    }
+
     /** The draft changed: the host keeps it and drops the errors it may have fixed. */
     edit(field, value) {
         this.dispatchEvent(new CustomEvent('draftchange', { detail: { draft: { ...this.d, [field]: value }, clears: clearsFor(field) } }));
     }
 
-    finish(focus = false) {
-        this.dispatchEvent(new CustomEvent('finish', { detail: { focus } }));
+    finish(focus = false, byHand = false) {
+        this.dispatchEvent(new CustomEvent('finish', { detail: { focus, byHand } }));
     }
 
     /** A key typed in the name: kept, not sent. */
@@ -285,8 +300,13 @@ export default class KvellSpecialDayEditor extends LightningElement {
         this.finish();
     }
 
+    /** Closed, or other hours: kept as the choice moves (arrow keys step through it); saved once the choice is left. */
     chooseClosed(event) {
         this.edit('closed', event.target.value === 'closed');
+    }
+
+    leaveChange(event) {
+        if (event.currentTarget.contains(event.relatedTarget)) return;
         this.finish();
     }
 
@@ -307,7 +327,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     nameKey(event) {
         if (event.key !== 'Enter') return;
         event.preventDefault();
-        this.finish(true);
+        this.finish(true, !this.isNew);
     }
 
     /** Escape (no list or calendar open inside) closes it, as Close does: what can be saved is, the rest kept. */
@@ -318,7 +338,12 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     tryAgain() {
-        this.finish(true);
+        this.finish(true, true);
+    }
+
+    /** Add special day: the new day is made now, or focus goes to what to fix. */
+    add() {
+        this.finish(true, true);
     }
 
     cancel() {
