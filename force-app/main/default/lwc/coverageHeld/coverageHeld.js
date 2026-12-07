@@ -29,18 +29,25 @@ export function holdsAll(range, from, to) {
 
 const NOT_LOADED = Object.freeze({ status: 'notLoaded', plan: null });
 const UNWORKABLE = Object.freeze({ status: 'unworkable', plan: null });
+// Per data set, the dates the rules couldn't plan, so a center whose hours can't be read isn't
+// planned again (and fails again) every time a screen draws. A plan worked out is kept by planDay.
+const unworkableByData = new WeakMap();
 
 /**
  * ACT-2: a date's plan, only when its records are held. { status, plan }:
  *   planned     plan is planDay's (the one plan every screen shares, ACT-15)
  *   notLoaded   no data yet, or the date is outside the records held; plan null
- *   unworkable  the rules can't plan it (the center's opening hours can't be read as times); plan null
+ *   unworkable  the rules can't plan it (the center's opening hours can't be read as times); plan null.
+ *               Kept per data set and date, so it isn't tried again until new records arrive.
  */
 export function heldDay(data, date) {
     if (!data || !date || !isHeld(data.range, date)) return NOT_LOADED;
+    if (unworkableByData.get(data)?.has(date)) return UNWORKABLE;
     try {
         return { status: 'planned', plan: planDay(data, date) };
     } catch {
+        if (!unworkableByData.has(data)) unworkableByData.set(data, new Set());
+        unworkableByData.get(data).add(date);
         return UNWORKABLE;
     }
 }

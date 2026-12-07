@@ -1,7 +1,7 @@
 import { LightningElement, api } from 'lwc';
-import { usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, checkTimes } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText } from 'c/kvellGrid';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
@@ -108,6 +108,13 @@ export default class KvellRoomWeek extends LightningElement {
     }
 }
 
+/** The center's usual hours to draw when no day is open; 7:00 AM to 6:00 PM when they can't be used (ACT-2). */
+function centerHours(center) {
+    const open = center?.openTime ?? '07:00';
+    const close = center?.closeTime ?? '18:00';
+    return checkTimes(open, close) ? { open: '07:00', close: '18:00' } : { open, close };
+}
+
 /** Everything the template draws, from the inputs. */
 function layOut({ data, today, roomId, weeks }) {
     if (!data || !today) return { ready: false };
@@ -129,18 +136,19 @@ function layOut({ data, today, roomId, weeks }) {
         return { ...base, inactive: `This ${word('room', words)} is inactive, so it isn't planned. Make it active on the ${Word('rooms', words)} screen to see its week.` };
     }
 
-    const plans = dates.map((date) => heldDay(data, date).plan);
+    const held = dates.map((date) => heldDay(data, date));
+    const plans = held.map((h) => h.plan);
     // The span of the open days; closed and unloaded days take it as it is. With none open, the center's hours.
     const ranges = plans.filter((p) => p && dayStatus(p) === 'open').map(timeRange);
     const range = ranges.length
         ? { start: Math.min(...ranges.map((r) => r.start)), end: Math.max(...ranges.map((r) => r.end)) }
-        : timeRange({ hours: { open: data.center?.openTime ?? '07:00', close: data.center?.closeTime ?? '18:00' } });
-    const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], room, name, range, today, data }));
+        : timeRange({ hours: centerHours(data.center) });
+    const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], unworkable: held[i].status === 'unworkable', room, name, range, today, data }));
     const marks = hourMarks(range);
     const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${dates.length}, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + dates.length * DAY_PX}px`;
     return {
         ...base,
-        firstUnloaded: dates.find((date, i) => !plans[i]),
+        firstUnloaded: dates.find((date, i) => held[i].status === 'notLoaded'),
         columns,
         hourLabels: marks.labels,
         hourLines: marks.lines,
@@ -164,7 +172,7 @@ function groupNames(room, data) {
  * column says the center's word ("Closed day") and its heading any special day's name, with the
  * whole sentence on hover and to a screen reader (D104).
  */
-function dayColumn({ date, plan, room, name, range, today, data }) {
+function dayColumn({ date, plan, unworkable = false, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
     const said = longDate(date);
@@ -179,6 +187,8 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
         // The name starts with the words shown (WCAG 2.5.3), so "click Mon, Dec 7" works by voice.
         openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} in Coverage`
     };
+    // ACT-2: held, but the rules can't plan it: said so, never "Not loaded yet".
+    if (unworkable) return { ...base, needs: unworkableText(), segments: [], columnClass: 'column column_unloaded', note: UNWORKABLE_SHORT };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }

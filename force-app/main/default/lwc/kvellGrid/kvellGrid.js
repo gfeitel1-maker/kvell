@@ -342,6 +342,19 @@ export function closedDayText(data, date, today) {
     return closedDaySentence(when, data?.words, closedDayWhy(data, date));
 }
 
+// ---------- a day the rules can't plan ----------
+
+/**
+ * ACT-2: a held day the rules can't plan (heldDay's `unworkable`: the center's opening hours aren't
+ * times), said the same way on every screen, never as "Loading…" or "Not loaded yet". `who` names the
+ * day ("Today", "This day"); without it, as a day's own line says it. UNWORKABLE_SHORT is a calendar cell's.
+ */
+export const UNWORKABLE_SHORT = "Can't be worked out";
+export function unworkableText(who) {
+    const why = "check the center's opening hours in Setup.";
+    return who ? `${who} can't be worked out: ${why}` : `${UNWORKABLE_SHORT}: ${why}`;
+}
+
 // ---------- problem bands ----------
 
 /**

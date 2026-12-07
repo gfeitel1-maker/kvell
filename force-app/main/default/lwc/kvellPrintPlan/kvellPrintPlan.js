@@ -3,7 +3,7 @@ import { toMinutes, toTime, dayStatus } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { longDate, fullDate } from 'c/kvellDateTime';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
-import { NO_NAME, spoken, needsText, closedDayText, programsRunText, programPlaceText } from 'c/kvellGrid';
+import { NO_NAME, spoken, needsText, closedDayText, programsRunText, programPlaceText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { changedRooms, daySheet } from 'c/kvellPrintDay';
 
@@ -77,7 +77,7 @@ export default class KvellPrintPlan extends LightningElement {
         const center = data.center?.name?.trim() || '';
         const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
         const held = heldDay(data, today);
-        if (held.status === 'unworkable') return { ...base, note: "Today can't be worked out: check the center's opening hours in Setup." };
+        if (held.status === 'unworkable') return { ...base, note: unworkableText('Today') };
         if (held.status === 'notLoaded') return { ...base, note: "Today's records aren't loaded yet." };
         const { plan } = held;
         const status = dayStatus(plan);

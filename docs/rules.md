@@ -127,7 +127,9 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   2026-12-07). `coverageHeld`, plain JavaScript beside these rules, answers `heldDay(data, date)`:
   { status: planned, plan }, notLoaded (no records yet, or outside `data.range`) or unworkable (the
   rules can't plan it, as when the center's opening hours aren't times), so no screen plans a day it
-  doesn't hold as if nobody were out (ACT-2). It is also the one definition of the dates read around a
+  doesn't hold as if nobody were out (ACT-2). An unworkable day is kept per data set and date, so it
+  isn't tried again on every draw, and every screen says it in `kvellGrid`'s one wording
+  (`unworkableText`, `UNWORKABLE_SHORT`), never as not loaded. It is also the one definition of the dates read around a
   date (`windowAround`, `centeredOn`) and of the dates today's screens need held (`neededForToday`:
   from today's Monday or the first of its month, whichever is earlier, to 31 days after today; ACT-1,
   ACT-17, SHOW-22). The Time off screen still checks its own dates through `isHeld`, handed on by

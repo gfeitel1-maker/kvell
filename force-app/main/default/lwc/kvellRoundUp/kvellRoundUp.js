@@ -1,7 +1,7 @@
 import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
 import { word, Word, aWord, plural, count } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
 import { datesText, isNew } from 'c/kvellAcceptPlan';
@@ -10,7 +10,6 @@ import { changedRooms } from 'c/kvellPrintDay';
 // The Time off screen still asks for isNew here; it belongs with the requests (kvellAcceptPlan).
 export { isNew };
 
-const UNWORKABLE_TODAY = "Today can't be worked out: check the center's opening hours in Setup.";
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -265,7 +264,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,
         // SHOW-121: a special program running on a closed day is said after the closed-day sentence.
-        todayNote: todayHeld.status === 'unworkable' ? UNWORKABLE_TODAY : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
+        todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today') : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
         // D104: on a closed day, the next day the center opens, to open in Coverage (R34).
         nextOpenDay: status && status !== 'open' ? nextOpenDay(data, today) : null,
         // D104: a closed day has no plan to print or summary to copy, so Today's plan says so instead of
@@ -278,7 +277,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         plan: dayPlan,
         absenceReason: sickReason(data),
         summaryText,
-        ...(calendar ? calendarOf(data, today, planOf, weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
+        ...(calendar ? calendarOf(data, today, (date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
 
@@ -370,7 +369,7 @@ function monthAfter(date, n) {
  * `months` on from it) (D58). Every special day on a date is named, not only the last one listed.
  * `shown` is the first and last date drawn, so the screen can ask for any it doesn't hold.
  */
-function calendarOf(data, today, planOf, weeks, months, leadCheck) {
+function calendarOf(data, today, dayOf, weeks, months, leadCheck) {
     const words = data.words;
     // R23: a repeat is each of its days' special day.
     const specials = {
@@ -390,12 +389,12 @@ function calendarOf(data, today, planOf, weeks, months, leadCheck) {
         programsUnder: programs(plan, (r) => r.under.length > 0),
         programsUnknown: programs(plan, (r) => r.required.some((q) => q.need === null))
     });
-    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, planOf(date), specials.get(date), today, words, counted));
+    const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((date) => dayTile(date, dayOf(date), specials.get(date), today, words, counted));
     const month = monthAfter(today, months);
     const first = `${month}-01`;
     const days = [];
     for (let date = addDays(first, 1 - weekdayOf(first)); date.slice(0, 7) <= month || weekdayOf(date) !== 1; date = addDays(date, 1)) {
-        days.push(date.slice(0, 7) === month ? monthCell(date, planOf(date), specials.get(date), today, words, counted) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
+        days.push(date.slice(0, 7) === month ? monthCell(date, dayOf(date), specials.get(date), today, words, counted) : { key: date, date, number: '', className: 'cell cell_outside', label: '', facts: [], today: false });
     }
     const inMonth = days.filter((d) => d.number);
     const ends = [monday, sunday, inMonth[0].date, inMonth[inMonth.length - 1].date].sort();
@@ -430,7 +429,8 @@ function markOf(counts, heavy) {
  * rooms are under (or "All covered"), any with no lead, and a closed or special day's name; the
  * day itself in the shared marks by its problems, as the month marks it.
  */
-function dayTile(date, plan, special, today, words, counted) {
+function dayTile(date, held, special, today, words, counted) {
+    const { plan } = held;
     const w = (k) => word(k, words);
     const base = { key: date, date, name: DAY_NAMES[weekdayOf(date)], number: String(Number(date.slice(8))), special: special ? specialName(special) : '' };
     let className = 'day kv-target kv-focus';
@@ -438,7 +438,11 @@ function dayTile(date, plan, special, today, words, counted) {
     // The label starts with the words shown on the tile, Today included (WCAG 2.5.3).
     let label = `${base.name} ${base.number}${base.today ? ' Today' : ''}, ${longDate(date)}`;
     let facts;
-    if (!plan) {
+    if (held.status === 'unworkable') {
+        // ACT-2: held, but the rules can't plan it.
+        label += `: ${unworkableText()}`;
+        facts = lines([UNWORKABLE_SHORT]);
+    } else if (!plan) {
         label += ': not loaded yet';
         facts = lines(['Not loaded yet']);
     } else if (dayStatus(plan) !== 'open') {
@@ -484,13 +488,18 @@ function countsLabel(counts, words) {
  * One day of the month (D58), in the shared marks by its problems and in words: how many are out,
  * how many rooms are under ("3 under") and a special day's name. A day with nothing to see is blank.
  */
-function monthCell(date, plan, special, today, words, counted) {
+function monthCell(date, held, special, today, words, counted) {
+    const { plan } = held;
     const base = { key: date, date, number: String(Number(date.slice(8))), today: date === today };
     let className = 'cell kv-target kv-focus';
     const facts = [];
     // The date said once ("Tuesday, December 1: All covered", U18); it holds the number shown, and Today.
     let label = `${longDate(date)}${base.today ? ', Today' : ''}`;
-    if (!plan) {
+    if (held.status === 'unworkable') {
+        // ACT-2: held, but the rules can't plan it; the cell says so briefly.
+        label += `: ${unworkableText()}`;
+        facts.push(UNWORKABLE_SHORT);
+    } else if (!plan) {
         label += ': not loaded yet';
     } else if (dayStatus(plan) !== 'open') {
         className += ' kv-mark-closed';

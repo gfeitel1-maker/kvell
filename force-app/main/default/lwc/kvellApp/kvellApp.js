@@ -3,7 +3,7 @@ import { addDays, weekdayOf, dayStatus, nextOpenDay } from 'c/coverageRules';
 import { heldDay, holdsAll, neededForToday } from 'c/coverageHeld';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, clockIn, closedDayText } from 'c/kvellGrid';
+import { NO_NAME, clockIn, closedDayText, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, coverPlaceId } from 'c/coveragePlaces';
 import { weekLabel, fullDate, monthYear } from 'c/kvellDateTime';
 import { NEW_SESSION, assignCover, chooseTeacher, chooseAlso, chooseRemove, answer, quiet, waysOn } from 'c/kvellCoverSession';
@@ -64,6 +64,7 @@ export default class KvellApp extends LightningElement {
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
     closedNote = ''; // a closed day shown on Coverage, in one sentence (D104)
+    unworkable = false; // the day shown is held but the rules can't plan it (ACT-2)
     nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
     staffing = null; // Assign cover's stretch: { have, need }, for its summary line
@@ -616,7 +617,16 @@ export default class KvellApp extends LightningElement {
     }
 
     get isLoading() {
-        return Boolean(this.state.data && this.state.date) && !this.plan && !this.isCalendarView;
+        return Boolean(this.state.data && this.state.date) && !this.plan && !this.isCalendarView && !this.unworkable;
+    }
+
+    /** ACT-2: the day shown is held but can't be planned: said so, never "Loading…". */
+    get isUnworkable() {
+        return this.unworkable && !this.isCalendarView;
+    }
+
+    get unworkableNote() {
+        return unworkableText(this.state.date === this.state.today ? 'Today' : 'This day');
     }
 
     get hasPanel() {
@@ -753,8 +763,14 @@ export default class KvellApp extends LightningElement {
         const planned = (screen === 'day' && dayView) || (screen === 'home' && Boolean(request));
         // ACT-2: planned only when its records are held; asked again only when what it depends on changed.
         const again = !this.plan || data !== before.data || date !== before.date || screen !== before.screen;
-        if (!planned) this.plan = undefined;
-        else if (again) this.plan = heldDay(data, date).plan ?? undefined;
+        if (!planned) {
+            this.plan = undefined;
+            this.unworkable = false;
+        } else if (again) {
+            const day = heldDay(data, date);
+            this.plan = day.plan ?? undefined;
+            this.unworkable = day.status === 'unworkable';
+        }
         const held = Boolean(this.plan);
         // D104: a closed day says why, and offers the next day the center opens (R34).
         const closed = Boolean(this.plan) && dayStatus(this.plan) !== 'open';
