@@ -96,12 +96,27 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(inputs).not.toHaveBeenCalled();
     });
 
-    test('text it cannot read empties the value and says how to write a date; the screen\'s error comes first', async () => {
+    test('SHOW-134 Escape while typing takes what is typed first, so a form closing on Escape keeps it', async () => {
+        const el = make();
+        const seen = [];
+        el.addEventListener('change', (e) => seen.push(e.target.value));
+        input(el).value = '12/10';
+        input(el).dispatchEvent(new CustomEvent('input'));
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await Promise.resolve();
+        expect(seen).toEqual(['2026-12-10']);
+        // Escape with nothing typed changes nothing.
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        expect(seen).toHaveLength(1);
+    });
+
+    test('text it cannot read is kept as typed, never blank, and says how to write a date; the screen\'s error comes first', async () => {
         const el = make({ value: '2026-12-08' });
         const seen = [];
         el.addEventListener('change', (e) => seen.push(e.target.value));
         await type(el, 'soon');
-        expect(seen).toEqual(['']);
+        // Never blank, which would wipe the saved value: the text as typed, marked unreadable.
+        expect([seen, el.unreadable]).toEqual([['soon'], true]);
         expect($(el, '.kv-error').textContent).toBe('Write a date such as 12/8 or Dec 8.');
         expect(input(el).getAttribute('aria-invalid')).toBe('true');
         el.error = 'Choose the first day.';

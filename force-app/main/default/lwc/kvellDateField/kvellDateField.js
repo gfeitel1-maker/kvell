@@ -35,7 +35,9 @@ function addMonths(value, n) {
  * Inputs: `label`, `value` ("YYYY-MM-DD" or ''), `hint`, `error` (the screen's own, shown first),
  * `required`, `disabled`, `min`, `max`, `today` (the center's today, for "today" and the mark in the
  * calendar). It fires `change` (not bubbling) when the value changes; `event.target.value` and
- * `event.target.dataset` read as from a native box. Text it can't read gives '' and says so.
+ * `event.target.dataset` read as from a native box. Text it can't read is never taken as blank: the
+ * value is the text as typed (no screen's check takes it as a date), `unreadable` is true, and it
+ * says so. Escape while typing takes what is typed first.
  */
 export default class KvellDateField extends LightningElement {
     static delegatesFocus = true;
@@ -51,7 +53,13 @@ export default class KvellDateField extends LightningElement {
 
     uid = `kv-date-${nextId++}`;
     text = '';
-    unreadable = false;
+    cantRead = false;
+
+    /** What was typed can't be read as a date: the value is the text as typed, never blank. */
+    @api
+    get unreadable() {
+        return this.cantRead;
+    }
     open = false;
     month = ''; // the calendar's month, as its first day
     active = ''; // the calendar's focused day
@@ -70,7 +78,7 @@ export default class KvellDateField extends LightningElement {
         this._value = /^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : '';
         if (!this.editing) {
             this.text = shortDate(this._value, this.base);
-            this.unreadable = false;
+            this.cantRead = false;
         }
     }
 
@@ -95,7 +103,7 @@ export default class KvellDateField extends LightningElement {
         return `${this.uid}-calendar`;
     }
     get shownError() {
-        return this.error || (this.unreadable ? 'Write a date such as 12/8 or Dec 8.' : '');
+        return this.error || (this.cantRead ? 'Write a date such as 12/8 or Dec 8.' : '');
     }
     get invalid() {
         return this.shownError ? 'true' : 'false';
@@ -159,15 +167,23 @@ export default class KvellDateField extends LightningElement {
         event.stopPropagation();
         this.editing = true;
         this.text = event.target.value;
-        this.unreadable = false;
+        this.cantRead = false;
         if (this.open) this.close(false);
     }
 
     commit() {
         this.editing = false;
-        const read = readDate(this.text, { today: this.base });
-        this.unreadable = read === null;
-        this.set(read ?? '', read === null);
+        const typedText = String(this.text ?? '').trim();
+        const read = typedText ? readDate(typedText, { today: this.base }) : '';
+        this.cantRead = read === null;
+        if (read !== null) {
+            this.set(read, false);
+            return;
+        }
+        // Unreadable text stays the value, as typed: never a blank that would wipe a saved date.
+        this.template.querySelector('input').value = this.text;
+        this._value = typedText;
+        this.dispatchEvent(new CustomEvent('change'));
     }
 
     /** Take a value: show it the Kvell way and tell the screen when it changed. */
@@ -191,6 +207,9 @@ export default class KvellDateField extends LightningElement {
         } else if (event.key === 'Escape' && this.open) {
             event.stopPropagation();
             this.close(false);
+        } else if (event.key === 'Escape' && this.editing) {
+            // What is being typed is taken first; the Escape then goes on to whatever closes.
+            this.commit();
         }
     }
 
@@ -258,7 +277,7 @@ export default class KvellDateField extends LightningElement {
 
     pick(event) {
         const { value } = event.currentTarget.dataset;
-        this.unreadable = false;
+        this.cantRead = false;
         this.editing = false;
         this.close(true);
         this.set(value, false);

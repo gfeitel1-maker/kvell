@@ -254,11 +254,11 @@ describe('setup', () => {
         await click(el, '[data-save="center"]');
         expect(errors(el)).toEqual(['2 things to fix before saving.', 'Closing must be after opening.', "Choose the center's time zone."]);
         expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Choose a time zone']);
-        // Text Kvell's time field can't read leaves no time (SETUP-77).
+        // Text Kvell's time field can't read is never taken as blank: refused in words, nothing sent (SETUP-77).
         await type(field(el, 'openTime'), 'seven');
         await type(field(el, 'timeZone'), 'UTC');
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Enter a time.']);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Write a time such as 7:30 AM or 2:15 PM.']);
         expect(field(el, 'name').getAttribute('aria-invalid')).toBeNull();
     });
 

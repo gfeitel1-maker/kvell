@@ -11,8 +11,10 @@ let nextId = 1;
  *
  * Inputs: `label`, `value` ("HH:MM" or ''), `hint`, `error` (the screen's own error, shown first),
  * `required`, `disabled`, `invalid` (marked wrong, its words elsewhere). It fires `change` (not bubbling) when the value changes, so a screen's
- * handler reads `event.target.value` and `event.target.dataset` as from a native box; text it can't
- * read gives the value '' and says so under the box.
+ * handler reads `event.target.value` and `event.target.dataset` as from a native box. Text it can't
+ * read is never taken as blank: the value is that text as typed (which no screen's check takes as a
+ * time, so it is never saved), `unreadable` is true, and it says so under the box. Escape first
+ * takes what is being typed, so a screen closing on Escape never loses it.
  */
 export default class KvellTimeField extends LightningElement {
     static delegatesFocus = true;
@@ -22,12 +24,17 @@ export default class KvellTimeField extends LightningElement {
     @api error = '';
     @api required = false;
     @api disabled = false;
+    /** What was typed can't be read as a time: the value is the text as typed, never blank. */
+    @api
+    get unreadable() {
+        return this.cantRead;
+    }
     // Marked wrong with no words of its own: one error shared by two boxes (Start and End) sits under the other.
     @api invalid = false;
 
     uid = `kv-time-${nextId++}`;
     text = '';
-    unreadable = false;
+    cantRead = false;
     _value = '';
     editing = false;
 
@@ -42,7 +49,7 @@ export default class KvellTimeField extends LightningElement {
         this._value = readable ? raw.slice(0, 5) : raw;
         if (!this.editing) {
             this.text = readable ? clock(raw) : raw;
-            this.unreadable = false;
+            this.cantRead = false;
         }
     }
 
@@ -62,7 +69,7 @@ export default class KvellTimeField extends LightningElement {
         return `${this.uid}-error`;
     }
     get shownError() {
-        return this.error || (this.unreadable ? 'Write a time such as 7:30 AM or 2:15 PM.' : '');
+        return this.error || (this.cantRead ? 'Write a time such as 7:30 AM or 2:15 PM.' : '');
     }
     get ariaInvalid() {
         return this.shownError || this.invalid ? 'true' : 'false';
@@ -79,14 +86,16 @@ export default class KvellTimeField extends LightningElement {
         event.stopPropagation();
         this.editing = true;
         this.text = event.target.value;
-        this.unreadable = false;
+        this.cantRead = false;
     }
 
     commit() {
         this.editing = false;
-        const read = readTime(this.text);
-        const next = read ?? '';
-        this.unreadable = read === null;
+        const typedText = String(this.text ?? '').trim();
+        const read = typedText ? readTime(typedText) : '';
+        this.cantRead = read === null;
+        // Unreadable text stays the value, as typed: never a blank that would wipe a saved time.
+        const next = read ?? typedText;
         if (read) this.text = clock(read);
         this.template.querySelector('input').value = this.text;
         if (next !== this._value || read === null) {
@@ -98,6 +107,9 @@ export default class KvellTimeField extends LightningElement {
     key(event) {
         if (event.key === 'Enter') {
             this.commit();
+        } else if (event.key === 'Escape') {
+            // What is being typed is taken first; the Escape then goes on to whatever closes.
+            if (this.editing) this.commit();
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
             const now = readTime(this.text) || this._value || '07:00';
