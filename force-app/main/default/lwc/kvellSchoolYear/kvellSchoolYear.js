@@ -4,6 +4,7 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { plural as pluralOf } from 'c/kvellRoomFacts';
 import { NO_NAME, clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
+import { fileBytes, readSpreadsheet, utf8Decode, SheetError } from 'c/kvellSheets';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -74,6 +75,13 @@ function longDate(date) {
 /** The editor's choice to close for the day (D104: never "Closed day: closed all day"). */
 export function closedLabel() {
     return 'Closed all day';
+}
+
+/** "2 rows have no date Kvell could read (rows 4 and 9), and are not listed.": row numbers as in the file. */
+function unreadRowsNote(numbers) {
+    const n = numbers.length;
+    const shown = n > 8 ? [...numbers.slice(0, 7), `${n - 7} more`] : numbers;
+    return `${plural(n, 'row has', 'rows have')} no date Kvell could read (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}), and ${n === 1 ? 'is' : 'are'} not listed.`;
 }
 
 /** "Pre-K 6", "Pre-K 6 and Pre-K 7", "Infants, Pre-K 6 and Pre-K 7". */
@@ -436,7 +444,7 @@ const KINDS = [
  * details in the right-hand panel (the side-panel rule), where its special days are added, changed
  * or removed with the same checks as Setup (SETUP-6).
  *
- * The school's own calendar can be dropped in as a file (.ics or .csv): Kvell reads it in the
+ * The school's own calendar can be dropped in as a file (.ics, .xlsx or .csv): Kvell reads it in the
  * browser, sends it nowhere, and lists each event with its guess, marked as not checked yet (D66).
  * Nothing is saved until the admin presses "Add N days to the calendar" and answers yes.
  *
@@ -1928,26 +1936,32 @@ export default class KvellSchoolYear extends LightningElement {
         }
         this.askingAdd = false;
         this.edits = {};
-        // An Excel file isn't opened at all: it is said plainly to save it as CSV first.
-        if (fileKind(file.name) === 'excel') {
-            this.file = null;
-            this.fileProblem = `${file.name}: ${readCalendarFile(file.name, '').problem}`;
-            return;
-        }
         if (file.size > FILE_MAX) {
             this.file = null;
             this.fileProblem = `${file.name} is too big to be a school calendar. Export just the school year's events.`;
             return;
         }
-        let text;
+        let bytes;
         try {
-            text = await file.text();
+            bytes = await fileBytes(file);
         } catch {
             this.file = null;
             this.fileProblem = `Kvell couldn't open ${file.name}. Try saving it again.`;
             return;
         }
-        this.file = { name: file.name, text };
+        // A spreadsheet (.xlsx or .csv) becomes rows in kvellSheets, as the import's files do.
+        const kind = fileKind(file.name, utf8Decode(bytes.subarray(0, 32)));
+        if (kind === 'csv' || kind === 'excel') {
+            try {
+                this.file = { name: file.name, sheets: (await readSpreadsheet(file.name, bytes)).sheets };
+            } catch (e) {
+                this.file = null;
+                this.fileProblem = e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`;
+                return;
+            }
+        } else {
+            this.file = { name: file.name, text: utf8Decode(bytes) };
+        }
         const read = this.importView;
         this.fileProblem = read.problem ? `${file.name}: ${read.problem}` : '';
         if (read.problem) this.file = null;
@@ -1966,7 +1980,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** The file's events read for the school year shown: a row each, with the days Kvell would add. */
     get importView() {
         if (!this.file) return { events: [], rows: [], problem: null };
-        const read = readCalendarFile(this.file.name, this.file.text, { zone: this.center.timeZone, yearStart: this.year });
+        const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year });
         if (read.problem) return { events: [], rows: [], problem: read.problem };
         const planned = new Map(); // date -> kinds added from this file, so a date isn't added twice
         const rows = [];
@@ -1982,7 +1996,7 @@ export default class KvellSchoolYear extends LightningElement {
             }
             rows.push(this.importRow(key, e, dates, planned));
         });
-        return { events: read.events, rows, problem: null, outside, unread, unreadRows: read.unread };
+        return { events: read.events, rows, problem: null, outside, unread, unreadRows: read.unreadRows };
     }
 
     importRow(key, e, dates, planned) {
@@ -2113,7 +2127,7 @@ export default class KvellSchoolYear extends LightningElement {
         const needTime = view.rows.filter((r) => r.problem).length;
         const notes = [...view.unread];
         if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} outside this school year ${view.outside === 1 ? 'is' : 'are'} not listed. Switch the year to see ${view.outside === 1 ? 'it' : 'them'}.`);
-        if (view.unreadRows) notes.unshift(`${plural(view.unreadRows, 'row has', 'rows have')} no date Kvell could read, and ${view.unreadRows === 1 ? 'is' : 'are'} not listed.`);
+        if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return {
             title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
             rows: view.rows,

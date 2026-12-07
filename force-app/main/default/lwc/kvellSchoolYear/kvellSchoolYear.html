@@ -6,11 +6,11 @@
                     <div class="kv-list-head"><h2 id="import-title" class="kv-title">Drop in the school's calendar</h2></div>
                     <div class="import-body">
                         <div class={dropClass} ondragenter={dragOver} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
-                            <p class="drop-words">Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet saved as CSV.</p>
+                            <p class="drop-words">Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv).</p>
                             <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" onclick={chooseFile}>Choose a file</button>
-                            <input type="file" class="file-input" accept=".ics,.csv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
+                            <input type="file" class="file-input" accept=".ics,.xlsx,.csv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
                         </div>
-                        <p class="kv-label">Kvell reads the file on this computer; it isn't uploaded anywhere. Nothing is added until you check the list and add the days. An Excel file? Save it as CSV first.</p>
+                        <p class="kv-label">Kvell reads the file on this computer; it isn't uploaded anywhere. Nothing is added until you check the list and add the days.</p>
                         <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
                     </div>
                     <div lwc:if={hasFile} class="review">

@@ -2,8 +2,10 @@
  * Reading and writing spreadsheets in the browser, with no outside library (spec 7, D24, D44).
  * Plain JavaScript with no Salesforce import, so the Windows version can reuse it.
  *
+ * - fileBytes(file) reads a file the admin chose or dropped, as bytes.
  * - readSpreadsheet(fileName, bytes) reads an Excel workbook (.xlsx: a zip of XML parts, unzipped
- *   with the browser's own DecompressionStream) or a .csv file, into sheets of rows of cells.
+ *   with the browser's own DecompressionStream) or a .csv file, into sheets of rows of cells. It is
+ *   the one place a file becomes rows: the import and the school calendar both read through it.
  * - writeWorkbook(sheets) writes a small .xlsx (stored, uncompressed), for the import template.
  *
  * A cell is a string, a number, a boolean or null (empty). Dates and times Excel stores as numbers
@@ -63,6 +65,16 @@ export function toBase64(bytes) {
     let binary = '';
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     return btoa(binary);
+}
+
+/** A chosen or dropped file's bytes (FileReader, which every browser Kvell runs in has). */
+export function fileBytes(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(new Uint8Array(reader.result ?? new ArrayBuffer(0)));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsArrayBuffer(file);
+    });
 }
 
 // ---------- zip ----------
@@ -364,10 +376,14 @@ function fillMerge(rows, ref) {
 
 // ---------- CSV ----------
 
-/** A .csv file's rows. Commas, semicolons or tabs, whichever the first line uses most; quotes as Excel writes them. */
+/**
+ * A .csv file's rows. Commas, semicolons or tabs, whichever the first line with anything on it uses
+ * most outside quotes; quotes as Excel writes them. Blank lines stay as empty rows, so row n is
+ * rows[n - 1].
+ */
 export function readCsv(source) {
     const csv = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source; // a byte-order mark, as Excel starts a UTF-8 .csv
-    const first = csv.split(/\r?\n/, 1)[0].replace(/"[^"]*"/g, '');
+    const first = (csv.split(/\r\n|\r|\n/).find((line) => line.trim()) ?? '').replace(/"[^"]*"/g, '');
     const delimiter = [',', ';', '\t'].map((d) => [d, first.split(d).length]).sort((x, y) => y[1] - x[1])[0][0];
     const rows = [];
     let row = [];
@@ -405,15 +421,15 @@ export function readCsv(source) {
 // ---------- any spreadsheet ----------
 
 /**
- * A spreadsheet file the admin chose: { fileName, sheets: [{ name, rows }] }. A .csv file is one
- * sheet, named after the file. Anything else is refused with what to do instead.
+ * A spreadsheet file the admin chose: { fileName, sheets: [{ name, rows }] }. A .csv (or .tsv)
+ * file is one sheet, named after the file. Anything else is refused with what to do instead.
  */
 export async function readSpreadsheet(fileName, bytes, options = {}) {
     if (bytes.length > MAX_FILE) throw new SheetError('This file is larger than 5 MB, far bigger than a list of rooms and teachers. Check that it is the right file.');
     const name = fileName.trim();
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) return { fileName: name, sheets: await readXlsx(bytes, options) };
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) throw new SheetError(OLD_EXCEL);
-    if (/\.(csv|txt)$/i.test(name)) return { fileName: name, sheets: [{ name: name.replace(/\.[^.]+$/, ''), rows: readCsv(utf8Decode(bytes)) }] };
+    if (/\.(csv|tsv|txt)$/i.test(name)) return { fileName: name, sheets: [{ name: name.replace(/\.[^.]+$/, ''), rows: readCsv(utf8Decode(bytes)) }] };
     throw new SheetError('Kvell reads Excel workbooks (.xlsx) and .csv files. Save the file as one of those and choose it.');
 }
 

@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellSchoolYear, { specialDayProblems, specialDayWords } from 'c/kvellSchoolYear';
 import { NO_NAME } from 'c/kvellGrid';
+import { writeWorkbook } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // An invented center with a few special days already on the calendar.
@@ -79,13 +80,17 @@ async function answer(el, data, ok = true, error = null) {
     el.saved = { token: tokensOf.get(el).at(-1), ok, error };
     await flush();
 }
-const fakeFile = (name, content, extra = {}) => ({ name, size: content.length, text: jest.fn(() => Promise.resolve(content)), ...extra });
+/** A file as the browser gives it (read with FileReader); `size` can be made larger than it is. */
+function fakeFile(name, content, { size } = {}) {
+    const file = new File([content], name);
+    if (size !== undefined) Object.defineProperty(file, 'size', { value: size });
+    return file;
+}
 async function drop(el, file) {
     const event = new CustomEvent('drop', { cancelable: true });
     event.dataTransfer = { files: [file] };
     $(el, '.drop').dispatchEvent(event);
-    await flush();
-    await flush();
+    for (let i = 0; i < 4; i++) await flush(); // the file's bytes, then its rows
 }
 const ics = (...lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines.flat(), 'END:VCALENDAR'].join('\r\n');
 const ev = (summary, start, end, ...more) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, `DTSTART;VALUE=DATE:${start}`, ...(end ? [`DTEND;VALUE=DATE:${end}`] : []), ...more, 'END:VEVENT'];
@@ -567,9 +572,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         global.fetch = jest.fn();
         const el = render();
         const sent = saves(el);
-        const file = fakeFile('school.ics', SCHOOL);
-        await drop(el, file);
-        expect(file.text).toHaveBeenCalled();
+        await drop(el, fakeFile('school.ics', SCHOOL));
         expect(global.fetch).not.toHaveBeenCalled();
         expect(sent()).toEqual([]);
         expect(text(el, '.review-title')).toBe('From school.ics: 8 events in this school year');
@@ -585,8 +588,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect(input.click).toHaveBeenCalled();
         Object.defineProperty(input, 'files', { value: [fakeFile('dates.csv', 'Date,Name\n9/7/2026,Labor Day')], configurable: true });
         input.dispatchEvent(new CustomEvent('change'));
-        await flush();
-        await flush();
+        for (let i = 0; i < 4; i++) await flush();
         expect(rows(el).map((r) => [r.name, r.kind])).toEqual([['Labor Day', 'closed']]);
         Object.defineProperty(input, 'files', { value: [], configurable: true });
         input.dispatchEvent(new CustomEvent('change'));
@@ -594,12 +596,23 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect(rows(el)).toHaveLength(1);
     });
 
-    test('SETUP-43 an Excel file isn\'t opened: save it as CSV first', async () => {
+    test('SETUP-43 an Excel workbook (.xlsx) is read like a CSV; the picker offers it, and the words say so', async () => {
         const el = render();
-        const file = fakeFile('year.xlsx', 'PK');
-        await drop(el, file);
-        expect(file.text).not.toHaveBeenCalled();
-        expect(text(el, '.file-problem')).toBe("year.xlsx: Kvell doesn't read Excel files yet. Save it as CSV first (in Excel: File, Save As, CSV), then drop the CSV here.");
+        expect($(el, 'input[type="file"]').getAttribute('accept')).toBe('.ics,.xlsx,.csv,text/calendar,text/csv');
+        expect(text(el, '.drop-words')).toBe("Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv).");
+        const book = writeWorkbook([{ name: 'Calendar', columns: [{ header: 'Date' }, { header: 'Event' }], rows: [['9/7/2026', 'Labor Day'], [], ['TBD', 'Field day'], ['12/23/2026', 'Early release at noon']] }]);
+        await drop(el, fakeFile('year.xlsx', book));
+        expect(text(el, '.file-problem')).toBeUndefined();
+        expect(rows(el).map((r) => [r.name, r.kind])).toEqual([['Labor Day', 'closed'], ['Early release at noon', 'early']]);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 4), and is not listed.']);
+    });
+
+    test('SETUP-43 an older Excel file (.xls) or a damaged workbook is refused in words saying what to do', async () => {
+        const el = render();
+        await drop(el, fakeFile('year.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0])));
+        expect(text(el, '.file-problem')).toBe('year.xls: This is an older Excel file (.xls). Open it in Excel, choose Save As, Excel Workbook (.xlsx), and choose that file.');
+        await drop(el, fakeFile('year.xlsx', 'PK'));
+        expect(text(el, '.file-problem')).toMatch(/^year\.xlsx: Kvell couldn't read this file as an Excel workbook/);
         expect($(el, '.review')).toBeNull();
     });
 
@@ -611,7 +624,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect(text(el, '.file-problem')).toMatch(/isn't a calendar Kvell can read/);
         await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
         expect(text(el, '.file-problem')).toBe("big.ics is too big to be a school calendar. Export just the school year's events.");
-        await drop(el, fakeFile('broken.ics', '', { text: () => Promise.reject(new Error('gone')) }));
+        await drop(el, { name: 'broken.ics', size: 0 }); // not a file the browser can read
         expect(text(el, '.file-problem')).toBe("Kvell couldn't open broken.ics. Try saving it again.");
         expect($(el, '.review')).toBeNull();
     });
@@ -730,12 +743,15 @@ describe('SETUP-47 which days are added', () => {
         expect(notes()[0]).toBe('8 events outside this school year are not listed. Switch the year to see them.');
     });
 
-    test('SETUP-47 CSV rows with no date Kvell can read are counted and said', async () => {
+    test('SETUP-45 CSV rows with no date Kvell can read are counted and said, by their rows in the file', async () => {
         const el = render();
         await drop(el, fakeFile('x.csv', 'Date,Name\nTBD,Field day\nsoon,Other\n9/7/2026,Labor Day\n,'));
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['2 rows have no date Kvell could read, and are not listed.']);
-        await drop(el, fakeFile('x.csv', 'Date,Name\nTBD,Field day\n9/7/2026,Labor Day'));
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read, and is not listed.']);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['2 rows have no date Kvell could read (rows 2 and 3), and are not listed.']);
+        await drop(el, fakeFile('x.csv', 'Date,Name\n\nTBD,Field day\n9/7/2026,Labor Day'));
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 3), and is not listed.']);
+        const many = ['Date,Name', ...Array.from({ length: 10 }, (_, i) => `TBD,Event ${i}`), '9/7/2026,Labor Day'].join('\n');
+        await drop(el, fakeFile('x.csv', many));
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['10 rows have no date Kvell could read (rows 2, 3, 4, 5, 6, 7, 8 and 3 more), and are not listed.']);
         await drop(el, fakeFile('x.csv', 'Date,Name\n9/7/2030,Far'));
         expect(text(el, '.review-title')).toBe('From x.csv: 0 events in this school year');
         expect($(el, '.events')).toBeNull();

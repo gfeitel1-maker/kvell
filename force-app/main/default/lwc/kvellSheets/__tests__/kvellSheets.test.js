@@ -1,4 +1,4 @@
-import { readSpreadsheet, readXlsx, readZip, readCsv, writeWorkbook, writeZip, utf8Encode, utf8Decode, toBase64, inflateRaw, formatKind, serialToText, sheetName, SheetError } from 'c/kvellSheets';
+import { readSpreadsheet, fileBytes, readXlsx, readZip, readCsv, writeWorkbook, writeZip, utf8Encode, utf8Decode, toBase64, inflateRaw, formatKind, serialToText, sheetName, SheetError } from 'c/kvellSheets';
 
 const zlib = require('zlib');
 
@@ -234,6 +234,38 @@ describe('IMPORT-3 Kvell reads a .csv file as one sheet named after the file', (
         expect(readCsv('Name;Children\nToddlers;8\n')).toEqual([['Name', 'Children'], ['Toddlers', '8']]);
         expect(readCsv('Name\tChildren\rPre-K\t12')).toEqual([['Name', 'Children'], ['Pre-K', '12']]);
         expect(readCsv('')).toEqual([]);
+    });
+
+    // The one CSV reader: the import's files and the school calendar's (SETUP-45) both read through it.
+    test.each([
+        ['commas', 'Date,Name\n9/7/2026,Labor Day', [['Date', 'Name'], ['9/7/2026', 'Labor Day']]],
+        ['semicolons', 'Date;Name\n9/7/2026;Labor Day', [['Date', 'Name'], ['9/7/2026', 'Labor Day']]],
+        ['tabs', 'Date\tName\n9/7/2026\tLabor Day', [['Date', 'Name'], ['9/7/2026', 'Labor Day']]],
+        ['one column', 'Date\n9/7/2026', [['Date'], ['9/7/2026']]],
+        ['the separator used most, not the first one seen', 'Date;Name;Notes, if any\n9/7/2026;Labor Day;x', [['Date', 'Name', 'Notes, if any'], ['9/7/2026', 'Labor Day', 'x']]],
+        ['a separator inside quotes in the first line not counted', '"Date, day";Name\n9/7/2026;Labor Day', [['Date, day', 'Name'], ['9/7/2026', 'Labor Day']]],
+        ['quotes holding a separator, a line break and doubled quotes', 'A,B\n"x, y","Say ""hi""\nthere"', [['A', 'B'], ['x, y', 'Say "hi"\nthere']]],
+        ['a byte-order mark and Windows line ends', '﻿A,B\r\n1,2\r\n', [['A', 'B'], ['1', '2']]],
+        ['old Mac line ends', 'A,B\r1,2', [['A', 'B'], ['1', '2']]],
+        ['blank lines kept as empty rows, so row n is rows[n - 1]', 'A,B\n\n1,2\n , \n3,4', [['A', 'B'], [], ['1', '2'], [], ['3', '4']]],
+        ['blank cells as null, trailing ones dropped', 'A,B,C\n,2,\n1,,', [['A', 'B', 'C'], [null, '2'], ['1']]],
+        ['the separator found from the first line that isn\'t blank', '\nDate;Name\n9/7/2026;Labor Day', [[], ['Date', 'Name'], ['9/7/2026', 'Labor Day']]],
+        ['nothing', '', []]
+    ])('IMPORT-3 SETUP-45 the CSV grammar: %s', (label, csv, rows) => {
+        expect(readCsv(csv)).toEqual(rows);
+    });
+
+    test('IMPORT-3 SETUP-45 a .tsv file is read as one sheet too', async () => {
+        const read = await readSpreadsheet('Dates.tsv', utf8Encode('Date\tName\n9/7/2026\tLabor Day'));
+        expect(read.sheets).toEqual([{ name: 'Dates', rows: [['Date', 'Name'], ['9/7/2026', 'Labor Day']] }]);
+    });
+});
+
+describe('IMPORT-1 SETUP-43 a chosen file is read as bytes, in the browser', () => {
+    test('IMPORT-1 SETUP-43 fileBytes gives the file\'s bytes, and fails when the browser can\'t read it', async () => {
+        expect(await fileBytes(new File([utf8Encode('Date,Name\n')], 'a.csv'))).toEqual(utf8Encode('Date,Name\n'));
+        expect(await fileBytes(new File([], 'empty.csv'))).toEqual(new Uint8Array(0));
+        await expect(fileBytes({ name: 'not a file' })).rejects.toThrow();
     });
 });
 

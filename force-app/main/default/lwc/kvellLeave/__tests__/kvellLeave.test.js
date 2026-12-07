@@ -11,6 +11,7 @@ import KvellSetup from 'c/kvellSetup';
 import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { planDay, coverOptions } from 'c/coverageRules';
+import { utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
@@ -1018,11 +1019,11 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         chooseFile(el, big);
         await flush();
         expect(problems(el, '[data-panel="add"]')).toEqual(['That file is larger than 1 MB. Paste the message instead.']);
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function fail() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function fail() {
             this.onerror();
         });
         chooseFile(el, new File(['x'], 'broken.txt'));
-        await flush();
+        await new Promise((resolve) => setTimeout(resolve, 0)); // the read's answer comes a few steps later
         expect(problems(el, '[data-panel="add"]')).toEqual(["That file couldn't be read. Paste the message instead."]);
         chooseFile(el, null);
         await flush();
@@ -1032,7 +1033,7 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
     test('a file reader that gives nothing leaves the box empty, not "null"', async () => {
         const el = render();
         await click(el, '[data-action="add"]');
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function nothing() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function nothing() {
             Object.defineProperty(this, 'result', { value: null });
             this.onload();
         });
@@ -2099,14 +2100,14 @@ describe('LEAVE-13 only the latest file read fills the box', () => {
     /** File reads that finish only when released, in any order; null fails the read. */
     function manualReader() {
         const readers = [];
-        jest.spyOn(FileReader.prototype, 'readAsText').mockImplementation(function hold() {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
             readers.push(this);
         });
         return async (i, result) => {
             const r = readers[i];
             if (result === null) r.onerror();
             else {
-                Object.defineProperty(r, 'result', { value: result });
+                Object.defineProperty(r, 'result', { value: utf8Encode(result).buffer });
                 r.onload();
             }
             await flush();
@@ -2701,13 +2702,13 @@ describe('LEAVE-13 the file chooser is a button like every other, its file named
         expect(opened).toHaveBeenCalled();
         const reads = [];
         jest.spyOn(window, 'FileReader').mockImplementation(function reader() {
-            this.readAsText = () => reads.push(this);
+            this.readAsArrayBuffer = () => reads.push(this);
         });
         Object.defineProperty(input, 'files', { value: [new File(['Out Dec 9'], 'note.txt')], configurable: true });
         input.dispatchEvent(new CustomEvent('change'));
-        reads[0].result = 'Out Dec 9';
+        reads[0].result = utf8Encode('Out Dec 9').buffer;
         reads[0].onload();
-        await flush();
+        await new Promise((resolve) => setTimeout(resolve, 0));
         expect(text($(el, '.file-row .kv-label'))).toBe('note.txt');
     });
 });

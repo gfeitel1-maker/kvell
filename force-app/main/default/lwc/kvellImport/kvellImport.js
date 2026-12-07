@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { readSpreadsheet, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
+import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
 import { word, Word, aWord } from 'c/kvellWords';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
@@ -136,7 +136,7 @@ export default class KvellImport extends LightningElement {
         for (const file of chosen) {
             try {
                  
-                files.push(await readSpreadsheet(file.name, await bytesOf(file)));
+                files.push(await readSpreadsheet(file.name, await fileBytes(file)));
             } catch (e) {
                 fileErrors.push({ key: file.name, text: `Kvell couldn't read ${file.name}: ${e instanceof SheetError ? e.message : 'the file may be damaged. Open it in Excel, save it again, and choose it.'}` });
             }
@@ -366,14 +366,4 @@ export default class KvellImport extends LightningElement {
         this.focusAfter = null;
         if (target) target.focus();
     }
-}
-
-/** A chosen file's bytes (FileReader, which every browser Kvell runs in has). */
-function bytesOf(file) {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(new Uint8Array(reader.result));
-        reader.onerror = () => reject(reader.error);
-        reader.readAsArrayBuffer(file);
-    });
 }
