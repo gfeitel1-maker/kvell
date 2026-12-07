@@ -2594,6 +2594,25 @@ describe('SETUP-77 Time off\'s days and times are Kvell\'s own date and time fie
         const end = p.querySelector('[data-field="endDate"]');
         expect([end.shadowRoot.querySelector('input').value, end.dataset.invalid, problems(el), held(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], ['Cancel', 'Not saved yet'], []]);
     });
+
+    test('SHOW-134 a kept draft\'s unreadable day shows as typed when the request is chosen again or reopened, and emptying it saves no last day', async () => {
+        const el = render();
+        const sent = saves(el);
+        const endBox = () => panel(el, 'request').querySelector('[data-field="endDate"]').shadowRoot.querySelector('input');
+        await choose(el, 'rq-2'); // its last day is Wed, Dec 23
+        await setField(panel(el, 'request'), '[data-field="endDate"]', 'soon');
+        // Another request, then back: the kept draft shows "soon", marked, never an empty box.
+        await choose(el, 'rq-1');
+        await choose(el, 'rq-2');
+        expect([endBox().value, endBox().getAttribute('aria-invalid'), problems(el), sent()]).toEqual(['soon', 'true', ['The last day is not a date.'], []]);
+        // Closed and opened again: the same.
+        await click(el, '[data-panel="request"] [data-action="close-panel"]');
+        await choose(el, 'rq-2');
+        expect([endBox().value, problems(el), sent()]).toEqual(['soon', ['The last day is not a date.'], []]);
+        // Emptying the box is a change: the request saved with no last day, nothing held.
+        await setField(panel(el, 'request'), '[data-field="endDate"]', '');
+        expect([sent().map((c) => [c.record.id, c.record.endDate]), problems(el), endBox().value]).toEqual([[['rq-2', null]], [], '']);
+    });
 });
 
 describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by Close or Escape (U2, U7)', () => {

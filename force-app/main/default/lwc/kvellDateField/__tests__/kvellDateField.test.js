@@ -70,13 +70,36 @@ describe('SETUP-77 one date field: typed any way, shown the Kvell way, picked fr
         expect(open.getAttribute('aria-label')).toBe('Choose first day from a calendar');
     });
 
-    test('a blank or odd value shows a blank box', () => {
-        const el = make({ value: 'soon', label: '' });
-        expect(input(el).value).toBe('');
-        expect(el.value).toBe('');
+    test('a blank value shows a blank box', () => {
+        const el = make({ value: '', label: '' });
+        expect([input(el).value, el.value, el.unreadable]).toEqual(['', '', false]);
         expect(input(el).getAttribute('aria-required')).toBe('false');
         expect(input(el).hasAttribute('aria-describedby')).toBe(false);
         expect($(el, 'button.open').getAttribute('aria-label')).toBe('Choose a date from a calendar');
+    });
+
+    test('a value that isn\'t a date shows as it is, marked unreadable; emptying the box is a change to no date', async () => {
+        const el = make({ value: 'soon' });
+        await flush();
+        const error = $(el, '.kv-error');
+        expect([input(el).value, el.value, el.unreadable, error.textContent, input(el).getAttribute('aria-invalid'), input(el).getAttribute('aria-describedby')]).toEqual([
+            'soon',
+            'soon',
+            true,
+            'Write a date such as 12/8 or Dec 8.',
+            'true',
+            error.id
+        ]);
+        const seen = [];
+        el.addEventListener('change', (e) => seen.push(e.target.value));
+        await type(el, '');
+        expect([seen, el.value, el.unreadable, $(el, '.kv-error')]).toEqual([[''], '', false, null]);
+        // A date handed in afterwards shows the Kvell way, nothing marked.
+        el.value = 'later';
+        await flush();
+        el.value = '2026-12-10';
+        await flush();
+        expect([input(el).value, el.unreadable]).toEqual(['Thu, Dec 10', false]);
     });
 
     test('leaving the box reads the date and tells the screen once; Enter does the same', async () => {

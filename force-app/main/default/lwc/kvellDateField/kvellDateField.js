@@ -76,11 +76,13 @@ export default class KvellDateField extends LightningElement {
         return this._value;
     }
     set value(v) {
-        // Text the field couldn't read, handed back by the screen, stays in the box (takeValue keeps it
-        // and its words), never a blank one; any other value that isn't a date shows as a blank box.
+        // A value that isn't a date (typed text handed back, or a draft kept with it) shows as it is,
+        // marked unreadable, never as a blank box: so it can be seen and fixed, and emptying the box
+        // is a change (to no date) like any other.
         const raw = v ? String(v) : '';
-        const value = ISO.test(raw) || (this.cantRead && raw === this._value) ? raw : '';
-        takeValue(this, value, shortDate(value, this.base));
+        const isDate = ISO.test(raw);
+        takeValue(this, raw, isDate ? shortDate(raw, this.base) : raw);
+        if (!this.editing && raw && !isDate) this.cantRead = true;
     }
 
     @api
