@@ -1,6 +1,7 @@
 import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Special days that repeat weekly (R23) in Setup's Special days section. Every name is invented.
@@ -68,6 +69,7 @@ const errorOf = (el, field) => { const node = special(el, field); return (node.s
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('SETUP-70 Setup\'s special day editor offers "Repeats every <weekday> until …"', () => {

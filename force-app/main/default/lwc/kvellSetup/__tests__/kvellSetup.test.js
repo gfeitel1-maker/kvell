@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { DEFAULT_WORDS } from 'c/kvellWords';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 function center(extra = {}) {
@@ -142,6 +143,7 @@ const shownZone = (select) => [...select.options].filter((o) => o.value === sele
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('setup', () => {
@@ -1902,3 +1904,95 @@ describe('SHOW-134 an editor opened again while its save still waits', () => {
     });
 });
 
+describe('SHOW-134 re-review: Setup\'s saves outlive the screen', () => {
+    const withIce = () => {
+        const data = center();
+        data.center.specialDays = [...data.center.specialDays, { id: 's-ice', date: '2026-12-21', label: 'Ice', closed: true, roomIds: [] }];
+        return data;
+    };
+    const pressIce = async (el) => {
+        await open(el, 'special');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Ice');
+        await type(special(el, 'date'), '2026-12-21');
+        await click(el, '[data-save="special"]');
+    };
+
+    test('SETUP-7 SHOW-134 a new special day being made when Setup goes, back before its answer: Add takes that save back, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressIce(el);
+        expect(sent()).toHaveLength(1);
+        const firstToken = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '.add-special');
+        expect([special(back, 'label').value, $(back, '[role="status"]').textContent]).toEqual(['Ice', 'Saving…']);
+        await click(back, '[data-save="special"]');
+        expect(again()).toEqual([]);
+        // Its answer comes here.
+        back.data = withIce();
+        back.saved = { token: firstToken, ok: true };
+        await flush();
+        expect(again()).toEqual([]);
+        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+    });
+
+    test('SETUP-7 SHOW-134 its answer heard by the frame while Setup is gone: back, Add opens the day made with the change typed after the press, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressIce(el);
+        await type(special(el, 'label'), 'Ice storm');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const firstToken = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token: firstToken, ok: true });
+        const back = render(withIce());
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '.add-special');
+        expect(again()).toEqual([expect.objectContaining({ type: 'saveRecord', kind: 'specialDay', record: expect.objectContaining({ id: 's-ice', label: 'Ice storm' }) })]);
+        expect($(back, '[role="status"]').textContent).not.toMatch(/press Add/);
+    });
+
+    test('SETUP-7 SHOW-134 a change to an existing day refused while Setup is gone comes back refused: nothing sent on opening', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'label'), 'Staff day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: false, error: 'No.' });
+        const back = render();
+        const again = saves(back);
+        await open(back, 'special');
+        await click(back, '[data-edit="s-new"]');
+        expect([special(back, 'label').value, again()]).toEqual(['Staff day', []]);
+        expect($(back, '[data-action="try-again"]')).not.toBeNull();
+    });
+
+    test('SETUP-7 SHOW-134 a section\'s save waiting when Setup goes: back before its answer, the section takes it back, never sent twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Hill House');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await flush();
+        expect([field(back, 'name').value, again()]).toEqual(['Hill House', []]);
+        back.data = center({ name: 'Hill House' });
+        back.saved = { token, ok: true };
+        await flush();
+        expect(again()).toEqual([]);
+        expect($(back, '[role="status"]').textContent).toBe('Saved.');
+    });
+});

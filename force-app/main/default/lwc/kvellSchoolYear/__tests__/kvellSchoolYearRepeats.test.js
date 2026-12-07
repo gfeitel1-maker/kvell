@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { repeatWords } from 'c/kvellCalendarRules';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
@@ -96,6 +97,7 @@ const ev = (summary, start, ...more) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, `
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('SETUP-71 the Calendar shows each repeat on every day it applies', () => {

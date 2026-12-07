@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { specialDayProblems, specialDayWords } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/kvellGrid';
@@ -127,6 +128,7 @@ const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
     jest.restoreAllMocks();
 });
 
@@ -1077,3 +1079,44 @@ describe('SHOW-134 a special day opened again while its save still waits', () =>
     });
 });
 
+describe('SHOW-134 re-review: the Calendar\'s special days outlive the screen', () => {
+    test('SETUP-42 SHOW-134 a new special day pressed before the Calendar goes, answered meanwhile: back, Add opens the day made with the change after the press, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        await click(el, '[data-save="special"]');
+        await type($(el, '[data-special="label"]'), 'Snow day', 'change');
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: true });
+        const made = center();
+        made.center.specialDays = [...made.center.specialDays, { id: 's-snow', date: '2026-12-08', label: 'Snow', closed: true, roomIds: [] }];
+        const back = render(made);
+        const again = saves(back);
+        await click(back, '.day[data-date="2026-12-08"]');
+        await click(back, '[data-action="add-special"]');
+        expect(again()).toEqual([expect.objectContaining({ kind: 'specialDay', record: expect.objectContaining({ id: 's-snow', label: 'Snow day' }) })]);
+        expect(text(back, '.kv-status') ?? '').not.toMatch(/press Add/);
+    });
+
+    test('SETUP-42 SHOW-134 back before its answer: Add takes the save back, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await click(back, '.day[data-date="2026-12-08"]');
+        await click(back, '[data-action="add-special"]');
+        expect($(back, '[data-special="label"]').value).toBe('Snow');
+        await click(back, '[data-save="special"]');
+        expect(again()).toEqual([]);
+    });
+});

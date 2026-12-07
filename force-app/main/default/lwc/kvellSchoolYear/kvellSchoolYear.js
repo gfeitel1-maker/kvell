@@ -11,12 +11,12 @@ import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     placedHours, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
-import { start, resume, keptOf, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, takeOrphans } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
 const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
 
@@ -267,6 +267,10 @@ export default class KvellSchoolYear extends LightningElement {
     disconnectedCallback() {
         this.leaving = true;
         this.closeEditors();
+        // Every save still waiting goes to the frame, which answers it: nothing is lost with the
+        // screen (SHOW-134); the Calendar shown again takes its own back.
+        handOff(this.saves);
+        this.saves = NO_SAVES;
         // A school-calendar file read and not yet added is held too, for when the admin comes back
         // (SETUP-43, SHOW-134); never while its days are being added.
         if (this.file && !this.addingDays) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
@@ -275,6 +279,10 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
     connectedCallback() {
+        // Saves handed to the frame when the Calendar last went, still waiting: back here, so an
+        // editor opened again takes its own back and nothing is sent or made twice (SHOW-134).
+        this.leaving = false;
+        this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('calendar:') || key.startsWith('specialDay:')));
         const held = kept(FILE_KEY);
         if (!held) return;
         letGo(FILE_KEY);
@@ -722,8 +730,16 @@ export default class KvellSchoolYear extends LightningElement {
             this.status = SAVING;
             return;
         }
+        // A new day pressed before the admin left: the day made since, never a second Add (SHOW-134).
+        const made = held ? { st: null, lost: false } : madeSpecial(this.chosen, this.source);
+        if (made.st) {
+            this.special = followSpecial(made.st, this.source);
+            this.status = '';
+            this.finishSpecialNow(false);
+            return;
+        }
         this.special = followSpecial(openSpecial(held, this.chosen, this.chosen), this.source);
-        this.status = '';
+        this.status = made.lost ? this.lostWords('special day') : '';
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
@@ -993,10 +1009,22 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         const back = kept(`calendar:program:${id}`);
+        // A new program pressed before the admin left: the program made since, never a second Add (SHOW-134).
+        const made = id === 'new' && madeFrom(back, this.programs, (x) => (x.name ?? '').trim() === back.making.name);
+        if (made) {
+            letGo('calendar:program:new');
+            this.programId = made.id;
+            this.programEd = resume({ draft: { ...back.draft, id: made.id }, baseline: this.programDraft(made) });
+            this.removingProgram = false;
+            this.status = '';
+            this.focusAfter = '.kv-panel-title';
+            this.finishProgram(false);
+            return;
+        }
         this.programEd = back ? resume(back) : start(this.programDraft(held));
         if (back && held) this.programEd = follow(this.programEd, this.programDraft(held), nameOf(held));
         this.removingProgram = false;
-        this.status = '';
+        this.status = id === 'new' && back?.making ? this.lostWords(word('program', this.words)) : '';
         this.focusAfter = '.kv-panel-title';
         if (back && heldReason(this.programEd) !== 'refused') this.finishProgram(false);
     }
@@ -1210,6 +1238,8 @@ export default class KvellSchoolYear extends LightningElement {
             change: (r) => ({ type: 'saveRecord', kind: 'program', record: r }),
             about: {
                 key: `calendar:program:${id}`,
+                // A new one: found again once made, never made twice (SHOW-134).
+                isNew: id === 'new',
                 known: before,
                 matches: (data) => Boolean(find(data)),
                 settle: (settled, data) => {
@@ -1464,9 +1494,23 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         const back = kept(key);
+        // A new placing pressed before the admin left: the placed day made since, never placed twice (SHOW-134).
+        const made = !draft.id && madeFrom(back, this.programDays, (x) => x.programId === back.draft.programId && x.date === back.draft.date);
+        if (made) {
+            letGo(key);
+            this.placingEd = resume({ draft: { ...back.draft, id: made.id }, baseline: this.placedDraft(made, back.draft) });
+            this.status = '';
+            this.finishPlacing(false);
+            return;
+        }
         this.placingEd = back ? resume(back) : start(draft);
-        this.status = '';
+        this.status = !draft.id && back?.making ? "The placing isn't in the list. Check the days placed before you press Place it again." : '';
         if (back && heldReason(this.placingEd) !== 'refused') this.finishPlacing(false);
+    }
+
+    /** A new one pressed before the admin left that isn't in the records: check before pressing again. */
+    lostWords(what) {
+        return `The new ${what} isn't in the list. Check the list before you press Add ${what} again.`;
     }
 
     placingKey(draft) {
@@ -1697,6 +1741,7 @@ export default class KvellSchoolYear extends LightningElement {
             change: (record) => ({ type: 'saveRecord', kind: 'programDay', record }),
             about: {
                 key: this.placingKey(d),
+                isNew: !d.id,
                 known: before,
                 matches: (data) => Boolean(placed(data)),
                 settle: (settled, data) => {

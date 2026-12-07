@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import KvellSchoolYear, { programFacts } from 'c/kvellSchoolYear';
 import { programRecord } from 'c/kvellCalendarRules';
 import KvellApp from 'c/kvellApp';
@@ -99,6 +100,7 @@ const errorsIn = (el, s) => $$(el, `${s} .kv-error, ${s} c-kvell-time-field, ${s
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('SETUP-82 the Calendar lists the center\'s special programs', () => {
@@ -740,3 +742,94 @@ describe('SHOW-134 a program or placing opened again while its save still waits'
     });
 });
 
+describe('SHOW-134 re-review: the Calendar\'s saves outlive the screen', () => {
+    const STORY = { name: 'Story Hour', active: true, roomId: null, place: 'Library', start: '10:00', end: '11:00', ageGroupId: null, childCount: null, staffNeeded: 1 };
+    const pressStory = async (el) => {
+        await click(el, '[data-action="add-program"]');
+        await type($(el, '[data-program="name"]'), 'Story Hour');
+        await choose($(el, 'input[name="program-where"][value="place"]'), 'place');
+        await type($(el, '[data-program="place"]'), 'Library');
+        await type($(el, 'c-kvell-time-field[data-program="start"]'), '10');
+        await type($(el, 'c-kvell-time-field[data-program="end"]'), '11');
+        await choose($(el, 'input[name="program-who"][value="staff"]'), 'staff');
+        await type($(el, '[data-program="staffNeeded"]'), '1');
+        await click(el, '[data-action="add-program-now"]');
+    };
+
+    test('SETUP-84 SHOW-134 a new program being made when the Calendar goes, back before its answer: Add takes that save back, never a second add', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressStory(el);
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        const back = render();
+        const again = saves(back);
+        await click(back, '[data-action="add-program"]');
+        expect([$(back, '[data-program="name"]').value, text(back, '.kv-status')]).toEqual(['Story Hour', 'Saving…']);
+        await click(back, '[data-action="add-program-now"]');
+        expect(again()).toEqual([]);
+        back.data = center({ programs: [GYM, CLUB, { id: 'p-new', ...STORY }] });
+        back.saved = { token, ok: true };
+        await flush();
+        expect(again()).toEqual([]);
+    });
+
+    test('SETUP-84 SHOW-134 its answer heard by the frame while the Calendar is gone: back, Add opens the program made with the change typed after the press', async () => {
+        const el = render();
+        const sent = saves(el);
+        await pressStory(el);
+        await type($(el, '[data-program="place"]'), 'Big library', 'change');
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: true });
+        const back = render(center({ programs: [GYM, CLUB, { id: 'p-new', ...STORY }] }));
+        const again = saves(back);
+        await click(back, '[data-action="add-program"]');
+        expect(text(back, '.kv-panel-title')).toBe('Story Hour');
+        expect($(back, '[data-action="add-program-now"]')).toBeNull();
+        expect(again()).toEqual([expect.objectContaining({ kind: 'program', record: expect.objectContaining({ id: 'p-new', place: 'Big library' }) })]);
+        expect(text(back, '.kv-status')).not.toMatch(/press Add/);
+    });
+
+    test('SETUP-86 SHOW-134 a placing being made when the Calendar goes, answered meanwhile: back, the same day places as the placing made, never placed twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        // A change finished while it is being placed waits for it.
+        await type($(el, 'c-kvell-time-field[data-place="start"]'), '9:30');
+        await type($(el, 'c-kvell-time-field[data-place="end"]'), '11');
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: true });
+        const placed = { id: 'pd-new', programId: 'p-gym', date: '2026-12-16', repeatUntil: null, skippedDates: [], start: null, end: null };
+        const back = render(center({ programDays: [GYM_DAYS, CLUB_DAY, placed] }));
+        const again = saves(back);
+        await click(back, '.day[data-date="2026-12-16"]');
+        await click(back, '[data-action="place-program"]');
+        // The placing made, changed: never a second Place it.
+        expect($(back, '[data-action="place-it"]')).toBeNull();
+        expect(again()).toEqual([expect.objectContaining({ kind: 'programDay', record: expect.objectContaining({ id: 'pd-new', start: '09:30', end: '11:00' }) })]);
+    });
+
+    test('SETUP-84 SHOW-134 a change to a program refused while the Calendar is gone comes back refused: nothing sent on opening', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        expect(sent()).toHaveLength(1);
+        const token = tokensOf.get(el)[0];
+        document.body.removeChild(el);
+        frameHeard({ token, ok: false, error: 'No.' });
+        const back = render();
+        const again = saves(back);
+        await click(back, '[data-program="p-gym"]');
+        expect([$(back, '[data-program="place"]').value, again()]).toEqual(['Big gym', []]);
+        expect($(back, '[data-action="try-program"]')).not.toBeNull();
+    });
+});

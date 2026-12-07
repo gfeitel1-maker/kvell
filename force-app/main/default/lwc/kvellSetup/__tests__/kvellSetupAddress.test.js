@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { toRecordFields, toCenterData } from 'c/kvellRecords';
 import { forgetKept } from 'c/kvellDraft';
+import { forgetOrphans } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name and address here is invented.
@@ -43,6 +44,7 @@ async function save(el) {
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     forgetKept();
+    forgetOrphans();
 });
 
 describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup', () => {

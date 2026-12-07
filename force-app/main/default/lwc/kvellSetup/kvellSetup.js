@@ -5,12 +5,12 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
-import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf } from 'c/kvellAutosave';
-import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
+import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans } from 'c/kvellAutosave';
+import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -390,15 +390,47 @@ export default class KvellSetup extends LightningElement {
         return Boolean(this.template.querySelector('c-kvell-import')?.isStillSaving());
     }
 
-    /** Leaving: each draft not saved is kept for when the admin comes back (SHOW-134). */
+    /**
+     * Leaving: each draft not saved is kept for when the admin comes back, and every save still
+     * waiting goes to the frame, which answers it (SHOW-134): nothing is lost with the screen.
+     */
     disconnectedCallback() {
+        let away = this.saves;
         for (const key of SECTIONS) {
             const st = this.edits[key];
             if (notSaved(st)) keep(`setup:${key}`, keptOf(st));
             else letGo(`setup:${key}`);
+            away = merge(away, st?.saves);
         }
-        if (this.special) this.keepSpecial(this.special);
+        if (this.special) {
+            this.keepSpecial(this.special);
+            away = merge(away, this.special.saves);
+        }
         keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
+        handOff(away);
+        this.saves = NO_SAVES;
+    }
+
+    /**
+     * Back on Setup: saves handed to the frame when it last went, still waiting, come back here, so a
+     * section or special day takes its own back and nothing is sent twice (SHOW-134).
+     */
+    connectedCallback() {
+        this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('setup:') || key.startsWith('specialDay:')));
+        const edits = { ...this.edits };
+        let taken = false;
+        for (const key of SECTIONS) {
+            const back = takeBack(this.saves, `setup:${key}`, edits[key]?.ed?.baseline ?? storedOf(key, this.source));
+            if (!back.st) continue;
+            this.saves = back.saves;
+            edits[key] = back.st;
+            this.resumeLater = this.resumeLater.filter((k) => k !== key);
+            taken = true;
+        }
+        if (taken) {
+            this.edits = edits;
+            this.status = SAVING;
+        }
     }
 
     /** A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134). */
@@ -441,6 +473,18 @@ export default class KvellSetup extends LightningElement {
 
     // ---------- autosave ----------
 
+    /** A section's check, run on `draft` in place of what the section holds (a change sent later). */
+    checkDraft(section, draft, check) {
+        const held = this.edits;
+        const st = held[section];
+        this.edits = { ...held, [section]: { ...st, ed: { ...st.ed, draft } } };
+        try {
+            return check();
+        } finally {
+            this.edits = held;
+        }
+    }
+
     /** One field typed in: kept in the section's draft, its errors (and its group's) gone; nothing sent. */
     typeIn(section, field, value) {
         this.edits = { ...this.edits, [section]: typed(this.edits[section], field, value, GROUPS[section] ?? []) };
@@ -465,9 +509,12 @@ export default class KvellSetup extends LightningElement {
         const out = finish(st, {
             // Enter and Try again are presses: they also send a draft held over a refusal or a change made elsewhere.
             byHand: focus,
-            check: () => made,
+            // The draft given is checked (the one finished, or a change sent after it once the section
+            // has gone), never one worked out before (SHOW-134).
+            check: (d) => (sameValues(d, st.ed.draft) ? made : this.checkDraft(section, d, checks[section])),
             change: (record) => ({ type: 'saveRecord', kind: 'center', record }),
-            about: { matches: made.matches ?? (() => true) },
+            // `key`: where the section's draft is kept, so a save answered after Setup has gone keeps it there.
+            about: { matches: made.matches ?? (() => true), key: `setup:${section}` },
             name: this.sectionLabel(section),
             prefix: 'setup'
         });
@@ -1050,8 +1097,16 @@ export default class KvellSetup extends LightningElement {
             this.status = SAVING;
             return;
         }
+        // A new day pressed before the admin left: the day made since, never a second Add (SHOW-134).
+        const made = held ? { st: null, lost: false } : madeSpecial('', this.source);
+        if (made.st) {
+            this.special = followSpecial(made.st, this.source);
+            this.status = '';
+            this.finishSpecialNow(false);
+            return;
+        }
         this.special = followSpecial(openSpecial(held, ''), this.source);
-        this.status = '';
+        this.status = made.lost ? "The new special day isn't in the list. Check the list before you press Add special day again." : '';
         // A draft kept from before is checked again: its errors show, or it is sent.
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }

@@ -3,7 +3,7 @@ import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { shortDate } from 'c/kvellDateTime';
-import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting } from 'c/kvellAutosave';
+import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting, madeFrom } from 'c/kvellAutosave';
 import { kept, letGo } from 'c/kvellDraft';
 import { idsOf, madeBy, aboutFor, waitingFor, forget, waiting } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -48,6 +48,24 @@ export function takeBack(saves, key, fresh) {
     const last = waitingFor(mine).at(-1);
     const ed = { draft: back?.draft ?? last.draft, baseline: last.draft };
     return { saves: forget(saves, { key }), st: { ...start(fresh), ed, saves: mine, again: true, status: SAVING } };
+}
+
+/**
+ * A new special day whose press was made before the admin left (kept with what finds it, SHOW-134):
+ * { st, lost }. `st`, the editor on the day made since, found again in the records (its label sent,
+ * not known before), with what was typed after the press, to send now; null when there is none.
+ * `lost`: the press was made but the day isn't in the records (refused, or its answer missed), said
+ * so the admin checks the list before pressing again.
+ */
+export function madeSpecial(where, data) {
+    const key = specialKey(null, where);
+    const back = kept(key);
+    if (!back?.making) return { st: null, lost: false };
+    const made = madeFrom(back, daysIn(data), (x) => (x.label ?? '').trim() === back.making.name);
+    if (!made) return { st: null, lost: true };
+    letGo(key);
+    const stored = specialDayDraft(made);
+    return { st: resume({ draft: { ...back.draft, id: made.id, original: stored.original }, baseline: stored }), lost: false };
 }
 
 /** The editor opened on `held` (or a new day on `date`): a draft kept from before comes back as it was. */
