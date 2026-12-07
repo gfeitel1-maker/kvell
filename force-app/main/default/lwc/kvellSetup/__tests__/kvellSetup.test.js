@@ -5,6 +5,7 @@ import { frameHeard } from 'c/kvellAutosave';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, tokenedSaves, resetPage } from 'kvell-test/testSupport';
 import { typeInto, errorsOf, markedWrong, isKvellField, descriptionOf } from 'kvell-test/fieldDriver';
+import { testHost } from 'kvell-test/testHost';
 
 function center(extra = {}) {
     const data = smallCenter();
@@ -37,8 +38,14 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
+/** The screen with the in-memory door behind it (testHost), each save answered when the test says. */
+function hosted(data = center()) {
+    const el = render(data);
+    return { el, host: testHost(el, data, { late: true }) };
+}
+
 /**
- * As the app answers a save: the records reload, then the save's own token is answered. `which`
+ * An answer made by hand, for the odd ones: the records given, then the save's own token. `which`
  * picks the save by the order sent (the last by default).
  */
 async function answer(el, data, { ok = true, which = -1 } = {}) {
@@ -166,7 +173,7 @@ describe('setup', () => {
     });
 
     test('SETUP-2 SHOW-134 the center\'s name, hours, open days and time zone are saved together, as each change is finished', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
         expect([field(el, 'name').value, field(el, 'openTime').value, field(el, 'closeTime').value, field(el, 'timeZone').value])
             .toEqual(['Maple Street Early Learning', '07:00', '18:00', 'America/New_York']);
@@ -190,12 +197,12 @@ describe('setup', () => {
         expect(shownZone(field(el, 'timeZone')).map((o) => o.textContent)).toEqual(['Eastern (New York)']);
         await choose(field(el, 'timeZone'), 'America/Chicago');
         expect(sent()).toHaveLength(1);
-        await answer(el, center({ name: 'Maple Street' }));
+        await host.answer();
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: {
             id: 'ctr', name: 'Maple Street', openTime: '07:30', closeTime: '18:00', openWeekdays: [2, 3, 4, 5, 6], timeZone: 'America/Chicago' } });
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
         // Saved only when the records show it (SETUP-7).
-        await answer(el, center({ name: 'Maple Street', openTime: '07:30', openWeekdays: [6, 2, 3, 4, 5], timeZone: 'America/Chicago' }));
+        await host.answer();
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
         expect($(el, '[data-section="center"] .unsaved')).toBeNull();
         expect([field(el, 'name').value, field(el, 'timeZone').value]).toEqual(['Maple Street', 'America/Chicago']);
@@ -360,9 +367,8 @@ describe('setup', () => {
     });
 
     test('SETUP-4 SHOW-134 absence reasons: add, rename, move up and down, each saved as it is done, in order', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
-        const data = () => center({ absenceReasons: sent().at(-1).record.absenceReasons });
         await open(el, 'reasons');
         const names = () => $$(el, '.reason-input').map((i) => i.value);
         expect(names()).toEqual(['Sick', 'Vacation', 'Training']);
@@ -373,7 +379,7 @@ describe('setup', () => {
         expect($(el, '.new-reason').value).toBe('');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', absenceReasons: ['Sick', 'Vacation', 'Training', 'Appointment'] } }]);
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        await answer(el, data());
+        await host.answer();
         await type($(el, '.new-reason'), 'Family');
         const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
         $(el, '.new-reason').dispatchEvent(enter);
@@ -382,18 +388,18 @@ describe('setup', () => {
         $(el, '.new-reason').dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
         await flush();
         expect(names()).toEqual(['Sick', 'Vacation', 'Training', 'Appointment', 'Family']);
-        await answer(el, data());
+        await host.answer();
         await type($$(el, '.reason-input')[1], 'Planned leave');
         expect(sent()).toHaveLength(2);
         await leave($$(el, '.reason-input')[1]);
         expect(sent()[2].record.absenceReasons).toEqual(['Sick', 'Planned leave', 'Training', 'Appointment', 'Family']);
-        await answer(el, data());
+        await host.answer();
         await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect(names()).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 5.');
         expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
         expect(sent()[3].record.absenceReasons).toEqual(['Sick', 'Training', 'Planned leave', 'Appointment', 'Family']);
-        await answer(el, data());
+        await host.answer();
         await click(el, '[data-key="reason-1"][data-by="-1"]');
         expect(names()[0]).toBe('Training');
         // At the top its Move up turns off, so focus goes to its name.
@@ -402,10 +408,12 @@ describe('setup', () => {
         expect($(el, '[data-key="reason-0"][data-by="-1"]').disabled).toBe(true);
         expect($(el, '[data-key="reason-0"][data-by="-1"]').getAttribute('aria-label')).toBe('Move Training up');
         expect($(el, '[data-key="reason-4"][data-by="1"]').disabled).toBe(true);
-        await answer(el, data());
+        await host.answer();
         await click(el, '[data-key="reason-3"][data-by="1"]');
         expect(names()).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
         expect(sent().at(-1).record.absenceReasons).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
+        await host.answer();
+        expect(host.data().center.absenceReasons).toEqual(['Training', 'Sick', 'Planned leave', 'Family', 'Appointment']);
     });
 
     test('SETUP-4 SHOW-135 removing a reason saves the list, so it asks first on its line; Keep or Escape keeps it', async () => {
@@ -1468,13 +1476,12 @@ describe('setup, saving once and what the rules would refuse', () => {
     });
 
     test('SETUP-11 moving a reason keeps focus on that reason and says where it went', async () => {
-        const el = render();
-        const sent = tokenedSaves(el, TOKEN);
+        const { el, host } = hosted();
         await open(el, 'reasons');
         await click(el, '[data-key="reason-2"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 2 of 3.');
         expect([focused(el).dataset.key, focused(el).dataset.by]).toEqual(['reason-1', '-1']);
-        await answer(el, center({ absenceReasons: sent().at(-1).record.absenceReasons }));
+        await host.answer();
         // At the top its Move up turns off, so focus goes to its name.
         await click(el, '[data-key="reason-1"][data-by="-1"]');
         expect($(el, '[role="status"]').textContent).toBe('Training is now number 1 of 3.');
@@ -1643,7 +1650,7 @@ describe('setup after the round 2 review', () => {
     });
 
     test('SETUP-12 Messages: the center\'s ways to send and its default; Outlook, Vonage and Teams are listed as not set up yet', async () => {
-        const el = render(center({ channels: ['email'], defaultChannel: 'email' }));
+        const { el, host } = hosted(center({ channels: ['email'], defaultChannel: 'email' }));
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
         expect($(el, '.form h2').textContent).toBe('How messages go to teachers');
@@ -1655,22 +1662,23 @@ describe('setup after the round 2 review', () => {
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email' } }]);
-        await answer(el, center({ channels: ['email', 'copy'], defaultChannel: 'email' }));
+        await host.answer();
         await choose(field(el, 'defaultChannel'), 'copy');
         expect(sent()[1]).toEqual({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'copy' } });
         // Saved only once the records hold it.
-        await answer(el, center({ channels: ['email', 'copy'], defaultChannel: 'copy' }));
+        await host.answer();
+        expect(host.data().center).toMatchObject({ channels: ['email', 'copy'], defaultChannel: 'copy' });
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
     });
 
     test('SETUP-12 no way ticked, or a default not among them, is refused in words; one way left becomes the default', async () => {
-        const el = render(center({ channels: ['email', 'copy'], defaultChannel: 'email', words: undefined }));
+        const { el, host } = hosted(center({ channels: ['email', 'copy'], defaultChannel: 'email', words: undefined }));
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'channels');
         const boxes = () => $$(el, '[data-channel]');
         await tick(boxes()[0], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.selected])).toEqual([['copy', true]]);
-        await answer(el, center({ channels: ['copy'], defaultChannel: 'copy' }));
+        await host.answer();
         await tick(boxes()[1], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose a way above first']);
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages. Copy needs nothing set up.']);
@@ -1745,10 +1753,8 @@ describe('SETUP-64 Import from a spreadsheet is one of Setup\'s sections', () =>
 });
 
 describe('SHOW-134 review: nothing queued is lost, nothing old written back, new days by press', () => {
-    const withDay = (data, id, fields) => ({ ...data, center: { ...data.center, specialDays: data.center.specialDays.map((x) => (x.id === id ? { ...x, ...fields } : x)) } });
-
     test('SETUP-7 SHOW-134 a change finished while a special day\'s save waits is not lost by Close: it is sent once that save is answered', async () => {
-        const el = render();
+        const { el, host } = hosted();
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'special');
         await click(el, '[data-edit="s-new"]');
@@ -1759,12 +1765,13 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         await leave(special(el, 'label'));
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="close-special"]');
-        await answer(el, withDay(center(), 's-new', { label: 'Staff day' }));
+        await host.answer();
         expect(sent()).toHaveLength(2);
         expect(sent()[1].record).toMatchObject({ id: 's-new', label: 'Staff day two' });
         expect($(el, '[role="status"]').textContent).toBe('Saving…');
-        await answer(el, withDay(center(), 's-new', { label: 'Staff day two' }));
+        await host.answer();
         expect($(el, '[role="status"]').textContent).toBe('Saved.');
+        expect(host.data().center.specialDays.find((d) => d.id === 's-new').label).toBe('Staff day two');
     });
 
     test('SETUP-7 SHOW-134 refused: a blur sends nothing again; Try again does, with what the records now hold in the fields not typed (D93)', async () => {
