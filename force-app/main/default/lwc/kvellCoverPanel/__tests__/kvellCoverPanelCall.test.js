@@ -49,8 +49,8 @@ describe('SHOW-85 how to reach each teacher, on their row', () => {
         expect([links('t-ben'), [...row(el, 't-ben').querySelectorAll('.contact span')].map((s) => s.textContent)]).toEqual([[], ['not an address', 'ask the office']]);
         // Nothing on record: no empty line.
         expect(row(el, 't-dov').querySelector('.contact')).toBeNull();
-        // The list stays alphabetical and nobody is hidden (D23).
-        expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        // Nobody is hidden: grouped by the facts, alphabetical within each group (D23, D98).
+        expect(all(el, '.option-name').map((n) => n.textContent)).toEqual(['Cara Float', 'Ana Example', 'Ben Sample', 'Dov Test']);
     });
 
     test('SHOW-85 without the teachers\' records the rows still read, with no contact line', () => {
@@ -77,7 +77,7 @@ describe('ACT-66 "Asked, waiting", the admin\'s own note for this window', () =>
         expect(sent).not.toHaveBeenCalled();
         // Another Assign cover, later in the same window: still ticked; the others are not.
         const next = render(data, { roomId: 'r-tod', start: '13:00', end: '14:00' });
-        expect(all(next, '.asked input').map((i) => [i.dataset.asked, i.checked])).toEqual([['t-ana', false], ['t-ben', false], ['t-cara', true], ['t-dov', false]]);
+        expect(all(next, '.asked input').map((i) => [i.dataset.asked, i.checked])).toEqual([['t-cara', true], ['t-dov', false], ['t-ana', false], ['t-ben', false]]);
         const again = next.shadowRoot.querySelector('[data-asked="t-cara"]');
         again.checked = false;
         again.dispatchEvent(new CustomEvent('change'));

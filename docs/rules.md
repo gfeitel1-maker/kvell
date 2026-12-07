@@ -26,7 +26,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R12 | Closed-day covers, inactive teachers or rooms, no age group, a child count that can't be judged, bad ratio | built |
 | R13 | The parts of a cover its room doesn't need are flagged | built |
 | R13a | Only when a center turns on the lead check (off by default, D74): a room that needs a teacher but has no lead present is flagged | built |
-| R14 | Assign cover lists every active teacher alphabetically, with facts and effects, no ranking | built |
+| R14 | Assign cover lists every active teacher with facts and effects, grouped by the facts for the stretch (free, on a break or planning time, in another room, not scheduled, already in this room, absent last; SHOW-100, SHOW-101) and alphabetical within each group, never ranked or suggested (D23, D98) | built |
 | R15 | Undo, one step at a time | built |
 | R16 | Every change recorded in history | built |
 | R17 | Removing an absence never removes a cover | later (server) |
