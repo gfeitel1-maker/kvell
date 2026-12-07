@@ -7,7 +7,7 @@
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
+import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, placeName, programLine } from 'c/kvellGrid';
 import { roundUp, isNew } from 'c/kvellRoundUp';
@@ -191,12 +191,11 @@ async function readTeacherWeek(session, args) {
     const lines = [heading(session, date), `${teacher.name.trim()}'s week${teacher.active === false ? ` (no longer an active ${word('teacher', data.words)})` : ''}`];
     for (const day of weekOf(date)) {
         const plan = planDay(data, day);
+        // R30: a closed day still lists a special program the teacher covers that day.
+        const segs = plan.closed && !plan.programsOnly ? [] : dayOf(data, teacher.id, day);
         let said;
-        if (plan.closed) said = 'Closed';
-        else {
-            const segs = dayOf(data, teacher.id, day);
-            said = segs.length ? segs.map((s) => `${placeText(s, data)} ${spoken(s.start, s.end)}`).join('; ') : 'Not scheduled';
-        }
+        if (segs.length) said = segs.map((s) => `${placeText(s, data)} ${spoken(s.start, s.end)}`).join('; ');
+        else said = plan.closed ? 'Closed' : 'Not scheduled';
         lines.push(`- ${shortDate(day)}: ${said}`);
     }
     lines.push('', `This is where Kvell has them from their ${word('usualSchedule', data.words)}, ${word('cover', data.words)}s and ${word('absence', data.words)}s now; ${word('absence', data.words)} ${word('reasons', data.words)} are never shown. It is not their hours or pay: Kvell doesn't keep those.`);
@@ -489,7 +488,7 @@ export function acceptChange(data, request) {
     const reach = addDays(record.startDate, HOLD_AFTER);
     if (last > reach) throw new Refusal(`Kvell can't hold all of these days at once to check them against the ${w('absence')} records (it can hold ${shortDate(record.startDate)} to ${shortDate(reach)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`);
     const center = data.center ?? {};
-    const isOpen = (date) => !(Array.isArray(center.openWeekdays) && !center.openWeekdays.includes(weekdayOf(date))) && !(center.specialDays ?? []).some((s) => s.date === date && s.closed && !(s.roomIds ?? []).length);
+    const isOpen = (date) => !(Array.isArray(center.openWeekdays) && !center.openWeekdays.includes(weekdayOf(date))) && !specialDaysOn(center.specialDays, date).some((s) => s.closed && !(s.roomIds ?? []).length);
     const overlaps = (a, b) => (!a.start && !a.end) || (!b.start && !b.end) || (a.start < b.end && b.start < a.end);
     const coversAll = (held, wanted) => {
         if (held.some((h) => !h.start && !h.end)) return true;

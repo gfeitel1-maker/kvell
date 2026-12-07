@@ -743,7 +743,7 @@ describe('setup', () => {
         await click(el, '[data-save="center"]');
         // As in Salesforce: a refusal is shown, the records reload unchanged, then the save is answered (kvellSalesforceApp, ACT-12).
         await answer(el, unchanged(), { ok: false });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         expect(field(el, 'name').value).toBe('Maple Street');
         expect(unsaved()).toEqual(['center']);
         await open(el, 'words');
@@ -769,7 +769,7 @@ describe('setup', () => {
         expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         // The removal is refused: the day stays.
         await answer(el, unchanged(), { ok: false, which: 4 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         expect($(el, 'tr[data-id="s-mid"]')).not.toBeNull();
         expect([special(el, 'date').value, special(el, 'label').value]).toEqual(['2027-01-04', 'Snow']);
         expect(unsaved()).toEqual(['center', 'words', 'reasons', 'special']);
@@ -778,12 +778,12 @@ describe('setup', () => {
         const wordsSaved = unchanged();
         wordsSaved.words = { rooms: 'classrooms', room: ' classroom ', teacher: 'teacher' };
         await answer(el, wordsSaved, { which: 1 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         expect(unsaved()).toEqual(['center', 'reasons', 'special']);
         expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         // A yes whose records hold no center reads as not saved.
         await answer(el, { rooms: data.rooms, words: wordsSaved.words }, { which: 2 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         expect(unsaved()).toEqual(['center', 'reasons', 'special']);
         expect(special(el, 'label').value).toBe('Snow');
         // Then the special day is saved and its editor closes; the center and the list, saved again, are too.
@@ -793,12 +793,12 @@ describe('setup', () => {
         all.center.specialDays.push({ id: 's-unnamed', date: '2027-01-04', closed: true });
         all.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true });
         await answer(el, all, { which: 3 });
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         expect($(el, '.editor')).toBeNull();
         await open(el, 'reasons');
         await click(el, '[data-save="reasons"]');
         await answer(el, all);
-        expect(status()).toBe('Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.');
+        expect(status()).toBe('Not saved: Salesforce said no. Your changes are still here to try again.');
         await open(el, 'center');
         await click(el, '[data-save="center"]');
         await answer(el, all);
@@ -1019,7 +1019,7 @@ describe('setup', () => {
 });
 
 describe('setup, saving once and what the rules would refuse', () => {
-    const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+    const NOT_YET = 'Not saved: Salesforce said no. Your changes are still here to try again.';
     const status = (el) => $(el, '[role="status"]').textContent;
 
     test('SETUP-6 a special day naming a room no longer in use is refused in words, on the rooms, until it is unticked', async () => {

@@ -136,14 +136,15 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const absentCovers = new Set(open ? plan.problems.filter((p) => p.kind === 'coverDuringAbsence').map((p) => p.coverId) : []);
     for (const coverId of absentCovers) {
         const cover = coversById.get(coverId);
-        coverageRooms.add(cover.roomId);
+        const placeId = cover.programId ?? cover.roomId; // a special program's cover names the program (R29)
+        coverageRooms.add(placeId);
         coverage.push({
             id: `absent-cover-${coverId}`,
             mark: 'kv-mark-cover',
             title: teacherName(cover.teacherId),
-            detail: `${Word('covering', words)} ${roomName(cover.roomId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
+            detail: `${Word('covering', words)} ${roomName(placeId)}, ${clip(cover)}, while ${w('absent')}: it fills nothing`,
             tag: '',
-            actions: [{ key: 'grid', label: 'Open in Coverage', roomId: cover.roomId }]
+            actions: [{ key: 'grid', label: 'Open in Coverage', roomId: placeId }]
         });
     }
     if (noLeadRooms.length) {

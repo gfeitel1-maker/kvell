@@ -1318,3 +1318,25 @@ describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
         expect(el.shadowRoot.querySelector('c-kvell-teacher-day').plan.date).toBe('2026-12-15');
     });
 });
+
+describe('Kvell app shell, links between screens', () => {
+    test('MSG-14 a failed message opened from Today reaches To send, which opens it on Sent and failed, chosen (U3)', async () => {
+        const el = render(smallCenter({ messages: [{ id: 'm5', teacherId: 't-ben', date: TUESDAY, status: 'failed', result: 'Bounced.' }] }));
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend', messageId: 'm5' } }));
+        await flush();
+        await flush();
+        const toSend = el.shadowRoot.querySelector('c-kvell-to-send');
+        expect([
+            el.shadowRoot.querySelector('.title').textContent,
+            toSend.shadowRoot.querySelector('[data-section="history"]').getAttribute('aria-selected'),
+            toSend.shadowRoot.querySelector('.kv-panel-title')?.textContent.trim()
+        ]).toEqual(['To send', 'true', 'Ben Sample']);
+        // Chosen from the list of screens, To send opens with nothing chosen.
+        go(el, 'home');
+        await flush();
+        go(el, 'tosend');
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-to-send').shadowRoot.querySelector('[data-panel="message"]')).toBeNull();
+    });
+});

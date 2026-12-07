@@ -9,7 +9,9 @@ const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Satur
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
 const byName = new Intl.Collator('en', { numeric: true }).compare;
-const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+const NOT_SAVED = 'Not saved yet. Your changes are still here to try again.';
+/** Salesforce's own reason, without its closing full stop: "Not saved: …" (ACT-12). */
+const notSaved = (why) => (why ? `Not saved: ${why}. Your changes are still here to try again.` : NOT_SAVED);
 // Words no screen uses yet, so Setup doesn't offer them. Time off, request and requests (U15) wait for
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
 // one would change nothing.
@@ -181,10 +183,13 @@ export default class KvellSetup extends LightningElement {
             this.refused = without(this.refused, key);
         } else {
             p.failed?.(records);
-            this.refused = { ...this.refused, [key]: true };
+            // Salesforce's words, kept to say until this section saves (a yes without the records has none).
+            const why = !value.ok && typeof value.error === 'string' ? value.error.trim().replace(/[.!]+$/, '') : '';
+            this.refused = { ...this.refused, [key]: why };
         }
         // "Saved." only once nothing is refused and still unsaved, and nothing else is waiting.
-        if (Object.keys(this.refused).some((k) => this.stillRefused(k))) this.status = NOT_SAVED;
+        const standing = Object.keys(this.refused).filter((k) => this.stillRefused(k));
+        if (standing.length) this.status = notSaved(standing.map((k) => this.refused[k]).filter(Boolean).at(-1));
         else this.status = Object.keys(this.pending).length ? 'Saving…' : 'Saved.';
     }
 
