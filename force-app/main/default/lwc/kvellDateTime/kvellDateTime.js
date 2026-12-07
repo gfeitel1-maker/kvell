@@ -22,13 +22,15 @@ const HHMM = (h, m) => `${pad(h)}:${pad(m)}`;
 const ofMinutes = (minutes) => (minutes >= 1440 ? null : HHMM(Math.floor(minutes / 60), minutes % 60));
 // Excel's 1900 date system: January 1, 2000 to December 31, 2099, so a small number is never a date.
 const isSerial = (n) => n >= 36526 && n < 73052;
+// A workbook saved with Excel's 1904 date system counts from January 1, 1904: 1462 days later than 1900's.
+const DAYS_1904 = 1462;
 
 /**
  * A time as a person types it or a file holds it, as "HH:MM"; '' when blank; null when it isn't a
  * time. Reads "7:30", "730a", "7:30 PM", "7.30 p.m.", "14:00", "7", "12:30:00 PM", "noon",
  * "12 noon", "midnight", a spreadsheet's date and time ("2026-09-07 12:00"), and a number: a whole
  * number is an hour (as written), a fraction below 1 is Excel's time of day, and a date's number with
- * a fraction is its time of day.
+ * a fraction is its time of day. `date1904`: the number comes from a workbook using Excel's 1904 date system.
  *
  * One rule for a time written without AM or PM, as a center's day runs (SETUP-77): 6 to 11 are the
  * morning, 12 is noon, 1 to 5 the afternoon; 0, 13 to 23, and an hour written with a leading zero
@@ -41,11 +43,11 @@ const isSerial = (n) => n >= 36526 && n < 73052;
  * - `twelveHour` (with 'ask'): the sheet writes AM and PM elsewhere, so any hour from 1 to 9 written
  *   with one digit and no AM or PM is asked as well.
  */
-export function readTime(value, { unsure = 'guess', twelveHour = false } = {}) {
+export function readTime(value, { unsure = 'guess', twelveHour = false, date1904 = false } = {}) {
     if (typeof value === 'number') {
         if (Number.isInteger(value)) return value >= 0 && value <= 23 ? readTime(String(value), { unsure, twelveHour }) : null;
         if (value > 0 && value < 1) return ofMinutes(Math.round(value * 1440));
-        return isSerial(value) ? ofMinutes(Math.round((value - Math.floor(value)) * 1440)) : null;
+        return isSerial(date1904 ? value + DAYS_1904 : value) ? ofMinutes(Math.round((value - Math.floor(value)) * 1440)) : null;
     }
     let s = String(value ?? '').trim().toLowerCase();
     if (!s) return '';
@@ -90,7 +92,8 @@ export function localToday() {
  * a date. Month before day, as US centers and schools write it: "2026-12-08", "2026/12/8", "12/8",
  * "12/8/26", "12-8-2026", "Dec 8", "Tue, Dec 8, 2026", "Monday, December 8th 2026", "8 December",
  * "Sept. 7 2027"; a date followed by a time ("9/7/2026 0:00", "2026-09-07T00:00:00") is its date; a
- * number is Excel's date number (2000 to 2099 only). A date written without a year needs one option:
+ * number is Excel's date number (2000 to 2099 only; counted from 1904 with `date1904`, as a workbook
+ * saved with Excel's 1904 date system holds it). A date written without a year needs one option:
  * - `today` (a typed date, SETUP-77): the next such date from two months before today on, so in
  *   December "Jun 11" is next June and "Nov 30" last week; "today" and "tomorrow" are read too.
  * - `yearStart` (a school calendar's file, SETUP-45): the school year starting that September,
@@ -100,8 +103,11 @@ export function localToday() {
  * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
  * text after it.
  */
-export function readDate(value, { today, yearStart, textAfter = false } = {}) {
-    if (typeof value === 'number') return isSerial(value) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * DAY_MS).toISOString().slice(0, 10) : null;
+export function readDate(value, { today, yearStart, textAfter = false, date1904 = false } = {}) {
+    if (typeof value === 'number') {
+        const serial = date1904 ? value + DAYS_1904 : value;
+        return isSerial(serial) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10) : null;
+    }
     const s = String(value ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
     if (!s) return '';
     const base = isDate(today) ? today : null;
