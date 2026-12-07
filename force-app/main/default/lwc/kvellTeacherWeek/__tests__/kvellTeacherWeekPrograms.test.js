@@ -52,7 +52,7 @@ describe('special programs on a teacher\'s days', () => {
         const week = buildWeek({ data: data(), today: MONDAY, teacherId: 't-ana', offset: 0 });
         expect(week.columns.map((c) => c.date)).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', SATURDAY]);
         const saturday = week.columns.at(-1);
-        expect(saturday.dayNote).toBe('Closed day');
+        expect(saturday.note).toBe('Closed day');
         expect(saturday.state).toBe('closed');
         expect(saturday.headHint).toBe(", Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Open this day in Coverage.");
         expect(saturday.segments.filter((s) => !s.hidden).map((s) => s.label)).toEqual(['Covering Saturday Family Gym']);
@@ -64,8 +64,7 @@ describe('special programs on a teacher\'s days', () => {
         Object.assign(el, { data: data(), today: MONDAY, teacherId: 't-ana' });
         document.body.appendChild(el);
         await flush();
-        const head = el.shadowRoot.querySelector(`.day-head[data-date="${SATURDAY}"]`);
-        expect(head.querySelector('.day-note').textContent).toBe('Closed day');
+        expect(el.shadowRoot.querySelector(`.column[data-date="${SATURDAY}"] .note`).textContent).toBe('Closed day');
         // Dropping a usual block there is refused as a closed day (TEACH-41).
         const block = data().usualBlocks.find((b) => b.teacherId === 't-ana');
         const refused = KvellTeacherWeek.prototype.dropRefusal.call({ view: week, input: { data: data(), today: MONDAY } }, block, { date: SATURDAY, weekday: 6, start: '09:00', end: '10:00' }, false);

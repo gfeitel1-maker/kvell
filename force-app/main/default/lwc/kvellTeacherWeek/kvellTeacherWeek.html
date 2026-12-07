@@ -86,7 +86,6 @@
                         <button key={column.key} class={column.headClass} aria-current={column.ariaCurrent} data-date={column.date} onclick={openDay}>
                             <span class="day-name">{column.name}</span>
                             <span lwc:if={column.isToday} class="kv-today">Today</span>
-                            <span lwc:if={column.dayNote} class="day-note kv-label">{column.dayNote}</span>
                             <span class="sr">{column.headHint}</span>
                         </button>
                     </template>

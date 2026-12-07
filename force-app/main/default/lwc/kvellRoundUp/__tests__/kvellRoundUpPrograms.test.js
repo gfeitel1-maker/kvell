@@ -76,7 +76,8 @@ describe('special programs on Today', () => {
         expect(saturday.nothingToPrint).toBe('');
         const print = saturday.plan.find((p) => p.key === 'print');
         expect(print.disabled).toBe(false);
-        expect(print.choices.map((c) => c.label)).toEqual(['Only rooms with changes or covers (1)', 'Every special program (1)', 'A one-page day summary']);
+        expect(print.choices.map((c) => c.label)).toEqual(['Every special program (1)', 'A one-page day summary']);
+        expect(saturday.plan.find((p) => p.key === 'copy').note).toBe('Copies covers and special programs under, for a message.');
         expect(saturday.plan.find((p) => p.key === 'copy').disabled).toBe(false);
         expect(saturday.summaryText).toContain('Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM');
         expect(changedRooms(data, SATURDAY)).toEqual(['p-gym']);

@@ -647,9 +647,9 @@ export function buildWeek({ data, today, teacherId, offset }) {
             problemsLabel: `${fullDate}: ${word('problem', words)} notes`,
             problems: (day.problems ?? []).map((text, i) => ({ key: `${day.date}-p${i}`, text })),
             segments: [],
-            note: '',
-            // TEACH-55: a closed day drawn for a special program says it is closed under its date.
-            dayNote: day.programs ? Word('closedDay', words) : ''
+            // TEACH-55: a closed day drawn for a special program says so at the top of its column, on the
+            // grey of closed time (in the body, so a long heading never widens the days' heads).
+            note: day.programs ? Word('closedDay', words) : ''
         };
         const whole = (kind, text) => {
             column.segments.push({ key: `${day.date}-${kind}`, className: `seg seg_whole kv-mark-${kind === 'notLoaded' ? 'unknown' : 'closed'}`, style: at(range.start, range.end), label: text, said: `${fullDate}: ${text}` });

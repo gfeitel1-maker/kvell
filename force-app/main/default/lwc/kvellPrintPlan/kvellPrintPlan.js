@@ -116,7 +116,11 @@ export default class KvellPrintPlan extends LightningElement {
             });
         if (only) {
             const scope = `Only ${w('rooms')} with changes or ${plural(w('cover'))}`;
-            return { ...base, rooms, dayNote, scope: `${scope}: ${rooms.length} of ${plan.rooms.length} ${w(plan.rooms.length === 1 ? 'room' : 'rooms')}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
+            // Out of how many, rooms and special programs each named (SHOW-123): "4 of 30 rooms and 1 special program".
+            const programs = plan.rooms.filter((r) => r.kind === 'program').length;
+            const roomCount = plan.rooms.length - programs;
+            const of = [roomCount && `${roomCount} ${w(roomCount === 1 ? 'room' : 'rooms')}`, programs && `${programs} ${w(programs === 1 ? 'program' : 'programs')}`].filter(Boolean).join(' and ') || `0 ${w('rooms')}`;
+            return { ...base, rooms, dayNote, scope: `${scope}: ${rooms.length} of ${of}`, note: rooms.length ? '' : `No ${w('rooms')} with changes or ${plural(w('cover'))} today.` };
         }
         return { ...base, rooms, dayNote, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
     }

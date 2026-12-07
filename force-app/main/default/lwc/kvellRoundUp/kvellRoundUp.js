@@ -275,7 +275,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
           ].join('\n');
     const dayPlan = [
         printAction(data, today, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length),
-        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural(w('cover'))} and ${w('rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
+        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural(w('cover'))} and ${w(programsOnly ? 'programs' : 'rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
     ];
 
     return {
@@ -359,7 +359,8 @@ function printAction(data, today, open, roomCount, programCount = 0) {
     const every = !programCount ? `Every ${w('room')} (${roomCount})` : !roomCount ? `Every ${w('program')} (${programCount})` : `Every ${w('room')} and ${w('program')} (${roomCount + programCount})`;
     const page = !programCount ? w('room') : !roomCount ? w('program') : `${w('room')} or ${w('program')}`;
     const choices = [
-        changed && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural(w('cover'))} (${changed})` },
+        // With only programs to print (a closed day), every program is the same as the changed ones.
+        changed && roomCount && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural(w('cover'))} (${changed})` },
         { value: 'all', label: every },
         { value: 'summary', label: 'A one-page day summary' }
     ].filter(Boolean);
