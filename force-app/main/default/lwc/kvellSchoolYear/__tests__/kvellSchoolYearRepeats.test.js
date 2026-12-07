@@ -89,20 +89,20 @@ describe('SETUP-71 the Calendar shows each repeat on every day it applies', () =
         expect(day(el, '2026-12-25').className).not.toContain('day_early');
         expect(day(el, '2027-02-05').className).not.toContain('day_early');
         expect(day(el, '2026-12-10').className).not.toContain('day_early');
-        expect(day(el, '2026-12-11').getAttribute('aria-label')).toBe('Friday, December 11, 2026: Friday early close, closes 3:30 pm, every Friday until Fri, Jan 29, 2027 (1 day taken off)');
+        expect(day(el, '2026-12-11').getAttribute('aria-label')).toBe('Friday, December 11, 2026: Friday early close · Closes at 3:30 PM, every Friday until Fri, Jan 29, 2027 (1 day taken off)');
         // Said once a month in the year's list of special days (U13).
         const notes = (node, prefix) => $$(node, 'aside .year-notes .note').map((n) => n.textContent).filter((n) => n.includes(prefix));
-        expect(notes(el, 'Dec')).toEqual(['Fridays, Dec 4 to 18 Friday early close · Closes 3:30 PM']);
-        expect(notes(el, 'Jan')).toEqual(['Fridays, Jan 1 to 29 Friday early close · Closes 3:30 PM']);
+        expect(notes(el, 'Dec')).toEqual(['Fridays, Dec 4 to 18 Friday early close · Closes at 3:30 PM']);
+        expect(notes(el, 'Jan')).toEqual(['Fridays, Jan 1 to 29 Friday early close · Closes at 3:30 PM']);
         // A repeat with one day in the month is said by its date.
         const one = render(center([{ ...FRIDAYS, date: '2027-02-26', repeatUntil: '2027-03-26', skippedDates: [] }]));
-        expect(notes(one, 'Feb')).toEqual(['Feb 26 Friday early close · Closes 3:30 PM']);
+        expect(notes(one, 'Feb')).toEqual(['Feb 26 Friday early close · Closes at 3:30 PM']);
     });
 
     test('choosing a Friday lists the repeat, saying how it repeats', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-18"]');
-        expect(text(el, '.special-list .kv-row-what span')).toBe('Closes 3:30 PM · every Friday until Fri, Jan 29, 2027 (1 day taken off)');
+        expect(text(el, '.special-list .kv-row-what span')).toBe('Closes at 3:30 PM · every Friday until Fri, Jan 29, 2027 (1 day taken off)');
         expect(repeatWords({ ...FRIDAYS, skippedDates: ['2026-12-25', '2027-01-01', '2026-12-10'] })).toBe('every Friday until Fri, Jan 29, 2027 (2 days taken off)');
         expect(repeatWords({ ...FRIDAYS, repeatUntil: null })).toBe('');
     });

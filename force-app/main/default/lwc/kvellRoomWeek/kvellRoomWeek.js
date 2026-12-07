@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays } from 'c/kvellGrid';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays, closedDayText } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
@@ -124,7 +124,7 @@ function layOut({ data, today, roomId, weeks }) {
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
     // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
-    // room needs each day is in the day's heading.
+    // room needs each day shows in its counts (D103) and is said with the day's list.
     const header = { line: [groupNames(room, data), childText(room.childCount), napText(room, words)].join(' · ') };
     // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one teacher's week (U17).
     const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
@@ -161,7 +161,12 @@ function groupNames(room, data) {
     return [...known.map(nameOf), ...missing].join('; ');
 }
 
-/** One day of the room: its heading, what it needs, and its coverage column (or why there's none). */
+/**
+ * One day of the room: its heading and its coverage column (or why there's none). The heading shows
+ * no need (D103: the counts say it; the day's list says it to a screen reader); a closed day's
+ * column says the center's word ("Closed day") and its heading any special day's name, with the
+ * whole sentence on hover and to a screen reader (D104).
+ */
 function dayColumn({ date, plan, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
@@ -186,13 +191,14 @@ function dayColumn({ date, plan, room, name, range, today, data }) {
     const roomName = `${name}, ${said}`;
     const column = coverageColumn({ planned, room, roomName, range, words });
     if (!planned.hours) {
-        const closed = label || Word('closedDay', words);
-        const segments = column.segments.map((s) => ({ ...s, label: closed, title: `${roomName}: ${closed}.`, ariaLabel: `${roomName}: ${closed}.` }));
-        return { ...base, needs: closed, special: label, segments, columnClass: 'column' };
+        // The center closed (D104's sentence), or only this room (its special day's name, or the word).
+        const sentence = plan.closed ? closedDayText(data, date, today) : `${roomName}: ${label || Word('closedDay', words)}.`;
+        const segments = column.segments.map((s) => ({ ...s, label: Word('closedDay', words), title: sentence, ariaLabel: sentence }));
+        return { ...base, needs: '', listLabel: `${said}, ${Word('closedDay', words)}`, special: label, segments, columnClass: 'column' };
     }
     const usual = usualRoomBlocks(data, date).filter((b) => b.roomId === room.id);
     const segments = column.segments.map((s) => (s.className.includes('kv-mark-closed') ? s : withWho(s, whoIn(plan, usual, room.id, s, data))));
-    return { ...base, needs: column.needs, special: label, segments, columnClass: 'column' };
+    return { ...base, needs: '', listLabel: `${said}, ${column.needs}`, special: label, segments, columnClass: 'column' };
 }
 
 const overlap = (a, from, to) => Math.max(0, Math.min(toMinutes(a.end), to) - Math.max(toMinutes(a.start), from));

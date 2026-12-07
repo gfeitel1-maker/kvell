@@ -385,7 +385,7 @@ describe('Kvell app shell, home', () => {
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
         expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
         expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
-        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home']);
+        expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home', 'day']);
         const screens = [
             ['calendar', 'c-kvell-school-year', 'Calendar'],
             ['rooms', 'c-kvell-rooms', 'Rooms'],
@@ -690,7 +690,7 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
-    test('SHOW-21 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs', async () => {
+    test('SHOW-21 SHOW-112 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs; Coverage its rooms', async () => {
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
@@ -703,6 +703,7 @@ describe('Kvell app shell, home', () => {
         const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
             ['home', String(listed), `, ${listed} to check`],
+            ['day', String(rooms), `, ${rooms} ${rooms === 1 ? 'room' : 'rooms'} to cover today`],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
@@ -1214,12 +1215,13 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         expect(shown()).toBe('2026-12-28');
     });
 
-    test('SHOW-44 Calendar opens the school year setup; the list of screens names Coverage and Calendar by what they hold', async () => {
+    test('SHOW-44 SHOW-112 Calendar opens the school year setup; the list of screens shows counts, never descriptions', async () => {
         const el = render();
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
-        expect(items.filter((i) => ['day', 'calendar'].includes(i.key)).map((i) => [i.key, i.label, i.hint])).toEqual([
-            ['day', 'Coverage', 'day to month'],
-            ['calendar', 'Calendar', 'school year']
+        expect(items.some((i) => i.hint)).toBe(false);
+        expect(items.filter((i) => ['day', 'calendar'].includes(i.key)).map((i) => [i.key, i.label])).toEqual([
+            ['day', 'Coverage'],
+            ['calendar', 'Calendar']
         ]);
         go(el, 'calendar');
         await flush();
@@ -1289,5 +1291,30 @@ describe('SETUP-60 a center with no rooms or no teachers opens on the first setu
         const el = render();
         await flush();
         expect([q(el, '.title').textContent, q(el, 'c-kvell-first-run')]).toEqual(['Today', null]);
+    });
+});
+
+describe('SHOW-107 SHOW-108 Coverage on a closed day (D104)', () => {
+    test('the Rooms and Teachers views say why in one sentence and offer the next open day, which Coverage moves to', async () => {
+        const data = smallCenter({ center: { ...smallCenter().center, openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's1', date: '2026-12-14', label: 'Staff training', closed: true }] } });
+        const el = await renderDay(data);
+        expect([view(el).closedText, view(el).nextOpenDay]).toEqual(['', null]);
+        // Saturday: the weekday it never opens, and the next open day skips Monday's closed special day.
+        for (let i = 0; i < 5; i++) nav(el, 'next').click();
+        await flush();
+        expect([view(el).plan.date, view(el).closedText, view(el).nextOpenDay]).toEqual(['2026-12-12', "Saturday, December 12 is a closed day. The center doesn't open on Saturdays.", '2026-12-15']);
+        view(el).dispatchEvent(new CustomEvent('opennextday', { detail: { date: view(el).nextOpenDay } }));
+        await flush();
+        expect([view(el).plan.date, view(el).closedText, el.shadowRoot.querySelector('.date').textContent]).toEqual(['2026-12-15', '', 'Tuesday, December 15, 2026']);
+        // The Teachers view gets the same sentence, "Today" on today.
+        el.today = '2026-12-14';
+        el.shadowRoot.querySelector('[data-view="teachers"]').click();
+        el.shadowRoot.querySelector('[data-nav="today"]').click();
+        await flush();
+        const day = el.shadowRoot.querySelector('c-kvell-teacher-day');
+        expect([day.closedText, day.nextOpenDay]).toEqual(['Today is a closed day. Staff training.', '2026-12-15']);
+        day.dispatchEvent(new CustomEvent('opennextday', { detail: { date: '2026-12-15' } }));
+        await flush();
+        expect(el.shadowRoot.querySelector('c-kvell-teacher-day').plan.date).toBe('2026-12-15');
     });
 });

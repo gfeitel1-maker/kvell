@@ -443,9 +443,9 @@ describe('setup', () => {
         const rows = $$(el, '.days tbody tr');
         expect(rows.map((r) => [...r.querySelectorAll('td')].slice(0, 4).map((td) => td.textContent))).toEqual([
             // Dates as Kvell writes them everywhere, the year only when it isn't this year's (U11).
-            ['Fri, Dec 18', 'Staff training', 'Closes 1:00 PM', 'Pre-K'],
-            ['Mon, Dec 7', 'Late start', 'Opens 9:00 AM', 'Whole center'],
-            ['Thu, Nov 26 (past)', 'Thanksgiving', 'Closed day (closed all day)', 'Whole center']
+            ['Fri, Dec 18', 'Staff training', 'Closes at 1:00 PM', 'Pre-K'],
+            ['Mon, Dec 7', 'Late start', 'Opens at 9:00 AM', 'Whole center'],
+            ['Thu, Nov 26 (past)', 'Thanksgiving', 'Closed day', 'Whole center']
         ]);
         expect($$(el, '.days thead th').map((th) => th.textContent)).toEqual(['Date', 'Name', 'What changes', 'Rooms', 'Actions']);
         expect($(el, '.days caption').textContent).toBe('Special days, latest date first');
@@ -608,9 +608,9 @@ describe('setup', () => {
             [['12:00', '10:00'], ['Closing must be after opening.']],
             [['06:00', ''], ['The center usually opens at 7:00 AM. A special day can open later, not earlier.']],
             [['', '19:00'], ['The center usually closes at 6:00 PM. A special day can close earlier, not later.']],
-            [['18:00', ''], ['That leaves no open hours. To close for the day, choose "Closed day: closed all day".']],
+            [['18:00', ''], ['That leaves no open hours. To close for the day, choose "Closed all day".']],
             [['07:00', '18:00'], ['Those are the usual hours: a special day must change something.']],
-            [['', '07:00'], ['That leaves no open hours. To close for the day, choose "Closed day: closed all day".']]
+            [['', '07:00'], ['That leaves no open hours. To close for the day, choose "Closed all day".']]
         ];
         for (const [[openTime, closeTime], expected] of tries) {
             await type(special(el, 'openTime'), openTime);
@@ -702,8 +702,8 @@ describe('setup', () => {
         ] } });
         await open(twice, 'special');
         expect($$(twice, '.days tbody tr').map((r) => [...r.querySelectorAll('td')].map((td) => td.textContent).slice(1, 4))).toEqual([
-            ['One', 'Closed day (closed all day)', '(no name)'],
-            ['Two', 'Closed day (closed all day)', 'Whole center']
+            ['One', 'Closed day', '(no name)'],
+            ['Two', 'Closed day', 'Whole center']
         ]);
         await click(twice, '.add-special');
         expect($$(twice, '.editor [data-id]')).toHaveLength(0);
@@ -849,9 +849,9 @@ describe('setup', () => {
         expect($(el, '[data-action="add-reason"]').textContent).toBe('Add cause');
         await open(el, 'special');
         expect($$(el, '.days thead th')[3].textContent).toBe('Classes');
-        expect($$(el, '.days tbody tr')[2].querySelectorAll('td')[2].textContent).toBe('Snow day (closed all day)');
+        expect($$(el, '.days tbody tr')[2].querySelectorAll('td')[2].textContent).toBe('Snow day');
         await click(el, '.add-special');
-        expect($(el, '.editor input[value="closed"]').parentElement.textContent).toBe('Snow day: closed all day');
+        expect($(el, '.editor input[value="closed"]').parentElement.textContent).toBe('Closed all day');
         expect($(el, '.editor fieldset:last-child legend').textContent).toBe('Classes');
         expect($(el, '.editor fieldset:last-child p').textContent).toBe('Tick the classes it applies to. None ticked means the whole center.');
     });
@@ -1009,7 +1009,7 @@ describe('setup', () => {
         await click(el, '[data-action="cancel"]');
         expect($$(el, '.days tbody tr').map((r) => [...r.querySelectorAll('td')].slice(0, 3).map((td) => td.textContent))).toEqual([
             ['not a date', 'Special day', 'Changes nothing'],
-            ['2026-02-30', 'Leap', 'Closes 12:00 PM'],
+            ['2026-02-30', 'Leap', 'Closes at 12:00 PM'],
             ['No date', 'Special day', 'Changes nothing']
         ]);
         await click(el, '[data-edit="x2"]');

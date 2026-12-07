@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes } from 'c/coverageRules';
-import { word, Word } from 'c/kvellWords';
+import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, clock } from 'c/kvellGrid';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -31,6 +31,11 @@ const GAP_PX = 8;
  * under, and a day with rooms under opens on the first of them (SHOW-87). With more rooms than
  * fit, a note says which are in view ("Rooms 1–10 of 30") as the grid scrolls sideways.
  *
+ * A room's head is its name only, with its day strip under it (D103): what it needs shows in each
+ * stretch's count, and is said on hover and to a screen reader. A closed day says so in one sentence
+ * (D104, `closedText` from the frame, "Today is a closed day. The center doesn't open on Sundays."),
+ * with a link to the next day the center opens when the frame gives one (`nextOpenDay`).
+ *
  * Inputs: `plan`, `rooms`, `words`, `focusRoom`, `covers` (the day's cover records, so a stretch
  * with a cover in it can be chosen to see who is covering and remove one, ACT-18), `chosen`
  * { roomId, start, end } (the stretch whose details are open) and `now` ("10:20", the center's clock,
@@ -45,7 +50,8 @@ const GAP_PX = 8;
  * Events: `assigncover` { roomId, start, end, fine? } when an under, no-lead or marked-fine stretch is chosen;
  * `openroom` { roomId } when a room's name is chosen (its week, U14);
  * `showcovers` { roomId, start, end } when any other stretch with a cover in it is chosen;
- * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid.
+ * `collapse` when the chosen stretch is chosen again or Escape is pressed on the grid;
+ * `opennextday` when "Next open day" is chosen on a closed day.
  * Methods: `focusStretch({ roomId, start, end })`; `openNextUnder(roomId)`.
  */
 export default class KvellDailyView extends LightningElement {
@@ -109,6 +115,12 @@ export default class KvellDailyView extends LightningElement {
     set chosen(value) {
         this.change('chosen', value ?? null);
     }
+
+    /** D104: the closed day in one sentence, from the frame; without it, the center's word in a sentence. */
+    @api closedText;
+
+    /** The next day the center opens (a date), offered as a link on a closed day (D104). */
+    @api nextOpenDay;
 
     /** The center's clock now ("10:20"), given only when the day shown is today: the now line. */
     @api
@@ -298,8 +310,14 @@ export default class KvellDailyView extends LightningElement {
             : `No ${word('rooms', this.words)} set up yet.`;
     }
 
-    get closedText() {
-        return `${Word('closedDay', this.words)}.`;
+    /** D104: "Today is a closed day. …" from the frame; on its own, the date in the same sentence. */
+    get closedSentence() {
+        return this.closedText || closedDaySentence(dayName(this.plan.date), this.words);
+    }
+
+    /** D104: "Next open day" chosen on a closed day: the frame moves to it. */
+    goToNextOpenDay() {
+        this.dispatchEvent(new CustomEvent('opennextday', { detail: { date: this.nextOpenDay } }));
     }
 
     /** A room's name chosen: its week (U14). */
@@ -370,6 +388,11 @@ export default class KvellDailyView extends LightningElement {
         const heading = [...this.template.querySelectorAll('.room-head')].find((h) => h.dataset.roomId === roomId);
         (stretch ?? heading)?.focus();
     }
+}
+
+/** "Saturday, December 12", as a sentence names a day. */
+function dayName(date) {
+    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
 
 function emptyLayout() {
@@ -481,7 +504,8 @@ function layOut({ plan, rooms, words, covers, chosen, now, width, view }) {
             id: record.id,
             name,
             needs: column.needs,
-            needsShown: column.needsShown,
+            // What it needs, on hover over its head (D103: shown in its counts, never in the head).
+            needsTitle: `${name}: ${column.needs}`,
             weekLabel: `${name}: open its week`,
             segments,
             strip: column.strip.parts,

@@ -93,7 +93,7 @@
                                                 <button class={c.className} data-date={c.date} tabindex={c.tabIndex} aria-label={c.label} aria-current={c.current} title={c.label} onclick={chooseDay}>{c.number}</button>
                                             </template>
                                             <template lwc:elseif={c.number}>
-                                                <span class={c.className} data-date={c.date} aria-hidden="true">{c.number}</span>
+                                                <span class={c.className} data-date={c.date} title={c.label} aria-hidden="true">{c.number}</span>
                                             </template>
                                         </span>
                                     </template>
@@ -129,7 +129,7 @@
                     <ul lwc:if={hasChosenDays} class="special-list">
                         <template for:each={chosenDays} for:item="d">
                             <li key={d.id} class={d.className} data-id={d.id}>
-                                <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span><span>{d.rooms}</span></span>
+                                <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span></span>
                                 <span class="row-actions" onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
                                         <template lwc:if={d.repeats}>

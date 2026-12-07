@@ -10,7 +10,7 @@ describe('list of screens', () => {
         const el = createElement('c-kvell-nav', { is: KvellNav });
         el.items = [
             { key: 'home', label: 'Today', badge: '3', badgeWords: ', 3 to check', current: true },
-            { key: 'day', label: 'Coverage', hint: 'day to month' },
+            { key: 'day', label: 'Coverage' },
             { key: 'sep', separator: true },
             { key: 'rooms', label: 'Rooms' }
         ];
@@ -21,7 +21,8 @@ describe('list of screens', () => {
             ['Coverage', 'nav-item kv-focus', null],
             ['Rooms', 'nav-item kv-focus', null]
         ]);
-        expect([buttons[0].querySelector('.badge').textContent, buttons[1].querySelector('.kv-label').textContent, buttons[2].children.length]).toEqual(['3', 'day to month', 1]);
+        // D105: a screen with nothing waiting shows its name alone, with no description.
+        expect([buttons[0].querySelector('.badge').textContent, buttons[1].children.length, buttons[2].children.length]).toEqual(['3', 1, 1]);
         // The count is for the eye; a screen reader hears what it means as the button's name ("Today, 3 to
         // check"), with no stray space before the comma that hidden words in the flex row would bring.
         expect([buttons[0].querySelector('.badge').getAttribute('aria-hidden'), buttons[0].getAttribute('aria-label'), buttons[1].getAttribute('aria-label')]).toEqual(['true', 'Today, 3 to check', null]);

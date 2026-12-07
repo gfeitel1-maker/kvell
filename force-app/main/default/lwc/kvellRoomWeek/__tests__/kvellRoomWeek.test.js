@@ -56,7 +56,7 @@ describe("one room's week", () => {
         expect(css).not.toMatch(/\.(scroller|head|body|gutter|lines?|line_half|hour|column|seg|seg-label)\b(?!-)/);
     });
 
-    test('ROOMS-8 each day is the room\'s coverage exactly as the day grid draws it, with its counts and needs', () => {
+    test('ROOMS-8 SHOW-105 each day is the room\'s coverage exactly as the day grid draws it, with its counts; the need only said (D103)', () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
         const el = render(data);
         const planned = planDay(data, MONDAY).rooms.find((r) => r.roomId === 'r-tod');
@@ -65,7 +65,8 @@ describe("one room's week", () => {
             .toEqual(grid.segments.map((s) => [s.className, s.style, s.label]));
         expect(segs(el, MONDAY).map((s) => s.querySelector('.seg-label').textContent)).toEqual(['2 of 2', '1 of 2', '2 of 2', '2 of 1', '2 of 2']);
         expect(segs(el, MONDAY).map((s, i) => s.getAttribute('title').startsWith(grid.segments[i].title))).toEqual([true, true, true, true, true]);
-        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap']);
+        expect(all(el, '.day-needs')).toHaveLength(0);
+        expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, Needs 2, 1 at nap');
         // No usual week on Tuesday: under all day, striped.
         expect(segs(el, TUESDAY).map(marks)).toEqual([['kv-mark-under'], ['kv-mark-under'], ['kv-mark-under']]);
     });
@@ -80,11 +81,16 @@ describe("one room's week", () => {
         const el = render(data);
         const wed = segs(el, '2026-12-09');
         // Said by the day's heading; the column's words are for the eye, left out of what a screen reader goes through.
+        // D104: the mark says the center's word; the special day's name is in the heading, both on hover.
         expect([wed.length, marks(wed[0]), wed[0].textContent.trim(), wed[0].getAttribute('title'), wed[0].getAttribute('aria-hidden')])
-            .toEqual([1, ['kv-mark-closed'], 'Staff training', 'Toddlers, Wednesday, December 9: Staff training.', 'true']);
+            .toEqual([1, ['kv-mark-closed'], 'Closed day', 'Toddlers, Wednesday, December 9: Staff training.', 'true']);
+        expect(column(el, '2026-12-09').getAttribute('aria-label')).toBe('Wednesday, December 9, Closed day');
         const heads = all(el, '.day-head');
         expect(texts(heads.map((h) => h.querySelector('.day-special')).filter(Boolean))).toEqual(['Staff training', 'Early close']);
-        expect(texts(all(el, '.day-needs'))[2]).toBe('Staff training');
+        expect(all(el, '.day-needs')).toHaveLength(0);
+        // The whole center closed: D104's sentence, with why, on hover.
+        const labor = { ...data, center: { ...data.center, specialDays: [{ id: 's4', date: '2026-12-09', label: 'Labor Day', closed: true }] } };
+        expect(segs(render(labor), '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a closed day. Labor Day.');
         expect(marks(segs(el, '2026-12-10').at(-1))).toEqual(['kv-mark-closed']);
         expect(segs(el, '2026-12-11').map(marks)[0]).toEqual(['kv-mark-under']);
     });
@@ -159,7 +165,7 @@ describe("one room's week", () => {
         // D25: an absence's reason is never shown here.
         expect(`${el.shadowRoot.textContent} ${all(el, '[title]').map((n) => n.getAttribute('title')).join(' ')}`).not.toContain('Flu');
         // Closed stretches name nobody.
-        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Toddlers, Wednesday, December 9: Closed day.');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a closed day.');
     });
 
     test('ROOMS-8 absent is judged by the room\'s usual hours: a teacher split between two rooms is missed in each for their own hours there', () => {
@@ -297,18 +303,18 @@ describe("one room's week", () => {
         // Nothing to pick from: the only lists are the days, each named by its date (U13).
         expect(all(el, 'select, ol, [role="listbox"]')).toHaveLength(0);
         expect(all(el, '[role="list"]').map((l) => [l.tagName, l.getAttribute('aria-label')])).toEqual(
-            ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => ['UL', d])
+            ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => ['UL', `${d}, Needs 2, 1 at nap`])
         );
     });
 
-    test('SHOW-31 a room\'s week shares the grid\'s look: a count under in a white pill with the drawn icon, closed time labelled (U3)', () => {
+    test('SHOW-31 SHOW-106 a room\'s week shares the grid\'s look: a count under in a white pill with no icon, closed time grey with no word (D103)', () => {
         const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
         data.center = { ...data.center, openTime: '08:00' };
         const el = render(data);
         const under = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-under'));
-        expect([under.querySelector('.seg-label svg.seg-icon').getAttribute('aria-hidden'), under.textContent.trim()]).toEqual(['true', '1 of 2']);
+        expect([under.querySelector('svg'), under.textContent.trim()]).toEqual([null, '1 of 2']);
         const closed = segs(el, MONDAY).find((s) => marks(s).includes('kv-mark-closed'));
-        expect([closed.textContent.trim(), closed.getAttribute('aria-hidden'), closed.querySelector('.kv-on-mark')]).toEqual(['Closed', 'true', null]);
+        expect([closed.textContent.trim(), closed.getAttribute('aria-hidden'), closed.querySelector('.kv-on-mark')]).toEqual(['', 'true', null]);
     });
 
     test('ROOMS-10 with the lead check on, a no-lead stretch (enough teachers, no lead) opens Assign cover too', () => {
@@ -369,7 +375,7 @@ describe("one room's week", () => {
         Object.assign(el, { data, today: TUESDAY, roomId: 'r-tod' });
         host.appendChild(el);
         await flush();
-        expect(texts(all(el, '.day-needs'))).toEqual(['Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Needs 2, 1 at nap', 'Not loaded yet', 'Not loaded yet']);
+        expect(texts(all(el, '.day-needs'))).toEqual(['Not loaded yet', 'Not loaded yet']);
         // Said once per day: the heading speaks; the column's copy is for the eye only.
         expect(column(el, '2026-12-10').querySelector('.unloaded').textContent).toBe('Not loaded yet');
         expect(column(el, '2026-12-10').querySelector('.unloaded').getAttribute('aria-hidden')).toBe('true');
@@ -402,7 +408,7 @@ describe("one room's week", () => {
         const under = segs(el, MONDAY).find((s) => s.tagName === 'BUTTON');
         expect(under.getAttribute('aria-label')).toBe('(no name), Monday, December 7, 9:00 AM to 11:00 AM: 1 educator, needs 2, 1 short. In the class: Ana Example. Day away: Ben Sample. Assign relief.');
         expect(segs(el, '2026-12-09')[0].textContent.trim()).toBe('Day off');
-        expect(texts(all(el, '.day-needs'))[2]).toBe('Day off');
+        expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a day off.');
         expect(el.shadowRoot.textContent).not.toContain('Closed');
         const missing = render(data, { roomId: 'x' });
         expect($(missing, '.message').textContent).toContain('This class doesn');
@@ -436,7 +442,9 @@ describe("one room's week", () => {
         expect($(render({}), '.message').textContent).toContain("This room doesn't exist.");
         const data = smallCenter();
         data.center = { openTime: '07:00', closeTime: '18:00' };
-        expect(texts(all(render(data), '.day-needs'))).toEqual(Array(5).fill('Needs 2, 1 at nap'));
+        expect(all(render(data), 'ul.column').map((l) => l.getAttribute('aria-label'))).toEqual(
+            ['Monday, December 7', 'Tuesday, December 8', 'Wednesday, December 9', 'Thursday, December 10', 'Friday, December 11'].map((d) => `${d}, Needs 2, 1 at nap`)
+        );
     });
 
     test('ROOMS-8 the time down the left spans the open days only; a week with none open uses the center\'s hours', () => {

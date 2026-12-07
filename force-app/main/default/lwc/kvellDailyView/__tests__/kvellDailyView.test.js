@@ -28,18 +28,22 @@ afterEach(() => {
 });
 
 describe('daily view', () => {
-    test('SHOW-3 rooms run across the top in display order with what each needs; time down the left (D31)', () => {
+    test('SHOW-3 SHOW-105 rooms run across the top in display order, each headed by its name only; time down the left (D31, D103)', () => {
         const el = render(data());
         expect(texts(all(el, '.room-name'))).toEqual(['Toddlers', 'Pre-K']);
         const hours = texts(all(el, '.hour'));
         expect([hours[0], hours[hours.length - 1]]).toEqual(['7 AM', '5 PM']);
-        // The need drops at nap: said as "Needs 2, 1 at nap", since "1 to 2" reads like a ratio (U11),
-        // and shown on one line as "Needs 2 · nap 1", so every head is the same height (U10).
-        expect(texts(all(el, '.room-needs'))).toEqual(['Needs 2 · nap 1', 'Needs 1']);
-        expect(all(el, '.room-needs').every((n) => n.getAttribute('aria-hidden') === 'true')).toBe(true);
+        // D103: the head shows the name and the day strip, nothing more; what it needs is in each
+        // stretch's count, and said on hover and to a screen reader ("Needs 2, 1 at nap", U11).
+        expect(all(el, '.room-needs')).toHaveLength(0);
+        expect(all(el, '.room-head').map((h) => [...h.querySelectorAll(':scope > :not(.sr)')].map((c) => c.className.split(' ')[0]))).toEqual([
+            ['room-name', 'kv-strip'],
+            ['room-name', 'kv-strip']
+        ]);
         expect(texts(all(el, '.room-head .sr'))).toEqual(['Needs 2, 1 at nap', 'Needs 1']);
+        expect(all(el, '.room-head').map((h) => h.getAttribute('title'))).toEqual(['Toddlers: Needs 2, 1 at nap', 'Pre-K: Needs 1']);
         const rest = render(data(), { nap: 'rest' });
-        expect([texts(all(rest, '.room-needs'))[0], texts(all(rest, '.room-head .sr'))[0]]).toEqual(['Needs 2 · rest 1', 'Needs 2, 1 at rest']);
+        expect(texts(all(rest, '.room-head .sr'))[0]).toBe('Needs 2, 1 at rest');
     });
 
     test('SHOW-3 each room\'s name is a link to its week (U14)', () => {
@@ -52,17 +56,20 @@ describe('daily view', () => {
         expect(open.mock.calls[0][0].detail).toEqual({ roomId: 'r-pre' });
     });
 
-    test('SHOW-31 a count under sits in a white pill with the drawn person icon; closed time tall enough says Closed (U3)', () => {
+    test('SHOW-31 SHOW-106 a count under sits in a white pill with no icon; closed time is grey with no word in it (D103)', () => {
         const el = render(data({ absences: [absent('t-ben', '09:00', '11:00')] }));
         const under = segs(el, 'r-tod').find((s) => marks(s).includes('kv-mark-under'));
-        expect([under.querySelector('.seg-label svg.seg-icon').getAttribute('aria-hidden'), label(under)]).toEqual(['true', '1 of 2']);
-        expect(segs(el, 'r-tod').filter((s) => !marks(s).includes('kv-mark-under')).some((s) => s.querySelector('svg'))).toBe(false);
+        expect([under.querySelector('.seg-label').textContent, label(under)]).toEqual(['1 of 2', '1 of 2']);
+        expect(el.shadowRoot.querySelector('.body svg, .seg-icon')).toBeNull();
         expect(shared).toMatch(/\.kv-grid \.seg\.kv-mark-under > \.seg-label \{[^}]*border-radius: 999px;\s*background: var\(--kv-white\);/);
-        // Opening at 8:00 with teachers there from 7:00: an hour of closed time, labelled, and still
-        // left out for a screen reader; a sliver too short to hold the word stays unlabelled.
+        expect(shared).not.toMatch(/seg-icon/);
+        // Opening at 8:00 with teachers there from 7:00: an hour of closed time, grey with no word,
+        // said "not open yet" on hover, and left out for a screen reader.
         const late = render(data({ center: { ...data().center, openTime: '08:00', closeTime: '17:50' } }));
         const closed = segs(late, 'r-pre').filter((s) => marks(s).includes('kv-mark-closed'));
-        expect(closed.map((s) => [label(s), s.getAttribute('aria-hidden')])).toEqual([['Closed', 'true'], ['', 'true']]);
+        expect(closed.map((s) => [label(s), s.getAttribute('aria-hidden')])).toEqual([['', 'true'], ['', 'true']]);
+        expect(closed[0].getAttribute('title')).toBe('Pre-K, 7:00 AM to 8:00 AM: not open yet.');
+        expect(late.shadowRoot.querySelector('.body').textContent).not.toMatch(/Closed/);
     });
 
     test('SHOW-3 SHOW-11 each room is one column of its coverage with its counts, no teachers (D67, D70)', () => {
@@ -102,17 +109,31 @@ describe('daily view', () => {
         expect(marks(segs(both, 'r-tod').find((s) => s.tagName === 'BUTTON'))).toEqual(['kv-mark-under', 'kv-mark-nolead']);
     });
 
-    test('SHOW-6 a closed day says so instead of showing an empty grid', () => {
+    test('SHOW-6 SHOW-107 a closed day says so in one sentence instead of showing an empty grid (D104)', async () => {
         const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }));
-        expect(el.shadowRoot.querySelector('.kv-notice').textContent).toBe('Closed day.');
+        // Alone, the date in the sentence; the frame gives the sentence with why ("Today is a closed day. …").
+        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe('Monday, December 7 is a closed day.');
         expect(all(el, '.column')).toHaveLength(0);
+        expect(el.shadowRoot.querySelector('[data-action="next-open-day"]')).toBeNull();
+        el.closedText = "Today is a closed day. The center doesn't open on Mondays.";
+        el.nextOpenDay = '2026-12-08';
+        await flush();
+        expect(el.shadowRoot.querySelector('.closed-text').textContent).toBe("Today is a closed day. The center doesn't open on Mondays.");
+        const next = el.shadowRoot.querySelector('[data-action="next-open-day"]');
+        expect([next.tagName, next.className.includes('kv-link_forward'), next.textContent]).toEqual(['BUTTON', true, 'Next open day']);
+        const handler = jest.fn();
+        el.addEventListener('opennextday', handler);
+        next.click();
+        expect(handler.mock.calls[0][0].detail).toEqual({ date: '2026-12-08' });
+        const named = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [2, 3, 4, 5] } }), { closedDay: 'no-school day' });
+        expect(named.shadowRoot.querySelector('.closed-text').textContent).toBe('Monday, December 7 is a no-school day.');
     });
 
     test('SHOW-6 a room closed for the day, or before it opens, is grey hatching', () => {
         const el = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5],
             specialDays: [{ id: 's1', date: MONDAY, closed: true, roomIds: ['r-pre'] }, { id: 's2', date: MONDAY, openTime: '09:00', roomIds: ['r-tod'] }] } }));
         expect(column(el, 'r-pre').previousSibling).toBeTruthy();
-        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('Closed today');
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .sr').textContent).toBe('Closed today');
         expect(segs(el, 'r-pre').map((s) => [marks(s), s.getAttribute('title')])).toEqual([[['kv-mark-closed'], 'Pre-K, 7:00 AM to 6:00 PM: closed today.']]);
         expect(segs(el, 'r-tod')[0].getAttribute('title')).toBe('Toddlers, 7:00 AM to 9:00 AM: not open yet.');
         const early = render(data({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ id: 's3', date: MONDAY, closeTime: '15:00', roomIds: ['r-pre'] }] } }));
@@ -136,7 +157,7 @@ describe('daily view', () => {
         const badCount = data();
         badCount.rooms = badCount.rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -3 } : r));
         const el = render(badCount);
-        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('Needs ?');
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .sr').textContent).toBe('Needs ?');
         const [note] = segs(el, 'r-pre');
         expect([note.tagName, marks(note), label(note)]).toEqual(['LI', ['kv-mark-unknown'], '1 of ?']);
         expect(note.getAttribute('title')).toBe("Pre-K, 7:00 AM to 6:00 PM: 1 teacher, need unknown: the child count can't be worked out.");
@@ -165,7 +186,7 @@ describe('daily view', () => {
         input.usualBlocks = input.usualBlocks.filter((b) => b.teacherId !== 't-dov');
         const el = render(input);
         expect(segs(el, 'r-pre').map((s) => [marks(s), s.getAttribute('title')])).toEqual([[['kv-mark-empty'], 'Pre-K, 7:00 AM to 6:00 PM: no children, nobody needed.']]);
-        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .room-needs').textContent).toBe('Needs no teachers');
+        expect(el.shadowRoot.querySelector('.room-head[data-room-id="r-pre"] .sr').textContent).toBe('Needs no teachers');
     });
 
     test('SHOW-8 a blank or missing room name shows as (no name), never an id', () => {

@@ -2,12 +2,13 @@ import { LightningElement, api } from 'lwc';
 
 /**
  * The app's list of screens, on every page (D68, D72): where the admin is, and where they can go.
- * The current screen is shaded with a full outline (D73); a count beside a screen is what waits there.
+ * The current screen is shaded with a full outline (D73); a count beside a screen is what waits there,
+ * and a screen with nothing waiting shows only its name (D105).
  *
  * A count is shown for the eye and read aloud with what it means (`badgeWords`, ", 3 to check"), as
  * part of the button's name.
  *
- * Input: `items` [{ key, label, hint?, badge?, badgeWords?, current?, separator? }].
+ * Input: `items` [{ key, label, badge?, badgeWords?, current?, separator? }].
  * Event: `navigate` { screen }.
  */
 export default class KvellNav extends LightningElement {

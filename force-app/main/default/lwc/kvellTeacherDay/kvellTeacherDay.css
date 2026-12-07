@@ -75,6 +75,17 @@
     overflow-wrap: anywhere;
 }
 
+/* A closed day (D104): its sentence, then the link to the next day the center opens under it. */
+.closed-day {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-3);
+}
+
+.closed-day > .closed {
+    margin: 0;
+}
+
 /* An hour label the now pill sits on stays out of the way. */
 .hour_hidden {
     visibility: hidden;

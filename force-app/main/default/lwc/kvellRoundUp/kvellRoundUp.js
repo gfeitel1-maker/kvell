@@ -1,6 +1,6 @@
 import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
-import { word, Word, aWord } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText } from 'c/kvellGrid';
+import { word, Word, aWord, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
+import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, openWeekdays } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
@@ -9,7 +9,7 @@ const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DONE = ['setAside', 'accepted', 'replaced'];
 
 export function emptyView() {
-    return { needs: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 function dateLabel(date) {
@@ -224,7 +224,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     }
 
     const items = [...coverage, ...requests, ...messages.rows, ...setup];
-    const chosenItem = items.find((i) => i.id === chosen) ?? items[0] ?? null;
+    // D102: nothing is chosen until the admin chooses it; an item no longer listed is no longer chosen.
+    const chosenItem = items.find((i) => i.id === chosen) ?? null;
     const asRow = (i) => ({
         ...i,
         className: `kv-row kv-focus${chosenItem && i.id === chosenItem.id ? ' kv-selected' : ''}`,
@@ -272,10 +273,16 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
         // requests are counted once, beside Time off, where they are dealt with.
         needs: coverageRooms.size + setup.length,
+        // Coverage's count beside the screens (D105): the rooms in today's coverage, each counted once.
+        roomsShort: coverageRooms.size,
         roomsCount: setup.filter((i) => i.actions[0].screen === 'rooms').length,
         teachersCount: setup.filter((i) => i.actions[0].screen === 'teachers').length,
         requestsWaiting: requests.length,
-        todayNote: !plan ? 'Loading…' : plan.closed ? `${Word('closedDay', words)} today.` : '',
+        todayNote: !plan ? 'Loading…' : plan.closed ? closedDaySentence('Today', words, closedWhy(data, today)) : '',
+        // D104: on a closed day, the next day the center opens, to open in Coverage.
+        nextOpenDay: plan?.closed ? nextOpenDay(data, today) : null,
+        // D104: a closed day has no plan to print or summary to copy, so Today's plan says so instead of offering choices.
+        nothingToPrint: plan?.closed ? 'There is nothing to print or copy today.' : '',
         groups,
         updates,
         hasUpdates: updates.length > 0,
@@ -285,6 +292,35 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         summaryText,
         ...(calendar ? calendarOf(data, today, planOf, weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
+}
+
+const WEEKDAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+/**
+ * D104: why a day is closed, in a sentence's second half: the weekday the center doesn't open
+ * ("The center doesn't open on Sundays."), else the names of the special days closing the whole center
+ * ("Labor Day"); blank when neither says (every room closed one by one).
+ */
+export function closedWhy(data, date) {
+    const weekday = weekdayOf(date);
+    if (!openWeekdays(data.center).includes(weekday)) return closedWeekdayReason(WEEKDAY_NAMES[weekday - 1]);
+    const names = specialDaysOn(data.center?.specialDays, date)
+        .filter((d) => d.closed && !(d.roomIds ?? []).length)
+        .map((d) => d.label?.trim())
+        .filter(Boolean);
+    return [...new Set(names)].join(', ');
+}
+
+/**
+ * D104: the first day after `date` the center opens, within the records held (or the next 60 days when
+ * no range is given); null when none is found.
+ */
+export function nextOpenDay(data, date) {
+    for (let d = addDays(date, 1), n = 0; n < 60; d = addDays(d, 1), n++) {
+        if (data.range && d > data.range.to) return null;
+        if (!planDay(data, d).closed) return d;
+    }
+    return null;
 }
 
 /**

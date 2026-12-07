@@ -750,7 +750,16 @@ export default class KvellSetup extends LightningElement {
     }
 
     get closedLabel() {
-        return closedLabel(this.words);
+        return closedLabel();
+    }
+
+    /**
+     * D101: Kvell's email address is a placeholder until someone makes it: "Not set up yet." in the box,
+     * and help that says only what it is for (how to make it is in skills/deploy-to-org, not here).
+     */
+    get kvellEmailHint() {
+        const when = this.source?.center?.kvellEmail?.trim() ? 'forward' : 'will forward';
+        return `Where admins ${when} ${aWord('teacher', this.words)}'s email so it arrives on Time off as a request.`;
     }
 
     // Read only while a special day is being added or edited.

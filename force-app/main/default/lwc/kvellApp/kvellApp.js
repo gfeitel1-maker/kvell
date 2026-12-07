@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText, nextOpenDay } from 'c/kvellGrid';
 import { weekLabel } from 'c/kvellDates';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
@@ -63,6 +63,8 @@ export default class KvellApp extends LightningElement {
     plan;
     options = [];
     dayCovers = []; // the cover records on the day shown, for the grid's stretches (ACT-18)
+    closedNote = ''; // a closed day shown on Coverage, in one sentence (D104)
+    nextOpen = null; // ... and the next day the center opens, for its "Next open day" link
     panelCovers = []; // who is covering Assign cover's room in its stretch: [{ id, name, start, end }]
     focusTitle = false; // focus the new screen's title once drawn (after any move to a screen)
     returnFocus = null; // { roomId, start?, end? }: where focus goes back to once Assign cover closes
@@ -608,8 +610,9 @@ export default class KvellApp extends LightningElement {
         return [
             // Today's count holds rooms and setup needs, so it is said as what Today asks: "3 to check" (U19).
             { key: 'home', label: 'Today', ...badge(counts.needs, 'to check') },
-            { key: 'day', label: 'Coverage', hint: 'day to month' },
-            { key: 'calendar', label: 'Calendar', hint: 'school year' },
+            // D105: a count of what needs the admin there, never a description; nothing when nothing does.
+            { key: 'day', label: 'Coverage', ...badge(counts.roomsShort, `${word(counts.roomsShort === 1 ? 'room' : 'rooms', words)} to cover today`) },
+            { key: 'calendar', label: 'Calendar' },
             { key: 'sep1', separator: true },
             { key: 'rooms', label: Word('rooms', words), ...badge(counts.roomsCount, 'to fix') },
             { key: 'teachers', label: Word('teachers', words), ...badge(counts.teachersCount, 'to fix') },
@@ -843,6 +846,14 @@ export default class KvellApp extends LightningElement {
         const held = data && date && planned && (!data.range || (date >= data.range.from && date <= data.range.to));
         if (!held) this.plan = undefined;
         else if (!this.plan || data !== before.data || date !== before.date || screen !== before.screen) this.plan = planDay(data, date);
+        // D104: a closed day says why, and offers the next day the center opens.
+        if (this.plan?.closed && (data !== before.data || date !== before.date || this.state.today !== before.today || !this.closedNote)) {
+            this.closedNote = closedDayText(data, date, this.state.today);
+            this.nextOpen = nextOpenDay(data, date);
+        } else if (!this.plan?.closed) {
+            this.closedNote = '';
+            this.nextOpen = null;
+        }
         if (!held) this.dayCovers = [];
         else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
         this.options = [];
@@ -871,6 +882,11 @@ export default class KvellApp extends LightningElement {
         this.coverStatus = '';
         this.update({ date, request: null });
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
+    }
+
+    /** D104: "Next open day" chosen on a closed day: Coverage moves to it. */
+    openNextOpenDay(event) {
+        this.goTo(event.detail.date);
     }
 
     /** Previous and Next move the date by the view's unit: a day, a week or a month (SHOW-41). */

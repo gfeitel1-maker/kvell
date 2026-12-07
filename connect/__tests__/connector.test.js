@@ -159,8 +159,8 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(quiet).toContain('Covers\n- None.');
         expect(quiet).toContain('Absent\n- Nobody.');
         org.records.specialDays.push({ Id: 's1', Name: 'Snow day', Date__c: '2026-12-09', Closed__c: true });
-        expect((await call('read_day', { date: '2026-12-09' })).text).toContain('Closed day: Snow day. Nobody is planned in.');
-        expect((await call('read_day', { date: '2026-12-12' })).text).toContain('Closed day. Nobody is planned in.');
+        expect((await call('read_day', { date: '2026-12-09' })).text).toContain('Wednesday, December 9 is a closed day. Snow day. Nobody is planned in.');
+        expect((await call('read_day', { date: '2026-12-12' })).text).toContain('Saturday, December 12 is a closed day. The center doesn\'t open on Saturdays. Nobody is planned in.');
     });
 
     test('a teacher\'s week says where they are each day; a room\'s week its needs, problems and covers', async () => {

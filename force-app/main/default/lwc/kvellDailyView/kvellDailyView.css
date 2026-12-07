@@ -13,7 +13,7 @@
     padding: var(--kv-space-4);
 }
 
-/* The room's name, what it needs and its day strip; the strips line up along the bottom of the head. */
+/* The room's name and its day strip (D103: no need in the head); the strips line up along the bottom of the head. */
 .room-head {
     position: relative;
     display: flex;
@@ -24,17 +24,11 @@
     font-size: var(--kv-text-sm);
 }
 
-/* The room's name is a link to its week (U14); what it needs stays on one line (U10). */
+/* The room's name is a link to its week (U14). */
 .room-name {
     align-self: flex-start;
     max-width: 100%;
     overflow-wrap: anywhere;
-}
-
-.room-needs {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .room-head .kv-strip {
@@ -151,14 +145,13 @@
     }
 }
 
-/* A stretch the admin marked fine (D92, SHOW-60): calm white like a covered one, with the drawn tick
-   in blue beside its count, so it never reads as under or as covered. */
-.seg_fine > .seg-label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--kv-space-1);
+/* A closed day (D104): its sentence, then the link to the next day the center opens under it. */
+.closed-day {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-3);
 }
 
-.seg-fine-icon {
-    color: var(--kv-blue);
+.closed-text {
+    margin: 0;
 }

@@ -24,14 +24,14 @@ afterEach(() => {
 });
 
 describe('SHOW-60 SHOW-61 a stretch marked fine on the grid', () => {
-    test('SHOW-60 calm white with the drawn mark beside its count, its words on hover and for a screen reader', () => {
+    test('SHOW-60 calm white like covered, its count alone with no tick, its words on hover and for a screen reader', () => {
         const el = render();
         const fine = segs(el, 'r-tod').find((s) => s.dataset.start === '09:00');
         expect(fine.tagName).toBe('BUTTON');
         expect(fine.className).toContain('kv-mark-ok');
         expect(fine.className).not.toContain('kv-mark-under');
         expect(fine.querySelector('.seg-label').textContent).toBe('1 of 2');
-        expect(fine.querySelector('svg.seg-fine-icon').getAttribute('aria-hidden')).toBe('true');
+        expect([fine.querySelector('svg'), fine.className.includes('seg_fine')]).toEqual([null, false]);
         expect(fine.title).toBe('Toddlers, 9:00 AM to 10:15 AM: 1 teacher, needs 2. Marked fine by Dana until 10:15 AM: fewer children.');
         expect(fine.getAttribute('aria-label')).toBe(`${fine.title} Remove the mark, or assign cover.`);
         expect([fine.dataset.fine, fine.dataset.assign]).toEqual(['true', 'false']);

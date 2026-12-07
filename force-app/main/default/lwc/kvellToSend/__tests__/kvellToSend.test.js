@@ -109,10 +109,12 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($('[data-panel="message"]')).toBeNull();
     });
 
-    test('nothing to send says what will appear; the panel shuts when its message leaves the list', async () => {
+    test('MSG-35 nothing to send says what will appear, once; the panel shuts when its message leaves the list', async () => {
         render(centerWith([]));
         await flush();
         expect(text($('.kv-empty'))).toBe('Nothing to send. When a change moves a teacher on a day, Kvell drafts a message here for you to check and send.');
+        // Said once: no line over the empty list repeating how drafts are made (U8).
+        expect([$('.intro'), $('[data-list="drafts"]').textContent.match(/Kvell drafts/g)]).toEqual([null, ['Kvell drafts']]);
         expect($('[data-action="send-all"]')).toBeNull();
         const full = render();
         await choose(full, 'm1');

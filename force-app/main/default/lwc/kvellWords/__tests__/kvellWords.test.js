@@ -47,3 +47,14 @@ describe('SHOW-2 words (D3, D48)', () => {
         expect(parseWords('null')).toEqual({});
     });
 });
+
+describe('D104 one way to say a closed day', () => {
+    const { closedDaySentence, closedWeekdayReason } = require('c/kvellWords');
+    test('a sentence with the center\'s word, then why when it is known', () => {
+        expect(closedDaySentence('Today', {})).toBe('Today is a closed day.');
+        expect(closedDaySentence('Sunday, December 6', {}, closedWeekdayReason('Sunday'))).toBe("Sunday, December 6 is a closed day. The center doesn't open on Sundays.");
+        expect(closedDaySentence('Today', {}, 'Labor Day')).toBe('Today is a closed day. Labor Day.');
+        expect(closedDaySentence('Today', { closedDay: 'no-school day' }, '  ')).toBe('Today is a no-school day.');
+        expect(closedDaySentence('Today', { closedDay: 'inservice day' })).toBe('Today is an inservice day.');
+    });
+});

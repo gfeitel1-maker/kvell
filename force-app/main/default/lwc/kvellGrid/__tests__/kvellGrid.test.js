@@ -1,4 +1,4 @@
-import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
+import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, openWeekdays, clock, spoken, coverRemovedText, alsoCoverTimes, closedDayWhy, closedDayText, nextOpenDay } from 'c/kvellGrid';
 import { planDay } from 'c/coverageRules';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -95,10 +95,6 @@ describe('SHOW-3 what a room needs, and SHOW-29 which rooms are in view', () => 
         expect(needsText(planned([need(null, '07:00', '18:00')]))).toBe('Needs ?');
         expect(needsText(planned([need(0, '07:00', '18:00')]), { teachers: 'staff' })).toBe('Needs no staff');
         expect(needsText(planned([], null))).toBe('Closed today');
-        // Shown on one line of a room's head (U10); said in full to a screen reader.
-        expect(needsText(napping, undefined, nap, true)).toBe('Needs 2 · nap 1');
-        expect(needsText(napping, { nap: 'rest' }, nap, true)).toBe('Needs 2 · rest 1');
-        expect(needsText(planned([need(2, '07:00', '18:00')]), undefined, nap, true)).toBe('Needs 2');
     });
 
     test('the rooms wholly in view as the grid scrolls sideways; nothing said when all fit or the width is unknown', () => {
@@ -175,5 +171,35 @@ describe('ACT-65 the same teacher for the room\'s other times under', () => {
         // A room not in the plan, or no plan, offers nothing.
         expect(alsoCoverTimes(covered, planDay(covered, MONDAY), 'r-gone', 't-cara')).toEqual([]);
         expect(alsoCoverTimes(covered, undefined, 'r-tod', 't-cara')).toEqual([]);
+    });
+});
+
+describe('SHOW-107 SHOW-108 a closed day in one sentence, and the next day the center opens (D104)', () => {
+    const SATURDAY = '2026-12-12';
+    const center = (extra = {}) => smallCenter({ center: { openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], ...extra } });
+
+    test('SHOW-107 why it is closed: a special day\'s name, else the weekday the center never opens', () => {
+        expect(closedDayWhy(center(), SATURDAY)).toBe("The center doesn't open on Saturdays.");
+        const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: ' Labor Day ' }, { id: 's2', date: MONDAY, closed: true, roomIds: ['r-pre'], label: 'Pre-K trip' }] });
+        expect(closedDayWhy(labor, MONDAY)).toBe('Labor Day');
+        expect(closedDayWhy(center({ specialDays: [{ id: 's3', date: MONDAY, closed: true }] }), MONDAY)).toBe('');
+        expect(closedDayWhy(center({ specialDays: [{ id: 's4', date: '2026-12-13', closed: true }] }), '2026-12-13')).toBe("The center doesn't open on Sundays.");
+        expect(closedDayWhy(center(), MONDAY)).toBe('');
+        expect(closedDayWhy(undefined, SATURDAY)).toBe("The center doesn't open on Saturdays.");
+    });
+
+    test('SHOW-107 "Today is a closed day." on today, the full date on any other day, in the center\'s word', () => {
+        expect(closedDayText(center(), SATURDAY, SATURDAY)).toBe("Today is a closed day. The center doesn't open on Saturdays.");
+        const labor = center({ specialDays: [{ id: 's1', date: MONDAY, closed: true, label: 'Labor Day' }] });
+        expect(closedDayText(labor, MONDAY, SATURDAY)).toBe('Monday, December 7 is a closed day. Labor Day.');
+        const words = { ...center(), words: { closedDay: 'inservice day' } };
+        expect(closedDayText(words, SATURDAY, MONDAY)).toBe("Saturday, December 12 is an inservice day. The center doesn't open on Saturdays.");
+    });
+
+    test('SHOW-108 the next open day skips weekends and closed special days; none in a year is null', () => {
+        expect(nextOpenDay(center(), SATURDAY)).toBe('2026-12-14');
+        expect(nextOpenDay(center({ specialDays: [{ id: 's1', date: '2026-12-14', closed: true }] }), SATURDAY)).toBe('2026-12-15');
+        expect(nextOpenDay(center(), MONDAY)).toBe('2026-12-08');
+        expect(nextOpenDay(center({ openWeekdays: [1], specialDays: [{ id: 's2', date: '2026-12-14', repeatUntil: '2027-12-31', closed: true }] }), SATURDAY)).toBeNull();
     });
 });

@@ -12,7 +12,8 @@
                     <h2 class="kv-title">{listTitle}</h2>
                     <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby="send-all-hint" onclick={askAll}>{sendAllLabel}</button>
                 </div>
-                <p id="send-all-hint" class="kv-label intro">{introText}</p>
+                <!-- MSG-35: with nothing to check, the empty line below says it once; this line is only for a list. -->
+                <p lwc:if={hasDrafts} id="send-all-hint" class="kv-label intro">{introText}</p>
                 <div lwc:if={askingAll} class="kv-ask confirm" role="group" aria-label={askAllText} onkeydown={confirmKey}>
                     <p>{askAllText}</p>
                     <button class="kv-button kv-focus" data-action="send-all-yes" onclick={sendAll}>{confirmAllLabel}</button>

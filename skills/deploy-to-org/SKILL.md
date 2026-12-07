@@ -38,7 +38,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       **Accept Email From**: leave empty (Kvell itself takes mail only from active users holding
       Kvell Admin, by the email address on their Salesforce user).
    5. Click **Save**. The page shows the full address, long and ending in `apex.salesforce.com`.
-      Give it to the admins, who may save it as a contact named "Kvell".
+      Give it to the admins, who may save it as a contact named "Kvell". Then type it into Kvell:
+      **Setup**, **The center**, **Kvell's email address** (until then that box reads "Not set up
+      yet.", D101).
    6. Refusals (mail from someone else, with no text, or too long) are answered by a reply from
       Salesforce, sent only if **Setup > Deliverability** has Access level **All email**.
    Check: an admin forwards an invented email ("Out tomorrow, sick") from the address on their
