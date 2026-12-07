@@ -459,6 +459,7 @@ describe('Kvell app shell, home', () => {
             input.dispatchEvent(new CustomEvent('change'));
             await flush();
         };
+        const q = (host, selector) => host.shadowRoot.querySelector(selector);
         const note = () => el.shadowRoot.querySelector('.leave-status');
         const cases = [
             ['setup', 'c-kvell-setup', async () => typeIn('c-kvell-setup', '[data-field="name"]', 'Renamed Center')],

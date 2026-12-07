@@ -22,14 +22,20 @@
  *
  *   start(values)                      -> an editor with nothing changed
  *   resume(ed)                         -> an editor around a kept draft
- *   typed(st, field, value, groups?)   -> one field changed; its errors (and its group's) gone
- *   finish(st, { check, change, about, prefix, name })
+ *   typed(st, field, value, groups?)   -> one field changed (and counted as touched, with its
+ *                                         group); its errors (and its group's) gone
+ *   finish(st, { check, change, about, prefix, name, leaving })
  *                                      -> { st, change }: `change` is null (nothing to send: no
  *                                         changes, errors shown, or one save still waits) or the
  *                                         change to dispatch, already given its token. `check(draft)`
  *                                         is the screen's own check: { errors, record }; `change(record)`
  *                                         builds the change; `about` is kept with the save (for a new
- *                                         record: `known`, the ids before, kvellSaveTracker's idsOf)
+ *                                         record: `known`, the ids before, kvellSaveTracker's idsOf).
+ *                                         `leaving` (closing, choosing another, leaving the screen)
+ *                                         never sends again a draft just refused and unchanged since:
+ *                                         only a new edit or Try again does. `touchedOnly` shows only
+ *                                         the errors of fields the admin has changed (as they work);
+ *                                         without it every error shows (Enter, Try again, coming back)
  *   answer(st, saved)                  -> { st, settled }: `settled` null when the answer isn't to
  *                                         this editor's save; otherwise { ...about, ok, why, said,
  *                                         again } and the status says so. `again` means a change was
@@ -45,7 +51,7 @@
  *
  * Plain JavaScript with no Salesforce import.
  */
-import { edited, edit, hasChanges, sent, refused, putBack, follow as followDraft } from 'c/kvellDraft';
+import { edited, edit, hasChanges, sent, refused, putBack, sameValues, follow as followDraft } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
 
@@ -62,13 +68,23 @@ export function resume(ed) {
 }
 
 export function typed(st, field, value, groups = []) {
-    return { ...st, ed: edit(st.ed, field, value), errors: clearField(st.errors, field, groups) };
+    const together = groups.find((g) => g.includes(field)) ?? [field];
+    const touched = [...new Set([...(st.touched ?? []), ...together])];
+    return { ...st, ed: edit(st.ed, field, value), errors: clearField(st.errors, field, groups), touched };
 }
 
-export function finish(st, { check, change, about = {}, prefix = 'save', name = '' }) {
-    if (!hasChanges(st.ed)) return { st: st.again || st.held ? { ...st, again: false, held: '' } : st, change: null };
+export function finish(st, { check, change, about = {}, prefix = 'save', name = '', leaving = false, touchedOnly = false }) {
+    // Back to what is saved: nothing to send, and nothing wrong.
+    if (!hasChanges(st.ed)) return { st: st.again || st.held || hasErrors(st.errors) ? { ...st, again: false, held: '', errors: NO_ERRORS } : st, change: null };
     const { errors, record } = check(st.ed.draft);
-    if (hasErrors(errors) || !record) return { st: { ...st, errors: errors ?? NO_ERRORS, status: '', held: 'invalid' }, change: null };
+    if (hasErrors(errors) || !record) {
+        // `touchedOnly`: only the fields the admin has changed show their errors, so leaving one
+        // field never marks the next one, not reached yet. Nothing is sent either way.
+        const shown = touchedOnly ? Object.fromEntries(Object.entries(errors ?? {}).filter(([k]) => (st.touched ?? []).includes(k))) : errors ?? NO_ERRORS;
+        // A save still waiting keeps saying so until its answer comes.
+        return { st: { ...st, errors: shown, status: waiting(st.saves) ? st.status : '', held: 'invalid' }, change: null };
+    }
+    if (leaving && st.held === 'refused' && sameValues(st.ed.draft, st.refusedDraft)) return { st, change: null };
     if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true }, change: null };
     const { ed, before } = sent(st.ed);
     const out = send(st.saves, change(record), { ...about, name, before, draft: st.ed.draft }, prefix);
@@ -82,7 +98,7 @@ export function answer(st, saved) {
     if (settled.ok) return { st: { ...st, saves, again: false, status: SAVED }, settled: { ...settled, again } };
     const who = settled.name || 'That change';
     return {
-        st: { ...st, saves, again: false, ed: refused(st.ed, settled.before), status: `${who} wasn't saved. What you typed is still here.`, held: 'refused' },
+        st: { ...st, saves, again: false, ed: refused(st.ed, settled.before), status: `${who} wasn't saved. What you typed is still here.`, held: 'refused', refusedDraft: st.ed.draft },
         settled: { ...settled, again: false }
     };
 }

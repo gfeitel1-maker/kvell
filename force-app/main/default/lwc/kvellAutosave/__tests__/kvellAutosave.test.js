@@ -46,6 +46,15 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(heldReason(null)).toBe('');
     });
 
+    test('touchedOnly shows only the errors of fields the admin changed; without it, every error', () => {
+        const checkBoth = () => ({ errors: { name: 'Enter a name.', childCount: 'A whole number.', napStart: 'Both or neither.' }, record: null });
+        const st = typed(typed(start(ROOM), 'childCount', 'x'), 'napEnd', '13:00', [['napStart', 'napEnd']]);
+        expect(st.touched).toEqual(['childCount', 'napStart', 'napEnd']);
+        expect(finish(st, { ...opts, check: checkBoth, touchedOnly: true }).st.errors).toEqual({ childCount: 'A whole number.', napStart: 'Both or neither.' });
+        expect(Object.keys(finish(st, { ...opts, check: checkBoth }).st.errors)).toHaveLength(3);
+        expect(finish({ ...typed(start(ROOM), 'name', ''), touched: undefined }, { ...opts, check: checkBoth, touchedOnly: true }).st.errors).toEqual({});
+    });
+
     test('a check that gives no record and no errors sends nothing', () => {
         const out = finish(typed(start(ROOM), 'name', 'X'), { ...opts, check: () => ({ errors: undefined, record: null }) });
         expect(out.change).toBeNull();
@@ -54,6 +63,8 @@ describe('SHOW-134 autosave for one editor', () => {
 
     test('a change finished while a save waits goes once that one is answered', () => {
         const first = finish(typed(start(ROOM), 'childCount', '14'), opts);
+        // An error meanwhile doesn't take away "Saving…".
+        expect(finish(typed(first.st, 'childCount', 'x'), opts).st).toMatchObject({ status: SAVING, held: 'invalid' });
         const second = finish(typed(first.st, 'name', 'Pre-K Blue'), opts);
         expect(second.change).toBeNull();
         expect(second.st.again).toBe(true);
@@ -76,6 +87,10 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(refused.st.ed.draft.childCount).toBe('14');
         expect(notSaved(refused.st)).toBe(true);
         expect(heldReason(refused.st)).toBe('refused');
+        // Leaving never sends it again unchanged; a new edit, or Try again, does.
+        expect(finish(refused.st, { ...opts, leaving: true }).change).toBeNull();
+        expect(finish(refused.st, opts).change.record.childCount).toBe(14);
+        expect(finish(typed(refused.st, 'childCount', '15'), { ...opts, leaving: true }).change.record.childCount).toBe(15);
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
         expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved. What you typed is still here.");
     });
