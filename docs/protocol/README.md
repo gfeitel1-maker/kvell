@@ -53,7 +53,7 @@ test('ACT-5 nothing is saved by closing the panel or moving away', () => {
 static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 ```
 
-`scripts/protocol.test.js` checks, on every run and in CI:
+`scripts/protocol.test.js` checks, on every run:
 
 - every statement in force is named by at least one test;
 - every ID a test names is a statement that exists and is in force (a typo, or a planned statement
@@ -63,5 +63,5 @@ static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 - no test is skipped, focused or left "to do", and commented-out tests don't count.
 
 The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
-The Jest tests (including the connector's, in `connect/__tests__`) run on every pull request; the Apex tests run in Kvell's org on every deploy
-(`skills/deploy-to-org`), not in CI.
+The Jest tests (including the connector's, in `connect/__tests__`) run on every pull request (on the Mac for now, D107); the Apex tests run in Kvell's org on every deploy
+(`skills/deploy-to-org`).
