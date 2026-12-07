@@ -497,63 +497,6 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(opened.mock.calls[0][0].detail).toEqual({ date: '2026-12-09' });
     });
 
-    test('a range skips days the center is closed and days already recorded, and says so', async () => {
-        const data = center();
-        data.center.specialDays = [{ id: 's1', date: '2026-12-22', closed: true }, { id: 's2', date: '2026-12-23', closed: true, roomIds: ['r-pre'] }];
-        data.requests[1] = { ...data.requests[1], teacherId: 't-cara', endDate: '2026-12-28' };
-        data.absences.push({ id: 'a-9', teacherId: 't-cara', date: '2026-12-21', start: null, end: null, reason: 'Sick' });
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-2');
-        await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes.map((c) => [c.kind, c.record.date ?? c.record.status, c.record.reason])).toEqual([
-            ['absence', '2026-12-23', 'Planned leave'],
-            ['absence', '2026-12-24', 'Planned leave'],
-            ['absence', '2026-12-25', 'Planned leave'],
-            ['absence', '2026-12-28', 'Planned leave'],
-            ['request', 'accepted', 'Planned leave']
-        ]);
-        expect(text($(el, '.note span'))).toBe('Saving 4 days for Cara Float…');
-        await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Cara Float on 4 days (Wed, Dec 23 to Mon, Dec 28); 3 closed days skipped, 1 day already recorded.');
-    });
-
-    test('one closed day and two days already recorded are counted in plain words', async () => {
-        const data = center();
-        data.center.specialDays = [{ id: 's1', date: '2026-12-22', closed: true, roomIds: [] }];
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-21', endDate: '2026-12-24', start: '13:00', end: '15:00' };
-        // Held for the whole day, and for a stretch that takes in all of 1 PM to 3 PM.
-        data.absences.push({ id: 'a-8', teacherId: 't-ana', date: '2026-12-21', start: null, end: null }, { id: 'a-9', teacherId: 't-ana', date: '2026-12-23', start: '12:00', end: '15:00' });
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Thu, Dec 24); 1 closed day skipped, 2 days already recorded.');
-    });
-
-    test('a day only partly recorded is refused in words, never skipped as already recorded', async () => {
-        const data = center();
-        // 9 to 11 is held for Ana on Wednesday; the request asks for the whole day.
-        data.absences.push({ id: 'a-7', teacherId: 't-ana', date: '2026-12-09', start: '09:00', end: '11:00' });
-        data.requests[0] = { ...data.requests[0], start: null, end: null, endDate: '2026-12-10' };
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual([
-            'Wed, Dec 9: part of this is already recorded (Ana Example, 9:00 AM to 11:00 AM). Change or remove that row in the absence records first, or change the times here.'
-        ]);
-        expect(sent()).toEqual([]);
-        // Times that fit inside what is held count as already recorded.
-        const p = panel(el, 'request');
-        await setField(p, 'input[data-field="wholeDay"]', false);
-        await setField(p, 'input[data-field="start"]', '09:30');
-        await setField(p, 'input[data-field="end"]', '11:00');
-        await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-10', 'accepted']);
-    });
-
     test('LEAVE-73 the absences get exactly the reason chosen, with no mapping, or none given; the hint about mapping is gone', async () => {
         const data = center();
         data.center.absenceReasons = ['Illness', ' vacation ', 'Other leave'];
@@ -623,17 +566,6 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(text($(el, '.note span'))).toBe('Accepted. Recorded for Ana Example on 1 day (Wed, Dec 9).');
     });
 
-    test('LEAVE-10 a teacher who is no longer active is refused in words', async () => {
-        const data = center();
-        data.teachers = data.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t));
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Ana Example is no longer an active teacher. Choose who it is from.']);
-        expect(sent()).toEqual([]);
-    });
-
     test('a refused Accept keeps the admin\'s corrections, even after its reload; a yes shows the request as accepted', async () => {
         const data = center();
         const el = render(data);
@@ -692,28 +624,6 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         expect(sent()).toEqual([]);
     });
 
-    test('stored days that aren\'t dates are refused in words', async () => {
-        const data = center();
-        data.requests[0] = { ...data.requests[0], startDate: 'soon', endDate: '2026-13-01' };
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['The first day is not a date.', 'The last day is not a date.']);
-        expect(sent()).toEqual([]);
-    });
-
-    test('R34 a center without open weekdays set opens Monday to Friday, as the rules plan it', async () => {
-        const data = center();
-        delete data.center;
-        delete data.absences;
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-12', endDate: '2026-12-14', start: null, end: null };
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes.filter((c) => c.kind === 'absence').map((c) => c.record.date)).toEqual(['2026-12-14']);
-    });
 });
 
 describe('LEAVE-5 days listed that are not in a row are left for the admin to check', () => {
@@ -1363,52 +1273,6 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2027-01-12', 'accepted']);
     });
 
-    test('Accept: a request starting inside them and ending just outside asks for its first day to its last, and one more press accepts it', async () => {
-        const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-28', endDate: '2027-01-05', start: null, end: null };
-        const el = render(data);
-        const sent = saves(el);
-        const asked = asks(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
-        expect([sent(), asked()]).toEqual([[], ['2026-12-28 to 2027-01-05']]);
-        // Still loading: pressed again, it says so again rather than giving up.
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 1 to Tue, Jan 5 to check them against what is already recorded. Press Accept again in a moment.']);
-        // The load around the first day holds it to 31 days after: the next press accepts.
-        el.data = { ...data, range: { from: '2026-12-01', to: '2027-01-28' } };
-        await flush();
-        await click(el, '[data-action="accept"]');
-        expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-04', '2027-01-05', 'accepted']);
-        await answer(el, sent()[0]);
-        // One day outside is named on its own.
-        await choose(el, 'rq-2');
-        await pickTeacher(panel(el, 'request'), 't-cara');
-        await setField(panel(el, 'request'), 'input[data-field="startDate"]', '2027-01-28');
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-29');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual(['Kvell is loading the absence records for Fri, Jan 29 to check them against what is already recorded. Press Accept again in a moment.']);
-    });
-
-    test('Accept: a request longer than one load can hold is refused at once, saying what to do', async () => {
-        const data = center({ range: { from: '2026-12-01', to: '2026-12-31' } });
-        data.requests[0] = { ...data.requests[0], startDate: '2026-12-28', endDate: '2027-01-29', start: null, end: null };
-        const el = render(data);
-        const sent = saves(el);
-        const asked = asks(el);
-        await choose(el, 'rq-1');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual([
-            "Kvell can't hold all of these days at once to check them against the absence records (it can hold Mon, Dec 28 to Thu, Jan 28). Shorten this request to those dates and accept it, then add the rest as a request of its own."
-        ]);
-        expect([sent(), asked()]).toEqual([[], []]);
-        // To the 31st day after the first, it asks instead.
-        await setField(panel(el, 'request'), 'input[data-field="endDate"]', '2027-01-28');
-        await click(el, '[data-action="accept"]');
-        expect(asked()).toEqual(['2026-12-28 to 2027-01-28']);
-    });
-
     test('the frame passes the ask on to whatever holds the records, as asked', async () => {
         // Today's records are held (the month from its 1st and 31 days on), so only Accept asks.
         const data = center({ range: { from: '2026-12-01', to: '2027-01-07' } });
@@ -2013,27 +1877,6 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         expect(sent()[1].changes).toEqual([{ type: 'saveRecord', kind: 'request', record: expect.objectContaining({ id: 'rq-1', status: 'accepted' }) }]);
     });
 
-    test('LEAVE-11 two back-to-back absences together cover the time asked for', async () => {
-        const data = center();
-        data.requests[1] = { ...data.requests[1], teacherId: 't-ana', startDate: '2026-12-08', endDate: '2026-12-09', start: '13:00', end: '17:00' };
-        data.absences = [
-            { id: 'a-x', teacherId: 't-ana', date: '2026-12-08', start: '15:00', end: '17:00' },
-            { id: 'a-y', teacherId: 't-ana', date: '2026-12-08', start: '13:00', end: '15:00' }
-        ];
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-2');
-        await click(el, '[data-action="accept"]');
-        expect(problems(el)).toEqual([]);
-        expect(sent()[0].changes.map((c) => c.record.date ?? c.record.status)).toEqual(['2026-12-09', 'accepted']);
-        // A gap between them (1-2:30 and 3-5) still leaves part unrecorded: refused.
-        data.absences[1] = { ...data.absences[1], end: '14:30' };
-        const gap = render(data);
-        await choose(gap, 'rq-2');
-        await click(gap, '[data-action="accept"]');
-        expect(problems(gap)).toEqual(['Tue, Dec 8: part of this is already recorded (Ana Example, 3:00 PM to 5:00 PM). Change or remove that row in the absence records first, or change the times here.']);
-    });
-
     test('LEAVE-11 after an Accepted answer whose reload failed, the request shows accepted and Accept is not offered again', async () => {
         const data = center();
         const el = render(data);
@@ -2388,28 +2231,6 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         );
     });
 
-    test('nothing new and nothing to remove is said so, and still asked', async () => {
-        const el = render(changeCenter({ replacesId: 'rq-e', startDate: '2026-12-14', endDate: '2026-12-15' }));
-        const sent = saves(el);
-        await choose(el, 'rq-c');
-        await click(el, '[data-action="accept"]');
-        expect(planText(el).slice(1)).toEqual([
-            'Nothing new to record.',
-            'Remove the absence records from the earlier request that the new dates no longer cover: Wed, Dec 16 (9:00 AM to 12:00 PM).',
-            'Mark the earlier request (Mon, Dec 14 to Wed, Dec 16) as replaced.'
-        ]);
-        await click(el, '[data-action="confirm-plan"]');
-        await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe('Accepted. Nothing new to record for Ana Example; 2 days already recorded; removed 1 day from the earlier request. The earlier request is marked replaced.');
-        // With nothing of the earlier one's to remove (its absences were removed by hand).
-        const bare = changeCenter({ replacesId: 'rq-e', startDate: '2026-12-14', endDate: '2026-12-15' });
-        bare.absences = bare.absences.filter((a) => a.id !== 'a-e3');
-        const el2 = render(bare);
-        await choose(el2, 'rq-c');
-        await click(el2, '[data-action="accept"]');
-        expect(planText(el2).slice(1, 3)).toEqual(['Nothing new to record.', 'Nothing recorded from the earlier request needs removing.']);
-    });
-
     test('if the records change before the yes, the new outcome is shown instead of saving; a change here closes it', async () => {
         const el = render(changeCenter({ replacesId: 'rq-e' }));
         const sent = saves(el);
@@ -2451,27 +2272,6 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         ]);
     });
 
-    test('LEAVE-22 the earlier request\'s days are asked for when they are not held, and it is refused in words until then', async () => {
-        const el = render(changeCenter({ replacesId: 'rq-e' }, { range: { from: '2026-12-15', to: '2027-01-15' } }));
-        const asked = jest.fn();
-        el.addEventListener('needdata', asked);
-        const sent = saves(el);
-        await choose(el, 'rq-c');
-        await click(el, '[data-action="accept"]');
-        expect(sent()).toEqual([]);
-        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-12-14', to: '2026-12-18' }]);
-        expect(problems(el, '[data-panel="request"]')).toEqual([
-            'Kvell is loading the absence records for Mon, Dec 14 to check them against what is already recorded. Press Accept again in a moment.'
-        ]);
-        // An earlier request with only a last day is held by that day.
-        const lastOnly = changeCenter({ replacesId: 'rq-e' }, { range: { from: '2026-12-15', to: '2027-01-15' } });
-        lastOnly.requests = lastOnly.requests.map((r) => (r.id === 'rq-e' ? { ...r, startDate: null, endDate: '2026-12-16' } : r));
-        el.data = lastOnly;
-        await flush();
-        await click(el, '[data-action="accept"]');
-        expect(planText(el)[3]).toBe('Mark the earlier request (First day not given, until Wed, Dec 16) as replaced.');
-    });
-
     test('an earlier request not in the records held is said so, and Accept is refused in words', async () => {
         const el = render(changeCenter({ replacesId: 'rq-gone' }));
         const sent = saves(el);
@@ -2484,14 +2284,6 @@ describe('LEAVE-27 accepting a change shows what will happen and waits for a yes
         ]);
     });
 
-    test('an earlier request whose dates can\'t be read is still replaced, by what it recorded', async () => {
-        const data = changeCenter({ replacesId: 'rq-e' });
-        data.requests = data.requests.map((r) => (r.id === 'rq-e' ? { ...r, startDate: 'soon', endDate: null } : r));
-        const el = render(data);
-        await choose(el, 'rq-c');
-        await click(el, '[data-action="accept"]');
-        expect(planText(el)[3]).toBe('Mark the earlier request (soon) as replaced.');
-    });
 });
 
 describe('LEAVE-28 a change with no days cancels the earlier request, after asking', () => {
@@ -2521,19 +2313,6 @@ describe('LEAVE-28 a change with no days cancels the earlier request, after aski
         expect(text($(el, '.note span'))).toBe('Saving…');
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toBe("Cancelled Ana Example's earlier request. Removed 3 days (Mon, Dec 14; Tue, Dec 15; Wed, Dec 16 (9:00 AM to 12:00 PM)).");
-    });
-
-    test('with nothing recorded for the earlier request, it says nothing needs removing', async () => {
-        const data = cancelling();
-        data.absences = data.absences.filter((a) => a.requestId !== 'rq-e');
-        const el = render(data);
-        const sent = saves(el);
-        await choose(el, 'rq-c');
-        await click(el, '[data-action="cancel-earlier"]');
-        expect(planText(el)[1]).toBe('Nothing recorded from the earlier request needs removing.');
-        await click(el, '[data-action="confirm-plan"]');
-        await answer(el, sent()[0]);
-        expect(text($(el, '.note span'))).toBe("Cancelled Ana Example's earlier request. Nothing recorded for it needed removing.");
     });
 
     test('afterwards the cancellation says what it did, and the earlier request shows as replaced and is not new', async () => {

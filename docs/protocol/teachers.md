@@ -2,6 +2,8 @@
 
 Part of [Kvell's protocol](README.md). Teachers, their roles and qualifications (D74, D76), their usual schedules and room assignments, and one teacher's week (D42, D69).
 
+The usual-schedule rules (TEACH-8, TEACH-9, TEACH-11, TEACH-40 to TEACH-44: what saving, moving, copying or removing a block sends, its words and its refusals) have one owner, `kvellUsualSchedule`, plain JavaScript beside the coverage rules: given the records, today and what the admin wants done, `planChange` answers the one change to send and its words, or why not. The Teachers screen and one teacher's week only show its answer and send it.
+
 | ID | Statement | Status |
 | --- | --- | --- |
 | TEACH-1 | The Teachers screen MUST list every teacher in name order, never ranked (D23), active first and inactive last, each as the shared list row on two lines: their name, then a facts line with their usual rooms and their role, adding "qualified as lead" (separate from the role, D74) only when the role isn't lead, in the center's words; their contact details MUST be in the editor (TEACH-4), not the list. The list's card MUST be headed by what it holds and how many ("Teachers · 95", in the center's word, the count read as ", 95" rather than a dot, as every list card is, U21), with "Add teacher" as the shared secondary button at the right of that heading, as on Rooms (D68). | in force |

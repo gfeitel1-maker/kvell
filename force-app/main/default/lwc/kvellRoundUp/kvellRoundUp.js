@@ -1,4 +1,4 @@
-import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, nextOpenDay } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus, nextOpenDay, usualRoomBlocks } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId } from 'c/coveragePlaces';
@@ -392,12 +392,9 @@ function findChanged(data, today) {
  * today puts them there while they are absent (or, with `covering`, also covering another room).
  */
 function awayFrom(data, today, plan, covering) {
-    const weekday = weekdayOf(today);
+    // The rules' own test of which usual room blocks apply today (R1), so a block they refuse never marks a room.
     const usual = new Map();
-    for (const b of data.usualBlocks ?? []) {
-        if (b.kind !== 'room' || Number(b.weekday) !== weekday || (b.effectiveFrom && b.effectiveFrom > today) || (b.effectiveUntil && b.effectiveUntil < today)) continue;
-        usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
-    }
+    for (const b of usualRoomBlocks(data, today)) usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
     const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
     const away = new Map();
     for (const t of plan.teachers) {
