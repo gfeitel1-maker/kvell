@@ -119,8 +119,6 @@ export default class KvellLeave extends LightningElement {
     _recordAbsence = null;
     wantedRecord = null; // Today's ask for Record absence ({ date, reason }), taken once the records are here (SHOW-92)
     editingId = null; // the absence opened in the editor to change, or null when recording a new one
-    comboOpen = null; // the teacher field whose list of matches is showing: 'record', 'request' or 'filter'
-    activeOption = 0; // the match the arrow keys are on
     draftSearch = null; // what is typed in the request's teacher field, or null to show the teacher chosen
     filterSearch = null; // what is typed in the absences filter, or null to show the teacher chosen (or Everyone)
     addressCopied = ''; // said after Copy the address
@@ -178,7 +176,7 @@ export default class KvellLeave extends LightningElement {
         if (!asked || !this._data) return;
         this.wantedRecord = null;
         this.leaveRecord();
-        Object.assign(this, { section: 'absences', note: null, recording: true, asking: NOT_ASKING, comboOpen: null });
+        Object.assign(this, { section: 'absences', note: null, recording: true, asking: NOT_ASKING });
         // The center's own entry, matched whatever its capitals or spaces (as Today matched it, SHOW-90).
         const wanted = String(asked.reason ?? '').trim().toLowerCase();
         const reason = this.reasons.find((r) => r.trim().toLowerCase() === wanted) ?? '';
@@ -891,13 +889,12 @@ export default class KvellLeave extends LightningElement {
             unmatched: !d.teacherId && Boolean(r.from?.trim()),
             unmatchedText: `No active ${word('teacher', words)} has the address ${r.from?.trim()}. Choose who it is from.`,
             teacherLabel: `${Word('teacher', words)} it is from (required)`,
-            teacher: this.comboView('request'),
-            startEcho: this.dateEcho(d.startDate),
-            endEcho: this.dateEcho(d.endDate),
+            teacher: this.comboSource('request'),
             ...this.reasonView(r, d),
             fieldsClass: `kv-fieldset kv-box fields${guessed ? ' fields_guessed' : ''}`,
             setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
             ...this.errorView(this.req.errors, ['teacherId', 'startDate', 'endDate', 'times']),
+            timesWrong: Boolean(this.req.errors?.times),
             // Changes save themselves (SHOW-134): the status line says so; "Not saved yet" only for what is held.
             status: this.req.status,
             ...this.heldView(this.req),
@@ -1470,7 +1467,6 @@ export default class KvellLeave extends LightningElement {
         this.leaveRecord();
         this.recording = true;
         this.asking = NOT_ASKING;
-        this.comboOpen = null;
         this.openRecord(a.id, this.absenceValues(a));
         this.focusNext = '[data-panel="record"] h2';
     }
@@ -1541,7 +1537,6 @@ export default class KvellLeave extends LightningElement {
     /** Back to recording a new absence, the form empty on the same date; what was left there is kept (D108). */
     stopEditing(leaving = true) {
         if (leaving) this.leaveRecord();
-        this.comboOpen = null;
         // Not opened by the admin: a new absence still being made stays with its answer.
         this.openRecord(null, { ...this.emptyForm(), date: this.form.date }, { takeBack: false });
     }
@@ -1605,38 +1600,6 @@ export default class KvellLeave extends LightningElement {
         return { search: this.filterSearch ?? text, chosen: this.teacherFilter, text, options: [{ id: '', name: 'Everyone' }, ...this.teacherFilterOptions] };
     }
 
-    /** The teachers whose name holds what is typed (all of them when it is empty or names the one chosen). */
-    comboMatches(name) {
-        const { search, chosen, text, options } = this.comboSource(name);
-        const typed = search.trim().toLowerCase();
-        const showingChosen = Boolean(chosen) && typed === text.toLowerCase();
-        return options.filter((t) => showingChosen || !typed || t.name.toLowerCase().includes(typed));
-    }
-
-    /** One teacher field as the template shows it. */
-    comboView(name) {
-        const { search, chosen } = this.comboSource(name);
-        const matches = this.comboMatches(name);
-        const showing = this.comboOpen === name;
-        const open = showing && matches.length > 0;
-        const active = Math.min(this.activeOption, matches.length - 1);
-        return {
-            search,
-            chosen,
-            listClosed: !open,
-            expanded: String(open),
-            activeDescendant: open ? `${name}-option-${active}` : null,
-            options: matches.map((t, i) => ({
-                ...t,
-                key: t.id || 'everyone',
-                domId: `${name}-option-${i}`,
-                selected: String(i === active),
-                className: `option${i === active ? ' kv-selected' : ''}`
-            })),
-            noMatches: showing && matches.length === 0
-        };
-    }
-
     get formView() {
         const f = this.form;
         const words = this.words;
@@ -1645,8 +1608,7 @@ export default class KvellLeave extends LightningElement {
             teacherLabel: `${Word('teacher', words)} (required)`,
             listLabel: Word('teacher', words),
             teacherHint: 'Type part of a name, then choose from the list.',
-            teacher: this.comboView('record'),
-            dateEcho: this.dateEcho(f.date),
+            teacher: this.comboSource('record'),
             noMatchesText: `No active ${word('teacher', words)} is called that.`,
             reasonLabel: Word('reason', words),
             reasonOptions: reasons.map((r) => ({ key: r, label: r, selected: r === f.reason })),
@@ -1654,6 +1616,7 @@ export default class KvellLeave extends LightningElement {
             noReasons: reasons.length === 0,
             noReasonsText: `No ${word('reason', words)} list is set up yet; it is kept in Setup.`,
             ...this.errorView(this.rec.errors, ['teacherId', 'date', 'times']),
+            timesWrong: Boolean(this.rec.errors?.times),
             status: this.rec.status,
             ...this.heldView(this.rec),
             // A new absence not made yet keeps Save, for a form filled in for the admin (from Today or a teacher's week).
@@ -1662,7 +1625,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get filterView() {
-        return { ...this.comboView('filter'), noMatchesText: `No ${word('teacher', this.words)} with ${aWord('absence', this.words)} here is called that.` };
+        return { ...this.comboSource('filter'), noMatchesText: `No ${word('teacher', this.words)} with ${aWord('absence', this.words)} here is called that.` };
     }
 
     /** A field of Record absence picked or changed: saved when it can be (SHOW-134). */
@@ -1683,15 +1646,12 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * Typing in a teacher field lists the teachers whose name holds it; a name typed in full that
-     * only one of them has chooses them, anything else chooses no one (Everyone, in the filter).
+     * Typing in a teacher field (kvellTeacherPicker lists the matches): a name typed in full that
+     * only one teacher has chooses them, anything else chooses no one (Everyone, in the filter).
      */
     typeTeacher(event) {
-        const name = event.target.dataset.combo;
-        const search = event.target.value;
-        const typed = search.trim().toLowerCase();
-        const exact = this.comboSource(name).options.filter((t) => t.name.toLowerCase() === typed);
-        const id = exact.length === 1 ? exact[0].id : '';
+        const name = event.currentTarget.dataset.combo;
+        const { search, id } = event.detail;
         if (name === 'record') {
             this.recordSearch = search;
             if (id !== this.form.teacherId) this.rec = typedIn(this.rec, 'teacherId', id);
@@ -1704,81 +1664,34 @@ export default class KvellLeave extends LightningElement {
             this.filterSearch = search;
             this.setFilter(id);
         }
-        this.comboOpen = name;
-        this.activeOption = 0;
     }
 
-    openTeachers(event) {
-        const name = event.currentTarget.dataset.combo;
-        const { chosen } = this.comboSource(name);
-        this.comboOpen = name;
-        this.activeOption = Math.max(0, this.comboMatches(name).findIndex((t) => t.id === chosen));
-    }
-
-    /** Leaving a field closes its list (the filter goes back to showing who it filters by) and finishes it: a teacher field saves (SHOW-134). */
+    /** Leaving a field (its list closes): the filter goes back to showing who it filters by, and a teacher field saves (SHOW-134). */
     closeTeachers(event) {
-        this.comboOpen = null;
         const name = event.currentTarget.dataset.combo;
         if (name === 'filter') this.filterSearch = null;
         if (name === 'record') this.finishRecord();
         if (name === 'request') this.finishRequest();
     }
 
-    /** Down and Up move through the matches (opening the list), Enter chooses, Escape closes the list. */
-    teacherKey(event) {
+    /** A teacher chosen from a field's matches (Enter or a click). */
+    pickTeacher(event) {
         const name = event.currentTarget.dataset.combo;
-        const matches = this.comboMatches(name);
-        const open = this.comboOpen === name;
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
-            if (!open) {
-                this.openTeachers(event);
-                return;
-            }
-            const step = event.key === 'ArrowDown' ? 1 : -1;
-            this.activeOption = (Math.min(this.activeOption, matches.length - 1) + step + matches.length) % matches.length;
-            return;
-        }
-        if (event.key === 'Enter' && open && matches.length) {
-            event.preventDefault();
-            this.pickTeacher(name, matches[Math.min(this.activeOption, matches.length - 1)].id);
-            return;
-        }
-        if (event.key === 'Escape' && open) {
-            event.stopPropagation();
-            this.comboOpen = null;
-        }
-    }
-
-    /** A pointer press on a match keeps focus in the box, so the list doesn't close before the click lands. */
-    holdFocus(event) {
-        event.preventDefault();
-    }
-
-    chooseTeacher(event) {
-        this.pickTeacher(event.currentTarget.dataset.combo, event.currentTarget.dataset.id);
-    }
-
-    pickTeacher(name, id) {
+        const { id } = event.detail;
         if (name === 'record') {
             this.recordSearch = null;
             this.rec = typedIn(this.rec, 'teacherId', id);
-            this.comboOpen = null;
             this.finishRecord();
-            return;
         }
         if (name === 'request') {
             this.draftSearch = null;
             this.setDraftTeacher(id);
-            this.comboOpen = null;
             this.finishRequest();
-            return;
         }
         if (name === 'filter') {
             this.filterSearch = null;
             this.setFilter(id);
         }
-        this.comboOpen = null;
     }
 
     /** The request's teacher changed: a change saved once finished, as any other (LEAVE-12). */
@@ -1792,11 +1705,6 @@ export default class KvellLeave extends LightningElement {
     setFilter(id) {
         this.teacherFilter = id;
         this.asking = NOT_ASKING;
-    }
-
-    /** A date as Kvell writes it ("Mon, Dec 7"), with the year when it isn't this year's; empty when there is none (U16). */
-    dateEcho(date) {
-        return isDate(date) ? shortDate(date, this._today) : '';
     }
 
     /** "Ben Sample's absence on Mon, Dec 7", for the status line. */
@@ -1857,10 +1765,7 @@ export default class KvellLeave extends LightningElement {
         });
         // Save pressed on a form nobody changed shows what is missing, but holds nothing as "Not saved yet".
         this.rec = submit && !this.editingId && !hasChanges(this.rec.ed) && !out.change ? { ...out.st, ed: this.rec.ed, held: '' } : out.st;
-        if (out.change) {
-            this.comboOpen = null;
-            this.send(out.change);
-        }
+        if (out.change) this.send(out.change);
         if (submit) this.focusFirst('record', RECORD_ORDER, this.rec.errors);
     }
 
@@ -1926,7 +1831,7 @@ export default class KvellLeave extends LightningElement {
 
     /** Focus the first field in error in a form's own order; an error about no field leaves focus where it is. */
     focusFirst(panelKey, order, errors) {
-        if (firstInError(order, errors)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"]`;
+        if (firstInError(order, errors)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"], [data-panel="${panelKey}"] [data-invalid="true"]`;
     }
 
     /** "Not saved yet", Cancel and (after a refusal) Try again: shown only while changes are held (SHOW-134). */

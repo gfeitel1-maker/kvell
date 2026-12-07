@@ -360,7 +360,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Inner boxes.** **`kv-box`**: a box inside a card or panel (padding 12px, 1px `--kv-line` border, `--kv-radius-small`, white). Add **`kv-box_quiet`** for the grey of something quoted or changed (Time off's message as it came, To send's "changed since you edited", Import's questions). Examples: Teachers `.block-form`, To send `.text-block`, the shared special-day editor's `.editor` (`kvellSpecialDayEditor`, shown by Setup and the Calendar, D109), the Calendar's `.placing`, Import's sheets, the first setup's two ways. It is not a card (no `kv-card`); layout inside it (grid, gap) stays local.
 
-**Floating lists.** **`kv-popover`**: something floating over the page under what opened it (Time off's teacher type-ahead): white, line border, 8px corners, `--kv-shadow-overlay`. It is not a card, so a popover inside a list card is no card in a card.
+**Floating lists.** **`kv-popover`**: something floating over the page under what opened it (the teacher type-ahead, `kvellTeacherPicker`, on Time off): white, line border, 8px corners, `--kv-shadow-overlay`. It is not a card, so a popover inside a list card is no card in a card.
 
 **Time grids.** `kv-grid` (above), for the day by room (`kvellDailyView`), a room's week (`kvellRoomWeek`) and a teacher's week (`kvellTeacherWeek`). Above the grid there is the week bar `.bar`: the back link, the week label (`flex: 1`, 600) and `.week-nav`, which is a `role="group"` of a back link, a "This week" toggle and a forward link.
 

@@ -755,8 +755,9 @@ describe('Kvell app shell, home', () => {
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
-        const box = leave.shadowRoot.querySelector('[data-panel="record"] [data-field="teacherId"]');
-        expect([box.dataset.chosen, box.value]).toEqual(['t-ben', 'Ben Sample']);
+        // The teacher field (kvellTeacherPicker): who is chosen on it, and its box inside it.
+        const field = leave.shadowRoot.querySelector('[data-panel="record"] [data-field="teacherId"]');
+        expect([field.dataset.chosen, field.shadowRoot.querySelector('input').value]).toEqual(['t-ben', 'Ben Sample']);
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen
