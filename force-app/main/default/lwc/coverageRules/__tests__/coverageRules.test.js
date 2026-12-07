@@ -383,16 +383,22 @@ describe('required teachers and under', () => {
         expect(requiredTeachers({ ...tod, ageGroupIds: ['missing'] }, groups, 8, 600)).toBeNull();
     });
 
-    test('R6 a daily count replaces the upper limit for its date only', () => {
-        const data = center({ dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] });
-        expect(room(planDay(data, MONDAY), 'r-tod').children).toBe(12);
-        expect(room(planDay(data, MONDAY), 'r-tod').under[0]).toEqual({ short: 1, start: '07:00', end: '12:30' });
-        expect(room(planDay(data, '2026-12-14'), 'r-tod').children).toBe(8);
+    test('R26 a daily child count is never read: the room is judged by its set child count (D92)', () => {
+        const plain = planDay(center(), MONDAY);
+        for (const count of [12, 2, 'abc', -5, null]) {
+            const data = center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count }, { id: 'd2', roomId: 'r-tod', date: MONDAY, count: 4 }] });
+            const plan = planDay(data, MONDAY);
+            expect(room(plan, 'r-tod').children).toBe(8);
+            // Nothing about the daily counts reaches the plan: no count over the limit (D34 is set aside), no duplicate, no bad count.
+            expect(JSON.stringify(plan)).toBe(JSON.stringify(plain));
+        }
     });
 
-    test('R6 a daily count above the limit is used and flagged (D34)', () => {
-        const plan = planDay(center({ dailyCounts: [{ roomId: 'r-tod', date: MONDAY, count: 12 }] }), MONDAY);
-        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'countOverLimit', roomId: 'r-tod' });
+    test('R26 a day with fewer children is the admin\'s override, never a smaller count (R20)', () => {
+        const data = center({ overrides: [{ id: 'o1', roomId: 'r-tod', date: MONDAY, start: '07:00', end: '18:00', by: 'Dana', note: '' }] });
+        const r = room(planDay(data, MONDAY), 'r-tod');
+        expect(r.children).toBe(8);
+        expect(r.under).toEqual([]);
     });
 
     test('R6 rooms need nobody outside opening hours', () => {
@@ -677,10 +683,9 @@ describe('missing or partial data', () => {
         expect(planDay({}, '2026-12-12').closed).toBe(true);
     });
 
-    test('R6 a room with no child count needs nobody; a blank daily count is ignored', () => {
+    test('R6 a room with no child count needs nobody', () => {
         const data = center({
-            rooms: [{ id: 'r-x', name: 'X', active: true, ageGroupIds: ['tod'] }],
-            dailyCounts: [{ roomId: 'r-x', date: MONDAY, count: null }]
+            rooms: [{ id: 'r-x', name: 'X', active: true, ageGroupIds: ['tod'] }]
         });
         const r = room(planDay(data, MONDAY), 'r-x');
         expect(r.children).toBe(0);
@@ -781,39 +786,24 @@ describe('break round', () => {
         expect(flagged).toHaveLength(1);
     });
 
-    test('R6 a blank daily count falls back to the upper limit', () => {
-        for (const count of ['', '  ', null, NaN]) {
-            const plan = planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count }] }), MONDAY);
-            expect(room(plan, 'r-tod').children).toBe(8);
+    test('R6 a blank child count needs nobody and is not a problem', () => {
+        for (const childCount of ['', '  ', null, NaN]) {
+            const rooms = center().rooms.map((r) => (r.id === 'r-tod' ? { ...r, childCount } : r));
+            const plan = planDay(center({ rooms }), MONDAY);
+            expect(room(plan, 'r-tod').children).toBe(0);
             expect(kinds(plan)).not.toContain('badCount');
         }
     });
 
     test('R12 a child count that is text, negative or endless is flagged and leaves the need unknown', () => {
-        for (const count of ['abc', -5, Infinity, 2.5]) {
-            const plan = planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count }] }), MONDAY);
-            expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'badCount', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd1' });
-            expect(room(plan, 'r-tod').required.find((r) => r.start === '07:00').need).toBeNull();
-            expect(room(plan, 'r-tod').under).toEqual([]);
+        const withCount = (childCount) => center({ rooms: center().rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount } : r)) });
+        for (const count of ['abc', -8, Infinity, 2.5, '1e3', '0x10']) {
+            const plan = planDay(withCount(count), MONDAY);
+            expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: 'r-pre' });
+            expect(room(plan, 'r-pre').required.find((r) => r.start === '07:00').need).toBeNull();
+            expect(room(plan, 'r-pre').under).toEqual([]);
         }
-        const rooms = center().rooms.map((r) => (r.id === 'r-pre' ? { ...r, childCount: -8 } : r));
-        const plan = planDay(center({ rooms }), MONDAY);
-        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'badCount', recordKind: 'room', roomId: 'r-pre' });
-        expect(room(plan, 'r-pre').required.find((r) => r.start === '07:00').need).toBeNull();
-        for (const count of ['1e3', '0x10']) {
-            expect(kinds(planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count }] }), MONDAY))).toContain('badCount');
-        }
-        expect(planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count: '4' }] }), MONDAY).rooms.find((r) => r.roomId === 'r-tod').children).toBe(4);
-    });
-
-    test('R12 two daily counts for one room: the first by id is used, the second is flagged', () => {
-        const counts = [{ id: 'd2', roomId: 'r-tod', date: MONDAY, count: 4 }, { id: 'd1', roomId: 'r-tod', date: MONDAY, count: 12 }];
-        const plan = planDay(center({ dailyCounts: counts }), MONDAY);
-        expect(room(plan, 'r-tod').children).toBe(12);
-        expect(plan.problems).toContainEqual({ rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd2' });
-        expect(JSON.stringify(planDay(center({ dailyCounts: [...counts].reverse() }), MONDAY))).toBe(JSON.stringify(plan));
-        const blankFirst = planDay(center({ dailyCounts: [{ id: 'd1', roomId: 'r-tod', date: MONDAY, count: '' }, { id: 'd2', roomId: 'r-tod', date: MONDAY, count: 5 }] }), MONDAY);
-        expect(blankFirst.problems).toContainEqual({ rule: 'R12', kind: 'duplicate', recordKind: 'dailyCount', roomId: 'r-tod', recordId: 'd2' });
+        expect(room(planDay(withCount('4'), MONDAY), 'r-pre').children).toBe(4);
     });
 
     test('R12 records naming a teacher who is not on the list are flagged', () => {

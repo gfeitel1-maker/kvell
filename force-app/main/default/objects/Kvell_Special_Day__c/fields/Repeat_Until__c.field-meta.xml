@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Repeat_Until__c</fullName>
+    <description>When set, the special day repeats every week on its date's weekday up to and including this date (R23); blank means it is one day only.</description>
+    <inlineHelpText>The last day it repeats, such as the last day of school. Blank: just the one day.</inlineHelpText>
+    <label>Repeats Every Week Until</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

@@ -21,39 +21,31 @@
 .week-nav {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--kv-space-1);
+    align-items: center;
+    gap: var(--kv-space-3);
 }
 
-.message {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
-}
-
-/* The room's facts, one line: age groups and ratios, child count, nap window. */
-.facts {
+/* The room's facts in one muted line under the week bar, as a teacher's week has them (U13), with
+   Change the room beside them (U17). */
+.who-bar {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--kv-space-5);
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    margin-top: calc(-1 * var(--kv-space-2));
+}
+
+.facts {
     margin: 0;
-    padding: var(--kv-space-3) var(--kv-space-4);
     font-size: var(--kv-text-sm);
     overflow-wrap: anywhere;
-}
-
-.fact dd {
-    margin: 2px 0 0;
-}
-
-.group {
-    display: block;
 }
 
 /*
  * The grid's frame, hour lines, columns and stretches are the shared time grid's (kv-grid, D56,
  * D69): with a narrow window the week scrolls sideways; days never wrap under the time gutter.
  * Today is named with the shared Today pill, never shaded like the chosen item (D68, D73).
- * A day's name opens it on the grid with the shared hover (kv-target), as on a teacher's week.
+ * A day's name opens it in Coverage as a link, as on a teacher's week.
  */
 .day-head {
     display: flex;
@@ -64,18 +56,18 @@
     font-size: var(--kv-text-sm);
 }
 
+/* A day's name is a link to that day in Coverage (U13): the shared kv-link look, with › when pointed at. */
 .day-name {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
+    align-self: flex-start;
     gap: var(--kv-space-1);
-    padding: 0;
-    border: 0;
-    background: none;
-    font: inherit;
-    font-weight: 600;
-    text-align: left;
-    color: var(--kv-ink);
+}
+
+.day-name:hover::after {
+    content: '\203A';
+    content: '\203A' / '';
 }
 
 .day-special {

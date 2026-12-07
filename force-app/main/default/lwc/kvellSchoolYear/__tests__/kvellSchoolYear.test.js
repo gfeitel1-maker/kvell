@@ -1,0 +1,856 @@
+import { createElement } from 'lwc';
+import KvellSchoolYear, { specialDayProblems, specialDayWords } from 'c/kvellSchoolYear';
+import { NO_NAME } from 'c/kvellGrid';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// An invented center with a few special days already on the calendar.
+function center(extra = {}, rest = {}) {
+    const data = smallCenter();
+    data.center = {
+        ...data.center,
+        id: 'ctr',
+        timeZone: 'America/New_York',
+        specialDays: [
+            { id: 's-thx', date: '2026-11-26', label: 'Thanksgiving', closed: true, roomIds: [] },
+            { id: 's-pre', date: '2026-12-18', label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] },
+            { id: 's-early', date: '2026-12-24', label: 'Early close', closed: false, openTime: null, closeTime: '13:00', roomIds: [] },
+            { id: 's-late', date: '2027-01-11', label: 'Late start', closed: false, openTime: '09:30', closeTime: null, roomIds: [] }
+        ],
+        ...extra
+    };
+    return { ...data, ...rest };
+}
+
+const tokensOf = new WeakMap();
+function render(data = center(), today = MONDAY) {
+    const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
+    el.data = data;
+    el.today = today;
+    tokensOf.set(el, []);
+    el.addEventListener('save', (e) => tokensOf.get(el).push(e.detail.change.token));
+    document.body.appendChild(el);
+    return el;
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const $ = (el, s) => el.shadowRoot.querySelector(s);
+const $$ = (el, s) => [...el.shadowRoot.querySelectorAll(s)];
+const day = (el, date) => $(el, `.day[data-date="${date}"]`);
+const text = (el, s) => $(el, s)?.textContent;
+async function click(el, s) {
+    $(el, s).click();
+    await flush();
+}
+async function key(target, k) {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
+    await flush();
+}
+// Kvell's time and date fields (U5) are typed into as a person does: the box, then leaving it.
+async function type(input, value, kind = 'input') {
+    const box = input.shadowRoot?.querySelector('input');
+    if (box) {
+        box.value = value;
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+    } else {
+        input.value = value;
+        input.dispatchEvent(new CustomEvent(kind));
+    }
+    await flush();
+}
+/** Inside one of Kvell's time or date fields: its box, or what it says. */
+const inField = (node, s = 'input') => node.shadowRoot.querySelector(s);
+async function tick(input, checked) {
+    input.checked = checked;
+    input.dispatchEvent(new CustomEvent('change'));
+    await flush();
+}
+function saves(el) {
+    const handler = jest.fn();
+    el.addEventListener('save', handler);
+    return () => handler.mock.calls.map((c) => {
+        const { token, ...change } = c[0].detail.change;
+        expect(token).toMatch(/^year-\d+$/);
+        return change;
+    });
+}
+async function answer(el, data, ok = true, error = null) {
+    el.data = data;
+    el.saved = { token: tokensOf.get(el).at(-1), ok, error };
+    await flush();
+}
+const fakeFile = (name, content, extra = {}) => ({ name, size: content.length, text: jest.fn(() => Promise.resolve(content)), ...extra });
+async function drop(el, file) {
+    const event = new CustomEvent('drop', { cancelable: true });
+    event.dataTransfer = { files: [file] };
+    $(el, '.drop').dispatchEvent(event);
+    await flush();
+    await flush();
+}
+const ics = (...lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines.flat(), 'END:VCALENDAR'].join('\r\n');
+const ev = (summary, start, end, ...more) => ['BEGIN:VEVENT', `SUMMARY:${summary}`, `DTSTART;VALUE=DATE:${start}`, ...(end ? [`DTEND;VALUE=DATE:${end}`] : []), ...more, 'END:VEVENT'];
+const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
+    name: tr.querySelector('.event-name').textContent,
+    facts: tr.querySelector('.event .event-days').textContent,
+    kind: tr.querySelector('.guess-kind').value,
+    said: tr.querySelector('.said').textContent,
+    time: tr.querySelector('.guess-time')?.value ?? null,
+    problem: tr.querySelector('.guess-time')?.shadowRoot.querySelector('.kv-error')?.textContent ?? null
+}));
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    jest.restoreAllMocks();
+});
+
+describe('SETUP-40 the school year', () => {
+    test('SETUP-40 twelve months, September to August of the school year today is in', () => {
+        const el = render();
+        expect(text(el, '.year-title')).toBe('School year 2026 to 2027');
+        expect($$(el, '.month-title').map((h) => h.textContent)).toEqual([
+            'September 2026', 'October 2026', 'November 2026', 'December 2026', 'January 2027', 'February 2027',
+            'March 2027', 'April 2027', 'May 2027', 'June 2027', 'July 2027', 'August 2027'
+        ]);
+        expect($(el, '[data-nav="this"]').getAttribute('aria-pressed')).toBe('true');
+        expect($(el, '[data-nav="this"]').classList).toContain('kv-selected');
+    });
+
+    test('SETUP-40 in August the school year is the one that started the September before', () => {
+        const el = render(center(), '2027-08-10');
+        expect(text(el, '.year-title')).toBe('School year 2026 to 2027');
+    });
+
+    test('SETUP-40 the year switch moves a year either way, and This school year comes back', async () => {
+        const el = render();
+        await click(el, '[data-nav="next"]');
+        expect(text(el, '.year-title')).toBe('School year 2027 to 2028');
+        expect($(el, '[data-nav="this"]').getAttribute('aria-pressed')).toBe('false');
+        expect(day(el, '2027-09-01')).not.toBeNull();
+        await click(el, '[data-nav="previous"]');
+        await click(el, '[data-nav="previous"]');
+        expect(text(el, '.year-title')).toBe('School year 2025 to 2026');
+        await click(el, '[data-nav="this"]');
+        expect(text(el, '.year-title')).toBe('School year 2026 to 2027');
+    });
+
+    test('SETUP-40 each day is marked by its special days: closed, closed for some rooms, closes early, opens late', () => {
+        const el = render();
+        expect(day(el, '2026-11-26').classList).toContain('day_closed');
+        expect(day(el, '2026-12-18').classList).toContain('day_rooms');
+        expect(day(el, '2026-12-24').classList).toContain('day_early');
+        expect(day(el, '2027-01-11').classList).toContain('day_late');
+        expect(day(el, '2026-12-08').className).toBe('day kv-focus');
+    });
+
+    test('SETUP-40 days are plain numbers: closed in the sunken grey, other special days light blue with a dot, today the Today pill\'s blue (U13)', () => {
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
+        expect(css).toMatch(/\n\.day \{[^}]*border: 0;[^}]*background: transparent;/);
+        expect(css).toMatch(/\.day_closed \{\s*background: var\(--kv-well\);/);
+        expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
+        expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: 999px;[^}]*background: var\(--kv-blue\);/);
+        expect(css).toMatch(/\.day_today \{\s*background: var\(--kv-blue\);\s*color: var\(--kv-white\);/);
+        expect(css).not.toMatch(/linear-gradient/);
+    });
+
+    test('SETUP-40 every mark is said in words on hover and to screen readers, today included', () => {
+        const el = render();
+        expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: Thanksgiving, closed day (closed all day)');
+        expect(day(el, '2026-11-26').title).toBe(day(el, '2026-11-26').getAttribute('aria-label'));
+        expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Friday, December 18, 2026: Pre-K trip, closed day (closed all day) (Pre-K)');
+        expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thursday, December 24, 2026: Early close, closes 1:00 pm');
+        expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, 2026, today: open as usual');
+        expect(day(el, MONDAY).classList).toContain('day_today');
+    });
+
+    test('SETUP-40 the year\'s special days are listed in the side panel (under the year below 1180px), a run of open days with the same one on one line (U13)', () => {
+        const data = center();
+        const brk = (date, id) => ({ id, date, label: 'Winter break', closed: true, roomIds: [] });
+        data.center.specialDays.push(brk('2026-12-28', 'b1'), brk('2026-12-29', 'b2'), brk('2026-12-30', 'b3'), brk('2026-12-31', 'b4'), brk('2027-01-01', 'b5'), brk('2027-01-04', 'b6'));
+        data.words = { closedDay: 'no-school day' };
+        const el = render(data);
+        const all = [...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent);
+        const notes = (prefix) => all.filter((n) => n.startsWith(prefix));
+        expect(notes('Dec')).toEqual(['Dec 18 Pre-K trip · No-school day, Pre-K', 'Dec 24 Early close · Closes 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
+        // Over the weekend, Friday and Monday are one run.
+        expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens 9:30 AM']);
+        expect(notes('Oct')).toEqual([]);
+        expect(text(el, 'aside .year-notes-card h2')).toBe('Special days, 2026 to 2027');
+        // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
+        expect($$(el, '.month .note')).toHaveLength(0);
+        expect([...$(el, '.year-notes-narrow').querySelectorAll('.note')].map((n) => n.textContent)).toEqual(all);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
+        expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 1179\.98px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
+        // A year with none says so.
+        const empty = render(center({ specialDays: [] }));
+        expect([$(empty, 'aside .year-notes'), text(empty, 'aside .year-notes-none')]).toEqual([null, 'No special days in this school year yet.']);
+    });
+
+    test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
+        const el = render();
+        expect(day(el, '2026-12-05').tagName).toBe('SPAN');
+        expect(day(el, '2026-12-05').classList).toContain('day_off');
+        expect(day(el, '2026-12-05').getAttribute('aria-hidden')).toBe('true');
+        expect(day(el, '2026-12-04').tagName).toBe('BUTTON');
+    });
+
+    test('SETUP-40 the year is one Tab stop (today), and arrow keys, Home and End move through the open days', async () => {
+        const el = render();
+        expect($$(el, 'button.day[tabindex="0"]').map((b) => b.dataset.date)).toEqual([MONDAY]);
+        await key(day(el, MONDAY), 'ArrowLeft'); // over the weekend to Friday
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-04');
+        expect($$(el, 'button.day[tabindex="0"]').map((b) => b.dataset.date)).toEqual(['2026-12-04']);
+        await key(day(el, '2026-12-04'), 'ArrowRight');
+        expect(el.shadowRoot.activeElement.dataset.date).toBe(MONDAY);
+        await key(day(el, MONDAY), 'ArrowDown');
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-14');
+        await key(day(el, '2026-12-14'), 'ArrowUp');
+        expect(el.shadowRoot.activeElement.dataset.date).toBe(MONDAY);
+        await key(day(el, MONDAY), 'End');
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-31');
+        await key(day(el, '2026-12-31'), 'Home');
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-01');
+        await key(day(el, '2026-12-01'), 'a'); // another key does nothing
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-12-01');
+    });
+
+    test('SETUP-40 arrows stop at the year\'s edges; a key outside a day does nothing; a year without today starts on its first open day', async () => {
+        const el = render();
+        await key(day(el, MONDAY), 'Home');
+        await key(day(el, '2026-12-01'), 'ArrowUp');
+        await key(day(el, '2026-12-01'), 'ArrowUp');
+        await key(day(el, '2026-11-17'), 'Home');
+        await key(day(el, '2026-11-02'), 'ArrowUp');
+        await key(day(el, '2026-10-26'), 'Home');
+        await key(day(el, '2026-10-01'), 'ArrowUp');
+        await key(day(el, '2026-09-24'), 'ArrowUp');
+        await key(day(el, '2026-09-17'), 'ArrowUp');
+        await key(day(el, '2026-09-10'), 'ArrowUp');
+        await key(day(el, '2026-09-03'), 'ArrowUp'); // nothing before September
+        expect(el.shadowRoot.activeElement.dataset.date).toBe('2026-09-03');
+        await key($(el, '.year-title'), 'ArrowLeft');
+        await click(el, '[data-nav="next"]');
+        expect($$(el, 'button.day[tabindex="0"]').map((b) => b.dataset.date)).toEqual(['2027-09-01']);
+    });
+
+    test('SETUP-40 a center open every day has no quiet days, and one open no day has no Tab stop', () => {
+        const all = render(center({ openWeekdays: [1, 2, 3, 4, 5, 6, 7] }));
+        expect($$(all, '.day_off')).toHaveLength(0);
+        const none = render(center({ openWeekdays: [] }));
+        expect($$(none, 'button.day')).toHaveLength(0);
+    });
+});
+
+describe('SETUP-41 a day\'s details in the side panel', () => {
+    test('SETUP-41 choosing a day opens its details beside the year, with the day chosen and focus on the title', async () => {
+        const el = render();
+        expect(text(el, 'aside .year-notes-hint')).toMatch(/Choose a day/);
+        await click(el, '.day[data-date="2026-11-26"]');
+        expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
+        expect($(el, 'aside').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: details');
+        expect(text(el, '.kv-panel-title')).toBe('Thursday, November 26, 2026');
+        expect(text(el, '.kv-panel-kind')).toBe('1 special day (past)');
+        expect(el.shadowRoot.activeElement).toBe($(el, '.kv-panel-title'));
+        expect(day(el, '2026-11-26').classList).toContain('kv-selected');
+        expect(day(el, '2026-11-26').getAttribute('aria-current')).toBe('date');
+        expect($$(el, '.special-list .kv-row-what').map((r) => r.textContent)).toEqual(['ThanksgivingClosed day (closed all day)Whole center']);
+    });
+
+    test('SETUP-41 a day with no special day says the usual hours, or just open when they aren\'t set', async () => {
+        const el = render();
+        await click(el, `.day[data-date="${MONDAY}"]`);
+        expect(text(el, '.kv-panel-kind')).toBe('Open as usual, 7:00 AM to 6:00 PM');
+        expect($(el, '.special-list')).toBeNull();
+        const bare = render(center({ openTime: null }));
+        await click(bare, `.day[data-date="${MONDAY}"]`);
+        expect(text(bare, '.kv-panel-kind')).toBe('Open as usual');
+    });
+
+    test('SETUP-41 Close and Escape close the panel and return focus to the day', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="close"]');
+        expect($(el, 'aside').className).toBe('side kv-panel');
+        expect(el.shadowRoot.activeElement).toBe(day(el, '2026-12-08'));
+        await click(el, '.day[data-date="2026-12-09"]');
+        await key($(el, '.kv-panel-title'), 'Escape');
+        expect(el.shadowRoot.activeElement).toBe(day(el, '2026-12-09'));
+        await key($(el, 'aside .kv-status'), 'Escape'); // nothing open: nothing happens
+        await key($(el, 'aside .kv-status'), 'Enter');
+        expect($(el, 'aside').className).toBe('side kv-panel');
+    });
+
+    test('SETUP-41 Escape closes an unchanged editor with the panel, but not one with changes; another day waits for it', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-special="label"]'));
+        await key($(el, '[data-special="label"]'), 'Escape');
+        expect($(el, '.editor')).toBeNull();
+        expect($(el, 'aside').className).toBe('side kv-panel');
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow');
+        await key($(el, '[data-special="label"]'), 'Escape');
+        expect($(el, '.editor')).not.toBeNull();
+        await click(el, '[data-action="close"]');
+        expect(text(el, '.kv-status')).toBe('Save or cancel the special day first.');
+        await click(el, '.day[data-date="2026-12-09"]');
+        expect(text(el, '.kv-status')).toBe('Save or cancel the special day open in the panel first.');
+        expect(text(el, '.kv-panel-title')).toBe('Tuesday, December 8, 2026');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-save="special"]'));
+        await click(el, '.day[data-date="2026-12-08"]'); // the same day is fine
+        await click(el, '[data-action="cancel"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-special"]'));
+    });
+
+    test('SETUP-41 the editor refuses what Setup refuses, in the same words', async () => {
+        const data = center();
+        data.rooms.push({ id: 'r-old', name: 'Old room', active: false });
+        data.center.specialDays.push({ id: 's-old', date: '2026-12-08', label: 'Old', closed: true, roomIds: ['r-old'] });
+        const el = render(data);
+        await click(el, '.day[data-date="2026-11-26"]');
+        await click(el, '[data-action="add-special"]');
+        await click(el, '[data-save="special"]');
+        const errors = () => $$(el, '.kv-error').map((e) => e.textContent);
+        expect(errors()).toEqual(['2 things to fix before saving.', 'Thanksgiving already closes the center that day: a special day must change something.', 'Give it a name, such as Staff training.']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '.focus-error'));
+        // Same words as Setup's own check.
+        expect(specialDayProblems({ date: '2026-11-26', label: 'X', closed: true, roomIds: [] }, { data, words: {}, others: data.center.specialDays.filter((d) => d.date === '2026-11-26') }).date).toBe(errors()[1]);
+        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-action="close"]');
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-change="s-old"]');
+        expect($$(el, '.rooms .kv-check').map((l) => l.textContent)).toEqual(['Toddlers', 'Pre-K', 'Old room (not in use)']);
+        await type($(el, '[data-special="label"]'), '');
+        await click(el, '[data-save="special"]');
+        expect(errors()).toContain('Old room is no longer in use: untick it to save.');
+        expect($(el, '.rooms input').getAttribute('aria-invalid')).toBe('true');
+        expect($(el, '.rooms input').getAttribute('aria-describedby')).toMatch(/^special-rooms-error/);
+        await tick($$(el, '.rooms input')[2], false);
+        expect(errors()).not.toContain('Old room is no longer in use: untick it to save.');
+        await type($(el, '[data-special="label"]'), 'Old');
+        expect(errors()).not.toContain('Give it a name, such as Staff training.');
+    });
+
+    test('SETUP-41 the hours: times off the marks, outside the usual hours, or changing nothing are refused', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow');
+        $$(el, 'input[name="change"]')[1].checked = true;
+        $$(el, 'input[name="change"]')[1].dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await click(el, '[data-save="special"]');
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Choose closed all day, or an opening or closing time: a special day must change something.');
+        await type($(el, '[data-special="closeTime"]'), '19:00');
+        await click(el, '[data-save="special"]');
+        const close = () => $(el, '[data-special="closeTime"]');
+        expect(inField(close(), '.kv-error').textContent).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
+        // Its hint, then its error, describe the box (inside Kvell's time field, SETUP-77).
+        expect(inField(close()).getAttribute('aria-describedby')).toBe(`${inField(close(), '.kv-label').id} ${inField(close(), '.kv-error').id}`);
+        await type($(el, '[data-special="closeTime"]'), '12:02');
+        await click(el, '[data-save="special"]');
+        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        await type($(el, '[data-special="label"]'), 'Snow day');
+        expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+    });
+
+    test('SETUP-41 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
+        const el = render();
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        expect(text(el, '.editor .kv-title')).toBe('Change Early close');
+        expect($(el, '[data-special="closeTime"]').value).toBe('13:00');
+        expect($(el, '[data-change="s-early"]').disabled).toBe(true);
+        expect($(el, '.special-list li').classList).toContain('kv-selected');
+        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-remove="s-early"]');
+        expect(text(el, '.row-actions .kv-label')).toBe('Remove it?');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-confirm="s-early"]'));
+        await click(el, '[data-keep="s-early"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-early"]'));
+        await click(el, '[data-remove="s-early"]');
+        await key($(el, '[data-confirm="s-early"]'), 'Escape');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-remove="s-early"]'));
+        expect($(el, 'aside').className).toContain('kv-panel-open'); // Escape answered the question only
+        await key($(el, '[data-remove="s-early"]'), 'Tab');
+    });
+
+    test('SETUP-41 the link to Setup goes there, for the usual hours', async () => {
+        const el = render();
+        const go = jest.fn();
+        el.addEventListener('navigate', go);
+        await click(el, `.day[data-date="${MONDAY}"]`);
+        await click(el, '[data-action="setup"]');
+        expect(go.mock.calls[0][0].detail).toEqual({ screen: 'setup' });
+    });
+
+    test('SETUP-41 the center\'s own words name the rooms and the closed day', async () => {
+        const data = center();
+        data.words = { rooms: 'classes', closedDay: 'no-school day' };
+        const el = render(data);
+        el.words = { rooms: 'groups' };
+        await flush();
+        await click(el, `.day[data-date="${MONDAY}"]`);
+        await click(el, '[data-action="add-special"]');
+        expect($$(el, '.editor legend')[1].textContent).toBe('Groups');
+        expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Tick the groups it applies to. None ticked means the whole center.');
+        expect($$(el, '.editor .kv-check')[0].textContent).toBe('Closed day: closed all day');
+        expect(specialDayWords({ closed: false }, {})).toBe('Changes nothing');
+    });
+});
+
+describe('SETUP-41 the checks the Calendar shares with Setup (SETUP-6, SETUP-13)', () => {
+    const data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
+    const day1 = (extra) => ({ date: '2026-12-08', label: 'X', closed: false, openTime: '', closeTime: '', roomIds: [], ...extra });
+    const check = (d, others = []) => specialDayProblems(d, { data, words: { rooms: 'classes' }, others });
+    const pre = { id: 'a', label: 'Trip', closed: true, roomIds: ['r-pre'] };
+
+    test('SETUP-41 a date before those held, or on a weekday the center never opens, is refused', () => {
+        expect(check(day1({ date: '2026-11-02', closed: true })).date).toBe('Kvell holds special days from Mon, Nov 30, 2026 on: choose that date or a later one.');
+        expect(check(day1({ date: '2026-12-12', closed: true })).date).toBe('The center is closed on Saturdays already: a special day must change something.');
+        expect(check(day1({ date: 'soon', closed: true })).date).toBe('Choose a date.');
+        expect(check(day1({ closed: true, label: 'x'.repeat(81) })).label).toBe('Use 80 characters or fewer.');
+    });
+
+    test('SETUP-41 rooms other special days already close, alone or between them, are refused', () => {
+        expect(check(day1({ closed: true, roomIds: ['r-pre'] }), [pre]).date).toBe('Trip already closes those classes that day: a special day must change something.');
+        const tod = { id: 'b', label: 'Paint', closed: true, roomIds: ['r-tod'] };
+        expect(check(day1({ closed: true, roomIds: ['r-pre', 'r-tod'] }), [pre, tod]).date).toBe('Trip and Paint already close those classes that day: a special day must change something.');
+        expect(check(day1({ closed: true, roomIds: ['r-pre', 'r-tod'] }), [pre]).date).toBeUndefined();
+        expect(check(day1({ closed: true }), [pre]).date).toBeUndefined();
+    });
+
+    test('SETUP-41 hours other special days already shorten as much, or the usual hours, change nothing', () => {
+        const early = { id: 'c', label: 'Early', closed: false, closeTime: '12:00', roomIds: [] };
+        expect(check(day1({ closeTime: '13:00' }), [early]).change).toBe("Early already shortens the center's hours that day at least as much: a special day must change something.");
+        expect(check(day1({ closeTime: '11:00' }), [early]).change).toBeUndefined();
+        const late = { id: 'd', label: 'Late', closed: false, openTime: '10:00', roomIds: [] };
+        expect(check(day1({ openTime: '09:00' }), [late]).change).toBe("Late already shortens the center's hours that day at least as much: a special day must change something.");
+        expect(check(day1({ closeTime: '13:00', roomIds: ['r-pre', 'r-tod'] }), [pre, early]).change).toBe('Trip and Early already close or shorten the hours of those classes that day at least as much: a special day must change something.');
+        expect(check(day1({ openTime: '07:00', closeTime: '18:00' })).change).toBe('Those are the usual hours: a special day must change something.');
+    });
+
+    test('SETUP-41 times that leave no open hours are refused', () => {
+        expect(check(day1({ openTime: '12:00', closeTime: '11:00' })).closeTime).toBe('Closing must be after opening.');
+        expect(check(day1({ closeTime: '07:00' })).closeTime).toBe('That leaves no open hours. To close for the day, choose "Closed day: closed all day".');
+        expect(check(day1({ openTime: '06:00' })).openTime).toBe('The center usually opens at 7:00 AM. A special day can open later, not earlier.');
+        expect(check(day1({ closed: true, roomIds: ['gone', 'r-x'] })).rooms).toBe(`${NO_NAME}, ${NO_NAME} are no longer in use: untick them to save.`);
+    });
+
+    test('SETUP-41 a center with no open day still lists its special days, each on its own line; the last answer is kept', () => {
+        const data = center({ openWeekdays: [] });
+        data.center.specialDays.push({ id: 's-fri', date: '2026-11-27', label: 'Thanksgiving', closed: true, roomIds: [] });
+        const el = render(data);
+        expect([...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent).filter((n) => n.startsWith('Nov'))).toEqual(['Nov 26 Thanksgiving · Closed day', 'Nov 27 Thanksgiving · Closed day']);
+        el.saved = { token: 'nothing', ok: true };
+        expect(el.saved).toEqual({ token: 'nothing', ok: true });
+    });
+});
+
+describe('SETUP-42 saving from the Calendar', () => {
+    async function addSnow(el) {
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow');
+        const rooms = $$(el, '.rooms input');
+        await tick(rooms[0], true);
+        await tick(rooms[1], true);
+        await tick(rooms[1], false);
+    }
+    const snow = { date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] };
+
+    test('SETUP-42 Save sends the special day with a token; it is saved only when the answer says yes and the records hold it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await addSnow(el);
+        await click(el, '[data-save="special"]');
+        expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: snow }]);
+        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
+        expect(text(el, '.kv-status')).toBe('Saving…');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+        expect(text(el, '.kv-status')).toBe('Still saving…');
+        el.saved = { token: 'year-999', ok: true };
+        await flush();
+        expect($(el, '.editor')).not.toBeNull();
+        const held = center();
+        held.center.specialDays.push({ ...snow, id: 'new-1' });
+        await answer(el, held);
+        expect($(el, '.editor')).toBeNull();
+        expect(text(el, '.kv-status')).toBe('Saved Snow.');
+        expect(day(el, '2026-12-08').classList).toContain('day_rooms');
+    });
+
+    test('SETUP-42 a refusal is said with Salesforce\'s words and the editor keeps the changes; a yes the records don\'t show is not saved', async () => {
+        const el = render();
+        await addSnow(el);
+        await click(el, '[data-save="special"]');
+        await answer(el, center(), false, 'Insufficient access.');
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved: Insufficient access. Your changes are still here to try again.");
+        expect($(el, '[data-special="label"]').value).toBe('Snow');
+        await click(el, '[data-save="special"]');
+        await answer(el, center(), true);
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved: Salesforce didn't confirm it. Your changes are still here to try again.");
+        expect($(el, '.editor')).not.toBeNull();
+    });
+
+    test('SETUP-42 a change keeps its id, and the opening and closing times go when closed all day', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2027-01-11"]');
+        await click(el, '[data-change="s-late"]');
+        await type($(el, '[data-special="openTime"]'), '10:00');
+        await click(el, '[data-save="special"]');
+        expect(sent()[0].record).toEqual({ id: 's-late', date: '2027-01-11', label: 'Late start', closed: false, openTime: '10:00', closeTime: null, roomIds: [] });
+        const held = center();
+        held.center.specialDays[3].openTime = '10:00';
+        // The editor was closed meanwhile? No: the answer closes it.
+        await answer(el, held);
+        expect($(el, '.editor')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-special"]'));
+    });
+
+    test('SETUP-42 an answer for an editor since closed only says it saved', async () => {
+        const el = render();
+        await addSnow(el);
+        await click(el, '[data-save="special"]');
+        el.shadowRoot.querySelector('[data-action="cancel"]').click();
+        await flush();
+        const held = center();
+        held.center.specialDays.push({ ...snow, id: 'new-1' });
+        await answer(el, held);
+        expect(text(el, '.kv-status')).toBe('Saved Snow.');
+    });
+
+    test('SETUP-42 Remove goes with a token and says it was removed, or why not', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-remove="s-early"]');
+        await click(el, '[data-confirm="s-early"]');
+        expect(sent()).toEqual([{ type: 'removeRecord', kind: 'specialDay', id: 's-early' }]);
+        expect(el.shadowRoot.activeElement).toBe($(el, '.kv-panel-title'));
+        await answer(el, center(), false, 'No.');
+        expect(text(el, '.kv-status')).toBe("Early close wasn't removed: No.");
+        await click(el, '[data-remove="s-early"]');
+        await click(el, '[data-confirm="s-early"]');
+        const gone = center();
+        gone.center.specialDays = gone.center.specialDays.filter((d) => d.id !== 's-early');
+        await answer(el, gone);
+        expect(text(el, '.kv-status')).toBe('Removed Early close.');
+        expect(text(el, '.kv-panel-kind')).toBe('Open as usual, 7:00 AM to 6:00 PM');
+    });
+});
+
+const SCHOOL = ics(
+    ev('Labor Day', '20260907', '20260908'),
+    ev('Picture day', '20260917', '20260918'),
+    ev('Thanksgiving break', '20261125', '20261128'),
+    ev('Winter break', '20261221', '20270102'),
+    ['BEGIN:VEVENT', 'SUMMARY:Early release', 'DTSTART;TZID=America/New_York:20261023T120000', 'END:VEVENT'],
+    ev('Early dismissal', '20261218', '20261219'),
+    ev('Last year\'s picnic', '20260601', '20260602'),
+    ev('Staff meeting', '20260915', null, 'RRULE:FREQ=MONTHLY;BYDAY=3TU'),
+    ev('No school', '20261221', '20261222')
+);
+
+describe('SETUP-43 dropping in the school\'s calendar', () => {
+    test('SETUP-43 a dropped .ics is read here in the browser: listed, nothing sent anywhere', async () => {
+        global.fetch = jest.fn();
+        const el = render();
+        const sent = saves(el);
+        const file = fakeFile('school.ics', SCHOOL);
+        await drop(el, file);
+        expect(file.text).toHaveBeenCalled();
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(sent()).toEqual([]);
+        expect(text(el, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        expect(el.shadowRoot.activeElement).toBe($(el, '.review-title'));
+        delete global.fetch;
+    });
+
+    test('SETUP-43 Choose a file opens the browser\'s file picker and reads the file chosen', async () => {
+        const el = render();
+        const input = $(el, 'input[type="file"]');
+        input.click = jest.fn();
+        await click(el, '[data-action="choose-file"]');
+        expect(input.click).toHaveBeenCalled();
+        Object.defineProperty(input, 'files', { value: [fakeFile('dates.csv', 'Date,Name\n9/7/2026,Labor Day')], configurable: true });
+        input.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await flush();
+        expect(rows(el).map((r) => [r.name, r.kind])).toEqual([['Labor Day', 'closed']]);
+        Object.defineProperty(input, 'files', { value: [], configurable: true });
+        input.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(rows(el)).toHaveLength(1);
+    });
+
+    test('SETUP-43 an Excel file isn\'t opened: save it as CSV first', async () => {
+        const el = render();
+        const file = fakeFile('year.xlsx', 'PK');
+        await drop(el, file);
+        expect(file.text).not.toHaveBeenCalled();
+        expect(text(el, '.file-problem')).toBe("year.xlsx: Kvell doesn't read Excel files yet. Save it as CSV first (in Excel: File, Save As, CSV), then drop the CSV here.");
+        expect($(el, '.review')).toBeNull();
+    });
+
+    test('SETUP-43 another kind of file, one that isn\'t a calendar, one too big, or one that won\'t open is refused in words', async () => {
+        const el = render();
+        await drop(el, fakeFile('notes.pdf', '%PDF'));
+        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Kvell reads calendar files \(\.ics/);
+        await drop(el, fakeFile('cal.ics', 'not a calendar'));
+        expect(text(el, '.file-problem')).toMatch(/isn't a calendar Kvell can read/);
+        await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
+        expect(text(el, '.file-problem')).toBe("big.ics is too big to be a school calendar. Export just the school year's events.");
+        await drop(el, fakeFile('broken.ics', '', { text: () => Promise.reject(new Error('gone')) }));
+        expect(text(el, '.file-problem')).toBe("Kvell couldn't open broken.ics. Try saving it again.");
+        expect($(el, '.review')).toBeNull();
+    });
+
+    test('SETUP-43 a file held over the drop zone shades it; leaving or dropping nothing changes nothing', async () => {
+        const el = render();
+        const zone = $(el, '.drop');
+        const over = new CustomEvent('dragover', { cancelable: true });
+        zone.dispatchEvent(over);
+        await flush();
+        expect(over.defaultPrevented).toBe(true);
+        expect(zone.className).toBe('drop drop_over');
+        zone.dispatchEvent(new CustomEvent('dragleave'));
+        await flush();
+        expect(zone.className).toBe('drop');
+        const empty = new CustomEvent('drop', { cancelable: true });
+        zone.dispatchEvent(empty);
+        await flush();
+        expect($(el, '.review')).toBeNull();
+    });
+});
+
+describe('SETUP-46 the guesses, marked as not checked', () => {
+    test('SETUP-46 each event is a row with Kvell\'s guess, marked as read from the file and not checked yet', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        const r = rows(el);
+        expect(r.map((x) => [x.name, x.kind, x.time])).toEqual([
+            ['Labor Day', 'closed', null],
+            ['Picture day', 'none', null],
+            ['Thanksgiving break', 'closed', null],
+            ['Winter break', 'closed', null],
+            ['Early release', 'early', '12:00'],
+            ['Early dismissal', 'early', ''],
+            ['Staff meeting', 'none', null],
+            ['No school', 'closed', null]
+        ]);
+        expect(r.every((x) => x.said === 'Read from the file, not checked yet')).toBe(true);
+        expect($(el, '.guess-kind').getAttribute('aria-describedby')).toMatch(/^ev-0-said/);
+        expect($(el, 'tr[data-key="ev-1"]').className).toBe('row_ignored');
+        expect(text(el, 'tr[data-key="ev-4"] .when')).toBe('Fri, Oct 2312:00 PM');
+    });
+
+    test('SETUP-46 a guess can be changed, kind and time, and then says so', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await type($(el, 'tr[data-key="ev-1"] .guess-kind'), 'late', 'change');
+        expect(rows(el)[1]).toMatchObject({ kind: 'late', said: 'Changed by you', problem: 'Choose the time it opens.' });
+        await type($(el, 'tr[data-key="ev-1"] .guess-time'), '09:30');
+        expect(rows(el)[1]).toMatchObject({ time: '09:30', problem: null });
+        expect(inField($(el, 'tr[data-key="ev-1"] .guess-time'), 'label').textContent).toBe('Opens at');
+        await type($(el, 'tr[data-key="ev-0"] .guess-kind'), 'none', 'change');
+        expect(rows(el)[0]).toMatchObject({ kind: 'none', facts: '1 day' });
+    });
+});
+
+describe('SETUP-47 which days are added', () => {
+    test('SETUP-47 only open days in the school year; days on the calendar, or added by an earlier event in the file, aren\'t added again', async () => {
+        const data = center();
+        data.center.specialDays.push({ id: 's-lab', date: '2026-09-07', label: 'labor day', closed: false, closeTime: '12:00', roomIds: [] });
+        const el = render(data);
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        const r = rows(el);
+        expect(r[0].facts).toBe('1 day · already on the calendar'); // the same name
+        expect(r[2].facts).toBe('3 days · 1 already on the calendar'); // Thanksgiving closes the 26th
+        expect(r[3].facts).toBe('10 days (and 2 the center is closed anyway)');
+        expect(r[7].facts).toBe('1 day · already added from this file');
+        expect(text(el, '[data-action="add-days"]')).toBe('Add 13 days to the calendar');
+    });
+
+    test('SETUP-47 an early release or late opening needs a time on a 5-minute mark inside the usual hours', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        expect(rows(el)[5].problem).toBe('Choose the time it closes.');
+        expect(text(el, '.kv-actions .kv-label')).toBe('1 row needs a time before its days can be added.');
+        const time = () => $(el, 'tr[data-key="ev-5"] .guess-time');
+        await type(time(), '12:03');
+        expect(rows(el)[5].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        // The problem is said under the box and describes it (inside Kvell's time field, SETUP-77).
+        expect(inField(time()).getAttribute('aria-invalid')).toBe('true');
+        expect(inField(time()).getAttribute('aria-describedby')).toBe(inField(time(), '.kv-error').id);
+        await type(time(), '06:30');
+        expect(rows(el)[5].problem).toBe('Choose a time inside the usual hours (7:00 AM to 6:00 PM).');
+        await type(time(), '13:00');
+        expect(rows(el)[5].problem).toBeNull();
+        expect(text(el, '[data-action="add-days"]')).toBe('Add 15 days to the calendar');
+        const bare = render(center({ openTime: null, closeTime: null }));
+        await drop(bare, fakeFile('x.csv', 'Date,Name,Time\n12/8/2026,Early release,23:59'));
+        expect(rows(bare)[0].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
+        await drop(bare, fakeFile('x.csv', 'Date,Name,Time\n12/8/2026,Early release,00:00'));
+        expect(rows(bare)[0].problem).toBe('Choose a time inside the usual hours.');
+    });
+
+    test('SETUP-47 a late opening already as late, or an early release already as early, is on the calendar', async () => {
+        const el = render();
+        await drop(el, fakeFile('x.csv', 'Date,Name,Time\n1/11/2027,Delayed opening,9:00 AM\n12/24/2026,Early release,2:00 PM\n12/24/2026,Early release again,12:00 PM\n12/24/2026,Early release once more,11:00 AM'));
+        expect(rows(el).map((r) => r.facts)).toEqual(['1 day · already on the calendar', '1 day · already on the calendar', '1 day', '1 day · already added from this file']);
+    });
+
+    test('SETUP-47 days before the dates Kvell holds are left out and said', async () => {
+        const el = render(center({}, { range: { from: '2026-11-01', to: '2027-12-31' } }));
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        expect(rows(el)[0].facts).toBe('1 day · 1 before the dates Kvell holds, left out');
+    });
+
+    test('SETUP-47 events outside the school year are counted and said, and listed when the year is switched to theirs', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        const notes = () => $$(el, '.review-notes li').map((li) => li.textContent);
+        expect(notes()).toEqual([
+            '1 event outside this school year is not listed. Switch the year to see it.',
+            "Staff meeting repeats every month in a way Kvell doesn't read: only its first day is listed. Add the rest by hand."
+        ]);
+        await click(el, '[data-nav="previous"]');
+        expect(rows(el).map((r) => r.name)).toEqual(["Last year's picnic"]);
+        expect(notes()[0]).toBe('8 events outside this school year are not listed. Switch the year to see them.');
+    });
+
+    test('SETUP-47 CSV rows with no date Kvell can read are counted and said', async () => {
+        const el = render();
+        await drop(el, fakeFile('x.csv', 'Date,Name\nTBD,Field day\nsoon,Other\n9/7/2026,Labor Day\n,'));
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['2 rows have no date Kvell could read, and are not listed.']);
+        await drop(el, fakeFile('x.csv', 'Date,Name\nTBD,Field day\n9/7/2026,Labor Day'));
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read, and is not listed.']);
+        await drop(el, fakeFile('x.csv', 'Date,Name\n9/7/2030,Far'));
+        expect(text(el, '.review-title')).toBe('From x.csv: 0 events in this school year');
+        expect($(el, '.events')).toBeNull();
+        await drop(el, fakeFile('x.csv', 'Date\n9/8/2026'));
+        expect(rows(el)[0].name).toBe('No name');
+    });
+});
+
+describe('SETUP-48 adding the days, asked first', () => {
+    test('SETUP-48 Add asks on the line; Keep checking and Escape keep checking', async () => {
+        const el = render();
+        const sent = saves(el);
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await click(el, '[data-action="add-days"]');
+        expect(text(el, '.confirm p')).toBe('Add 14 days to the calendar? Each becomes a special day for the whole center.');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-yes"]'));
+        await click(el, '[data-action="add-keep"]');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-days"]'));
+        await click(el, '[data-action="add-days"]');
+        await key($(el, '[data-action="add-yes"]'), 'Escape');
+        expect($(el, '.confirm')).toBeNull();
+        await click(el, '[data-action="add-days"]');
+        await key($(el, '[data-action="add-yes"]'), 'Enter');
+        expect($(el, '.confirm')).not.toBeNull();
+        await type($(el, '.guess-kind'), 'none', 'change'); // a change closes the question
+        expect($(el, '.confirm')).toBeNull();
+        expect(sent()).toEqual([]);
+    });
+
+    test('SETUP-48 yes sends the days as one change with a token; the list stays until the records hold them all', async () => {
+        const el = render();
+        const sent = saves(el);
+        await drop(el, fakeFile('x.csv', 'Date,Name,End date,Time\n12/21/2026,Winter break,12/22/2026,\n12/8/2026,Early release,,12:00\n1/12/2027,Delayed opening,,10:00\n9/17/2026,Picture day,,'));
+        await click(el, '[data-action="add-days"]');
+        await click(el, '[data-action="add-yes"]');
+        const day1 = (date, label, closed, openTime, closeTime) => ({ type: 'saveRecord', kind: 'specialDay', record: { date, label, closed, openTime, closeTime, roomIds: [] } });
+        const changes = [
+            day1('2026-12-21', 'Winter break', true, null, null),
+            day1('2026-12-22', 'Winter break', true, null, null),
+            day1('2026-12-08', 'Early release', false, null, '12:00'),
+            day1('2027-01-12', 'Delayed opening', false, '10:00', null)
+        ];
+        expect(sent()).toEqual([{ type: 'saveRecords', changes }]);
+        expect(text(el, '.kv-status')).toBe('Adding 4 days…');
+        expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
+        await click(el, '[data-action="add-days"]');
+        expect(text(el, '.kv-status')).toBe('Still adding…');
+        await drop(el, fakeFile('other.csv', 'Date,Name\n9/7/2026,X'));
+        expect(text(el, '.file-problem')).toBe('Wait until the days being added are saved.');
+        expect(el.hasUnsavedChanges()).toBe(true);
+        const half = center();
+        half.center.specialDays.push({ ...changes[0].record, id: 'n1' });
+        await answer(el, half, false, 'One was refused.');
+        expect(text(el, '.kv-status')).toBe("The days weren't all added: One was refused. The list is still here; any day that was added shows as already on the calendar.");
+        expect(rows(el)[0].facts).toBe('2 days · 1 already on the calendar');
+        await click(el, '[data-action="add-days"]');
+        await click(el, '[data-action="add-yes"]');
+        const all = center();
+        all.center.specialDays.push(...changes.map((c, i) => ({ ...c.record, id: `n${i}` })));
+        await answer(el, all);
+        expect(text(el, '.kv-status')).toBe('Added 3 days to the calendar.');
+        expect($(el, '.review')).toBeNull();
+        expect(el.shadowRoot.activeElement).toBe($(el, '.year-title'));
+        expect(el.hasUnsavedChanges()).toBe(false);
+    });
+
+    test('SETUP-48 with nothing to add, Add is unavailable and says why; Clear the list drops it, adding nothing', async () => {
+        const el = render();
+        const sent = saves(el);
+        await drop(el, fakeFile('x.csv', 'Date,Name\n9/17/2026,Picture day'));
+        expect(text(el, '[data-action="add-days"]')).toBe('Add 0 days to the calendar');
+        expect(text(el, '.kv-actions .kv-label')).toBe('Nothing to add: every day listed is already on the calendar, or not a closure.');
+        expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
+        await click(el, '[data-action="add-days"]');
+        expect(text(el, '.kv-status')).toBe('No days to add: every day listed is already on the calendar, or not a closure.');
+        expect($(el, '.confirm')).toBeNull();
+        await type($(el, '.guess-kind'), 'closed', 'change');
+        expect(text(el, '[data-action="add-days"]')).toBe('Add 1 day to the calendar');
+        await click(el, '[data-action="clear-file"]');
+        expect($(el, '.review')).toBeNull();
+        expect(text(el, '.kv-status')).toBe('The list was cleared; nothing was added.');
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="choose-file"]'));
+        expect(sent()).toEqual([]);
+    });
+
+    test('SETUP-48 an open editor, or a list not added, is a change not saved', async () => {
+        const el = render();
+        expect(el.hasUnsavedChanges()).toBe(false);
+        await click(el, `.day[data-date="${MONDAY}"]`);
+        await click(el, '[data-action="add-special"]');
+        expect(el.hasUnsavedChanges()).toBe(true);
+    });
+});
+
+describe('SETUP-49 the school year\'s records', () => {
+    test('SETUP-49 the Calendar asks once for a school year the records don\'t cover, and again for another year', async () => {
+        const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        el.data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        await flush();
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-09-01', to: '2027-08-31' }]);
+        el.data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
+        await flush();
+        expect(asked).toHaveBeenCalledTimes(1);
+        await click(el, '[data-nav="next"]');
+        expect(asked.mock.calls[1][0].detail).toEqual({ date: '2027-09-01', to: '2028-08-31' });
+    });
+
+    test('SETUP-49 records that cover the year, or no range at all, ask for nothing; nothing shows without data and today', async () => {
+        const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        document.body.appendChild(el);
+        await flush();
+        expect($(el, '.school-year')).toBeNull();
+        el.data = center({}, { range: { from: '2026-01-01', to: '2028-01-01' } });
+        el.today = MONDAY;
+        await flush();
+        expect(asked).not.toHaveBeenCalled();
+        expect(el.data.range.from).toBe('2026-01-01');
+    });
+});

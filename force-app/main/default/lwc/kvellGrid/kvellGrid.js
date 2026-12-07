@@ -1,12 +1,18 @@
-import { toMinutes } from 'c/coverageRules';
-import { word } from 'c/kvellWords';
+import { toMinutes, coverOptions } from 'c/coverageRules';
+import { word, Word } from 'c/kvellWords';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
  * through the day (D67), in the shared marks (D62): calm when fully staffed, striped when under,
  * a dashed edge when no lead is present, dots when the need can't be worked out, grey hatching
- * when closed. Each stretch shows its count ("2 of 2") where it fits (D70), with the rest on hover
- * and for screen readers; an under or no-lead stretch opens Assign cover.
+ * when closed. Each stretch shows its count ("2 of 2", D70), shown only when pointed at or focused
+ * on one under 24px, too short to hold it clear of its edges (U24), with the rest on hover and for screen
+ * readers, where the count is said plainly ("1 teacher, needs 2, 1 under"); an under or no-lead stretch opens Assign cover, and a stretch with a cover
+ * in it opens who is covering there, to remove one (ACT-18). A stretch the admin marked fine (D92,
+ * R20) is calm, never said as covered: its count stays, with a small drawn mark, and on hover and
+ * for screen readers "Marked fine by Dana until 11:15 AM: fewer children" (SHOW-60); it opens Assign
+ * cover with the mark, to remove it (ACT-61). Stretches before opening and after
+ * closing are drawn but left out of what a screen reader says (hidden).
  *
  * Plain functions over the rules' plan, no Salesforce code. Also shared with the home: problem
  * stretches and their words, the day's counts, and how time is shown and read aloud.
@@ -15,9 +21,11 @@ import { word } from 'c/kvellWords';
 export const PX_PER_MINUTE = 1.5;
 export const NO_NAME = '(no name)';
 export const COLUMN_PX = 104; // a room's column: wide enough for its name on two lines
+export const GUTTER_PX = 64; // the time down the left
 const DEFAULT_HOURS = { open: '07:00', close: '18:00' };
 const STEP = 5;
-const LABEL_MIN_PX = 18; // a stretch shorter than this leaves its count to hover
+const TINY_PX = 24; // a stretch shorter than this shows its count only when pointed at or focused (U24)
+const CLOSED_LABEL_PX = 24; // closed time at least this tall is labelled "Closed" (U3)
 
 /**
  * The span of the day to draw, in minutes, on whole hours: opening hours, stretched to show any
@@ -72,32 +80,57 @@ export function needsAttention(planned) {
 
 /**
  * One room's column for the day: what it needs, and its coverage as stretches of the same staffing.
- * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan).
- * Returns { needs, segments }, ready for a template.
+ * planned: the room's entry in plan.rooms; roomName: as shown; range: from timeRange(plan); covers:
+ * the room's cover records that day, whatever the rules made of them. A stretch is a button when it
+ * opens Assign cover (actionable: under or no lead) or has a cover in it (hasCovers), to see who is
+ * covering there and remove one (ACT-18). room: the room's record, for its nap window ("Needs 2, 1 at nap").
+ * Returns { needs, needsShown, segments, strip }, ready for a template: needs is said to a screen
+ * reader, needsShown fits one line of a room's head (needsText), and strip is the room's whole day
+ * in a thin line (D80), from dayStrip.
  */
-export function coverageColumn({ planned, roomName, range, words }) {
+export function coverageColumn({ planned, roomName, range, words, covers = [], room }) {
     const w = (k) => word(k, words);
     const at = (from, to) => `top:${(from - range.start) * PX_PER_MINUTE}px;height:${(to - from) * PX_PER_MINUTE}px`;
+    const timed = covers.filter((c) => typeof c.start === 'string' && typeof c.end === 'string');
     const segments = [];
-    const add = (from, to, kinds, said, actionable, count = '') => {
+    const add = (from, to, kinds, said, actionable, count = '', fine = null) => {
         const start = toClock(from);
         const end = toClock(to);
         const title = `${roomName}, ${spoken(start, end)}: ${said}.`;
+        const hasCovers = timed.some((c) => toMinutes(c.start) < to && toMinutes(c.end) > from);
+        const see = `see who is ${w('covering')}`;
+        let ariaLabel = title;
+        if (fine) ariaLabel = `${title} Remove the mark, or assign ${w('cover')}.`;
+        else if (actionable && hasCovers) ariaLabel = `${title} Assign ${w('cover')}, or ${see}.`;
+        else if (actionable) ariaLabel = `${title} Assign ${w('cover')}.`;
+        else if (hasCovers) ariaLabel = `${title} ${see.charAt(0).toUpperCase()}${see.slice(1)}.`;
         segments.push({
             key: `seg-${start}`,
             start,
             end,
             actionable,
-            label: (to - from) * PX_PER_MINUTE >= LABEL_MIN_PX ? count : '',
-            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${actionable ? ' kv-target kv-focus' : ''}`,
+            hasCovers,
+            button: actionable || hasCovers || Boolean(fine),
+            // The override that marks it fine (R21), for Assign cover to show and remove (ACT-61).
+            fine,
+            // Not open yet, closed: drawn, but left out of what a screen reader goes through.
+            hidden: kinds.includes('closed'),
+            assign: String(actionable),
+            // Closed time tall enough to hold it says so on the grid as well as on hover (U3).
+            label: kinds.includes('closed') && (to - from) * PX_PER_MINUTE >= CLOSED_LABEL_PX ? 'Closed' : count,
+            under: kinds.includes('under'),
+            closed: kinds.includes('closed'),
+            from,
+            to,
+            className: `seg ${kinds.map((k) => `kv-mark-${k}`).join(' ')}${fine ? ' seg_fine' : ''}${sizeClass((to - from) * PX_PER_MINUTE)}${actionable || hasCovers || fine ? ' kv-target kv-focus' : ''}`,
             style: at(from, to),
             title,
-            ariaLabel: actionable ? `${title} Assign ${w('cover')}.` : title
+            ariaLabel
         });
     };
     if (!planned.hours) {
         add(range.start, range.end, ['closed'], 'closed today', false);
-        return { needs: needsOf(planned, words), segments };
+        return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
     }
     const open = Math.max(toMinutes(planned.hours.open), range.start);
     const close = Math.min(toMinutes(planned.hours.close), range.end);
@@ -108,6 +141,7 @@ export function coverageColumn({ planned, roomName, range, words }) {
     const need = Array(slots).fill(0);
     const have = Array(slots).fill(0);
     const noLead = Array(slots).fill(false);
+    const fineId = Array(slots).fill('');
     const mark = (list, fn) => {
         for (const s of list) {
             const from = Math.max(0, (toMinutes(s.start) - open) / STEP);
@@ -118,9 +152,11 @@ export function coverageColumn({ planned, roomName, range, words }) {
     mark(planned.staffing, (i, s) => {
         need[i] = s.need;
         have[i] = s.have;
+        fineId[i] = s.overrideId ?? '';
     });
     mark(planned.noLead, (i) => (noLead[i] = true));
-    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}`;
+    const overrides = new Map((planned.overrides ?? []).map((o) => [o.overrideId, o]));
+    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${fineId[i]}`;
     for (let i = 0; i < slots; ) {
         let j = i;
         while (j < slots && key(j) === key(i)) j++;
@@ -128,12 +164,14 @@ export function coverageColumn({ planned, roomName, range, words }) {
         const h = have[i];
         const kinds = [];
         const parts = [];
+        const fine = overrides.get(fineId[i]) ?? null;
         if (n === null) {
             kinds.push('unknown');
             parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
         } else {
-            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} of ${n} ${w(n === 1 ? 'teacher' : 'teachers')}`);
-            if (h < n) {
+            // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
+            parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
+            if (h < n && !fine) {
                 kinds.push('under');
                 parts.push(`${n - h} ${w('under')}`);
             }
@@ -144,30 +182,145 @@ export function coverageColumn({ planned, roomName, range, words }) {
             if (!kinds.length) kinds.push(n === 0 && h === 0 ? 'empty' : 'ok');
         }
         const count = n === null ? `${h} of ?` : n === 0 && h === 0 ? '' : `${h} of ${n}`;
-        add(open + i * STEP, open + j * STEP, kinds, parts.join(', '), kinds.includes('under') || kinds.includes('nolead'), count);
+        // R20: marked fine by the admin, said as such after the count, never as covered (SHOW-60).
+        const said = fine ? `${parts.join(', ')}. ${fineWords(fine)}` : parts.join(', ');
+        add(open + i * STEP, open + j * STEP, kinds, said, kinds.includes('under') || kinds.includes('nolead'), count, fine);
         i = j;
     }
     if (close < range.end) add(close, range.end, ['closed'], 'closed', false);
-    return { needs: needsOf(planned, words), segments };
+    return { needs: needsText(planned, words, room), needsShown: needsText(planned, words, room, true), segments, strip: dayStrip(segments, range, words) };
 }
 
-/** What the room needs, as a decision needs it: "Needs 2", "Needs 1 to 2", "Needs ?", or closed. */
-function needsOf(planned, words) {
+/** SHOW-60: "Marked fine by Dana until 11:15 AM: fewer children" ("Marked fine until …" when nobody is named). */
+export function fineWords(fine) {
+    const by = fine.by?.trim() ? ` by ${fine.by.trim()}` : '';
+    return `Marked fine${by} until ${clock(fine.until)}: fewer children`;
+}
+
+/** " seg_tiny" for a stretch too short to hold its count clear of its edges (U24). */
+function sizeClass(px) {
+    return px < TINY_PX ? ' seg_tiny' : '';
+}
+
+/**
+ * A room's whole day as a thin strip (D80): its stretches under (joined where they meet) and its
+ * closed hours, placed by percent of the drawn span, with the day in words for hover and screen
+ * readers ("Under 9:00 AM to 11:00 AM and 1:00 PM to 1:30 PM."). Returns { parts, words }.
+ */
+export function dayStrip(segments, range, words) {
+    const span = range.end - range.start;
+    const runs = [];
+    for (const s of segments) {
+        const kind = s.under ? 'under' : s.closed ? 'closed' : '';
+        const last = runs.at(-1);
+        if (!kind) continue;
+        if (last && last.kind === kind && last.to === s.from) last.to = s.to;
+        else runs.push({ kind, from: s.from, to: s.to });
+    }
+    const pct = (m) => `${Math.round(((m - range.start) / span) * 1000) / 10}%`;
+    const parts = runs.map((r) => ({ key: `${r.kind}-${r.from}`, className: `kv-strip-${r.kind}`, style: `left:${pct(r.from)};width:${pct(r.to - r.from + range.start)}` }));
+    const unders = runs.filter((r) => r.kind === 'under').map((r) => spoken(toClock(r.from), toClock(r.to)));
+    // Stretches marked fine (R20) aren't under, and aren't said as covered either (SHOW-60).
+    const fines = [];
+    for (const s of segments.filter((x) => x.fine)) {
+        const last = fines.at(-1);
+        if (last && last.to === s.from) last.to = s.to;
+        else fines.push({ from: s.from, to: s.to });
+    }
+    const fine = fines.length ? ` Marked fine ${fines.map((f) => spoken(toClock(f.from), toClock(f.to))).join(' and ')}.` : '';
+    let said;
+    if (runs.length === 1 && runs[0].kind === 'closed' && runs[0].from === range.start && runs[0].to === range.end) said = 'Closed today.';
+    else if (unders.length) said = `${Word('under', words)} ${unders.join(' and ')}.${fine}`;
+    else if (segments.some((s) => s.className.includes('kv-mark-unknown'))) said = `Need unknown.${fine}`;
+    else said = fine ? fine.trim() : 'Covered all day.';
+    return { parts, words: said };
+}
+
+/**
+ * What the room needs, as a decision needs it: "Needs 2", "Needs 2, 1 at nap", "Needs ?", or closed.
+ * "X to Y" is kept for ratios only. A room's child count holds all day, so its need changes only in
+ * its nap window; should it change any other way, the most it needs is said ("Needs up to 3").
+ * `short`: the nap case as it fits one line of a room's head, "Needs 2 · nap 1" (U10).
+ */
+export function needsText(planned, words, room, short = false) {
     if (!planned.hours) return 'Closed today';
     if (planned.required.some((r) => r.need === null)) return 'Needs ?';
-    const values = [...new Set(planned.required.map((r) => r.need).filter((n) => n > 0))];
+    const needed = planned.required.filter((r) => r.need > 0);
+    const values = [...new Set(needed.map((r) => r.need))];
     if (values.length === 0) return `Needs no ${word('teachers', words)}`;
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    return min === max ? `Needs ${max}` : `Needs ${min} to ${max}`;
+    if (values.length === 1) return `Needs ${values[0]}`;
+    const napping = (r) => Boolean(room?.napStart && room?.napEnd) && r.start >= room.napStart && r.start < room.napEnd;
+    const day = [...new Set(needed.filter((r) => !napping(r)).map((r) => r.need))];
+    const nap = [...new Set(needed.filter(napping).map((r) => r.need))];
+    if (day.length === 1 && nap.length === 1) return short ? `Needs ${day[0]} · ${word('nap', words)} ${nap[0]}` : `Needs ${day[0]}, ${nap[0]} at ${word('nap', words)}`;
+    return `Needs up to ${Math.max(...values)}`;
+}
+
+/**
+ * Which rooms of a sideways-scrolling grid are wholly in view: { first, last, count } (1-based), or
+ * null when everything fits or the width isn't known yet. scrollLeft and width are the scroller's;
+ * the time gutter (64px) stays put on the left. widths: each column's width when they differ (a
+ * room widened in place, columns stretched to fill); otherwise each is COLUMN_PX.
+ */
+export function shownColumns({ scrollLeft, width, count, widths }) {
+    if (!width || !count) return null;
+    const sizes = widths ?? Array(count).fill(COLUMN_PX);
+    const view = { from: scrollLeft - 1, to: scrollLeft + width - GUTTER_PX + 1 };
+    let at = 0;
+    let first = 0;
+    let last = 0;
+    sizes.forEach((size, i) => {
+        if (!first && at >= view.from) first = i + 1;
+        if (at + size <= view.to) last = i + 1;
+        at += size;
+    });
+    first = first || count;
+    last = Math.max(first, last);
+    return first === 1 && last === count ? null : { first, last, count };
+}
+
+/**
+ * Column widths that fill the grid's width with whole columns, so none is ever cut at either edge
+ * (U14): as many columns of at least COLUMN_PX as fit, sharing what is left over. width is the
+ * scroller's; returns COLUMN_PX when the width isn't known yet.
+ */
+export function fillColumns(width, count) {
+    const room = width - GUTTER_PX;
+    if (!(room > COLUMN_PX) || !count) return COLUMN_PX;
+    const fit = Math.max(1, Math.min(count, Math.floor(room / COLUMN_PX)));
+    return Math.floor((room / fit) * 100) / 100;
+}
+
+/** The clock at the center now, "13:05", in its time zone (the browser's when it isn't usable). */
+export function clockIn(timeZone, nowMs) {
+    let parts;
+    try {
+        parts = new Intl.DateTimeFormat('en-GB', { timeZone: timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
+    } catch {
+        parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
+    }
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part('hour')}:${part('minute')}`;
+}
+
+/**
+ * The days a week view shows: the center's open weekdays (1 Monday to 7 Sunday), in order, or every
+ * day when none are set usable; Monday to Friday when the center says nothing. One room's week and
+ * one teacher's week both show these, so they show the same days (U13).
+ */
+export function openWeekdays(center) {
+    const whole = (v) => (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v);
+    const open = [...new Set((center?.openWeekdays ?? [1, 2, 3, 4, 5]).map(whole).filter((n) => Number.isInteger(n) && n >= 1 && n <= 7))].sort((a, b) => a - b);
+    return open.length ? open : [1, 2, 3, 4, 5, 6, 7];
 }
 
 // ---------- problem bands ----------
 
 /**
  * A room's problems as unbroken stretches of the same kinds of problem, within `range` (minutes):
- * [{ start, end, short, uniform, noLead, unknown }], where short is the most under in the stretch
- * and uniform says whether it stays that number throughout. Shared by the grid's bands and the
+ * [{ start, end, short, uniform, noLead, unknown, have, need }], where short is the most under in
+ * the stretch and uniform says whether it stays that number throughout; have and need are the
+ * teachers present and needed when they hold through the stretch, else null. Shared by the grid's bands and the
  * home's tracks, so both split and word problems the same way.
  */
 export function problemStretches(planned, range) {
@@ -175,6 +328,7 @@ export function problemStretches(planned, range) {
     const short = Array(slots).fill(0);
     const noLead = Array(slots).fill(false);
     const unknown = Array(slots).fill(false);
+    const counts = Array(slots).fill('');
     const mark = (list, fn) => {
         for (const s of list) {
             const from = Math.max(0, (toMinutes(s.start) - range.start) / STEP);
@@ -183,6 +337,7 @@ export function problemStretches(planned, range) {
         }
     };
     mark(planned.under, (i, s) => (short[i] = s.short));
+    mark(planned.staffing, (i, s) => (counts[i] = s.need === null ? '' : `${s.have}|${s.need}`));
     mark(planned.noLead, (i) => (noLead[i] = true));
     mark(planned.required.filter((r) => r.need === null), (i) => (unknown[i] = true));
     const kinds = (k) => `${short[k] > 0}|${noLead[k]}|${unknown[k]}`;
@@ -196,27 +351,65 @@ export function problemStretches(planned, range) {
         while (j < slots && kinds(j) === kinds(i)) j++;
         const values = short.slice(i, j);
         const max = Math.max(...values);
+        const held = counts.slice(i, j).every((c) => c === counts[i]) && counts[i] ? counts[i].split('|').map(Number) : null;
         stretches.push({
             start: toClock(range.start + i * STEP),
             end: toClock(range.start + j * STEP),
             short: max,
             uniform: values.every((v) => v === max),
             noLead: noLead[i],
-            unknown: unknown[i]
+            unknown: unknown[i],
+            have: held ? held[0] : null,
+            need: held ? held[1] : null
         });
         i = j;
     }
     return stretches;
 }
 
-/** A problem stretch in words: "1 under", "up to 2 under", "no lead", "Need unknown: …". */
+/**
+ * A problem stretch in words, its count first as the grid shows it (D70): "1 of 2 (1 under)", or
+ * "1 under" / "up to 2 under" when the count changes within it, "no lead", "Need unknown: …".
+ */
 export function problemWords(stretch, planned, words) {
     const w = (k) => word(k, words);
     const parts = [];
     if (stretch.unknown) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
-    if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
+    if (stretch.short && typeof stretch.have === 'number' && typeof stretch.need === 'number') parts.push(`${stretch.have} of ${stretch.need} (${stretch.short} ${w('under')})`);
+    else if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);
     return parts.join(', ');
+}
+
+// ---------- removing a cover ----------
+
+/**
+ * What is said once a cover's removal is answered (ACT-18), in the center's words: who no longer
+ * covers which room and when, or that it wasn't removed and why, in the refusal's own words.
+ * `on` names the day (" on Tuesday, December 8") or is empty for the day shown.
+ */
+export function coverRemovedText({ teacher, room, on = '', start, end }, answer, words) {
+    if (answer.ok) return `Removed: ${teacher} is no longer ${word('covering', words)} ${room}${on}, ${spoken(start, end)}.`;
+    const why = (typeof answer.error === 'string' ? answer.error.trim().replace(/[.!]+$/, '') : '') || 'it could not be removed';
+    return `${Word('cover', words)} for ${teacher} in ${room}${on} wasn't removed: ${why}.`;
+}
+
+/**
+ * ACT-65: after a cover saved, the same room's other times under that day for which the facts show
+ * the same teacher free: on shift and in no room for the whole of it. Never a time that would take
+ * their break or planning time, or one they aren't scheduled for, and never another teacher: Kvell
+ * only offers to repeat the admin's own choice (D23, D36). data and plan: the records held and the
+ * day planned from them; returns [{ start, end }] in the day's order.
+ */
+export function alsoCoverTimes(data, plan, roomId, teacherId) {
+    const room = plan?.rooms?.find((r) => r.roomId === roomId);
+    if (!room) return [];
+    return room.under
+        .filter((u) => {
+            const option = coverOptions(data, plan.date, roomId, u.start, u.end).find((o) => o.teacherId === teacherId);
+            return Boolean(option) && option.facts.every((f) => f.status === 'onShift');
+        })
+        .map((u) => ({ start: u.start, end: u.end }));
 }
 
 // ---------- names and time ----------

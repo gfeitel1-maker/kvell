@@ -1,0 +1,216 @@
+<template>
+    <div lwc:if={hasData} class="school-year kv-enter">
+        <div class="kv-split">
+            <div class="work">
+                <section class="kv-card kv-surface import" aria-labelledby="import-title">
+                    <div class="kv-list-head"><h2 id="import-title" class="kv-title">Drop in the school's calendar</h2></div>
+                    <div class="import-body">
+                        <div class={dropClass} ondragenter={dragOver} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
+                            <p class="drop-words">Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet saved as CSV.</p>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" onclick={chooseFile}>Choose a file</button>
+                            <input type="file" class="file-input" accept=".ics,.csv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
+                        </div>
+                        <p class="kv-label">Kvell reads the file on this computer; it isn't uploaded anywhere. Nothing is added until you check the list and add the days. An Excel file? Save it as CSV first.</p>
+                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
+                    </div>
+                    <div lwc:if={hasFile} class="review">
+                        <div class="review-head">
+                            <h3 class="kv-title review-title" tabindex="-1">{review.title}</h3>
+                            <button class="kv-button kv-button_text kv-focus" data-action="clear-file" onclick={clearFile}>Clear the list</button>
+                        </div>
+                        <p class="kv-label review-intro">Each guess is Kvell's reading of the event's name. Check them, and change any that are wrong. Days already on the calendar aren't added again.</p>
+                        <ul lwc:if={review.notes.length} class="review-notes">
+                            <template for:each={review.notes} for:item="n">
+                                <li key={n.key} class="kv-label">{n.text}</li>
+                            </template>
+                        </ul>
+                        <div lwc:if={review.hasRows} class="table-wrap">
+                            <table class="kv-table events">
+                                <caption class="sr">Events in the file, with Kvell's guess for each</caption>
+                                <thead>
+                                    <tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Kvell's guess</th></tr>
+                                </thead>
+                                <tbody>
+                                    <template for:each={review.rows} for:item="r">
+                                        <tr key={r.key} class={r.className} data-key={r.key}>
+                                            <td class="when">{r.when}<span lwc:if={r.times} class="kv-label event-days">{r.times}</span></td>
+                                            <td class="event"><span class="event-name">{r.name}</span><span class="kv-label event-days">{r.facts}</span></td>
+                                            <td class="guess">
+                                                <div class="guess-controls">
+                                                    <label class="sr" for={r.kindId}>What {r.name} means</label>
+                                                    <select id={r.kindId} class="kv-select guess-kind" data-key={r.key} aria-describedby={r.saidId} onchange={editKind}>
+                                                        <template for:each={r.kinds} for:item="k">
+                                                            <option key={k.value} value={k.value} selected={k.selected}>{k.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <c-kvell-time-field lwc:if={r.hasTime} class="guess-time" data-key={r.key} label={r.timeLabel} value={r.time}
+                                                        error={r.problem} onchange={editTime}></c-kvell-time-field>
+                                                </div>
+                                                <span id={r.saidId} class="kv-label said">{r.said}</span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="kv-actions">
+                            <template lwc:if={askingAdd}>
+                                <div class="kv-ask confirm" role="group" aria-label={review.addLabel} onkeydown={addKey}>
+                                    <p>{review.askText}</p>
+                                    <button class="kv-button kv-button_small kv-focus" data-action="add-yes" onclick={addDays}>{review.yesLabel}</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add-keep" onclick={keepChecking}>Keep checking</button>
+                                </div>
+                            </template>
+                            <template lwc:else>
+                                <button class="kv-button kv-focus" data-action="add-days" aria-disabled={addDisabled} onclick={askAdd}>{review.addLabel}</button>
+                                <span lwc:if={review.needTime} class="kv-label">{review.needTime}</span>
+                            </template>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="kv-card kv-surface year" aria-labelledby="year-title">
+                    <div class="kv-list-head">
+                        <h2 id="year-title" class="kv-title year-title" tabindex="-1" aria-live="polite">{yearTitle}</h2>
+                        <span class="year-nav" role="group" aria-label="Choose a school year">
+                            <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousYear}>Previous year</button>
+                            <button class={thisYearClass} data-nav="this" aria-pressed={thisYearShown} onclick={thisYear}>This school year</button>
+                            <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextYear}>Next year</button>
+                        </span>
+                    </div>
+                    <!-- One Tab stop for the whole year; arrow keys move between its open days (U18). -->
+                    <div class="months" onkeydown={moveInYear}>
+                        <template for:each={months} for:item="m">
+                            <div key={m.key} class="month" data-month={m.key}>
+                                <h3 class="month-title">{m.title}</h3>
+                                <div class="month-grid" role="group" aria-label={m.title}>
+                                    <template for:each={letters} for:item="l">
+                                        <abbr key={l.key} class="letter kv-label" title={l.name} aria-hidden="true">{l.letter}</abbr>
+                                    </template>
+                                    <template for:each={m.cells} for:item="c">
+                                        <span key={c.key} class="slot">
+                                            <template lwc:if={c.open}>
+                                                <button class={c.className} data-date={c.date} tabindex={c.tabIndex} aria-label={c.label} aria-current={c.current} title={c.label} onclick={chooseDay}>{c.number}</button>
+                                            </template>
+                                            <template lwc:elseif={c.number}>
+                                                <span class={c.className} data-date={c.date} aria-hidden="true">{c.number}</span>
+                                            </template>
+                                        </span>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </section>
+
+                <!-- Below 1180px the panel is a drawer, closed until a day is chosen: the year's special days are listed here instead (U13). -->
+                <section class="kv-card kv-surface year-notes-card year-notes-narrow" aria-labelledby="year-notes-narrow-title">
+                    <div class="kv-list-head"><h2 id="year-notes-narrow-title" class="kv-title">{yearNotesTitle}</h2></div>
+                    <ul lwc:if={hasYearNotes} class="year-notes">
+                        <template for:each={yearNotes} for:item="n">
+                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
+                </section>
+            </div>
+
+            <aside class={panelClass} aria-label={panelLabel} onkeydown={panelKey}>
+                <p class="kv-status kv-label" role="status">{status}</p>
+                <section lwc:if={chosen} class="kv-card kv-surface panel" aria-label={chosenTitle}>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus" tabindex="-1">{chosenTitle}</h2>
+                            <p class="kv-panel-kind">{chosenKind}<template lwc:if={chosenPast}> (past)</template></p>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close" aria-label="Close the day's details" onclick={closePanel}>Close</button>
+                    </div>
+
+                    <ul lwc:if={hasChosenDays} class="special-list">
+                        <template for:each={chosenDays} for:item="d">
+                            <li key={d.id} class={d.className} data-id={d.id}>
+                                <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span><span>{d.rooms}</span></span>
+                                <span class="row-actions" onkeydown={removeKey}>
+                                    <template lwc:if={d.asking}>
+                                        <template lwc:if={d.repeats}>
+                                            <span class="kv-label">Remove it on this day only, or on every day it repeats?</span>
+                                            <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.onlyAria} onclick={removeOneDay}>{d.onlyLabel}</button>
+                                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-confirm-all={d.id} data-id={d.id} aria-label={d.everyAria} onclick={removeSpecial}>{d.everyLabel}</button>
+                                        </template>
+                                        <template lwc:else>
+                                            <span class="kv-label">Remove it?</span>
+                                            <button class="kv-button kv-button_small kv-focus" data-confirm={d.id} data-id={d.id} aria-label={d.confirmLabel} onclick={removeSpecial}>Remove</button>
+                                        </template>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep={d.id} onclick={keepSpecial}>Keep</button>
+                                    </template>
+                                    <template lwc:else>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-change={d.id} data-id={d.id} aria-label={d.changeLabel} disabled={editing} onclick={changeSpecial}>Change</button>
+                                        <button class="kv-button kv-button_text kv-focus" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
+                                    </template>
+                                </span>
+                            </li>
+                        </template>
+                    </ul>
+
+                    <div lwc:if={editor} class="kv-box editor" role="group" aria-label={editorTitle}>
+                        <h3 class="kv-title">{editorTitle}</h3>
+                        <p lwc:if={hasErrors} class="kv-error" role="alert">{errorSummary}</p>
+                        <p lwc:if={errors.date} id="special-date-error" class="kv-error focus-error" tabindex="-1">{errors.date}</p>
+                        <div class="kv-field">
+                            <label for="special-label-field">Name (required)</label>
+                            <input id="special-label-field" class="kv-input" data-special="label" aria-required="true" value={editor.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editField} />
+                            <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
+                        </div>
+                        <fieldset class="kv-fieldset" aria-describedby={described.change}>
+                            <legend>What changes</legend>
+                            <span lwc:if={errors.change} id="special-change-error" class="kv-error">{errors.change}</span>
+                            <div class="checks">
+                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={editor.closed} aria-invalid={invalid.change} onchange={chooseClosed} />{closedChoice}</label>
+                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={editorOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
+                            </div>
+                            <div lwc:if={editorOpen} class="kv-pair">
+                                <c-kvell-time-field data-special="openTime" label="Opens at" hint="Blank: the usual time" value={editor.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={editField}></c-kvell-time-field>
+                                <c-kvell-time-field data-special="closeTime" label="Closes at" hint="Blank: the usual time" value={editor.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={editField}></c-kvell-time-field>
+                            </div>
+                        </fieldset>
+                        <div class="repeat">
+                            <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={editor.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
+                            <c-kvell-date-field lwc:if={editor.repeats} data-special="repeatUntil" label="Until (required)" required hint="The last day it repeats, such as the last day of school."
+                                value={editor.repeatUntil} today={today} error={errors.repeatUntil} data-invalid={invalid.repeatUntil} onchange={editField}></c-kvell-date-field>
+                            <p lwc:if={repeatNote} class="kv-label repeat-note">{repeatNote}</p>
+                        </div>
+                        <fieldset class="kv-fieldset">
+                            <legend>{roomsLegend}</legend>
+                            <p class="kv-label">{roomsHint}</p>
+                            <span lwc:if={errors.rooms} id="special-rooms-error" class="kv-error">{errors.rooms}</span>
+                            <div class="checks rooms">
+                                <template for:each={editorRooms} for:item="room">
+                                    <label key={room.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={room.id} checked={room.checked} aria-invalid={room.invalid} aria-describedby={room.describedBy} onchange={toggleRoom} />{room.name}</label>
+                                </template>
+                            </div>
+                        </fieldset>
+                        <div class="kv-actions">
+                            <button class="kv-button kv-focus" data-save="special" aria-disabled={savingSpecial} onclick={saveSpecial}>Save the special day</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelSpecial}>Cancel</button>
+                        </div>
+                    </div>
+                    <div lwc:else class="kv-actions panel-actions">
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="add-special" onclick={addSpecial}>Add special day</button>
+                        <button class="kv-link kv-link_forward kv-focus" data-action="setup" onclick={goToSetup}>The usual hours are in Setup</button>
+                    </div>
+                </section>
+                <!-- U13: with no day chosen, the panel lists the year's special days, so every month keeps the same height. -->
+                <section lwc:else class="kv-card kv-surface panel year-notes-card" aria-labelledby="year-notes-title">
+                    <h2 id="year-notes-title" class="kv-title">{yearNotesTitle}</h2>
+                    <ul lwc:if={hasYearNotes} class="year-notes">
+                        <template for:each={yearNotes} for:item="n">
+                            <li key={n.key} class="note"><span class="note-date">{n.date}</span> <span class="note-text">{n.text}</span></li>
+                        </template>
+                    </ul>
+                    <p lwc:else class="kv-label year-notes-none">No special days in this school year yet.</p>
+                    <p class="kv-label year-notes-hint">Choose a day to see its special days, or to add one.</p>
+                </section>
+            </aside>
+        </div>
+    </div>
+</template>

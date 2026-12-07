@@ -1,34 +1,82 @@
 <template>
     <section class="week kv-enter" lwc:if={view.ready} aria-label={view.weekAria}>
         <template lwc:if={view.unknown}>
-            <div class="kv-card kv-surface missing" role="status">
+            <div class="kv-card kv-surface kv-notice missing" role="status">
                 <p>{view.unknownText}</p>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
             </div>
         </template>
         <template lwc:else>
+            <!-- The same bar as one room's week: back, the week, and moving between weeks (U13). -->
             <div class="bar">
-                <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToTeachers}>{view.backLabel}</button>
+                <span class="week-label" aria-live="polite">{view.weekLabel}</span>
+                <span class="week-nav" role="group" aria-label="Choose a week">
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                    <button class={view.thisWeekClass} data-nav="this" aria-pressed={view.thisWeekShown} onclick={thisWeek}>This week</button>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
+                </span>
+            </div>
+            <!-- What they are in one muted line, as a room's week has, then the everyday actions; Make inactive, rare, a quiet text action set apart at the far right (U13). -->
+            <div class="who-bar">
                 <div class="who">
                     <span class="kv-label facts">{view.facts}</span>
                     <span lwc:if={view.inactiveNote} class="kv-label inactive">{view.inactiveNote}</span>
                 </div>
-                <span class="week-label" aria-live="polite">{view.weekLabel}</span>
-                <span class="week-nav" role="group" aria-label="Choose a week">
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={view.thisWeekUnavailable} onclick={thisWeek}>This week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
-                </span>
                 <span class="actions" role="group" aria-label={view.actionsLabel}>
                     <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
-                    <button lwc:if={view.canDeactivate} class="kv-button kv-button_secondary kv-focus" data-action="inactive" onclick={askInactive}>Make inactive</button>
+                    <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
             </div>
-            <div lwc:if={asking} class="confirm kv-card kv-surface" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
+            <div lwc:if={asking} class="kv-ask" role="group" aria-label="Make inactive" onkeydown={inactiveKey}>
                 <p>{view.inactiveQuestion}</p>
                 <button class="kv-button kv-focus" data-action="inactive-yes" onclick={makeInactive}>Make inactive</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="inactive-no" onclick={cancelInactive}>Cancel</button>
+            </div>
+            <div lwc:if={removing} class="kv-ask" role="group" aria-label={removing.label} onkeydown={coverKey}>
+                <p>{removing.question}</p>
+                <button class="kv-button kv-focus" data-action="cover-remove" onclick={removeCover}>Remove</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="cover-keep" onclick={keepCover}>Keep</button>
+            </div>
+            <!-- A usual block chosen (TEACH-43): what it is, then Move… and Copy…, each opening the same small form. -->
+            <div lwc:if={menuView} class="kv-ask block-menu" role="group" aria-label={menuView.label} onkeydown={menuKey}>
+                <template lwc:if={menuView.form}>
+                    <h3 class="kv-title move-title">{menuView.form.title}</h3>
+                    <div class="move-fields">
+                        <label class="kv-field">
+                            <span>Day</span>
+                            <select class="kv-select" data-move-field="weekday" data-value={menuView.form.values.weekday} aria-invalid={menuView.form.weekdayInvalid}
+                                aria-describedby="move-weekday-error" onchange={editMove}>
+                                <template for:each={menuView.form.weekdays} for:item="d">
+                                    <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
+                                </template>
+                            </select>
+                            <span lwc:if={menuView.form.weekdayError} id="move-weekday-error" class="kv-error">{menuView.form.weekdayError}</span>
+                        </label>
+                        <label class="kv-field">
+                            <span>Start</span>
+                            <input class="kv-input" type="time" step="300" data-move-field="start" value={menuView.form.values.start}
+                                aria-invalid={menuView.form.timesInvalid} aria-describedby="move-times-error" onchange={editMove} />
+                        </label>
+                        <label class="kv-field">
+                            <span>End</span>
+                            <input class="kv-input" type="time" step="300" data-move-field="end" value={menuView.form.values.end}
+                                aria-invalid={menuView.form.timesInvalid} aria-describedby="move-times-error" onchange={editMove} />
+                        </label>
+                    </div>
+                    <span lwc:if={menuView.form.timesError} id="move-times-error" class="kv-error">{menuView.form.timesError}</span>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-focus" data-action="move-save" onclick={saveMove}>{menuView.form.saveLabel}</button>
+                        <button class="kv-button kv-button_secondary kv-focus" data-action="move-cancel" onclick={closeMenu}>Cancel</button>
+                    </div>
+                </template>
+                <template lwc:else>
+                    <p>{menuView.question}</p>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="block-move" aria-label={menuView.moveLabel} onclick={chooseMode}>Move…</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
+                    <button class="kv-button kv-button_text kv-focus" data-action="menu-close" onclick={closeMenu}>Close</button>
+                </template>
             </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
             <div class="scroller kv-card kv-surface kv-grid">
@@ -37,7 +85,6 @@
                     <template for:each={view.columns} for:item="column">
                         <button key={column.key} class={column.headClass} aria-current={column.ariaCurrent} data-date={column.date} onclick={openDay}>
                             <span class="day-name">{column.name}</span>
-                            <span class="kv-label">{column.number}</span>
                             <span lwc:if={column.isToday} class="kv-today">Today</span>
                             <span class="sr">{column.headHint}</span>
                         </button>
@@ -64,11 +111,55 @@
                             <span key={hour.key} class="hour kv-label" style={hour.style}>{hour.label}</span>
                         </template>
                     </div>
-                    <template for:each={view.columns} for:item="column">
+                    <template for:each={columns} for:item="column">
                         <ul key={column.key} class="column" data-date={column.date} aria-label={column.listLabel}>
                             <li lwc:if={column.note} class="note kv-label">{column.note}</li>
+                            <!-- Where a dragged block would land, or why it can't (TEACH-40, TEACH-41); the drop's status line says it in words. -->
+                            <li lwc:if={column.preview} class={column.preview.className} style={column.preview.style} aria-hidden="true">
+                                <span class={column.preview.labelClass}>{column.preview.label}</span>
+                            </li>
                             <template for:each={column.segments} for:item="seg">
-                                <li key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                <template lwc:if={seg.coverId}>
+                                    <li key={seg.key}>
+                                        <button
+                                            class={seg.className}
+                                            style={seg.style}
+                                            title={seg.title}
+                                            data-seg-key={seg.key}
+                                            data-cover-id={seg.coverId}
+                                            onclick={askRemoveCover}
+                                        >
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.said}</span>
+                                            <span class="sr">{seg.removeHint}</span>
+                                        </button>
+                                    </li>
+                                </template>
+                                <template lwc:elseif={seg.blockId}>
+                                    <li key={seg.key}>
+                                        <button
+                                            class={seg.className}
+                                            style={seg.style}
+                                            title={seg.title}
+                                            data-seg-key={seg.key}
+                                            data-block-id={seg.blockId}
+                                            onclick={chooseBlock}
+                                            onpointerdown={pressBlock}
+                                            onpointermove={dragBlock}
+                                            onpointerup={dropBlock}
+                                            onpointercancel={cancelDrag}
+                                            onkeydown={blockKey}
+                                        >
+                                            <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                            <span class="sr">{seg.said}</span>
+                                            <span class="sr">{seg.moveHint}</span>
+                                        </button>
+                                    </li>
+                                </template>
+                                <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} aria-hidden="true">
+                                    <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                </li>
+                                <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
                                     <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
                                     <span class="sr">{seg.said}</span>
                                 </li>

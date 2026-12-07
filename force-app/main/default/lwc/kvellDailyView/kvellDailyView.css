@@ -1,21 +1,21 @@
 @import 'c/kvellStyles';
 
 /*
- * The time grid's frame (scroller, head, gutter, lines, columns, stretches and their 24px targets)
- * is the shared kv-grid; only what is the day's own is here. With many rooms the grid scrolls
- * sideways; columns never wrap under the time gutter (D31).
+ * The time grid's frame (scroller, head, gutter, lines, columns, stretches and their 24px targets,
+ * the now line, the day strip and the scroll cue) is the shared kv-grid; only what is the day's own
+ * is here. With many rooms the grid scrolls sideways; columns never wrap under the time gutter (D31).
+ *
+ * Where details open: in place (D79, D80). Choosing a stretch widens its room's column inside the
+ * grid; the stretch keeps its width and its details sit beside it on the sunken grey, so the time
+ * scale never changes. Choosing it again, Collapse or Escape puts the column back.
  */
 .view {
     padding: var(--kv-space-4);
 }
 
-.closed {
-    margin: 0;
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
-}
-
+/* The room's name, what it needs and its day strip; the strips line up along the bottom of the head. */
 .room-head {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -24,12 +24,141 @@
     font-size: var(--kv-text-sm);
 }
 
+/* The room's name is a link to its week (U14); what it needs stays on one line (U10). */
 .room-name {
-    font-weight: 600;
-    overflow-wrap: break-word;
+    align-self: flex-start;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
-/* A stretch scrolled into view clears the sticky head. */
+.room-needs {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.room-head .kv-strip {
+    margin-top: auto;
+    transform: translateY(2px);
+}
+
+/* A widened room: its name and strip keep the stretch's width; the rest of the column is the grey well. */
+.room-head_wide {
+    background: linear-gradient(to right, var(--kv-white) var(--kv-col), var(--kv-grey) var(--kv-col));
+}
+
+.room-head_wide > * {
+    max-width: calc(var(--kv-col) - 2 * var(--kv-space-2));
+}
+
+/* What is open beside the stretch, named in the widened part of the head (U4), over the details. */
+.room-head_wide > .wide-label {
+    position: absolute;
+    top: var(--kv-space-2);
+    left: calc(var(--kv-col) + var(--kv-space-2));
+    right: var(--kv-space-2);
+    max-width: none;
+    /* Level with the room's name beside it. */
+    line-height: 28px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* While details are open in place the grid doesn't snap sideways (U4), so it stays where it is. */
+.grid_open {
+    scroll-snap-type: none;
+}
+
+.column_wide::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--kv-col);
+    right: 0;
+    background: var(--kv-grey);
+}
+
+.column.column_wide {
+    /* Above the now line, so it never runs across the open details. */
+    z-index: 3;
+}
+
+.column_wide .seg {
+    right: auto;
+    width: calc(var(--kv-col) - 2 * var(--kv-space-1));
+}
+
+/* The chosen stretch's details, beside it in the widened column, growing from it; placed from the column's left. */
+.expand {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    animation: grow var(--kv-motion-panel);
+}
+
+@keyframes grow {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* An hour label the now pill sits on stays out of the way. */
+.hour_hidden {
+    visibility: hidden;
+}
+
+/* A stretch scrolled into view clears the sticky head; the one focused sits above its neighbours,
+   so its ring shows whole (SHOW-96). */
 .seg {
     scroll-margin-top: 80px;
+}
+
+.seg:focus-visible {
+    z-index: 3;
+}
+
+/* Above the grid: the link to the rooms under, shown to everyone (SHOW-87), on the left, and which
+   rooms are in view while some are off to the side, on the right. */
+.above {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-4);
+    padding-bottom: var(--kv-space-1);
+}
+
+.skip {
+    font-size: var(--kv-text-sm);
+}
+
+.shown {
+    margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .expand {
+        animation: none;
+    }
+}
+
+/* A stretch the admin marked fine (D92, SHOW-60): calm white like a covered one, with the drawn tick
+   in blue beside its count, so it never reads as under or as covered. */
+.seg_fine > .seg-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+}
+
+.seg-fine-icon {
+    color: var(--kv-blue);
 }

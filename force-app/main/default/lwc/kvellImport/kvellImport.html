@@ -1,0 +1,120 @@
+<template>
+    <div class="import">
+        <p class="kv-status kv-label" role="status">{status}</p>
+
+        <template lwc:if={isChoosing}>
+            <p class="intro">{intro}</p>
+            <p class="kv-label">{sheetsHint}</p>
+            <div class="kv-actions actions">
+                <button class="kv-button kv-focus" data-action="choose" aria-disabled={readingNow} onclick={chooseFile}>Choose a file</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="template" onclick={downloadTemplate}>Download the template</button>
+                <span class="kv-label">Excel workbook (.xlsx) or .csv</span>
+            </div>
+            <input class="file" type="file" accept=".xlsx,.csv" multiple hidden onchange={readFiles} />
+            <template for:each={fileErrors} for:item="e">
+                <p key={e.key} class="kv-warning file-error" tabindex="-1" role="alert">{e.text}</p>
+            </template>
+        </template>
+
+        <template lwc:if={isReview}>
+            <h3 class="kv-title review-title" tabindex="-1">What Kvell will do with {fileNames}</h3>
+            <p lwc:if={nothingFound} class="kv-warning">{nothingFoundText}</p>
+            <p lwc:else class="summary">{summary}</p>
+            <template for:each={ignored} for:item="x">
+                <p key={x.key} class="kv-label">{x.text}</p>
+            </template>
+
+            <section lwc:if={hasQuestions} class="kv-box kv-box_quiet box questions" aria-labelledby="questions-title">
+                <h4 id="questions-title" class="kv-title questions-title">{questionsTitle}</h4>
+                <template for:each={questions} for:item="q">
+                    <fieldset key={q.id} class="kv-fieldset" aria-describedby={q.legendId}>
+                        <legend>{q.text}</legend>
+                        <p id={q.legendId} class="kv-label">{q.rows}</p>
+                        <div class="choices">
+                            <template for:each={q.choices} for:item="c">
+                                <label key={c.key} class="kv-check">
+                                    <input type="radio" class="kv-focus" name={c.name} value={c.value} checked={c.checked} data-question={q.id} onchange={answer} />
+                                    <span>{c.label}</span>
+                                </label>
+                            </template>
+                        </div>
+                    </fieldset>
+                </template>
+            </section>
+
+            <template for:each={sections} for:item="s">
+                <section key={s.key} class="kv-box box sheet" aria-labelledby={s.titleId}>
+                    <div class="sheet-head">
+                        <h4 id={s.titleId} class="kv-title">{s.title}</h4>
+                        <span lwc:if={s.from} class="kv-label">{s.from}</span>
+                    </div>
+                    <p class="kv-label">{s.counts}</p>
+                    <p lwc:if={s.waiting} class="kv-label">{s.waiting}</p>
+                    <template lwc:if={s.problems.has}>
+                        <h5 class="part">Problems</h5>
+                        <ul class="lines">
+                            <template for:each={s.problems.items} for:item="x"><li key={x.key} class="kv-warning">{x.text}</li></template>
+                        </ul>
+                    </template>
+                    <template lwc:if={s.changes.has}>
+                        <h5 class="part">To change</h5>
+                        <ul class="lines">
+                            <template for:each={s.changes.items} for:item="x"><li key={x.key}>{x.text}</li></template>
+                        </ul>
+                        <button lwc:if={s.changes.more} class="kv-button kv-button_text kv-focus" data-list={s.changes.key} onclick={showAll}>{s.changes.more}</button>
+                    </template>
+                    <template lwc:if={s.adds.has}>
+                        <h5 class="part">To add</h5>
+                        <ul class="lines">
+                            <template for:each={s.adds.items} for:item="x"><li key={x.key}>{x.text}</li></template>
+                        </ul>
+                        <button lwc:if={s.adds.more} class="kv-button kv-button_text kv-focus" data-list={s.adds.key} onclick={showAll}>{s.adds.more}</button>
+                    </template>
+                    <template lwc:if={s.same.has}>
+                        <h5 class="part">Already the same, or left out</h5>
+                        <ul class="lines kv-muted">
+                            <template for:each={s.same.items} for:item="x"><li key={x.key}>{x.text}</li></template>
+                        </ul>
+                        <button lwc:if={s.same.more} class="kv-button kv-button_text kv-focus" data-list={s.same.key} onclick={showAll}>{s.same.more}</button>
+                    </template>
+                </section>
+            </template>
+
+            <p class="kv-label">Nothing is removed: {removedNote}</p>
+            <p class="kv-label messages-note">{messagesNote}</p>
+            <div class="kv-actions actions">
+                <button class="kv-button kv-focus" data-action="save" aria-disabled={saveDisabled} aria-describedby="save-hint" onclick={save}>Save the import</button>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="start-over" onclick={startOver}>Choose another file</button>
+                <span id="save-hint" class="kv-label save-hint">{saveHint}</span>
+            </div>
+        </template>
+
+        <template lwc:if={isSaving}>
+            <h3 class="kv-title">Saving the import</h3>
+            <ul class="lines progress">
+                <template for:each={progress} for:item="p">
+                    <li key={p.key} class={p.className}>{p.text}</li>
+                </template>
+            </ul>
+        </template>
+
+        <template lwc:if={isDone}>
+            <h3 class="kv-title report-title" tabindex="-1">What the import saved</h3>
+            <template for:each={report} for:item="r">
+                <section key={r.key} class="kv-box box">
+                    <h4 class="kv-title">{r.label}</h4>
+                    <ul class="lines">
+                        <template for:each={r.lines} for:item="l">
+                            <li key={l.key} class={l.className}>{l.text}</li>
+                        </template>
+                    </ul>
+                </section>
+            </template>
+            <p class="intro">{reportAgain}</p>
+            <p class="kv-label messages-note">{messagesNote}</p>
+            <div class="kv-actions actions">
+                <button class="kv-button kv-button_secondary kv-focus" data-action="again" onclick={startOver}>Import another file</button>
+            </div>
+        </template>
+    </div>
+</template>

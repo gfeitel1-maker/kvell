@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Changed_Since_Edit__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>The teacher's day changed again after the admin edited the text; Kvell's new wording is in Kvell Text (R18).</description>
+    <inlineHelpText>Ticked when the day changed after you edited the text.</inlineHelpText>
+    <label>Changed Since Edit</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

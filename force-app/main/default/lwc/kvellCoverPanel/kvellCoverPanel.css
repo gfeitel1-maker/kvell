@@ -1,23 +1,96 @@
 @import 'c/kvellStyles';
 
-/* Assign cover beside the grid: a working surface in the shared rhythm (D68), with at most one
-   primary action (D45), so each teacher's Choose is a small secondary button. */
+/* Assign cover opens in place, beside the chosen stretch in its widened column (D79, D80): a
+   working surface in the shared rhythm (D68), at most 560px tall, with at most one primary action
+   (D45), so each teacher's Assign is a small secondary button. Its head stays put (the shared
+   kv-panel-head on the card header band) and the list scrolls under it, with a fade at the bottom
+   while more lies below (U2). What choosing a teacher would do is a problem tag with the drawn
+   icon, never the hatched box kept for under, so the list reads as names and buttons. */
 .panel {
-    padding: var(--kv-space-4);
-    max-height: calc(100vh - 160px);
-    overflow: auto;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-height: min(560px, calc(100vh - 160px));
+    box-sizing: border-box;
+    /* Inside the widened column it shrinks to the room given; the body scrolls within. */
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow: hidden;
 }
 
-.panel-head {
-    display: flex;
-    justify-content: space-between;
+/* The head band (the shared kv-panel-head lays it out): it stays put while the list scrolls under it. */
+.top {
+    flex: none;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-bottom: 1px solid var(--kv-line);
+    background: var(--kv-grey);
+}
+
+.collapse {
+    display: inline-flex;
     align-items: center;
-    gap: var(--kv-space-3);
-    margin-bottom: var(--kv-space-3);
+    gap: var(--kv-space-1);
+    flex: none;
+}
+
+.icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+
+.body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+}
+
+/* On a phone, Today's Assign cover is a full-screen sheet (SHOW-88): it fills the screen, no cap. */
+.panel_sheet {
+    flex: 1 1 auto;
+    max-height: none;
+}
+
+/* More teachers lie below: a soft fade over the bottom edge of the list. */
+.panel_more::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--kv-space-5);
+    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
+    background: linear-gradient(to bottom, transparent, var(--kv-white));
+    pointer-events: none;
+}
+
+.summary {
+    margin: 0 0 var(--kv-space-3);
+    font-size: var(--kv-text-sm);
+}
+
+.find {
+    margin-bottom: var(--kv-space-1);
+}
+
+/* After who is already covering: the space a new section gets above it (U4). */
+.find_after {
+    margin-top: var(--kv-space-4);
+}
+
+.shown {
+    margin: 0;
+}
+
+.no-match {
+    margin: var(--kv-space-3) 0 0;
+    font-size: var(--kv-text-sm);
 }
 
 .options,
 .facts,
+.lost,
 .effects {
     list-style: none;
     margin: 0;
@@ -26,19 +99,150 @@
 
 .option {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-start;
-    gap: var(--kv-space-3);
+    gap: var(--kv-space-1) var(--kv-space-3);
     padding: var(--kv-space-2) 0;
-    border-top: 1px solid var(--kv-line);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+/* The name and facts take what the Assign button leaves, so the button keeps its place at the right. */
+.option-text {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 .option-name {
     font-weight: 600;
+    font-size: var(--kv-text-sm);
 }
 
-.facts,
-.effects {
-    font-size: var(--kv-text-sm);
+.facts {
+    font-size: var(--kv-text-xs);
     margin-top: 2px;
+}
+
+.effects {
+    display: grid;
+    justify-items: start;
+    gap: var(--kv-space-1);
+    margin-top: var(--kv-space-1);
+}
+
+/* A problem tag: light blue fill, deep blue words, the drawn under icon (D59, D62). */
+.effect {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-1) var(--kv-space-2);
+    /* A tag that may wrap to two lines: the small radius, never a lumpy capsule (U4). */
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-blue-50);
+    color: var(--kv-blue-deep);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+}
+
+/* Their break or planning time this cover would take: a calm line of fact (SHOW-86). */
+.lost {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin-top: var(--kv-space-1);
+    font-size: var(--kv-text-xs);
+}
+
+/* How to reach them (SHOW-85) and "Asked, waiting" (ACT-66), on one line across the whole row under
+   the facts; a long address wraps anywhere, and the tick goes under it
+   when the line is full. */
+.reach {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--kv-space-3);
+    font-size: var(--kv-text-xs);
+}
+
+.contact {
+    display: inline-flex;
+    flex-wrap: wrap;
+    column-gap: var(--kv-space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The admin's own tick: quiet, so the names and facts stay the first thing read. */
+.asked {
+    font-size: var(--kv-text-xs);
+    color: var(--kv-muted);
+}
+
+/* A time range never wraps in the middle. */
+.when {
+    white-space: nowrap;
+}
+
+/* Who is already covering, above the teachers to choose from (ACT-18). */
+.section-head {
+    margin: var(--kv-space-3) 0 var(--kv-space-1);
+}
+
+.option-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+/* Marking the room fine (D92): an inner box (not a card) under the summary, white with a line, so
+   it reads as a quiet fact beside the teachers, never as the hatched "under" mark. The drawn tick is
+   the grid's own mark for "marked fine" (SHOW-60). */
+.fine {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0 0 var(--kv-space-3);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font-size: var(--kv-text-sm);
+}
+
+.fine-words {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kv-space-2);
+    margin: 0;
+}
+
+.fine-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--kv-blue);
+}
+
+.fine-title {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.fine-note,
+.fine-hint {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.fine-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.mark-fine {
+    margin: 0 0 var(--kv-space-3);
 }

@@ -57,7 +57,7 @@ describe('Kvell app shell', () => {
         expect(el.shadowRoot.querySelector('.date').textContent).toBe('Monday, December 7, 2026');
         expect(view(el).plan.date).toBe(MONDAY);
         expect(view(el).rooms).toHaveLength(2);
-        expect(nav(el, 'today').getAttribute('aria-disabled')).toBe('true');
+        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').getAttribute('aria-pressed'), nav(el, 'today').getAttribute('aria-label')]).toEqual(['date', null, 'Go to today']);
     });
 
     test('ACT-1 ACT-2 moving between days plans the new day and asks for its records', async () => {
@@ -67,7 +67,7 @@ describe('Kvell app shell', () => {
         nav(el, 'next').click();
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        expect(nav(el, 'today').getAttribute('aria-disabled')).toBe('false');
+        expect([nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual([null, false]);
         expect(needed.mock.calls[0][0].detail).toEqual({ date: TUESDAY });
         nav(el, 'previous').click();
         nav(el, 'previous').click();
@@ -253,6 +253,22 @@ describe('Kvell app shell', () => {
 });
 
 describe('Kvell app shell, records not yet loaded', () => {
+    test('SHOW-22 Coverage\'s week or month asking for days it doesn\'t hold is passed on to whoever holds the records', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        go(el, 'day');
+        await flush();
+        el.shadowRoot.querySelector('[data-view="month"]').click();
+        await flush();
+        asked.mockClear();
+        el.shadowRoot.querySelector('c-kvell-calendar').dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-01', to: '2027-01-31' } }));
+        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2027-01-01', to: '2027-01-31' }]);
+    });
+
     test('ACT-2 a day outside the records held says Loading instead of planning without them', async () => {
         const el = createElement('c-kvell-app', { is: KvellApp });
         el.data = { ...smallCenter(), range: { from: MONDAY, to: TUESDAY } };
@@ -286,7 +302,7 @@ describe('Kvell app shell, home', () => {
         expect(view(el)).toBeNull();
     });
 
-    test('SHOW-16 after midnight, Grid from the home opens the new today; a day chosen on the grid stays', async () => {
+    test('SHOW-16 after midnight, Coverage from the home opens the new today; a day chosen on Coverage stays', async () => {
         const el = render();
         await flush();
         el.today = TUESDAY;
@@ -294,7 +310,7 @@ describe('Kvell app shell, home', () => {
         go(el, 'day');
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
-        // The new today may arrive after the grid already shows (the holder answers Grid's own
+        // The new today may arrive after Coverage already shows (the holder answers Coverage's own
         // choice): a grid still on the old today moves with it.
         el.today = '2026-12-09';
         await flush();
@@ -367,14 +383,16 @@ describe('Kvell app shell, home', () => {
     test('SHOW-21 the list of screens is on every screen; each screen opens with its title, and the current one is marked', async () => {
         const el = render(smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'sep2', 'setup']);
-        expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to look at' });
+        expect(nav().items.map((i) => i.key)).toEqual(['home', 'day', 'calendar', 'sep1', 'rooms', 'teachers', 'leave', 'tosend', 'history', 'sep2', 'setup']);
+        expect(nav().items.find((i) => i.key === 'home')).toMatchObject({ badge: '1', badgeWords: ', 1 to check' });
         expect(nav().items.filter((i) => i.badge).map((i) => i.key)).toEqual(['home']);
         const screens = [
-            ['calendar', 'c-kvell-calendar', 'Calendar'],
+            ['calendar', 'c-kvell-school-year', 'Calendar'],
             ['rooms', 'c-kvell-rooms', 'Rooms'],
             ['teachers', 'c-kvell-teachers', 'Teachers'],
-            ['leave', 'c-kvell-leave', 'Leave requests'],
+            ['leave', 'c-kvell-leave', 'Time off'],
+            ['tosend', 'c-kvell-to-send', 'To send'],
+            ['history', 'c-kvell-history', 'History'],
             ['setup', 'c-kvell-setup', 'Setup']
         ];
         for (const [screen, tag, title] of screens) {
@@ -398,6 +416,92 @@ describe('Kvell app shell, home', () => {
         go(el, 'payroll');
         await flush();
         expect(el.shadowRoot.querySelector('.title').textContent).toBe('Teacher');
+    });
+
+    test('MSG-10 To send is in the list of screens with the drafts waiting beside it; its changes reach the holder; Today opens it', async () => {
+        const draft = (id, status = 'draft') => ({ id, teacherId: 't-ana', date: MONDAY, status, channel: 'copy', body: 'Hi', kind: 'new' });
+        const el = render(smallCenter({ messages: [draft('m1'), draft('m2'), draft('m3', 'sent')] }));
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to check' });
+        el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
+        await flush();
+        const screen = el.shadowRoot.querySelector('c-kvell-to-send');
+        expect([Boolean(screen), el.shadowRoot.querySelector('.title').textContent]).toEqual([true, 'To send']);
+        screen.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'sendMessages', ids: ['m1'], token: 't' } } }));
+        expect(saved.mock.calls[0][0].detail.change).toEqual({ type: 'sendMessages', ids: ['m1'], token: 't' });
+        el.data = smallCenter();
+        await flush();
+        expect(nav().items.find((i) => i.key === 'tosend').badge).toBeUndefined();
+    });
+
+    test('MSG-14 the To send count adds the messages that failed to send, said as such (U3)', () => {
+        const message = (id, status) => ({ id, teacherId: 't-ana', date: MONDAY, status, channel: 'email', body: 'Hi', kind: 'new' });
+        const el = render(smallCenter({ messages: [message('m1', 'draft'), message('m2', 'draft'), message('m3', 'failed'), message('m4', 'sent')] }));
+        const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '3', badgeWords: ', 2 to check, 1 failed' });
+        el.data = smallCenter({ messages: [message('m3', 'failed')] });
+        return Promise.resolve().then(() => {
+            expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '1', badgeWords: ', 1 failed' });
+        });
+    });
+
+    test('SHOW-35 leaving Setup, Rooms or Teachers with changes not saved says so and stays; that screen chosen again leaves without them', async () => {
+        const el = render();
+        const inner = (tag) => el.shadowRoot.querySelector(tag).shadowRoot;
+        const typeIn = async (tag, selector, value) => {
+            const input = inner(tag).querySelector(selector);
+            input.value = value;
+            input.dispatchEvent(new CustomEvent('input'));
+            input.dispatchEvent(new CustomEvent('change'));
+            await flush();
+        };
+        const note = () => el.shadowRoot.querySelector('.leave-status');
+        const cases = [
+            ['setup', 'c-kvell-setup', async () => typeIn('c-kvell-setup', '[data-field="name"]', 'Renamed Center')],
+            ['rooms', 'c-kvell-rooms', async () => {
+                inner('c-kvell-rooms').querySelector('[data-list="rooms"] button.kv-row[data-id="r-pre"]').click();
+                await flush();
+                await typeIn('c-kvell-rooms', '[data-field="name"]', 'Pre-K Two');
+            }],
+            ['teachers', 'c-kvell-teachers', async () => {
+                inner('c-kvell-teachers').querySelector('.kv-row[data-id="t-ana"]').click();
+                await flush();
+                await typeIn('c-kvell-teachers', '[data-field="name"]', 'Ana Renamed');
+            }]
+        ];
+        for (const [screen, tag, change] of cases) {
+            go(el, screen);
+            await flush();
+            // Nothing typed: the list of screens goes straight on.
+            go(el, 'calendar');
+            await flush();
+            expect([el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual(['Calendar', '']);
+            go(el, screen);
+            await flush();
+            await change();
+            go(el, 'leave');
+            await flush();
+            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent, note().getAttribute('role')])
+                .toEqual([true, "Some changes here aren't saved. Save them first, or choose Time off again to leave without them.", 'status']);
+            // Another screen chosen asks again, naming it; the same one chosen again leaves without the changes.
+            go(el, 'home');
+            await flush();
+            expect([Boolean(el.shadowRoot.querySelector(tag)), note().textContent]).toEqual([true, "Some changes here aren't saved. Save them first, or choose Today again to leave without them."]);
+            go(el, 'home');
+            await flush();
+            expect([el.shadowRoot.querySelector(tag), el.shadowRoot.querySelector('.title').textContent, note().textContent]).toEqual([null, 'Today', '']);
+        }
+        // Leaving from inside the screen (its own link already asked) is never asked again.
+        go(el, 'rooms');
+        await flush();
+        inner('c-kvell-rooms').querySelector('[data-list="rooms"] button.kv-row[data-id="r-pre"]').click();
+        await flush();
+        await typeIn('c-kvell-rooms', '[data-field="name"]', 'Pre-K Two');
+        el.shadowRoot.querySelector('c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: 'r-pre' } }));
+        await flush();
+        expect(el.shadowRoot.querySelector('.title').textContent).toBe('Pre-K');
     });
 
     test('TEACH-19 "Change usual schedule" on a teacher\'s week opens the Teachers screen with that teacher chosen', async () => {
@@ -425,8 +529,8 @@ describe('Kvell app shell, home', () => {
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
         const record = leave.shadowRoot.querySelector('[data-panel="record"]');
-        expect([leave.shadowRoot.querySelector('[data-section="absences"].switch').getAttribute('aria-pressed'), record.querySelector('select[data-field="teacherId"]').value]).toEqual(['true', 't-ben']);
-        expect(leave.shadowRoot.querySelector('select[data-filter="teacher"]').value).toBe('t-ben');
+        expect([leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'), record.querySelector('[data-field="teacherId"]').dataset.chosen]).toEqual(['true', 't-ben']);
+        expect(leave.shadowRoot.querySelector('[data-filter="teacher"]').dataset.chosen).toBe('t-ben');
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen and it opens on the requests
@@ -468,14 +572,16 @@ describe('Kvell app shell, home', () => {
         el.saved = { token: 'teacher-1', ok: true, error: null };
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-teacher-week').saved).toEqual({ token: 'teacher-1', ok: true, error: null });
-        go(el, 'calendar');
+        go(el, 'day');
+        await flush();
+        el.shadowRoot.querySelector('[data-view="week"]').click();
         await flush();
         el.shadowRoot.querySelector('c-kvell-calendar').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
         await flush();
         expect(view(el).plan.date).toBe(TUESDAY);
     });
 
-    test('LEAVE-22 SHOW-22 the leave screen\'s ask for other dates is passed on as asked; the grid keeps its day, and today\'s records are asked for again', async () => {
+    test('LEAVE-22 SHOW-22 the Time off screen\'s ask for other dates is passed on as asked; the grid keeps its day, and today\'s records are asked for again', async () => {
         const el = render({ ...smallCenter(), range: TODAYS });
         const asked = holder(el);
         go(el, 'day');
@@ -515,7 +621,7 @@ describe('Kvell app shell, home', () => {
         await flush();
         expect(asked.mock.calls.at(-1)[0].detail).toEqual({ date: MONDAY, ...TODAYS });
         const home = el.shadowRoot.querySelector('c-kvell-home');
-        expect(home.shadowRoot.querySelector('.note')).toBeNull();
+        expect(home.shadowRoot.querySelector('.kv-notice')).toBeNull();
         expect(el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === 'home').badge).toBeUndefined();
     });
 
@@ -553,7 +659,7 @@ describe('Kvell app shell, home', () => {
         expect(none).not.toHaveBeenCalled();
     });
 
-    test('SHOW-17 SHOW-21 a request on the home opens on the leave screen chosen; the Leave count is the home\'s and the New list\'s', async () => {
+    test('SHOW-17 SHOW-21 a request on the home opens on the Time off screen chosen; the Time off count is the home\'s and the New list\'s', async () => {
         const requests = [
             { id: 'q1', teacherId: 't-ben', status: 'new', startDate: TUESDAY, text: 'Out Tuesday' },
             { id: 'q2', status: '', from: 'pat@example.org', text: 'Out' },
@@ -564,14 +670,15 @@ describe('Kvell app shell, home', () => {
         const navItem = (key) => el.shadowRoot.querySelector('c-kvell-nav').items.find((i) => i.key === key);
         const home = () => el.shadowRoot.querySelector('c-kvell-home');
         expect(navItem('leave')).toMatchObject({ badge: '2', badgeWords: ', 2 new' });
-        expect(home().shadowRoot.querySelector('[data-group="requests"] [aria-hidden]').textContent).toBe('2');
-        expect(navItem('home').badge).toBe('2');
+        expect(home().shadowRoot.querySelector('[data-group="requests"] .count').textContent.replace(/\D/g, '')).toBe('2');
+        // Today's count is rooms under and setup needs; requests are counted beside Time off (U7).
+        expect(navItem('home').badge).toBeUndefined();
         home().shadowRoot.querySelector('[data-group="requests"] button[data-id="request-q1"]').click();
         await flush();
         home().shadowRoot.querySelector('[data-action="request"]').click();
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
-        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Leave requests', 'q1']);
+        expect([el.shadowRoot.querySelector('.title').textContent, leave.requestId]).toEqual(['Time off', 'q1']);
         const rows = [...leave.shadowRoot.querySelectorAll('button.kv-row[data-id]')];
         expect(rows.map((r) => [r.dataset.id, r.getAttribute('aria-pressed')])).toEqual([['q2', 'false'], ['q1', 'true']]);
         expect(rows).toHaveLength(Number(navItem('leave').badge));
@@ -583,15 +690,19 @@ describe('Kvell app shell, home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('button.kv-row[aria-pressed="true"]')).toBeNull();
     });
 
-    test('SHOW-21 setup needs are counted on Rooms and Teachers, where they are fixed, as many as the home lists', async () => {
+    test('SHOW-21 D83 setup needs are counted on Rooms and Teachers, where they are fixed; Today counts the home\'s rooms, requests and setup needs', async () => {
         const data = leadCenter({ ageGroups: [...smallCenter().ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }] });
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
         const items = el.shadowRoot.querySelector('c-kvell-nav').items;
         const home = el.shadowRoot.querySelector('c-kvell-home').shadowRoot;
-        const listed = home.querySelectorAll('[data-group] button.kv-row').length;
+        // Coverage counts rooms (D83): a room under at several times is one, as the home's count says.
+        const stretches = home.querySelectorAll('[data-group="coverage"] button.kv-row').length;
+        const rooms = Number(home.querySelector('[data-group="coverage"] .count').textContent.replace(/\D/g, ''));
+        expect(rooms).toBeLessThan(stretches);
+        const listed = rooms + home.querySelectorAll('[data-group="requests"] button.kv-row, [data-group="setup"] button.kv-row').length;
         expect(items.filter((i) => i.badge).map((i) => [i.key, i.badge, i.badgeWords])).toEqual([
-            ['home', String(listed), `, ${listed} to look at`],
+            ['home', String(listed), `, ${listed} to check`],
             ['rooms', '1', ', 1 to fix'],
             ['teachers', '1', ', 1 to fix']
         ]);
@@ -615,16 +726,28 @@ describe('Kvell app shell, home', () => {
             const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
             return [rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form h2').textContent, el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')];
         };
-        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Change room: Pre-K', true]);
+        expect(await fix('Pre-K')).toEqual(['r-pre', null, 'Pre-K', true]);
         go(el, 'home');
         await flush();
-        expect(await fix('Mixed')).toEqual([null, 'bad', 'Change age group: Mixed', true]);
+        expect(await fix('Mixed')).toEqual([null, 'bad', 'Mixed', true]);
         go(el, 'home');
         await flush();
         go(el, 'rooms');
         await flush();
         const rooms = el.shadowRoot.querySelector('c-kvell-rooms');
         expect([rooms.roomId, rooms.ageGroupId, rooms.shadowRoot.querySelector('form')]).toEqual([null, null, null]);
+    });
+
+    test('LEAVE-23 from a teacher\'s week, focus lands in Record absence\'s date and the title doesn\'t take it back', async () => {
+        const el = render();
+        go(el, 'teacher', { teacherId: 't-ben' });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-teacher-week').shadowRoot.querySelector('[data-action="absence"]').click();
+        await flush();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(el.shadowRoot.activeElement).toBe(leave);
+        expect(leave.shadowRoot.activeElement?.dataset.field).toBe('date');
     });
 
     test('TEACH-17 TEACH-23 Record an absence on a teacher\'s week opens Leave with that teacher chosen in Record absence', async () => {
@@ -635,28 +758,58 @@ describe('Kvell app shell, home', () => {
         await flush();
         const leave = el.shadowRoot.querySelector('c-kvell-leave');
         expect(leave.teacherId).toBe('t-ben');
-        const select = leave.shadowRoot.querySelector('select[data-field="teacherId"]');
-        expect(select.options[select.selectedIndex].textContent).toBe('Ben Sample');
+        const box = leave.shadowRoot.querySelector('[data-panel="record"] [data-field="teacherId"]');
+        expect([box.dataset.chosen, box.value]).toEqual(['t-ben', 'Ben Sample']);
         go(el, 'home');
         await flush();
         go(el, 'leave'); // from the list of screens, nobody is chosen
         await flush();
-        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('select[data-field="teacherId"]')).toBeNull();
+        expect(el.shadowRoot.querySelector('c-kvell-leave').shadowRoot.querySelector('[data-panel="record"]')).toBeNull();
     });
 
-    test('SHOW-24 moving to a screen from inside another focuses its title; from the list of screens focus stays there', async () => {
+    test('SHOW-92 a teacher found in Today\'s Record absence opens Time off on its absences with Record absence open, them chosen, dated today, the Sick reason chosen and focus on the date', async () => {
+        const data = smallCenter();
+        const el = render({ ...data, center: { ...data.center, absenceReasons: ['Planned leave', ' sick '] } });
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-home').shadowRoot.querySelector('[data-group="absence"] c-kvell-search').dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ben' } }));
+        await flush();
+        await flush();
+        const leave = el.shadowRoot.querySelector('c-kvell-leave');
+        expect(leave.recordAbsence).toEqual({ date: MONDAY, reason: 'sick', teacherId: 't-ben' });
+        const record = leave.shadowRoot.querySelector('[data-panel="record"]');
+        const box = record.querySelector('[data-field="teacherId"]');
+        expect([
+            el.shadowRoot.querySelector('.title').textContent,
+            leave.shadowRoot.querySelector('[role="tab"][data-section="absences"]').getAttribute('aria-selected'),
+            record.querySelector('[data-field="date"]').value,
+            record.querySelector('[data-field="reason"]').value,
+            box.dataset.chosen,
+            leave.shadowRoot.activeElement === record.querySelector('[data-field="date"]'),
+            el.shadowRoot.activeElement === el.shadowRoot.querySelector('.title')
+        ]).toEqual(['Time off', 'true', MONDAY, ' sick ', 't-ben', true, false]);
+        // Chosen from the list of screens, Time off opens as usual: on its requests, the title focused.
+        go(el, 'home');
+        await flush();
+        go(el, 'leave');
+        await flush();
+        const plain = el.shadowRoot.querySelector('c-kvell-leave');
+        expect([plain.recordAbsence, plain.shadowRoot.querySelector('[data-panel="record"]'), el.shadowRoot.activeElement]).toEqual([null, null, el.shadowRoot.querySelector('.title')]);
+    });
+
+    test('SHOW-24 moving to a screen focuses its title, from the list of screens as from inside another screen', async () => {
         const el = render();
         const title = el.shadowRoot.querySelector('.title');
         go(el, 'rooms');
         await flush();
-        expect(el.shadowRoot.activeElement).toBeNull();
+        expect([el.shadowRoot.activeElement, title.textContent]).toEqual([title, 'Rooms']);
+        title.blur();
         el.shadowRoot.querySelector('c-kvell-rooms').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'room', roomId: 'r-pre' } }));
         await flush();
         expect([el.shadowRoot.activeElement, title.getAttribute('tabindex'), title.textContent]).toEqual([title, '-1', 'Pre-K']);
         title.blur();
         el.shadowRoot.querySelector('c-kvell-room-week').dispatchEvent(new CustomEvent('openday', { detail: { date: TUESDAY } }));
         await flush();
-        expect([el.shadowRoot.activeElement, title.textContent]).toEqual([title, 'Grid']);
+        expect([el.shadowRoot.activeElement, title.textContent]).toEqual([title, 'Coverage']);
     });
 
     test('SHOW-24 closing Assign cover puts focus back on its stretch; choosing a teacher puts it on the room\'s heading', async () => {
@@ -673,39 +826,468 @@ describe('Kvell app shell, home', () => {
         panel().dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
         await flush();
         expect(view(el).shadowRoot.activeElement).toBe(view(el).shadowRoot.querySelector('.room-head[data-room-id="r-pre"]'));
-        // Records for another day arrive while the panel is open: closing it has no grid to return to.
+        // Records for another day arrive while Assign cover is open: it opened inside the grid, so it
+        // waits with the grid for the day's records, and comes back with them; closing it then works.
         stretch().click();
         await flush();
         el.data = { ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } };
         await flush();
+        expect([panel(), view(el)]).toEqual([null, null]);
+        el.data = { ...smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] }) };
+        await flush();
         panel().dispatchEvent(new CustomEvent('close'));
         await flush();
         expect(panel()).toBeNull();
+        expect(view(el).shadowRoot.activeElement).toBe(stretch());
     });
 
-    test('SHOW-24 Today keeps focus when it can\'t be used: it is marked unusable, not disabled, and does nothing', async () => {
+    test('SHOW-24 SHOW-34 U11 Today keeps focus while today shows: it is shown chosen (shaded with a full outline, the current date, never pressed), never faded, and does nothing; Previous day and Next day are links', async () => {
         const el = await renderDay();
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         const today = nav(el, 'today');
-        expect([today.disabled, today.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        expect([today.disabled, today.getAttribute('aria-disabled'), today.getAttribute('aria-pressed'), today.getAttribute('aria-current'), today.getAttribute('aria-label'), today.className]).toEqual([false, null, null, 'date', 'Go to today', 'kv-button kv-button_secondary kv-button_small kv-focus kv-selected']);
         today.click();
         expect(asked).not.toHaveBeenCalled();
-        expect([...el.shadowRoot.querySelectorAll('.day-nav [aria-hidden="true"]')].map((s) => s.textContent)).toEqual(['‹ ', ' ›']);
+        expect(['previous', 'next'].map((n) => [nav(el, n).className, nav(el, n).textContent])).toEqual([
+            ['kv-link kv-link_back kv-focus', 'Previous day'],
+            ['kv-link kv-link_forward kv-focus', 'Next day']
+        ]);
+    });
+
+    test('SHOW-28 the hatch marks only under and problems; closed and away are plain shading; a button that can\'t be used is faded; focus stands clear of a chosen outline', () => {
+        const shared = require('fs')
+            .readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rules = [...shared.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+        const hatched = rules.filter(([, body]) => /repeating-linear-gradient/.test(body)).map(([selector]) => selector);
+        expect(hatched).toEqual(['.kv-alert', '.kv-mark-under', '.kv-mark-under.kv-mark-nolead', '.kv-grid .seg.kv-mark-under']);
+        const rule = (selector) => rules.find(([s]) => s === selector)[1];
+        expect([rule('.kv-mark-closed'), rule('.kv-mark-away')].map((b) => b.trim())).toEqual(['background: var(--kv-grey);', 'background: var(--kv-line-faint);']);
+        const disabled = rule(".kv-button[disabled],\n.kv-button[aria-disabled='true']");
+        expect([/opacity/.test(disabled), /background: var\(--kv-white\);/.test(disabled), /border-color: var\(--kv-line\);/.test(disabled), /color: var\(--kv-muted\);/.test(disabled)]).toEqual([false, true, true, true]);
+        // U1: focus is its own look, a deep blue halo standing off an item with a white gap (drawn inside a row),
+        // never the blue line on the edge a chosen outline uses; the transparent outline is for high-contrast mode.
+        expect(rule('.kv-button:focus-visible,\n.kv-focus:focus-visible,\n.kv-link:focus-visible,\n.kv-tab:focus-visible,\n.kv-chip:focus-visible')).toMatch(/outline: 2px solid transparent;\s*outline-offset: 2px;\s*box-shadow: var\(--kv-focus-ring\);/);
+        expect(rule('.kv-row:focus-visible')).toMatch(/outline-offset: -5px;\s*box-shadow: var\(--kv-focus-ring-inside\);/);
+        expect(rule("h1[tabindex='-1']:focus-visible,\nh2[tabindex='-1']:focus-visible,\nh3[tabindex='-1']:focus-visible")).toMatch(/outline: none;\s*box-shadow: none;/);
+        // A chosen toggle button's border and inset line together make the same 2px outline as any chosen item.
+        expect(rule('.kv-button.kv-selected')).toMatch(/box-shadow: inset 0 0 0 1px var\(--kv-blue\);/);
+        // The frame's title is such a heading.
+        const el = render();
+        const title = el.shadowRoot.querySelector('.title');
+        expect([title.tagName, title.getAttribute('tabindex')]).toEqual(['H1', '-1']);
     });
 
     test('SHOW-25 below 720px the list of screens sits above the screen, which takes the full width', () => {
         const css = (file) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', file), 'utf8');
-        expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.nav \{\s*position: static;/);
+        expect(css('kvellApp/kvellApp.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.app \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.side \{\s*position: static;/);
         expect(css('kvellNav/kvellNav.css')).toMatch(/@media \(max-width: 720px\) \{\s*\.nav \{\s*display: flex;\s*flex-wrap: wrap;/);
     });
 
-    test('LEAVE-11 the answer to a change sent with a token reaches the leave screen', async () => {
+    test('LEAVE-11 the answer to a change sent with a token reaches the Time off screen', async () => {
         const el = render();
         go(el, 'leave');
         await flush();
         el.saved = { token: 'accept-1', ok: true, error: null };
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-leave').saved).toEqual({ token: 'accept-1', ok: true, error: null });
+    });
+});
+
+describe('ACT-18 removing a cover on the grid', () => {
+    const covers = [
+        { id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '13:00', end: '14:00' },
+        { id: 'c2', teacherId: 't-ghost', roomId: 'r-pre', date: MONDAY, start: '12:00', end: '13:30' },
+        { id: 'c3', teacherId: 't-ana', roomId: 'r-tod', date: MONDAY, start: '13:00', end: '14:00' },
+        { id: 'c4', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '13:00', end: '14:00' },
+        { id: 'c5', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '15:00', end: '16:00' }
+    ];
+    const panel = (el) => el.shadowRoot.querySelector('c-kvell-cover-panel');
+    const status = (el) => el.shadowRoot.querySelector('.day-status');
+
+    test('the grid gets the day\'s covers; a covered stretch shows who is covering there, with no teachers to choose', async () => {
+        const el = await renderDay(smallCenter({ covers }));
+        expect(view(el).covers.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c5']);
+        view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+        await flush();
+        expect(panel(el).request).toEqual({ roomId: 'r-pre', start: '13:00', end: '14:00', assign: false });
+        expect(panel(el).options).toEqual([]);
+        expect(panel(el).covers).toEqual([
+            { id: 'c2', name: '(no name)', start: '12:00', end: '13:30' },
+            { id: 'c1', name: 'Cara Float', start: '13:00', end: '14:00' }
+        ]);
+        // An under stretch opens Assign cover with its covers listed as well.
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '12:00', end: '13:00' } }));
+        await flush();
+        expect(panel(el).options.length).toBeGreaterThan(0);
+        expect(panel(el).covers.map((c) => c.id)).toEqual(['c2']);
+    });
+
+    test('Remove sends one removeRecord with a token; only its answer says it was removed, or why not', async () => {
+        const data = smallCenter({ covers, words: { covering: 'subbing in' } });
+        const el = await renderDay(data);
+        const sent = [];
+        el.addEventListener('save', (e) => sent.push(e.detail.change));
+        const remove = async (coverId) => {
+            view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+            await flush();
+            panel(el).dispatchEvent(new CustomEvent('remove', { detail: { coverId } }));
+            await flush();
+            return sent.at(-1);
+        };
+        const change = await remove('c1');
+        expect(change).toEqual({ type: 'removeRecord', kind: 'cover', id: 'c1', token: change.token });
+        expect(change.token).toMatch(/^cover-\d+$/);
+        expect(panel(el)).toBeNull();
+        // Records arriving say nothing; the answer to its own token does.
+        el.data = { ...data, covers: covers.filter((c) => c.id !== 'c1') };
+        await flush();
+        expect(status(el).textContent).toBe('');
+        el.saved = { token: change.token, ok: true, error: null };
+        await flush();
+        expect(status(el).textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K, 1:00 PM to 2:00 PM.');
+        expect(view(el).covers.map((c) => c.id)).toEqual(['c2', 'c3', 'c5']);
+        // Refused: Salesforce's own words.
+        const refused = await remove('c2');
+        el.saved = { token: refused.token, ok: false, error: 'insufficient access rights on cross-reference id' };
+        await flush();
+        expect(status(el).textContent).toBe("Cover for (no name) in Pre-K wasn't removed: insufficient access rights on cross-reference id.");
+        // A cover no longer held sends nothing.
+        view(el).dispatchEvent(new CustomEvent('showcovers', { detail: { roomId: 'r-pre', start: '13:00', end: '14:00' } }));
+        await flush();
+        const before = sent.length;
+        panel(el).dispatchEvent(new CustomEvent('remove', { detail: { coverId: 'gone' } }));
+        await flush();
+        expect(sent.length).toBe(before);
+    });
+});
+
+describe('SHOW-32 Assign cover opens in place, inside the grid', () => {
+    test('the chosen stretch goes to the grid, Assign cover sits in its widened column, and collapsing from the grid closes it with focus back on the stretch', async () => {
+        const el = await renderDay();
+        const stretch = () => view(el).shadowRoot.querySelector('button.seg[data-room-id="r-pre"]');
+        stretch().click();
+        await flush();
+        const panel = el.shadowRoot.querySelector('c-kvell-cover-panel');
+        expect([panel.getAttribute('slot'), panel.parentElement]).toEqual(['expand', view(el)]);
+        expect(view(el).chosen).toEqual({ roomId: 'r-pre', start: '09:00', end: '10:00' });
+        view(el).dispatchEvent(new CustomEvent('collapse'));
+        await flush();
+        expect([el.shadowRoot.querySelector('c-kvell-cover-panel'), view(el).chosen]).toEqual([null, null]);
+        expect(view(el).shadowRoot.activeElement).toBe(stretch());
+    });
+});
+
+describe('SHOW-31 the now line on today', () => {
+    afterEach(() => jest.useRealTimers());
+
+    test('the grid gets the center\'s clock only while today shows, moved on as time passes', async () => {
+        jest.useFakeTimers({ now: Date.UTC(2026, 11, 7, 15, 20) });
+        const data = smallCenter();
+        data.center = { ...data.center, timeZone: 'America/New_York' };
+        const el = render(data);
+        go(el, 'day');
+        await flush();
+        expect(view(el).now).toBe('10:20');
+        jest.advanceTimersByTime(5 * 60 * 1000);
+        await flush();
+        expect(view(el).now).toBe('10:25');
+        nav(el, 'next').click();
+        await flush();
+        expect(view(el).now).toBeNull();
+        document.body.removeChild(el);
+    });
+});
+
+describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
+    const under = () => smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }, { id: 'a2', teacherId: 't-ben', date: MONDAY, start: '15:00', end: '16:00' }] });
+    const choose = async (el, teacherId) => {
+        let token;
+        const take = (e) => (token = e.detail.change.token);
+        el.addEventListener('save', take);
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId } }));
+        await flush();
+        el.removeEventListener('save', take);
+        return token;
+    };
+    const q = (el, s) => el.shadowRoot.querySelector(s);
+
+    test('a message waiting in To send is said, with a link there, and the next room under opens from the line', async () => {
+        const data = under();
+        const el = await renderDay(data);
+        const token = await choose(el, 't-cara');
+        // The reload after the save holds the cover and the draft it made (kvellMessages).
+        el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] };
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is waiting in To send.');
+        const toSend = q(el, '[data-action="to-send"]');
+        const next = q(el, '[data-action="next-under"]');
+        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Check in To send', true, 'Next room under']);
+        // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
+        next.click();
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel').request).toEqual({ roomId: 'r-tod', start: '15:00', end: '16:00' });
+        expect(q(el, '[data-action="next-under"]')).toBeNull();
+        toSend.click();
+        await flush();
+        expect(q(el, 'c-kvell-to-send')).not.toBeNull();
+    });
+
+    test('with no message waiting and no room under, neither link shows; a refusal or a removal offers none', async () => {
+        const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] });
+        const el = await renderDay(data);
+        const token = await choose(el, 't-cara');
+        el.data = { ...data, covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }] };
+        el.saved = { token, ok: true, error: null };
+        await flush();
+        expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM.');
+        expect([q(el, '[data-action="to-send"]'), q(el, '[data-action="next-under"]')]).toEqual([null, null]);
+        const refusedEl = await renderDay(under());
+        const refused = await choose(refusedEl, 't-cara');
+        refusedEl.saved = { token: refused, ok: false, error: 'No.' };
+        await flush();
+        expect([q(refusedEl, '[data-action="to-send"]'), q(refusedEl, '[data-action="next-under"]')]).toEqual([null, null]);
+    });
+
+    test('SHOW-32 Assign cover is given where its stretch stands, for its summary line', async () => {
+        const el = await renderDay(under());
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel').staffing).toEqual({ have: 0, need: 1 });
+        el.shadowRoot.querySelector('c-kvell-cover-panel').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-gone', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(q(el, 'c-kvell-cover-panel')?.staffing ?? null).toBeNull();
+    });
+
+    test('SHOW-3 a room\'s name on the grid opens its week (U14)', async () => {
+        const el = await renderDay(under());
+        view(el).dispatchEvent(new CustomEvent('openroom', { detail: { roomId: 'r-tod' } }));
+        await flush();
+        const week = q(el, 'c-kvell-room-week');
+        expect([week.roomId, q(el, '.title').textContent]).toEqual(['r-tod', 'Toddlers']);
+    });
+});
+
+describe('Coverage: one view switch and one date (D89, D90)', () => {
+    const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+    const tabs = (el) => [...el.shadowRoot.querySelectorAll('[role="tab"]')];
+    const pick = async (el, key) => {
+        $(el, `[data-view="${key}"]`).click();
+        await flush();
+    };
+    const navWords = (el) => ['previous', 'today', 'next'].map((n) => nav(el, n).textContent);
+
+    test('SHOW-40 four views in one shared tab list, Rooms and Teachers in the center\'s words; the chosen tab is the one Tab stop', async () => {
+        const el = await renderDay(smallCenter({ words: { rooms: 'classes', teachers: 'educators' } }));
+        const list = $(el, '[role="tablist"]');
+        expect([list.className, list.getAttribute('aria-label')]).toEqual(['kv-tabs', 'Coverage view']);
+        const panel = $(el, '[role="tabpanel"]');
+        expect(tabs(el).map((t) => [t.textContent, t.className, t.getAttribute('aria-selected'), t.getAttribute('tabindex'), t.getAttribute('aria-controls') === panel.id])).toEqual([
+            ['Classes', 'kv-tab kv-focus', 'true', '0', true],
+            ['Educators', 'kv-tab kv-focus', 'false', '-1', true],
+            ['Week', 'kv-tab kv-focus', 'false', '-1', true],
+            ['Month', 'kv-tab kv-focus', 'false', '-1', true]
+        ]);
+        expect([panel.id.startsWith('coverage-view'), panel.getAttribute('aria-label'), Boolean(view(el))]).toEqual([true, 'Classes view', true]);
+        // Arrow keys, Home and End move between the views, choosing as they go, and focus follows.
+        const key = async (k) => {
+            list.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+            await flush();
+        };
+        await key('ArrowRight');
+        expect([tabs(el)[1].getAttribute('aria-selected'), el.shadowRoot.activeElement, Boolean($(el, 'c-kvell-teacher-day')), view(el)]).toEqual(['true', tabs(el)[1], true, null]);
+        await key('End');
+        expect([el.shadowRoot.activeElement.dataset.view, $(el, 'c-kvell-calendar').kind]).toEqual(['month', 'month']);
+        await key('ArrowRight');
+        expect(el.shadowRoot.activeElement.dataset.view).toBe('rooms');
+        await key('ArrowLeft');
+        await key('ArrowLeft');
+        expect([el.shadowRoot.activeElement.dataset.view, $(el, 'c-kvell-calendar').kind]).toEqual(['week', 'week']);
+        await key('Home');
+        await key('a');
+        expect([el.shadowRoot.activeElement.dataset.view, Boolean(view(el))]).toEqual(['rooms', true]);
+        // Choosing the view already shown changes nothing.
+        await pick(el, 'rooms');
+        expect(Boolean(view(el))).toBe(true);
+    });
+
+    test('SHOW-40 changing view keeps the date and closes Assign cover; a day opened from Week, Month or the home shows on Rooms', async () => {
+        const el = await renderDay();
+        nav(el, 'next').click();
+        await flush();
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        expect(Boolean($(el, 'c-kvell-cover-panel'))).toBe(true);
+        await pick(el, 'teachers');
+        const day = $(el, 'c-kvell-teacher-day');
+        expect([day.plan.date, day.teachers.map((t) => t.id), day.rooms.length, day.now]).toEqual([TUESDAY, ['t-ana', 't-ben', 't-cara', 't-dov'], 2, null]);
+        await pick(el, 'rooms');
+        expect([view(el).plan.date, $(el, 'c-kvell-cover-panel')]).toEqual([TUESDAY, null]);
+        await pick(el, 'month');
+        expect([$(el, 'c-kvell-calendar').date, $(el, '.day-status-row'), $(el, '.loading')]).toEqual([TUESDAY, null, null]);
+        $(el, 'c-kvell-calendar').dispatchEvent(new CustomEvent('openday', { detail: { date: '2026-12-10' } }));
+        await flush();
+        expect([tabs(el)[0].getAttribute('aria-selected'), view(el).plan.date]).toEqual(['true', '2026-12-10']);
+        // A teacher's name on the Teachers view opens their week.
+        await pick(el, 'teachers');
+        $(el, 'c-kvell-teacher-day').dispatchEvent(new CustomEvent('openteacher', { detail: { teacherId: 't-ben' } }));
+        await flush();
+        expect([$(el, 'c-kvell-teacher-week').teacherId, $(el, '.title').textContent]).toEqual(['t-ben', 'Ben Sample']);
+        // Coming back from the list of screens keeps the view chosen last.
+        go(el, 'day');
+        await flush();
+        expect(Boolean($(el, 'c-kvell-teacher-day'))).toBe(true);
+    });
+
+    test('SHOW-41 one Previous / Today / Next moves the shared date by the view\'s unit, with the date shown beside the title', async () => {
+        const el = await renderDay();
+        const asked = jest.fn();
+        el.addEventListener('needdata', asked);
+        const date = () => $(el, '.date').textContent;
+        expect([navWords(el), date(), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous day', 'Today', 'Next day'], 'Monday, December 7, 2026', 'Choose a day']);
+        await pick(el, 'week');
+        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current'), $(el, '.day-nav').getAttribute('aria-label')]).toEqual([['Previous week', 'Today', 'Next week'], 'December 7 to 13, 2026', 'date', 'Choose a week']);
+        nav(el, 'next').click();
+        await flush();
+        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current'), asked.mock.calls.at(-1)[0].detail]).toEqual(['December 14 to 20, 2026', '2026-12-14', null, { date: '2026-12-14' }]);
+        // Today is chosen while the week shown holds today, even on another day of it.
+        nav(el, 'previous').click();
+        nav(el, 'previous').click();
+        nav(el, 'next').click();
+        await flush();
+        await pick(el, 'rooms');
+        nav(el, 'next').click();
+        await flush();
+        await pick(el, 'week');
+        expect([date(), nav(el, 'today').getAttribute('aria-current'), nav(el, 'today').className.includes('kv-selected')]).toEqual(['December 7 to 13, 2026', 'date', true]);
+        await pick(el, 'month');
+        expect([navWords(el), date(), nav(el, 'today').getAttribute('aria-current')]).toEqual([['Previous month', 'Today', 'Next month'], 'December 2026', 'date']);
+        nav(el, 'next').click();
+        await flush();
+        expect([date(), $(el, 'c-kvell-calendar').date, nav(el, 'today').getAttribute('aria-current')]).toEqual(['January 2027', '2027-01-08', null]);
+        nav(el, 'today').click();
+        await flush();
+        expect([date(), $(el, 'c-kvell-calendar').date]).toEqual(['December 2026', MONDAY]);
+        // The new date carries to the day views: a month on, then Rooms, shows that day.
+        nav(el, 'next').click();
+        await flush();
+        await pick(el, 'teachers');
+        expect([date(), $(el, 'c-kvell-teacher-day').plan.date]).toEqual(['Thursday, January 7, 2027', '2027-01-07']);
+    });
+
+    test('ACT-16 a cover answered while another Coverage view shows is not said there or on Rooms', async () => {
+        const el = await renderDay();
+        const sent = jest.fn();
+        el.addEventListener('save', sent);
+        view(el).dispatchEvent(new CustomEvent('assigncover', { detail: { roomId: 'r-pre', start: '09:00', end: '10:00' } }));
+        await flush();
+        $(el, 'c-kvell-cover-panel').dispatchEvent(new CustomEvent('choose', { detail: { teacherId: 't-cara' } }));
+        await flush();
+        await pick(el, 'teachers');
+        el.saved = { token: sent.mock.calls[0][0].detail.change.token, ok: true, error: null };
+        await flush();
+        expect($(el, '.day-status')).toBeNull();
+        await pick(el, 'rooms');
+        expect($(el, '.day-status').textContent).toBe('');
+    });
+
+    test('SHOW-41 a month on keeps the day of the month, or the month\'s last day, across years', async () => {
+        const el = createElement('c-kvell-app', { is: KvellApp });
+        Object.assign(el, { data: smallCenter(), today: '2027-01-31' });
+        document.body.appendChild(el);
+        go(el, 'day');
+        await flush();
+        await pick(el, 'month');
+        const shown = () => $(el, 'c-kvell-calendar').date;
+        nav(el, 'next').click();
+        await flush();
+        expect(shown()).toBe('2027-02-28');
+        nav(el, 'previous').click();
+        nav(el, 'previous').click();
+        await flush();
+        expect(shown()).toBe('2026-12-28');
+    });
+
+    test('SHOW-44 Calendar opens the school year setup; the list of screens names Coverage and Calendar by what they hold', async () => {
+        const el = render();
+        const items = el.shadowRoot.querySelector('c-kvell-nav').items;
+        expect(items.filter((i) => ['day', 'calendar'].includes(i.key)).map((i) => [i.key, i.label, i.hint])).toEqual([
+            ['day', 'Coverage', 'day to month'],
+            ['calendar', 'Calendar', 'school year']
+        ]);
+        go(el, 'calendar');
+        await flush();
+        const year = $(el, 'c-kvell-school-year');
+        expect([year.today, year.data === el.data, year.words, $(el, '.title').textContent, $(el, '[role="tablist"]'), $(el, 'c-kvell-calendar')]).toEqual([MONDAY, true, undefined, 'Calendar', null, null]);
+        // Its events reach the frame as every screen's do.
+        const saved = jest.fn();
+        const asked = jest.fn();
+        el.addEventListener('save', saved);
+        el.addEventListener('needdata', asked);
+        year.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: 'c1' } } } }));
+        year.dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-03-01', to: '2027-03-31' } }));
+        expect([saved.mock.calls[0][0].detail.change.kind, asked.mock.calls[0][0].detail]).toEqual(['center', { date: '2027-03-01', to: '2027-03-31' }]);
+        year.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup' } }));
+        await flush();
+        expect($(el, '.title').textContent).toBe('Setup');
+    });
+});
+
+describe('SETUP-60 a center with no rooms or no teachers opens on the first setup', () => {
+    const q = (el, selector) => el.shadowRoot.querySelector(selector);
+    const emptyCenter = () => ({
+        center: { name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] },
+        ageGroups: [], rooms: [], teachers: [], usualBlocks: [], absences: [], covers: [], dailyCounts: []
+    });
+
+    test('SETUP-60 Today shows the first setup, titled Set up Kvell, until Open Today, even once rooms and teachers arrive', async () => {
+        const el = render(emptyCenter());
+        await flush();
+        const first = () => q(el, 'c-kvell-first-run');
+        expect([q(el, '.title').textContent, Boolean(first()), q(el, 'c-kvell-home')]).toEqual(['Set up Kvell', true, null]);
+        // Its saves go where every screen's go, and the answers come back to it.
+        const saved = jest.fn();
+        el.addEventListener('save', saved);
+        first().dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [], token: 'import-1' } } }));
+        expect(saved.mock.calls[0][0].detail.change.token).toBe('import-1');
+        el.saved = { token: 'import-1', ok: true };
+        await flush();
+        expect(first().saved).toEqual({ token: 'import-1', ok: true });
+        // Rooms and teachers arriving don't take the first setup away.
+        el.data = smallCenter();
+        await flush();
+        expect(Boolean(first())).toBe(true);
+        // A file read and not saved there stops a move to another screen, as Setup's changes do (SHOW-35).
+        first().hasUnsavedChanges = () => true;
+        go(el, 'rooms');
+        await flush();
+        expect(q(el, '.leave-status').textContent).toBe("Some changes here aren't saved. Save them first, or choose Rooms again to leave without them.");
+        first().hasUnsavedChanges = () => false;
+        first().dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'teachers' } }));
+        await flush();
+        expect(q(el, '.title').textContent).toBe('Teachers');
+        go(el, 'home');
+        await flush();
+        expect(Boolean(first())).toBe(true);
+        first().dispatchEvent(new CustomEvent('finish'));
+        await flush();
+        expect([q(el, '.title').textContent, first(), Boolean(q(el, 'c-kvell-home'))]).toEqual(['Today', null, true]);
+        expect(el.shadowRoot.activeElement).toBe(q(el, '.title'));
+        // Finished: records with no teachers later in the same visit don't bring it back.
+        el.data = { ...smallCenter(), teachers: [] };
+        await flush();
+        expect(first()).toBeNull();
+    });
+
+    test('SETUP-60 a center with rooms and teachers opens on the round-up as before', async () => {
+        const el = render();
+        await flush();
+        expect([q(el, '.title').textContent, q(el, 'c-kvell-first-run')]).toEqual(['Today', null]);
     });
 });

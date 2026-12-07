@@ -1,15 +1,29 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
+import { addDays, weekdayOf, planDay } from 'c/coverageRules';
+import { NO_NAME, spoken } from 'c/kvellGrid';
+
+const MOVES = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+const WEEK_MOVES = { ArrowLeft: -1, ArrowRight: 1 };
+// The rooms under a week's day lists by name; more than this and the rest are counted ("+2 more", U18).
+const ROOMS_LISTED = 3;
 
 /**
- * Calendar (D58): this week and this month, each day in the shared marks by its problems, how many
- * teachers are out, and special days marked. Choosing a day opens it on the grid.
+ * Coverage's Week and Month views (D58, D90): the week or the month holding `date`, each day in the
+ * shared marks by its problems and in words (how many are out, how many rooms are under or "All
+ * covered", special days named), so no legend is needed (D55). Coverage's own Previous / Today /
+ * Next moves `date` (SHOW-41); choosing a day opens it.
  *
- * Inputs: `data`, `today`. Event: `openday` { date }.
+ * Inputs: `data`, `today`, `date` (the date Coverage shows; today when not given), `view` ('week',
+ * the default, or 'month'). Events: `openday` { date }; `needdata` { date, to } with the first and
+ * last date worked out when the records held don't cover them all (the frame passes it on), once each.
  */
 export default class KvellCalendar extends LightningElement {
     view = emptyView();
-    input = { data: undefined, today: undefined, calendar: true };
+    input = { data: undefined, today: undefined, date: undefined, kind: 'week' };
+    asked = '';
+    focusDate = null; // the week's or the month's one Tab stop (roving), once the admin has moved it
+    focusAfter = false;
 
     @api
     get data() {
@@ -27,13 +41,156 @@ export default class KvellCalendar extends LightningElement {
         this.change({ today: value });
     }
 
+    /** The date Coverage shows: the week or month holding it is drawn. */
+    @api
+    get date() {
+        return this.input.date;
+    }
+    set date(value) {
+        this.focusDate = null;
+        this.change({ date: value });
+    }
+
+    /** 'week' or 'month'. */
+    @api
+    get kind() {
+        return this.input.kind;
+    }
+    set kind(value) {
+        this.change({ kind: value === 'month' ? 'month' : 'week' });
+    }
+
+    /** The week and month holding the date, as offsets from today's for the round-up. */
     change(changes) {
         this.input = { ...this.input, ...changes };
-        this.view = roundUp(this.input);
+        const { data, today } = this.input;
+        const date = this.input.date || today;
+        const monday = (d) => addDays(d, 1 - weekdayOf(d));
+        const months = (d) => Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7));
+        const weeks = date && today ? Math.round((Date.parse(monday(date)) - Date.parse(monday(today))) / (7 * 86400000)) : 0;
+        this.view = roundUp({ data, today, calendar: true, weeks, months: date && today ? months(date) - months(today) : 0 });
     }
 
     get hasData() {
         return Boolean(this.input.data && this.input.today);
+    }
+
+    get isWeek() {
+        return this.input.kind !== 'month';
+    }
+
+    get weekName() {
+        return `Week, ${this.view.weekLabel}`;
+    }
+
+    get monthName() {
+        return `Month, ${this.view.month.label}`;
+    }
+
+    renderedCallback() {
+        if (this.focusAfter) {
+            this.focusAfter = false;
+            this.template.querySelector(`.week button[tabindex="0"], .month button[tabindex="0"]`)?.focus();
+        }
+        const shown = this.view.shown;
+        const range = this.input.data?.range;
+        if (!shown || !range || (shown.from >= range.from && shown.to <= range.to)) return;
+        const key = `${shown.from}|${shown.to}`;
+        if (key === this.asked) return;
+        this.asked = key;
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: shown.from, to: shown.to } }));
+    }
+
+    /** The one Tab stop among days: the one moved to, else the date shown, else today, else the first (U18). */
+    stopIn(days) {
+        return days.find((d) => d.date === this.focusDate) ?? days.find((d) => d.date === this.input.date) ?? days.find((d) => d.today) ?? days[0];
+    }
+
+    /** A day before today is past: its date is quiet, so the days still to come stand out (U18). */
+    pastClass(d) {
+        return d.date < this.input.today ? ' past' : '';
+    }
+
+    /** The month's days: one Tab stop (roving), the arrow keys moving between them (U18). */
+    get monthDays() {
+        const stop = this.stopIn(this.view.month.days.filter((d) => d.number));
+        return this.view.month.days.map((d) => ({ ...d, className: d.number ? `${d.className}${this.pastClass(d)}` : d.className, tabIndex: d.date === stop.date ? '0' : '-1' }));
+    }
+
+    /**
+     * The week's days, as the month's (U18): one Tab stop, the left and right arrows moving between
+     * them; each named once, as the month names it ("Monday, December 7, Today: 3 rooms under"), with
+     * the rooms under listed by name and time ("Infants 3", "10:45 AM to 11:15 AM"), the first three
+     * and then how many more, and said in full in its name.
+     */
+    get weekDays() {
+        const days = this.view.week;
+        const stop = this.stopIn(days);
+        return days.map((d) => {
+            const under = this.roomsUnder(d.date);
+            const listed = under.slice(0, ROOMS_LISTED).map((r) => ({ key: r.id, name: r.name, time: r.time }));
+            const said = under.length ? `. Under: ${under.map((r) => `${r.name}, ${r.time}`).join('; ')}` : '';
+            return {
+                ...d,
+                className: `${d.className}${this.pastClass(d)}`,
+                label: `${d.label.replace(/^\S+ \d+( Today)?, ([^:.]+)/, (all, today, date) => `${date}${today ? ', Today' : ''}`)}${said}`,
+                tabIndex: d.date === stop.date ? '0' : '-1',
+                under: listed,
+                more: under.length > ROOMS_LISTED ? `+${under.length - ROOMS_LISTED} more` : ''
+            };
+        });
+    }
+
+    /**
+     * The rooms under on a date, in the rooms' order, each with its first time under (stretches next
+     * to each other joined) and how many other times ("and 1 more time"). Planned by the shared rules,
+     * the same plan the day's counts come from, so the list and "3 under" always agree (D83).
+     */
+    roomsUnder(date) {
+        const { data } = this.input;
+        const range = data.range;
+        if (range && (date < range.from || date > range.to)) return [];
+        const plan = planDay(data, date);
+        if (plan.closed) return [];
+        const rooms = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+        const name = (id) => rooms.get(id)?.name?.trim() || NO_NAME;
+        return plan.rooms
+            .filter((r) => r.under.length)
+            .sort((a, b) => (rooms.get(a.roomId)?.displayOrder ?? 0) - (rooms.get(b.roomId)?.displayOrder ?? 0) || name(a.roomId).localeCompare(name(b.roomId)))
+            .map((r) => {
+                const times = r.under.reduce((joined, s) => {
+                    const last = joined[joined.length - 1];
+                    if (last && last.end === s.start) last.end = s.end;
+                    else joined.push({ start: s.start, end: s.end });
+                    return joined;
+                }, []);
+                const others = times.length - 1;
+                const more = others ? ` and ${others} more ${others === 1 ? 'time' : 'times'}` : '';
+                return { id: r.roomId, name: name(r.roomId), time: `${spoken(times[0].start, times[0].end)}${more}` };
+            });
+    }
+
+    /** Arrow keys move a day (in the month also a week), Home and End to the first and last day. */
+    moveInWeek(event) {
+        this.moveAmong(event, this.view.week.map((d) => d.date), WEEK_MOVES);
+    }
+
+    moveInMonth(event) {
+        this.moveAmong(event, this.view.month.days.filter((d) => d.number).map((d) => d.date), MOVES);
+    }
+
+    moveAmong(event, days, moves) {
+        const at = event.target.dataset?.date;
+        if (!days.includes(at)) return;
+        let next;
+        if (moves[event.key]) next = addDays(at, moves[event.key]);
+        else if (event.key === 'Home') next = days[0];
+        else if (event.key === 'End') next = days[days.length - 1];
+        else return;
+        event.preventDefault();
+        if (!days.includes(next)) return;
+        this.focusDate = next;
+        this.focusAfter = true;
     }
 
     openDay(event) {

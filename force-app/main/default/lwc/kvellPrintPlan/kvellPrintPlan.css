@@ -7,14 +7,29 @@
     font-size: 11pt;
 }
 
-.room {
-    break-after: page;
-    page-break-after: always;
+/* US Letter with half-inch margins, so nothing touches the paper's edge. */
+@page {
+    size: letter;
+    margin: 0.5in;
 }
 
-.room:last-child {
-    break-after: auto;
-    page-break-after: auto;
+/*
+ * Each room starts a new page. Space and a rule part one room from the next (U19), so the plan still
+ * reads where page breaks aren't drawn (a print preview shown as one long page); on paper they sit at
+ * the top of each room's page. The plan is never shown on screen (SETUP-9), so it has no screen look.
+ */
+.room + .room {
+    break-before: page;
+    page-break-before: always;
+    margin-top: 24pt;
+    padding-top: 12pt;
+    border-top: 0.5pt solid var(--kv-line);
+}
+
+/* "Daily plan · Monday, December 7" heads the first page, a step under a room's name. */
+.title {
+    margin: 0 0 12pt;
+    font-size: 14pt;
 }
 
 .page-head {
@@ -35,9 +50,19 @@
     overflow-wrap: anywhere;
 }
 
+/* Every room's table has the same columns, so the pages line up when posted side by side. */
 .stretches {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
+}
+
+.col-time {
+    width: 12.5em;
+}
+
+.col-count {
+    width: 10em;
 }
 
 .stretches th,
@@ -57,6 +82,10 @@
     font-weight: 400;
 }
 
+.stretches td {
+    overflow-wrap: break-word;
+}
+
 /* A stretch to act on is bold and says so in words, never told by colour alone. */
 .problem td {
     font-weight: 700;
@@ -66,12 +95,61 @@
     break-inside: avoid;
 }
 
-.covers-head {
-    margin: 12pt 0 4pt;
-    font-size: 12pt;
+/* Which rooms are on the paper, when only the changed ones are (SETUP-75), said under the title. */
+.scope {
+    margin: -6pt 0 12pt;
 }
 
-.covers ul {
+/*
+ * SETUP-76: the day on one page. Short parts (who is out, the covers, the rooms under), then every
+ * room in a line, set a step smaller and tighter than a room's page so a center of 30 rooms fits one
+ * Letter page.
+ */
+.sheet {
+    font-size: 9pt;
+}
+
+.sheet .title {
+    margin-bottom: 6pt;
+}
+
+.sheet .page-head {
+    margin-bottom: 8pt;
+    padding-bottom: 4pt;
+}
+
+.sheet .big {
+    font-size: 14pt;
+}
+
+.part {
+    margin-bottom: 8pt;
+}
+
+.part-title {
+    margin: 0 0 2pt;
+    font-size: 11pt;
+}
+
+.part-text {
     margin: 0;
-    padding-left: 16pt;
+}
+
+.part-list {
+    margin: 0;
+    padding-left: 14pt;
+}
+
+.col-room {
+    width: 12em;
+}
+
+.day-rooms th,
+.day-rooms td {
+    padding: 1.5pt 4pt;
+}
+
+.day-rooms tbody th {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }

@@ -1,0 +1,144 @@
+@import 'c/kvellStyles';
+
+/*
+ * To send (R18, MSG-10): the house pattern, as on Teachers and Time off. The shared tabs (kv-tabs)
+ * switch the view (To check, Sent and failed); the list sits on the left and the chosen message
+ * opens in the shared side panel (kv-panel) on the right, which below 1180px is the shared drawer
+ * (kv-split). The one loudest thing is the list's "Email 2 messages"; in the panel, Send (or Mark as
+ * sent), in a footer that stays in view. Asking first ("Send 5 messages?", "Don't send this
+ * message?") is the shared kv-ask on the line, never a modal.
+ */
+.tosend {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.list {
+    display: grid;
+    overflow: hidden;
+}
+
+.head-words {
+    display: grid;
+    gap: var(--kv-space-1);
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.intro {
+    margin: 0;
+}
+
+/* Under the head, what the list is and how many can't go by email: one muted line in the card's body. */
+.list > .intro {
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+/* "Send 5 messages?" asks in the list's body, under its intro. */
+.list > .confirm {
+    margin: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.message {
+    overflow-wrap: anywhere;
+}
+
+/* A sent or failed message: its row, with Retry on the line for a failed one (the one rule). */
+.history-row {
+    display: flex;
+    align-items: center;
+    gap: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+/* The line between rows is the whole row's, so it runs under Retry too. */
+.history-row .kv-row {
+    flex: 1 1 auto;
+    min-width: 0;
+    border-top: 0;
+}
+
+.retry {
+    flex: none;
+    margin-right: var(--kv-space-4);
+}
+
+.result {
+    color: var(--kv-blue);
+}
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+/* The day changed since the admin edited the text: a quiet inner box (kv-box kv-box_quiet). */
+.since {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+/* A warning in the panel reads at the secondary size, so the teacher's name stays the loudest line. */
+.note {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+}
+
+.kvell-text {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* Kvell's newer text shows its first four lines until asked for in full (U9). */
+.text-block_short {
+    max-height: calc(4 * var(--kv-leading) * 1em);
+    overflow: hidden;
+}
+
+.toggle {
+    justify-self: start;
+}
+
+/*
+ * The panel's actions (U9): a footer that sticks to the bottom of the panel's own scroll, so Send is
+ * in view however long the texts are. It runs to the card's edges, with a line above it.
+ */
+.footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0 calc(-1 * var(--kv-space-4)) calc(-1 * var(--kv-space-4));
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+    border-radius: 0 0 var(--kv-radius) var(--kv-radius);
+    background: var(--kv-white);
+}
+
+.footer > p {
+    margin: 0;
+}
+
+/* A message's text as the teacher reads it, in an inner box (kv-box): the body font, its own line breaks kept. */
+.text-block {
+    margin: 0;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.body {
+    min-height: 14rem;
+    line-height: var(--kv-leading);
+}
+
+/* U2: the list's own tag leads the note, at its own width. */
+.since-tag {
+    justify-self: start;
+}

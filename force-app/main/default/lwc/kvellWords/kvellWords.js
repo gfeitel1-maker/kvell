@@ -14,18 +14,25 @@ export const DEFAULT_WORDS = Object.freeze({
     lead: 'lead',
     assistant: 'assistant',
     float: 'float',
+    substitute: 'substitute',
+    substitutes: 'substitutes',
     usualSchedule: 'usual schedule',
     break: 'break',
     planning: 'planning time',
     absence: 'absence',
     absent: 'absent',
     reason: 'reason',
+    reasons: 'reasons',
+    timeOff: 'time off',
+    request: 'request',
+    requests: 'requests',
     cover: 'cover',
     covering: 'covering',
     under: 'under',
     problem: 'problem',
     closedDay: 'closed day',
-    message: 'message'
+    message: 'message',
+    messages: 'messages'
 });
 
 /** The center's word for a term, falling back to the default. */

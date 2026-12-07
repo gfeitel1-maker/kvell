@@ -1,28 +1,18 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: a switch between the two sections, then a list on the left
-   and its details or form on the right (D68, D72). The switch and filter toggles are the shared
-   small button, chosen with kv-selected (D73). */
+/* Beside the app's list of screens: the shared tabs (kv-tabs, kv-count) for the two sections, then a
+   list on the left and its details or form on the right (kv-split, D68, D72). The filters are the
+   shared filter chips (kv-chip); the chip chosen is shaded with a full outline and the drawn tick (D73). */
 .screen {
     display: grid;
     gap: var(--kv-space-4);
     padding: var(--kv-space-4);
 }
 
-.switches,
-.chips,
-.actions {
+.chips {
     display: flex;
     flex-wrap: wrap;
     gap: var(--kv-space-2);
-}
-
-.count {
-    margin-left: var(--kv-space-2);
-    padding: 0 var(--kv-space-2);
-    border: 1px solid var(--kv-line);
-    border-radius: 999px;
-    font-size: var(--kv-text-xs);
 }
 
 .note {
@@ -35,26 +25,12 @@
     font-size: var(--kv-text-sm);
 }
 
-.split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 380px;
-    gap: var(--kv-space-5);
-    align-items: start;
-}
-
-@media (max-width: 1180px) {
-    .split {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
-.side {
-    position: sticky;
-    top: var(--kv-space-4);
-    display: grid;
-    gap: var(--kv-space-4);
-    min-width: 0;
-}
+/*
+ * Where details open (the side-panel rule, U2): the panel is the shared kv-panel, sticky beside the
+ * list at 1180px and wider; below that it is a drawer over the right side (kv-panel-open while
+ * something is open) and the list keeps the full width. This file sets no position or display on
+ * the panel itself, only on what is inside it (.panel), so the shared rule decides both.
+ */
 
 /* A list's rows are the shared list row (kv-row); a long name or address wraps rather than spills. */
 .list {
@@ -64,17 +40,37 @@
     overflow-wrap: anywhere;
 }
 
-.list-head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: end;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+/* The filters sit in the card's body, under its head (U8). */
+.filters {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 0 var(--kv-space-2);
 }
 
-.list > .chips {
-    padding: 0 var(--kv-space-4) var(--kv-space-2);
+.filters > .filter {
+    padding: 0 var(--kv-space-4);
+}
+
+/* A filter row: its label in view, then its choices (U5). */
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    padding: 0 var(--kv-space-4);
+}
+
+.filter-label {
+    min-width: 3.5rem;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+/* What the list is showing, just above it ("2 new requests"). */
+.list-count {
+    margin: 0;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
 }
 
 /* A narrow screen scrolls the table sideways rather than cutting it off. */
@@ -83,7 +79,7 @@
 }
 
 .filter {
-    min-width: 200px;
+    max-width: 320px;
 }
 
 .range-row {
@@ -100,6 +96,7 @@
     gap: var(--kv-space-2);
 }
 
+/* Inside the panel card: its head (the shared kv-panel-head, Close shown at every width), then its parts. */
 .panel {
     display: grid;
     gap: var(--kv-space-3);
@@ -107,16 +104,17 @@
     min-width: 0;
 }
 
-.panel-head {
+/* A file chosen: the button and the file's name beside it (U16). */
+.file-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--kv-space-2);
-    overflow-wrap: anywhere;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
 }
 
-.panel-head .kv-title {
-    flex: 1 1 100%;
+/* A date echoed as Kvell writes it ("Mon, Dec 7") under its box, taking no room when there is none (U16). */
+.echo:empty {
+    display: none;
 }
 
 .panel p,
@@ -124,15 +122,11 @@
     margin: 0;
 }
 
-/* The message as it came: only here (D25). */
+/* The message as it came, a quiet inner box (kv-box kv-box_quiet): only here (D25). */
 .message {
     margin: 0;
     max-height: 240px;
     overflow: auto;
-    padding: var(--kv-space-3);
-    background: var(--kv-grey);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
     font: inherit;
     font-size: var(--kv-text-sm);
     white-space: pre-wrap;
@@ -143,18 +137,17 @@
     min-height: 160px;
 }
 
+/* What a request asks for: a group of fields in an inner box (kv-fieldset kv-box). */
 .fields {
-    display: grid;
     gap: var(--kv-space-3);
-    margin: 0;
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
-/* Read from the message, not checked yet (D66): a dashed outline all round and a "?" with words. */
+/* Read from the message, not checked yet (D66): the box sits in the sunken well with its usual grey
+   line, headed by the "?" line (U23). A blue outline means chosen (D73), and dashed and hatched
+   stays for problems (kv-alert), which a guess is neither; no inner divider, so it is one box. */
 .fields_guessed {
-    border: 2px dashed var(--kv-blue);
+    border-color: var(--kv-line);
+    background: var(--kv-well);
 }
 
 .guess {
@@ -176,10 +169,38 @@
     font-size: var(--kv-text-xs);
 }
 
-.pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--kv-space-3);
+/* The teacher field and its list of matches, under it and over what follows (U19). */
+.combo-box {
+    position: relative;
+}
+
+/* The list of matches floats over the form on the overlay plane (kv-popover), under its field. */
+.options {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    right: 0;
+    z-index: 2;
+    max-height: 240px;
+    overflow: auto;
+    margin: 0;
+    padding: var(--kv-space-1);
+    list-style: none;
+}
+
+.options[hidden] {
+    display: none;
+}
+
+.option {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.option:hover {
+    background-color: var(--kv-grey);
 }
 
 .errors {
@@ -190,23 +211,51 @@
     list-style: none;
 }
 
-/* A field's error sits beside it and takes no room when there is none. */
-.kv-error:empty {
-    display: none;
-}
-
-.nowrap {
-    white-space: nowrap;
-}
-
 .name {
     overflow-wrap: anywhere;
 }
 
-.end {
-    text-align: right;
+/*
+ * U9: an absence row is chosen to open it in the side panel (the one rule), the whole row pressable;
+ * its teacher's name is the row's button for the keyboard, read as plain words in the row.
+ */
+.kv-table tbody tr[data-id] {
+    cursor: pointer;
 }
 
-.end > * + * {
-    margin-left: var(--kv-space-2);
+.pick {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kv-ink);
+    cursor: pointer;
+}
+
+/* Remove, quiet and set apart from Save at the end of the line (U22); it asks first. */
+.remove {
+    margin-left: auto;
+}
+
+/* What a change will do, listed in its ask-first box (kv-ask) before anything is done (LEAVE-27). */
+.plan-lines {
+    display: grid;
+    gap: var(--kv-space-1);
+    padding-left: var(--kv-space-4);
+}
+
+/* Kvell's own address under the forwarding note (LEAVE-61): the address, wrapping anywhere, then Copy. */
+.forward {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+}
+
+.address {
+    font-weight: 600;
+    overflow-wrap: anywhere;
 }

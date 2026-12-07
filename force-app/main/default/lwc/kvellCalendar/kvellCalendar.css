@@ -10,79 +10,134 @@
     display: grid;
 }
 
-.group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+/* Coverage's Week and Month: the days in the shared marks (D58, D90); Coverage's own bar moves them. */
+/* A day starts plain, at no weight, so the shared marks (stripes, hatching, tint) always win over it. */
+:where(.day, .cell) {
+    background: transparent;
 }
 
-/* Calendar: the week and the month in the shared marks (D58). */
 .week {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    padding: var(--kv-space-4);
 }
 
+/*
+ * A week's day is tall enough to name its rooms under (U18), so the week tells what the month's
+ * small cell can't; every day of the week one height, the tallest's.
+ */
 .day {
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--kv-space-2);
+    min-height: 9rem;
     padding: var(--kv-space-2);
-    background: transparent;
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     font: inherit;
     text-align: left;
 }
 
-/* Today is named in the shared kv-today pill, so it never looks like the chosen item or a hover. */
-.day-name .kv-today,
-.cell-number + .kv-today {
-    margin-left: var(--kv-space-1);
+/*
+ * Everything a day says, its date included, on one white backing, as wide as its widest line, never
+ * a strip per line of different widths over the stripes (U18). Words wrap between words.
+ */
+.day-body,
+.cell-body {
+    display: flex;
+    flex-direction: column;
+    align-self: flex-start;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
 }
 
-.day_dashed {
-    border-style: dashed;
+.day-body {
+    gap: 2px;
+    padding: 2px var(--kv-space-1);
+}
+
+/*
+ * The date line, with today named in the shared kv-today pill straight after the date, in the week
+ * as in the month (U18), so it never looks like the chosen item or a hover and never wraps the date.
+ */
+.day-head,
+.cell-head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--kv-space-1);
+    white-space: nowrap;
+}
+
+/* A narrow week's day (1024px) puts the pill under the date rather than past the tile's edge; the date itself never breaks. */
+.day-head {
+    flex-wrap: wrap;
 }
 
 .day-name {
     font-size: var(--kv-text-sm);
     font-weight: 600;
+    white-space: nowrap;
 }
 
-/* Who is out and a special day's name, each on its own line, its backing hugging the words. */
-.day-out,
-.day-special {
-    align-self: flex-start;
-    overflow-wrap: anywhere;
+.day-fact,
+.day-special,
+.day-room {
+    overflow-wrap: break-word;
 }
 
-.tiles {
+/* A room under: its name, and when it is under on a quiet line beneath (U18). */
+.day-room {
     display: grid;
-    grid-template-columns: repeat(auto-fill, 12px);
-    gap: 3px;
+    margin-top: var(--kv-space-1);
+    font-size: var(--kv-text-sm);
 }
 
-.tile {
-    box-sizing: border-box;
-    width: 12px;
-    height: 12px;
-    border: 1px solid var(--kv-line);
-    border-radius: 3px;
+.day-room-name {
+    font-weight: 600;
 }
 
-.tile.kv-mark-nolead {
-    border: 1px dashed var(--kv-blue);
+/* "+2 more" after the rooms listed: the rest are in the day's name and on hover, and open with the day. */
+.day-more {
+    margin-top: var(--kv-space-1);
+}
+
+/* A day before today: its date quiet, so the days still to come stand out (U18). */
+.past .day-name,
+.past .cell-number {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+/*
+ * A closed day is solid-edged on the sunken well: dashes read as draft and are kept for no lead. Its
+ * words sit straight on the well, with no white backing, which is only for words on stripes (U18).
+ */
+.day.kv-mark-closed,
+.cell.kv-mark-closed {
+    background: var(--kv-well);
+}
+
+.kv-mark-closed .day-body,
+.kv-mark-closed .cell-body {
+    background: none;
+}
+
+.day.kv-mark-nolead {
+    border: 2px dashed var(--kv-blue);
+}
+
+/* Three or more rooms under: the grid's own deep blue outline for under (D81), never the chosen blue (D73). */
+.day_heavy {
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
 }
 
 .month {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: var(--kv-space-1);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
 }
 
 .weekday {
@@ -91,11 +146,18 @@
 
 .cell {
     position: relative;
-    min-height: 52px;
-    padding: 3px var(--kv-space-1);
-    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    box-sizing: border-box;
+    min-width: 0;
+    /* Every cell one height; what doesn't fit is cut short, and the whole day is on hover. */
+    height: 72px;
+    overflow: hidden;
+    padding: 2px var(--kv-space-1);
     border: 1px solid var(--kv-line);
-    border-radius: 4px;
+    border-radius: var(--kv-radius-mark);
     font: inherit;
     font-size: var(--kv-text-xs);
     text-align: left;
@@ -106,39 +168,24 @@
     border: 2px dashed var(--kv-blue);
 }
 
-.cell-count {
-    position: absolute;
-    right: var(--kv-space-1);
-    bottom: 2px;
-    font-weight: 600;
-    color: var(--kv-blue);
+/* Set tight, so the date line and three facts fit the cell's one height without being cut (U18). */
+.cell-body {
+    line-height: 1.2;
+}
+
+/* How many are out, how many rooms under, a special day's name: one line each on the one backing, cut short with the rest on hover. */
+.cell-fact {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .cell_heavy {
-    box-shadow: inset 0 0 0 2px var(--kv-blue);
-}
-
-.cell_dashed {
-    border-style: dashed;
-}
-
-/* A special day: a small blue corner, in the week and the month. */
-.day_special::after,
-.cell_special::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: 0;
-    border-top: 10px solid var(--kv-blue);
-    border-left: 10px solid transparent;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
 }
 
 .cell_outside {
     visibility: hidden;
 }
 
-.cell-out {
-    position: absolute;
-    left: var(--kv-space-1);
-    bottom: 2px;
-}

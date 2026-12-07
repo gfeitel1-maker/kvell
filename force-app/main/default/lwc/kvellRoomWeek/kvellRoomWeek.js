@@ -1,24 +1,27 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
-import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken } from 'c/kvellGrid';
+import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
+import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, openWeekdays } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
-import { nameOf, ageGroupsOf, childText, napText, AgeGroupsWord } from 'c/kvellRoomFacts';
+import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
 const GUTTER_PX = 64;
 const DAY_PX = 96; // a day's narrowest column; days share any room left over
-const SHORT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dayLabel = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
 const longDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 const utc = (date) => new Date(`${date}T00:00:00Z`);
 
 /**
- * One room's week (D42), like Shoresh's group view: Monday to Sunday across the top, time down the
- * left (D69) with the grid's hour lines (D56). Each day is the room's coverage column exactly as the
+ * One room's week (D42), like Shoresh's group view: the center's open days across the top (as one
+ * teacher's week shows them), time down the left (D69) with the grid's hour lines (D56), in the
+ * grid's look (D80, D81). Each day is the room's coverage column exactly as the
  * day grid draws it (D67, D70), worked out by the rules (planDay); closed days say so. Unlike the
  * day grid, each stretch also says who is in the room (covers marked) and who from the room is
- * absent, never why (spec 5.2, D25, D67). The header gives the room's age groups and ratios, child
- * count and nap window. Choosing an under (or no-lead) stretch opens that day with Assign cover;
- * Kvell never suggests who (D23): it names only who is in the room or absent from it.
+ * absent, never why (spec 5.2, D25, D67). Under the week bar, one muted line gives the room's age
+ * groups and ratios, child count and nap window (U13). Choosing an under (or no-lead) stretch opens that day with Assign cover;
+ * Kvell never suggests who (D23): it names only who is in the room or absent from it. For a screen
+ * reader each day is a list named by its date, without the stretches before opening and after
+ * closing. Previous and next week are links; "This week" is shown chosen while it shows.
  *
  * Inputs: `data`, `today`, `roomId`.
  * Events: `openday` { date, roomId, start?, end? }; `navigate` { screen: 'rooms' };
@@ -67,9 +70,13 @@ export default class KvellRoomWeek extends LightningElement {
         this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }));
     }
 
-    /** This week is already shown: "This week" can't be used, but keeps focus (aria-disabled, not disabled), as the grid's Today does. */
-    get thisWeekDisabled() {
+    /** This week is shown: "This week" is shown chosen (pressed, shaded with a full outline), never faded, as the grid's Today is. */
+    get thisWeekShown() {
         return String(this.input.weeks === 0);
+    }
+
+    get thisWeekClass() {
+        return `kv-button kv-button_secondary kv-button_small kv-focus${this.input.weeks === 0 ? ' kv-selected' : ''}`;
     }
 
     previousWeek() {
@@ -82,6 +89,11 @@ export default class KvellRoomWeek extends LightningElement {
 
     thisWeek() {
         if (this.input.weeks !== 0) this.change({ weeks: 0 });
+    }
+
+    /** Change the room: the Rooms screen with this room's editor open (U17). */
+    changeRoom() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'rooms', roomId: this.input.roomId } }));
     }
 
     backToRooms() {
@@ -102,24 +114,20 @@ export default class KvellRoomWeek extends LightningElement {
 function layOut({ data, today, roomId, weeks }) {
     if (!data || !today) return { ready: false };
     const words = data.words;
-    const backLabel = `‹ All ${word('rooms', words)}`;
+    const backLabel = `All ${word('rooms', words)}`;
     const room = (data.rooms ?? []).find((r) => r.id === roomId);
     if (!room) return { ready: true, backLabel, missing: `This ${word('room', words)} doesn't exist. It may have been removed, or the link is out of date.` };
 
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
-    const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
+    const dates = openWeekdays(data.center).map((weekday) => addDays(monday, weekday - 1));
     const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
-    const ageGroups = ageGroupsOf(room, data.ageGroups, words).map((text, i) => ({ key: `g${i}`, text }));
-    const header = {
-        ageGroups,
-        children: childText(room.childCount),
-        nap: napText(room, words),
-        // The center's own plural when the room has more than one (ROOMS-12).
-        ageGroupsLabel: ageGroups.length > 1 ? AgeGroupsWord(words) : Word('ageGroup', words),
-        napLabel: `${Word('nap', words)} window`
-    };
-    const base = { ready: true, backLabel, header, monday, weekLabel: weekLabel(dates[0], dates[6]) };
+    // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
+    // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
+    // room needs each day is in the day's heading.
+    const header = { line: [groupNames(room, data), childText(room.childCount), napText(room, words)].join(' · ') };
+    // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one teacher's week (U17).
+    const base = { ready: true, backLabel, header, monday, changeLabel: `Change the ${word('room', words)}`, weekLabel: weekLabel(dates[0], dates[dates.length - 1]) };
     if (room.active === false) {
         return { ...base, inactive: `This ${word('room', words)} is inactive, so it isn't planned. Make it active on the ${Word('rooms', words)} screen to see its week.` };
     }
@@ -132,7 +140,7 @@ function layOut({ data, today, roomId, weeks }) {
         : timeRange({ hours: { open: data.center?.openTime ?? '07:00', close: data.center?.closeTime ?? '18:00' } });
     const columns = dates.map((date, i) => dayColumn({ date, plan: plans[i], room, name, range, today, data }));
     const marks = hourMarks(range);
-    const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(7, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + 7 * DAY_PX}px`;
+    const gridStyle = `grid-template-columns:${GUTTER_PX}px repeat(${dates.length}, minmax(${DAY_PX}px, 1fr));min-width:${GUTTER_PX + dates.length * DAY_PX}px`;
     return {
         ...base,
         firstUnloaded: dates.find((date, i) => !plans[i]),
@@ -144,28 +152,39 @@ function layOut({ data, today, roomId, weeks }) {
     };
 }
 
+/** The room's age groups by name, youngest first (ROOMS-6), "Infants; Toddlers"; none says so. */
+function groupNames(room, data) {
+    const ids = room.ageGroupIds ?? [];
+    if (!ids.length) return `No ${word('ageGroup', data.words)}`;
+    const known = youngestFirst(data.ageGroups ?? [], data.rooms ?? [room]).filter((g) => ids.includes(g.id));
+    const missing = ids.filter((id) => !known.some((g) => g.id === id)).map(() => `(missing ${word('ageGroup', data.words)})`);
+    return [...known.map(nameOf), ...missing].join('; ');
+}
+
 /** One day of the room: its heading, what it needs, and its coverage column (or why there's none). */
 function dayColumn({ date, plan, room, name, range, today, data }) {
     const words = data.words;
     const isToday = date === today;
     const said = longDay.format(utc(date));
+    // "Mon, Dec 7", as a teacher's week heads its days (one week frame for both, U13).
+    const heading = dayLabel.format(utc(date));
     const base = {
         date,
-        weekday: SHORT_DAYS[weekdayOf(date) - 1],
-        number: String(Number(date.slice(8))),
+        label: heading,
+        listLabel: said,
         isToday,
         current: isToday ? 'date' : null,
-        // The name starts with the words shown (WCAG 2.5.3), so "click Mon 7" works by voice.
-        openLabel: `${SHORT_DAYS[weekdayOf(date) - 1]} ${Number(date.slice(8))}${isToday ? ' Today' : ''}: open ${said} on the grid`
+        // The name starts with the words shown (WCAG 2.5.3), so "click Mon, Dec 7" works by voice.
+        openLabel: `${heading}${isToday ? ' Today' : ''}: open ${said} in Coverage`
     };
     if (!plan) {
         return { ...base, needs: 'Not loaded yet', segments: [], columnClass: 'column column_unloaded', note: 'Not loaded yet' };
     }
     const planned = plan.rooms.find((r) => r.roomId === room.id);
-    const special = (data.center?.specialDays ?? []).find((d) => d.date === date && (!(d.roomIds ?? []).length || d.roomIds.includes(room.id)));
+    const special = specialDaysOn(data.center?.specialDays, date).find((d) => !(d.roomIds ?? []).length || d.roomIds.includes(room.id));
     const label = special?.label?.trim() ?? '';
     const roomName = `${name}, ${said}`;
-    const column = coverageColumn({ planned, roomName, range, words });
+    const column = coverageColumn({ planned, room, roomName, range, words });
     if (!planned.hours) {
         const closed = label || Word('closedDay', words);
         const segments = column.segments.map((s) => ({ ...s, label: closed, title: `${roomName}: ${closed}.`, ariaLabel: `${roomName}: ${closed}.` }));

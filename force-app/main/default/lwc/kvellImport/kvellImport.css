@@ -1,0 +1,76 @@
+@import 'c/kvellStyles';
+
+/*
+ * Import from a spreadsheet. It draws no card of its own: it sits inside Setup's section card or a
+ * step of the first setup, so each sheet's review is an inner box, never a card in a card (D46).
+ * Questions come first, then each sheet in the order Kvell saves them; nothing opens elsewhere.
+ */
+.import {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.import p,
+.lines {
+    margin: 0;
+}
+
+.intro,
+.summary {
+    font-size: var(--kv-text-sm);
+    max-width: 68ch;
+}
+
+/* The action row (kv-actions) sits a little apart from what it acts on. */
+.actions {
+    padding-top: var(--kv-space-2);
+}
+
+/* An inner box (kv-box): one sheet, the questions, or one part of the report. */
+.box {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+/* The questions ask the admin before anything saves, so they sit on the grey of a question (kv-box_quiet). */
+.questions {
+    gap: var(--kv-space-4);
+}
+
+.choices {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+.sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-1) var(--kv-space-3);
+}
+
+/* A part of a sheet's review (problems, to change, to add): more space above than below. */
+.part {
+    margin: var(--kv-space-2) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.lines {
+    display: grid;
+    gap: var(--kv-space-1);
+    padding: 0;
+    list-style: none;
+    font-size: var(--kv-text-sm);
+}
+
+.box > .kv-button_text {
+    justify-self: start;
+}
+
+/* The phase saving now is the one in ink; the others are quiet. */
+.step-now {
+    font-weight: 600;
+}

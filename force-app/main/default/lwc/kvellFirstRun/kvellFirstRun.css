@@ -1,0 +1,104 @@
+@import 'c/kvellStyles';
+
+/*
+ * The first setup: the steps on the left as the shared list rows (a step chosen is shaded with a
+ * full outline, D73), the chosen step beside them. The step opens in place in the pane, and the
+ * spreadsheet import replaces it there with a link back (D79); nothing opens in a drawer.
+ */
+.first-run {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.lead-in {
+    margin: 0;
+    max-width: 72ch;
+}
+
+.split {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+
+/* The steps: a list card, its first row without the line above it. */
+.steps {
+    display: grid;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.steps .kv-row:first-child {
+    border-top: 0;
+}
+
+.pane {
+    display: grid;
+    gap: var(--kv-space-3);
+    min-width: 0;
+    padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
+    overflow-wrap: anywhere;
+}
+
+.pane p {
+    margin: 0;
+}
+
+.about {
+    max-width: 68ch;
+}
+
+/* A part of the step: more space above than below. */
+.part {
+    margin: var(--kv-space-3) 0 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.held {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--kv-text-sm);
+}
+
+/* The two ways to fill a step, side by side, each an inner box (kv-box, never a card in a card). */
+.ways {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--kv-space-4);
+    margin-top: var(--kv-space-3);
+}
+
+.way {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--kv-space-2);
+}
+
+.way .part {
+    margin: 0;
+}
+
+/* The action rows (kv-actions) sit a little apart from what they act on. */
+.actions {
+    padding-top: var(--kv-space-2);
+}
+
+.next {
+    margin-top: var(--kv-space-3);
+    padding-top: var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+/* Below 1180px the steps sit above the step, so the step keeps the full width. */
+@media (max-width: 1179.98px) {
+    .split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

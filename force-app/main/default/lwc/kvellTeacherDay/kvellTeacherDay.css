@@ -1,0 +1,81 @@
+@import 'c/kvellStyles';
+
+/*
+ * Coverage's Teachers view: the shared time grid (kv-grid: scroller, head, gutter, lines, columns,
+ * stretches, now line, scroll cue), time down the left and teachers across the top (D69), in the
+ * rooms grid's white (D81). Only what is this view's own is here.
+ *
+ * Where details open: nowhere on this view. A teacher's name is a link to their week (links go
+ * places); the stretches say their facts on hover and to a screen reader.
+ */
+.view {
+    padding: var(--kv-space-4);
+}
+
+/* The time gutter spans both head rows: usual rooms above, teachers below. */
+.head > .gutter {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+}
+
+/* A usual room's name over its teachers; it keeps in view at the left while its group scrolls past. */
+.group-head {
+    grid-row: 1;
+    min-width: 0;
+    padding: var(--kv-space-2) var(--kv-space-2) 0;
+    border-left: 1px solid var(--kv-line);
+}
+
+.group-name {
+    position: sticky;
+    left: calc(64px + var(--kv-space-2));
+    display: inline-block;
+    max-width: 100%;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* A teacher's name, a link to their week; long names wrap. Every head is at least two lines tall,
+   so heads line up whether a name wraps or not (U24). */
+.teacher-head {
+    grid-row: 2;
+    min-width: 0;
+    min-height: calc(2 * var(--kv-leading-tight) * 1em);
+    padding: var(--kv-space-1) var(--kv-space-2) var(--kv-space-2);
+    border-left: 1px solid var(--kv-line-faint);
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading-tight);
+}
+
+/* The › follows the last word, as on a room's head, never alone at the far right when the name wraps (U24). */
+.teacher-name {
+    display: inline-block;
+    max-width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.teacher-name::after {
+    margin-left: var(--kv-space-1);
+}
+
+/* The first teacher of each usual room: a full line between groups (1px, all the way down). */
+.teacher-head_first,
+.column.column_first {
+    border-left-color: var(--kv-line);
+}
+
+/*
+ * Where a teacher is: the shared teacher marks (kv-mark-shift, kv-mark-break, kv-mark-absent,
+ * kv-mark-double, with kv-mark-ok and kv-mark-cover), so a teacher's week can use the same ones (U13).
+ */
+
+/* A stretch's words wrap within it; whatever doesn't fit is on hover. */
+.seg-label {
+    overflow-wrap: anywhere;
+}
+
+/* An hour label the now pill sits on stays out of the way. */
+.hour_hidden {
+    visibility: hidden;
+}

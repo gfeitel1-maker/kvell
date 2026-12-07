@@ -50,8 +50,7 @@ function withRefIds(data) {
         rooms: ids(data.rooms, ['id', 'ageGroupIds']),
         teachers: ids(data.teachers, ['id']),
         usualBlocks: ids(data.usualBlocks, ['id', 'teacherId', 'roomId']),
-        dailyCounts: ids(data.dailyCounts, ['roomId']),
-        absences: ids(data.absences, ['id', 'teacherId']),
+        absences: ids(data.absences.filter((a) => !a.requestId), ['id', 'teacherId']),
         covers: ids(data.covers, ['id', 'teacherId', 'roomId'])
     };
 }
@@ -72,8 +71,10 @@ describe('demo records', () => {
         const count = (type) => files.filter((f) => f.sobject === type).reduce((n, f) => n + f.records.length, 0);
         const data = demoCenter();
         expect([count('Kvell_Teacher__c'), count('Kvell_Usual_Block__c'), count('Kvell_Absence__c')]).toEqual([
-            data.teachers.length, data.usualBlocks.length, data.absences.length
+            data.teachers.length, data.usualBlocks.length, data.absences.filter((a) => !a.requestId).length
         ]);
+        // The preview's example of a changed request (LEAVE-27) stays in the preview: requests aren't loaded.
+        expect(data.absences.some((a) => a.requestId)).toBe(true);
         expect(files.every((f) => f.records.length <= RECORDS_PER_FILE)).toBe(true);
         const seen = new Set();
         for (const f of files) {

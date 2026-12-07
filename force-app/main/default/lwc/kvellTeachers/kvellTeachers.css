@@ -1,18 +1,12 @@
 @import 'c/kvellStyles';
 
-/* Beside the app's list of screens: the teachers on the left, the chosen one on the right (D72). */
+/*
+ * The house pattern (D72), as on Rooms and Leave: the list on the left, the chosen one's editor in
+ * the shared side panel (kv-panel) on the right (kv-split). Below 1180px the list takes the full
+ * width and the panel is the shared drawer over the right side, shown only while a teacher is chosen.
+ */
 .teachers {
-    display: grid;
-    grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
-    gap: var(--kv-space-5);
-    align-items: start;
     padding: var(--kv-space-4);
-}
-
-@media (max-width: 900px) {
-    .teachers {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 .list {
@@ -20,24 +14,21 @@
     overflow: hidden;
 }
 
-.list-head {
-    display: grid;
-    gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
+.find {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
 }
 
-.group-head,
-.panel-head {
+/* The usual schedule card's header: its title, then Copy at the right, wrapping under when too narrow. */
+.schedule-head {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
     flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
     gap: var(--kv-space-2);
 }
 
-.group-head {
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
-    border-top: 1px solid var(--kv-line);
+.schedule-head .kv-button {
+    flex: none;
 }
 
 .hint {
@@ -45,15 +36,9 @@
     padding: 0 var(--kv-space-4) var(--kv-space-2);
 }
 
-/* A row is the shared list row (kv-row); a long name or email address wraps rather than spills. */
+/* A row is the shared list row (kv-row); a long name wraps rather than spills. */
 .teacher {
     overflow-wrap: anywhere;
-}
-
-.side {
-    display: grid;
-    gap: var(--kv-space-4);
-    min-width: 0;
 }
 
 .panel {
@@ -62,41 +47,21 @@
     padding: var(--kv-space-4);
 }
 
-.panel-head .kv-title {
+.schedule-head .kv-title {
+    flex: 1 1 8rem;
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
+/* Name and Role on one row; email, the checkboxes and their hints each on a row of their own. */
 .fields {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: var(--kv-space-3) var(--kv-space-4);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 9rem);
+    gap: var(--kv-space-3);
 }
 
 .wide {
     grid-column: 1 / -1;
-}
-
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
-}
-
-.confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
-    background: var(--kv-grey);
-}
-
-.confirm p {
-    flex-basis: 100%;
-    margin: 0;
-    font-size: var(--kv-text-sm);
 }
 
 .day {
@@ -124,12 +89,16 @@
     list-style: none;
 }
 
-/* A block: its times, what it is, a quiet note, and its actions. Being changed: shaded with a full outline. */
+/*
+ * A block on one line (U7): what it is (in bold) and its times, with one quiet Change at the right;
+ * its note, when it has one, under them. What it is wraps inside its column, so a long room name
+ * never pushes Change out of the 380px panel (U1). Being changed: shaded, its form open just under it.
+ */
 .block {
     display: grid;
-    grid-template-columns: minmax(150px, auto) minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--kv-space-3);
+    gap: 0 var(--kv-space-2);
     padding: var(--kv-space-1) var(--kv-space-2);
     border-radius: var(--kv-radius-small);
     font-size: var(--kv-text-sm);
@@ -144,26 +113,100 @@
     background-color: var(--kv-blue-tint);
 }
 
+.block-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--kv-space-2);
+    min-width: 0;
+}
+
+.when {
+    white-space: nowrap;
+}
+
 .block-what {
+    min-width: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
-.block-actions {
-    display: flex;
+.block-note {
+    grid-column: 1 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.block-change {
+    grid-column: 3;
+}
+
+/* Just saved (U7): a quiet "Saved" with the drawn tick, beside Change, until the next thing is opened. */
+.block-saved {
+    grid-column: 2;
+    display: inline-flex;
+    align-items: center;
     gap: var(--kv-space-1);
+}
+.block-saved::before {
+    content: '';
+    width: 0.85rem;
+    height: 0.85rem;
+    background: currentColor;
+    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
+    mask: var(--kv-icon-tick) center / contain no-repeat;
+}
+
+/*
+ * Under the open Change form (U7): Move to… and Copy to… (TEACH-44) as quiet text buttons, and,
+ * set apart at the far end, Remove, which asks first on the same line.
+ */
+.block-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    padding-top: var(--kv-space-2);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.block-remove {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1) var(--kv-space-2);
+    margin-left: auto;
+}
+
+/* A block that can be dragged to another day shows the grab hand; the one being dragged fades where it was. */
+.block_movable {
+    cursor: grab;
+}
+
+.block_dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+/* The day a dragged block would land on: shaded with a full outline when it can go there (D73), saying what dropping does. */
+.day_drop {
+    padding: var(--kv-space-2);
+    border-radius: var(--kv-radius-small);
+}
+
+.drop-note {
+    margin: 0;
+    color: var(--kv-ink);
 }
 
 .add {
     justify-self: start;
 }
 
+/* Adding or changing a block: an inner box (kv-box), under the block's row or at the end of its day (U7). */
 .block-form {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-3);
-    border: 1px solid var(--kv-line);
-    border-radius: var(--kv-radius-small);
 }
 
 .form-title {
@@ -176,8 +219,7 @@
     gap: var(--kv-space-3);
 }
 
-@media (max-width: 640px) {
-    .block {
-        grid-template-columns: minmax(0, 1fr);
-    }
+/* Start and End always side by side, on a row of their own (U7). */
+.block-times {
+    grid-column: 1 / -1;
 }

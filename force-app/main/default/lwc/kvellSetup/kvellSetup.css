@@ -1,18 +1,16 @@
 @import 'c/kvellStyles';
 
-/* The sections on the left, the chosen one's form beside them (D68, D72). */
+/*
+ * The sections on the left, the chosen one's form beside them (D68, D72). The sections are navigation,
+ * not a list of items (the skill's side-panel rule), styled as the screens list is at every width:
+ * names only, each on one line, one height; chosen is shaded with a full outline (D73).
+ */
 .setup {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: 260px minmax(0, 1fr);
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
-}
-
-@media (max-width: 900px) {
-    .setup {
-        grid-template-columns: minmax(0, 1fr);
-    }
 }
 
 .sections {
@@ -23,11 +21,16 @@
     padding: var(--kv-space-2);
 }
 
-/* A section: its name and a quiet line. Chosen: shaded with a full outline (D73). */
+/* A section: its name, and "Not saved yet" at its right while it has changes not saved (SETUP-7). */
 .section {
-    display: grid;
-    gap: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0 var(--kv-space-2);
+    box-sizing: border-box;
     width: 100%;
+    min-height: 40px;
     padding: var(--kv-space-2) var(--kv-space-3);
     background: none;
     border: 0;
@@ -46,14 +49,85 @@
 
 .section.kv-selected {
     background-color: var(--kv-blue-tint);
-}
-
-.section-name {
     font-weight: 600;
+    color: var(--kv-blue);
 }
 
 .unsaved {
+    font-size: var(--kv-text-xs);
     font-style: italic;
+    font-weight: 400;
+    white-space: nowrap;
+}
+
+/* The short name of a long section ("Import"), shown only in the narrow row below. */
+.section-short {
+    display: none;
+}
+
+/*
+ * Below 1180px the form takes the full width, so a table or a row of boxes is never squeezed: the
+ * sections become one line above it with the look of the shared tabs (kv-tabs, U15): the sunken
+ * track, muted names, the chosen one raised white. Never wrapping; a window too narrow for the line
+ * scrolls it sideways. The long "Import from a spreadsheet" is "Import" there.
+ */
+@media (max-width: 1179.98px) {
+    .setup {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sections {
+        position: static;
+        display: flex;
+        flex-wrap: nowrap;
+        justify-self: start;
+        max-width: 100%;
+        box-sizing: border-box;
+        gap: var(--kv-space-1);
+        padding: var(--kv-space-1);
+        overflow-x: auto;
+        border-color: transparent;
+        background: var(--kv-well);
+    }
+
+    .section {
+        flex: none;
+        width: auto;
+        min-height: 0;
+        padding: var(--kv-space-2) var(--kv-space-3);
+        white-space: nowrap;
+        font-weight: 600;
+        color: var(--kv-muted);
+    }
+
+    .section:hover {
+        background-color: transparent;
+        color: var(--kv-ink);
+    }
+
+    .section.kv-selected {
+        background-color: var(--kv-white);
+        color: var(--kv-ink);
+        box-shadow: var(--kv-shadow-lift);
+    }
+
+    /* "Not saved yet" shrinks to a small blue dot beside the name, its words kept for screen readers, so the line still fits. */
+    .unsaved {
+        flex: none;
+        width: var(--kv-space-2);
+        height: var(--kv-space-2);
+        border-radius: 999px;
+        background: var(--kv-blue);
+        font-size: 0;
+    }
+
+    .section-name_long {
+        display: none;
+    }
+
+    .section-short {
+        display: inline;
+    }
 }
 
 .form {
@@ -63,11 +137,18 @@
     padding: var(--kv-space-4) var(--kv-space-5) var(--kv-space-5);
 }
 
-.status,
 .summary,
-.intro,
-.empty {
+.intro {
     margin: 0;
+}
+
+/*
+ * Each section is headed as every card is (U16): the shared card head, its title at the card-title
+ * size under the page title, never the side panel's larger title. The form's own padding frames it.
+ */
+.form > .kv-list-head,
+.import-section > .kv-list-head {
+    padding: 0;
 }
 
 .intro {
@@ -75,11 +156,10 @@
     max-width: 60ch;
 }
 
-.head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--kv-space-3);
+/* The link to the Calendar, where the school year is set up (D91): as wide as its words. */
+.to-calendar {
+    justify-self: start;
+    text-align: left;
 }
 
 .fields {
@@ -92,27 +172,29 @@
     grid-column: 1 / -1;
 }
 
-.group {
-    margin: 0;
-    padding: 0;
-    border: 0;
-    min-width: 0;
+/* A name or a time zone needs no more than about 28rem, however wide the form (U25). */
+.wide .kv-input,
+.wide .kv-select {
+    max-width: 28rem;
 }
 
-.group legend {
-    padding: 0;
-    margin-bottom: var(--kv-space-2);
+/* Words: every box the same height, lined up at the top of its row, whether or not it has a note below. */
+.words {
+    align-items: start;
 }
 
-/* A group's error sits under its legend, outside it, so it isn't read as the group's name. */
-.group > .kv-error {
-    display: block;
-    margin-bottom: var(--kv-space-2);
-    font-size: var(--kv-text-sm);
+.word {
+    align-content: start;
 }
 
+/* The neutral "Changed" tag under a word the center has changed: as wide as its word, not the box. */
+.changed {
+    justify-self: start;
+}
+
+/* A group's error sits under its legend (kv-fieldset), outside it, so it isn't read as the group's name. */
 .unknown-days {
-    margin: var(--kv-space-2) 0 0;
+    margin: 0;
 }
 
 .checks {
@@ -121,17 +203,29 @@
     gap: var(--kv-space-2) var(--kv-space-4);
 }
 
+/* SETUP-70: "Repeats every Friday", and its last day under it when ticked; a repeat's words under its date. */
+.repeat {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+/* The last day is a date, as wide as the date above it. */
+.repeat .kv-field {
+    max-width: 16rem;
+}
+
+.repeat-words {
+    display: block;
+}
+
 .times {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: var(--kv-space-4);
-    margin-top: var(--kv-space-3);
 }
 
-.actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
+/* A section's Save sits a little apart from its fields. */
+.form > .kv-actions {
     padding-top: var(--kv-space-2);
 }
 
@@ -160,7 +254,7 @@
     display: inline-flex;
     flex: none;
     gap: var(--kv-space-1);
-    padding-top: 3px;
+    padding-top: var(--kv-space-1);
 }
 
 .add-row {
@@ -171,19 +265,14 @@
     max-width: 560px;
 }
 
-/* Special days: the editor above the list, on the shared card. */
+/* Special days: the editor above the list, an inner box in the section's card (kv-box, never a card in a card). */
 .editor {
     display: grid;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
 }
 
 .days .name {
     overflow-wrap: anywhere;
-}
-
-.nowrap {
-    white-space: nowrap;
 }
 
 .row-actions {
@@ -194,4 +283,21 @@
 .row-actions .kv-button + .kv-button,
 .row-actions .kv-label + .kv-button {
     margin-left: var(--kv-space-1);
+}
+
+/* Messages: each way to send on its own line with what it means under it. */
+.channels {
+    display: grid;
+    gap: var(--kv-space-3);
+    margin-bottom: var(--kv-space-5);
+}
+
+.channel {
+    gap: 2px;
+}
+
+/* Import from a spreadsheet (SETUP-64): kept in the page while hidden, laid out like a section when shown. */
+.import-section:not([hidden]) {
+    display: grid;
+    gap: var(--kv-space-3);
 }

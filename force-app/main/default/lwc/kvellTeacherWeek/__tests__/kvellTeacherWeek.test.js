@@ -17,7 +17,9 @@ const flush = () => Promise.resolve();
 const $ = (el, selector) => el.shadowRoot.querySelector(selector);
 const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
 const column = (el, date) => $(el, `.column[data-date="${date}"]`);
-const segs = (el, date) => [...column(el, date).querySelectorAll('.seg')];
+// Where the teacher is; the closed time before opening and after closing is drawn but left out (aria-hidden).
+const segs = (el, date) => [...column(el, date).querySelectorAll('.seg:not([aria-hidden="true"])')];
+const closedBands = (el, date) => [...column(el, date).querySelectorAll('.seg[aria-hidden="true"]')];
 const shown = (el, date) => segs(el, date).map((s) => s.querySelector('.seg-label')?.textContent ?? '');
 const said = (el, date) => segs(el, date).map((s) => s.querySelector('.sr').textContent);
 const listen = (el, name) => {
@@ -33,9 +35,10 @@ afterEach(() => {
 describe('one teacher\'s week', () => {
     test('TEACH-13 the week containing today: days across the top, time down the left with hour lines (D42, D69)', () => {
         const el = render(smallCenter(), 't-ana', WEDNESDAY);
-        expect($$(el, '.day-head').map((h) => `${h.querySelector('.day-name').textContent} ${h.querySelector('.kv-label').textContent}`))
-            .toEqual(['Mon Dec 7', 'Tue Dec 8', 'Wed Dec 9', 'Thu Dec 10', 'Fri Dec 11']);
-        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
+        // Headed "Mon, Dec 7" on one line, as one room's week heads its days (U13).
+        expect($$(el, '.day-head').map((h) => h.querySelector('.day-name').textContent))
+            .toEqual(['Mon, Dec 7', 'Tue, Dec 8', 'Wed, Dec 9', 'Thu, Dec 10', 'Fri, Dec 11']);
+        expect($(el, '.week-label').textContent).toBe('December 7 to 11, 2026');
         expect($$(el, '.hour').map((h) => h.textContent)).toEqual(['7 AM', '8 AM', '9 AM', '10 AM', '11 AM', '12 PM', '1 PM', '2 PM', '3 PM', '4 PM', '5 PM']);
         expect($$(el, '.line_hour').length).toBe(10);
         expect($$(el, '.line_half').length).toBe(11);
@@ -44,43 +47,49 @@ describe('one teacher\'s week', () => {
         expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         // Today has one look on every week: the shared pill, in words (not a blue day name).
-        // A day heading hovers with the shared kv-target, as on one room's week (no local hover).
-        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-focus kv-target', 'Today']);
+        // A day heading is a link, with the shared kv-link look, as on one room's week (U13).
+        expect([today.getAttribute('aria-current'), today.className, today.querySelector('.kv-today').textContent]).toEqual(['date', 'day-head kv-link kv-focus', 'Today']);
         expect($$(el, '.kv-today').length).toBe(1);
         expect($(el, '.week-label').className).toBe('week-label');
         // The spoken name starts with the visible words, so "click Dec 9" works by voice (WCAG 2.5.3).
         expect(today.getAttribute('aria-label')).toBeNull();
-        expect(today.textContent).toBe('WedDec 9Today, Wednesday, December 9: open this day on the grid');
-        expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day on the grid');
+        expect(today.textContent).toBe('Wed, Dec 9Today, Wednesday, December 9: open this day in Coverage');
+        expect(today.querySelector('.sr').textContent).toBe(', Wednesday, December 9: open this day in Coverage');
         expect($(el, '.day-head[data-date="2026-12-07"]').getAttribute('aria-current')).toBeNull();
     });
 
-    test('TEACH-13 previous and next week; This week comes back, and is unavailable while showing it without dropping focus', async () => {
+    test('TEACH-13 previous and next week are links; This week comes back, and is shown chosen while showing it, without dropping focus', async () => {
         const el = render(smallCenter(), 't-ana');
         const thisWeek = () => $(el, '[data-nav="this"]');
-        // Marked unavailable, never disabled: a disabled button would drop the focus of the person who just pressed it.
-        expect([thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true']);
+        const chosen = () => [thisWeek().disabled, thisWeek().getAttribute('aria-pressed'), thisWeek().className.includes('kv-selected')];
+        // Shown chosen (pressed, shaded with a full outline), never disabled or faded: a disabled button
+        // would drop the focus of the person who just pressed it.
+        expect([...chosen(), thisWeek().getAttribute('aria-disabled')]).toEqual([false, 'true', true, null]);
+        expect(['previous', 'next'].map((n) => [$(el, `[data-nav="${n}"]`).className, $(el, `[data-nav="${n}"]`).textContent])).toEqual([
+            ['kv-link kv-link_back kv-focus', 'Previous week'],
+            ['kv-link kv-link_forward kv-focus', 'Next week']
+        ]);
         $(el, '[data-nav="previous"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('November 30 to December 6, 2026');
-        expect(thisWeek().getAttribute('aria-disabled')).toBe('false');
+        expect($(el, '.week-label').textContent).toBe('November 30 to December 4, 2026');
+        expect(chosen()).toEqual([false, 'false', false]);
         expect(shown(el, '2026-11-30')).toEqual(['Toddlers']);
         thisWeek().focus();
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, thisWeek().disabled, thisWeek().getAttribute('aria-disabled')]).toEqual(['December 7 to 13, 2026', false, 'true']);
+        expect([$(el, '.week-label').textContent, ...chosen()]).toEqual(['December 7 to 11, 2026', false, 'true', true]);
         expect(el.shadowRoot.activeElement).toBe(thisWeek());
         // Pressed again on this week, it stays where it is.
         thisWeek().click();
         await flush();
-        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to 13, 2026', thisWeek()]);
+        expect([$(el, '.week-label').textContent, el.shadowRoot.activeElement]).toEqual(['December 7 to 11, 2026', thisWeek()]);
         $(el, '[data-nav="next"]').click();
         $(el, '[data-nav="next"]').click();
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 21 to 27, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 21 to 25, 2026');
         el.teacherId = 't-ben';
         await flush();
-        expect($(el, '.week-label').textContent).toBe('December 7 to 13, 2026');
+        expect($(el, '.week-label').textContent).toBe('December 7 to 11, 2026');
         expect([el.data.teachers.length, el.today, el.teacherId]).toEqual([4, MONDAY, 't-ben']);
     });
 
@@ -119,8 +128,8 @@ describe('one teacher\'s week', () => {
             'Monday, December 7, 4:00 PM to 6:00 PM: in Toddlers.'
         ]);
         expect(segs(el, MONDAY).map((s) => s.className)).toEqual([
-            'seg seg_room kv-mark-ok', 'seg seg_break kv-mark-away', 'seg seg_room kv-mark-ok', 'seg seg_planning kv-mark-away',
-            'seg seg_room kv-mark-ok', 'seg seg_absent kv-mark-closed', 'seg seg_room kv-mark-ok'
+            'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_break kv-mark-break kv-target kv-focus seg_movable', 'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_planning kv-mark-break kv-target kv-focus seg_movable',
+            'seg seg_room kv-mark-ok kv-target kv-focus seg_movable', 'seg seg_absent kv-mark-absent', 'seg seg_room kv-mark-ok kv-target kv-focus seg_movable'
         ]);
         expect(segs(el, MONDAY)[1].getAttribute('style')).toBe('top:450px;height:45px');
         expect(segs(el, MONDAY)[1].getAttribute('title')).toBe('Monday, December 7, 12:00 PM to 12:30 PM: on break.');
@@ -131,13 +140,13 @@ describe('one teacher\'s week', () => {
     test('TEACH-14 covering is tinted like a cover; on shift and double-booked are said in words', () => {
         const el = render(awkwardCenter(), 'e');
         expect(shown(el, MONDAY)).toEqual(['On shift', 'Covering One lead', 'On shift']);
-        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-empty', 'seg seg_cover kv-mark-cover', 'seg seg_onShift kv-mark-empty']);
+        expect(segs(el, MONDAY).map((s) => s.className)).toEqual(['seg seg_onShift kv-mark-shift kv-target kv-focus seg_movable', 'seg seg_cover kv-mark-cover kv-target kv-focus', 'seg seg_onShift kv-mark-shift kv-target kv-focus seg_movable']);
         expect(said(el, MONDAY)[0]).toBe('Monday, December 7, 7:30 AM to 8:00 AM: on shift, in no room.');
         expect(said(el, MONDAY)[1]).toBe('Monday, December 7, 8:00 AM to 10:00 AM: covering One lead.');
         const d = render(awkwardCenter(), 'd');
         expect(shown(d, MONDAY)).toEqual(['No age group', 'Double-booked: One lead and Two leads', 'No age group']);
         // Counted in no room: the plain mark with its own outline, never the striped "under" mark of a room under ratio.
-        expect(segs(d, MONDAY)[1].className).toBe('seg seg_conflict kv-mark-empty');
+        expect(segs(d, MONDAY)[1].className).toBe('seg seg_conflict kv-mark-double');
         expect(said(d, MONDAY)[1]).toBe('Monday, December 7, 2:00 PM to 3:00 PM: double-booked in One lead and Two leads, counted in neither.');
     });
 
@@ -219,7 +228,7 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="back"]').click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers' });
         const none = render({ ...smallCenter(), teachers: undefined, words: { teachers: 'staff', teacher: 'staff member' } }, undefined);
-        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('‹ All staff');
+        expect(none.shadowRoot.querySelector('[data-action="back"]').textContent).toBe('All staff');
     });
 
     test('TEACH-16 nothing shows until there is data and a date', () => {
@@ -299,7 +308,8 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter({ words: { teachers: 'educators' } }), 't-ben');
         const moved = listen(el, 'navigate');
         const back = $(el, '.bar > button');
-        expect([back.dataset.action, back.textContent]).toEqual(['back', '‹ All educators']);
+        // A link back to another screen, its arrow drawn by the shared kv-link_back.
+        expect([back.dataset.action, back.className, back.textContent]).toEqual(['back', 'kv-link kv-link_back kv-focus', 'All educators']);
         back.click();
         expect(moved.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });
     });
@@ -337,6 +347,14 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter({ teachers: [{ id: 't-ana', name: 'Ana Example', role: 'lead', active: false }] }), 't-ana');
         expect($(el, '[data-action="absence"]')).toBeNull();
         expect($(el, '[data-action="schedule"]')).not.toBeNull();
+    });
+
+    test('TEACH-13 TEACH-20 the bar is one room\'s week\'s (back, the week, moving between weeks); the actions sit below, Make inactive set apart last', () => {
+        const el = render(smallCenter(), 't-ben');
+        expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-link', 'week-label', 'week-nav']);
+        const actions = [...$(el, '.who-bar .actions').querySelectorAll('button')];
+        expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'schedule', 'inactive']);
+        expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, true]);
     });
 
     test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {
@@ -413,27 +431,27 @@ describe('one teacher\'s week', () => {
         $(el, '[data-action="inactive"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect($(el, '.confirm p').textContent).toBe('Make Ben Sample inactive? Their usual schedule stops counting; their past days are kept and nobody is deleted.');
+        expect($(el, '.kv-ask p').textContent).toBe('Make Ben Sample inactive? Their usual schedule stops counting; their past days are kept and nobody is deleted.');
         expect(focused().dataset.action).toBe('inactive-yes');
         $(el, '[data-action="inactive-no"]').click();
         await flush();
-        expect([$(el, '.confirm'), focused().dataset.action]).toEqual([null, 'inactive']);
+        expect([$(el, '.kv-ask'), focused().dataset.action]).toEqual([null, 'inactive']);
         // Escape cancels the question too, back on Make inactive; another key does nothing.
         const key = (k) => $(el, '[data-action="inactive-yes"]').dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true }));
         $(el, '[data-action="inactive"]').click();
         await flush();
         key('Enter');
         await flush();
-        expect($(el, '.confirm')).not.toBeNull();
+        expect($(el, '.kv-ask')).not.toBeNull();
         key('Escape');
         await flush();
-        expect([$(el, '.confirm'), focused().dataset.action, saved.mock.calls.length]).toEqual([null, 'inactive', 0]);
+        expect([$(el, '.kv-ask'), focused().dataset.action, saved.mock.calls.length]).toEqual([null, 'inactive', 0]);
         $(el, '[data-action="inactive"]').click();
         await flush();
         $(el, '[data-action="inactive-yes"]').click();
         await flush();
         expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'teacher', record: { id: 't-ben', active: false }, token: expect.any(String) }]);
-        expect([$(el, '.confirm'), $(el, '.status').textContent, focused().dataset.action]).toEqual([null, 'Making Ben Sample inactive.', 'schedule']);
+        expect([$(el, '.kv-ask'), $(el, '.status').textContent, focused().dataset.action]).toEqual([null, 'Making Ben Sample inactive.', 'schedule']);
         el.teacherId = 't-ana';
         await flush();
         expect($(el, '.status').textContent).toBe('');
@@ -489,5 +507,155 @@ describe('one teacher\'s week', () => {
         }
         expect($(el, '.week-nav').getAttribute('aria-label')).toBe('Choose a week');
         expect(column(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7');
+    });
+});
+
+describe('ACT-18 removing a cover from a teacher\'s week', () => {
+    const coverData = () => smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-pre', date: TUESDAY, start: '10:00', end: '11:00' }] });
+    const block = (el) => $(el, 'button.seg_cover');
+    const focused = (el) => el.shadowRoot.activeElement;
+
+    test('a cover block is a button that offers Remove; Remove asks first, and Keep and Escape send nothing', async () => {
+        const el = render(coverData(), 't-cara');
+        const saved = listen(el, 'save');
+        expect(block(el).querySelector('.sr').textContent).toBe('Tuesday, December 8, 10:00 AM to 11:00 AM: covering Pre-K.');
+        expect(block(el).querySelectorAll('.sr')[1].textContent).toBe(' Remove this cover.');
+        expect(block(el).className).toContain('kv-target');
+        block(el).click();
+        await flush();
+        expect($(el, '.kv-ask p').textContent).toBe('Remove this cover? Cara Float covering Pre-K, Tuesday, December 8, 10:00 AM to 11:00 AM.');
+        expect($(el, '.kv-ask').getAttribute('aria-label')).toBe('Remove this cover');
+        expect(focused(el).dataset.action).toBe('cover-remove');
+        expect(block(el).className).toContain('kv-selected');
+        $(el, '[data-action="cover-keep"]').click();
+        await flush();
+        expect($(el, '.kv-ask')).toBeNull();
+        expect(focused(el)).toBe(block(el));
+        expect(block(el).className).not.toContain('kv-selected');
+        block(el).click();
+        await flush();
+        $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await flush();
+        expect($(el, '.kv-ask')).toBeNull();
+        expect(saved).not.toHaveBeenCalled();
+        // Moving to another week puts the question away.
+        block(el).click();
+        await flush();
+        $(el, '[data-nav="next"]').click();
+        await flush();
+        expect($(el, '.kv-ask')).toBeNull();
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        block(el).click();
+        await flush();
+        $(el, '[data-nav="previous"]').click();
+        await flush();
+        $(el, '[data-nav="this"]').click();
+        await flush();
+        expect($(el, '.kv-ask')).toBeNull();
+        expect(saved).not.toHaveBeenCalled();
+    });
+
+    test('Remove sends one removeRecord with a token and settles on its own answer, in the center\'s words or Salesforce\'s', async () => {
+        const data = coverData();
+        const el = render({ ...data, words: { covering: 'subbing in', cover: 'sub' } }, 't-cara');
+        const saved = listen(el, 'save');
+        const remove = async () => {
+            block(el).click();
+            await flush();
+            $(el, '[data-action="cover-remove"]').click();
+            await flush();
+            return saved.mock.calls.at(-1)[0].detail.change;
+        };
+        const change = await remove();
+        expect(change).toEqual({ type: 'removeRecord', kind: 'cover', id: 'c1', token: change.token });
+        expect($(el, '.kv-ask')).toBeNull();
+        expect($(el, '.status').textContent).toBe("Removing Cara Float's sub.");
+        expect(focused(el)).toBe($(el, `.day-head[data-date="${TUESDAY}"]`));
+        el.saved = { token: 'another', ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Removing Cara Float's sub.");
+        el.saved = { token: change.token, ok: false, error: 'insufficient access rights on object id.' };
+        await flush();
+        expect($(el, '.status').textContent).toBe("Sub for Cara Float in Pre-K on Tuesday, December 8 wasn't removed: insufficient access rights on object id.");
+        const again = await remove();
+        el.data = { ...data, covers: [], words: { covering: 'subbing in', cover: 'sub' } };
+        el.saved = { token: again.token, ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe('Removed: Cara Float is no longer subbing in Pre-K on Tuesday, December 8, 10:00 AM to 11:00 AM.');
+        expect(block(el)).toBeNull();
+    });
+
+    test('another teacher clears the question and any removal waited for; a cover no longer held asks nothing', async () => {
+        const data = coverData();
+        const el = render(data, 't-cara');
+        block(el).click();
+        await flush();
+        $(el, '[data-action="cover-remove"]').click();
+        const token = listen(el, 'save');
+        el.teacherId = 't-ana';
+        el.saved = { token: 'teacher-week-1', ok: true, error: null };
+        await flush();
+        expect($(el, '.status').textContent).toBe('');
+        expect(token).not.toHaveBeenCalled();
+        el.teacherId = 't-cara';
+        await flush();
+        el.data = { ...data, covers: data.covers.map((c) => ({ ...c, id: 'c-other' })) };
+        await flush();
+        // The block now names a cover that was replaced under it: choosing a stale one asks nothing.
+        const stale = block(el);
+        stale.dataset.coverId = 'missing';
+        stale.click();
+        await flush();
+        expect($(el, '.kv-ask')).toBeNull();
+    });
+});
+
+describe('TEACH-14 SHOW-31 one meaning for grey on every week (U13)', () => {
+    test('closed time before opening and after closing is the grey of closed time, left out for a screen reader; break and planning time are white with a line and their words', () => {
+        const data = smallCenter({
+            center: { ...smallCenter().center, openTime: '08:00', closeTime: '17:00' },
+            usualBlocks: [...smallCenter().usualBlocks, { id: 'b5', teacherId: 't-ana', kind: 'break', weekday: 1, start: '12:00', end: '12:30' }]
+        });
+        const el = render(data, 't-ana');
+        // The grid runs 7 AM to 6 PM (Ana works 7:00 to 6:00); the center is open 8:00 to 5:00.
+        expect(closedBands(el, MONDAY).map((b) => [b.className, b.getAttribute('style'), b.textContent])).toEqual([
+            ['seg kv-mark-closed', 'top:0px;height:90px', 'Closed'],
+            ['seg kv-mark-closed', 'top:900px;height:90px', 'Closed']
+        ]);
+        // A sliver too short for the word stays unlabelled.
+        const late = render(smallCenter({ center: { ...smallCenter().center, closeTime: '17:50' } }), 't-ana');
+        expect(closedBands(late, MONDAY).map((b) => b.textContent.trim())).toEqual(['']);
+        // A day with no usual blocks still shows its closed time, and still says Not scheduled.
+        expect([closedBands(el, TUESDAY).length, column(el, TUESDAY).querySelector('.note').textContent]).toEqual([2, 'Not scheduled']);
+        // A break is the shared break mark: white with a line all round, its words muted (U13, as Coverage's Teachers view).
+        const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
+        expect(shared).toMatch(/\.kv-mark-shift,\s*\.kv-mark-break \{\s*background: var\(--kv-white\);\s*box-shadow: inset 0 0 0 1px var\(--kv-line\);/);
+        const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellTeacherWeek.css'), 'utf8');
+        expect(css).not.toMatch(/seg_away|seg_absent \{|seg_conflict \{|seg_onShift \{|\.confirm/);
+        expect(segs(el, MONDAY).find((s) => s.className.includes('seg_break')).className).not.toContain('kv-mark-away');
+    });
+
+    test('TEACH-20 Make inactive is a quiet text action set apart; the everyday actions keep their buttons', () => {
+        const el = render(smallCenter(), 't-ana');
+        expect($(el, '[data-action="inactive"]').className).toBe('kv-button kv-button_text kv-focus apart');
+        expect([$(el, '[data-action="absence"]').className, $(el, '[data-action="schedule"]').className]).toEqual(['kv-button kv-focus', 'kv-button kv-button_secondary kv-focus']);
+    });
+});
+
+describe('TEACH-13 TEACH-53 the week named by the days it shows, and a lead said once (U17)', () => {
+    test('TEACH-13 named first to last day shown: Monday to Friday, or the whole week when the center opens every day', () => {
+        expect($(render(smallCenter(), 't-ana'), '.week-label').textContent).toBe('December 7 to 11, 2026');
+        const everyDay = smallCenter();
+        everyDay.center = { ...everyDay.center, openWeekdays: [1, 2, 3, 4, 5, 6, 7] };
+        expect($(render(everyDay, 't-ana'), '.week-label').textContent).toBe('December 7 to 13, 2026');
+    });
+
+    test('TEACH-53 a lead qualified as lead is "Lead" alone; another role keeps "qualified as lead"', () => {
+        const data = smallCenter();
+        data.teachers = data.teachers.map((t) => (t.id === 't-ana' || t.id === 't-ben' ? { ...t, qualifiedLead: true } : t));
+        expect($(render(data, 't-ana'), '.facts').textContent).toBe('Lead');
+        expect($(render(data, 't-ben'), '.facts').textContent).toBe('Assistant · qualified as lead');
     });
 });

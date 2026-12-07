@@ -105,10 +105,10 @@ describe('SHOW-1 one visual system', () => {
 
     test('shared rules live only in the shared file, so no screen loses one by missing its copy (D68)', () => {
         const shared = fs.readFileSync(SHARED, 'utf8');
-        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid']) {
+        for (const rule of ['.sr', '.kv-row', '.kv-row-what', '.kv-tag', '.kv-on-mark', '.kv-grid', '.kv-panel', '.kv-tabs', '.kv-tab']) {
             expect([rule, new RegExp(`\\n\\${rule} \\{`).test(shared)]).toEqual([rule, true]);
         }
-        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-button\[disabled\])[\s,{:]/;
+        const copies = /(^|\n)\s*(\.sr|\.kv-row|\.kv-tag|\.kv-on-mark|\.kv-grid|\.kv-panel|\.kv-tabs?|\.kv-button\[disabled\])[\s,{:]/;
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
             expect([path.basename(file), copies.test(css)]).toEqual([path.basename(file), false]);
@@ -141,9 +141,333 @@ describe('SHOW-1 one visual system', () => {
         }
     });
 
+    test('U4 checkboxes and radios are Kvell\'s blue, set once in the shared file, never the browser\'s own (D15, D20)', () => {
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        expect(/input\[type='checkbox'\],\s*input\[type='radio'\]\s*\{\s*accent-color: var\(--kv-blue\);/.test(shared)).toBe(true);
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /accent-color/.test(fs.readFileSync(file, 'utf8'))]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('U5 every tab list is the shared segmented control (kv-tabs, kv-tab), never a look of its own', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html'))) {
+                const html = fs.readFileSync(path.join(lwc, dir, file), 'utf8');
+                for (const tag of html.match(/<[^>]*role="tablist"[^>]*>/g) ?? []) expect([file, /class="[^"]*\bkv-tabs\b/.test(tag)]).toEqual([file, true]);
+            }
+        }
+    });
+
+    test('U6 U17 icons are drawn, never a text symbol each system draws its own way (the skill\'s anti-patterns)', () => {
+        const glyph = /[\u26A0\u2713\u2714\u2716\u2717]|\\26A0|\\2713|\\2714/;
+        for (const dir of fs.readdirSync(lwc)) {
+            for (const file of fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(html|css)$/.test(f))) {
+                expect([file, glyph.test(fs.readFileSync(path.join(lwc, dir, file), 'utf8'))]).toEqual([file, false]);
+            }
+        }
+        const shared = fs.readFileSync(SHARED, 'utf8');
+        expect([/--kv-icon-warning: url\("data:image\/svg\+xml,/.test(shared), /--kv-icon-tick: url\("data:image\/svg\+xml,/.test(shared)]).toEqual([true, true]);
+    });
+
     test('every screen imports the shared style file', () => {
         for (const file of cssFiles.filter((f) => f !== SHARED)) {
             expect([path.basename(file), fs.readFileSync(file, 'utf8').includes("@import 'c/kvellStyles';")]).toEqual([path.basename(file), true]);
         }
+    });
+});
+
+/*
+ * SHOW-80: one pattern for one job (D68, D96). Each check below would have caught a drift found in
+ * the styling review: a copied tabs or panel head, a card that lifts though nobody can press it, a
+ * token the code never defined, a raw 9px, a stray breakpoint, a class with no rule.
+ *
+ * PENDING lists files whose drift belongs to another change (the frame, the grid, the home and the
+ * calendar are being fixed apart). Take a file off its list when it is fixed; never add a new one.
+ */
+const PENDING = {
+    rawValues: [],
+    breakpoints: [],
+    listResets: [],
+    copies: [],
+    bareCards: []
+};
+const strip = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+const htmlFiles = fs
+    .readdirSync(lwc)
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => path.join(lwc, dir, f)));
+const sourceFiles = fs
+    .readdirSync(lwc)
+    .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => /\.(js|html|css)$/.test(f)).map((f) => path.join(lwc, dir, f)));
+
+describe('SHOW-80 one pattern for one job, from the shared file', () => {
+    const shared = fs.readFileSync(SHARED, 'utf8');
+    const declared = new Set([...shared.matchAll(/^\s*(--kv-[a-z0-9-]+):/gm)].map((m) => m[1]));
+
+    test('every token used is defined, and every token defined is used', () => {
+        const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'styling-conventions', 'SKILL.md'), 'utf8');
+        // Set from code for one element (a widened column's width), not a token of the system.
+        const setInCode = new Set(sourceFiles.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/(--kv-[a-z0-9-]+):/g)].map((m) => m[1])).filter((t) => !declared.has(t)));
+        const used = (text) => [...text.matchAll(/var\((--kv-[a-z0-9-]+)/g)].map((m) => m[1]);
+        for (const file of sourceFiles) {
+            const missing = used(fs.readFileSync(file, 'utf8')).filter((t) => !declared.has(t) && !setInCode.has(t));
+            expect([path.basename(file), missing]).toEqual([path.basename(file), []]);
+        }
+        // The catalogue names only tokens that exist (backticked --kv-… outside its "not defined" line).
+        const named = [...skill.split('\n').filter((l) => !/not defined/i.test(l)).join('\n').matchAll(/`(--kv-[a-z0-9-]+)`/g)].map((m) => m[1]);
+        expect(named.filter((t) => !declared.has(t) && !setInCode.has(t))).toEqual([]);
+        const everywhere = sourceFiles.map((f) => fs.readFileSync(f, 'utf8').replace(/^\s*--kv-[a-z0-9-]+:/gm, '')).join('\n');
+        expect([...declared].filter((t) => !everywhere.includes(`var(${t}`))).toEqual([]);
+    });
+
+    test('spacing, corners and type sizes in a screen\'s styles are tokens, never a raw number', () => {
+        // 0, a 1px line and a 2px ring or gap are allowed; 999px is a pill. Paper (the print plan) uses pt.
+        const RAW = /(?:^|[;{\s])(padding|margin|gap|row-gap|column-gap|border-radius|font-size)(?:-[a-z]+)?\s*:([^;}]*)/g;
+        const bad = (value) => (value.replace(/var\([^)]*\)/g, '').match(/-?\d*\.?\d+(px|rem|em)\b/g) ?? []).filter((n) => !['0px', '1px', '2px', '999px', '-1px', '-2px'].includes(n));
+        for (const file of cssFiles.filter((f) => f !== SHARED && !/kvellPrintPlan/.test(f) && !PENDING.rawValues.includes(path.basename(f)))) {
+            const raw = [...strip(fs.readFileSync(file, 'utf8')).matchAll(RAW)].filter((m) => bad(m[2]).length).map((m) => `${m[1]}:${m[2].trim()}`);
+            expect([path.basename(file), raw]).toEqual([path.basename(file), []]);
+        }
+        expect(bad(' 9px')).toEqual(['9px']);
+        expect(bad(' var(--kv-space-2) 7px')).toEqual(['7px']);
+        expect(bad(' 0 calc(-1 * var(--kv-space-4))')).toEqual([]);
+    });
+
+    test('no screen keeps its own copy of the tabs, the panel head, the quiet button or the shared layouts', () => {
+        // A local rule named for a shared job: the copies that drifted (To send's tabs, Time off's panel head and quiet Remove).
+        const copies = /(^|\n)\s*\.(tabs?|panel-(?:head|title|name|kind)|quiet|kv-(?:split|list-head|group-head|count|actions|pair|box|ask|fieldset|notice|nowrap|popover))[\s,{:.]/;
+        for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.copies.includes(path.basename(f)))) {
+            expect([path.basename(file), copies.exec(strip(fs.readFileSync(file, 'utf8')))?.[2] ?? null]).toEqual([path.basename(file), null]);
+        }
+        // A grid's column list is reset by the shared kv-grid; a screen's own reset is a copy.
+        for (const file of cssFiles.filter((f) => f !== SHARED && !PENDING.listResets.includes(path.basename(f)))) {
+            expect([path.basename(file), /(^|\n)\s*\.column\s*\{[^}]*list-style/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
+        }
+        expect(copies.test('\n.tabs {')).toBe(true);
+        expect(copies.test('\n.panel-head .kv-panel-close {')).toBe(true);
+        expect(copies.test('\n.panel {')).toBe(false);
+    });
+
+    test('every tab is the shared kv-tab, chosen by aria-selected and never by kv-selected', () => {
+        for (const dir of fs.readdirSync(lwc)) {
+            const files = fs.readdirSync(path.join(lwc, dir));
+            const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const js = files.filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            for (const tag of html.match(/<[^>]*role="tab"[^>]*>/g) ?? []) {
+                const literal = /class="([^"]*)"/.exec(tag)?.[1];
+                // A class from code: the tab's className in the same component is kv-tab.
+                const ok = literal ? /\bkv-tab\b/.test(literal) : /className: '[^']*\bkv-tab\b/.test(js);
+                expect([dir, tag.slice(0, 50), ok]).toEqual([dir, tag.slice(0, 50), true]);
+            }
+            expect([dir, /className: [`'][^`']*\bkv-tab\b[^`']*kv-selected/.test(js)]).toEqual([dir, false]);
+        }
+    });
+
+    test('every card is a working surface (kv-surface) and no card sits inside another', () => {
+        for (const file of htmlFiles.filter((f) => !PENDING.bareCards.includes(path.basename(f)))) {
+            const html = fs.readFileSync(file, 'utf8');
+            const bare = [...html.matchAll(/class="([^"]*\bkv-card\b[^"]*)"/g)].map((m) => m[1]).filter((c) => !/\bkv-surface\b/.test(c));
+            expect([path.basename(file), bare]).toEqual([path.basename(file), []]);
+            // Walk the tags: a kv-card opened while another is open is a card in a card.
+            const open = [];
+            let nested = null;
+            for (const m of html.matchAll(/<(\/?)([a-z][\w-]*)([^>]*?)(\/?)>/g)) {
+                const [, closing, tag, attrs, selfClosing] = m;
+                if (/^(input|br|img|hr|meta|link|template)$/.test(tag) || selfClosing) continue;
+                if (closing) {
+                    open.pop();
+                    continue;
+                }
+                const card = /class="[^"]*\bkv-card\b/.test(attrs);
+                if (card && open.includes(true)) nested ??= attrs.trim().slice(0, 60);
+                open.push(card);
+            }
+            expect([path.basename(file), nested]).toEqual([path.basename(file), null]);
+        }
+    });
+
+    test('shadows are the shared lift and overlay, or a ring drawn inside', () => {
+        const shadowOk = (value) => value.split(/,(?![^(]*\))/).map((v) => v.trim()).every((v) =>
+            v === 'none' || /^var\(--kv-(shadow-lift|shadow-overlay)\)$/.test(v) || /^inset -?\d+(px)? -?\d+(px)?( 0)?( \d+px)? var\(--kv-[a-z0-9-]+\)$/.test(v) || /^0 0 0 2px var\(--kv-blue\)$/.test(v));
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            const bad = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/box-shadow\s*:\s*([^;}]*)/g)].map((m) => m[1].trim()).filter((v) => !shadowOk(v));
+            expect([path.basename(file), bad]).toEqual([path.basename(file), []]);
+        }
+        expect(shadowOk('0 2px 8px var(--kv-ink)')).toBe(false);
+        expect(shadowOk('inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift)')).toBe(true);
+    });
+
+    test('only the house widths break the layout: 1179.98px, 900px, 720px (721px above) and the phone, 599.98px (D94)', () => {
+        const HOUSE = ['(max-width: 1179.98px)', '(max-width: 900px)', '(max-width: 720px)', '(min-width: 721px)', '(max-width: 599.98px)'];
+        for (const file of cssFiles.filter((f) => !PENDING.breakpoints.includes(path.basename(f)))) {
+            const widths = [...strip(fs.readFileSync(file, 'utf8')).matchAll(/\((?:max|min)-width:[^)]*\)/g)].map((m) => m[0]).filter((w) => !HOUSE.includes(w));
+            expect([path.basename(file), widths]).toEqual([path.basename(file), []]);
+        }
+    });
+
+    test('every control has the keyboard ring, and every animation stops under reduced motion', () => {
+        const RING = /\b(kv-focus|kv-link|kv-tab|kv-chip|kv-button|kv-row)\b/;
+        for (const file of htmlFiles) {
+            const html = fs.readFileSync(file, 'utf8');
+            // A class from code may be built in a shared module the component imports (kvellGrid, kvellRoundUp).
+            const own = fs.readFileSync(file.replace(/\.html$/, '.js'), 'utf8');
+            const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+            const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
+                // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
+                .filter((tag) => !/tabindex="-1"/.test(tag) && !/aria-hidden="true"/.test(tag));
+            for (const tag of controls) {
+                const literal = /class="([^"]*)"/.exec(tag)?.[1];
+                const ok = literal !== undefined ? RING.test(literal) : RING.test(js);
+                expect([path.basename(file), tag.slice(0, 70), ok]).toEqual([path.basename(file), tag.slice(0, 70), true]);
+            }
+        }
+        for (const file of cssFiles) {
+            const css = strip(fs.readFileSync(file, 'utf8'));
+            if (!/animation\s*:\s*(?!none)/.test(css)) continue;
+            expect([path.basename(file), /prefers-reduced-motion: reduce[\s\S]*animation: none/.test(css)]).toEqual([path.basename(file), true]);
+        }
+    });
+
+    test('every class a template uses has a rule, or is a hook its own code or tests look for', () => {
+        const hooks = new Set(['scroller', 'body', 'hour', 'column', 'seg', 'line', 'lines', 'head', 'gutter', 'seg-label', 'nav', 'cover', 'day', 'option', 'option-text', 'facts', 'effects',
+            // Time off's two sections, which the frame's tests look for.
+            'split']);
+        const missing = [];
+        for (const dir of fs.readdirSync(lwc)) {
+            const files = fs.readdirSync(path.join(lwc, dir));
+            const html = files.filter((f) => f.endsWith('.html')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            if (!html) continue;
+            const own = files.filter((f) => f.endsWith('.css')).map((f) => fs.readFileSync(path.join(lwc, dir, f), 'utf8')).join('\n');
+            const testsDir = path.join(lwc, dir, '__tests__');
+            const code = [...files.filter((f) => f.endsWith('.js')).map((f) => path.join(lwc, dir, f)),
+                ...(fs.existsSync(testsDir) ? fs.readdirSync(testsDir).map((f) => path.join(testsDir, f)) : [])].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+            const used = [...html.matchAll(/class="([^"{]+)"/g)].flatMap((m) => m[1].trim().split(/\s+/));
+            for (const name of new Set(used)) {
+                const esc = name.replace(/[-]/g, '\\-');
+                const ruled = [own, shared].some((css) => new RegExp(`\\.${esc}(?![\\w-])`).test(css));
+                const hook = hooks.has(name) || name.startsWith('kv-mark-') || new RegExp(`\\.${esc}(?![\\w-])|['"\` ]${esc}['"\` ]`).test(code);
+                if (!ruled && !hook) missing.push(`${dir}: ${name}`);
+            }
+        }
+        expect(missing).toEqual([]);
+    });
+});
+
+/*
+ * U1: the side panel holds what is in it. jsdom has no layout, so the teacher editor is rendered here
+ * (its real markup), then laid out with the real styles in a throwaway headless Chrome at 1440px
+ * (the panel beside the list) and 1024px (the drawer). It fails when anything is wider than the
+ * 380px panel: a cut-off Close or Remove, half a Role box, a card's missing right border.
+ */
+/* global document */
+describe('the side panel holds its content (U1)', () => {
+    const { createElement } = require('lwc');
+    const { spawnSync } = require('child_process');
+    const os = require('os');
+    const KvellTeachers = require('c/kvellTeachers').default;
+    const { smallCenter, MONDAY } = require('../preview/testCenters');
+
+    const CHROMES = [process.env.CHROME_PATH, '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
+    const chrome = CHROMES.find((p) => p && fs.existsSync(p));
+    const LONG_NAME = 'Alexandria Montgomery-Fitzgeraldine Okoro'; // 40 characters and more
+    const LONG_ROOM = 'Sunflower Butterfly Garden Toddler Room 2';
+
+    /** The teacher editor's markup, a 40-character name chosen, with a long room, a break and planning time. */
+    async function editorMarkup() {
+        const data = smallCenter();
+        data.rooms = [...data.rooms, { id: 'r-long', name: LONG_ROOM, displayOrder: 3, active: true, childCount: 8, ageGroupIds: ['tod'] }];
+        data.teachers = [...data.teachers, { id: 't-long', name: LONG_NAME, role: 'assistant', active: true, email: 'alexandria.montgomery@example.invalid' }];
+        data.usualBlocks = [...data.usualBlocks,
+            { id: 'l1', teacherId: 't-long', kind: 'room', roomId: 'r-long', weekday: 1, start: '07:30', end: '17:30' },
+            { id: 'l2', teacherId: 't-long', kind: 'break', weekday: 1, start: '10:15', end: '10:45' },
+            { id: 'l3', teacherId: 't-long', kind: 'planning', weekday: 1, start: '12:00', end: '13:00', note: 'Planning with the lead teacher of the room' }];
+        const el = createElement('c-kvell-teachers', { is: KvellTeachers });
+        el.data = data;
+        el.today = MONDAY;
+        document.body.appendChild(el);
+        el.shadowRoot.querySelector('.kv-row[data-id="t-long"]').click();
+        await Promise.resolve();
+        const html = el.shadowRoot.innerHTML;
+        document.body.removeChild(el);
+        return html;
+    }
+
+    /** Lay the markup out in Chrome at one width; what overflows the panel, by tag, class and text. */
+    function overflowAt(markup, width, height) {
+        const css = [SHARED, path.join(lwc, 'kvellTeachers', 'kvellTeachers.css')]
+            .map((f) => fs.readFileSync(f, 'utf8').replace("@import 'c/kvellStyles';", '')).join('\n');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvell-panel-'));
+        const page = path.join(dir, 'panel.html');
+        fs.writeFileSync(page, `<!doctype html><html><head><meta charset="utf-8"><title>-</title></head><body style="margin:0"><div id="host"></div><script>
+            const root = document.getElementById('host').attachShadow({ mode: 'open' });
+            // A scrollbar that takes room, as on Windows (where centers run Kvell) and Linux CI, and a wide font
+            // (Verdana where it exists) standing in for whatever font a center's computers use; a Mac hides both.
+            root.innerHTML = '<style>::-webkit-scrollbar { width: 15px; height: 15px; } :host, * { font-family: Verdana !important; } ' + ${JSON.stringify(css)} + '</style>' + ${JSON.stringify(markup)};
+            const panel = root.querySelector('.kv-panel');
+            const edge = panel.getBoundingClientRect().right + 0.5;
+            const out = [...panel.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().width && e.getBoundingClientRect().right > edge)
+                .map((e) => e.tagName.toLowerCase() + '.' + e.className + ' "' + e.textContent.trim().slice(0, 30) + '"');
+            if (panel.scrollWidth > panel.clientWidth) {
+                out.unshift('panel scrolls sideways: ' + panel.scrollWidth + ' > ' + panel.clientWidth);
+                // Name the widest things inside, so the cause shows in the failure.
+                const inner = panel.getBoundingClientRect().left + panel.clientWidth + 0.5;
+                for (const e of panel.querySelectorAll('*')) if (e.getBoundingClientRect().right > inner) out.push('wider: ' + e.tagName.toLowerCase() + '.' + e.className + ' ' + Math.round(e.getBoundingClientRect().width));
+            }
+            document.title = JSON.stringify({ width: Math.round(panel.getBoundingClientRect().width), out });
+        </script></body></html>`);
+        const args = ['--headless=new', '--disable-gpu', '--no-first-run', '--disable-extensions', `--user-data-dir=${path.join(dir, 'profile')}`,
+            `--window-size=${width},${height}`, '--virtual-time-budget=2000', '--dump-dom', `file://${page}`];
+        if (process.env.CI) args.unshift('--no-sandbox');
+        const run = spawnSync(chrome, args, { encoding: 'utf8', timeout: 30000 });
+        fs.rmSync(dir, { recursive: true, force: true });
+        const title = /<title>([^<]*)<\/title>/.exec(run.stdout ?? '');
+        if (!title || title[1] === '-') throw new Error(`Chrome gave no answer: ${run.error?.message ?? run.stderr}`);
+        return JSON.parse(title[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
+    }
+
+    test('TEACH-4 at 1440px and in the 1024px drawer, nothing in the teacher panel is wider than its 380px', async () => {
+        // Missing evidence is never a pass: with no Chrome to lay it out, this fails and says so.
+        expect([chrome ? 'Chrome found' : 'No Chrome: set CHROME_PATH to a Chrome or Chromium']).toEqual(['Chrome found']);
+        const markup = await editorMarkup();
+        expect(markup).toContain(LONG_NAME);
+        expect(markup).toContain('Planning time');
+        expect(overflowAt(markup, 1440, 900)).toEqual({ width: 380, out: [] });
+        expect(overflowAt(markup, 1024, 768)).toEqual({ width: 380, out: [] });
+    }, 90000);
+});
+
+/*
+ * Round 4 of the UI review: keyboard focus has a look of its own (U1), and the narrow-window drawer
+ * dims what it covers (U25). Both are in the shared file only, so every screen has them.
+ */
+describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
+    const shared = strip(fs.readFileSync(SHARED, 'utf8'));
+    const rules = [...shared.matchAll(/([^{}]+)\{([^}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+    const body = (selector) => rules.find(([s]) => s.split(/,\s*/).includes(selector))?.[1] ?? '';
+    const shadow = (selector) => /box-shadow:\s*([^;]+);/.exec(body(selector))?.[1] ?? '';
+
+    test('SHOW-93 U1 keyboard focus never looks like chosen: a deep blue halo with a white gap, off the edge where a chosen outline sits', () => {
+        const ring = /--kv-focus-ring:\s*([^;]+);/.exec(shared)[1];
+        expect(ring).toBe('0 0 0 2px var(--kv-white), 0 0 0 5px var(--kv-blue-deep)');
+        // Every control takes the halo, not a blue line; the outline stays only as a transparent one for high-contrast mode.
+        for (const selector of ['.kv-focus:focus-visible', '.kv-button:focus-visible', '.kv-link:focus-visible', '.kv-tab:focus-visible', '.kv-chip:focus-visible']) {
+            expect([selector, shadow(selector), /outline: 2px solid transparent;/.test(body(selector))]).toEqual([selector, 'var(--kv-focus-ring)', true]);
+        }
+        expect(shadow('.kv-row:focus-visible')).toBe('var(--kv-focus-ring-inside)');
+        // Chosen is the blue tint and a blue line inset on the edge; focus is never that, and chosen keeps it when focused.
+        expect([shadow('.kv-selected'), shadow('.kv-focus:focus-visible') === shadow('.kv-selected')]).toEqual(['inset 0 0 0 2px var(--kv-blue)', false]);
+        expect(shadow('.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring)');
+        expect(shadow('.kv-row.kv-selected:focus-visible')).toBe('inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep)');
+        // No screen draws a focus look of its own.
+        for (const file of cssFiles.filter((f) => f !== SHARED)) {
+            expect([path.basename(file), /:focus-visible[^{]*\{[^}]*(outline|box-shadow)\s*:/.test(strip(fs.readFileSync(file, 'utf8')))]).toEqual([path.basename(file), false]);
+        }
+    });
+
+    test('SHOW-94 U25 below 1180px the open drawer dims what it covers, on the overlay plane', () => {
+        const narrow = shared.slice(shared.indexOf('@media (max-width: 1179.98px)'));
+        const open = /\.kv-panel\.kv-panel-open \{([^}]*)\}/.exec(narrow)[1];
+        expect(/box-shadow: var\(--kv-shadow-overlay\), 0 0 0 100vmax var\(--kv-scrim\);/.test(open)).toBe(true);
+        expect(/--kv-scrim: rgba\(43, 42, 39, 0\.32\);/.test(shared)).toBe(true);
     });
 });

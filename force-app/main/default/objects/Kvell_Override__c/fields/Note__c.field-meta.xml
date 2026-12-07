@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Note__c</fullName>
+    <description>The admin's optional note on why the room is fine, shown in Assign cover. Never children's names.</description>
+    <inlineHelpText>Optional. Why the room is fine (for example, a field trip). Don't write children's names.</inlineHelpText>
+    <label>Note</label>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

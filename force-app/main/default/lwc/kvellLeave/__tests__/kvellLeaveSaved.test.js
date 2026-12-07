@@ -1,0 +1,162 @@
+import { createElement } from 'lwc';
+import KvellLeave from 'c/kvellLeave';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
+// Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.
+function data(overrides = {}) {
+    const d = smallCenter();
+    d.center = { ...d.center, absenceReasons: ['Sick'] };
+    return { ...d, requests: [], range: { from: '2026-12-01', to: '2026-12-31' }, ...overrides };
+}
+
+function render(d = data()) {
+    const el = createElement('c-kvell-leave', { is: KvellLeave });
+    el.data = d;
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    return el;
+}
+
+const flush = () => Promise.resolve();
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
+const saves = (el) => {
+    const handler = jest.fn();
+    el.addEventListener('save', handler);
+    return () => handler.mock.calls.map((c) => c[0].detail.change);
+};
+async function click(el, sel) {
+    $(el, sel).click();
+    await flush();
+}
+async function setField(root, sel, value, type = 'change') {
+    const node = root.querySelector(sel);
+    if (node.type === 'checkbox') node.checked = value;
+    else node.value = value;
+    node.dispatchEvent(new CustomEvent(type));
+    await flush();
+}
+async function record(el, teacherId, date = MONDAY) {
+    await click(el, '[role="tab"][data-section="absences"]');
+    await click(el, '[data-action="record"]');
+    const form = $(el, '[data-panel="record"]');
+    await setField(form, 'input[data-field="teacherId"]', '', 'input');
+    form.querySelector(`[role="option"][data-id="${teacherId}"]`).click();
+    await flush();
+    await setField(form, 'input[data-field="date"]', date);
+    await click(el, '[data-action="save-absence"]');
+}
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    jest.restoreAllMocks();
+});
+
+describe('LEAVE-60 after recording an absence, Kvell says what it does to that day and closes the form', () => {
+    test('LEAVE-60 Save waits for its answer, then closes Record absence and counts the rooms under, with the way to Coverage', async () => {
+        const el = render();
+        const sent = saves(el);
+        const opened = jest.fn();
+        el.addEventListener('openday', opened);
+        await record(el, 't-ben');
+        expect(text($(el, '.note span'))).toBe('Saving: Ben Sample, Mon, Dec 7, whole day…');
+        expect($(el, '[data-action="save-absence"]').getAttribute('aria-disabled')).toBe('true');
+        // A second press sends nothing more.
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toHaveLength(1);
+        expect(text($(el, '.note span'))).toBe('Still saving the last one…');
+        // An answer to another change settles nothing.
+        el.saved = { token: 'other', ok: true };
+        await flush();
+        expect($(el, '[data-panel="record"]')).not.toBeNull();
+        // The records arrive with the absence, then the answer.
+        el.data = data({ absences: [{ id: 'a-new', teacherId: 't-ben', date: MONDAY, start: null, end: null, reason: null }] });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        await flush();
+        expect(text($(el, '.note span'))).toBe('Saved: Ben Sample, Mon, Dec 7, whole day. 1 room is under on Mon, Dec 7.');
+        expect($(el, '[data-panel="record"]')).toBeNull();
+        const link = $(el, '[data-action="openday"]');
+        expect([link.className, text(link)]).toEqual(['kv-link kv-link_forward kv-focus', 'Open Mon, Dec 7 in Coverage']);
+        link.click();
+        expect(opened.mock.calls[0][0].detail).toEqual({ date: MONDAY });
+    });
+
+    test('LEAVE-60 several rooms under, none under, a closed day, and the center\'s words', async () => {
+        const words = { room: 'classroom', rooms: 'classrooms', under: 'short' };
+        const both = render(data({ words }));
+        const sent = saves(both);
+        await record(both, 't-dov');
+        both.data = data({ words, absences: [{ id: 'x1', teacherId: 't-dov', date: MONDAY }, { id: 'x2', teacherId: 't-ana', date: MONDAY }] });
+        both.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($(both, '.note span'))).toBe('Saved: Dov Test, Mon, Dec 7, whole day. 2 classrooms are short on Mon, Dec 7.');
+
+        const fine = render();
+        const fineSent = saves(fine);
+        await record(fine, 't-cara');
+        fine.saved = { token: fineSent()[0].token, ok: true };
+        await flush();
+        expect(text($(fine, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. Every room is covered on Mon, Dec 7.');
+
+        const closedData = data();
+        closedData.center = { ...closedData.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Snow day', closed: true, roomIds: [] }] };
+        const closed = render(closedData);
+        const closedSent = saves(closed);
+        await record(closed, 't-cara');
+        closed.saved = { token: closedSent()[0].token, ok: true };
+        await flush();
+        expect(text($(closed, '.note span'))).toBe('Saved: Cara Float, Mon, Dec 7, whole day. The center is closed on Mon, Dec 7.');
+    });
+
+    test('LEAVE-60 a refusal keeps the form as typed, says why, and Save works again', async () => {
+        const el = render();
+        const sent = saves(el);
+        await record(el, 't-ben');
+        el.saved = { token: sent()[0].token, ok: false, error: 'Salesforce was busy.' };
+        await flush();
+        expect(text($(el, '.note span'))).toBe('Not saved: Salesforce was busy. It is still in the form; Save tries again.');
+        const form = $(el, '[data-panel="record"]');
+        expect([form.querySelector('input[data-field="teacherId"]').dataset.chosen, $(el, '[data-action="save-absence"]').getAttribute('aria-disabled')]).toEqual(['t-ben', null]);
+        await click(el, '[data-action="save-absence"]');
+        expect(sent()).toHaveLength(2);
+        el.saved = { token: sent()[1].token, ok: false };
+        await flush();
+        expect(text($(el, '.note span'))).toBe('Not saved: the absence could not be saved. It is still in the form; Save tries again.');
+    });
+});
+
+describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and added', () => {
+    test('LEAVE-61 with the address set in Setup, the note says to forward to it, shows it and copies it', async () => {
+        const writeText = jest.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+        const d = data();
+        d.center = { ...d.center, kvellEmail: ' kvell@requests.example.invalid ' };
+        const el = render(d);
+        expect(text($(el, '[data-note="not-built"]'))).toBe("Forward a teacher's email to Kvell's own address, below, and it arrives here as a new request. The teacher form is not built yet.");
+        expect(text($(el, '[data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
+        await click(el, '[data-action="copy-address"]');
+        await flush();
+        expect(writeText).toHaveBeenCalledWith('kvell@requests.example.invalid');
+        expect(text($(el, '[data-note="address"] [role="status"]'))).toBe('Copied.');
+        // Add request shows it too.
+        await click(el, '[data-action="add"]');
+        expect($$(el, '[data-note="address"]')).toHaveLength(1);
+        expect(text($(el, '[data-panel="add"] [data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
+    });
+
+    test('LEAVE-61 when the browser won\'t copy it says to select it; with no address the note says who has it, and no address shows', async () => {
+        Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) }, configurable: true });
+        const d = data();
+        d.center = { ...d.center, kvellEmail: 'kvell@requests.example.invalid' };
+        const el = render(d);
+        await click(el, '[data-action="copy-address"]');
+        await flush();
+        expect(text($(el, '[data-note="address"] [role="status"]'))).toBe("Couldn't copy here. Select the address and copy it.");
+        const none = render(data());
+        expect($(none, '[data-note="address"]')).toBeNull();
+        expect(text($(none, '[data-note="not-built"]'))).toContain('whoever set up Kvell has it');
+    });
+});

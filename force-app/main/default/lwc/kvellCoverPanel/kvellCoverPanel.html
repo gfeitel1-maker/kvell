@@ -1,29 +1,141 @@
 <template>
-    <section class="panel kv-card kv-surface kv-enter" role="dialog" aria-label={heading} onkeydown={handleKeydown}>
-        <header class="panel-head">
-            <h2 class="kv-title">{heading}</h2>
-            <button class="kv-button kv-button_secondary kv-focus" data-close onclick={handleClose}>{closeLabel}</button>
+    <section class={panelClass} role="region" aria-label={heading} onkeydown={handleKeydown}>
+        <!-- The approved Option B head (D80, U2): the room at panel-title size, what this is and when in a muted line, a small Collapse. -->
+        <header class="top kv-panel-head">
+            <div class="kv-panel-heading">
+                <h2 class="kv-panel-title">{roomTitle}</h2>
+                <p class="kv-panel-kind">{kindLine}</p>
+            </div>
+            <button class="collapse kv-button kv-button_secondary kv-button_small kv-focus" data-close onclick={handleClose}>
+                <svg lwc:if={inPlace} class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.5 4.5L6 8l-3.5 3.5M13.5 4.5L10 8l3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg>{closeLabel}
+            </button>
         </header>
-        <p lwc:if={isEmpty} class="kv-muted">{emptyText}</p>
-        <ul class="options">
-            <template for:each={rows} for:item="row">
-                <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
-                    <div class="option-text">
-                        <span class="option-name">{row.name}</span>
-                        <ul class="facts kv-muted">
-                            <template for:each={row.facts} for:item="fact">
-                                <li key={fact.key}>{fact.text}</li>
-                            </template>
-                        </ul>
-                        <ul lwc:if={row.hasEffects} class="effects kv-alert">
-                            <template for:each={row.effects} for:item="effect">
-                                <li key={effect.key}>⚠ {effect.text}</li>
-                            </template>
-                        </ul>
+        <div class="body" onscroll={measure}>
+            <p lwc:if={summaryShown} class="summary" data-summary>{summary}</p>
+            <!-- A stretch the admin marked fine (D92): who, until when and why, with Remove the mark, asked first (ACT-61). -->
+            <div lwc:if={fine} class="fine" data-fine>
+                <p class="fine-words">
+                    <svg class="fine-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"></circle><path d="M5.2 8.2l1.9 1.9 3.7-3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+                    <span>{fineText}</span>
+                </p>
+                <p lwc:if={fineNote} class="fine-note kv-label">{fineNote}</p>
+                <div class="fine-actions">
+                    <template lwc:if={askingFine}>
+                        <span class="kv-label">{askFineQuestion}</span>
+                        <button class="kv-button kv-button_small kv-focus" data-action="remove-fine" onclick={handleRemoveFine}>Remove the mark</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-fine" onclick={handleKeepFine}>Keep</button>
+                    </template>
+                    <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove-fine" onclick={handleAskRemoveFine}>Remove the mark</button>
+                </div>
+            </div>
+            <!-- Under here, but the admin knows it isn't (fewer children, D92): mark it fine for a time on this day (ACT-60). -->
+            <template lwc:elseif={canMarkFine}>
+                <form lwc:if={marking} class="fine" data-fine-form onsubmit={handleSaveFine} novalidate>
+                    <p class="fine-title">{markTitle}</p>
+                    <p class="fine-hint kv-label">This day only. After the time it is marked fine until, Kvell judges the room again.</p>
+                    <div class="kv-pair">
+                        <label class="kv-field">
+                            <span>From</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="start" value={fineDraft.start} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={handleFineInput} />
+                        </label>
+                        <label class="kv-field">
+                            <span>Until</span>
+                            <input class="kv-input" type="time" step="300" data-fine-field="end" value={fineDraft.end} aria-invalid={fineInvalid} aria-describedby="fine-error" oninput={handleFineInput} />
+                        </label>
                     </div>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} data-teacher-id={row.teacherId} onclick={handleChoose}>Choose</button>
-                </li>
+                    <span lwc:if={fineErrorShown} id="fine-error" class="kv-error" data-fine-error role="alert">{fineError}</span>
+                    <label class="kv-field">
+                        <span>Note (optional)</span>
+                        <input class="kv-input" type="text" maxlength="255" data-fine-field="note" value={fineDraft.note} aria-describedby="fine-note-hint" oninput={handleFineInput} />
+                        <span id="fine-note-hint" class="kv-label" data-fine-note-hint>Why it's fine, such as a field trip. Don't write children's names.</span>
+                    </label>
+                    <div class="fine-actions">
+                        <button type="submit" class="kv-button kv-button_small kv-focus" data-action="save-fine">Mark it fine</button>
+                        <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="cancel-fine" onclick={handleCancelFine}>Cancel</button>
+                    </div>
+                </form>
+                <button lwc:else class="mark-fine kv-button kv-button_secondary kv-button_small kv-focus" data-action="mark-fine" onclick={handleMarkFine}>It's fine: fewer children</button>
             </template>
-        </ul>
+            <template lwc:if={hasCovers}>
+                <h3 lwc:if={isAssign} class="section-head kv-label">{coversHeading}</h3>
+                <ul class="options">
+                    <template for:each={coverRows} for:item="row">
+                        <li key={row.id} class="option" data-cover-id={row.id}>
+                            <div class="option-text">
+                                <span class="option-name">{row.name}</span>
+                                <ul class="facts kv-muted">
+                                    <li>{row.times}</li>
+                                </ul>
+                            </div>
+                            <div class="option-actions">
+                                <template lwc:if={row.confirming}>
+                                    <span class="kv-label">{removeQuestion}</span>
+                                    <button class="kv-button kv-button_small kv-focus" data-action="remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleRemove}>Remove</button>
+                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep" data-cover-id={row.id} onclick={handleKeep}>Keep</button>
+                                </template>
+                                <button lwc:else class="kv-button kv-button_text kv-focus" data-action="ask-remove" data-cover-id={row.id} aria-label={row.removeLabel} onclick={handleAskRemove}>Remove</button>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+            </template>
+            <p lwc:if={isEmpty} class="kv-empty">{emptyText}</p>
+            <template lwc:if={isAssign}>
+                <template lwc:if={hasOptions}>
+                    <!-- Type part of a name to narrow the list, which stays alphabetical (U2, D23). Its label is the
+                         section's only one, set apart from who is covering above it (U4). -->
+                    <label class={findClass}>
+                        <span>{findLabel}</span>
+                        <input class="kv-input" type="search" autocomplete="off" data-find value={search} oninput={handleFind} />
+                    </label>
+                    <p class="kv-label shown" role="status">{shownText}</p>
+                </template>
+                <ul class="options">
+                    <template for:each={rows} for:item="row">
+                        <li key={row.teacherId} class="option" data-teacher-id={row.teacherId}>
+                            <div class="option-text">
+                                <span class="option-name">{row.name}</span>
+                                <ul class="facts kv-muted" id={row.factsId}>
+                                    <template for:each={row.facts} for:item="fact">
+                                        <li key={fact.key}>{fact.text}</li>
+                                    </template>
+                                </ul>
+                                <!-- Their break or planning time this cover would take, as a fact (SHOW-86, D26). -->
+                                <ul lwc:if={row.hasLost} class="lost" id={row.lostId}>
+                                    <template for:each={row.lost} for:item="line">
+                                        <li key={line.key} class="kv-warning">{line.text}<span class="when">{line.when}</span>{line.after}</li>
+                                    </template>
+                                </ul>
+                                <ul lwc:if={row.hasEffects} class="effects" id={row.effectsId}>
+                                    <template for:each={row.effects} for:item="effect">
+                                        <li key={effect.key} class="effect">
+                                            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>
+                                            <span>{effect.text}<span lwc:if={effect.when} class="when">{effect.when}</span></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" aria-label={row.chooseLabel} aria-describedby={row.describedBy} data-teacher-id={row.teacherId} onclick={handleChoose}>Assign</button>
+                            <!-- How to reach them, from their record, to call someone in (SHOW-85), and on the same
+                                 line a note for the admin alone, in this window only, never saved (ACT-66). -->
+                            <div class="reach">
+                                <span lwc:if={row.hasContact} class="contact">
+                                    <!-- Out of the Tab order, so each teacher is two stops (Assign, the tick), not four (U4). -->
+                                    <a lwc:if={row.emailHref} class="kv-link kv-focus" href={row.emailHref} aria-label={row.emailLabel} tabindex="-1">{row.email}</a>
+                                    <span lwc:elseif={row.email} class="kv-muted">{row.email}</span>
+                                    <a lwc:if={row.mobileHref} class="kv-link kv-focus" href={row.mobileHref} aria-label={row.mobileLabel} tabindex="-1">{row.mobile}</a>
+                                    <span lwc:elseif={row.mobile} class="kv-muted">{row.mobile}</span>
+                                </span>
+                                <label class="asked kv-check">
+                                    <input type="checkbox" class="kv-focus" data-asked={row.teacherId} aria-label={row.askedLabel} checked={row.asked} onchange={handleAsked} />
+                                    <span>Asked, waiting</span>
+                                </label>
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+                <p lwc:if={noMatches} class="kv-muted no-match">{noMatchText}</p>
+            </template>
+        </div>
     </section>
 </template>

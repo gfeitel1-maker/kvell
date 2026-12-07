@@ -1,16 +1,16 @@
 import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import loadCenter from '@salesforce/apex/KvellController.loadCenter';
-import addCover from '@salesforce/apex/KvellController.addCover';
-import { createRecord, updateRecord, deleteRecord } from 'lightning/uiRecordApi';
+import applyChange from '@salesforce/apex/KvellController.applyChange';
+import changesSince from '@salesforce/apex/KvellController.changesSince';
+import loadHistory from '@salesforce/apex/KvellController.loadHistory';
+import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('@salesforce/apex/KvellController.addCover', () => ({ default: jest.fn() }), { virtual: true });
-jest.mock('lightning/uiRecordApi', () => ({ createRecord: jest.fn(), updateRecord: jest.fn(), deleteRecord: jest.fn() }), { virtual: true });
-
-// The record service's real refusal: a generic wrapper in `message`, the rule's own words in `output`.
-const WRAPPER = 'An error occurred while trying to update the record. Please try again.';
-const refusal = (output) => ({ body: { message: WRAPPER, statusCode: 400, output: { errors: [], fieldErrors: {}, ...output } } });
+jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.changesSince', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.loadHistory', () => ({ default: jest.fn() }), { virtual: true });
+jest.mock('@salesforce/apex/KvellController.sendMessages', () => ({ default: jest.fn() }), { virtual: true });
 
 // Made-up records, shaped as the Apex loader returns them.
 const RECORDS = {
@@ -19,7 +19,11 @@ const RECORDS = {
     teachers: [{ Id: 't1', Name: 'Ana Example', Role__c: 'Lead', Active__c: true }]
 };
 const NOW = Date.UTC(2026, 11, 8, 3, 0); // Monday 10 PM in New York, already Tuesday in UTC
+const SEEN = '2026-12-08T03:00:00.000Z'; // Salesforce's clock, as changesSince gives it
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = async () => {
+    for (let i = 0; i < 6; i++) await flush();
+};
 
 function render() {
     const el = createElement('c-kvell-salesforce-app', { is: KvellSalesforceApp });
@@ -27,24 +31,29 @@ function render() {
     return el;
 }
 const app = (el) => el.shadowRoot.querySelector('c-kvell-app');
+const save = (el, change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
+const need = (el, detail) => app(el).dispatchEvent(new CustomEvent('needdata', { detail }));
+const alertText = (el) => el.shadowRoot.querySelector('[role="alert"]')?.textContent;
+/** Every change sent to Kvell's door, as the door reads it. */
+const doorCalls = () => applyChange.mock.calls.map((c) => JSON.parse(c[0].change));
 
+let entries = 0;
 beforeEach(() => {
+    entries = 0;
     jest.spyOn(Date, 'now').mockReturnValue(NOW);
     loadCenter.mockResolvedValue(RECORDS);
-    addCover.mockResolvedValue('v1');
-    createRecord.mockImplementation(({ apiName }) => Promise.resolve({ id: `new-${apiName}` }));
-    updateRecord.mockResolvedValue({});
-    deleteRecord.mockResolvedValue();
+    changesSince.mockResolvedValue({ now: SEEN, me: 'u1', entries: [] });
+    applyChange.mockImplementation(() => Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} }));
 });
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
     jest.restoreAllMocks();
     loadCenter.mockReset();
-    addCover.mockReset();
-    createRecord.mockReset();
-    updateRecord.mockReset();
-    deleteRecord.mockReset();
+    applyChange.mockReset();
+    changesSince.mockReset();
+    loadHistory.mockReset();
+    sendMessages.mockReset();
 });
 
 describe('Kvell in Salesforce', () => {
@@ -74,7 +83,8 @@ describe('Kvell in Salesforce', () => {
         let finishFirst;
         loadCenter.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
         const el = render();
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+        await flush();
+        need(el, { date: '2027-02-01' });
         await flush();
         finishFirst(RECORDS);
         await flush();
@@ -85,44 +95,97 @@ describe('Kvell in Salesforce', () => {
     test('ACT-2 ACT-3 loads again only when a date outside what it holds is chosen', async () => {
         const el = render();
         await flush();
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-08' } }));
+        need(el, { date: '2026-12-08' });
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(1);
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+        need(el, { date: '2027-02-01' });
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-01-25', toDate: '2027-03-04' });
         // Late in a month the load starts on the 1st, so the home's month is whole; still under 62 days.
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-05-31' } }));
+        need(el, { date: '2027-05-31' });
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-05-01', toDate: '2027-07-01' });
     });
 
-    test('ACT-6 ACT-8 saves a chosen cover, then reloads so the grid shows it', async () => {
+    test('HIST-3 Salesforce\'s time is read before the records, and every change carries it as what the admin saw', async () => {
+        const order = [];
+        changesSince.mockImplementation(() => (order.push('time'), Promise.resolve({ now: SEEN, me: 'u1', entries: [] })));
+        loadCenter.mockImplementation(() => (order.push('records'), Promise.resolve(RECORDS)));
+        const el = render();
+        await flush();
+        expect(order).toEqual(['time', 'records']);
+        expect(changesSince).toHaveBeenCalledWith({ since: null });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
+        await settle();
+        expect(doorCalls()[0].seen).toBe(SEEN);
+    });
+
+    test('HIST-1 ACT-6 ACT-8 a chosen cover goes through Kvell\'s door, then the records reload so the grid shows it', async () => {
         const el = render();
         await flush();
         const cover = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover } } }));
+        save(el, { type: 'addCover', cover });
         await flush();
-        expect(addCover).toHaveBeenCalledWith({ teacherId: 't1', roomId: 'r1', coverDate: '2026-12-07', startTime: '09:00', endTime: '10:00' });
+        expect(doorCalls()).toEqual([{
+            label: 'Added a cover, Ana Example in Toddlers 1 on Monday, December 7, 9:00 AM to 10:00 AM',
+            area: 'Covers', action: 'Added', group: expect.any(String), seen: SEEN, words: {},
+            steps: [{ op: 'cover', ref: 'cover', teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' }]
+        }]);
         expect(loadCenter).toHaveBeenCalledTimes(2);
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'somethingElse' } } }));
+        save(el, { type: 'somethingElse' });
         await flush();
-        expect(addCover).toHaveBeenCalledTimes(1);
+        expect(applyChange).toHaveBeenCalledTimes(1);
     });
 
-    test('ACT-7 a refusal from Salesforce is shown in its own words', async () => {
+    test('ACT-7 HIST-3 a refusal is shown in its own words, whichever way Salesforce sends it', async () => {
         loadCenter.mockRejectedValueOnce({ body: { message: 'Choose a date range of up to two months.' } });
         const el = render();
         await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Choose a date range of up to two months.');
-        addCover.mockRejectedValueOnce(new Error('Insufficient access'));
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: {} } } }));
+        expect(alertText(el)).toBe('Choose a date range of up to two months.');
+        const cover = { type: 'addCover', cover: {} };
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'End Time must be after Start Time.' });
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('End Time must be after Start Time.');
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'changed', message: 'Jordan changed Toddlers 1 at 9:12 AM since you opened it. Nothing was saved.' });
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Jordan changed Toddlers 1 at 9:12 AM since you opened it. Nothing was saved.');
+        applyChange.mockRejectedValueOnce(new Error('Insufficient access'));
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Insufficient access');
+        applyChange.mockRejectedValueOnce({ status: 404, body: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] });
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('entity is deleted');
+        applyChange.mockRejectedValueOnce('Name: data value too large');
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Name: data value too large');
+        applyChange.mockRejectedValueOnce({ body: { fieldErrors: { Name: 'Name is too long' } } });
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Name is too long');
+        applyChange.mockRejectedValueOnce({ body: { pageErrors: [{ message: 'Page words' }], output: { errors: [], fieldErrors: { Start_Time__c: [{ message: 'Use a 5-minute mark.' }] } } } });
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Use a 5-minute mark.');
+        applyChange.mockRejectedValueOnce(undefined);
+        save(el, cover);
+        await settle();
+        expect(alertText(el)).toBe('Something went wrong. Please try again.');
+    });
+
+    test('HIST-10 a problem Kvell can\'t explain is said with its support code, word for word', async () => {
+        const el = render();
         await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access');
-        addCover.mockRejectedValueOnce(undefined);
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: {} } } }));
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Something went wrong. Please try again.');
+        const said = 'Something went wrong, and nothing was saved. Try again; if it happens again, tell whoever supports Kvell at your center. For support: K7Q-4MX.';
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'problem', message: said });
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 }, token: 'p1' });
+        await settle();
+        expect(alertText(el)).toBe(said);
+        expect(app(el).saved).toEqual({ token: 'p1', ok: false, error: said, said: null });
     });
 });
 
@@ -133,8 +196,9 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(app(el).data.range).toEqual({ from: '2026-12-01', to: '2027-01-08' });
         let finish;
         loadCenter.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-02' } }));
+        need(el, { date: '2027-02-01' });
+        need(el, { date: '2027-02-02' });
+        await flush();
         expect(loadCenter).toHaveBeenCalledTimes(2);
         finish(RECORDS);
         await flush();
@@ -146,17 +210,19 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         await flush();
         let finishOld;
         loadCenter.mockReturnValueOnce(new Promise((resolve) => (finishOld = resolve)));
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+        need(el, { date: '2027-02-01' });
+        await flush();
         loadCenter.mockResolvedValueOnce({ ...RECORDS, rooms: [{ Id: 'r2', Name: 'Newer', Active__c: true, Child_Count__c: 4 }] });
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-06-01' } }));
+        need(el, { date: '2027-06-01' });
         await flush();
         finishOld(RECORDS);
         await flush();
         expect(app(el).data.rooms[0].name).toBe('Newer');
         loadCenter.mockReturnValueOnce(new Promise((resolve, reject) => (finishOld = reject)));
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-09-01' } }));
+        need(el, { date: '2027-09-01' });
+        await flush();
         loadCenter.mockResolvedValueOnce(RECORDS);
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2028-01-01' } }));
+        need(el, { date: '2028-01-01' });
         await flush();
         finishOld(new Error('late failure'));
         await flush();
@@ -167,7 +233,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
         const el = render();
         await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toContain('time zone "Eastern"');
+        expect(alertText(el)).toContain('time zone "Eastern"');
         expect(app(el).today).toBe('2026-12-08');
     });
 
@@ -176,19 +242,16 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         await flush();
         expect(app(el).today).toBe('2026-12-07');
         expect(loadCenter).toHaveBeenCalledTimes(1);
-        // Nothing changes while it is still the same day.
         app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
         await flush();
         expect(app(el).today).toBe('2026-12-07');
-        // 1 AM Tuesday in New York: choosing a screen moves today on; its month and 31 days after are held.
         Date.now.mockReturnValue(Date.UTC(2026, 11, 8, 6, 0));
         app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'calendar' } }));
         await flush();
         expect(app(el).today).toBe('2026-12-08');
         expect(loadCenter).toHaveBeenCalledTimes(1);
-        // 1 AM Wednesday: a screen asking for records moves today on, and the 31st day after it isn't held yet.
         Date.now.mockReturnValue(Date.UTC(2026, 11, 9, 6, 0));
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-10' } }));
+        need(el, { date: '2026-12-10' });
         await flush();
         expect(app(el).today).toBe('2026-12-09');
         expect(loadCenter).toHaveBeenCalledTimes(2);
@@ -198,8 +261,6 @@ describe('Kvell in Salesforce, the awkward moments', () => {
     test('ACT-17 SHOW-16 left open on the home overnight, Grid the next morning opens the new today', async () => {
         const el = render();
         await flush();
-        expect(app(el).today).toBe('2026-12-07');
-        // 7 AM Tuesday in New York: the admin chooses Grid from the list of screens.
         Date.now.mockReturnValue(Date.UTC(2026, 11, 8, 12, 0));
         app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'day' } }));
         await flush();
@@ -212,7 +273,6 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         loadCenter.mockResolvedValue({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] });
         const el = render();
         await flush();
-        expect(app(el).today).toBe('2026-12-08');
         Date.now.mockReturnValue(Date.UTC(2026, 11, 9, 1, 0));
         app(el).dispatchEvent(new CustomEvent('shown', { detail: { screen: 'home' } }));
         await flush();
@@ -227,264 +287,171 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         expect(app(el).today).toBeUndefined();
     });
 
-    test("ACT-7 a validation rule's or field's own words reach the admin", async () => {
-        const el = render();
-        await flush();
-        const save = () => app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: {} } } }));
-        addCover.mockRejectedValueOnce({ body: { pageErrors: [{ message: 'End Time must be after Start Time.' }] } });
-        save();
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('End Time must be after Start Time.');
-        addCover.mockRejectedValueOnce({ body: { fieldErrors: { Start_Time__c: [{ message: 'Use a 5-minute mark.' }] } } });
-        save();
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Use a 5-minute mark.');
-        addCover.mockRejectedValueOnce(refusal({ errors: [{ message: 'Room is required.' }] }));
-        save();
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Room is required.');
-        // A field's rule, in the record service's shape: the rule's words win over the wrapper.
-        addCover.mockRejectedValueOnce(refusal({ fieldErrors: { Start_Time__c: [{ message: 'Use a 5-minute mark.' }], End_Time__c: [{ message: 'Use a 15-minute mark.' }] } }));
-        save();
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Use a 5-minute mark.');
-        // Only the wrapper: it is shown rather than nothing.
-        addCover.mockRejectedValueOnce(refusal({}));
-        save();
-        await flush();
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe(WRAPPER);
-    });
-
-    test('ACT-12 a record saved on any screen goes through Salesforce\'s record service, links included, then reloads', async () => {
+    test('HIST-1 ACT-50 HIST-5 a record saved on any screen is one change through the door, links as wanted, then a reload', async () => {
         loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'x1', Room__c: 'r1', Age_Group__c: 'g1' }] });
         const el = render();
         await flush();
-        const save = (change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
-        save({ type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One', ageGroupIds: ['g2'] } });
-        await flush();
-        expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'r1', Name: 'Toddlers One' } });
-        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } });
-        expect(deleteRecord).toHaveBeenCalledWith('x1');
-        // The links Salesforce holds are read just before they change, then the reload.
-        expect(loadCenter).toHaveBeenCalledTimes(3);
-        expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
-        save({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
-        await flush();
-        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day__c', fields: { Name: 'Trip', Date__c: '2026-12-09', Closed__c: true } });
-        expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'new-Kvell_Special_Day__c', Room__c: 'r1' } });
-        save({ type: 'saveRecord', kind: 'teacher', record: { name: 'New Teacher', role: 'assistant', active: true } });
-        await flush();
-        expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Teacher__c', fields: { Name: 'New Teacher', Role__c: 'Assistant', Active__c: true } });
-        save({ type: 'removeRecord', kind: 'absence', id: 'a9' });
-        await flush();
-        expect(deleteRecord).toHaveBeenLastCalledWith('a9');
-        expect(loadCenter).toHaveBeenCalledTimes(6);
-    });
-
-    test('ACT-12 a refused save is shown in Salesforce\'s own words, and the records reload so every screen sees what Salesforce holds', async () => {
-        const el = render();
-        await flush();
-        updateRecord.mockRejectedValue(refusal({ fieldErrors: { Child_Count__c: [{ message: 'Child count must be zero or more.' }] } }));
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: -1 } } } }));
-        await flush();
-        // The refusal stays on screen after the reload that follows it.
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Child count must be zero or more.');
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers One', ageGroupIds: ['g2'] } });
+        await settle();
+        expect(doorCalls()[0]).toMatchObject({
+            label: 'Changed Toddlers One', area: 'Rooms', action: 'Changed',
+            steps: [
+                { op: 'update', o: 'Kvell_Room__c', id: 'r1', fields: { Name: 'Toddlers One' }, name: 'Toddlers One' },
+                { op: 'links', kind: 'roomAgeGroups', parent: 'r1', wanted: ['g2'], name: 'Toddlers One' }
+            ]
+        });
         expect(loadCenter).toHaveBeenCalledTimes(2);
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
+        // A new special day and its rooms in one change: the rooms name the day the first step makes.
+        save(el, { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1'] } });
+        await settle();
+        expect(doorCalls()[1]).toMatchObject({
+            label: 'Added a special day, Trip on Wednesday, December 9', area: 'Setup', action: 'Added',
+            steps: [
+                { op: 'create', o: 'Kvell_Special_Day__c', ref: 'r0', fields: { Name: 'Trip', Date__c: '2026-12-09', Closed__c: true } },
+                { op: 'links', kind: 'specialDayRooms', parent: '@r0', wanted: ['r1'] }
+            ]
+        });
+        save(el, { type: 'saveRecord', kind: 'teacher', record: { name: 'New Teacher', role: 'assistant', active: true } });
+        save(el, { type: 'removeRecord', kind: 'absence', id: 'a9' });
+        await settle();
+        expect(doorCalls()[2].steps).toEqual([{ op: 'create', o: 'Kvell_Teacher__c', ref: 'r0', fields: { Name: 'New Teacher', Role__c: 'Assistant', Active__c: true }, name: 'New Teacher' }]);
+        expect(doorCalls()[3]).toMatchObject({ area: 'Absences', action: 'Removed', steps: [{ op: 'delete', o: 'Kvell_Absence__c', id: 'a9' }] });
+        expect(loadCenter).toHaveBeenCalledTimes(5);
     });
 
-    describe('ACT-12 a new special day whose rooms are refused is taken away again, so it never reads as the whole center closed', () => {
-        const trip = { type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: '2026-12-09', closed: true, roomIds: ['r1', 'r2'] } };
-        const roomRefused = (failOn) => {
-            let n = 0;
-            createRecord.mockImplementation(({ apiName }) => {
-                if (apiName !== 'Kvell_Special_Day_Room__c') return Promise.resolve({ id: 'sd1' });
-                n += 1;
-                return n === failOn ? Promise.reject(refusal({ errors: [{ message: 'Insufficient access to the room.' }] })) : Promise.resolve({ id: `l${n}` });
-            });
-        };
-
-        test('a room link refused: the new day is removed, the refusal shown, and the reload holds no half-made day', async () => {
-            const el = render();
-            await flush();
-            roomRefused(2);
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-1' } } }));
-            await flush();
-            expect(createRecord.mock.calls.map((c) => c[0].apiName)).toEqual(['Kvell_Special_Day__c', 'Kvell_Special_Day_Room__c', 'Kvell_Special_Day_Room__c']);
-            expect(deleteRecord).toHaveBeenCalledWith('sd1');
-            expect(createRecord.mock.invocationCallOrder.at(-1)).toBeLessThan(deleteRecord.mock.invocationCallOrder[0]);
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
-            expect(app(el).saved).toEqual({ token: 'sd-1', ok: false, error: 'Insufficient access to the room.' });
-            expect(loadCenter).toHaveBeenCalledTimes(2);
-            expect(app(el).data.center.specialDays).toEqual([]);
-        });
-
-        test('every room linked: the day stays, nothing is removed', async () => {
-            const el = render();
-            await flush();
-            roomRefused(0);
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-2' } } }));
-            await flush();
-            expect(createRecord).toHaveBeenCalledTimes(3);
-            expect(deleteRecord).not.toHaveBeenCalled();
-            expect(app(el).saved).toEqual({ token: 'sd-2', ok: true, error: null });
-        });
-
-        test('removing the day refused too: both are said, the room refusal and that the new day is still there to check in Setup', async () => {
-            const el = render();
-            await flush();
-            roomRefused(1);
-            deleteRecord.mockRejectedValueOnce(new Error('Insufficient access to delete.'));
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, token: 'sd-3' } } }));
-            await flush();
-            expect(deleteRecord).toHaveBeenCalledWith('sd1');
-            const words = "Insufficient access to the room. The new special day couldn't be removed, so check it in Setup.";
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe(words);
-            expect(app(el).saved).toEqual({ token: 'sd-3', ok: false, error: words });
-        });
-
-        test('an existing special day whose new room is refused is kept as it was, not removed', async () => {
-            loadCenter.mockResolvedValue({ ...RECORDS, specialDays: [{ Id: 'sd1', Name: 'Trip', Date__c: '2026-12-09', Closed__c: true }], specialDayRooms: [{ Id: 'l0', Special_Day__c: 'sd1', Room__c: 'r1' }] });
-            const el = render();
-            await flush();
-            roomRefused(1);
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { ...trip, record: { ...trip.record, id: 'sd1' } } } }));
-            await flush();
-            expect(updateRecord).toHaveBeenCalledWith({ fields: expect.objectContaining({ Id: 'sd1' }) });
-            expect(createRecord).toHaveBeenCalledWith({ apiName: 'Kvell_Special_Day_Room__c', fields: { Special_Day__c: 'sd1', Room__c: 'r2' } });
-            expect(deleteRecord).not.toHaveBeenCalled();
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to the room.');
-        });
+    test('ACT-18 a cover removed goes through the door with its token, answered after the reload, refused in its own words', async () => {
+        const el = render();
+        await flush();
+        save(el, { type: 'removeRecord', kind: 'cover', id: 'v9', token: 'cover-1' });
+        await settle();
+        expect(doorCalls()[0].steps).toEqual([{ op: 'delete', o: 'Kvell_Cover__c', id: 'v9', name: "(no name)'s cover in (no name)" }]);
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).saved).toEqual({ token: 'cover-1', ok: true, error: null, said: null });
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'insufficient access rights on object id' });
+        save(el, { type: 'removeRecord', kind: 'cover', id: 'v9', token: 'cover-2' });
+        await settle();
+        expect(app(el).saved).toEqual({ token: 'cover-2', ok: false, error: 'insufficient access rights on object id', said: null });
+        expect(loadCenter).toHaveBeenCalledTimes(3);
     });
 
-    test('ACT-12 a refused save before anything has loaded still reloads, around today', async () => {
+    test('ACT-50 a refused save before anything has loaded still reloads, around today', async () => {
         loadCenter.mockRejectedValueOnce(new Error('Offline'));
         const el = render();
         await flush();
-        deleteRecord.mockRejectedValueOnce(new Error('Already removed'));
-        app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'absence', id: 'a1' } } }));
-        await flush();
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Kvell couldn\'t tell when your records were read. Reload the page and try again.' });
+        save(el, { type: 'removeRecord', kind: 'absence', id: 'a1' });
+        await settle();
+        expect(doorCalls()[0].seen).toBeNull();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
-        expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Already removed');
+        expect(alertText(el)).toBe('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
     });
 
-    describe('TEACH-9 TEACH-11 a usual schedule changed in one action is one save, in order, with one reload', () => {
+    describe('HIST-2 TEACH-9 TEACH-11 a usual schedule changed in one action is one change, all or nothing, with one reload', () => {
         const created = { type: 'saveRecord', kind: 'usualBlock', record: { teacherId: 't1', kind: 'break', roomId: null, weekday: 2, start: '10:00', end: '10:15', effectiveFrom: '2026-12-07' } };
         const ended = { type: 'saveRecord', kind: 'usualBlock', record: { id: 'u1', effectiveUntil: '2026-12-06' } };
         const removed = { type: 'removeRecord', kind: 'usualBlock', id: 'u2' };
 
-        test('the new block, then the old one ended, then a block removed, then one reload', async () => {
+        test('the new block, then the old one ended, then a block removed, as steps of one change, then one reload', async () => {
             const el = render();
             await flush();
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [created, ended, removed] } } }));
-            await flush();
-            expect(createRecord.mock.calls[0][0].apiName).toBe('Kvell_Usual_Block__c');
-            expect(updateRecord.mock.calls[0][0].fields).toMatchObject({ Id: 'u1' });
-            expect(deleteRecord).toHaveBeenCalledWith('u2');
-            expect(createRecord.mock.invocationCallOrder[0]).toBeLessThan(updateRecord.mock.invocationCallOrder[0]);
-            expect(updateRecord.mock.invocationCallOrder[0]).toBeLessThan(deleteRecord.mock.invocationCallOrder[0]);
+            save(el, { type: 'saveRecords', changes: [created, ended, removed] });
+            await settle();
+            expect(applyChange).toHaveBeenCalledTimes(1);
+            const change = doorCalls()[0];
+            expect(change.steps.map((s) => [s.op, s.o, s.id])).toEqual([
+                ['create', 'Kvell_Usual_Block__c', undefined],
+                ['update', 'Kvell_Usual_Block__c', 'u1'],
+                ['delete', 'Kvell_Usual_Block__c', 'u2']
+            ]);
+            expect(change).toMatchObject({ label: "Changed Ana Example's usual schedule", area: 'Schedules', action: 'Changed' });
             expect(loadCenter).toHaveBeenCalledTimes(2);
         });
 
-        test('the new block refused: the old one is not ended or removed, so the old schedule stands', async () => {
+        test('refused: nothing of it is saved (the door takes it all back), the refusal is shown and the records reload', async () => {
             const el = render();
             await flush();
-            createRecord.mockRejectedValueOnce({ body: { message: 'Insufficient access to create blocks.' } });
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [created, ended, removed] } } }));
-            await flush();
-            expect([updateRecord.mock.calls.length, deleteRecord.mock.calls.length, loadCenter.mock.calls.length]).toEqual([0, 0, 2]);
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to create blocks.');
+            applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'End Time must be after Start Time.' });
+            save(el, { type: 'saveRecords', changes: [created, ended, removed] });
+            await settle();
+            expect([applyChange.mock.calls.length, loadCenter.mock.calls.length]).toEqual([1, 2]);
+            expect(alertText(el)).toBe('End Time must be after Start Time.');
         });
     });
 
-    describe('LEAVE-11 an Accept is saved in order, the request only after every absence, then reloaded once', () => {
+    describe('LEAVE-11 an Accept is one change: every absence, then the request, then one reload', () => {
         const absence = (date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: 't1', date, start: null, end: null, reason: 'Sick' } });
         const request = { type: 'saveRecord', kind: 'request', record: { id: 'q1', status: 'accepted', checked: true } };
 
-        test('every absence, then the request, then one reload', async () => {
+        test('every absence, then the request, named as the Accept it is, never with the reason (D25)', async () => {
+            loadCenter.mockResolvedValue({ ...RECORDS, requests: [{ Id: 'q1', Teacher__c: 't1', Status__c: 'New', Kind__c: 'Sick' }] });
             const el = render();
             await flush();
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), request] } } }));
-            await flush();
-            expect(createRecord.mock.calls.map((c) => c[0].fields.Date__c)).toEqual(['2026-12-09', '2026-12-10']);
-            expect(updateRecord).toHaveBeenCalledWith({ fields: { Id: 'q1', Status__c: 'Accepted', Checked__c: true } });
-            expect(createRecord.mock.invocationCallOrder.at(-1)).toBeLessThan(updateRecord.mock.invocationCallOrder[0]);
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), request] });
+            await settle();
+            const change = doorCalls()[0];
+            expect(change.steps.map((s) => s.fields.Date__c ?? s.fields.Status__c)).toEqual(['2026-12-09', '2026-12-10', 'Accepted']);
+            expect(change.steps[2]).toMatchObject({ op: 'update', id: 'q1', fields: { Status__c: 'Accepted', Checked__c: true } });
+            expect(change).toMatchObject({ label: "Accepted Ana Example's request, 2 absences recorded", area: 'Requests' });
+            expect(change.label).not.toContain('Sick');
             expect(loadCenter).toHaveBeenCalledTimes(2);
             expect(el.shadowRoot.querySelector('[role="alert"]')).toBeNull();
-        });
-
-        test('an absence refused stops there: the request is not marked accepted, the records reload, and the refusal is shown', async () => {
-            const el = render();
-            await flush();
-            createRecord
-                .mockImplementationOnce(() => Promise.resolve({ id: 'a1' }))
-                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Insufficient access to create absences.' } }));
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), absence('2026-12-10'), absence('2026-12-11'), request] } } }));
-            await flush();
-            expect(createRecord).toHaveBeenCalledTimes(2);
-            expect(updateRecord).not.toHaveBeenCalled();
-            expect(loadCenter).toHaveBeenCalledTimes(2);
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Insufficient access to create absences.');
         });
 
         test('a change with a token is answered for that token once it and its reload are done', async () => {
             const el = render();
             await flush();
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
-            await flush();
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
-            createRecord.mockRejectedValueOnce({ body: { message: 'Insufficient access to create absences.' } });
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-10'), request], token: 'accept-2' } } }));
-            await flush();
-            expect(app(el).saved).toEqual({ token: 'accept-2', ok: false, error: 'Insufficient access to create absences.' });
-            // A change without a token is not answered.
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: request } }));
-            await flush();
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
+            await settle();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null, said: null });
+            applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Insufficient access to create absences.' });
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-10'), request], token: 'accept-2' });
+            await settle();
+            expect(app(el).saved).toEqual({ token: 'accept-2', ok: false, error: 'Insufficient access to create absences.', said: null });
+            save(el, request);
+            await settle();
             expect(app(el).saved.token).toBe('accept-2');
         });
 
         test('a save failing and its reload failing too (no network) is still answered, so the screen never waits for ever', async () => {
             const el = render();
             await flush();
-            createRecord.mockRejectedValueOnce(new Error('Failed to fetch'));
+            applyChange.mockRejectedValueOnce(new Error('Failed to fetch'));
             loadCenter.mockRejectedValueOnce(new Error('Failed to fetch'));
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
-            await flush();
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: 'Failed to fetch' });
-            expect(el.shadowRoot.querySelector('[role="alert"]').textContent).toBe('Failed to fetch');
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
+            await settle();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: 'Failed to fetch', said: null });
+            expect(alertText(el)).toBe('Failed to fetch');
         });
 
-        test('ACT-13 a load asked for during a save\'s reload is waited for: the answer and the next change come only once records read after the save are held', async () => {
+        test("ACT-13 a load asked for during a save's reload is waited for: the answer and the next change come only once records read after the save are held", async () => {
             const el = render();
             await flush();
             const finish = [];
             loadCenter.mockImplementation(() => new Promise((resolve) => finish.push(resolve)));
             const withAbsence = { ...RECORDS, absences: [{ Id: 'a1', Teacher__c: 't1', Date__c: '2026-12-09' }] };
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
-            const next = { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } };
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: next } }));
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
+            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
             await flush();
             expect(finish).toHaveLength(1); // the Accept's own reload
-            app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-02-01' } }));
+            need(el, { date: '2027-02-01' });
+            await flush();
             finish[0](RECORDS);
             await flush();
-            // The Accept's reload was overtaken, so nothing is answered and the next change waits.
             expect(app(el).saved).toBeUndefined();
-            expect(updateRecord).toHaveBeenCalledTimes(1);
-            app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-06-01' } }));
+            expect(applyChange).toHaveBeenCalledTimes(1);
+            need(el, { date: '2027-06-01' });
+            await flush();
             finish[1](RECORDS);
             await flush();
             expect(app(el).saved).toBeUndefined();
             finish[2](withAbsence);
-            await flush();
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
+            await settle();
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null, said: null });
             expect(app(el).data.absences.map((a) => a.id)).toEqual(['a1']);
-            // Only now does the next change run; its links are read fresh before they change.
-            expect(updateRecord).toHaveBeenLastCalledWith({ fields: { Id: 'r1' } });
-            expect(finish).toHaveLength(4);
-            finish[3](RECORDS);
-            await flush();
-            expect(createRecord).toHaveBeenLastCalledWith({ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g1' } });
+            // Only now does the next change go.
+            expect(applyChange).toHaveBeenCalledTimes(2);
+            expect(doorCalls()[1].steps[0]).toMatchObject({ op: 'update', id: 'r1' });
         });
 
         test('saves run one at a time: a save sent just before an Accept reloads before the Accept starts', async () => {
@@ -492,13 +459,9 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             await flush();
             const order = [];
             let finishFirstReload;
-            updateRecord.mockImplementation(({ fields }) => {
-                order.push(`update ${fields.Id}`);
-                return Promise.resolve({});
-            });
-            createRecord.mockImplementation(({ fields }) => {
-                order.push(`create ${fields.Date__c}`);
-                return Promise.resolve({ id: 'a1' });
+            applyChange.mockImplementation(({ change }) => {
+                order.push(`door ${JSON.parse(change).steps.length}`);
+                return Promise.resolve({ ok: true, entryId: 'e', ids: {} });
             });
             loadCenter.mockImplementationOnce(() => {
                 order.push('reload');
@@ -508,55 +471,44 @@ describe('Kvell in Salesforce, the awkward moments', () => {
                 order.push('reload');
                 return Promise.resolve(RECORDS);
             });
-            const check = { type: 'saveRecord', kind: 'request', record: { id: 'q1', checked: true } };
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: check } }));
-            app(el).dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' } } }));
-            await flush();
-            // The Accept waits while the first save's reload is still under way.
-            expect(order).toEqual(['update q1', 'reload']);
+            save(el, { type: 'saveRecord', kind: 'request', record: { id: 'q1', checked: true } });
+            save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
+            await settle();
+            expect(order).toEqual(['door 1', 'reload']);
             expect(app(el).saved).toBeUndefined();
             finishFirstReload();
-            await flush();
-            expect(order).toEqual(['update q1', 'reload', 'create 2026-12-09', 'update q1', 'reload']);
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null });
+            await settle();
+            expect(order).toEqual(['door 1', 'reload', 'door 2', 'reload']);
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: true, error: null, said: null });
         });
     });
 
     test('LEAVE-22 a date held but a last day that is not loads around the date, so both are held', async () => {
         const el = render();
         await flush();
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', to: '2027-01-20' } }));
+        need(el, { date: '2026-12-28', to: '2027-01-20' });
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-28' });
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', to: '2027-01-25' } }));
+        need(el, { date: '2026-12-28', to: '2027-01-25' });
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(2);
     });
 
-    test('SHOW-22 a date held but a first day that is not loads around the date, so today\'s week and month are held again', async () => {
+    test("SHOW-22 a date held but a first day that is not loads around the date, so today's week and month are held again", async () => {
         const el = render();
         await flush();
-        // Held: Dec 1 to Jan 8. Dec 1 to Jan 7 is held, so nothing loads.
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-07', from: '2026-12-01', to: '2027-01-07' } }));
+        need(el, { date: '2026-12-07', from: '2026-12-01', to: '2027-01-07' });
         await flush();
         expect(loadCenter).toHaveBeenCalledTimes(1);
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-01-02', to: '2027-02-02' } }));
+        need(el, { date: '2027-01-02', to: '2027-02-02' });
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-26', toDate: '2027-02-02' });
-        // Dec 26 to Feb 2 holds Dec 28 itself, but not the start of its month: load around Dec 28.
-        app(el).dispatchEvent(new CustomEvent('needdata', { detail: { date: '2026-12-28', from: '2026-12-01', to: '2027-01-28' } }));
+        need(el, { date: '2026-12-28', from: '2026-12-01', to: '2027-01-28' });
         await flush();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-28' });
     });
 
     describe('saves meeting loads that fail or are under way', () => {
-        const save = (el, change) => app(el).dispatchEvent(new CustomEvent('save', { detail: { change } }));
-        const need = (el, detail) => app(el).dispatchEvent(new CustomEvent('needdata', { detail }));
-        const alertText = (el) => el.shadowRoot.querySelector('[role="alert"]')?.textContent;
-        const settle = async () => {
-            for (let i = 0; i < 5; i++) await flush();
-        };
-
         test("ACT-13 SHOW-22 a save made while a screen's load is under way reloads the dates that load asked for, so they still arrive", async () => {
             const el = render();
             await settle();
@@ -573,71 +525,6 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             expect('2027-02-15' >= range.from && '2027-02-15' <= range.to).toBe(true);
         });
 
-        test('ACT-12 DATA-6 links are worked out from what Salesforce holds now, so a failed reload never makes a link twice', async () => {
-            const el = render();
-            await settle();
-            let holds = [];
-            loadCenter.mockImplementation(() => Promise.resolve({ ...RECORDS, roomAgeGroups: holds }));
-            // The links read before they change, then the reload and its one retry both fail.
-            loadCenter
-                .mockImplementationOnce(() => Promise.resolve({ ...RECORDS, roomAgeGroups: holds }))
-                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Network unavailable' } }))
-                .mockImplementationOnce(() => Promise.reject({ body: { message: 'Network unavailable' } }));
-            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } });
-            await settle();
-            expect(createRecord.mock.calls.map((c) => c[0].fields.Age_Group__c)).toEqual(['g1']);
-            expect(app(el).data.rooms[0].ageGroupIds).toEqual([]); // what is on screen is out of date
-            holds = [{ Id: 'l1', Room__c: 'r1', Age_Group__c: 'g1' }];
-            createRecord.mockClear();
-            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1', 'g2'] } });
-            await settle();
-            expect(createRecord.mock.calls.map((c) => c[0].fields.Age_Group__c)).toEqual(['g2']);
-        });
-
-        test('ACT-12 DATA-6 a room saved when nothing could be loaded still finds the links Salesforce holds', async () => {
-            loadCenter.mockRejectedValueOnce({ body: { message: 'Network unavailable' } });
-            const el = render();
-            await settle();
-            loadCenter.mockResolvedValue({ ...RECORDS, roomAgeGroups: [{ Id: 'l1', Room__c: 'r1', Age_Group__c: 'g1' }] });
-            save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', ageGroupIds: ['g1'] } });
-            await settle();
-            expect(createRecord).not.toHaveBeenCalled();
-            expect(loadCenter.mock.calls[1][0]).toEqual({ fromDate: '2026-12-01', toDate: '2027-01-08' });
-        });
-
-        test("ACT-12 an existing special day's rooms are read around its own date, even beyond the dates held", async () => {
-            const el = render();
-            await settle();
-            const day = { Id: 'sd1', Name: 'Trip', Date__c: '2027-04-09', Closed__c: true };
-            loadCenter.mockResolvedValue({ ...RECORDS, specialDays: [day], specialDayRooms: [{ Id: 'l0', Special_Day__c: 'sd1', Room__c: 'r1' }] });
-            save(el, { type: 'saveRecord', kind: 'specialDay', record: { id: 'sd1', date: '2027-04-09', roomIds: ['r1'] } });
-            await settle();
-            expect(loadCenter.mock.calls[1][0]).toEqual({ fromDate: '2027-04-01', toDate: '2027-05-10' });
-            expect(createRecord).not.toHaveBeenCalled();
-            // With no date given, the date held for that day is used.
-            save(el, { type: 'saveRecord', kind: 'specialDay', record: { id: 'sd1', roomIds: [] } });
-            await settle();
-            expect(loadCenter.mock.calls[3][0]).toEqual({ fromDate: '2027-04-01', toDate: '2027-05-10' });
-            expect(deleteRecord).toHaveBeenCalledWith('l0');
-        });
-
-        test('ACT-7 ACT-12 a refusal sent as a list, as words alone, or with field words alone is shown in its own words', async () => {
-            const el = render();
-            await settle();
-            deleteRecord.mockRejectedValueOnce({ status: 404, body: [{ errorCode: 'ENTITY_IS_DELETED', message: 'entity is deleted' }] });
-            save(el, { type: 'removeRecord', kind: 'absence', id: 'a1' });
-            await settle();
-            expect(alertText(el)).toBe('entity is deleted');
-            updateRecord.mockRejectedValueOnce('Name: data value too large');
-            save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'x' } });
-            await settle();
-            expect(alertText(el)).toBe('Name: data value too large');
-            updateRecord.mockRejectedValueOnce({ body: { fieldErrors: { Name: 'Name is too long' } } });
-            save(el, { type: 'saveRecord', kind: 'teacher', record: { id: 't1', name: 'x' } });
-            await settle();
-            expect(alertText(el)).toBe('Name is too long');
-        });
-
         test('ACT-8 ACT-13 when a newer load fails after a save, the records are loaded once more before the save is answered', async () => {
             const el = render();
             await settle();
@@ -645,7 +532,6 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             let finishReload;
             let failOther;
             loadCenter
-                .mockResolvedValueOnce(RECORDS) // the links read before they change
                 .mockReturnValueOnce(new Promise((resolve) => (finishReload = resolve)))
                 .mockReturnValueOnce(new Promise((resolve, reject) => (failOther = reject)))
                 .mockResolvedValue(after);
@@ -659,7 +545,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             failOther({ body: { message: 'Network unavailable' } });
             await settle();
             expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2027-02-01', toDate: '2027-03-18' });
-            expect(app(el).saved).toEqual({ token: 'tok1', ok: true, error: null });
+            expect(app(el).saved).toEqual({ token: 'tok1', ok: true, error: null, said: null });
             expect(app(el).data.rooms[0].ageGroupIds).toEqual(['g1']);
             expect(alertText(el)).toBeUndefined();
         });
@@ -688,5 +574,289 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             const r = app(el).data.range;
             expect(r.from <= '2027-01-01' && r.to >= '2027-02-01').toBe(true);
         });
+    });
+});
+
+describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
+    const COVER = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
+    const covered = { ...RECORDS, covers: [{ Id: 'v1', Teacher__c: 't1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' }] };
+
+    test('IMPORT-32 MSG-31 an import made during the first setup goes through the door but drafts nothing; the screens know who is signed in', async () => {
+        const block = { teacherId: 't1', kind: 'room', roomId: 'r1', weekday: 1, start: '07:00', end: '12:00', effectiveFrom: '2026-12-07', effectiveUntil: null };
+        const withBlock = { ...RECORDS, usualBlocks: [{ Id: 'u1', Teacher__c: 't1', Kind__c: 'Room', Room__c: 'r1', Weekday__c: 'Monday', Start_Time__c: '07:00:00.000Z', End_Time__c: '12:00:00.000Z', Effective_From__c: '2026-12-07' }] };
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        applyChange.mockImplementation(() => {
+            held = withBlock;
+            return Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} });
+        });
+        const el = render();
+        await flush();
+        expect(app(el).data.me).toBeTruthy();
+        save(el, { type: 'saveRecords', changes: [{ type: 'saveRecord', kind: 'usualBlock', record: block }], token: 'imp-1', firstSetup: true });
+        await settle();
+        expect(doorCalls()).toHaveLength(1);
+        expect(doorCalls()[0].area).toBe('Schedules');
+        expect(app(el).saved).toEqual({ token: 'imp-1', ok: true, error: null, said: null });
+        expect(loadCenter).toHaveBeenCalledTimes(2); // opening, after the import's phase: no drafts to reload for
+    });
+
+    test("a saved cover drafts its teacher's message through the door as a change of its own, then the records load again; nothing is sent", async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        applyChange.mockImplementationOnce(() => {
+            held = covered;
+            return Promise.resolve({ ok: true, entryId: 'e1', ids: { cover: 'v1' } });
+        });
+        const el = render();
+        await flush();
+        save(el, { type: 'addCover', cover: COVER, token: 'k1' });
+        await settle();
+        const drafts = doorCalls()[1];
+        expect(drafts).toMatchObject({ label: 'Drafted a message to Ana Example on Monday, December 7', area: 'Messages', action: 'Added', seen: SEEN });
+        expect(drafts.steps).toHaveLength(1);
+        expect(drafts.steps[0].fields).toMatchObject({ Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Copy', Edited__c: false });
+        expect(drafts.steps[0].fields.Body__c).toContain('now covering Toddlers 1, instead of not on the plan');
+        expect(loadCenter).toHaveBeenCalledTimes(3); // opening, after the cover, after the draft
+        expect(sendMessages).not.toHaveBeenCalled();
+        expect(app(el).saved).toEqual({ token: 'k1', ok: true, error: null, said: null });
+    });
+
+    test("a draft that can't be saved is said, after the change itself, which still counts as saved", async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        applyChange
+            .mockImplementationOnce(() => {
+                held = covered;
+                return Promise.resolve({ ok: true, entryId: 'e1', ids: {} });
+            })
+            .mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Insufficient access' })
+            .mockRejectedValueOnce({ body: { message: 'No network' } });
+        const el = render();
+        await flush();
+        save(el, { type: 'addCover', cover: COVER, token: 'k2' });
+        await settle();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("The change is saved, but a message to a teacher couldn't be drafted: Insufficient access.");
+        expect(app(el).saved).toEqual({ token: 'k2', ok: true, error: null, said: null });
+    });
+
+    test('a refused change and its own drafting problem are both said', async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        const el = render();
+        await flush();
+        // The change is refused, yet the records now hold a cover (saved by someone else): what really changed is told.
+        applyChange
+            .mockImplementationOnce(() => {
+                held = covered;
+                return Promise.resolve({ ok: false, kind: 'changed', message: 'Not this one.' });
+            })
+            .mockRejectedValueOnce({ body: { message: 'No drafts' } });
+        save(el, { type: 'saveRecord', kind: 'cover', record: { id: 'v1', ...COVER }, token: 'k3' });
+        await settle();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one. The change is saved, but a message to a teacher couldn't be drafted: No drafts.");
+    });
+
+    test("HIST-14 Send asks Kvell's Apex to send those messages with the words its history keeps, then loads again and answers the token; a refusal is said", async () => {
+        sendMessages.mockResolvedValue([]);
+        const el = render();
+        await flush();
+        save(el, { type: 'sendMessages', ids: ['m1', 'm2'], token: 's1' });
+        await settle();
+        expect(sendMessages).toHaveBeenCalledWith({ messageIds: ['m1', 'm2'], label: 'Sent 2 messages' });
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).saved).toEqual({ token: 's1', ok: true, error: null, said: null });
+        // A send is never offered to Undo.
+        expect(app(el).undoable).toBeNull();
+        sendMessages.mockRejectedValue({ body: { message: "You don't have access to Kvell." } });
+        save(el, { type: 'sendMessages', ids: ['m1'], token: 's2' });
+        await settle();
+        expect(app(el).saved).toEqual({ token: 's2', ok: false, error: "You don't have access to Kvell.", said: null });
+        expect(applyChange).not.toHaveBeenCalled();
+    });
+});
+
+describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
+    const COVER = { teacherId: 't1', roomId: 'r1', date: '2026-12-07', start: '09:00', end: '10:00' };
+    const coverRecord = { Id: 'v1', Teacher__c: 't1', Room__c: 'r1', Date__c: '2026-12-07', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' };
+
+    test("this tab's changes are undone one at a time, newest first, each said; then there is nothing to undo", async () => {
+        const el = render();
+        await flush();
+        expect(app(el).undoable).toBeNull();
+        save(el, { type: 'addCover', cover: COVER });
+        await settle();
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
+        await settle();
+        expect(app(el).undoable).toEqual({ label: 'Changed Toddlers 1' });
+        applyChange.mockResolvedValueOnce({ ok: true, entryId: 'u1', said: 'Undone: changed Toddlers 1.', touched: [] });
+        save(el, { type: 'undo', token: 'undo-1' });
+        await settle();
+        expect(doorCalls().at(-1)).toEqual({ undo: 'e2', words: {} });
+        expect(app(el).saved).toEqual({ token: 'undo-1', ok: true, error: null, said: 'Undone: changed Toddlers 1.' });
+        expect(app(el).undoable).toEqual({ label: 'Added a cover, Ana Example in Toddlers 1 on Monday, December 7, 9:00 AM to 10:00 AM' });
+        // An undo's own answer is said by the frame beside Undo, never twice in the alert.
+        expect(alertText(el)).toBeUndefined();
+        applyChange.mockResolvedValueOnce({ ok: true, entryId: 'u2', said: 'Undone: added a cover.', touched: [] });
+        save(el, { type: 'undo', token: 'undo-2' });
+        await settle();
+        expect(doorCalls().at(-1)).toEqual({ undo: 'e1', words: {} });
+        expect(app(el).undoable).toBeNull();
+        const calls = applyChange.mock.calls.length;
+        save(el, { type: 'undo', token: 'undo-3' });
+        await settle();
+        expect(applyChange).toHaveBeenCalledTimes(calls);
+        expect(app(el).saved).toEqual({ token: 'undo-3', ok: false, error: 'Nothing to undo since you opened Kvell.', said: null });
+    });
+
+    test('an undo refused because someone changed it since is said, and the next Undo goes to the change before; a problem keeps it', async () => {
+        const el = render();
+        await flush();
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await settle();
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 } });
+        await settle();
+        applyChange.mockRejectedValueOnce(new Error('Failed to fetch'));
+        save(el, { type: 'undo', token: 'u1' });
+        await settle();
+        expect(app(el).saved).toMatchObject({ token: 'u1', ok: false, error: 'Failed to fetch' });
+        expect(doorCalls().at(-1).undo).toBe('e2');
+        const said = 'Jordan changed Toddlers 1 at 9:20 AM after your change. Nothing was undone.';
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'changed', message: said });
+        save(el, { type: 'undo', token: 'u2' });
+        await settle();
+        expect(doorCalls().at(-1).undo).toBe('e2');
+        expect(app(el).saved).toEqual({ token: 'u2', ok: false, error: said, said: null });
+        save(el, { type: 'undo', token: 'u3' });
+        await settle();
+        expect(doorCalls().at(-1).undo).toBe('e1');
+    });
+
+    test("undoing a cover whose message was already sent leaves an Update draft, through Kvell's own drafting", async () => {
+        const sent = { Id: 'm1', Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Sent', Kind__c: 'New', Channel__c: 'Copy', Body__c: 'You are covering', Before__c: '[]' };
+        let held = { ...RECORDS, covers: [coverRecord], messages: [sent] };
+        loadCenter.mockImplementation(() => Promise.resolve(held));
+        const el = render();
+        await flush();
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await settle();
+        applyChange.mockImplementationOnce(() => {
+            held = { ...RECORDS, covers: [], messages: [sent] };
+            return Promise.resolve({ ok: true, entryId: 'u1', said: 'Undone.', touched: [{ o: 'Kvell_Cover__c', id: 'v1', op: 'delete', before: {}, after: null }] });
+        });
+        save(el, { type: 'undo', token: 'undo-1' });
+        await settle();
+        const drafts = doorCalls().at(-1);
+        expect(drafts.area).toBe('Messages');
+        expect(drafts.steps[0].fields).toMatchObject({ Teacher__c: 't1', Date__c: '2026-12-07', Status__c: 'Draft', Kind__c: 'Update' });
+    });
+});
+
+describe('HIST-11 D93 changes made elsewhere', () => {
+    const elsewhere = [
+        { id: 'x2', label: 'Added a cover', area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' },
+        { id: 'x1', label: 'Added a cover', area: 'Covers', action: 'Added', by: 'Jordan', byId: 'u2' }
+    ];
+
+    test('asked every 20 seconds and on focus while in view: changes this tab didn\'t make reload quietly and are said', async () => {
+        const every = jest.spyOn(window, 'setInterval');
+        const el = render();
+        await settle();
+        const look = every.mock.calls.find((c) => c[1] === 20000)[0];
+        changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:00:20.000Z', me: 'u1', entries: [] });
+        look();
+        await settle();
+        expect(changesSince).toHaveBeenLastCalledWith({ since: SEEN });
+        expect(loadCenter).toHaveBeenCalledTimes(1);
+        expect(app(el).notice).toBeNull();
+        changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:00:40.000Z', me: 'u1', entries: elsewhere });
+        window.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(changesSince).toHaveBeenCalledWith({ since: '2026-12-08T03:00:20.000Z' });
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+        expect(app(el).notice).toEqual({ text: "Jordan's changes are in: 2 covers added." });
+        // Told once: the same entries again (the same second) are not said again.
+        changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:01:00.000Z', me: 'u1', entries: elsewhere });
+        look();
+        await settle();
+        expect(loadCenter).toHaveBeenCalledTimes(2);
+    });
+
+    test("this tab's own changes are never said as someone else's, and a failed look is quietly tried again", async () => {
+        const every = jest.spyOn(window, 'setInterval');
+        const el = render();
+        await settle();
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await settle();
+        const look = every.mock.calls.find((c) => c[1] === 20000)[0];
+        changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:00:40.000Z', me: 'u1', entries: [{ id: 'e1', area: 'Rooms', action: 'Changed', by: 'Dana', byId: 'u1' }] });
+        look();
+        await settle();
+        expect(app(el).notice).toBeNull();
+        changesSince.mockRejectedValueOnce(new Error('Failed to fetch'));
+        look();
+        await settle();
+        expect(alertText(el)).toBeUndefined();
+        changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:01:00.000Z', me: 'u1', entries: [{ id: 'z1', area: 'Absences', action: 'Added', by: 'Dana', byId: 'u1' }] });
+        look();
+        await settle();
+        expect(app(el).notice).toEqual({ text: 'Your changes from another window are in: 1 absence recorded.' });
+    });
+
+    test('not asked while the tab is hidden, while a change is saving, or once Kvell is closed', async () => {
+        const every = jest.spyOn(window, 'setInterval');
+        const el = render();
+        await settle();
+        const look = every.mock.calls.find((c) => c[1] === 20000)[0];
+        const asked = changesSince.mock.calls.length;
+        const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        look();
+        document.dispatchEvent(new Event('visibilitychange'));
+        await settle();
+        expect(changesSince).toHaveBeenCalledTimes(asked);
+        visibility.mockReturnValue('visible');
+        let finish;
+        applyChange.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+        save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 9 } });
+        await flush();
+        look();
+        await flush();
+        expect(changesSince).toHaveBeenCalledTimes(asked);
+        finish({ ok: true, entryId: 'e9', ids: {} });
+        await settle();
+        const afterSave = changesSince.mock.calls.length;
+        document.body.removeChild(el);
+        window.dispatchEvent(new Event('focus'));
+        await settle();
+        expect(changesSince).toHaveBeenCalledTimes(afterSave);
+    });
+});
+
+describe('R16 HIST-12 the History screen in Salesforce', () => {
+    const askHistory = (el, detail) => app(el).dispatchEvent(new CustomEvent('needhistory', { detail }));
+
+    test("a day's history is read from Salesforce and handed to the screen; a failure is said; an answer for another day is dropped", async () => {
+        const el = render();
+        await flush();
+        loadHistory.mockResolvedValueOnce({ entries: [{ id: 'h1', label: 'Added a cover' }], more: true, me: 'u1' });
+        askHistory(el, { day: '2026-12-07', area: null });
+        await Promise.resolve();
+        expect(app(el).history).toMatchObject({ day: '2026-12-07', loading: true });
+        await settle();
+        expect(loadHistory).toHaveBeenCalledWith({ day: '2026-12-07', area: null });
+        expect(app(el).history).toEqual({ day: '2026-12-07', area: null, entries: [{ id: 'h1', label: 'Added a cover' }], more: true, me: 'u1', loading: false });
+        loadHistory.mockRejectedValueOnce({ body: { message: 'Choose a day.' } });
+        askHistory(el, { day: '2026-12-06', area: 'Covers' });
+        await settle();
+        expect(app(el).history).toMatchObject({ day: '2026-12-06', area: 'Covers', loading: false, error: 'Choose a day.' });
+        let finish;
+        loadHistory.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+        askHistory(el, { day: '2026-12-05' });
+        loadHistory.mockResolvedValueOnce({ entries: [], more: false, me: 'u1' });
+        askHistory(el, { day: '2026-12-04' });
+        await settle();
+        finish({ entries: [{ id: 'old' }], more: false });
+        await settle();
+        expect(app(el).history).toMatchObject({ day: '2026-12-04', entries: [] });
     });
 });

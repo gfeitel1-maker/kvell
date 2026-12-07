@@ -14,9 +14,14 @@ it, and a check fails the build when one doesn't.
 | DATA | How Salesforce records become what the rules read | [records.md](records.md) |
 | ROOMS | The rooms screen and one room's week | [rooms.md](rooms.md) |
 | TEACH | The teachers screen and one teacher's week | [teachers.md](teachers.md) |
-| LEAVE | Leave requests and absences | [leave.md](leave.md) |
+| LEAVE | Time off: time-off requests and absences | [leave.md](leave.md) |
 | SETUP | Center settings, words, special days, the printed plan | [setup.md](setup.md) |
-| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R19) |
+| MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
+| HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
+| IMPORT | Loading a center from a spreadsheet: the template, reading .xlsx and .csv, what it will do, questions, saving in order | [import.md](import.md) |
+| FORM | The teacher's public time-off form: what it asks, what it saves, and how it is kept safe | [form.md](form.md) |
+| API | The AI connector: an assistant or a command line operating Kvell as the admin, through the same door, with the admin's yes enforced by Kvell | [api.md](api.md) |
+| COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R26) |
 
 COVER keeps its rule numbers as they are (`R6`, `R13a`).
 
@@ -26,7 +31,7 @@ A statement is one MUST, MUST NOT or MAY in plain words, with an ID: `ACCESS-3` 
 statement. Each has a status:
 
 - **in force**: Kvell does this today, and a test proves it.
-- **planned**: decided but not built yet (messages, undo, history). It needs its test the day it
+- **planned**: decided but not built yet. It needs its test the day it
   is built and moves to "in force".
 
 A statement's number never changes and is never reused. A statement that stops applying is marked
@@ -58,5 +63,5 @@ static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
 - no test is skipped, focused or left "to do", and commented-out tests don't count.
 
 The check reads text, so it can't tell a meaningful test from an empty one: that is review's job.
-The Jest tests run on every pull request; the Apex tests run in Kvell's org on every deploy
+The Jest tests (including the connector's, in `connect/__tests__`) run on every pull request; the Apex tests run in Kvell's org on every deploy
 (`skills/deploy-to-org`), not in CI.

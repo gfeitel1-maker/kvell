@@ -1,7 +1,8 @@
 /**
- * Loads the synthetic demo center into a Salesforce org: node scripts/load-demo.mjs [YYYY-MM-DD]
- * The date is the demo day (absences, covers, a field trip); it defaults to the coming Monday
- * (today, on a Monday). Always into the org with alias "kvell". Refuses if the org has any Kvell
+ * Loads an example center into a Salesforce org: node scripts/load-demo.mjs [center] [YYYY-MM-DD]
+ * The center is one of the example centers' keys (preview/centers/index.js: demo, small, split,
+ * large, messy, empty); it defaults to demo. The date is the demo day (absences, covers, a field
+ * trip); it defaults to the coming Monday (today, on a Monday). Always into the org with alias "kvell". Refuses if the org has any Kvell
  * record at all, so it never doubles up; it only adds records, never changes or deletes them.
  * Steps: skills/load-demo-center.
  */
@@ -9,7 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { demoCenter } from '../preview/syntheticCenter.js';
+import { DEMO_DATE } from '../preview/syntheticCenter.js';
+import { EXAMPLE_CENTERS, DEFAULT_CENTER } from '../preview/centers/index.js';
 import { demoTreeFiles, demoDayProblem, KVELL_OBJECTS } from '../preview/demoRecords.js';
 
 const ORG = 'kvell';
@@ -36,13 +38,22 @@ function sf(args, during) {
     }
 }
 
-const data = demoCenter();
-const date = process.argv[2] ?? comingMonday();
-const problem = demoDayProblem(date, data);
+const args = process.argv.slice(2);
+const key = args.find((a) => !/^\d/.test(a)) ?? DEFAULT_CENTER;
+const date = args.find((a) => /^\d/.test(a)) ?? comingMonday();
+if (!Object.hasOwn(EXAMPLE_CENTERS, key)) {
+    console.error(`No example center called "${key}". Choose one of: ${Object.keys(EXAMPLE_CENTERS).join(', ')}.`);
+    process.exit(1);
+}
+// Every example center is open Monday to Friday; the date is checked before anything is built.
+const problem = demoDayProblem(date, { center: { openWeekdays: [1, 2, 3, 4, 5] } });
 if (problem) {
     console.error(problem);
     process.exit(1);
 }
+// Every center but the demo is built around its demo day, so its dates need no moving.
+const data = EXAMPLE_CENTERS[key].build(date);
+const empty = data.rooms.length === 0 && data.teachers.length === 0;
 
 for (const object of KVELL_OBJECTS) {
     const found = sf(['data', 'query', '--query', `SELECT COUNT() FROM ${object}`], `checking ${object}`).result.totalSize;
@@ -52,13 +63,18 @@ for (const object of KVELL_OBJECTS) {
     }
 }
 
+if (empty) {
+    console.log(`Nothing to load: the ${key} center has no records, and the org has none, so Kvell opens on first-run setup.`);
+    process.exit(0);
+}
+
 const dir = mkdtempSync(path.join(tmpdir(), 'kvell-demo-'));
-const files = demoTreeFiles(data, { date });
+const files = demoTreeFiles(data, { date: key === DEFAULT_CENTER ? date : DEMO_DATE });
 for (const f of files) writeFileSync(path.join(dir, f.name), JSON.stringify({ records: f.records }));
 const plan = files.map((f) => ({ sobject: f.sobject, files: [f.name] }));
 writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
 
 const result = sf(['data', 'import', 'tree', '--plan', path.join(dir, 'plan.json')], 'loading (records saved before the failure stay in the org)');
 const total = files.reduce((n, f) => n + f.records.length, 0);
-console.log(`Loaded ${result.result.length} of ${total} records. Demo day: ${date}.`);
+console.log(`Loaded ${result.result.length} of ${total} records. Center: ${key}. Demo day: ${date}.`);
 if (result.result.length !== total) process.exit(1);

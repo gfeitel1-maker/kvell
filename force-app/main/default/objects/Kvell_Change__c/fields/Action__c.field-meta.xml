@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Action__c</fullName>
+    <description>What the change did, so a notice can say &quot;2 covers added&quot;.</description>
+    <inlineHelpText>Added, changed, removed, sent or undone.</inlineHelpText>
+    <label>Action</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Added</fullName>
+                <default>false</default>
+                <label>Added</label>
+            </value>
+            <value>
+                <fullName>Changed</fullName>
+                <default>false</default>
+                <label>Changed</label>
+            </value>
+            <value>
+                <fullName>Removed</fullName>
+                <default>false</default>
+                <label>Removed</label>
+            </value>
+            <value>
+                <fullName>Sent</fullName>
+                <default>false</default>
+                <label>Sent</label>
+            </value>
+            <value>
+                <fullName>Undone</fullName>
+                <default>false</default>
+                <label>Undone</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

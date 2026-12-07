@@ -16,7 +16,10 @@
     --kv-line-faint: #ecebe6;
     --kv-radius: 12px;
     --kv-radius-small: 8px;
-    --kv-lift-shadow: 0 2px 8px rgba(43, 42, 39, 0.12);
+    /* Small marks: a day in a month, a link's focus rounding (nested inside the 8px and 12px shapes). */
+    --kv-radius-mark: 4px;
+    /* The sunken well (a segmented control's track, a closed day): the grey a step darker, mixed from the line. */
+    --kv-well: color-mix(in srgb, var(--kv-line) 25%, var(--kv-grey));
     --kv-font: -apple-system, 'Segoe UI', system-ui, sans-serif;
 
     /* D68: one rhythm on every screen. Spacing steps, type sizes and motion. */
@@ -30,6 +33,42 @@
     --kv-text-md: 1rem;
     --kv-text-lg: 1.2rem;
     --kv-motion: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* A panel or popover opening, or a room's column widening in place (D79, D80): a little slower. */
+    --kv-motion-panel: 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    /* Line heights (the skill's Type): titles set tight, long message text set open for reading. */
+    --kv-leading-tight: 1.25;
+    --kv-leading: 1.45;
+    /* The side panel's one width (D72, the side-panel rule): beside the list, and as the drawer below 1180px. */
+    --kv-panel-width: 380px;
+
+    /*
+     * Blue tints and the deep problem blue, mixed from the one blue (D20, D59, D62): never a fourth
+     * colour. blue-50 is the chosen fill, blue-200 the stripes of a stretch under, blue-deep the
+     * outline of a stretch under and the problem ink.
+     */
+    --kv-blue-50: color-mix(in srgb, var(--kv-blue) 8%, var(--kv-white));
+    --kv-blue-100: color-mix(in srgb, var(--kv-blue) 16%, var(--kv-white));
+    --kv-blue-200: color-mix(in srgb, var(--kv-blue) 30%, var(--kv-white));
+    --kv-blue-deep: color-mix(in srgb, var(--kv-blue) 70%, var(--kv-ink));
+    /* The lifted plane (hovered, chosen) and the overlay plane (a drawer): soft, with a real downward offset. */
+    --kv-shadow-lift: 0 1px 2px rgba(43, 42, 39, 0.1), 0 4px 12px -2px rgba(43, 42, 39, 0.16);
+    --kv-shadow-overlay: 0 2px 6px rgba(43, 42, 39, 0.08), 0 18px 36px -10px rgba(43, 42, 39, 0.28);
+    /*
+     * Keyboard focus (U1): a deep blue halo standing off the item with a white gap, so it never looks
+     * like a chosen item's blue outline on its edge (D73). -inside is the same halo drawn within an
+     * item a card would clip (a list row).
+     */
+    --kv-focus-ring: 0 0 0 2px var(--kv-white), 0 0 0 5px var(--kv-blue-deep);
+    --kv-focus-ring-inside: inset 0 0 0 2px var(--kv-white), inset 0 0 0 5px var(--kv-blue-deep);
+    /* What an open drawer covers below 1180px is dimmed behind it (U25): the ink at a third, never a colour of its own. */
+    --kv-scrim: rgba(43, 42, 39, 0.32);
+    /*
+     * The one drawn icon set (the skill: never a text symbol, which each system draws its own way):
+     * shapes only, painted in the words' colour through a mask, so they take no colour of their own.
+     * Warning: a triangle with an exclamation mark cut out. Tick: a check mark.
+     */
+    --kv-icon-warning: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1 15.5 14.5H.5L8 1Zm-.75 4.75v4.5h1.5v-4.5h-1.5Zm0 5.5v1.5h1.5v-1.5h-1.5Z'/%3E%3C/svg%3E");
+    --kv-icon-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6.2 12.2 2.3 8.3l1.2-1.2 2.7 2.7 6.3-6.3 1.2 1.2z'/%3E%3C/svg%3E");
 
     font-family: var(--kv-font);
     color: var(--kv-ink);
@@ -44,7 +83,7 @@
 }
 .kv-card:hover {
     transform: translateY(-1px);
-    box-shadow: var(--kv-lift-shadow);
+    box-shadow: var(--kv-shadow-lift);
 }
 
 /* D45: main actions solid blue with white text; secondary white with a thin blue outline. */
@@ -65,30 +104,136 @@
 }
 .kv-button:hover {
     transform: translateY(-1px);
-    box-shadow: var(--kv-lift-shadow);
+    box-shadow: var(--kv-shadow-lift);
 }
-/* A button that can't be used now (off, or a save under way): grey, and it doesn't lift. */
+/*
+ * A button that can't be used now (not built yet, nothing to save, a save under way): white with a
+ * grey border and muted text (AA on white), never faded and never a grey fill, and it doesn't lift.
+ * Its reason goes in a hint or its title. "You are here" (This week, Today) is chosen, not this.
+ */
 .kv-button[disabled],
 .kv-button[aria-disabled='true'] {
+    background: var(--kv-white);
     border-color: var(--kv-line);
-    background: var(--kv-grey);
     color: var(--kv-muted);
     cursor: default;
     transform: none;
     box-shadow: none;
+}
+/* A chosen button (a toggle that is on): its border and the shade make the full outline (D73). */
+.kv-button.kv-selected {
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
 }
 /* A small button for actions inside a row or list. */
 .kv-button_small {
     padding: var(--kv-space-1) var(--kv-space-2);
     font-size: var(--kv-text-sm);
 }
+/*
+ * Keyboard focus (only the keyboard: :focus-visible) is a look of its own (U1): a deep blue halo
+ * standing off the item with a white gap, never a blue line on its edge, so it never looks like a
+ * chosen item's outline (D73). The outline stays, transparent, for Windows' high-contrast mode,
+ * which draws it in the system's own colour. Every control takes it: kv-focus, a button, a link, a
+ * tab, a chip; a chosen one keeps its own outline inside the halo (after .kv-selected, below).
+ */
 .kv-button:focus-visible,
-.kv-focus:focus-visible {
-    outline: 2px solid var(--kv-blue);
+.kv-focus:focus-visible,
+.kv-link:focus-visible,
+.kv-tab:focus-visible,
+.kv-chip:focus-visible {
+    outline: 2px solid transparent;
     outline-offset: 2px;
+    box-shadow: var(--kv-focus-ring);
+}
+/*
+ * Going to another screen or another week is a link, never a button (buttons do things, links go
+ * places): blue words with an arrow, underlined on hover, the same focus ring. It may stay a button
+ * element for routing. kv-link_forward adds a closing ›, kv-link_back an opening ‹.
+ */
+.kv-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    min-height: 24px;
+    padding: 2px 0;
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    color: var(--kv-blue);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.kv-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.kv-link_forward::after {
+    content: '\203A';
+    content: '\203A' / '';
+}
+.kv-link_back::before {
+    content: '\2039';
+    content: '\2039' / '';
 }
 
-/* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. */
+/*
+ * Tabs switch the whole view: a segmented control on the sunken well, no border; the chosen tab is
+ * raised white with ink words, never a blue outline, so it never looks like a chosen filter chip.
+ */
+.kv-tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-self: start;
+    gap: var(--kv-space-1);
+    padding: var(--kv-space-1);
+    border-radius: var(--kv-radius);
+    background: var(--kv-well);
+}
+.kv-tab {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--kv-space-2) var(--kv-space-4);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background: transparent;
+    font: inherit;
+    font-weight: 600;
+    color: var(--kv-muted);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), color var(--kv-motion);
+}
+.kv-tab:hover {
+    color: var(--kv-ink);
+}
+.kv-tab[aria-selected='true'] {
+    background: var(--kv-white);
+    color: var(--kv-ink);
+    box-shadow: var(--kv-shadow-lift);
+}
+.kv-tab[aria-selected='true']:focus-visible {
+    box-shadow: var(--kv-focus-ring), var(--kv-shadow-lift);
+}
+
+/*
+ * A heading that takes focus when a screen or an editor opens is not a control: it shows no ring,
+ * and focus never scrolls it up against the window's top edge.
+ */
+h1[tabindex='-1'],
+h2[tabindex='-1'],
+h3[tabindex='-1'] {
+    scroll-margin-top: var(--kv-space-5);
+}
+h1[tabindex='-1']:focus-visible,
+h2[tabindex='-1']:focus-visible,
+h3[tabindex='-1']:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+/* "Under" and problems: a symbol and a hatched pattern in blue, never colour alone. The hatch is kept for these. */
 .kv-alert {
     background: repeating-linear-gradient(45deg, var(--kv-blue-tint), var(--kv-blue-tint) 6px, transparent 6px, transparent 12px);
     border: 2px dashed var(--kv-blue);
@@ -98,6 +243,30 @@
 
 .kv-muted {
     color: var(--kv-muted);
+}
+
+/*
+ * A consequence or a warning in a list (what choosing something would do): one plain line in blue
+ * after the warning symbol, with no box or hatch, so a list of them stays calm.
+ */
+.kv-warning {
+    color: var(--kv-blue);
+    font-weight: 600;
+}
+/* The drawn warning icon (U6), 1em, a small gap before the words; a screen reader is told nothing extra. */
+.kv-warning::before,
+.kv-tag_problem::before,
+.kv-mark-double > .kv-on-mark::before {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 1em;
+    height: 1em;
+    margin-right: var(--kv-space-1);
+    vertical-align: -0.15em;
+    background-color: currentColor;
+    -webkit-mask: var(--kv-icon-warning) center / contain no-repeat;
+    mask: var(--kv-icon-warning) center / contain no-repeat;
 }
 
 /* Headings and quiet labels, the same on every screen. */
@@ -161,7 +330,10 @@
  * tiles and calendar all use these, so a mark means the same thing everywhere.
  */
 .kv-mark-ok {
-    background: var(--kv-blue-tint);
+    /* Covered is quiet: white with a thin line round it, like the calendar (D80, D81). Solid, so an
+       hour line never runs through a stretch and reads as its edge. */
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
 }
 .kv-mark-empty {
     background: var(--kv-white);
@@ -181,19 +353,60 @@
 .kv-mark-unknown {
     background: radial-gradient(var(--kv-muted) 1px, transparent 1.5px) 0 0 / 8px 8px, var(--kv-white);
 }
-.kv-mark-away,
+/* Closed, and time away: plain grey shading, no hatch (D63), so the hatch only ever means under. */
 .kv-mark-closed {
-    background: repeating-linear-gradient(135deg, var(--kv-line), var(--kv-line) 3px, var(--kv-grey) 3px, var(--kv-grey) 7px);
+    background: var(--kv-grey);
+}
+.kv-mark-away {
+    background: var(--kv-line-faint);
 }
 .kv-mark-cover {
     background: var(--kv-blue-tint);
     box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+/*
+ * Where a teacher is, on a teacher's time grid (D69, U13), with kv-mark-ok (in a room) and
+ * kv-mark-cover (covering). On shift in no room, and break or planning time: white with a line all
+ * round, a break's words muted. Absent: white with a line all round and its word muted, never the
+ * grey of closed time, so a whole day absent never reads as closed (U24). Double-booked is a problem: the deep blue outline all
+ * round, deep blue words and the drawn warning icon (D59, D62), never colour alone.
+ */
+.kv-mark-shift,
+.kv-mark-break {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.kv-mark-break > .kv-on-mark {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+.kv-mark-absent {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.kv-mark-absent > .kv-on-mark {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+.kv-mark-double {
+    background: var(--kv-white);
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+}
+.kv-mark-double > .kv-on-mark {
+    color: var(--kv-blue-deep);
 }
 
 /* The item being worked on: lightly shaded with a full outline (D73), never an edge bar. */
 .kv-selected {
     background-color: var(--kv-blue-tint);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+/* Chosen and focused: its outline stays on its edge, the focus halo outside it (U1). */
+.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-focus-ring);
+}
+.kv-button.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 1px var(--kv-blue), var(--kv-focus-ring);
 }
 
 /*
@@ -205,7 +418,9 @@
     gap: var(--kv-space-1);
     font-size: var(--kv-text-sm);
 }
-.kv-field > span:first-child {
+/* The field's label: its first span, or its first label when the label points at the control with for. */
+.kv-field > span:first-child,
+.kv-field > label:first-child {
     font-weight: 600;
 }
 .kv-input,
@@ -221,7 +436,12 @@
     color: var(--kv-ink);
     transition: border-color var(--kv-motion), box-shadow var(--kv-motion);
 }
+/*
+ * A date or time field's picker button (the clock or calendar at its end) is its own Tab stop, and
+ * the field itself isn't :focus then; :focus-within is, so the field keeps its ring there too.
+ */
 .kv-input:focus,
+.kv-input:focus-within,
 .kv-select:focus,
 .kv-textarea:focus {
     outline: none;
@@ -238,6 +458,11 @@
     min-height: 96px;
     resize: vertical;
 }
+/* Checkboxes and radios in Kvell's blue, never the browser's own (D15, D20; the skill's Forms). */
+input[type='checkbox'],
+input[type='radio'] {
+    accent-color: var(--kv-blue);
+}
 .kv-check {
     display: inline-flex;
     align-items: center;
@@ -248,6 +473,10 @@
     font-size: var(--kv-text-xs);
     font-weight: 600;
     color: var(--kv-blue);
+}
+/* A field's error span with nothing to say takes no room, so it never adds a gap to the field. */
+.kv-error:empty {
+    display: none;
 }
 .kv-table {
     width: 100%;
@@ -336,8 +565,16 @@
 .kv-row.kv-selected {
     background-color: var(--kv-blue-tint);
 }
+/*
+ * Its focus halo is drawn inside the row, so the card never cuts it off: a white gap, then the deep
+ * blue (U1). A chosen row keeps its blue outline on the edge, the gap and the halo inside it.
+ */
 .kv-row:focus-visible {
-    outline-offset: -2px;
+    outline-offset: -5px;
+    box-shadow: var(--kv-focus-ring-inside);
+}
+.kv-row.kv-selected:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--kv-blue), inset 0 0 0 4px var(--kv-white), inset 0 0 0 7px var(--kv-blue-deep);
 }
 .kv-row_still {
     cursor: default;
@@ -365,6 +602,59 @@
     font-size: var(--kv-text-xs);
     color: var(--kv-muted);
 }
+/*
+ * A problem tag (the skill's Tags): blue-50 fill, deep blue words and the drawn warning icon, never
+ * a warning colour (D59, D62). A message that failed, or changed since the admin edited it (MSG-5).
+ */
+.kv-tag_problem {
+    display: inline-flex;
+    align-items: center;
+    border-color: var(--kv-blue-deep);
+    background: var(--kv-blue-50);
+    color: var(--kv-blue-deep);
+    font-weight: 600;
+}
+
+/*
+ * Filter chips narrow a list (the skill's Tabs vs filter chips): an outline chip with ink words,
+ * never blue like a button; the chosen one is blue-50 with a full blue outline and the drawn tick
+ * (D73). Put aria-checked (a chip in a radio group) or aria-pressed on it; the tick is never read.
+ */
+.kv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--kv-space-1);
+    min-height: 28px;
+    box-sizing: border-box;
+    padding: 2px var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+    color: var(--kv-ink);
+    cursor: pointer;
+    transition: background-color var(--kv-motion), border-color var(--kv-motion);
+}
+.kv-chip:hover {
+    background-color: var(--kv-grey);
+}
+.kv-chip[aria-checked='true'],
+.kv-chip[aria-pressed='true'] {
+    border-color: var(--kv-blue);
+    background-color: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 1px var(--kv-blue);
+}
+.kv-chip[aria-checked='true']::before,
+.kv-chip[aria-pressed='true']::before {
+    content: '';
+    width: 1em;
+    height: 1em;
+    background-color: var(--kv-blue);
+    -webkit-mask: var(--kv-icon-tick) center / contain no-repeat;
+    mask: var(--kv-icon-tick) center / contain no-repeat;
+}
 
 /* Words on a striped or hatched mark sit on a white backing, so they read at AA contrast. */
 .kv-on-mark {
@@ -380,11 +670,19 @@
 /*
  * The time grid's frame, one for every time grid (D56, D69): put kv-grid on the scrolling card.
  * Rooms or days across the top (head), time down the left (gutter, hour), faint hour and half-hour
- * lines, and each column's stretches (seg) in the shared marks, square, with counts on a backing.
+ * lines, and each column's stretches (seg) in the shared marks, with counts on a backing.
+ *
+ * Quiet until it matters (D80) in the calendar's white (D81): the grid is white, a covered stretch
+ * is white with a thin outline (hour lines show between stretches), a stretch under keeps its deep blue outline and
+ * faint stripes (never colour alone) and lifts when pointed at, closed hours are warm grey, and the
+ * chosen stretch is shaded with a full outline and lifted (D73). Sideways scrolling snaps to whole
+ * columns, so no column is ever half in view at the left edge.
  */
 .kv-grid {
     overflow: auto;
     max-height: calc(100vh - 200px);
+    scroll-snap-type: x mandatory;
+    scroll-padding-left: 64px;
 }
 .kv-grid .head,
 .kv-grid .body {
@@ -397,6 +695,9 @@
     z-index: 4;
     background: var(--kv-white);
     border-bottom: 1px solid var(--kv-line);
+}
+.kv-grid .head > :not(.gutter) {
+    scroll-snap-align: start;
 }
 .kv-grid .gutter {
     position: sticky;
@@ -433,6 +734,12 @@
     z-index: 1;
     border-left: 1px solid var(--kv-line-faint);
 }
+/* A column's stretches are a list for screen readers; the list itself takes no room. */
+.kv-grid ul.column {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
 .kv-grid .seg {
     position: absolute;
     left: var(--kv-space-1);
@@ -440,6 +747,10 @@
     box-sizing: border-box;
     margin: 0;
     border: 0;
+    /* A clear 2px gap where each stretch starts, so neighbouring stretches part (D56). */
+    border-top: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 4px;
     padding: 2px var(--kv-space-2);
     overflow: hidden;
     font: inherit;
@@ -449,12 +760,46 @@
     text-align: left;
     vertical-align: top;
     color: var(--kv-ink);
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+/* Under: faint stripes and the deep blue outline all round (D59, D62, D81). */
+.kv-grid .seg.kv-mark-under {
+    background: repeating-linear-gradient(135deg, var(--kv-blue-200) 0 3px, var(--kv-white) 3px 7px);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep);
+    color: var(--kv-blue-deep);
+}
+.kv-grid .seg.kv-mark-closed {
+    border-radius: 0;
+}
+/*
+ * The count on a stretch under is a white pill with the drawn person icon (U3, D59, D62): pattern,
+ * icon and words together, and the stripes never run through the digits.
+ */
+.kv-grid .seg.kv-mark-under > .seg-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--kv-white);
+    line-height: 16px;
+}
+.kv-grid .seg-icon {
+    flex: none;
+    width: 12px;
+    height: 12px;
+}
+/* Closed time tall enough is labelled in words, muted on the grey (U3). */
+.kv-grid .seg.kv-mark-closed > .seg-label {
+    font-weight: 600;
+    color: var(--kv-muted);
 }
 .kv-grid .seg.kv-mark-nolead {
     border: 2px dashed var(--kv-blue);
 }
 /*
- * A stretch that opens Assign cover is a target at least 24px tall (WCAG 2.2, 2.5.8) however short
+ * A stretch that opens something is a target at least 24px tall (WCAG 2.2, 2.5.8) however short
  * it is: an invisible area centred on it takes the press, and it sits above the stretches around it.
  * What it shows stays inside the stretch itself.
  */
@@ -462,6 +807,12 @@
     z-index: 1;
     min-height: 6px;
     overflow: visible;
+    cursor: pointer;
+    /* Its words sit at the top, as on a stretch that isn't a button (a button centres them). */
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
 }
 .kv-grid button.seg::before {
     content: '';
@@ -477,6 +828,109 @@
     max-height: 100%;
     overflow: hidden;
     vertical-align: top;
+}
+/* Pointing at a stretch: a covered one takes the grey tint, one under lifts (one or the other, never both). */
+.kv-grid button.seg:hover {
+    filter: none;
+}
+.kv-grid button.seg.kv-mark-ok:hover {
+    background-color: var(--kv-grey);
+    box-shadow: inset 0 0 0 1px var(--kv-line);
+}
+.kv-grid button.seg.kv-mark-under:hover {
+    z-index: 2;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-lift);
+}
+/* The chosen stretch (its details open in place): shaded, a full blue outline, lifted (D73). */
+.kv-grid .seg.kv-selected,
+.kv-grid .seg.kv-selected:hover {
+    z-index: 3;
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-lift);
+}
+/* A stretch under 24px keeps its count (D70) but shows it only when pointed at or focused, never
+   pressed against its edges (U24). */
+.kv-grid .seg_tiny > .seg-label {
+    opacity: 0;
+}
+.kv-grid .seg_tiny:hover,
+.kv-grid .seg_tiny:focus-visible {
+    z-index: 3;
+    overflow: visible;
+}
+.kv-grid .seg_tiny:hover > .seg-label,
+.kv-grid .seg_tiny:focus-visible > .seg-label {
+    position: relative;
+    max-height: none;
+    overflow: visible;
+    opacity: 1;
+    box-shadow: var(--kv-shadow-lift);
+}
+/* Now, on today: a blue line across the columns, with the time in a pill in the gutter. */
+.kv-grid .now-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    border-top: 2px solid var(--kv-blue);
+    pointer-events: none;
+}
+.kv-grid .now-time {
+    position: absolute;
+    right: var(--kv-space-1);
+    transform: translateY(-50%);
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    font-size: var(--kv-text-xs);
+    font-weight: 600;
+    line-height: 16px;
+}
+/*
+ * A room's whole day in a thin strip under its name (D80): pale blue where it is covered, deep blue
+ * where it is under, grey where it is closed. Its words are on hover and for screen readers.
+ */
+.kv-strip {
+    position: relative;
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--kv-blue-100);
+    overflow: hidden;
+}
+.kv-strip > span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+.kv-strip .kv-strip-under {
+    min-width: 3px;
+    background: var(--kv-blue-deep);
+}
+.kv-strip .kv-strip-closed {
+    background: var(--kv-line);
+}
+/* More columns lie to the right: a soft shade at the right edge of the grid's card says it scrolls. */
+.kv-scroll-cue {
+    position: relative;
+}
+.kv-scroll-cue_right::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    z-index: 5;
+    width: var(--kv-space-5);
+    border-radius: 0 var(--kv-radius) var(--kv-radius) 0;
+    background: linear-gradient(to left, rgba(43, 42, 39, 0.14), rgba(43, 42, 39, 0));
+    pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-grid .seg {
+        transition: none;
+    }
 }
 
 /* Moving between screens: the new one settles in, so the frame feels continuous (D68). */
@@ -506,5 +960,316 @@
     }
     .kv-enter {
         animation: none;
+    }
+}
+
+/*
+ * The side panel and its narrow-window drawer (the side-panel rule in skills/visual-design/SKILL.md,
+ * D68, D72). One pattern for every list screen's details:
+ *   .kv-panel        the right-hand panel: at 1180px and up it sits beside the list, sticky, with its
+ *                    own scroll; below 1180px it becomes a drawer over the right side, shown only
+ *                    while something is chosen (.kv-panel-open), and never drops under the list.
+ *   .kv-panel-open   on the panel while something is chosen.
+ *   .kv-panel-close  its Close button, top right: always in the drawer; at wide widths only with
+ *                    .kv-panel-close_always.
+ *   .kv-panel-head   the panel's header: the chosen thing's name (.kv-panel-title, panel-title size)
+ *                    with a muted kind line under it (.kv-panel-kind) and Close at the right; a link
+ *                    to another screen (.kv-panel-link, "Open its week ›") sits under the title.
+ * A closed panel below 1180px shows only its status line (at the top of the screen), so a
+ * placeholder such as "Choose one…" is never shown under a long list.
+ */
+/* A button in a side panel wraps its words rather than push past the panel's edge, whatever the
+   font: a center's Windows font, or a longer word for a renamed term (TEACH-4). */
+.kv-panel .kv-button {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.kv-panel {
+    /* Its cards one under the other, never wider than the 380px column (U1). */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--kv-space-4);
+    position: sticky;
+    top: var(--kv-space-4);
+    max-height: calc(100vh - 2 * var(--kv-space-4));
+    overflow-y: auto;
+    min-width: 0;
+}
+.kv-panel-close {
+    display: none;
+    flex: none;
+}
+.kv-panel-close_always {
+    display: inline-block;
+}
+.kv-panel-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--kv-space-3);
+}
+.kv-panel-heading {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+.kv-panel-title {
+    margin: 0;
+    font-size: var(--kv-text-lg);
+    font-weight: 600;
+    line-height: var(--kv-leading-tight);
+    overflow-wrap: anywhere;
+    scroll-margin-top: var(--kv-space-4);
+}
+.kv-panel-kind {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+/*
+ * A link under a panel's title ("Open its week"): the shared link (kv-link kv-link_forward, its
+ * arrow drawn, never typed) at the secondary size, as wide as its words.
+ */
+.kv-panel-link {
+    justify-self: start;
+    font-size: var(--kv-text-sm);
+}
+/*
+ * A quiet action in a row (Remove, "Add to Monday"): blue words with no outline, so a row of them
+ * stays calm beside the outlined Change. At least 24px tall to press (WCAG 2.2, 2.5.8).
+ */
+.kv-button_text {
+    min-height: 24px;
+    padding: var(--kv-space-1);
+    border-color: transparent;
+    background: none;
+    color: var(--kv-blue);
+    font-size: var(--kv-text-sm);
+}
+.kv-button_text:hover {
+    transform: none;
+    box-shadow: none;
+    text-decoration: underline;
+}
+
+/*
+ * The patterns every list screen shares (D68, D96): each was copied on several screens and the
+ * copies drifted apart, so there is one of each, here. styles.test.js fails a local copy.
+ */
+/* A list beside its side panel (the side-panel rule): the 380px panel beside it at 1180px and wider. */
+.kv-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
+    gap: var(--kv-space-5);
+    align-items: start;
+}
+/* A list card's head: its name and count on the left, its outlined "Add …" at the right, wrapping when narrow. */
+.kv-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    padding: var(--kv-space-3) var(--kv-space-4);
+}
+/* A group inside a list card: a line above, its name (kv-title) and its count as a quiet kv-label. */
+.kv-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
+    border-top: 1px solid var(--kv-line);
+}
+/* A count on a tab: a small outline pill. The number is aria-hidden and said in the tab's name. */
+.kv-count {
+    margin-left: var(--kv-space-2);
+    padding: 0 var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: 999px;
+    font-size: var(--kv-text-xs);
+}
+/* A row of actions: the main button first, then the others, then a quiet hint ("Not saved yet"). */
+.kv-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+/* Two fields side by side, their boxes in line even when one has a hint under it. */
+.kv-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--kv-space-3);
+    align-items: start;
+}
+/*
+ * A group of checkboxes or radios: no frame of its own (add kv-box after it for one), and its legend is a bold label in the flow
+ * (floated, so it sits inside the group rather than on its border), the same as a field's label.
+ */
+.kv-fieldset {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.kv-fieldset > legend {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+/* A hint inside the group sits in its rhythm, with no margins of its own. */
+.kv-fieldset > p {
+    margin: 0;
+}
+/*
+ * A box inside a card or a panel (never a card in a card, D46): a thin line, small corners, white.
+ * kv-box_quiet sits on the grey, for something quoted (a message as it came, a teacher's text).
+ */
+.kv-box {
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+}
+.kv-box_quiet {
+    background: var(--kv-grey);
+}
+/*
+ * Asking first, on the line, never a modal (the skill's On the line): a grey box where the admin
+ * acted, the question on a line of its own, then the yes (solid) and Keep (outlined). Escape is no.
+ */
+.kv-ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+    padding: var(--kv-space-3);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-grey);
+    font-size: var(--kv-text-sm);
+}
+.kv-ask > :not(button) {
+    flex-basis: 100%;
+    margin: 0;
+}
+/* A message that fills the screen (closed today, no rooms yet), on a kv-card kv-surface. */
+.kv-notice {
+    margin: 0;
+    padding: var(--kv-space-5);
+    font-size: var(--kv-text-md);
+}
+/* Something floating over the page under what opened it (a type-ahead's matches): on the overlay plane. */
+.kv-popover {
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-white);
+    box-shadow: var(--kv-shadow-overlay);
+}
+/* Times and dates stay on one line. */
+.kv-nowrap {
+    white-space: nowrap;
+}
+
+@media (max-width: 1179.98px) {
+    .kv-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .kv-panel {
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    /* Closed: only the status line stays, first in the screen, so what it says is seen and read. */
+    .kv-panel:not(.kv-panel-open) {
+        display: contents;
+    }
+    .kv-panel:not(.kv-panel-open) > :not(.kv-status) {
+        display: none;
+    }
+    .kv-panel:not(.kv-panel-open) > .kv-status {
+        order: -1;
+    }
+    /* Open: a drawer over the right side, on the overlay plane, with its own scroll. */
+    .kv-panel.kv-panel-open {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 100;
+        box-sizing: border-box;
+        width: min(var(--kv-panel-width), 100%);
+        max-height: none;
+        align-content: start;
+        gap: 0;
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--kv-white);
+        /* What it covers is dimmed behind it (U25): the drawer is the one thing to work in now. */
+        box-shadow: var(--kv-shadow-overlay), 0 0 0 100vmax var(--kv-scrim);
+        animation: kv-drawer var(--kv-motion-panel);
+    }
+    /* Its cards lose their frame: the drawer is the surface, with a line between two cards. */
+    .kv-panel.kv-panel-open > .kv-card {
+        border-color: transparent;
+        border-radius: 0;
+    }
+    .kv-panel.kv-panel-open > .kv-card + .kv-card {
+        border-top-color: var(--kv-line);
+    }
+    .kv-panel.kv-panel-open > .kv-status:not(:empty) {
+        padding: var(--kv-space-3) var(--kv-space-4) 0;
+    }
+    .kv-panel-close {
+        display: inline-block;
+    }
+}
+@keyframes kv-drawer {
+    from {
+        opacity: 0;
+        transform: translateX(16px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .kv-panel.kv-panel-open {
+        animation: none;
+    }
+}
+
+/*
+ * Phones (below 600px wide, D94, SHOW-71): every control a thumb presses is at least 44px tall
+ * (WCAG 2.5.5), a link included, and the narrow-window drawer (kv-panel) becomes a full-screen
+ * sheet. Text never goes below --kv-text-xs. 599.98px is the phone break, beside 720, 900 and 1179.98.
+ */
+@media (max-width: 599.98px) {
+    .kv-button,
+    .kv-link,
+    .kv-tab,
+    .kv-row,
+    .kv-check,
+    .kv-input,
+    .kv-select {
+        min-height: 44px;
+    }
+    .kv-panel-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+    .kv-panel.kv-panel-open {
+        width: 100%;
     }
 }

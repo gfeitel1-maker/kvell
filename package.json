@@ -7,7 +7,10 @@
     "lint": "eslint .",
     "test": "sfdx-lwc-jest -- --maxWorkers=2",
     "test:coverage": "sfdx-lwc-jest --coverage -- --maxWorkers=2",
-    "preview:build": "rollup -c"
+    "preview:build": "rollup -c",
+    "kvell": "node connect/kvell.mjs",
+    "kvell:mcp": "node connect/kvell-mcp.mjs",
+    "test:connect": "sfdx-lwc-jest -- --maxWorkers=1 connect"
   },
   "devDependencies": {
     "@babel/core": "^8.1.5",

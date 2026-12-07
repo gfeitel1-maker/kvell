@@ -11,16 +11,33 @@
     color: var(--kv-ink);
 }
 
-.nav {
+.side {
     position: sticky;
     top: var(--kv-space-4);
+}
+
+/* Only on a phone (below 600px): the Menu button in the top bar, and the menu's own head. */
+.menu-button {
+    display: none;
+}
+
+.menu-icon {
+    flex: none;
+    width: var(--kv-space-4);
+    height: var(--kv-space-4);
 }
 
 .main {
     min-width: 0;
 }
 
+/*
+ * The title row: the screen's title and date, the search at the top (D94) and Undo. It sits over
+ * the screen below it, so the search's list of matches opens over the screen (z 6).
+ */
 .toolbar {
+    position: relative;
+    z-index: 6;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -31,6 +48,18 @@
 .title {
     margin: 0;
     font-size: var(--kv-text-lg);
+    font-weight: 600;
+}
+
+/* The search at the top: a fixed width at the right of the title row, just before Undo. */
+.search {
+    width: 280px;
+    max-width: 100%;
+    margin-left: auto;
+}
+
+.search + .undo {
+    margin-left: 0;
 }
 
 .date {
@@ -38,17 +67,77 @@
     color: var(--kv-muted);
 }
 
+/*
+ * Coverage's bar under its title (D90): the view switch (the shared tabs) on the left, and one
+ * Previous / Today / Next in the view's unit on the right; they wrap onto two lines when narrow.
+ */
+.view-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-3) var(--kv-space-4);
+    padding: var(--kv-space-3) var(--kv-space-4) 0;
+}
+
 .day-nav {
     display: inline-flex;
-    gap: var(--kv-space-1);
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+/* The view chosen: Rooms, Teachers, Week or Month, below the bar. */
+.coverage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+}
+
+/*
+ * Said when a screen is chosen while changes here aren't saved (SHOW-35): a working-surface card
+ * like Time off's notes, in ink, since nothing else on the page moved. Empty, it takes no room.
+ */
+.leave-status {
+    margin: var(--kv-space-3) var(--kv-space-4) 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
 }
 
 /* What the grid says about a cover once its save is answered. */
-.day-status {
-    padding: var(--kv-space-2) var(--kv-space-4) 0;
+/* The grid's status line, then its ways on (To send, the next room under) as links (U12). */
+.day-status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--kv-space-4);
+    padding: 0 var(--kv-space-4);
 }
 
-/* The panel sits beside the grid, so the day stays in view while choosing. */
+.day-status-row:has(.day-status:not(:empty)) {
+    padding-top: var(--kv-space-2);
+}
+
+.day-status {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-ink);
+}
+
+.day-status-row > .kv-link {
+    font-size: var(--kv-text-sm);
+}
+
+/* After a cover saved: "Also cover …" with the same teacher, a row of small buttons on its own line (ACT-65). */
+.also {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+    flex-basis: 100%;
+    padding-top: var(--kv-space-2);
+}
+
+/* The grid takes the width; Assign cover opens inside it, beside the chosen stretch (D79, D80). */
 .body {
     display: flex;
     align-items: flex-start;
@@ -59,9 +148,12 @@
     min-width: 0;
 }
 
+/* Assign cover fills the room the widened column gives it, with its own scroll. */
 .cover {
-    flex: 0 0 380px;
-    margin: var(--kv-space-4) var(--kv-space-4) 0 0;
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
 }
 
 .loading {
@@ -70,9 +162,16 @@
     padding: var(--kv-space-5);
 }
 
+/* Below 1180px an editor opens as a drawer over the right side (the panel's width): the note stays clear of it. */
+@media (min-width: 721px) and (max-width: 1179.98px) {
+    .leave-status {
+        margin-right: calc(var(--kv-panel-width) + var(--kv-space-4));
+    }
+}
+
 /*
  * A narrow window or high zoom (WCAG 1.4.10): the list of screens moves above the screen, which
- * takes the full width; Assign cover goes under the grid. Time grids may still scroll both ways.
+ * takes the full width. Time grids may still scroll both ways.
  */
 @media (max-width: 720px) {
     .app {
@@ -80,18 +179,118 @@
         padding: var(--kv-space-2);
     }
 
-    .nav {
+    .side {
         position: static;
     }
+}
 
-    .body {
-        flex-direction: column;
-        align-items: stretch;
+/* Today's way to To send after a phone's Assign cover saved (SHOW-70), under what it said. */
+.home-ways {
+    padding: var(--kv-space-2) var(--kv-space-4) 0;
+}
+
+/* Today's Assign cover on a phone (SHOW-70): a full-screen sheet on the overlay plane, its own scroll. */
+.cover-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: var(--kv-space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--kv-grey);
+    animation: kv-drawer var(--kv-motion-panel);
+}
+
+/*
+ * A phone (below 600px wide, D94, SHOW-68): the list of screens folds into a top bar with Menu, the
+ * title and Undo, kept at the top while the screen scrolls; the search moves into the menu, a
+ * full-screen sheet with Close at the top right.
+ */
+@media (max-width: 599.98px) {
+    .app {
+        padding: 0 0 var(--kv-space-4);
+        gap: 0;
     }
 
-    .cover {
-        flex: none;
-        margin: var(--kv-space-4);
+    .side {
+        display: none;
+    }
+
+    .side_open {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        align-content: start;
+        gap: var(--kv-space-3);
+        box-sizing: border-box;
+        padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-5);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        background: var(--kv-grey);
+        animation: kv-drawer var(--kv-motion-panel);
+    }
+
+    .menu-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--kv-space-3);
+    }
+
+    .toolbar {
+        position: sticky;
+        top: 0;
+        align-items: center;
+        gap: var(--kv-space-1) var(--kv-space-3);
+        padding: var(--kv-space-2) var(--kv-space-3);
+        border-bottom: 1px solid var(--kv-line);
+        background: var(--kv-grey);
+    }
+
+    .menu-button {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--kv-space-2);
+    }
+
+    .title {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    /* The date goes under the title row, on its own line. */
+    .date {
+        order: 5;
+        flex-basis: 100%;
+        font-size: var(--kv-text-sm);
+    }
+
+    .toolbar .search {
+        display: none;
+    }
+
+    .view-bar,
+    .day-status-row,
+    .home-ways {
+        padding-left: var(--kv-space-3);
+        padding-right: var(--kv-space-3);
+    }
+
+    .leave-status {
+        margin-left: var(--kv-space-3);
+        margin-right: var(--kv-space-3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .side_open,
+    .cover-sheet {
+        animation: none;
     }
 }
 
@@ -103,8 +302,16 @@
         background: var(--kv-white);
     }
 
-    .nav,
+    .side,
     .toolbar {
         display: none;
     }
+}
+
+/*
+ * Undo sits at the end of the title row on every screen (R15), the same place each time, set apart
+ * from the grid's day buttons so it never reads as one of them.
+ */
+.undo {
+    margin-left: auto;
 }

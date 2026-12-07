@@ -1,0 +1,409 @@
+@import 'c/kvellStyles';
+
+/*
+ * Calendar: the school year (D91). Where details open: choosing a day opens its details in the
+ * right-hand panel (the side-panel rule), a drawer below 1180px; the year stays put with the chosen
+ * day shaded and outlined (D73). Removing asks on the special day's own line.
+ */
+.school-year {
+    padding: var(--kv-space-4);
+}
+
+/* The work (the file and the year) beside the day's panel (kv-split), as Rooms and Teachers do. */
+.work {
+    display: grid;
+    gap: var(--kv-space-5);
+    min-width: 0;
+}
+
+.import,
+.year {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- dropping in the school's calendar ---------- */
+
+.import-body {
+    display: grid;
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+/*
+ * The drop zone: a sunken well with a solid line (dashes read as draft). While a file is over it, it
+ * takes the chosen look: lightly shaded with a full outline (D73).
+ */
+.drop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+    background: var(--kv-well);
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+.drop_over {
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+.drop-words {
+    flex: 1 1 280px;
+    margin: 0;
+    font-size: var(--kv-text-sm);
+}
+
+/* The browser's own file input stays out of sight; "Choose a file" opens it. */
+.file-input {
+    display: none;
+}
+
+.import-body > .kv-label,
+.file-problem {
+    margin: 0;
+}
+
+/* What the file holds: a list to check before anything is added. */
+.review {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+    border-top: 1px solid var(--kv-line);
+}
+
+.review-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+
+.review-intro {
+    margin: 0;
+}
+
+.review-notes {
+    display: grid;
+    gap: var(--kv-space-1);
+    margin: 0;
+    padding-left: var(--kv-space-4);
+}
+
+/* A narrow window scrolls the table sideways rather than cutting it off. */
+.table-wrap {
+    overflow-x: auto;
+}
+
+.events td {
+    vertical-align: top;
+}
+
+.when {
+    white-space: nowrap;
+}
+
+.event-name {
+    display: block;
+    font-weight: 600;
+}
+
+.event-days {
+    display: block;
+}
+
+/* An event Kvell won't add stays listed, quieter, so it can still be changed. */
+.row_ignored .event-name,
+.row_ignored .when {
+    color: var(--kv-muted);
+    font-weight: 400;
+}
+
+.guess {
+    min-width: 220px;
+}
+
+.guess-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.guess-kind {
+    width: auto;
+}
+
+.guess-time {
+    width: auto;
+}
+
+.said,
+.guess .kv-error {
+    display: block;
+    margin-top: var(--kv-space-1);
+}
+
+/* ---------- the year ---------- */
+
+.year-nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+.year-nav .kv-link {
+    font-size: var(--kv-text-sm);
+}
+
+/* Twelve compact months, as many across as fit (three beside the panel at 1440). */
+.months {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: var(--kv-space-5) var(--kv-space-4);
+    padding: var(--kv-space-1) var(--kv-space-4) var(--kv-space-4);
+}
+
+.month {
+    display: grid;
+    align-content: start;
+    gap: var(--kv-space-2);
+    min-width: 0;
+}
+
+.month-title {
+    margin: 0;
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+}
+
+.letter {
+    text-align: center;
+    text-decoration: none;
+}
+
+.slot {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+}
+
+/*
+ * A day (U13): a plain number with no box, so the year reads at a glance rather than as a
+ * checkerboard. A day the center opens is a button; one it never opens is a quieter number. Words
+ * for every mark are on hover and for screen readers, and in the year's list of special days.
+ */
+.day {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 2rem;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--kv-radius-mark);
+    background: transparent;
+    font: inherit;
+    font-size: var(--kv-text-xs);
+    color: var(--kv-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+button.day {
+    cursor: pointer;
+    transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+/* Hover: a tint, never a lift or a move (the admin runs across many days). */
+button.day:hover {
+    background: var(--kv-blue-tint);
+}
+
+.day_off {
+    color: var(--kv-muted);
+}
+
+/* Closed for the whole center: the sunken grey of closed time, filling the day. */
+.day_closed {
+    background: var(--kv-well);
+    color: var(--kv-muted);
+}
+
+/*
+ * Any other special day (closed for some rooms, closing early, opening late): the light blue of a
+ * marked day with a blue dot under its number, so the special days stand out at a squint.
+ */
+.day_rooms,
+.day_early,
+.day_late {
+    background: var(--kv-blue-50);
+}
+.day_rooms::after,
+.day_early::after,
+.day_late::after {
+    content: '';
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 999px;
+    background: var(--kv-blue);
+}
+
+/* Today: the Today pill's look (kv-today), blue with white words, said in words on hover and to screen readers. */
+.day_today {
+    background: var(--kv-blue);
+    color: var(--kv-white);
+    font-weight: 600;
+}
+.day_today::after {
+    background: var(--kv-white);
+}
+button.day_today:hover {
+    background: var(--kv-blue-deep);
+}
+
+/* The day chosen: shaded with a full outline (D73), over any mark. */
+button.day.kv-selected {
+    background: var(--kv-blue-50);
+    color: var(--kv-ink);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+}
+
+/* The year's special days in words, so no legend is needed (D55): in the panel, or under the year below 1180px. */
+.year-notes-card {
+    align-content: start;
+}
+
+.year-notes {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading-tight);
+}
+
+.year-notes-narrow .year-notes,
+.year-notes-narrow .year-notes-none {
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.year-notes-none,
+.year-notes-hint {
+    margin: 0;
+}
+
+.note-date {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.note-text {
+    color: var(--kv-muted);
+}
+
+/* At 1180px and wider the panel lists them; below, the panel is a closed drawer, so the card under the year does. */
+.year-notes-narrow {
+    display: none;
+}
+
+@media (max-width: 1179.98px) {
+    .year-notes-narrow {
+        display: grid;
+    }
+}
+
+/* ---------- the day's panel ---------- */
+
+.panel {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.special-list {
+    display: grid;
+    margin: 0 calc(-1 * var(--kv-space-4));
+    padding: 0;
+    list-style: none;
+}
+
+.special-list .kv-row {
+    flex-wrap: wrap;
+}
+
+.row-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-1);
+    margin-left: auto;
+}
+
+/* The special day being added or changed: an inner box in the panel (kv-box), not a card. */
+.editor {
+    display: grid;
+    gap: var(--kv-space-3);
+}
+
+.editor .kv-title,
+.editor > .kv-error {
+    margin: 0;
+}
+
+/* SETUP-70: "Repeats every Friday", and its last day under it when ticked. */
+.repeat {
+    display: grid;
+    gap: var(--kv-space-2);
+}
+
+.repeat-note {
+    margin: 0;
+}
+
+/* A group (kv-fieldset): its hint and error sit under its legend, outside it, so neither is read as the group's name. */
+.editor .kv-fieldset > span.kv-label {
+    margin: 0;
+}
+
+.checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2) var(--kv-space-4);
+}
+
+.checks.rooms {
+    display: grid;
+    gap: var(--kv-space-2);
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.panel-actions {
+    justify-content: space-between;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drop,
+    button.day {
+        transition: none;
+    }
+}

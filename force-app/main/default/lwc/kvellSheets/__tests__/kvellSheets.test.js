@@ -1,0 +1,273 @@
+import { readSpreadsheet, readXlsx, readZip, readCsv, writeWorkbook, writeZip, utf8Encode, utf8Decode, toBase64, inflateRaw, formatKind, serialToText, sheetName, SheetError } from 'c/kvellSheets';
+
+const zlib = require('zlib');
+
+const inflate = async (bytes) => new Uint8Array(zlib.inflateRawSync(Buffer.from(bytes)));
+
+/**
+ * A zip as Excel writes one: each part deflated (method 8), with a central directory. `stored`
+ * names the parts left uncompressed (method 0), as some writers do.
+ */
+function zip(parts, { stored = [], flags = 0, method } = {}) {
+    const files = Object.entries(parts).map(([name, text]) => ({ name, data: utf8Encode(text) }));
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+        const plain = stored.includes(f.name);
+        const m = method ?? (plain ? 0 : 8);
+        const body = m === 8 ? new Uint8Array(zlib.deflateRawSync(Buffer.from(f.data))) : f.data;
+        const name = utf8Encode(f.name);
+        const extra = new Uint8Array([0xfe, 0xca, 0, 0]); // an extra field, as Excel's "jar" marker
+        const local = Buffer.alloc(30);
+        local.writeUInt32LE(0x04034b50, 0);
+        local.writeUInt16LE(flags, 6);
+        local.writeUInt16LE(m, 8);
+        local.writeUInt32LE(body.length, 18);
+        local.writeUInt32LE(f.data.length, 22);
+        local.writeUInt16LE(name.length, 26);
+        local.writeUInt16LE(extra.length, 28);
+        const cen = Buffer.alloc(46);
+        cen.writeUInt32LE(0x02014b50, 0);
+        cen.writeUInt16LE(flags, 8);
+        cen.writeUInt16LE(m, 10);
+        cen.writeUInt32LE(body.length, 20);
+        cen.writeUInt32LE(f.data.length, 24);
+        cen.writeUInt16LE(name.length, 28);
+        cen.writeUInt32LE(offset, 42);
+        chunks.push(local, name, extra, body);
+        central.push(cen, name);
+        offset += 30 + name.length + extra.length + body.length;
+    }
+    // a folder entry, which has no data
+    const folder = utf8Encode('xl/');
+    const fc = Buffer.alloc(46);
+    fc.writeUInt32LE(0x02014b50, 0);
+    fc.writeUInt16LE(folder.length, 28);
+    central.push(fc, folder);
+    const size = central.reduce((n, c) => n + c.length, 0);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(files.length + 1, 8);
+    end.writeUInt16LE(files.length + 1, 10);
+    end.writeUInt32LE(size, 12);
+    end.writeUInt32LE(offset, 16);
+    return new Uint8Array(Buffer.concat([...chunks, ...central, end]));
+}
+
+const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+
+/** A workbook shaped as Excel saves one: shared strings, styles with date and time formats, merged cells. */
+function excelWorkbook({ sheets, strings = [], date1904 = false, extraParts = {} }) {
+    return zip({
+        '[Content_Types].xml': '<Types/>',
+        '_rels/.rels': '<?xml version="1.0"?><Relationships xmlns="x"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+        'xl/workbook.xml': `<?xml version="1.0"?><workbook ${NS}>${date1904 ? '<workbookPr date1904="1"/>' : '<workbookPr/>'}<sheets>${sheets
+            .map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+            .join('')}</sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': `<?xml version="1.0"?><Relationships xmlns="x">${sheets
+            .map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="${s.target ?? `worksheets/sheet${i + 1}.xml`}"/>`)
+            .join('')}<Relationship Id="rId90" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId91" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="/xl/styles.xml"/></Relationships>`,
+        'xl/sharedStrings.xml': `<sst ${NS} count="${strings.length}">${strings.map((s) => (s.startsWith('<') ? `<si>${s}</si>` : `<si><t>${s}</t></si>`)).join('')}</sst>`,
+        // styles: 0 general, 1 a date (14), 2 a time (custom h:mm AM/PM), 3 date and time (22), 4 a custom date, 5 a number with text in quotes
+        'xl/styles.xml': `<styleSheet ${NS}><numFmts count="3"><numFmt numFmtId="164" formatCode="h:mm\\ AM/PM"/><numFmt numFmtId="165" formatCode="[$-409]d\\-mmm\\-yy;@"/><numFmt numFmtId="166" formatCode="0&quot; days&quot;"/></numFmts><cellXfs count="6"><xf numFmtId="0" fontId="0"/><xf numFmtId="14" fontId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" applyNumberFormat="1"></xf><xf numFmtId="22"/><xf numFmtId="165"/><xf numFmtId="166"/></cellXfs></styleSheet>`,
+        ...Object.fromEntries(sheets.filter((s) => s.xml).map((s, i) => [s.target ? `xl/${s.target}` : `xl/worksheets/sheet${i + 1}.xml`, s.xml])),
+        ...extraParts
+    });
+}
+
+const sheetXml = (rows, merges = '') => `<?xml version="1.0"?><worksheet ${NS}><dimension ref="A1"/><sheetData>${rows}</sheetData>${merges}</worksheet>`;
+
+describe('IMPORT-1 Kvell reads an Excel workbook in the browser, with no outside library', () => {
+    test('IMPORT-1 shared strings, inline strings, numbers, booleans, errors and formulas read as an admin sees them', async () => {
+        const bytes = excelWorkbook({
+            strings: ['Name', 'Children', '<r><t>Toddlers</t></r><r><t xml:space="preserve"> 1</t></r>', 'Pre-K &amp; Twos', '<t>Ok</t><rPh><t>phonetic</t></rPh>'],
+            sheets: [
+                {
+                    name: 'Rooms',
+                    xml: sheetXml(
+                        '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>' +
+                            '<row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>8</v></c><c r="C2" t="b"><v>1</v></c></row>' +
+                            '<row r="4"><c r="A4" t="s"><v>3</v></c><c r="B4"><f>4*3</f><v>12</v></c><c r="D4" t="e"><v>#DIV/0!</v></c><c r="E4" t="str"><v>made by a formula</v></c></row>' +
+                            '<row r="5"><c r="A5" t="inlineStr"><is><t>Infants &lt;1&gt; _x0041_ &#67;&#x44;&nbsp;</t></is></c><c r="B5" t="s"><v>4</v></c><c r="C5" t="b"><v>0</v></c><c r="D5"/></row>'
+                    )
+                }
+            ]
+        });
+        const [sheet] = await readXlsx(bytes, { inflate });
+        expect(sheet.name).toBe('Rooms');
+        expect(sheet.rows).toEqual([['Name', 'Children'], ['Toddlers 1', 8, true], [], ['Pre-K & Twos', 12, null, null, 'made by a formula'], ['Infants <1> A CD&nbsp;', 'Ok', false]]);
+    });
+
+    test('IMPORT-1 dates stored as numbers read as dates, times as fractions read as times, in both date systems', async () => {
+        const rows =
+            '<row r="1"><c r="A1" s="1"><v>46363</v></c><c r="B1" s="2"><v>0.3125</v></c><c r="C1" s="3"><v>46363.75</v></c><c r="D1" s="4"><v>46364</v></c><c r="E1" s="5"><v>3</v></c><c r="F1" s="2"><v>0.99999</v></c></row>' +
+            '<row r="2"><c r="A2" s="1"><v>1</v></c><c r="B2" s="1"><v>61</v></c><c r="C2" t="d"><v>2026-12-07T07:30:00</v></c><c r="D2" t="d"><v>2026-12-07</v></c></row>';
+        const [sheet] = await readXlsx(excelWorkbook({ sheets: [{ name: 'Dates', xml: sheetXml(rows) }] }), { inflate });
+        expect(sheet.rows).toEqual([
+            ['2026-12-07', '07:30', '2026-12-07 18:00', '2026-12-08', 3, '00:00'],
+            ['1900-01-01', '1900-03-01', '2026-12-07 07:30', '2026-12-07']
+        ]);
+        const [later] = await readXlsx(excelWorkbook({ date1904: true, sheets: [{ name: 'Dates', xml: sheetXml('<row r="1"><c r="A1" s="1"><v>44901</v></c></row>') }] }), { inflate });
+        expect(later.rows).toEqual([['2026-12-07']]);
+    });
+
+    test('IMPORT-1 empty cells keep their columns, and merged headers name every column they cover', async () => {
+        const rows =
+            '<row r="1"><c r="A1" t="inlineStr"><is><t>Teacher</t></is></c><c r="C1" t="inlineStr"><is><t>Hours</t></is></c></row>' +
+            '<row r="2"><c r="C2" t="inlineStr"><is><t>Starts</t></is></c><c r="D2" t="inlineStr"><is><t>Ends</t></is></c></row>' +
+            '<row r="3"><c r="A3" t="inlineStr"><is><t>Ana Example</t></is></c><c r="C3" s="2"><v>0.3125</v></c><c r="D3" s="2"><v>0.625</v></c></row>' +
+            '<row r="4"><c r="C4" s="2"><v>0.5</v></c></row>';
+        const [sheet] = await readXlsx(
+            excelWorkbook({ sheets: [{ name: 'Usual week', xml: sheetXml(rows, '<mergeCells count="3"><mergeCell ref="C1:D1"/><mergeCell ref="A3:A4"/><mergeCell ref="F9:G9"/><mergeCell ref="bad"/></mergeCells>') }] }),
+            { inflate }
+        );
+        expect(sheet.rows).toEqual([
+            ['Teacher', null, 'Hours', 'Hours'],
+            [null, null, 'Starts', 'Ends'],
+            ['Ana Example', null, '07:30', '15:00'],
+            ['Ana Example', null, '12:00']
+        ]);
+    });
+
+    test('IMPORT-1 rows and cells without references, prefixed tags, stored parts and sheets in other folders still read', async () => {
+        const xml = `<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData><x:row><x:c t="inlineStr"><x:is><x:t>A</x:t></x:is></x:c><x:c><x:v>2</x:v></x:c></x:row><x:row/><x:row><x:c><x:v>3</x:v></x:c></x:row></x:sheetData></x:worksheet>`;
+        const bytes = excelWorkbook({ sheets: [{ name: 'Teachers', target: '../xl/other/one.xml', xml: null }, { name: 'Gone', target: 'worksheets/missing.xml' }], extraParts: { 'xl/other/one.xml': xml } });
+        const sheets = await readXlsx(bytes, { inflate });
+        expect(sheets).toEqual([{ name: 'Teachers', rows: [['A', 2], [], [3]] }]);
+        // Every part stored uncompressed reads with no unzipping at all.
+        const plain = zip({ 'xl/workbook.xml': `<workbook ${NS}><sheets><sheet name="S" r:id="rId1"/></sheets></workbook>`, 'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Type="worksheet" Target="worksheets/s.xml"/></Relationships>', 'xl/worksheets/s.xml': sheetXml('<row r="1"><c r="A1"><v>1</v></c></row>') }, { stored: ['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/worksheets/s.xml'] });
+        expect(await readXlsx(plain)).toEqual([{ name: 'S', rows: [[1]] }]);
+    });
+
+    test('IMPORT-1 the browser\'s DecompressionStream unzips by default', async () => {
+        // jsdom has none, so stand one in with the same shape: write the bytes, read them unzipped.
+        global.DecompressionStream = class {
+            constructor(format) {
+                expect(format).toBe('deflate-raw');
+                const chunks = [];
+                let done;
+                const closed = new Promise((r) => {
+                    done = r;
+                });
+                this.writable = { getWriter: () => ({ write: (c) => (chunks.push(c), Promise.resolve()), close: () => (done(), Promise.resolve()) }) };
+                let given = false;
+                this.readable = {
+                    getReader: () => ({
+                        read: async () => {
+                            await closed;
+                            if (given) return { done: true };
+                            given = true;
+                            return { done: false, value: new Uint8Array(zlib.inflateRawSync(Buffer.concat(chunks.map((c) => Buffer.from(c))))) };
+                        }
+                    })
+                };
+            }
+        };
+        try {
+            const book = excelWorkbook({ sheets: [{ name: 'Rooms', xml: sheetXml('<row r="1"><c r="A1"><v>7</v></c></row>') }] });
+            expect((await readSpreadsheet('Center.xlsx', book)).sheets[0].rows).toEqual([[7]]);
+            expect(await inflateRaw(new Uint8Array(zlib.deflateRawSync(Buffer.from('hello'))))).toEqual(utf8Encode('hello'));
+        } finally {
+            delete global.DecompressionStream;
+        }
+        await expect(inflateRaw(new Uint8Array(1))).rejects.toThrow("This browser can't open .xlsx files");
+    });
+
+    test('IMPORT-1 a part that unzips to far more than a workbook holds is refused', async () => {
+        global.DecompressionStream = class {
+            constructor() {
+                this.writable = { getWriter: () => ({ write: () => Promise.reject(new Error('broken')), close: () => Promise.resolve() }) };
+                this.readable = { getReader: () => ({ read: async () => ({ done: false, value: new Uint8Array(41 * 1024 * 1024) }) }) };
+            }
+        };
+        try {
+            await expect(inflateRaw(new Uint8Array(1))).rejects.toThrow(SheetError);
+        } finally {
+            delete global.DecompressionStream;
+        }
+    });
+});
+
+describe('IMPORT-2 a file Kvell can\'t read is refused in words that say what to do', () => {
+    test.each([
+        ['an older .xls file', 'Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'older Excel file (.xls)'],
+        ['a PDF', 'Rooms.pdf', utf8Encode('%PDF-1.4'), 'Kvell reads Excel workbooks (.xlsx) and .csv files'],
+        ['a broken zip', 'Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), "couldn't read this file as an Excel workbook"],
+        ['a file over 5 MB', 'Huge.csv', new Uint8Array(5 * 1024 * 1024 + 1), 'larger than 5 MB']
+    ])('IMPORT-2 %s', async (label, name, bytes, words) => {
+        await expect(readSpreadsheet(name, bytes, { inflate })).rejects.toThrow(words);
+    });
+
+    test('IMPORT-2 a password-protected, oddly compressed or cut-short workbook is refused', async () => {
+        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { flags: 1 }), { inflate })).rejects.toThrow('protected with a password');
+        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { method: 12 }), { inflate })).rejects.toThrow("couldn't read");
+        await expect(readXlsx(zip({ '_rels/.rels': '<Relationships/>' }), { inflate })).rejects.toThrow("couldn't read");
+        const good = zip({ 'xl/workbook.xml': '<workbook/>' });
+        const cut = good.slice();
+        cut.set([0, 0, 0, 0], 0); // the local header gone
+        await expect(readXlsx(cut, { inflate })).rejects.toThrow("couldn't read");
+        const short = good.slice();
+        new DataView(short.buffer).setUint32(short.length - 6, 9999, true); // the directory pointing past the end
+        await expect(readXlsx(short, { inflate })).rejects.toThrow("couldn't read");
+        const big = good.slice();
+        const at = big.length - 22 - 46 - 3 - 46 - 'xl/workbook.xml'.length;
+        new DataView(big.buffer).setUint32(at + 20, 99999, true); // a size longer than the file
+        await expect(readXlsx(big, { inflate })).rejects.toThrow("couldn't read");
+    });
+
+    test('IMPORT-2 a sheet with more than 5000 rows is refused as not a center\'s list', async () => {
+        const book = excelWorkbook({ sheets: [{ name: 'Big', xml: sheetXml('<row r="5001"><c r="A5001"><v>1</v></c></row>') }] });
+        await expect(readXlsx(book, { inflate })).rejects.toThrow('more than 5000 rows');
+        await expect(async () => readCsv('a\n'.repeat(5002))).rejects.toThrow('more than 5000 rows');
+    });
+});
+
+describe('IMPORT-3 Kvell reads a .csv file as one sheet named after the file', () => {
+    test('IMPORT-3 quotes, commas inside quotes, doubled quotes, Windows line ends, a byte-order mark and blank cells', async () => {
+        const csv = '﻿Name,Role,Notes\r\n"Example, Ana",Lead,"says ""hi"""\r\n\r\nBen Sample,,\r\n"Two\nlines",x';
+        const read = await readSpreadsheet('Teachers.csv', utf8Encode(csv));
+        expect(read).toEqual({ fileName: 'Teachers.csv', sheets: [{ name: 'Teachers', rows: [['Name', 'Role', 'Notes'], ['Example, Ana', 'Lead', 'says "hi"'], [], ['Ben Sample'], ['Two\nlines', 'x']] }] });
+    });
+
+    test('IMPORT-3 semicolons or tabs, as Excel writes them in some countries, are found from the first line', () => {
+        expect(readCsv('Name;Children\nToddlers;8\n')).toEqual([['Name', 'Children'], ['Toddlers', '8']]);
+        expect(readCsv('Name\tChildren\rPre-K\t12')).toEqual([['Name', 'Children'], ['Pre-K', '12']]);
+        expect(readCsv('')).toEqual([]);
+    });
+});
+
+describe('IMPORT-4 the template workbook is written by Kvell itself and reads back as written', () => {
+    test('IMPORT-4 sheets, bold headers, widths, numbers, times and text survive a round trip through the reader', async () => {
+        const bytes = writeWorkbook([
+            { name: 'Rooms', columns: [{ header: 'Room', width: 20 }, { header: 'Children' }, { header: 'Nap starts' }], rows: [['Toddlers 1 & <2>', 8, { time: '12:30' }]] },
+            { name: 'Age groups: [new]?', columns: [{ header: 'Age group' }], rows: [[null, '']] }
+        ]);
+        expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]);
+        const book = await readSpreadsheet('template.xlsx', bytes);
+        expect(book.sheets).toEqual([
+            { name: 'Rooms', rows: [['Room', 'Children', 'Nap starts'], ['Toddlers 1 & <2>', 8, '12:30']] },
+            { name: 'Age groups   new', rows: [['Age group'], []] }
+        ]);
+        const files = readZip(bytes);
+        expect(utf8Decode(await files.get('xl/worksheets/sheet1.xml')())).toContain('<col min="1" max="1" width="20" customWidth="1"/>');
+        expect(utf8Decode(await files.get('xl/styles.xml')())).toContain('numFmtId="18"');
+    });
+
+    test('IMPORT-4 the same workbook is the same bytes every time, and names in any language survive', async () => {
+        const one = writeZip([{ name: 'ü.txt', data: 'Ünïcödé 😀' }]);
+        expect(writeZip([{ name: 'ü.txt', data: 'Ünïcödé 😀' }])).toEqual(one);
+        const files = readZip(one);
+        expect(utf8Decode(await files.get('ü.txt')())).toBe('Ünïcödé 😀');
+        expect(toBase64(utf8Encode('Kvell'))).toBe('S3ZlbGw=');
+        expect(sheetName('')).toBe('Sheet');
+        expect(sheetName('x'.repeat(40))).toHaveLength(31);
+    });
+
+    test('IMPORT-4 number formats are told apart: dates, times, both, and plain numbers', () => {
+        expect([formatKind(14), formatKind(20), formatKind(22), formatKind(0), formatKind(164, 'h:mm AM/PM'), formatKind(165, 'yyyy-mm-dd'), formatKind(166, '[h]:mm'), formatKind(167, 'mmm'), formatKind(168, 'd/m/yy h:mm'), formatKind(169, '0" hours"'), formatKind(170, '[Red]0.00'), formatKind(171)]).toEqual([
+            'date', 'time', 'datetime', null, 'time', 'date', 'time', 'date', 'datetime', null, null, null
+        ]);
+        expect([serialToText(0.5, 'time'), serialToText(46363.5, 'datetime'), serialToText(0.999999, 'time')]).toEqual(['12:00', '2026-12-07 12:00', '00:00']);
+    });
+});

@@ -1,4 +1,4 @@
-import { toCenterData, wallClock, toRecordFields, linkChanges, apiNameOf } from 'c/kvellRecords';
+import { toCenterData, wallClock, toRecordFields, apiNameOf, describeChange } from 'c/kvellRecords';
 import { planDay } from 'c/coverageRules';
 
 // Made-up records shaped the way the Apex loader returns them. Every name is invented.
@@ -40,26 +40,49 @@ describe('Salesforce records to rules input', () => {
             closeTime: '18:00',
             openWeekdays: [1, 2, 3, 4, 5],
             timeZone: 'America/New_York',
-            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', roomIds: ['r1'] }]
+            channels: [],
+            defaultChannel: null,
+            specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: false, openTime: null, closeTime: '17:00', repeatUntil: null, skippedDates: [], roomIds: ['r1'] }]
         });
         expect(data.words).toEqual({ room: 'classroom' });
-        expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', ageGroupIds: ['g1'] });
+        expect(data.rooms[0]).toEqual({ id: 'r1', name: 'Toddlers 1', displayOrder: 1, active: true, childCount: 8, napStart: '12:30', napEnd: '14:30', openTime: null, closeTime: null, ageGroupIds: ['g1'] });
         expect(data.teachers.map((t) => t.role)).toEqual(['lead', 'assistant', 'float']);
-        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100' });
+        expect(data.teachers[0]).toEqual({ id: 't1', name: 'Ana Example', role: 'lead', active: true, qualifiedLead: true, email: 'ana@example.invalid', mobile: '555-0100', preferredChannel: null });
         expect(data.teachers[1].qualifiedLead).toBe(false);
-        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false }]);
+        expect(data.requests).toEqual([{ id: 'q1', teacherId: 't2', source: 'email', kind: 'sick', status: 'new', text: 'Out tomorrow', from: 'ben@example.invalid', startDate: '2026-12-08', endDate: undefined, start: null, end: null, checked: false, replacesId: undefined, separate: false, added: undefined }]);
         expect(data.links).toEqual({ roomAgeGroups: [{ id: 'x1', roomId: 'r1', ageGroupId: 'g1' }], specialDayRooms: [{ id: 'y1', specialDayId: 's1', roomId: 'r1' }] });
         expect(data.usualBlocks.map((b) => [b.kind, b.weekday])).toEqual([['room', 1], ['room', 1], ['onShift', 1], ['break', 1]]);
         expect(data.usualBlocks[1].effectiveFrom).toBe('2026-09-01');
-        expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick' });
-        expect(data.dailyCounts[0]).toEqual({ id: 'd1', roomId: 'r1', date: MONDAY, count: 6, source: 'Registration' });
+        expect(data.absences[0]).toEqual({ id: 'a1', teacherId: 't1', date: MONDAY, start: null, end: null, reason: 'Sick', requestId: undefined });
+    });
+
+    test('DATA-26 R26 daily child counts in Salesforce are left unread and unused', () => {
+        const data = toCenterData(records());
+        expect(data).not.toHaveProperty('dailyCounts');
+        expect(planDay(data, MONDAY).rooms[0].children).toBe(8);
+    });
+
+    test('DATA-25 a room\'s own hours and a special day\'s repeat are read and written like any other field', () => {
+        const raw = records();
+        raw.rooms[0] = { ...raw.rooms[0], Open_Time__c: '06:30:00.000Z', Close_Time__c: 23400000 };
+        raw.specialDays[0] = { ...raw.specialDays[0], Repeat_Until__c: '2027-01-04', Skipped_Dates__c: '2026-12-14, 2026-12-21;oops' };
+        const data = toCenterData(raw);
+        expect([data.rooms[0].openTime, data.rooms[0].closeTime]).toEqual(['06:30', '06:30']);
+        expect(data.center.specialDays[0].repeatUntil).toBe('2027-01-04');
+        expect(data.center.specialDays[0].skippedDates).toEqual(['2026-12-14', '2026-12-21', 'oops']);
+        expect(toRecordFields('room', { id: 'r1', openTime: '06:30', closeTime: null }).fields).toEqual({ Id: 'r1', Open_Time__c: '06:30:00.000Z', Close_Time__c: null });
+        expect(toRecordFields('specialDay', { id: 's1', repeatUntil: '2027-01-04', skippedDates: ['2026-12-14', '2026-12-21'] }).fields)
+            .toEqual({ Id: 's1', Repeat_Until__c: '2027-01-04', Skipped_Dates__c: '2026-12-14,2026-12-21' });
+        expect(toRecordFields('specialDay', { id: 's1', repeatUntil: null, skippedDates: [] }).fields).toEqual({ Id: 's1', Repeat_Until__c: null, Skipped_Dates__c: null });
+        // A repeat with nothing taken off, and a room with no hours of its own, read as such.
+        expect(toCenterData({ specialDays: [{ Id: 's2', Date__c: MONDAY, Skipped_Dates__c: 7 }] }).center.specialDays[0].skippedDates).toEqual([]);
     });
 
     test('DATA-1 records straight from Salesforce plan a day with no problems', () => {
         const plan = planDay(toCenterData(records()), MONDAY);
         expect(plan.problems).toEqual([]);
         expect(plan.rooms[0].hours).toEqual({ open: '07:00', close: '17:00' });
-        expect(plan.rooms[0].children).toBe(6);
+        expect(plan.rooms[0].children).toBe(8);
     });
 
     test('DATA-2 odd values pass through so the rules show them instead of hiding them', () => {
@@ -117,6 +140,56 @@ describe('Salesforce records to rules input', () => {
     });
 });
 
+describe('DATA-7 LEAVE-27 a change to a request is stored as links: the request it replaces, and the request each absence came from', () => {
+    test('Replaces__c, Separate__c, CreatedDate, Request__c and the Replaced status are read, and written back', () => {
+        const data = records();
+        data.requests.push({ ...data.requests[0], Id: 'q2', Status__c: 'Replaced', Replaces__c: 'q1', Separate__c: true, CreatedDate: '2026-12-04T15:00:00.000Z' });
+        data.absences.push({ Id: 'a2', Teacher__c: 't2', Date__c: MONDAY, Request__c: 'q1' });
+        const read = toCenterData(data);
+        expect(read.requests.map((r) => [r.id, r.status, r.replacesId, r.separate, r.added])).toEqual([
+            ['q1', 'new', undefined, false, undefined],
+            ['q2', 'replaced', 'q1', true, '2026-12-04T15:00:00.000Z']
+        ]);
+        expect(read.absences.map((a) => a.requestId)).toEqual([undefined, 'q1']);
+        expect(toRecordFields('request', { id: 'q2', status: 'replaced', replacesId: 'q1', separate: true, added: 'never written' })).toEqual({
+            apiName: 'Kvell_Request__c', fields: { Id: 'q2', Status__c: 'Replaced', Replaces__c: 'q1', Separate__c: true }
+        });
+        expect(toRecordFields('request', { id: 'q2', replacesId: null }).fields).toEqual({ Id: 'q2', Replaces__c: null });
+        expect(toRecordFields('absence', { teacherId: 't2', date: MONDAY, requestId: 'q1' }).fields).toEqual({ Teacher__c: 't2', Date__c: MONDAY, Request__c: 'q1' });
+    });
+});
+
+describe('DATA-9 messages to teachers and the center\'s channels are read and written like any other record', () => {
+    test('channels, a teacher\'s own channel and messages become the rules\' names, and go back as Salesforce\'s', () => {
+        const raw = records();
+        raw.centers[0].Channels__c = 'Salesforce Email;Copy;Teams';
+        raw.centers[0].Default_Channel__c = 'Salesforce Email';
+        raw.teachers[0].Preferred_Channel__c = 'Copy';
+        raw.messages = [
+            { Id: 'm1', Teacher__c: 't1', Date__c: MONDAY, Subject__c: 'A change', Body__c: 'Hi Ana', Kvell_Text__c: 'Hi Ana', Before__c: '[]', Status__c: 'Draft',
+                Channel__c: 'Salesforce Email', Kind__c: 'Update', Edited__c: true, Changed_Since_Edit__c: false },
+            { Id: 'm2', Teacher__c: 't2', Date__c: MONDAY, Status__c: 'Sent', Channel__c: 'Copy', Sent_At__c: '2026-12-06T21:05:00.000Z', Sent_By__r: { Name: 'Robin Admin' }, Result__c: 'Copied' },
+            { Id: 'm3', Teacher__c: 't2', Date__c: MONDAY, Status__c: 'Held', Channel__c: 'Fax' }
+        ];
+        const data = toCenterData(raw);
+        expect([data.center.channels, data.center.defaultChannel, data.teachers[0].preferredChannel]).toEqual([['email', 'copy', 'teams'], 'email', 'copy']);
+        expect(data.messages[0]).toEqual({ id: 'm1', teacherId: 't1', date: MONDAY, subject: 'A change', body: 'Hi Ana', kvellText: 'Hi Ana', before: '[]', status: 'draft',
+            channel: 'email', kind: 'update', edited: true, changedSinceEdit: false, sentAt: null, sentBy: null, result: '' });
+        expect(data.messages[1]).toMatchObject({ status: 'sent', channel: 'copy', kind: 'new', subject: '', body: '', sentAt: '2026-12-06T21:05:00.000Z', sentBy: 'Robin Admin', result: 'Copied' });
+        expect([data.messages[2].status, data.messages[2].channel]).toEqual(['Held', 'Fax']);
+        expect(toCenterData({}).messages).toEqual([]);
+        expect(toRecordFields('center', { id: 'c1', channels: ['email', 'copy'], defaultChannel: 'copy' }).fields).toEqual({ Id: 'c1', Channels__c: 'Salesforce Email;Copy', Default_Channel__c: 'Copy' });
+        expect(toRecordFields('teacher', { id: 't1', preferredChannel: null }).fields).toEqual({ Id: 't1', Preferred_Channel__c: null });
+        expect(toRecordFields('teacher', { preferredChannel: 'email' }).fields).toEqual({ Preferred_Channel__c: 'Salesforce Email' });
+        expect(toRecordFields('message', { teacherId: 't1', date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'S', body: 'B', kvellText: 'B', before: '[]', edited: false, changedSinceEdit: false })).toEqual({
+            apiName: 'Kvell_Message__c',
+            fields: { Teacher__c: 't1', Date__c: MONDAY, Status__c: 'Draft', Kind__c: 'New', Channel__c: 'Salesforce Email', Subject__c: 'S', Body__c: 'B', Kvell_Text__c: 'B', Before__c: '[]', Edited__c: false, Changed_Since_Edit__c: false }
+        });
+        expect(toRecordFields('message', { id: 'm1', status: 'discarded', kind: 'update', result: null, sentBy: 'never written' }).fields).toEqual({ Id: 'm1', Status__c: 'Discarded', Kind__c: 'Update', Result__c: null });
+        expect(toRecordFields('message', { status: 'held', channel: 'fax' }).fields).toEqual({ Status__c: 'held', Channel__c: 'fax' });
+    });
+});
+
 describe('LEAVE-9 the admin\'s check of a request is kept on the record', () => {
     test('Checked__c is read as checked, and written back from it', () => {
         const data = records();
@@ -155,23 +228,17 @@ describe('rules input back to Salesforce records', () => {
         for (const kind of ['ageGroup', 'absence', 'cover']) expect(toRecordFields(kind, {}).apiName).toBe(apiNameOf(kind));
         expect(() => toRecordFields('payroll', {})).toThrow('Not a kind Kvell saves: payroll');
     });
+});
 
-    test('DATA-6 links change by exactly what was added and removed', () => {
-        const links = toCenterData(records()).links;
-        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({
-            add: [{ apiName: 'Kvell_Room_Age_Group__c', fields: { Room__c: 'r1', Age_Group__c: 'g2' } }],
-            remove: ['x1']
-        });
-        expect(linkChanges('specialDayRooms', 's1', ['r1'], links)).toEqual({ add: [], remove: [] });
-        expect(linkChanges('specialDayRooms', 's9', ['r1', 'r2'], undefined).add.map((a) => a.fields)).toEqual([
-            { Special_Day__c: 's9', Room__c: 'r1' }, { Special_Day__c: 's9', Room__c: 'r2' }
-        ]);
-        expect(linkChanges('roomAgeGroups', 'r9', [], {}).remove).toEqual([]);
-    });
-
-    test('DATA-6 a link held twice is removed down to one, and never made again', () => {
-        const links = { roomAgeGroups: [{ id: 'l1', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l2', roomId: 'r1', ageGroupId: 'g1' }, { id: 'l3', roomId: 'r1', ageGroupId: 'g2' }] };
-        expect(linkChanges('roomAgeGroups', 'r1', ['g1', 'g2'], links)).toEqual({ add: [], remove: ['l2'] });
-        expect(linkChanges('roomAgeGroups', 'r1', ['g2'], links)).toEqual({ add: [], remove: ['l1', 'l2'] });
+describe('DATA-27 a day taken off a repeat is named as that day removed', () => {
+    test('the history says which day went and that the rest of the repeat stays', () => {
+        const data = { words: {}, center: { specialDays: [{ id: 's1', label: 'Friday early close', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'] }] } };
+        const skip = (skippedDates) => ({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', skippedDates } });
+        expect(describeChange(skip(['2026-12-25', '2026-12-18']), data).label).toBe('Removed Friday early close on Friday, December 18 only');
+        // Anything else changed on it is a change to the whole repeat, named by its first date.
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's1', closeTime: '15:00' } }, data).label).toBe('Changed Friday early close on Friday, December 11');
+        expect(describeChange(skip([]), data).label).toBe('Changed Friday early close on Friday, December 11');
+        // A special day not held (or held with no days off) is named all the same.
+        expect(describeChange({ type: 'saveRecord', kind: 'specialDay', record: { id: 's9', skippedDates: ['2026-12-18'] } }, { words: {} }).label).toBe('Removed the special day on Friday, December 18 only');
     });
 });

@@ -6,19 +6,20 @@
     padding: var(--kv-space-4);
 }
 
+/* An unknown teacher: the shared whole-screen message (kv-notice), with the way back under its words. */
 .missing {
     display: grid;
     gap: var(--kv-space-3);
     justify-items: start;
-    padding: var(--kv-space-5);
 }
 
 .missing p {
     margin: 0;
 }
 
-/* What they are, the week shown, moving between weeks, and the one main action. */
-.bar {
+/* Back, the week shown and moving between weeks: the same bar as one room's week. */
+.bar,
+.who-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -27,8 +28,7 @@
 
 .who {
     display: grid;
-    gap: calc(var(--kv-space-1) / 2);
-    flex: 1 1 200px;
+    gap: var(--kv-space-1);
     min-width: 0;
 }
 
@@ -41,35 +41,28 @@
 }
 
 .week-label {
-    font-size: var(--kv-text-md);
+    flex: 1;
     font-weight: 600;
     color: var(--kv-ink);
 }
 
 .week-nav {
     display: inline-flex;
-    gap: var(--kv-space-1);
-}
-
-.actions {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: var(--kv-space-2);
-}
-
-/* Asked before a teacher is made inactive, like the copy question on the Teachers screen. */
-.confirm {
-    display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3);
+    gap: var(--kv-space-3);
 }
 
-.confirm p {
-    flex: 1 1 260px;
-    margin: 0;
-    font-size: var(--kv-text-sm);
+/* The everyday actions, then Make inactive set apart at the far right. */
+.actions {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: var(--kv-space-2);
+}
+
+.apart {
+    margin-left: auto;
 }
 
 /* A day's problems for this teacher, under its heading, so a blank day says why. */
@@ -100,58 +93,88 @@
  */
 
 /*
- * A day's heading opens that day on the grid, with the shared hover (kv-target), as on a room's week.
- * Today is named in words and marked aria-current, not shaded as chosen (D73).
+ * A day's heading is a link to that day on the grid, as on a room's week (U13): the shared kv-link
+ * look (blue words, underlined when pointed at), with › when pointed at. Today is named in words and
+ * marked aria-current, not shaded as chosen (D73).
  */
 .day-head {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: calc(var(--kv-space-1) / 2);
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-content: flex-start;
+    gap: var(--kv-space-1);
     min-width: 0;
     padding: var(--kv-space-2);
-    background: none;
-    border: 0;
+    border-radius: 0;
     border-left: 1px solid var(--kv-line-faint);
-    font: inherit;
     font-size: var(--kv-text-sm);
-    text-align: left;
-    color: var(--kv-ink);
 }
 
 .day-name {
     font-weight: 600;
 }
 
-/* A day's stretches are a list; the list itself takes no room. */
-.column {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+.day-head:hover::after {
+    content: '\203A';
+    content: '\203A' / '';
 }
 
 .note {
     padding: var(--kv-space-2);
 }
 
-/* Where the teacher is for a stretch: the shared marks and square stretches, always with its words. */
-.seg.seg_onShift {
-    border: 1px solid var(--kv-line);
-}
-
-/* Double-booked: counted in no room, so the plain mark with a full outline all round (never one edge, D73). */
-.seg.seg_conflict {
-    border: 2px solid var(--kv-ink);
-}
-
-/* Absent: the time-away hatching with a dashed edge all round, so it differs from a break by more than words. */
-.seg.seg_absent {
-    border: 1px dashed var(--kv-muted);
-}
-
+/*
+ * Where the teacher is for a stretch: the shared teacher marks (kv-mark-shift, kv-mark-break,
+ * kv-mark-absent, kv-mark-double), the same as Coverage's Teachers view, always with its words. Asking
+ * first (Make inactive, Remove a cover, a block's Move… and Copy…) is the shared kv-ask, on the line.
+ */
 .seg.seg_whole {
     font-weight: 400;
     color: var(--kv-muted);
+}
+
+/*
+ * A usual block that can be moved (TEACH-40): a target (kv-target) that shows the grab hand. While it
+ * is dragged it fades where it was, and the preview floats where it would land (the overlay plane, as
+ * any dragged item): blue-50 with a full blue outline when it can go there (D73), white with the deep
+ * blue outline and the warning words when it can't. Nothing moves on hover.
+ */
+.seg.seg_movable {
+    cursor: grab;
+}
+
+.seg.seg_dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+}
+
+.seg.seg_preview {
+    z-index: 4;
+    pointer-events: none;
+    background: var(--kv-blue-50);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue), var(--kv-shadow-overlay);
+}
+
+.seg.seg_preview.seg_refused {
+    background: var(--kv-white);
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 2px var(--kv-blue-deep), var(--kv-shadow-overlay);
+}
+
+/*
+ * A block's Move… and Copy…, and their small form, in the shared kv-ask above the week like the cover's
+ * Remove question: each part takes its own line; the day and two times sit side by side when there is room.
+ */
+.move-title {
+    font-size: var(--kv-text-sm);
+}
+
+.move-fields {
+    display: grid;
+    /* Each field as wide as a day or a time needs, never stretched across a wide window. */
+    grid-template-columns: repeat(auto-fit, minmax(140px, 220px));
+    gap: var(--kv-space-3);
 }
 
 /* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */

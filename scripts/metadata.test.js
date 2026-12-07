@@ -30,6 +30,8 @@ const objects = fs.readdirSync(objectsDir).map((api) => {
     return { api, doc: parse(path.join(dir, `${api}.object-meta.xml`)), fields, rules };
 });
 const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'));
+// The history and the support log are written once and never changed (ACCESS-20, ACCESS-21).
+const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 
 describe('Salesforce files', () => {
     test('every file is well-formed XML', () => {
@@ -61,11 +63,11 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('every relationship points at a Kvell object that exists', () => {
+    test('every relationship points at a Kvell object that exists, or at the Salesforce user who sent or edited a message', () => {
         const names = new Set(objects.map((o) => o.api));
         for (const o of objects) {
             for (const f of o.fields.filter((x) => ['Lookup', 'MasterDetail'].includes(text(x.doc, 'type')))) {
-                expect([f.file, names.has(text(f.doc, 'referenceTo'))]).toEqual([f.file, true]);
+                expect([f.file, names.has(text(f.doc, 'referenceTo')) || (o.api === 'Kvell_Message__c' && ['Sent_By__c.field-meta.xml', 'Edited_By__c.field-meta.xml'].includes(f.file) && text(f.doc, 'referenceTo') === 'User')]).toEqual([f.file, true]);
             }
         }
     });
@@ -87,6 +89,7 @@ describe('Salesforce files', () => {
         const fieldPerms = new Set([...permissionSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field')));
         expect(objectPerms.sort()).toEqual(objects.map((o) => o.api).sort());
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
+            if (READ_AND_CREATE_ONLY.includes(text(p, 'object'))) continue; // ACCESS-20, ACCESS-21
             const grants = ['allowRead', 'allowCreate', 'allowEdit'].map((g) => text(p, g));
             expect([text(p, 'object'), grants]).toEqual([text(p, 'object'), ['true', 'true', 'true']]);
         }
@@ -136,16 +139,31 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-9 an admin can delete only what a screen removes, never covers, daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
+    test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
+        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
         }
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        for (const api of ['Kvell_Cover__c', 'Kvell_Daily_Count__c', 'Kvell_Request__c']) {
+        for (const api of ['Kvell_Daily_Count__c', 'Kvell_Request__c']) {
             expect([api, text(perms.find((x) => text(x, 'object') === api), 'allowDelete')]).toEqual([api, 'false']);
         }
+        expect(text(perms.find((x) => text(x, 'object') === 'Kvell_Cover__c'), 'allowDelete')).toBe('true');
+    });
+
+    test('ACCESS-33 any admin may mark a room fine and remove a mark whoever made it: an override belongs to its room, and holds no child', () => {
+        const o = objects.find((x) => x.api === 'Kvell_Override__c');
+        const room = o.fields.find((f) => f.file === 'Room__c.field-meta.xml');
+        expect([text(room.doc, 'type'), text(room.doc, 'referenceTo')]).toEqual(['MasterDetail', 'Kvell_Room__c']);
+        expect(o.fields.map((f) => f.file).sort()).toEqual(['Date__c', 'End_Time__c', 'Note__c', 'Room__c', 'Start_Time__c'].map((f) => `${f}.field-meta.xml`));
+        expect(o.rules.map((r) => r.file).sort()).toEqual(['End_After_Start.validationRule-meta.xml', 'On_Five_Minutes.validationRule-meta.xml']);
+        const p = [...permissionSet.getElementsByTagName('objectPermissions')].find((x) => text(x, 'object') === 'Kvell_Override__c');
+        const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g));
+        expect(grants).toEqual(['true', 'true', 'true', 'true', 'false', 'false']);
+        expect(text(o.fields.find((f) => f.file === 'Note__c.field-meta.xml').doc, 'inlineHelpText')).toMatch(/Don't write children's names/);
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Override__c');
     });
 
     test('ACCESS-6 no field for weekly hours, pay or HR records (D5)', () => {
@@ -156,21 +174,61 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(14); // 12 in the loader, and addCover's checks that the teacher and room exist
+        expect(queries.length).toBe(23); // 14 in the loader (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
-            const known = new Set(['Id', 'Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', ''))]);
+            // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name; who edited it: Edited_By__r.FirstName).
+            const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').flatMap((f) => ['Name', 'FirstName'].map((n) => f.file.replace('__c.field-meta.xml', `__r.${n}`)));
+            const known = new Set(['Id', 'Name', 'CreatedDate', 'CreatedById', 'CreatedBy.FirstName', 'CreatedBy.Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
             }
         }
         const access = [...permissionSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'));
-        expect(access).toEqual(['KvellController']);
+        // The screens' Apex, and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
+        expect(access).toEqual(['KvellApi', 'KvellController']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
-        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true]]);
+        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true], ['update', true]]);
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
+    });
+
+    test('ACCESS-9 a special day can be removed by any admin, whoever made it (two admins, D93); no other object grants that', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
+        expect(modifyAll).toEqual(['Kvell_Special_Day__c']);
+        // Salesforce grants Modify All only with View All; special days are open to every admin anyway.
+        expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object'))).toEqual(['Kvell_Special_Day__c']);
+    });
+
+    test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
+        const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
+        for (const api of READ_AND_CREATE_ONLY) {
+            const p = perms.find((x) => text(x, 'object') === api);
+            const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'modifyAllRecords', 'viewAllRecords'].map((g) => text(p, g));
+            expect([api, grants]).toEqual([api, ['true', 'true', 'false', 'false', 'false', 'false']]);
+        }
+    });
+
+    test('ACCESS-5 HIST-1 Kvell\'s door reads and saves only as the signed-in person, with sharing, and writes only Kvell\'s objects', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(apex).toMatch(/public with sharing class KvellDoor/);
+        const queries = [...apex.matchAll(/\[\s*SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
+        expect(queries.length).toBeGreaterThan(5);
+        for (const [, , objectApi, rest] of queries) {
+            expect([objectApi, /WITH USER_MODE/.test(rest), objects.some((o) => o.api === objectApi)]).toEqual([objectApi, true, true]);
+        }
+        // Built queries run with the person's access; every save is "as user", or in user mode.
+        for (const m of apex.matchAll(/Database\.(\w+)\(([^;]*);/g)) {
+            if (['setSavepoint', 'rollback', 'SaveResult', 'Error'].includes(m[1])) continue;
+            expect([m[1], /AccessLevel\.USER_MODE/.test(m[2])]).toEqual([m[1], true]);
+        }
+        for (const m of apex.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*);/gm)) expect([m[0].trim(), /^\s+as user\b/.test(m[2])]).toEqual([m[0].trim(), true]);
+        expect(apex).not.toMatch(/without sharing|Database\.query\(/);
+        // History and the support log are written only by the door itself, never as a step a screen sends.
+        const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(apex)[1];
+        for (const api of READ_AND_CREATE_ONLY) expect(allowed).not.toContain(api);
     });
 
     test('DATA-5 the loader only reads', () => {
@@ -188,11 +246,106 @@ describe('Salesforce files', () => {
         expect(tabs).toEqual([['Kvell', 'Visible']]);
     });
 
-    test('ACCESS-1 one permission set gives every grant, and no profile or other permission set is shipped', () => {
+    test('DATA-8 both kinds of link carry a unique, case-sensitive key of 40 characters that Kvell fills, never required', () => {
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) {
+            const key = objects.find((o) => o.api === api).fields.find((f) => f.file === 'Unique_Key__c.field-meta.xml');
+            const facts = ['type', 'unique', 'caseSensitive', 'length', 'required', 'externalId'].map((t) => text(key.doc, t));
+            expect([api, facts]).toEqual([api, ['Text', 'true', 'true', '40', 'false', 'false']]);
+        }
+        // The only unique fields on links, so a duplicate refusal of a link can only mean the link exists.
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) {
+            const unique = objects.find((o) => o.api === api).fields.filter((f) => text(f.doc, 'unique') === 'true').map((f) => f.file);
+            expect([api, unique]).toEqual([api, ['Unique_Key__c.field-meta.xml']]);
+        }
+        const backfill = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/backfill-link-keys.apex'), 'utf8');
+        for (const api of ['Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c']) expect(backfill).toContain(api);
+        expect(backfill).toMatch(/Room__c \+ ':' \+ link\.Age_Group__c/);
+        expect(backfill).toMatch(/Special_Day__c \+ ':' \+ link\.Room__c/);
+    });
+
+    test('ACCESS-10 admins reach Kvell through its own app: standard navigation, Kvell blue, the Kvell tab its only tab', () => {
+        expect(fs.readdirSync(path.join(root, 'applications'))).toEqual(['Kvell.app-meta.xml']);
+        const app = parse(path.join(root, 'applications/Kvell.app-meta.xml'));
+        expect([text(app, 'label'), text(app, 'navType'), text(app, 'uiType')]).toEqual(['Kvell', 'Standard', 'Lightning']);
+        expect([...app.getElementsByTagName('tabs')].map((t) => t.textContent)).toEqual(['Kvell']);
+        const blue = /--kv-blue:\s*(#[0-9a-f]{6})/i.exec(fs.readFileSync(path.join(root, 'lwc/kvellStyles/kvellStyles.css'), 'utf8'))[1];
+        expect(text(app, 'headerColor').toLowerCase()).toBe(blue.toLowerCase());
+        expect(fs.existsSync(path.join(root, 'tabs/Kvell.tab-meta.xml'))).toBe(true);
+    });
+
+    test('ACCESS-11 only Kvell Admin shows the Kvell app, and it is nobody\'s default app', () => {
+        const visible = [...permissionSet.getElementsByTagName('applicationVisibilities')].map((a) => [text(a, 'application'), text(a, 'visible')]);
+        expect(visible).toEqual([['Kvell', 'true']]);
+        for (const a of permissionSet.getElementsByTagName('applicationVisibilities')) expect(a.getElementsByTagName('default')).toHaveLength(0);
+    });
+
+    test('ACCESS-1 one permission set gives every grant to people, the form\'s guest set is the only other, and no profile is shipped', () => {
         const everything = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
             e.isDirectory() ? everything(path.join(dir, e.name)) : [e.name]);
         const grants = everything(path.join(root, '..', '..', '..', 'force-app'))
             .filter((f) => /\.(profile|permissionset|permissionsetgroup|mutingpermissionset|sharingRules|role)-meta\.xml$/.test(f));
-        expect(grants).toEqual(['Kvell_Admin.permissionset-meta.xml']);
+        expect(grants.sort()).toEqual(['Kvell_Admin.permissionset-meta.xml', 'Kvell_Time_Off_Form.permissionset-meta.xml']);
+    });
+
+    // The teacher's time-off form (D65, docs/protocol/form.md, docs/SECURITY.md).
+    const formSet = parse(path.join(root, 'permissionsets/Kvell_Time_Off_Form.permissionset-meta.xml'));
+    const formApex = fs.readFileSync(path.join(root, 'classes/KvellTimeOffForm.cls'), 'utf8');
+    const FORM_FIELDS = ['End_Date__c', 'End_Time__c', 'From__c', 'Kind__c', 'Start_Date__c', 'Start_Time__c', 'Text__c'];
+
+    test('ACCESS-28 the form\'s guest set grants only creating a request: its fields, its page and its Apex, nothing else', () => {
+        const objectPerms = [...formSet.getElementsByTagName('objectPermissions')];
+        expect(objectPerms.map((p) => text(p, 'object'))).toEqual(['Kvell_Request__c']);
+        const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'viewAllRecords', 'modifyAllRecords'].map((g) => text(objectPerms[0], g));
+        expect(grants).toEqual(['true', 'true', 'false', 'false', 'false', 'false']);
+        const fields = [...formSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field'));
+        expect(fields.sort()).toEqual(FORM_FIELDS.map((f) => `Kvell_Request__c.${f}`));
+        expect([...formSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'))).toEqual(['KvellTimeOffForm']);
+        expect([...formSet.getElementsByTagName('pageAccesses')].map((c) => text(c, 'apexPage'))).toEqual(['KvellTimeOff']);
+        const allowed = new Set(['classAccesses', 'description', 'fieldPermissions', 'hasActivationRequired', 'label', 'objectPermissions', 'pageAccesses']);
+        expect([...formSet.documentElement.children].map((e) => e.tagName).filter((t) => !allowed.has(t))).toEqual([]);
+        // The Apex test builds its guest from the same list, so it tests what ships.
+        const testList = /FORM_FIELDS = new List<String>\{([^}]*)\}/.exec(fs.readFileSync(path.join(root, 'classes/KvellTimeOffFormTest.cls'), 'utf8'))[1];
+        expect(testList.match(/'(\w+)'/g).map((s) => s.slice(1, -1)).sort()).toEqual(FORM_FIELDS);
+        expect(fs.existsSync(path.join(root, 'pages/KvellTimeOff.page'))).toBe(true);
+    });
+
+    test('ACCESS-29 the form\'s Apex runs as the guest; only its Guarded class steps outside, and the page gets back an outcome only', () => {
+        expect(formApex).toMatch(/public with sharing class KvellTimeOffForm/);
+        expect(formApex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Guarded']);
+        const guarded = formApex.slice(formApex.indexOf('without sharing class Guarded'));
+        const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
+        expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
+        expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true]);
+        expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
+        expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
+        expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();']);
+    });
+
+    test('ACCESS-30 every Kvell object is private to people outside the org (a detail through its private parent), so a guest sees no record', () => {
+        for (const o of objects) {
+            const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
+            expect([o.api, text(o.doc, 'externalSharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'Private']);
+        }
+    });
+
+    test('FORM-11 Kvell ships no site, community or guest assignment: turning the form on is a center\'s own step', () => {
+        const dirs = fs.readdirSync(root);
+        for (const d of ['sites', 'experiences', 'networks', 'digitalExperiences', 'siteDotComSites', 'profiles']) expect([d, dirs.includes(d)]).toEqual([d, false]);
+        const site = fs.readFileSync(path.join(root, '..', '..', '..', 'skills/deploy-to-org/time-off-site/sites/Kvell_Time_Off.site-meta.xml'), 'utf8');
+        expect(site).toMatch(/<active>false<\/active>/);
+        expect(site).toMatch(/<indexPage>KvellTimeOff<\/indexPage>/);
+        expect(site).toMatch(/<clickjackProtectionLevel>SameOriginOnly<\/clickjackProtectionLevel>/);
+    });
+
+    test('ACCESS-26 Kvell\'s email service runs its handler, takes no attachments, and drops mail whose sender can\'t be proved', () => {
+        expect(fs.readdirSync(path.join(root, 'emailservices'))).toEqual(['Kvell_Requests.xml-meta.xml']);
+        const service = parse(path.join(root, 'emailservices/Kvell_Requests.xml-meta.xml'));
+        expect([text(service, 'functionName'), text(service, 'apexClass'), text(service, 'isActive')]).toEqual(['Kvell_Requests', 'KvellRequestEmail', 'true']);
+        expect(text(service, 'attachmentOption')).toBe('None');
+        expect([text(service, 'isAuthenticationRequired'), text(service, 'authenticationFailureAction')]).toEqual(['true', 'Discard']);
+        expect(fs.existsSync(path.join(root, 'classes/KvellRequestEmail.cls'))).toBe(true);
+        // Its address is an org setting made in Setup (skills/deploy-to-org), never shipped.
+        expect(service.getElementsByTagName('emailServicesAddresses')).toHaveLength(0);
     });
 });

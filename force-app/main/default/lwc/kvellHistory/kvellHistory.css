@@ -1,0 +1,104 @@
+@import 'c/kvellStyles';
+
+/*
+ * History (R16): one list card on the screen's root, as the other lists (D68). Nothing in it opens,
+ * so there is no side panel; the card takes the work area's width, as the other screens' cards do
+ * (U10), and each change is a short bold line with its details quiet under it, so lines stay short.
+ */
+.screen {
+    display: grid;
+    gap: var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+.list {
+    display: grid;
+    overflow: hidden;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* The head (kv-list-head): the day's name and count on the left, Coverage's day control at the right (U10). */
+.count {
+    margin-left: var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+    font-weight: 400;
+}
+
+.day-nav {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3);
+}
+
+/* The area filter: its label in view, then its chips (as Time off's filters, U5). */
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2) var(--kv-space-3);
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.filter-label {
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.chips {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: var(--kv-space-2);
+}
+
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/*
+ * The time each change was made, on the center's clock, and who made it under it, in a column of
+ * their own so the day reads down (U10).
+ */
+.when {
+    display: grid;
+    flex: none;
+    width: 7.5rem;
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.time {
+    color: var(--kv-ink);
+    white-space: nowrap;
+}
+
+/* The time lines up with the change's first line, not the middle of two. */
+.rows > li {
+    align-items: baseline;
+}
+
+/* Said at the list's end when the day held more than are shown (HIST-13). */
+.more {
+    margin: 0;
+    padding: var(--kv-space-3) var(--kv-space-4);
+    border-top: 1px solid var(--kv-line-faint);
+}
+
+.empty-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--kv-space-2);
+    padding-right: var(--kv-space-4);
+}
+
+@media (max-width: 720px) {
+    .when {
+        width: auto;
+    }
+}

@@ -3,7 +3,8 @@
 /* Beside the app's list of screens: what needs attention, and actions (D72). */
 .home {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    /* The actions column is the side panel's one width (U8), so Print and Copy fit side by side. */
+    grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
     gap: var(--kv-space-5);
     align-items: start;
     padding: var(--kv-space-4);
@@ -13,7 +14,7 @@
  * Narrower, the actions column narrows but stays beside the list, so the chosen item's actions stay
  * in sight; narrower still (below 900px), one column, with those actions right under the chosen row.
  */
-@media (max-width: 1180px) {
+@media (max-width: 1179.98px) {
     .home {
         grid-template-columns: minmax(0, 1fr) 260px;
         gap: var(--kv-space-4);
@@ -67,27 +68,28 @@
     padding: 0 var(--kv-space-4) var(--kv-space-4);
 }
 
-.group-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: var(--kv-space-2);
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-2);
-}
-
-.panel .group-head {
+/*
+ * Each card is headed by the shared kv-list-head (its title, with the count beside it). In the actions
+ * column the head sits on the card's own padding.
+ */
+.panel .kv-list-head {
     padding: var(--kv-space-3) 0 0;
 }
 
-.note,
-.empty {
-    margin: 0;
-    padding: var(--kv-space-3) var(--kv-space-4) var(--kv-space-4);
+/* The count sits beside the title, quieter than it. */
+.count {
+    margin-left: var(--kv-space-1);
+    font-weight: 400;
 }
 
-.note {
-    padding: var(--kv-space-5);
-    font-size: var(--kv-text-md);
+/* A group with nothing in it is one line: its title and what that means, side by side. */
+.group-head_empty {
+    justify-content: flex-start;
+    align-items: baseline;
+}
+
+.empty {
+    overflow-wrap: anywhere;
 }
 
 /* A row's mark; the row, what it is and its tag are the shared kv-row, kv-row-what and kv-tag. */
@@ -96,7 +98,7 @@
     box-sizing: border-box;
     width: 28px;
     height: 28px;
-    border-radius: 7px;
+    border-radius: var(--kv-radius-small);
     border: 1px solid var(--kv-line);
 }
 
@@ -109,14 +111,71 @@
     font-size: var(--kv-text-sm);
 }
 
-.wide {
+/* A button as wide as its column (the chosen item's actions, today's plan, a phone's row actions). */
+.full-width {
     width: 100%;
 }
 
-.plan-action {
+/* A link to another screen sits at the start of the column, never stretched like a button. */
+.panel .kv-link,
+.inline-actions .kv-link {
+    justify-self: start;
+}
+
+/* What to print sits over the two buttons, in the column's rhythm. */
+.print-what {
+    margin-bottom: var(--kv-space-1);
+}
+
+/* U8: Print and Copy side by side (wrapping in a narrow column), each hint a line under them. */
+.plan-buttons {
+    margin-bottom: var(--kv-space-1);
+}
+
+.hint {
+    margin: 0;
+}
+
+/*
+ * A phone (SHOW-69): one column with less padding, the search for Record absence in its card, and
+ * each item's actions right under its line, the main one full width; nothing under 44px to press
+ * (the shared phone rule).
+ */
+@media (max-width: 599.98px) {
+    .home {
+        gap: var(--kv-space-3);
+        padding: var(--kv-space-3);
+    }
+
+    .middle,
+    .right {
+        gap: var(--kv-space-3);
+    }
+}
+
+/* Record absence's card lets the search's list of matches open over what follows, never clipped. */
+.absence {
+    overflow: visible;
+}
+
+.find {
     display: grid;
-    gap: 2px;
-    margin-bottom: var(--kv-space-2);
+    gap: var(--kv-space-2);
+    padding: 0 var(--kv-space-4) var(--kv-space-4);
+}
+
+.find .kv-label {
+    margin: 0;
+}
+
+.row-actions {
+    display: grid;
+    gap: var(--kv-space-1);
+    padding: 0 var(--kv-space-4) var(--kv-space-3);
+}
+
+.row-actions .kv-link {
+    justify-self: start;
 }
 
 /* The daily plan (D43) is drawn only for printing: never on screen, and alone on paper. */

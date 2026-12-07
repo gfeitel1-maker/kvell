@@ -56,6 +56,19 @@ export function sortAgeGroups(ageGroups) {
     return [...(ageGroups ?? [])].sort((a, b) => byName(nameOf(a), nameOf(b)));
 }
 
+/**
+ * Age groups youngest first, as the rooms and the grid run (ROOMS-6): in the order of the first
+ * room that uses each (the center's display order), then those no room uses, by name.
+ */
+export function youngestFirst(ageGroups, rooms) {
+    const first = new Map();
+    sortRooms(rooms).forEach((room, at) => {
+        for (const id of room.ageGroupIds ?? []) if (!first.has(id)) first.set(id, at);
+    });
+    const rank = (g) => (first.has(g.id) ? first.get(g.id) : Infinity);
+    return sortAgeGroups(ageGroups).sort((a, b) => rank(a) - rank(b));
+}
+
 const figure = (n) => (Number.isInteger(n) && n >= 1 ? String(n) : '?');
 const blank = (v) => v === null || v === undefined || v === '';
 
@@ -71,12 +84,18 @@ export function ratioText(ageGroup, words) {
     return `${ratioOf(ageGroup.childrenPerTeacher)}${napPart}`;
 }
 
-/** A room's age groups, each with its ratio: ["Toddlers, 1 to 4, nap 1 to 8"]; none says so. */
-export function ageGroupsOf(room, ageGroups, words) {
+/**
+ * A room's age groups, each with its ratio: ["Toddlers, 1 to 4, nap 1 to 8"]; none says so. Given
+ * the center's rooms, youngest first (youngestFirst, as the Rooms screen lists them); any missing
+ * age group comes last.
+ */
+export function ageGroupsOf(room, ageGroups, words, rooms) {
     const byId = new Map((ageGroups ?? []).map((g) => [g.id, g]));
     const ids = room.ageGroupIds ?? [];
     if (ids.length === 0) return [`No ${word('ageGroup', words)}`];
-    return ids.map((id) => {
+    const order = new Map(youngestFirst(ageGroups, rooms ?? [room]).map((g, i) => [g.id, i]));
+    const rank = (id) => (order.has(id) ? order.get(id) : Infinity);
+    return [...ids].sort((a, b) => rank(a) - rank(b)).map((id) => {
         const group = byId.get(id);
         return group ? `${nameOf(group)}, ${ratioText(group, words)}` : `(missing ${word('ageGroup', words)})`;
     });

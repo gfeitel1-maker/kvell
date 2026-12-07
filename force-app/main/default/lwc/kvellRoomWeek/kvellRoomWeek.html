@@ -1,46 +1,34 @@
 <template>
     <div class="week kv-enter" lwc:if={view.ready}>
         <div class="bar">
-            <button class="kv-button kv-button_secondary kv-focus" data-action="back" onclick={backToRooms}>{view.backLabel}</button>
+            <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={backToRooms}>{view.backLabel}</button>
             <template lwc:if={view.header}>
                 <span class="week-label" data-week>{view.weekLabel}</span>
                 <span class="week-nav" role="group" aria-label="Choose a week">
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="previous" onclick={previousWeek}>‹ Previous week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="this" aria-disabled={thisWeekDisabled} onclick={thisWeek}>This week</button>
-                    <button class="kv-button kv-button_secondary kv-focus" data-nav="next" onclick={nextWeek}>Next week ›</button>
+                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousWeek}>Previous week</button>
+                    <button class={thisWeekClass} data-nav="this" aria-pressed={thisWeekShown} onclick={thisWeek}>This week</button>
+                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextWeek}>Next week</button>
                 </span>
             </template>
         </div>
 
-        <p lwc:if={view.missing} class="message kv-card kv-surface" role="status">{view.missing}</p>
+        <p lwc:if={view.missing} class="kv-card kv-surface kv-notice message" role="status">{view.missing}</p>
         <template lwc:else>
-            <dl class="facts kv-card kv-surface">
-                <div class="fact">
-                    <dt class="kv-label">{view.header.ageGroupsLabel}</dt>
-                    <dd>
-                        <template for:each={view.header.ageGroups} for:item="group">
-                            <span key={group.key} class="group">{group.text}</span>
-                        </template>
-                    </dd>
-                </div>
-                <div class="fact">
-                    <dt class="kv-label">Child count</dt>
-                    <dd>{view.header.children}</dd>
-                </div>
-                <div class="fact">
-                    <dt class="kv-label">{view.header.napLabel}</dt>
-                    <dd>{view.header.nap}</dd>
-                </div>
-            </dl>
+            <!-- The week's one header (U13): back, the week, then the room's facts in one muted line, as a teacher's week has. -->
+            <!-- and a way to the room's settings, as a teacher's week has Change usual schedule (U17). -->
+            <div class="who-bar">
+                <p class="facts kv-label" data-facts>{view.header.line}</p>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="change" onclick={changeRoom}>{view.changeLabel}</button>
+            </div>
 
-            <p lwc:if={view.inactive} class="message kv-card kv-surface" role="status">{view.inactive}</p>
+            <p lwc:if={view.inactive} class="kv-card kv-surface kv-notice message" role="status">{view.inactive}</p>
             <div lwc:else class="scroller kv-card kv-surface kv-grid">
                 <div class="head" style={view.gridStyle}>
                     <div class="gutter"></div>
                     <template for:each={view.columns} for:item="day">
                         <div key={day.date} class="day-head" data-date={day.date}>
-                            <button class="day-name kv-focus kv-target" aria-current={day.current} aria-label={day.openLabel} data-date={day.date} onclick={openDay}>
-                                <span class="day-weekday">{day.weekday} </span><span class="day-number">{day.number}</span><span lwc:if={day.isToday} class="kv-today"> Today</span>
+                            <button class="day-name kv-link kv-focus" aria-current={day.current} aria-label={day.openLabel} data-date={day.date} onclick={openDay}>
+                                <span>{day.label}</span><span lwc:if={day.isToday} class="kv-today"> Today</span>
                             </button>
                             <span class="day-needs kv-label">{day.needs}</span>
                             <span lwc:if={day.special} class="day-special kv-label">{day.special}</span>
@@ -59,13 +47,12 @@
                         </template>
                     </div>
                     <template for:each={view.columns} for:item="day">
-                        <div key={day.date} class={day.columnClass} data-date={day.date}>
+                        <ul key={day.date} class={day.columnClass} role="list" data-date={day.date} aria-label={day.listLabel}>
                             <!-- The heading above already says it; said once, not twice per day. -->
-                            <span lwc:if={day.note} class="unloaded kv-label" aria-hidden="true">{day.note}</span>
+                            <li lwc:if={day.note} class="unloaded kv-label" aria-hidden="true">{day.note}</li>
                             <template for:each={day.segments} for:item="seg">
-                                <template lwc:if={seg.actionable}>
+                                <li lwc:if={seg.actionable} key={seg.key}>
                                     <button
-                                        key={seg.key}
                                         class={seg.className}
                                         style={seg.style}
                                         aria-label={seg.ariaLabel}
@@ -75,16 +62,18 @@
                                         data-end={seg.end}
                                         onclick={openStretch}
                                     >
-                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
+                                        <span lwc:if={seg.label} class="seg-label kv-on-mark"><svg lwc:if={seg.under} class="seg-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6" cy="5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.7"></circle><path d="M1.6 13.6c.6-2.7 2.3-4.1 4.4-4.1s3.8 1.4 4.4 4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path><path d="M11.2 7.2h3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>{seg.label}</span>
                                     </button>
-                                </template>
-                                <template lwc:else>
-                                    <span key={seg.key} class={seg.className} style={seg.style} role="note" aria-label={seg.ariaLabel} title={seg.title}>
-                                        <span lwc:if={seg.label} class="seg-label kv-on-mark">{seg.label}</span>
-                                    </span>
-                                </template>
+                                </li>
+                                <li lwc:elseif={seg.hidden} key={seg.key} class={seg.className} style={seg.style} title={seg.title} aria-hidden="true">
+                                    <span lwc:if={seg.label} class="seg-label">{seg.label}</span>
+                                </li>
+                                <li lwc:else key={seg.key} class={seg.className} style={seg.style} title={seg.title}>
+                                    <span lwc:if={seg.label} class="seg-label kv-on-mark" aria-hidden="true">{seg.label}</span>
+                                    <span class="sr">{seg.ariaLabel}</span>
+                                </li>
                             </template>
-                        </div>
+                        </ul>
                     </template>
                 </div>
             </div>

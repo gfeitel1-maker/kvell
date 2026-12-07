@@ -1,0 +1,89 @@
+import { createElement } from 'lwc';
+import KvellSetup from 'c/kvellSetup';
+import { toRecordFields, toCenterData } from 'c/kvellRecords';
+import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+
+// Every name and address here is invented.
+function center(extra = {}) {
+    const data = smallCenter();
+    data.center = { ...data.center, id: 'ctr', name: 'Maple Street', timeZone: 'America/New_York', absenceReasons: [], specialDays: [], ...extra };
+    return data;
+}
+
+function render(data = center()) {
+    const el = createElement('c-kvell-setup', { is: KvellSetup });
+    el.data = data;
+    el.today = MONDAY;
+    document.body.appendChild(el);
+    return el;
+}
+
+const flush = () => Promise.resolve();
+const $ = (el, selector) => el.shadowRoot.querySelector(selector);
+const saves = (el) => {
+    const handler = jest.fn();
+    el.addEventListener('save', handler);
+    return () => handler.mock.calls.map((c) => c[0].detail.change);
+};
+async function type(el, value) {
+    const input = $(el, 'input[data-field="kvellEmail"]');
+    input.value = value;
+    input.dispatchEvent(new CustomEvent('input'));
+    await flush();
+}
+/** The texts a field's aria-describedby points at, in order (ids are made unique when rendered). */
+const described = (el, input) => (input.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => $(el, `[id="${id}"]`).textContent);
+async function save(el) {
+    $(el, '[data-save="center"]').click();
+    await flush();
+}
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup', () => {
+    test('ACCESS-36 a plain field in The center, labelled, with help on where to find it, saved with the center and counted saved once the records hold it', async () => {
+        const el = render();
+        const sent = saves(el);
+        const input = $(el, 'input[data-field="kvellEmail"]');
+        expect(input.closest('.kv-field').querySelector('label').textContent).toBe("Kvell's email address");
+        expect(described(el, input)).toHaveLength(1);
+        expect(described(el, input)[0]).toContain('Setup, Email Services, Kvell_Requests, under Email Addresses');
+        expect(input.getAttribute('aria-required')).toBeNull();
+        await type(el, '  kvell@requests.example.invalid ');
+        await save(el);
+        expect(sent()[0].record).toMatchObject({ id: 'ctr', kvellEmail: 'kvell@requests.example.invalid' });
+        el.data = center({ kvellEmail: 'kvell@requests.example.invalid' });
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect($(el, 'input[data-field="kvellEmail"]').value).toBe('kvell@requests.example.invalid');
+    });
+
+    test('ACCESS-36 something that isn\'t an address is refused in words, tied to the field; clearing a saved one sends it blank', async () => {
+        const el = render(center({ kvellEmail: 'kvell@requests.example.invalid' }));
+        const sent = saves(el);
+        await type(el, 'kvell at requests');
+        await save(el);
+        expect(sent()).toEqual([]);
+        const input = $(el, 'input[data-field="kvellEmail"]');
+        expect([input.getAttribute('aria-invalid'), described(el, input)[1]]).toEqual([
+            'true', "That doesn't look like an email address. Copy it whole, with the @ and everything after it."
+        ]);
+        await type(el, `${'k'.repeat(250)}@a.invalid`);
+        await save(el);
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe('An email address can be at most 255 characters.');
+        await type(el, '');
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))).toHaveLength(1);
+        await save(el);
+        expect(sent()[0].record.kvellEmail).toBe('');
+    });
+
+    test('ACCESS-36 it is read from and written to the center\'s Kvell_Email__c, a blank one clearing it', () => {
+        expect(toCenterData({ centers: [{ Id: 'c1', Kvell_Email__c: 'kvell@requests.example.invalid' }] }).center.kvellEmail).toBe('kvell@requests.example.invalid');
+        expect(toRecordFields('center', { id: 'c1', kvellEmail: 'kvell@requests.example.invalid' }).fields).toEqual({ Id: 'c1', Kvell_Email__c: 'kvell@requests.example.invalid' });
+        expect(toRecordFields('center', { id: 'c1', kvellEmail: '' }).fields).toEqual({ Id: 'c1', Kvell_Email__c: null });
+        expect(toRecordFields('message', { id: 'm1', editedBy: 'u1' }).fields).toEqual({ Id: 'm1', Edited_By__c: 'u1' });
+    });
+});

@@ -1,19 +1,21 @@
 <template>
-    <div class="teachers kv-enter" lwc:if={view.hasData}>
+    <div class="teachers kv-split kv-enter" lwc:if={view.hasData}>
         <section class="list kv-card kv-surface" aria-label={view.listLabel}>
-            <div class="list-head">
+            <div class="kv-list-head">
+                <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
+            </div>
+            <div class="find">
                 <label class="kv-field">
                     <span>{view.searchLabel}</span>
                     <input class="kv-input" type="search" data-search value={view.query} oninput={search} />
                 </label>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
             <template lwc:if={view.hasGroups}>
                 <template for:each={view.groups} for:item="group">
                     <section key={group.key} class="group" data-group={group.key} aria-label={group.title}>
-                        <div class="group-head">
-                            <h2 class="kv-title">{group.title}</h2>
-                            <span class="kv-label"><span aria-hidden="true">{group.count}</span><span class="sr">{group.countWords}</span></span>
+                        <div class="kv-group-head">
+                            <h3 class="kv-title" aria-label={group.spoken}>{group.title} · {group.count}</h3>
                         </div>
                         <p lwc:if={group.hint} class="kv-label hint">{group.hint}</p>
                         <template for:each={group.rows} for:item="row">
@@ -21,35 +23,38 @@
                                 <span class="kv-row-what">
                                     <b>{row.name}</b>
                                     <span class="facts">{row.facts}</span>
-                                    <span class="contact">{row.contact}</span>
                                 </span>
-                                <span class="kv-tag role">{row.role}</span>
                             </button>
                         </template>
                     </section>
                 </template>
             </template>
-            <p lwc:else class="kv-empty empty" role="status">{view.emptyText}</p>
+            <p lwc:else class="kv-empty" role="status">{view.emptyText}</p>
         </section>
 
-        <div class="side">
+        <aside class={view.panelClass} aria-label={view.panelLabel} onkeydown={panelKey}>
             <p class="kv-label kv-status status" role="status">{view.status}</p>
             <template lwc:if={view.editor}>
                 <section class="kv-card kv-surface panel" data-panel="details" aria-label={view.editor.title}>
-                    <div class="panel-head">
-                        <h2 class="kv-title">{view.editor.title}</h2>
-                        <button lwc:if={view.schedule} class="kv-button kv-button_secondary kv-focus" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</button>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{view.editor.title}</h2>
+                            <p lwc:if={view.editor.kind} class="kv-panel-kind">{view.editor.kind}</p>
+                            <a lwc:if={view.schedule} href="#" class="kv-link kv-link_forward kv-focus kv-panel-link" data-action="week" onclick={openWeek}>{view.editor.weekLabel}</a>
+                        </div>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                            aria-label={view.editor.closeLabel} onclick={closePanel}>Close</button>
                     </div>
                     <div class="fields">
-                        <label class="kv-field wide">
-                            <span>Name</span>
-                            <input class="kv-input" data-field="name" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.nameInvalid}
+                        <label class="kv-field">
+                            <span>Name (required)</span>
+                            <input class="kv-input" data-field="name" aria-required="true" value={view.editor.draft.name} maxlength={view.editor.limits.name} aria-invalid={view.editor.nameInvalid}
                                 aria-describedby="name-error" onchange={editField} />
                             <span id="name-error" class="kv-error">{view.editor.nameError}</span>
                         </label>
                         <label class="kv-field">
-                            <span>Role</span>
-                            <select class="kv-select" data-field="role" data-value={view.editor.draft.role} aria-invalid={view.editor.roleInvalid}
+                            <span>Role (required)</span>
+                            <select class="kv-select" data-field="role" aria-required="true" data-value={view.editor.draft.role} aria-invalid={view.editor.roleInvalid}
                                 aria-describedby="role-error" onchange={editField}>
                                 <template for:each={view.editor.roles} for:item="role">
                                     <option key={role.key} value={role.value} selected={role.selected}>{role.label}</option>
@@ -57,7 +62,7 @@
                             </select>
                             <span id="role-error" class="kv-error">{view.editor.roleError}</span>
                         </label>
-                        <div class="kv-field">
+                        <div class="kv-field wide">
                             <label class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-field="qualifiedLead" checked={view.editor.draft.qualifiedLead}
                                     aria-describedby="qualified-hint" onchange={editField} />
@@ -65,7 +70,7 @@
                             </label>
                             <span id="qualified-hint" class="kv-label">{view.editor.qualifiedHint}</span>
                         </div>
-                        <label class="kv-field">
+                        <label class="kv-field wide">
                             <span>Email</span>
                             <input class="kv-input" type="email" data-field="email" value={view.editor.draft.email} maxlength={view.editor.limits.email} aria-invalid={view.editor.emailInvalid}
                                 aria-describedby="email-error" onchange={editField} />
@@ -77,6 +82,15 @@
                                 aria-invalid={view.editor.mobileInvalid} aria-describedby="mobile-error" onchange={editField} />
                             <span id="mobile-error" class="kv-error">{view.editor.mobileError}</span>
                         </label>
+                        <label class="kv-field wide">
+                            <span>{view.editor.channelLabel}</span>
+                            <select class="kv-select" data-field="preferredChannel" data-value={view.editor.draft.preferredChannel} aria-describedby="channel-hint" onchange={editField}>
+                                <template for:each={view.editor.channels} for:item="channel">
+                                    <option key={channel.key} value={channel.value} selected={channel.selected}>{channel.label}</option>
+                                </template>
+                            </select>
+                            <span id="channel-hint" class="kv-label">{view.editor.channelHint}</span>
+                        </label>
                         <div class="kv-field wide">
                             <label class="kv-check">
                                 <input type="checkbox" class="kv-focus" data-field="active" checked={view.editor.draft.active}
@@ -86,107 +100,115 @@
                             <span id="active-hint" class="kv-label">{view.editor.activeHint}</span>
                         </div>
                     </div>
-                    <div class="actions">
-                        <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>Save</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
+                    <div class="kv-actions">
+                        <button class="kv-button kv-focus" data-action="save" aria-disabled={saveWaiting} onclick={saveTeacher}>{view.editor.saveLabel}</button>
+                        <button lwc:if={view.editor.hasChanges} class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelTeacher}>Cancel</button>
+                        <span lwc:if={view.editor.hasChanges} class="kv-label">Not saved yet</span>
                     </div>
                 </section>
 
                 <section lwc:if={view.schedule} class="kv-card kv-surface panel" data-panel="schedule" aria-label={view.schedule.title}>
-                    <div class="panel-head">
+                    <div class="schedule-head">
                         <h2 class="kv-title">{view.schedule.title}</h2>
                         <button lwc:if={view.schedule.copy.shown} class="kv-button kv-button_secondary kv-focus" data-action="copy"
                             onclick={askCopy}>{view.schedule.copy.label}</button>
                     </div>
-                    <div lwc:if={view.schedule.copy.asking} class="confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
+                    <div lwc:if={view.schedule.copy.asking} class="kv-ask confirm" role="group" aria-label={view.schedule.copy.label} onkeydown={copyKey}>
                         <p>{view.schedule.copy.question}</p>
                         <button class="kv-button kv-focus" data-action="copy-yes" onclick={copyFirstDay}>Copy</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="copy-no" onclick={cancelCopy}>Cancel</button>
                     </div>
                     <template for:each={view.schedule.sections} for:item="section">
-                        <section key={section.key} class="day" data-day={section.day} aria-label={section.name}>
+                        <section key={section.key} class={section.className} data-day={section.day} aria-label={section.name}>
                             <h3 class="day-name">{section.name}</h3>
+                            <p lwc:if={section.dropNote} class={section.dropNoteClass} aria-hidden="true">{section.dropNote}</p>
                             <p lwc:if={section.note} class="kv-label">{section.note}</p>
-                            <ul lwc:if={section.hasBlocks} class="blocks">
-                                <template for:each={section.blocks} for:item="row">
-                                    <li key={row.id} class={row.className} data-block={row.id}>
-                                        <span class="when">{row.when}</span>
-                                        <span class="block-what">{row.what}</span>
-                                        <span class="kv-label block-note">{row.note}</span>
-                                        <span class="block-actions" data-id={row.id} onkeydown={removeKey}>
-                                            <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="change" data-id={row.id}
-                                                aria-label={row.changeLabel} onclick={changeBlock}>Change</button>
-                                            <template lwc:if={row.asking}>
-                                                <span class="kv-label">Remove it?</span>
-                                                <button class="kv-button kv-focus kv-button_small" data-action="remove-yes" data-id={row.id}
-                                                    aria-label={row.removeLabel} onclick={removeBlock}>Remove</button>
-                                                <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="remove-keep" data-id={row.id}
-                                                    onclick={keepBlock}>Keep</button>
-                                            </template>
-                                            <button lwc:else class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="remove" data-id={row.id}
-                                                aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
-                                        </span>
+                            <ul lwc:if={section.hasItems} class="blocks">
+                                <template for:each={section.items} for:item="row">
+                                    <template lwc:if={row.isForm}>
+                                        <li key={row.key} class="kv-box block-form" data-form onkeydown={blockFormKey}>
+                                            <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
+                                            <div class="form-fields">
+                                                <label lwc:if={view.schedule.form.showDay} class="kv-field">
+                                                    <span>Day</span>
+                                                    <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} aria-invalid={view.schedule.form.weekdayInvalid}
+                                                        aria-describedby={view.schedule.form.weekdayErrorId} onchange={editBlock}>
+                                                        <template for:each={view.schedule.form.weekdays} for:item="d">
+                                                            <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <span lwc:if={view.schedule.form.weekdayError} id={view.schedule.form.weekdayErrorId} class="kv-error">{view.schedule.form.weekdayError}</span>
+                                                </label>
+                                                <label lwc:if={view.schedule.form.showKind} class="kv-field">
+                                                    <span>What</span>
+                                                    <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-invalid={view.schedule.form.kindInvalid} aria-describedby={view.schedule.form.kindErrorId} onchange={editBlock}>
+                                                        <template for:each={view.schedule.form.kinds} for:item="k">
+                                                            <option key={k.key} value={k.value} selected={k.selected}>{k.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <span lwc:if={view.schedule.form.kindError} id={view.schedule.form.kindErrorId} class="kv-error">{view.schedule.form.kindError}</span>
+                                                </label>
+                                                <label lwc:if={view.schedule.form.isRoom} class="kv-field">
+                                                    <span>{view.schedule.form.roomLabel}</span>
+                                                    <select class="kv-select" data-field="roomId" data-value={view.schedule.form.block.roomId} aria-invalid={view.schedule.form.roomInvalid}
+                                                        aria-describedby={view.schedule.form.roomErrorId} onchange={editBlock}>
+                                                        <option value="">{view.schedule.form.roomPrompt}</option>
+                                                        <template for:each={view.schedule.form.rooms} for:item="r">
+                                                            <option key={r.key} value={r.value} selected={r.selected}>{r.label}</option>
+                                                        </template>
+                                                    </select>
+                                                    <span lwc:if={view.schedule.form.roomError} id={view.schedule.form.roomErrorId} class="kv-error">{view.schedule.form.roomError}</span>
+                                                </label>
+                                                <div class="kv-pair block-times">
+                                                    <c-kvell-time-field data-field="start" label="Start" value={view.schedule.form.block.start} invalid={view.schedule.form.startInvalid}
+                                                        data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
+                                                    <c-kvell-time-field data-field="end" label="End" value={view.schedule.form.block.end} error={view.schedule.form.timesError}
+                                                        data-invalid={view.schedule.form.timesInvalid} onchange={editBlock}></c-kvell-time-field>
+                                                </div>
+                                            </div>
+                                            <div class="kv-actions">
+                                                <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>{view.schedule.form.saveLabel}</button>
+                                                <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
+                                            </div>
+                                            <div lwc:if={view.schedule.form.showMore} class="block-more" data-id={row.id} onkeydown={removeKey}>
+                                                <template lwc:if={row.movable}>
+                                                    <button class="kv-button kv-button_text kv-focus" data-action="move-block" data-id={row.id}
+                                                        aria-label={row.moveLabel} onclick={startMove}>Move to…</button>
+                                                    <button class="kv-button kv-button_text kv-focus" data-action="copy-block" data-id={row.id}
+                                                        aria-label={row.copyLabel} onclick={startMove}>Copy to…</button>
+                                                </template>
+                                                <span class="block-remove">
+                                                    <template lwc:if={row.asking}>
+                                                        <span class="kv-label">Remove it?</span>
+                                                        <button class="kv-button kv-focus kv-button_small" data-action="remove-yes" data-id={row.id}
+                                                            aria-label={row.removeLabel} onclick={removeBlock}>Remove</button>
+                                                        <button class="kv-button kv-button_secondary kv-focus kv-button_small" data-action="remove-keep" data-id={row.id}
+                                                            onclick={keepBlock}>Keep</button>
+                                                    </template>
+                                                    <button lwc:else class="kv-button kv-button_text kv-focus" data-action="remove" data-id={row.id}
+                                                        aria-label={row.removeLabel} onclick={askRemove}>Remove</button>
+                                                </span>
+                                            </div>
+                                        </li>
+                                    </template>
+                                    <li lwc:else key={row.key} class={row.className} data-block={row.id} onpointerdown={pressBlock} onpointermove={dragBlock}
+                                        onpointerup={dropBlock} onpointercancel={cancelDrag} onkeydown={dragKey}>
+                                        <span class="block-main"><span class="block-what">{row.what}</span> <span class="when">{row.when}</span></span>
+                                        <span lwc:if={row.saved} class="kv-label block-saved">Saved</span>
+                                        <button class="kv-button kv-button_text kv-focus block-change" data-action="change" data-id={row.id}
+                                            aria-label={row.changeLabel} aria-expanded={row.expanded} onclick={changeBlock}>Change</button>
+                                        <span lwc:if={row.note} class="kv-label block-note">{row.note}</span>
                                     </li>
                                 </template>
                             </ul>
                             <p lwc:else class="kv-label">{section.empty}</p>
-                            <div lwc:if={section.formHere} class="block-form" data-form onkeydown={blockFormKey}>
-                                <h4 class="kv-title form-title">{view.schedule.form.title}</h4>
-                                <div class="form-fields">
-                                    <label lwc:if={view.schedule.form.showDay} class="kv-field">
-                                        <span>Day</span>
-                                        <select class="kv-select" data-field="weekday" data-value={view.schedule.form.block.weekday} aria-invalid={view.schedule.form.weekdayInvalid}
-                                            aria-describedby={view.schedule.form.weekdayErrorId} onchange={editBlock}>
-                                            <template for:each={view.schedule.form.weekdays} for:item="d">
-                                                <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
-                                            </template>
-                                        </select>
-                                        <span id={view.schedule.form.weekdayErrorId} class="kv-error">{view.schedule.form.weekdayError}</span>
-                                    </label>
-                                    <label class="kv-field">
-                                        <span>What</span>
-                                        <select class="kv-select" data-field="kind" data-value={view.schedule.form.block.kind} aria-invalid={view.schedule.form.kindInvalid} aria-describedby={view.schedule.form.kindErrorId} onchange={editBlock}>
-                                            <template for:each={view.schedule.form.kinds} for:item="k">
-                                                <option key={k.key} value={k.value} selected={k.selected}>{k.label}</option>
-                                            </template>
-                                        </select>
-                                        <span id={view.schedule.form.kindErrorId} class="kv-error">{view.schedule.form.kindError}</span>
-                                    </label>
-                                    <label lwc:if={view.schedule.form.isRoom} class="kv-field">
-                                        <span>{view.schedule.form.roomLabel}</span>
-                                        <select class="kv-select" data-field="roomId" data-value={view.schedule.form.block.roomId} aria-invalid={view.schedule.form.roomInvalid}
-                                            aria-describedby={view.schedule.form.roomErrorId} onchange={editBlock}>
-                                            <option value="">{view.schedule.form.roomPrompt}</option>
-                                            <template for:each={view.schedule.form.rooms} for:item="r">
-                                                <option key={r.key} value={r.value} selected={r.selected}>{r.label}</option>
-                                            </template>
-                                        </select>
-                                        <span id={view.schedule.form.roomErrorId} class="kv-error">{view.schedule.form.roomError}</span>
-                                    </label>
-                                    <label class="kv-field">
-                                        <span>Start</span>
-                                        <input class="kv-input" type="time" step="300" data-field="start" value={view.schedule.form.block.start}
-                                            aria-invalid={view.schedule.form.timesInvalid} aria-describedby={view.schedule.form.timesErrorId} onchange={editBlock} />
-                                    </label>
-                                    <label class="kv-field">
-                                        <span>End</span>
-                                        <input class="kv-input" type="time" step="300" data-field="end" value={view.schedule.form.block.end}
-                                            aria-invalid={view.schedule.form.timesInvalid} aria-describedby={view.schedule.form.timesErrorId} onchange={editBlock} />
-                                    </label>
-                                </div>
-                                <span id={view.schedule.form.timesErrorId} class="kv-error">{view.schedule.form.timesError}</span>
-                                <div class="actions">
-                                    <button class="kv-button kv-focus" data-action="save-block" aria-disabled={blockSaveWaiting} onclick={saveBlock}>Save</button>
-                                    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-block" onclick={cancelBlock}>Cancel</button>
-                                </div>
-                            </div>
-                            <button lwc:if={section.canAdd} class="kv-button kv-button_secondary kv-focus kv-button_small add" data-action="add-block"
+                            <button lwc:if={section.canAdd} class="kv-button kv-button_text kv-focus add" data-action="add-block"
                                 data-day={section.day} onclick={startBlock}>{section.addLabel}</button>
                         </section>
                     </template>
                 </section>
             </template>
             <p lwc:else class="kv-card kv-surface kv-empty placeholder">Choose a name from the list to see their details and {view.usualSchedule}, or add one.</p>
-        </div>
+        </aside>
     </div>
 </template>

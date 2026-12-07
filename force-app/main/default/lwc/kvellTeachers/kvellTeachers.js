@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, checkTimes } from 'c/coverageRules';
+import { addDays, checkTimes, toMinutes } from 'c/coverageRules';
 import { spoken, NO_NAME } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 
 /** Salesforce's own words for what went wrong, without their closing full stop. */
 function whyOf(answer) {
@@ -10,7 +11,7 @@ function whyOf(answer) {
 
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 const DAY_NAMES = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const ROLES = ['lead', 'assistant', 'float'];
+const ROLES = ['lead', 'assistant', 'float', 'substitute'];
 const KINDS = ['room', 'break', 'planning', 'onShift'];
 // Close to what Salesforce's Email field takes: letters, digits and the usual symbols before the @,
 // with no leading, trailing or doubled dots; domain labels of letters, digits and inner hyphens; a
@@ -20,12 +21,14 @@ const LABEL = '[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?';
 const EMAIL = new RegExp(`^${LOCAL}(?:\\.${LOCAL})*@(?:${LABEL}\\.)+[A-Za-z]{2,}$`);
 // What Salesforce holds (Name is Text(80), Email__c an Email field, Mobile__c a Phone field).
 export const LIMITS = { name: 80, email: 80, mobile: 40 };
+const DRAG_START_PX = 4; // a press that moves less than this is a click, not a drag
 let tokens = 0; // each save's own token, so only the answer to it settles that save
 let formKeys = 0; // each opened block form's own key, so an answer only reaches the form it was sent from
 
 /**
- * The Teachers screen (D76): every teacher in a list on the left, with their role, whether they are
- * qualified as lead (a separate thing, D74), their usual rooms and contact details; those with no
+ * The Teachers screen (D76): every teacher in a list on the left, with their usual rooms, their role
+ * and, when the role doesn't say it, whether they are qualified as lead (a separate thing, D74),
+ * their contact details in the editor beside it; those with no
  * room on their usual schedule gathered as "Not placed in rooms", like the tray of the unplaced on
  * Melding's staff board. Choosing one shows them beside the list to change (the house pattern, D72),
  * with their usual schedule below: blocks by weekday, added, changed and removed.
@@ -52,11 +55,13 @@ let formKeys = 0; // each opened block form's own key, so an answer only reaches
  * leaves the old schedule standing); `navigate` { screen: 'teacher', teacherId }.
  */
 export default class KvellTeachers extends LightningElement {
-    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, removing: null, status: '' };
+    state = { data: undefined, today: undefined, query: '', chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, leaving: false, removing: null, drop: null, justSaved: null, status: '' };
     view = buildView(this.state);
     pendingNew = null; // { known, name, token }: a new teacher sent and not yet answered: the ids known then and the name sent, so that one is chosen
     pendingEdit = null; // { id, name, sent, said, token }: a change to a teacher sent and not yet answered
-    pendingBlock = null; // { key, token, said, isNew }: a block form's save sent and not yet answered
+    pendingBlock = null; // { key, token, said, isNew, done?, failed?, lands }: a block form's save sent and not yet answered
+    pendingMove = null; // { token, done, failed, lands }: a block dragged to another day, sent and not yet answered
+    rowDrag = null; // a block row being dragged: { id, pointerId, x, y, dragging }
     focusNext = null; // where focus goes after the next render
     wantedId = null; // a teacher asked for by `teacherId`, chosen once they are in the records
     _saved;
@@ -100,6 +105,12 @@ export default class KvellTeachers extends LightningElement {
         }
         if (value && this.pendingBlock?.token === value.token) {
             this.answerBlock(value);
+            return;
+        }
+        if (value && this.pendingMove?.token === value.token) {
+            const { done, failed, lands } = this.pendingMove;
+            this.pendingMove = null;
+            this.update({ status: value.ok ? done : `${failed}: ${whyOf(value)}.`, ...(value.ok ? { justSaved: lands } : {}) });
             return;
         }
         const pending = this.pendingNew;
@@ -149,14 +160,15 @@ export default class KvellTeachers extends LightningElement {
         const { block } = this.state;
         if (block?.key !== pending.key) return; // that form was closed or replaced meanwhile
         if (value.ok) {
-            this.closeBlock(pending.said);
+            // The row it landed on says "Saved" (U7), as well as the status line.
+            this.closeBlock(pending.done ?? pending.said, this.landedFocus(pending.lands), { justSaved: pending.lands });
             return;
         }
         if (block.id && !this.blockById(block.id)) {
             this.closeBlock('That block was changed elsewhere, so nothing was saved. Look again and change it if needed.');
             return;
         }
-        const what = pending.isNew ? "The new block wasn't added" : "Your change to the block wasn't saved";
+        const what = pending.failed ?? (pending.isNew ? "The new block wasn't added" : "Your change to the block wasn't saved");
         this.update({ status: `${what}: ${whyOf(value)}.` });
     }
 
@@ -257,16 +269,24 @@ export default class KvellTeachers extends LightningElement {
         const status = this.unsavedNote();
         this.pendingNew = null;
         this.pendingEdit = null;
+        // Their editor's heading takes focus, which also brings it into view when it sits below the list.
+        this.focusNext = '[data-editor-title]';
         this.update({ chosenId: teacher.id, draft: draftOf(teacher), baseline: draftOf(teacher), errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
     }
 
     addTeacher() {
         const status = this.unsavedNote();
-        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', active: true };
+        const draft = { id: null, name: '', role: 'assistant', qualifiedLead: false, email: '', mobile: '', preferredChannel: '', active: true };
         this.pendingNew = null;
         this.pendingEdit = null;
         this.update({ chosenId: null, draft, baseline: draft, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
         this.focusNext = '[data-field="name"]';
+    }
+
+    /** Changes typed in either form and not saved, as "Open their week" asks about them: the frame asks before leaving Teachers (SHOW-35). */
+    @api
+    hasUnsavedChanges() {
+        return Boolean(this.unsavedNote());
     }
 
     /** Moving away drops typed changes that weren't saved; say so rather than lose them silently. */
@@ -286,7 +306,9 @@ export default class KvellTeachers extends LightningElement {
         const { block, blockBase } = this.state;
         if (!block || sameBlockForm(block, blockBase)) return '';
         if (!block.id) return "The new block wasn't added.";
+        if (block.mode === 'copy') return "The copy wasn't added.";
         const day = DAY_NAMES[weekdayNumber(blockBase.weekday)];
+        if (block.mode === 'move') return `The block on ${day} wasn't moved.`;
         return `Your change to the block ${day ? `on ${day}` : "that isn't on a weekday"} wasn't saved.`;
     }
 
@@ -323,6 +345,8 @@ export default class KvellTeachers extends LightningElement {
             return;
         }
         const record = { name, qualifiedLead: Boolean(draft.qualifiedLead), email: email || null, mobile: mobile || null, active: Boolean(draft.active) };
+        // How they get messages (TEACH-25): written only when one is chosen, or one held is set back to the default.
+        if (draft.preferredChannel || this.state.baseline?.preferredChannel) record.preferredChannel = draft.preferredChannel || null;
         // A role Kvell doesn't know (as it came from Salesforce) is never written back: Salesforce only
         // takes its own roles, so the stored one is left as it is.
         if (ROLES.includes(draft.role)) record.role = draft.role;
@@ -351,12 +375,34 @@ export default class KvellTeachers extends LightningElement {
             return;
         }
         this.pendingEdit = null;
-        this.focusNext = '[data-field="name"]';
+        // Back on their row in the list (first in the page's order), or on the name when a search hides the row.
+        this.focusNext = `.kv-row[data-id="${draft.id}"], [data-field="name"]`;
         this.update({ draft: baseline, errors: {}, status: '' });
     }
 
+    /**
+     * Close (or Escape anywhere in the panel) puts the teacher away (D68: one panel pattern): nothing
+     * is saved, typed changes that go with it are said in words, and focus goes back to their row
+     * (or to the search when it hides the row, or to Add for a new teacher).
+     */
+    closePanel() {
+        const { draft } = this.state;
+        // A change already sent is being saved, not dropped: say nothing about it.
+        const status = this.pendingEdit ? '' : this.unsavedNote();
+        this.pendingNew = null;
+        const listed = this.view.groups.some((g) => g.rows.some((r) => r.id === draft.id));
+        this.focusNext = !draft.id ? '[data-action="add"]' : listed ? `.kv-row[data-id="${draft.id}"]` : '[data-search]';
+        this.update({ chosenId: null, draft: null, baseline: null, errors: {}, block: null, blockBase: null, blockErrors: {}, copying: false, status });
+    }
+
+    /** Escape in the panel closes it, unless a question or block form inside took the key first. */
+    panelKey(event) {
+        if (event.key === 'Escape' && this.state.draft) this.closePanel();
+    }
+
     /** Leaving with typed changes says so first and stays; choosing it again leaves without them. */
-    openWeek() {
+    openWeek(event) {
+        event.preventDefault(); // a link to another screen, never to a page address
         if (!this.state.leaving && this.unsavedNote()) {
             this.update({ leaving: true, status: "Some changes here aren't saved. Save them first, or choose Open their week again to leave without them." });
             return;
@@ -371,15 +417,40 @@ export default class KvellTeachers extends LightningElement {
         const status = this.blockNote();
         const block = { key: ++formKeys, id: null, day, weekday: String(day), kind: 'room', roomId: '', start: '', end: '' };
         this.focusNext = '[data-form] [data-field="kind"]';
-        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, justSaved: null, status });
     }
 
+    /**
+     * Change opens the block in place, under its row (U7, D79): its fields, Move…, Copy… and, set
+     * apart at the end, Remove. Pressed again while open, it closes, as Cancel does.
+     */
     changeBlock(event) {
         const b = this.blockById(event.currentTarget.dataset.id);
+        if (this.state.block?.id === b.id) {
+            this.cancelBlock();
+            return;
+        }
         const status = this.blockNote();
         const block = { key: ++formKeys, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind ?? '', roomId: b.roomId ?? '', start: b.start ?? '', end: b.end ?? '' };
         this.focusNext = '[data-form] [data-field="kind"]';
-        this.update({ block, blockBase: block, blockErrors: {}, copying: false, status });
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, justSaved: null, status });
+    }
+
+    /**
+     * Move… or Copy… (TEACH-44), from the block opened in place: the same small form as on a
+     * teacher's week, with the day and times only, in the same place.
+     */
+    startMove(event) {
+        const { id, action } = event.currentTarget.dataset;
+        const b = this.blockById(id);
+        const open = this.state.block;
+        // From this block's own Change form: typed changes there go with it, said in words; untouched,
+        // what the status already says stays (such as another form's changes dropped on opening it).
+        let status = this.blockNote();
+        if (open?.id === b.id) status = sameBlockForm(open, this.state.blockBase) ? this.state.status : `Your change to the block on ${DAY_NAMES[weekdayNumber(b.weekday)]} wasn't saved.`;
+        const block = { key: ++formKeys, id: b.id, day: weekdayNumber(b.weekday), weekday: String(b.weekday), kind: b.kind, roomId: b.roomId ?? '', start: b.start, end: b.end, mode: action === 'copy-block' ? 'copy' : 'move' };
+        this.focusNext = '[data-form] [data-field="weekday"]';
+        this.update({ block, blockBase: block, blockErrors: {}, copying: false, justSaved: null, status });
     }
 
     /**
@@ -399,27 +470,39 @@ export default class KvellTeachers extends LightningElement {
 
     /** Escape closes the form like Cancel, and says in words when typed changes went with it. */
     blockFormKey(event) {
-        if (event.key === 'Escape') this.closeBlock(this.blockNote(), this.blockOpener());
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); // the form closes, not the whole panel
+        this.closeBlock(this.blockNote(), this.blockOpener());
     }
 
-    /** The button that opened the block form: the block's Change, or its day's add button. */
+    /** Where focus goes back to when the block's form closes: the block's Change, or its day's add button. */
     blockOpener() {
         const { block } = this.state;
-        return block.id ? `[data-block="${block.id}"] [data-action="change"]` : `.day[data-day="${block.day}"] [data-action="add-block"]`;
+        if (!block.id) return `.day[data-day="${block.day}"] [data-action="add-block"]`;
+        return `[data-block="${block.id}"] [data-action="change"]`;
+    }
+
+    /** After a save, focus lands on the Change of the row marked Saved, or on its day's add button. */
+    landedFocus(lands) {
+        return lands ? `[data-day="${lands.weekday}"] .block_saved [data-action="change"], .day[data-day="${lands.weekday}"] [data-action="add-block"]` : undefined;
     }
 
     /** Close the block form, by default back on its day's add button (a block on no real day has none). */
-    closeBlock(status, focus = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`) {
+    closeBlock(status, focus = `.day[data-day="${this.state.block.day}"] [data-action="add-block"]`, more = {}) {
         this.focusNext = focus;
-        this.update({ block: null, blockBase: null, blockErrors: {}, status });
+        this.update({ block: null, blockBase: null, blockErrors: {}, status, ...more });
     }
 
     saveBlock() {
         if (this.blockWaiting()) return; // still being saved: a second press sends nothing
         const b = this.state.block;
+        if (b.mode) {
+            this.saveMove(b);
+            return;
+        }
         const errors = blockErrors(b, this.words);
         if (Object.keys(errors).length) {
-            this.focusNext = '[data-form] [aria-invalid="true"]';
+            this.focusNext = '[data-form] [aria-invalid="true"], [data-form] [data-invalid="true"]';
             this.update({ blockErrors: errors });
             return;
         }
@@ -445,15 +528,109 @@ export default class KvellTeachers extends LightningElement {
         let said = `Adding to ${DAY_NAMES[fields.weekday]}.`;
         if (original) said = startedBefore(original, today) ? 'Changing it from today on.' : 'Changing it.';
         // The form stays open with what was typed until the answer says yes (answerBlock).
-        this.pendingBlock = { key: b.key, token, said, isNew: !original };
+        this.pendingBlock = { key: b.key, token, said, isNew: !original, lands: fields };
         this.send(change);
         this.update({ blockErrors: {}, status: said });
+    }
+
+    /** Move… or Copy…'s form saved: refused in words by the field (TEACH-41), or sent as one change (TEACH-42). */
+    saveMove(form) {
+        const { data, today } = this.state;
+        const original = this.blockById(form.id);
+        const to = { weekday: form.weekday, start: form.start, end: form.end };
+        const copy = form.mode === 'copy';
+        const refused = moveRefusal(data, original, to, { copy, today });
+        if (refused) {
+            this.focusNext = '[data-form] [aria-invalid="true"], [data-form] [data-invalid="true"]';
+            this.update({ blockErrors: { [refused.field]: refused.text } });
+            return;
+        }
+        const moved = moveChange(data, original, to, { copy, today });
+        if (!moved) {
+            this.closeBlock('Nothing changed.', this.blockOpener());
+            return;
+        }
+        const token = `block-${++tokens}`;
+        const lands = { kind: original.kind, roomId: original.kind === 'room' ? original.roomId : null, weekday: Number(to.weekday), start: to.start, end: to.end };
+        this.pendingBlock = { key: form.key, token, said: moved.said, isNew: false, done: moved.done, failed: moved.failed, lands };
+        this.send({ ...moved.change, token });
+        this.update({ blockErrors: {}, status: moved.said });
+    }
+
+    // ---------- dragging a block to another day (TEACH-44) ----------
+
+    /** A block row pressed with a mouse or pen (not on one of its buttons) may be dragged; touch keeps Move… and Copy…. */
+    pressBlock(event) {
+        if (event.button !== 0 || event.pointerType === 'touch' || event.target.closest('button')) return;
+        const id = event.currentTarget.dataset.block;
+        if (!canMove(this.blockById(id), this.state.today)) return;
+        this.rowDrag = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+
+    /** Past a few pixels it is a drag: the day under the pointer is the drop target, shown with what dropping there would do. */
+    dragBlock(event) {
+        const drag = this.rowDrag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        if (!drag.dragging && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_START_PX) return;
+        drag.dragging = true;
+        const b = this.blockById(drag.id);
+        const copy = event.ctrlKey || event.metaKey;
+        const over = [...this.template.querySelectorAll('.day[data-day]')].find((section) => {
+            const box = section.getBoundingClientRect();
+            return section.dataset.day && event.clientY >= box.top && event.clientY < box.bottom;
+        });
+        const day = over ? Number(over.dataset.day) : null;
+        // Over its own day a move goes nowhere; a copy there is checked like any other.
+        if (!day || (day === weekdayNumber(b.weekday) && !copy)) {
+            if (this.state.drop) this.update({ drop: null });
+            return;
+        }
+        const refused = moveRefusal(this.state.data, b, { weekday: day, start: b.start, end: b.end }, { copy, today: this.state.today });
+        const drop = { id: b.id, day, copy, refused: refused?.text ?? '' };
+        const was = this.state.drop;
+        if (!was || was.day !== drop.day || was.copy !== drop.copy || was.refused !== drop.refused) this.update({ drop });
+    }
+
+    /** Dropped: saved as one change (TEACH-42), or refused in words with nothing sent (TEACH-41). */
+    dropBlock(event) {
+        const drag = this.rowDrag;
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        this.rowDrag = null;
+        const { drop, data, today, block } = this.state;
+        if (!drop) return;
+        const b = this.blockById(drop.id);
+        if (drop.refused) {
+            this.update({ drop: null, status: `${drop.refused} Nothing was ${drop.copy ? 'copied' : 'moved'}.` });
+            return;
+        }
+        const moved = moveChange(data, b, { weekday: drop.day, start: b.start, end: b.end }, { copy: drop.copy, today });
+        const token = `block-${++tokens}`;
+        this.pendingMove = { token, done: moved.done, failed: moved.failed, lands: { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, weekday: drop.day, start: b.start, end: b.end } };
+        this.send({ ...moved.change, token });
+        // An open block form goes with the drop, its typed changes said in words (none for this block's own form).
+        const note = block?.id === b.id ? '' : this.blockNote();
+        this.update({ drop: null, block: null, blockBase: null, blockErrors: {}, status: [moved.said, note].filter(Boolean).join(' ') });
+    }
+
+    /** Pointer lost, or Escape while dragging: nothing is moved. */
+    cancelDrag() {
+        if (!this.rowDrag) return;
+        this.rowDrag = null;
+        if (this.state.drop) this.update({ drop: null });
+    }
+
+    dragKey(event) {
+        if (event.key === 'Escape' && this.rowDrag) {
+            event.stopPropagation(); // the drag stops, not the whole panel
+            this.cancelDrag();
+        }
     }
 
     /** Remove asks first ("Remove it?"), in the block's row, like every Remove in Kvell. */
     askRemove(event) {
         this.focusNext = '[data-action="remove-yes"]';
-        this.update({ removing: event.currentTarget.dataset.id });
+        this.update({ removing: event.currentTarget.dataset.id, justSaved: null });
     }
 
     keepBlock(event) {
@@ -463,11 +640,14 @@ export default class KvellTeachers extends LightningElement {
     /** Escape on "Remove it?" keeps the block, as Keep does. */
     removeKey(event) {
         const { id } = event.currentTarget.dataset;
-        if (event.key === 'Escape' && this.state.removing === id) this.keep(id);
+        if (event.key === 'Escape' && this.state.removing === id) {
+            event.stopPropagation(); // the question closes, not the whole panel
+            this.keep(id);
+        }
     }
 
     keep(id) {
-        this.focusNext = `[data-block="${id}"] [data-action="remove"]`;
+        this.focusNext = `[data-form] [data-action="remove"][data-id="${id}"]`;
         this.update({ removing: null });
     }
 
@@ -483,10 +663,7 @@ export default class KvellTeachers extends LightningElement {
 
     /** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
     retireChange(b) {
-        if (startedBefore(b, this.state.today)) {
-            return { type: 'saveRecord', kind: 'usualBlock', record: { id: b.id, effectiveUntil: addDays(this.state.today, -1) } };
-        }
-        return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
+        return retireOf(b, this.state.today);
     }
 
     askCopy() {
@@ -507,7 +684,9 @@ export default class KvellTeachers extends LightningElement {
 
     /** Escape on the copy question cancels it, as Cancel does. */
     copyKey(event) {
-        if (event.key === 'Escape') this.cancelCopy();
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); // the question closes, not the whole panel
+        this.cancelCopy();
     }
 
     /** The first open weekday's blocks replace every other open weekday's, from today on. */
@@ -552,7 +731,7 @@ export default class KvellTeachers extends LightningElement {
 // ---------- what the template shows ----------
 
 function draftOf(t) {
-    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', active: t.active !== false };
+    return { id: t.id, name: t.name ?? '', role: t.role ?? '', qualifiedLead: Boolean(t.qualifiedLead), email: t.email ?? '', mobile: t.mobile ?? '', preferredChannel: t.preferredChannel ?? '', active: t.active !== false };
 }
 
 function sameBlockForm(a, b) {
@@ -560,7 +739,7 @@ function sameBlockForm(a, b) {
 }
 
 function sameDraft(a, b) {
-    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim())
+    return ['name', 'role', 'email', 'mobile'].every((k) => String(a[k]).trim() === String(b[k]).trim()) && (a.preferredChannel ?? '') === (b.preferredChannel ?? '')
         && Boolean(a.qualifiedLead) === Boolean(b.qualifiedLead) && Boolean(a.active) === Boolean(b.active);
 }
 
@@ -595,6 +774,90 @@ function sameBlock(original, fields) {
 
 function withUntil(record, until) {
     return until ? { ...record, effectiveUntil: until } : record;
+}
+
+/** Taking a block off the schedule from today on: removed if it never applied yet, otherwise ended yesterday. */
+function retireOf(b, today) {
+    if (startedBefore(b, today)) return { type: 'saveRecord', kind: 'usualBlock', record: { id: b.id, effectiveUntil: addDays(today, -1) } };
+    return { type: 'removeRecord', kind: 'usualBlock', id: b.id };
+}
+
+// ---------- moving and copying a block (TEACH-40 to TEACH-44), shared with a teacher's week ----------
+
+// A break or planning time lies over a room or on-shift block (the spec's slices of a day); two of the same layer clash.
+const AWAY = ['break', 'planning'];
+
+/** What a block is, in the center's words: its room's name, or its kind. */
+export function blockWhat(b, data) {
+    if (b.kind !== 'room') return kindLabel(b.kind, data?.words);
+    return b.roomId ? nameOf((data?.rooms ?? []).find((r) => r.id === b.roomId)) : `No ${word('room', data?.words)} chosen`;
+}
+
+/** A block that can be moved or copied: still on the schedule today or later, a kind Kvell knows, on a weekday, with times it can read. */
+export function canMove(b, today) {
+    return (!b.effectiveUntil || b.effectiveUntil >= today) && KINDS.includes(b.kind) && isWeekday(weekdayNumber(b.weekday)) && !checkTimes(b.start, b.end);
+}
+
+/**
+ * TEACH-41: why block `b` can't go to `to` ({ weekday, start, end }), moved or copied, in words, with
+ * the form field it belongs to: { field: 'weekday' | 'times', text }; null when it can. Refused: a
+ * time TEACH-8 refuses, a day the center is closed, time outside the center's usual hours (a usual
+ * block is weekly, so a special day doesn't count, R2a), and another of the teacher's blocks then,
+ * except a break or planning time over a room or on-shift block, the usual way to enter a break.
+ */
+export function moveRefusal(data, b, to, { copy = false, today } = {}) {
+    const words = data?.words;
+    const errors = blockErrors({ ...b, weekday: to.weekday, start: to.start, end: to.end }, words);
+    if (errors.weekday) return { field: 'weekday', text: errors.weekday };
+    if (errors.times) return { field: 'times', text: errors.times };
+    const day = Number(to.weekday);
+    if (!openDays(data).includes(day)) return { field: 'weekday', text: `The center is closed on ${DAY_NAMES[day]}.` };
+    const start = toMinutes(to.start);
+    const end = toMinutes(to.end);
+    const { openTime, closeTime } = data?.center ?? {};
+    if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
+        return { field: 'times', text: `That reaches outside the center's hours, ${spoken(openTime, closeTime)}. Change on the ${word('usualSchedule', words)} can set times outside them.` };
+    }
+    const clash = currentBlocks(data, b.teacherId, today)
+        .filter((o) => (copy || o.id !== b.id) && weekdayNumber(o.weekday) === day && !checkTimes(o.start, o.end) && AWAY.includes(o.kind) === AWAY.includes(b.kind))
+        .filter((o) => toMinutes(o.start) < end && start < toMinutes(o.end))
+        .sort((x, y) => x.start.localeCompare(y.start))[0];
+    if (clash) return { field: 'times', text: `That overlaps ${blockWhat(clash, data)}, ${spoken(clash.start, clash.end)}, on ${DAY_NAMES[day]}.` };
+    return null;
+}
+
+/**
+ * TEACH-42: block `b` moved or copied to `to` as one change for Kvell's door, by TEACH-9's rules, and
+ * its words: { change, said, done, failed }. A move of a block already in use ends it the day before
+ * today and starts the new one today (the new one first, so a refusal leaves the old one standing); a
+ * block not started yet moves in place; a copy is a new block from today (or the block's own later
+ * start), keeping its end date. Null when a move lands where the block already is.
+ */
+export function moveChange(data, b, to, { copy = false, today } = {}) {
+    const fields = { weekday: Number(to.weekday), start: to.start, end: to.end };
+    if (!copy && sameBlock(b, { kind: b.kind, roomId: b.roomId ?? null, ...fields })) return null;
+    const kept = { teacherId: b.teacherId, kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
+    const save = (record) => ({ type: 'saveRecord', kind: 'usualBlock', record });
+    let change;
+    let from = null;
+    if (copy) {
+        from = b.effectiveFrom && b.effectiveFrom > today ? b.effectiveFrom : today;
+        change = save(withUntil({ ...kept, effectiveFrom: from }, b.effectiveUntil));
+    } else if (!startedBefore(b, today)) {
+        change = save({ id: b.id, ...fields });
+    } else {
+        from = today;
+        change = { type: 'saveRecords', changes: [save(withUntil({ ...kept, effectiveFrom: today }, b.effectiveUntil)), retireOf(b, today)] };
+    }
+    const what = blockWhat(b, data);
+    const when = from === null ? '' : from === today ? ', from today on' : `, from ${shortDate(from)}`;
+    const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
+    return {
+        change,
+        said: `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`,
+        done: `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`,
+        failed: `${what} wasn't ${copy ? 'copied' : 'moved'}`
+    };
 }
 
 export function roleLabel(role, words) {
@@ -673,31 +936,32 @@ export function buildView(state) {
         .map((t) => {
             const roomIds = roomsOf(t.id);
             const placed = roomIds.some(isActiveRoom);
-            // The role is the row's tag; the facts line is qualified as lead (separate, D74), then their rooms.
-            const facts = [];
-            if (t.qualifiedLead) facts.push(`Qualified as ${word('lead', words)}`);
+            // Two lines: the name, then their rooms and role. Qualified as lead (separate, D74) is said
+            // only when the role doesn't already say it; contact details are in the editor.
             const roomNames = [...roomIds.filter(isActiveRoom), ...roomIds.filter((id) => !isActiveRoom(id))]
                 .map((id) => (isActiveRoom(id) ? nameOf(roomsById.get(id)) : `${nameOf(roomsById.get(id))} (inactive)`));
-            facts.push(roomNames.length ? roomNames.join(', ') : `${facts.length ? 'no' : 'No'} ${word('room', words)}`);
-            const contact = [t.email, t.mobile].filter((x) => x && String(x).trim()).join(' · ') || 'No email or mobile';
+            const where = roomNames.length ? roomNames.join(', ') : `No ${word('room', words)}`;
+            const qualified = t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${word('lead', words)}` : '';
             const chosen = t.id === chosenId;
             return {
                 id: t.id,
                 name: nameOf(t),
-                role: roleLabel(t.role, words),
-                facts: facts.join(' · '),
-                contact,
+                facts: `${where} · ${roleLabel(t.role, words)}${qualified}`,
                 active: t.active !== false,
                 placed,
+                substitute: t.role === 'substitute',
                 pressed: String(chosen),
                 className: `kv-row kv-focus teacher${chosen ? ' kv-selected' : ''}`
             };
         });
-    const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), countWords: `${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
+    // Headed "Placed in rooms · 90", as every list card is (U12), read as "Placed in rooms, 90 teachers".
+    const group = (key, title, list, hint) => ({ key, title, hint, rows: list, count: String(list.length), spoken: `${title}, ${list.length} ${word(list.length === 1 ? 'teacher' : 'teachers', words)}` });
     const groups = [
         // One pair, both in the center's plural for rooms, so neither guesses "a" or "an" (TEACH-24).
-        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && r.placed)),
-        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        group('placed', `Placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && r.placed)),
+        group('unplaced', `Not placed in ${word('rooms', words)}`, rows.filter((r) => r.active && !r.substitute && !r.placed), `No active ${word('room', words)} on their ${word('usualSchedule', words)}.`),
+        // Substitutes are called in to cover, so they need no usual week and are never "not placed" (TEACH-50).
+        group('substitutes', Word('substitutes', words), rows.filter((r) => r.active && r.substitute), `Called in to cover, so no ${word('usualSchedule', words)} is needed.`),
         group('inactive', 'Inactive', rows.filter((r) => !r.active), 'Kept with their past days; nobody is deleted.')
     ].filter((g) => g.rows.length);
 
@@ -706,25 +970,37 @@ export function buildView(state) {
         query,
         usualSchedule: word('usualSchedule', words),
         searchLabel: 'Find by name',
+        // Every list card says what it holds and how many: "Teachers · 95" (U21).
+        listTitle: Word('teachers', words),
+        listCount: String(teachers.length),
+        listName: `${Word('teachers', words)}, ${teachers.length}`, // read as "Teachers, 95", never "dot"
         addLabel: `Add ${word('teacher', words)}`,
         listLabel: Word('teachers', words),
         groups,
         hasGroups: groups.length > 0,
         emptyText: teachers.length ? `No ${word('teacher', words)} has a name with "${query.trim()}".` : `No ${word('teachers', words)} yet. Add the first one.`,
-        editor: editorView(state, words),
+        editor: editorView(state, words, data?.center),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,
-        status: state.status
+        status: state.status,
+        // The shared side panel: beside the list when wide, a drawer over it below 1180px while one is chosen.
+        panelClass: `side kv-panel${draft ? ' kv-panel-open' : ''}`,
+        panelLabel: draft ? editorView(state, words, data?.center).title : 'Details'
     };
 }
 
-function editorView(state, words) {
+function editorView(state, words, center) {
     const { draft, errors } = state;
     if (!draft) return null;
     const roles = ROLES.map((r) => ({ key: r, value: r, label: roleLabel(r, words), selected: draft.role === r }));
     // A role Kvell doesn't know (as it came from Salesforce) stays shown as it is, not swapped for another.
     if (!ROLES.includes(draft.role)) roles.unshift({ key: 'other', value: draft.role, label: roleLabel(draft.role, words), selected: true });
+    const title = draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`;
     return {
-        title: draft.id ? draft.name.trim() || NO_NAME : `New ${word('teacher', words)}`,
+        // The panel names the chosen teacher, with the kind under it (D68: one panel header).
+        title,
+        kind: draft.id ? Word('teacher', words) : '',
+        closeLabel: `Close ${title}`,
+        hasChanges: !sameDraft(draft, state.baseline),
         draft,
         roles,
         qualifiedLabel: `Qualified as ${word('lead', words)}`,
@@ -739,53 +1015,105 @@ function editorView(state, words) {
         roleInvalid: errors.role ? 'true' : 'false',
         emailInvalid: errors.email ? 'true' : 'false',
         mobileInvalid: errors.mobile ? 'true' : 'false',
-        weekLabel: 'Open their week'
+        weekLabel: 'Open their week',
+        // Named by what it saves, since each schedule block below saves on its own (U16).
+        saveLabel: draft.id ? `Save the ${word('teacher', words)}'s details` : `Save the new ${word('teacher', words)}`,
+        ...channelView(draft, center, words)
+    };
+}
+
+/**
+ * TEACH-25: how this teacher gets messages (R19): the center's default, or one of the channels the
+ * center has set up that Kvell can send by. One saved that isn't set up any more is shown as it is,
+ * marked, so it is never quietly swapped (Kvell then uses the default, MSG-4).
+ */
+function channelView(draft, center, words) {
+    const set = (center?.channels ?? []).filter((c) => BUILT_CHANNELS.includes(c));
+    const fallback = set.includes(center?.defaultChannel) ? center.defaultChannel : 'copy';
+    const chosen = draft.preferredChannel ?? '';
+    const channels = [
+        { key: 'default', value: '', label: `The center's default (${CHANNEL_NAMES[fallback]})`, selected: !chosen },
+        ...set.map((c) => ({ key: c, value: c, label: CHANNEL_NAMES[c] ?? c, selected: chosen === c }))
+    ];
+    if (chosen && !set.includes(chosen)) channels.push({ key: 'other', value: chosen, label: `${CHANNEL_NAMES[chosen] ?? chosen} (not set up)`, selected: true });
+    const name = draft.name.trim() || `this ${word('teacher', words)}`;
+    return {
+        channels,
+        channelLabel: `How they get ${word('messages', words)}`,
+        channelHint: `How ${name} gets ${word('messages', words)} about changes. Email needs an email address; without one, Kvell offers the text to copy.`
     };
 }
 
 function scheduleView(state, words, rooms, roomsById) {
-    const { data, today, chosenId, block, blockErrors: errors, copying } = state;
+    const { data, today, chosenId, block, blockErrors: errors, copying, drop, justSaved } = state;
     const open = openDays(data);
     const mine = currentBlocks(data, chosenId, today);
     const days = [...new Set([...open, ...mine.map((b) => weekdayNumber(b.weekday)).filter(isWeekday)])].sort((a, b) => a - b);
-    const rowOf = (b) => {
+    const rowOf = (b, dayName) => {
         const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
         const notes = [];
         if (b.kind === 'room' && b.roomId && roomsById.get(b.roomId)?.active === false) notes.push(`${Word('room', words)} inactive`);
         if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${shortDate(b.effectiveFrom)}`);
         if (b.effectiveUntil) notes.push(`Until ${shortDate(b.effectiveUntil)}`);
         const when = timesOf(b.start, b.end);
+        const editing = block?.id === b.id;
+        // Just saved: the row it landed on says so (U7), until the next thing is opened.
+        const saved = Boolean(justSaved && !editing && sameBlock(b, justSaved));
         return {
             id: b.id,
+            key: b.id,
             when,
             what,
             note: notes.join(' · '),
-            editing: block?.id === b.id,
+            editing,
+            expanded: String(editing),
+            saved,
             asking: state.removing === b.id,
-            className: `block${block?.id === b.id ? ' kv-selected' : ''}`,
-            changeLabel: `Change ${what}, ${when}`,
-            removeLabel: `Remove ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
+            // Move… and Copy… (TEACH-44) for a block that can go somewhere else; the row can be dragged too.
+            movable: canMove(b, today),
+            className: `block${canMove(b, today) ? ' block_movable' : ''}${editing ? ' kv-selected' : ''}${saved ? ' block_saved' : ''}${drop?.id === b.id ? ' block_dragging' : ''}`,
+            // The day leads each name, so the same block on five days is never five identical buttons.
+            changeLabel: `Change ${dayName}: ${what}, ${when}`,
+            moveLabel: `Move ${dayName}: ${what}, ${when}`,
+            copyLabel: `Copy ${dayName}: ${what}, ${when}`,
+            removeLabel: `Remove ${dayName}: ${what}, ${when}${startedBefore(b, today) ? ', from today on' : ''}`
         };
     };
     const order = (a, b) => String(a.start).localeCompare(String(b.start)) || String(a.end).localeCompare(String(b.end)) || String(a.id).localeCompare(String(b.id));
     const sections = days.map((day) => {
-        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map(rowOf);
+        const blocks = mine.filter((b) => weekdayNumber(b.weekday) === day).sort(order).map((b) => rowOf(b, DAY_NAMES[day]));
+        const items = withForm(blocks, Boolean(block && !block.id && block.day === day));
+        // The day a dragged block would land on: shaded with a full outline when it can go there
+        // (D73), and saying in words what dropping would do, or why it can't (TEACH-44).
+        const target = drop?.day === day ? drop : null;
+        const dragged = target && data.usualBlocks.find((b) => b.id === target.id);
+        let dropNote = '';
+        if (target) {
+            dropNote = target.refused
+                ? `Can't ${target.copy ? 'copy' : 'move'} it here: ${target.refused}`
+                : `Drop to ${target.copy ? 'copy' : 'move'} ${blockWhat(dragged, data)}, ${spoken(dragged.start, dragged.end)}, to ${DAY_NAMES[day]}.${target.copy ? '' : ' Hold Ctrl (Cmd on a Mac) to copy it instead.'}`;
+        }
         return {
             key: `day-${day}`,
             day: String(day),
+            className: `day${target ? ` day_drop${target.refused ? '' : ' kv-selected'}` : ''}`,
+            dropNote,
+            // Why it can't is said as a warning (the drawn ⚠ and blue words), never by colour alone.
+            dropNoteClass: `kv-label drop-note${target?.refused ? ' kv-warning' : ''}`,
             name: DAY_NAMES[day],
             note: open.includes(day) ? '' : 'The center is closed on this day.',
             blocks,
-            hasBlocks: blocks.length > 0,
+            items,
+            hasItems: items.length > 0,
             empty: `Nothing on ${DAY_NAMES[day]}.`,
             addLabel: `Add to ${DAY_NAMES[day]}`,
-            formHere: Boolean(block && (block.id ? blocks.some((r) => r.editing) : block.day === day)),
             canAdd: !(block && !block.id && block.day === day)
         };
     });
-    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map(rowOf);
+    const odd = mine.filter((b) => !isWeekday(weekdayNumber(b.weekday))).sort(order).map((b) => rowOf(b, 'Not on a weekday'));
     if (odd.length) {
-        sections.push({ key: 'day-odd', day: '', name: 'Not on a weekday', note: 'These blocks name a day that isn\'t Monday to Sunday, so they never apply. Change or remove them.', blocks: odd, hasBlocks: true, empty: '', formHere: odd.some((r) => r.editing), canAdd: false });
+        const items = withForm(odd, false);
+        sections.push({ key: 'day-odd', day: '', className: 'day', dropNote: '', name: 'Not on a weekday', note: 'These blocks name a day that isn\'t Monday to Sunday, so they never apply. Change or remove them.', blocks: odd, items, hasItems: true, empty: '', canAdd: false });
     }
     const source = open[0];
     const targets = open.slice(1);
@@ -803,7 +1131,7 @@ function scheduleView(state, words, rooms, roomsById) {
     return {
         title: Word('usualSchedule', words),
         sections,
-        form: block ? blockForm(block, errors, words, rooms, roomsById) : null,
+        form: block ? blockForm(block, errors, words, rooms, roomsById, data, open) : null,
         copy: {
             source,
             targets,
@@ -816,7 +1144,32 @@ function scheduleView(state, words, rooms, roomsById) {
     };
 }
 
-function blockForm(block, errors, words, rooms, roomsById) {
+/**
+ * A day's list with the open block form in it (U7, D79): under the row of the block being changed,
+ * or at the end for a new block. The form's item carries that block's Move…, Copy… and Remove.
+ */
+function withForm(rows, addingHere) {
+    const items = rows.flatMap((row) => (row.editing ? [row, { ...row, key: `form-${row.id}`, isForm: true, existing: true }] : [row]));
+    if (addingHere) items.push({ key: 'form-new', isForm: true, existing: false });
+    return items;
+}
+
+/**
+ * Move… or Copy…'s form (TEACH-43, TEACH-44): named by the block, Save named by what it does, and
+ * the days the center is open (with the block's own day, should the center no longer open then).
+ */
+export function moveForm(block, data, open) {
+    const what = blockWhat(block, data);
+    const days = [...new Set([...open, Number(block.weekday)])].sort((a, b) => a - b);
+    return {
+        title: `${block.mode === 'copy' ? 'Copy' : 'Move'} ${what}`,
+        saveLabel: block.mode === 'copy' ? 'Copy the block' : 'Move the block',
+        weekdays: days.map((d) => ({ key: String(d), value: String(d), label: DAY_NAMES[d], selected: String(d) === String(block.weekday) }))
+    };
+}
+
+function blockForm(block, errors, words, rooms, roomsById, data, open) {
+    const mode = block.mode ? moveForm(block, data, open) : null;
     const choices = rooms
         .filter((r) => r.active !== false || r.id === block.roomId)
         .sort(byRoomOrder)
@@ -829,16 +1182,21 @@ function blockForm(block, errors, words, rooms, roomsById) {
     // A kind Kvell doesn't know stays shown as it is until the admin chooses another.
     if (!KINDS.includes(block.kind)) kinds.unshift({ key: 'other', value: String(block.kind), label: kindLabel(block.kind, words), selected: true });
     return {
-        title: block.id ? 'Change block' : `Add to ${DAY_NAMES[block.day]}`,
+        title: mode?.title ?? (block.id ? 'Change block' : `Add to ${DAY_NAMES[block.day]}`),
+        // Move…, Copy… and Remove sit under the Change form only, never under Move or Copy's own (U7).
+        showMore: Boolean(block.id && !mode),
         block,
         // A new block's day is the one whose "Add to" opened it; only a block being changed can move.
         showDay: Boolean(block.id),
+        // Move… and Copy… ask only for the day and times (TEACH-43, TEACH-44).
+        showKind: !mode,
+        saveLabel: mode?.saveLabel ?? 'Save the block',
         kinds,
-        isRoom: block.kind === 'room',
+        isRoom: !mode && block.kind === 'room',
         roomLabel: Word('room', words),
         roomPrompt: `Choose the ${word('room', words)}`,
         rooms: choices,
-        weekdays,
+        weekdays: mode?.weekdays ?? weekdays,
         weekdayErrorId: 'block-weekday-error',
         weekdayError: errors.weekday ?? '',
         weekdayInvalid: errors.weekday ? 'true' : 'false',
@@ -850,6 +1208,7 @@ function blockForm(block, errors, words, rooms, roomsById) {
         roomError: errors.roomId ?? '',
         timesError: errors.times ?? '',
         roomInvalid: errors.roomId ? 'true' : 'false',
-        timesInvalid: errors.times ? 'true' : 'false'
+        timesInvalid: errors.times ? 'true' : 'false',
+        startInvalid: Boolean(errors.times)
     };
 }

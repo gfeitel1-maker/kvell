@@ -7,6 +7,11 @@ describe('SHOW-2 words (D3, D48)', () => {
         expect(Object.isFrozen(DEFAULT_WORDS)).toBe(true);
     });
 
+    test('the Time off screen\'s words and the plural of reason are Kvell\'s words too, for a center to rename (U15)', () => {
+        expect(['reasons', 'timeOff', 'request', 'requests'].map((k) => word(k))).toEqual(['reasons', 'time off', 'request', 'requests']);
+        expect(Word('timeOff', { timeOff: 'leave' })).toBe('Leave');
+    });
+
     test('a center\'s own word wins; blank or missing falls back to the default', () => {
         expect(word('room', { room: 'classroom' })).toBe('classroom');
         expect(word('room', { room: '   ' })).toBe('room');

@@ -1,25 +1,38 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
+import { word } from 'c/kvellWords';
 
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
- * grouped (coverage, leave requests, setup), with quiet updates; and the chosen item's actions with
+ * grouped (coverage, time-off requests, setup), with quiet updates; and the chosen item's actions with
  * today's plan. The chosen item is shaded with a full outline (D73). No time grid here (D71). The
  * round-up itself is worked out in kvellRoundUp.
  *
- * Inputs: `data` (the rules input with its `range`), `today`.
+ * Record absence (find a teacher by name) heads the actions column (U8); messages to check and
+ * those that failed to send are a group in the middle like the others (U3, U8); today's plan is only
+ * what to print and the summary to copy.
+ *
+ * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence, the
+ * rooms under today, the messages, the time-off requests, setup needs and updates, each item with its
+ * actions right under it, a thumb's height.
+ *
+ * Inputs: `data` (the rules input with its `range`), `today`, `phone`.
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
- * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId? }: a leave request opens on the
- * leave screen, a setup need on the screen where it is fixed (Rooms, with `roomId` or `ageGroupId`
- * for the one to fix, or Teachers).
+ * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence? }:
+ * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
+ * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Check in To send" opens
+ * To send, and a failed message opens there with its `messageId`; a teacher found in Record absence
+ * opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }.
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, chosen: null };
+    @api phone = false;
     copied = '';
     fallback = '';
     printing = false; // the daily plan is drawn, to print once it has rendered
+    printChoice = null; // what to print, as chosen (SETUP-75); null is the default: the changed rooms when there are any
     toPrint = false;
     afterPrint = () => {
         this.printing = false;
@@ -43,7 +56,80 @@ export default class KvellHome extends LightningElement {
 
     change(changes) {
         this.input = { ...this.input, ...changes };
-        this.view = roundUp(this.input);
+        this.view = homeView(roundUp(this.input));
+    }
+
+    get words() {
+        return this.input.data?.words;
+    }
+
+    get teachers() {
+        return this.input.data?.teachers ?? [];
+    }
+
+    get absenceTitle() {
+        return `Record ${word('absence', this.words)}`;
+    }
+
+    get absenceHint() {
+        return 'Opens Time off with them chosen, dated today.';
+    }
+
+    /** Not a phone: Record absence sits in the actions column (U8); on a phone it heads the one column. */
+    get wide() {
+        return !this.phone;
+    }
+
+    /** On a phone each item's actions sit under it, so the chosen item's card is not shown. */
+    get chosenShown() {
+        return Boolean(this.view.chosen) && !this.phone;
+    }
+
+    /** Print, with its choices (SETUP-75, SETUP-76), the one chosen checked, its label and hint naming what will print. */
+    get print() {
+        const a = this.view.plan.find((p) => p.key === 'print') ?? { choices: [], label: '', note: '', disabled: true };
+        const summary = this.chosenPrint === 'summary';
+        return {
+            ...a,
+            label: summary ? a.summaryLabel : a.label,
+            note: summary ? a.summaryNote : a.note,
+            choices: a.choices.map((c) => ({ ...c, checked: c.value === this.chosenPrint }))
+        };
+    }
+
+    get copy() {
+        return this.view.plan.find((p) => p.key === 'copy') ?? { label: '', note: '', disabled: true };
+    }
+
+    /** What Print prints: the choice made, while it is still offered, else the first offered. */
+    get chosenPrint() {
+        const print = this.view.plan.find((a) => a.key === 'print');
+        if (!print) return 'all';
+        return print.choices.some((c) => c.value === this.printChoice) ? this.printChoice : print.defaultChoice;
+    }
+
+    choosePrint(event) {
+        this.printChoice = event.currentTarget.value;
+    }
+
+    /**
+     * A teacher found in Record absence (SHOW-69, SHOW-90): Time off's Record absence with them chosen,
+     * dated today, the center's own "Sick" reason handed on when its list has one (never shown here, D25).
+     */
+    recordAbsence(event) {
+        const recordAbsence = { date: this.input.today, reason: this.view.absenceReason, teacherId: event.detail.id };
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'leave', recordAbsence } }));
+    }
+
+    /**
+     * Focus on a room's Assign cover (after a phone's Assign cover sheet closes, SHOW-70), or its row;
+     * false when the room is no longer listed (covered now).
+     */
+    @api
+    focusAssign(roomId) {
+        const target = this.template.querySelector(`[data-action="assign"][data-room-id="${roomId}"]`) ?? this.template.querySelector(`.kv-row[data-id="under-${roomId}"]`);
+        target?.focus();
+        return Boolean(target);
     }
 
     get hasData() {
@@ -61,10 +147,11 @@ export default class KvellHome extends LightningElement {
      * screen, a setup need on Rooms or Teachers), or open the day (with Assign cover for a stretch).
      */
     act(event) {
-        const { screen, requestId, roomId, ageGroupId, start, end } = event.currentTarget.dataset;
+        const { screen, requestId, roomId, ageGroupId, messageId, start, end } = event.currentTarget.dataset;
         if (screen) {
             const detail = { screen };
             if (requestId) detail.requestId = requestId;
+            if (messageId) detail.messageId = messageId;
             if (roomId) detail.roomId = roomId;
             if (ageGroupId) detail.ageGroupId = ageGroupId;
             this.dispatchEvent(new CustomEvent('navigate', { detail }));
@@ -84,7 +171,7 @@ export default class KvellHome extends LightningElement {
         window.removeEventListener('afterprint', this.afterPrint);
     }
 
-    /** One of today's plan actions: copy the summary, or print the daily plan. */
+    /** One of today's plan actions: print the daily plan, or copy the summary. */
     planAction(event) {
         if (event.currentTarget.dataset.action === 'print') this.printPlan();
         else this.copySummary();
@@ -121,3 +208,48 @@ export default class KvellHome extends LightningElement {
         }
     }
 }
+
+/**
+ * The round-up as the home draws it: a mark only on Coverage rows, where it means under or covered
+ * (D55, D62), never an empty square on a request or setup line; and an action that only goes to
+ * another screen or the grid is a link, the main action staying a button (buttons do things, links
+ * go places).
+ */
+function homeView(view) {
+    const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
+    const groups = view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', phoneActions: phoneActions(r, link) })) }));
+    return {
+        ...view,
+        phoneBlocks: phoneBlocks(groups),
+        groups,
+        chosen: view.chosen && {
+            ...view.chosen,
+            actions: view.chosen.actions.map((a) => (link(a) ? { ...a, className: 'kv-link kv-link_forward kv-focus' } : a))
+        }
+    };
+}
+
+/**
+ * A row's actions on a phone (SHOW-69), each named with its item: what is done here (Assign cover) a
+ * full-width outlined button, so a card of several rooms never holds several solid buttons (D45);
+ * anything that goes to another screen (Open in Time off, Open in Coverage) a link.
+ */
+function phoneActions(row, link) {
+    return row.actions.map((a) => ({
+        ...a,
+        className: link(a) || a.screen ? 'kv-link kv-link_forward kv-focus' : 'kv-button kv-button_secondary kv-focus full-width',
+        ariaLabel: `${a.label}, ${row.title}`
+    }));
+}
+
+/**
+ * The phone's order (SHOW-69): today's coverage, then the messages (only while one waits to be
+ * checked or failed to send, R18, R19), then time-off requests and setup needs.
+ */
+function phoneBlocks(groups) {
+    const coverage = groups.filter((g) => g.key === 'coverage');
+    const messages = groups.filter((g) => g.key === 'messages' && g.hasRows);
+    const rest = groups.filter((g) => g.key !== 'coverage' && g.key !== 'messages');
+    return [...coverage, ...messages, ...rest];
+}
+
