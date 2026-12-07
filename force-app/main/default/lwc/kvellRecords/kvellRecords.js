@@ -15,6 +15,8 @@ const WEEKDAYS = { Monday: 1, Tuesday: 2, Wednesday: 3, Thursday: 4, Friday: 5, 
 const KINDS = { Room: 'room', Break: 'break', Planning: 'planning', 'On Shift': 'onShift' };
 const ROLES = { Lead: 'lead', Assistant: 'assistant', Float: 'float', Substitute: 'substitute' };
 const SOURCES = { Email: 'email', Paste: 'paste', Upload: 'upload', Form: 'form' };
+// A request's old kinds, from before it held one of the center's own reasons (D99). `kind` still reads
+// them for the screens not moved to `reason` yet; `reason` is the field as it is (DATA-28).
 const REQUEST_KINDS = { Sick: 'sick', Vacation: 'vacation', Other: 'other' };
 const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Replaced: 'replaced' };
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
@@ -141,6 +143,9 @@ export function toCenterData(raw = {}) {
             teacherId: r.Teacher__c,
             source: SOURCES[r.Source__c] ?? r.Source__c,
             kind: REQUEST_KINDS[r.Kind__c] ?? r.Kind__c,
+            // DATA-28 (D99): the center's own reason, held in the Kind field (a text field labelled Reason) as
+            // its name, exactly as it is; an old Sick, Vacation or Other comes as it was, for Time off to map.
+            reason: r.Kind__c ?? null,
             status: STATUSES[r.Status__c] ?? r.Status__c,
             text: r.Text__c,
             from: r.From__c,
@@ -285,6 +290,7 @@ const FIELDS = {
     },
     request: {
         teacherId: ['Teacher__c'], source: ['Source__c', (s) => SOURCE_NAMES[s] ?? s], kind: ['Kind__c', (k) => REQUEST_KIND_NAMES[k] ?? k],
+        reason: ['Kind__c'],
         status: ['Status__c', (s) => STATUS_NAMES[s] ?? s], text: ['Text__c'], from: ['From__c'],
         startDate: ['Start_Date__c'], endDate: ['End_Date__c'], start: ['Start_Time__c', toTime], end: ['End_Time__c', toTime],
         checked: ['Checked__c'], replacesId: ['Replaces__c'], separate: ['Separate__c']

@@ -1,4 +1,4 @@
-import { readRequest, readableText, weekLabel } from 'c/kvellDates';
+import { readRequest, readableText, weekLabel, closestReason, requestReason } from 'c/kvellDates';
 
 // Monday, December 7, 2026. Every address and name here is invented.
 const TODAY = '2026-12-07';
@@ -10,7 +10,9 @@ const TEACHERS = [
     { id: 't-none' },
     null
 ];
-const read = (text, today = TODAY) => readRequest(text, today, TEACHERS);
+// The center's own absence reasons (D99), as the demo center has them.
+const REASONS = ['Sick', 'Planned leave', 'Appointment', 'Family', 'Training'];
+const read = (text, today = TODAY) => readRequest(text, today, TEACHERS, undefined, undefined, REASONS);
 const dates = (text, today) => {
     const r = read(text, today);
     return [r.startDate, r.endDate];
@@ -28,7 +30,7 @@ describe('LEAVE-1 who sent it', () => {
 
     test('a forwarded email: the first From line that is a teacher\'s, not the admin who forwarded it', () => {
         const text = 'From: Office <office@center.test>\nSubject: Fwd: out\n\n---------- Forwarded message ---------\n> From: Ben <ben@center.test>\n> I am sick today';
-        expect(read(text)).toMatchObject({ from: 'ben@center.test', teacherId: 't-ben', kind: 'sick' });
+        expect(read(text)).toMatchObject({ from: 'ben@center.test', teacherId: 't-ben', reason: 'Sick' });
     });
 
     test('an unknown address, a shared address and a From line without an address are not matched', () => {
@@ -181,7 +183,7 @@ describe('LEAVE-2 which days', () => {
     });
 
     test('without a usable today, no day is guessed (the rest still is)', () => {
-        expect(read('From: ben@center.test\nsick tomorrow', 'soon')).toMatchObject({ teacherId: 't-ben', kind: 'sick', startDate: null });
+        expect(read('From: ben@center.test\nsick tomorrow', 'soon')).toMatchObject({ teacherId: 't-ben', reason: 'Sick', startDate: null });
     });
 });
 
@@ -224,19 +226,71 @@ describe('LEAVE-3 which times', () => {
     });
 });
 
-describe('LEAVE-4 what kind of leave', () => {
-    test('sick, vacation or other, from the words; the first one mentioned wins', () => {
-        expect(read('I feel ill').kind).toBe('sick');
-        expect(read('Doctor appointment').kind).toBe('sick');
-        expect(read('Not feeling well').kind).toBe('sick');
-        expect(read('Family trip').kind).toBe('vacation');
-        expect(read('Holiday plans').kind).toBe('vacation');
-        expect(read('VACATION').kind).toBe('vacation');
-        expect(read('Jury duty').kind).toBe('other');
-        expect(read("I'll still need the day; I will bill it").kind).toBe('other');
-        expect(read('Sick before my trip').kind).toBe('sick');
-        expect(read('My trip got me sick').kind).toBe('vacation');
-        expect(read('Subject: Sick day\n\nsee above').kind).toBe('sick');
+describe('LEAVE-70 the closest of the center\'s own reasons', () => {
+    test('from the words, the first one mentioned that the center has a reason for', () => {
+        const reason = (text) => read(text).reason;
+        expect(reason('I feel ill')).toBe('Sick');
+        expect(reason('Doctor appointment')).toBe('Sick');
+        expect(reason('Not feeling well')).toBe('Sick');
+        expect(reason('Dentist at 2')).toBe('Appointment');
+        expect(reason('I have an appointment Thursday')).toBe('Appointment');
+        expect(reason('Holiday plans')).toBe('Planned leave');
+        expect(reason('VACATION')).toBe('Planned leave');
+        expect(reason("I'll be on leave next week")).toBe('Planned leave');
+        expect(reason('Family trip')).toBe('Family');
+        expect(reason('My child has a fever')).toBe('Family');
+        expect(reason('A funeral on Monday')).toBe('Family');
+        expect(reason('The state training day')).toBe('Training');
+        expect(reason('Out for a conference')).toBe('Training');
+        expect(reason('Sick before my trip')).toBe('Sick');
+        expect(reason('My trip got me sick')).toBe('Planned leave');
+        expect(reason('Subject: Sick day\n\nsee above')).toBe('Sick');
+    });
+
+    test('nothing close stays empty for the admin: other words, leaving early, ill inside a word, or no list', () => {
+        expect(read('Jury duty').reason).toBeNull();
+        expect(read("I'll still need the day; I will bill it").reason).toBeNull();
+        expect(read('I need to leave early on Friday').reason).toBeNull();
+        expect(read('Can I leave at 2 for the dentist?').reason).toBe('Appointment');
+        expect(readRequest('I am sick', TODAY, TEACHERS).reason).toBeNull();
+        expect(readRequest('I am sick', TODAY, TEACHERS, undefined, undefined, ['Personal', 'Jury duty']).reason).toBeNull();
+    });
+
+    test('the center\'s own names decide: "medical", "vacation", "holiday", "leave"; the first in its list wins', () => {
+        expect(closestReason('sick today', ['Vacation', 'Medical'])).toBe('Medical');
+        expect(closestReason('sick today', ['Sick child', 'Sick'])).toBe('Sick child');
+        expect(closestReason('a trip', ['Personal', 'Vacation day'])).toBe('Vacation day');
+        expect(closestReason('a trip', ['Holiday'])).toBe('Holiday');
+        expect(closestReason('a trip', ['Annual leave'])).toBe('Annual leave');
+        expect(closestReason('ill', ['Planned', 'Sick'])).toBe('Sick');
+        // Only the topics the center has a reason for count, so the next one mentioned is used.
+        expect(closestReason('sick before my trip', ['Vacation'])).toBe('Vacation');
+    });
+
+    test('a reason named exactly is it, without regard to case: an old Sick, Vacation or Other maps to the closest', () => {
+        expect(closestReason('Sick', REASONS)).toBe('Sick');
+        expect(closestReason(' planned LEAVE ', REASONS)).toBe('Planned leave');
+        expect(closestReason('Vacation', REASONS)).toBe('Planned leave');
+        expect(closestReason('Other', REASONS)).toBeNull();
+        expect(closestReason('Other', [...REASONS, 'Other'])).toBe('Other');
+    });
+
+    test('odd input gives null, and the list is read safely', () => {
+        for (const text of [undefined, null, '', '  ', 42]) expect(closestReason(text, REASONS)).toBeNull();
+        expect(closestReason('sick', undefined)).toBeNull();
+        expect(closestReason('sick', [null, 7, '  ', ' Sick '])).toBe('Sick');
+    });
+});
+
+describe('LEAVE-71 a request\'s reason as shown and accepted', () => {
+    test('the center\'s own in any case; anything else the closest with what it came as; the old kind when that is all it has', () => {
+        expect(requestReason({ reason: 'sick ' }, REASONS)).toEqual({ reason: 'Sick', was: '' });
+        expect(requestReason({ reason: 'Vacation' }, REASONS)).toEqual({ reason: 'Planned leave', was: 'Vacation' });
+        expect(requestReason({ reason: 'Other' }, REASONS)).toEqual({ reason: '', was: 'Other' });
+        expect(requestReason({ kind: 'vacation' }, REASONS)).toEqual({ reason: 'Planned leave', was: 'Vacation' });
+        expect(requestReason({ kind: 'Jury duty' }, REASONS)).toEqual({ reason: '', was: 'Jury duty' });
+        for (const r of [{ reason: null }, { reason: '  ' }, {}, null, { kind: 7 }]) expect(requestReason(r, REASONS)).toEqual({ reason: '', was: '' });
+        expect(requestReason({ reason: 'Sick' }, undefined)).toEqual({ reason: '', was: 'Sick' });
     });
 });
 
@@ -250,14 +304,14 @@ describe('LEAVE-5 what it can\'t read stays empty, and the answer never changes'
     });
 
     test('empty, blank and non-text input gives an empty guess', () => {
-        const empty = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, kind: 'other', scattered: false };
+        const empty = { from: null, teacherId: null, startDate: null, endDate: null, start: null, end: null, reason: null, scattered: false };
         for (const input of [undefined, null, '', '   \n ', 42, {}]) expect(readRequest(input, TODAY, TEACHERS)).toEqual(empty);
     });
 
     test('the same text and day always give the same guess', () => {
         const text = 'From: Ana <ana.example@center.test>\r\nSubject: trip\r\n\r\nOut Dec 21-23 from 9 to 11:30';
         const first = read(text);
-        expect(first).toEqual({ from: 'ana.example@center.test', teacherId: 't-ana', startDate: '2026-12-21', endDate: '2026-12-23', start: '09:00', end: '11:30', kind: 'vacation', scattered: false });
+        expect(first).toEqual({ from: 'ana.example@center.test', teacherId: 't-ana', startDate: '2026-12-21', endDate: '2026-12-23', start: '09:00', end: '11:30', reason: 'Planned leave', scattered: false });
         expect(read(text)).toEqual(first);
     });
 

@@ -147,16 +147,17 @@ export function demoCenter() {
     // Time-off requests waiting (D65): one forwarded by email with its date read as a guess (D66),
     // one pasted (the teacher form isn't built, LEAVE-14, so no request comes from it, U22), and one
     // that changes a request already accepted (LEAVE-25 to LEAVE-27): the absences on Dec 14 to 16
-    // are the accepted request's (rq-03), never the new one's, so Accept can show what moves. The
-    // words are invented.
+    // are the accepted request's (rq-03), never the new one's, so Accept can show what moves. Each
+    // reason is one of the center's own (D99), except rq-02's "Vacation", saved before that, which Time
+    // off shows as the closest reason with a hint (LEAVE-71). The words are invented.
     data.requests = [
-        { id: 'rq-01', teacherId: t(12), source: 'email', kind: 'sick', status: 'new', from: emailFor(11), added: '2026-12-06T21:10:00.000Z',
+        { id: 'rq-01', teacherId: t(12), source: 'email', reason: 'Sick', status: 'new', from: emailFor(11), added: '2026-12-06T21:10:00.000Z',
             text: "Hi, I'm not feeling well and won't be in tomorrow. Sorry!", startDate: '2026-12-08', endDate: null, start: null, end: null },
-        { id: 'rq-02', teacherId: t(40), source: 'paste', kind: 'vacation', status: 'new', from: emailFor(39), added: '2026-12-05T14:00:00.000Z',
+        { id: 'rq-02', teacherId: t(40), source: 'paste', reason: 'Vacation', status: 'new', from: emailFor(39), added: '2026-12-05T14:00:00.000Z',
             text: 'Family trip, back on the 28th.', startDate: '2026-12-21', endDate: '2026-12-23', start: null, end: null },
-        { id: 'rq-03', teacherId: t(20), source: 'paste', kind: 'vacation', status: 'accepted', from: emailFor(19), added: '2026-12-02T15:00:00.000Z', checked: true,
+        { id: 'rq-03', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'accepted', from: emailFor(19), added: '2026-12-02T15:00:00.000Z', checked: true,
             text: 'Subject: Time off\n\nCould I take Mon Dec 14 to Wed Dec 16 off? Thank you!', startDate: '2026-12-14', endDate: '2026-12-16', start: null, end: null },
-        { id: 'rq-04', teacherId: t(20), source: 'paste', kind: 'vacation', status: 'new', from: emailFor(19), added: '2026-12-06T16:30:00.000Z',
+        { id: 'rq-04', teacherId: t(20), source: 'paste', reason: 'Planned leave', status: 'new', from: emailFor(19), added: '2026-12-06T16:30:00.000Z',
             text: 'Subject: Re: Time off\n\nSorry to change it: could I move that to Tue Dec 15 to Fri Dec 18 instead?', startDate: '2026-12-15', endDate: '2026-12-18', start: null, end: null }
     ];
     // Messages to teachers (R18): the demo day's covers drafted, one edited by the admin and changed

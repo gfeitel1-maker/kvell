@@ -162,8 +162,8 @@
 .guess-mark {
     display: inline-grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: calc(var(--kv-space-4) + var(--kv-space-1)); /* 20px, from the spacing scale */
+    height: calc(var(--kv-space-4) + var(--kv-space-1));
     border: 2px solid var(--kv-blue);
     border-radius: 999px;
     font-size: var(--kv-text-xs);
