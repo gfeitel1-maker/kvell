@@ -268,9 +268,10 @@ export function csvColumns(header) {
 
 /**
  * A cell's date (SETUP-45), read by Kvell's one date reader: a date without a year falls in the school
- * year starting in September of `yearStart`. Null when it isn't a date.
+ * year starting in September of `yearStart`; words after the date, or a range, give its first day
+ * ("9/7/2026 (Labor Day)", "Dec 21 - Jan 1"). Null when it isn't a date.
  */
-export const readDate = (cell, yearStart) => readAnyDate(cell, { yearStart }) || null;
+export const readDate = (cell, yearStart) => readAnyDate(cell, { yearStart, textAfter: true }) || null;
 /** A cell's time, read by Kvell's one time reader (SETUP-77's rule for a time without AM or PM). Null when none. */
 export const readTime = (cell) => readAnyTime(cell) || null;
 

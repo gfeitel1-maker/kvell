@@ -95,9 +95,12 @@ export function localToday() {
  *   December "Jun 11" is next June and "Nov 30" last week; "today" and "tomorrow" are read too.
  * - `yearStart` (a school calendar's file, SETUP-45): the school year starting that September,
  *   September to December that year and January to August the next.
- * With neither, a date without a year isn't read.
+ * With neither, a date without a year isn't read. `textAfter` (a school calendar's cell, SETUP-45): words
+ * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
+ * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
+ * text after it.
  */
-export function readDate(value, { today, yearStart } = {}) {
+export function readDate(value, { today, yearStart, textAfter = false } = {}) {
     if (typeof value === 'number') return isSerial(value) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * DAY_MS).toISOString().slice(0, 10) : null;
     const s = String(value ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
     if (!s) return '';
@@ -107,9 +110,12 @@ export function readDate(value, { today, yearStart } = {}) {
     let y;
     let m;
     let d;
-    let match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t]\d.*)?$/.exec(s);
-    if (match) return dateOf(...match.slice(1, 4).map(Number));
-    if ((match = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:\s+\d{1,2}:\d{2}.*)?$/.exec(s))) {
+    let match = textAfter ? firstDate(s) : null;
+    if (match) {
+        [y, m, d] = match;
+    } else if ((match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t]\d.*)?$/.exec(s))) {
+        return dateOf(...match.slice(1, 4).map(Number));
+    } else if ((match = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:\s+\d{1,2}:\d{2}.*)?$/.exec(s))) {
         [m, d] = [Number(match[1]), Number(match[2])];
         if (match[3]) y = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
     } else {
@@ -137,6 +143,22 @@ export function readDate(value, { today, yearStart } = {}) {
         return null;
     }
     if (yearStart) return dateOf(m >= 9 ? yearStart : yearStart + 1, m, d);
+    return null;
+}
+
+/** With `textAfter`: the [year or undefined, month, day] a cell starts with, whatever follows it; null when it starts with none. */
+function firstDate(s) {
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+    m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{4}|\d{2}))?(?!\d)/.exec(s);
+    if (m) return [m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : undefined, Number(m[1]), Number(m[2])];
+    // An optional weekday first ("Monday, September 7 2026"), then "Sep 7" or "7 Sep", an optional year, then anything.
+    const words = s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/, '');
+    const month = (w) => MONTHS.indexOf(w.slice(0, 3)) + 1;
+    m = /^([a-z]+)\.?\s+(\d{1,2})(?!\d),?(?:\s+(\d{4})(?!\d))?/.exec(words);
+    if (m && month(m[1])) return [m[3] ? Number(m[3]) : undefined, month(m[1]), Number(m[2])];
+    m = /^(\d{1,2})\s+([a-z]+)\.?,?(?:\s+(\d{4})(?!\d))?/.exec(words);
+    if (m && month(m[2])) return [m[3] ? Number(m[3]) : undefined, month(m[2]), Number(m[1])];
     return null;
 }
 

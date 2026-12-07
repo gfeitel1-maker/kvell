@@ -59,6 +59,11 @@ describe('SETUP-77 one reader for a typed date', () => {
         expect(['2026/9/7', '9/7/2026', '09-07-2026', '9/7/26', '9/7/2026 0:00', 'Sep 7, 2026', 'Monday, September 7th 2026', '7 Sept 2026', '2026-09-07T00:00:00', 'Sep 7'].map(read)).toEqual(Array(10).fill('2026-09-07'));
         expect(read('1/18')).toBe('2027-01-18');
         expect(read('today')).toBeNull();
+        // A school calendar's cell may have words after its date, or be a range: its first day. A typed date may not.
+        const cell = (text) => readDate(text, { yearStart: 2026, textAfter: true });
+        expect(['9/7/2026 (Labor Day)', 'Sep 7, 2026 - Labor Day', '2026-09-07 (Mon)', 'September 7-11', '9/7 - 9/11', 'Monday, September 7th 2026'].map(cell)).toEqual(Array(6).fill('2026-09-07'));
+        expect([cell('Dec 21 - Jan 1'), cell('December 21-January 1'), cell('Nov 26-27'), cell('Date'), cell('Important Dates 2026-27')]).toEqual(['2026-12-21', '2026-12-21', '2026-11-26', null, null]);
+        expect([read('9/7/2026 (Labor Day)'), readDate('Dec 21 - Jan 1', { today: TODAY })]).toEqual([null, null]);
         expect([readDate(46272.5), readDate(46272), readDate(7), readDate(73052)]).toEqual(['2026-09-07', '2026-09-07', null, null]);
     });
 
