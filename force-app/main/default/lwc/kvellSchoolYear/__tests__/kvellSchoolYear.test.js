@@ -163,6 +163,10 @@ describe('SETUP-40 the school year', () => {
         expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thursday, December 24, 2026: Early close · Closes at 1:00 PM');
         expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, 2026, today: open as usual');
         expect(day(el, MONDAY).classList).toContain('day_today');
+        // Today is marked on a day the center doesn't open too (a weekend), as a bold blue number.
+        const weekend = render(center(), '2026-12-06');
+        expect([...day(weekend, '2026-12-06').classList]).toEqual(['day', 'day_off', 'day_today']);
+        expect(day(weekend, '2026-12-06').title).toBe('Sunday, December 6, 2026, today: the center is closed on these days');
     });
 
     test('SETUP-40 the year\'s special days are listed in the side panel (under the year below 1180px), a run of open days with the same one on one line (U13)', () => {

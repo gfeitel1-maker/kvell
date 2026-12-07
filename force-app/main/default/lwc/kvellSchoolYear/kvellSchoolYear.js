@@ -517,7 +517,7 @@ export default class KvellSchoolYear extends LightningElement {
                     tabIndex: d === stop ? '0' : '-1',
                     className: open
                         ? `day kv-focus${mark ? ` day_${mark}` : ''}${isToday ? ' day_today' : ''}${d === this.chosen ? ' kv-selected' : ''}`
-                        : 'day day_off',
+                        : `day day_off${isToday ? ' day_today' : ''}`,
                     current: d === this.chosen ? 'date' : null
                 });
                 for (const s of days) {
