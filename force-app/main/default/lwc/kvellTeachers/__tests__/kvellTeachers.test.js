@@ -1023,11 +1023,11 @@ describe('the usual schedule', () => {
         await type(el, '[data-field="start"]', '10:00', form());
         await type(el, '[data-field="end"]', '09:00', form());
         await save();
-        expect(said('end')).toEqual(['true', 'The end must be after the start.']);
+        expect(said('end')).toEqual(['true', 'The end time must be after the start time.']);
         expect(said('roomId')).toEqual(['false', '']);
         await type(el, '[data-field="end"]', '10:07', form());
         await save();
-        expect(said('end')).toEqual(['true', 'Times must be on 5-minute marks, like 9:05.']);
+        expect(said('end')).toEqual(['true', 'Use times on 5-minute marks, such as 7:30 or 7:35.']);
         expect(saved).not.toHaveBeenCalled();
         form().querySelector('[data-action="cancel-block"]').click();
         await flush();
@@ -1122,7 +1122,7 @@ describe('the usual schedule', () => {
         // The stored time shows as it is, so the admin sees what to fix; the shared error is under End.
         const field = (name) => $(el, `[data-field="${name}"]`).shadowRoot;
         expect(field('start').querySelector('input').value).toBe('7am');
-        expect([field('start').querySelector('input').getAttribute('aria-invalid'), field('end').querySelector('.kv-error').textContent]).toEqual(['true', 'Times must look like 9:00 AM.']);
+        expect([field('start').querySelector('input').getAttribute('aria-invalid'), field('end').querySelector('.kv-error').textContent]).toEqual(['true', 'Write the times such as 7:30 AM or 2:15 PM.']);
         expect(saved).not.toHaveBeenCalled();
     });
 
@@ -1252,8 +1252,8 @@ describe('the usual schedule', () => {
         const cases = [
             [block('k', 't-ana', 'nap', 1, '12:00', '13:00'), 'Monday has a block that needs fixing first: Choose what this block is.'],
             [block('r', 't-ana', 'room', 1, '07:00', '12:00', { roomId: null }), 'Monday has a block that needs fixing first: Choose the room.'],
-            [block('t', 't-ana', 'break', 1, '12:00', '12:07'), 'Monday has a block that needs fixing first: Times must be on 5-minute marks, like 9:05.'],
-            [block('u', 't-ana', 'break', 1, 'noon', '13:00'), 'Monday has a block that needs fixing first: Times must look like 9:00 AM.']
+            [block('t', 't-ana', 'break', 1, '12:00', '12:07'), 'Monday has a block that needs fixing first: Use times on 5-minute marks, such as 7:30 or 7:35.'],
+            [block('u', 't-ana', 'break', 1, 'noon', '13:00'), 'Monday has a block that needs fixing first: Write the times such as 7:30 AM or 2:15 PM.']
         ];
         for (const [bad, said] of cases) {
             const data = center({ usualBlocks: [block('ok', 't-ana', 'room', 1, '07:00', '18:00', { roomId: 'r-tod' }), bad, block('t1', 't-ana', 'room', 2, '07:00', '18:00', { roomId: 'r-tod' })] });
@@ -1299,7 +1299,7 @@ describe('the usual schedule', () => {
         $(el, '[data-action="copy-yes"]').click();
         await flush();
         expect(saved).not.toHaveBeenCalled();
-        expect($(el, '.status').textContent).toBe('Monday has a block that needs fixing first: The end must be after the start.');
+        expect($(el, '.status').textContent).toBe('Monday has a block that needs fixing first: The end time must be after the start time.');
         expect($(el, '.confirm')).toBeNull();
         expect(el.shadowRoot.activeElement.dataset.action).toBe('copy');
     });

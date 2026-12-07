@@ -3,7 +3,7 @@ import { word, Word, count } from 'c/kvellWords';
 import {
     nameOf, youngestFirst, ratioOf, childText, checkRoom, checkAgeGroup
 } from 'c/kvellRoomFacts';
-import { clock } from 'c/kvellGrid';
+import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
 

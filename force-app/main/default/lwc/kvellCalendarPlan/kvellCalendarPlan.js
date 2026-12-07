@@ -9,8 +9,8 @@
 
 import { toMinutes, weekdayOf, openWeekdays, specialDaysOn } from 'c/coverageRules';
 import { eventDates, guessEvent, plusDays } from 'c/kvellCalendarFile';
-import { clock } from 'c/kvellGrid';
-import { LABEL_MAX, isDate, minutesOf, clockOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
+import { LABEL_MAX, minutesOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
+import { clock, isDate, shortDate } from 'c/kvellDateTime';
 
 /** What an event can mean, as the admin chooses it on its row. */
 export const KINDS = Object.freeze([
@@ -20,7 +20,6 @@ export const KINDS = Object.freeze([
     { value: 'none', label: 'Not a closure' }
 ]);
 
-const shortDate = (date) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** "Closed", "Early release at 12:00 PM", "Opens late at 10:00 AM" or "Not a closure", for screen readers and the summary. */
@@ -40,7 +39,7 @@ export function importTimeProblem(kind, time, data) {
     const { open, close } = usualHours(data);
     const t = toMinutes(time);
     if (t <= open || t >= close) {
-        const hours = minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? ` (${clockOf(open)} to ${clockOf(close)})` : '';
+        const hours = minutesOf(c.openTime) !== null && minutesOf(c.closeTime) !== null ? ` (${clock(open)} to ${clock(close)})` : '';
         return `Choose a time inside the usual hours${hours}.`;
     }
     return null;

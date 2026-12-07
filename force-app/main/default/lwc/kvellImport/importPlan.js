@@ -13,6 +13,7 @@
  * before, since a new record's id is only known once it is saved.
  */
 import { word, Word } from 'c/kvellWords';
+import { readTime as readAnyTime, clock } from 'c/kvellDateTime';
 
 export const PHASES = ['ageGroups', 'rooms', 'teachers', 'blocks'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -28,12 +29,6 @@ const quoted = (s) => `"${s}"`;
 
 /** ["a", "b", "c"] as "a, b and c". */
 const andList = (list) => (list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0] ?? '');
-
-/** "07:30" as "7:30 AM". */
-export function clock(time) {
-    const [h, m] = time.split(':').map(Number);
-    return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-}
 
 /** The sheets Kvell reads, in the center's words: their names, columns and the template's example row. */
 export function sheetDefinitions(words) {
@@ -221,38 +216,14 @@ export function weekdaysOf(v) {
 
 /**
  * A time from a cell: { time: "HH:MM" }, { ask: { am, pm } } when it could be morning or evening,
- * or { bad: true }. `twelveHour`: the sheet writes AM and PM elsewhere, so a time without them is
- * a question rather than read as 24-hour.
+ * or { bad: true }. Kvell's one time reader with `unsure: 'ask'` (IMPORT-10): an hour from 1 to 5
+ * written with one digit and no AM or PM is asked, not guessed; `twelveHour` (the sheet writes AM and
+ * PM elsewhere) asks for any hour from 1 to 9 written that way.
  */
 export function readTime(v, twelveHour) {
-    if (typeof v === 'number') {
-        if (v >= 0 && v < 1) {
-            const minutes = Math.round(v * 1440) % 1440;
-            return { time: `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}` };
-        }
-    }
-    const t = cellText(v).toLowerCase().replace(/\s+/g, ' ');
-    if (t === 'noon') return { time: '12:00' };
-    const m = /^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})? ?(a|p|am|pm|a\.m\.|p\.m\.)?$/.exec(t);
-    if (!m) return { bad: true };
-    let h = Number(m[1]);
-    const min = Number(m[2] ?? 0);
-    if (min > 59) return { bad: true };
-    const fmt = (hh) => `${String(hh).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
-    if (m[3]) {
-        if (h < 1 || h > 12) return { bad: true };
-        const pm = m[3].startsWith('p');
-        h = (h % 12) + (pm ? 12 : 0);
-        return { time: fmt(h) };
-    }
-    if (h > 23) return { bad: true };
-    // Two digits for the hour ("07:30", "11:30", "17:00", as Excel's own times read) or 0:00 is a
-    // 24-hour time; only 1 to 9 written with one digit can be morning or evening.
-    if (m[1].length === 2 || h === 0) return { time: fmt(h) };
-    // In a sheet that writes AM and PM, a time without them is a question; so is 1:00 to 5:59
-    // anywhere, since no center opens then and the afternoon is likelier.
-    if (twelveHour || h <= 5) return { ask: { am: fmt(h % 12), pm: fmt((h % 12) + 12) } };
-    return { time: fmt(h) };
+    const read = readAnyTime(v, { unsure: 'ask', twelveHour });
+    if (read && typeof read === 'object') return { ask: read };
+    return read ? { time: read } : { bad: true };
 }
 
 const minutesOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));

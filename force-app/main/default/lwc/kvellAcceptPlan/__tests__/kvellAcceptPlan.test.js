@@ -93,7 +93,7 @@ describe('LEAVE-11 R34 Accept records one absence per open day not already recor
 
 describe('LEAVE-10 LEAVE-11 Accept refuses in words, and then sends nothing', () => {
     test.each([
-        ['times off the five-minute marks', times('13:02', '17:00'), {}, [['times', 'Times must be on five-minute marks, like 9:05.']]],
+        ['times off the five-minute marks', times('13:02', '17:00'), {}, [['times', 'Use times on 5-minute marks, such as 7:30 or 7:35.']]],
         ['an end before the start', times('18:00', '17:00'), {}, [['times', 'The end time must be after the start time.']]],
         ['a missing time', times('', '17:00'), {}, [['times', 'Enter a start and an end time, or choose whole day.']]],
         ['a last day before the first', { endDate: '2026-12-01' }, {}, [['endDate', 'The last day is before the first day.']]],

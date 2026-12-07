@@ -1,6 +1,7 @@
 import { addDays, checkTimes, toMinutes, openWeekdays } from 'c/coverageRules';
 import { spoken, weekDays } from 'c/kvellGrid';
 import { NO_NAME } from 'c/coveragePlaces';
+import { monthDay, timeWords } from 'c/kvellDateTime';
 import { word, Word } from 'c/kvellWords';
 
 /**
@@ -145,7 +146,7 @@ function planMove(data, today, b, to, copy) {
         change = { type: 'saveRecords', changes: [save(withUntil({ ...kept, effectiveFrom: today }, b.effectiveUntil)), retireOf(b, today)] };
     }
     const what = blockWhat(b, data);
-    const when = from === null ? '' : from === today ? ', from today on' : `, from ${shortDate(from)}`;
+    const when = from === null ? '' : from === today ? ', from today on' : `, from ${monthDay(from)}`;
     const place = `${DAY_NAMES[fields.weekday]}, ${spoken(fields.start, fields.end)}${when}`;
     const lands = { kind: b.kind, roomId: b.kind === 'room' ? b.roomId : null, ...fields };
     return sending(change, `${copy ? 'Copying' : 'Moving'} ${what} to ${place}.`, `${copy ? 'Copied' : 'Moved'} ${what} to ${place}.`, `${what} wasn't ${copy ? 'copied' : 'moved'}`, lands);
@@ -236,9 +237,7 @@ function blockErrors(b, words) {
         errors.times = 'Give a start and an end time.';
     } else {
         const refused = checkTimes(b.start, b.end);
-        if (refused === 'notATime') errors.times = 'Times must look like 9:00 AM.';
-        else if (refused === 'notOnFiveMinutes') errors.times = 'Times must be on 5-minute marks, like 9:05.';
-        else if (refused === 'endNotAfterStart') errors.times = 'The end must be after the start.';
+        if (refused) errors.times = timeWords(refused);
     }
     return errors;
 }
@@ -272,12 +271,4 @@ function isWeekday(n) {
 
 function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
-}
-
-function shortDate(date) {
-    try {
-        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-    } catch {
-        return String(date);
-    }
 }

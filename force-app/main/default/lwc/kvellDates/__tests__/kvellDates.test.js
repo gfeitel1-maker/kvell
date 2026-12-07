@@ -1,4 +1,5 @@
-import { readRequest, readableText, weekLabel, closestReason, requestReason } from 'c/kvellDates';
+import { readRequest, readableText, closestReason, requestReason } from 'c/kvellDates';
+import { weekLabel } from 'c/kvellDateTime';
 
 // Monday, December 7, 2026. Every address and name here is invented.
 const TODAY = '2026-12-07';
@@ -191,6 +192,17 @@ describe('LEAVE-3 which times', () => {
     test('ranges with am or pm, with minutes, or after "from" or "between"', () => {
         expect(times('Doctor 1-5pm')).toEqual(['13:00', '17:00']);
         expect(times('Out from 9 to 11:30')).toEqual(['09:00', '11:30']);
+        // An hour alone is read as SETUP-77 reads any time: 1 to 5 the afternoon, 6 to 11 the morning.
+        expect([times('Out from 2 to 5'), times('Out from 6 to 11')]).toEqual([['14:00', '17:00'], ['06:00', '11:00']]);
+        // With no am or pm at either end, an end of 1 to 6 at or before the start is the afternoon's ("11 to 9" stays unread).
+        expect([times('Out from 12 to 6'), times('from 3 to 6'), times('from 10 to 6'), times('from 1 to 6')]).toEqual([['12:00', '18:00'], ['15:00', '18:00'], ['10:00', '18:00'], ['13:00', '18:00']]);
+    });
+
+    test('LEAVE-3 LEAVE-21 a 24-hour time beside an am or pm never breaks the reading', () => {
+        expect(times('Out tomorrow 13:00-5pm')).toEqual(['13:00', '17:00']);
+        expect(times('Doctor 13:30 to 3pm on Tuesday')).toEqual(['13:30', '15:00']);
+        expect(() => read('Out 0:00-5pm')).not.toThrow();
+        expect(() => read('Out 0:00 to 23:00pm')).not.toThrow();
         expect(times('Out 9am - 12:15pm')).toEqual(['09:00', '12:15']);
         expect(times('Out 11-2pm')).toEqual(['11:00', '14:00']);
         expect(times('Out 9-1pm')).toEqual(['09:00', '13:00']);

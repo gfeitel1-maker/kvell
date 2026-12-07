@@ -1,6 +1,7 @@
 // Kvell's connector with Salesforce stood in for (fakeOrg): every name here is invented.
 import { KvellSession, windowAround } from '../session.js';
-import { TOOLS, callTool, longDate } from '../tools.js';
+import { TOOLS, callTool } from '../tools.js';
+import { fullDate as longDate } from 'c/kvellDateTime';
 import { salesforce, runSf, NoAnswer } from '../salesforce.js';
 import { fakeOrg, NOW, SEEN } from './fakeOrg';
 
@@ -214,7 +215,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         const next = (await call('read_cover_options', { room: 'Toddlers 1', date: '2026-12-08', start: '09:00', end: '10:00' })).text;
         expect(next).toContain('- Ana Example: Not scheduled, 9:00 AM to 10:00 AM');
         expect(next).toContain('- Cara Float: Covering Infants 3, 9:00 AM to 10:00 AM');
-        expect((await call('read_cover_options', { room: 'Toddlers 1', date: 'today', start: '13:02', end: '15:00' })).text).toBe('Times must be on five-minute marks, like 9:05.');
+        expect((await call('read_cover_options', { room: 'Toddlers 1', date: 'today', start: '13:02', end: '15:00' })).text).toBe('Use times on 5-minute marks, such as 7:30 or 7:35.');
         expect((await call('read_cover_options', { room: 'Old Room', date: 'today', start: '13:00', end: '15:00' })).text).toBe('Old Room isn\'t an active room, so nobody can cover it.');
         org.records.usualBlocks.push(
             { Id: 'bp', Teacher__c: 't-dov', Kind__c: 'Planning', Weekday__c: 'Wednesday', Start_Time__c: '09:00:00.000Z', End_Time__c: '09:30:00.000Z' },

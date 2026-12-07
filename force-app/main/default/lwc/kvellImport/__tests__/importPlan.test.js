@@ -1,4 +1,5 @@
-import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sheetDefinitions, readTime, weekdaysOf, daysPhrase, clock, nameKey, sortedSections } from '../importPlan';
+import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sheetDefinitions, readTime, weekdaysOf, daysPhrase, nameKey, sortedSections } from '../importPlan';
+import { clock } from 'c/kvellDateTime';
 import { readSpreadsheet, writeWorkbook } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
@@ -351,6 +352,12 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         ['7.45a', false, { time: '07:45' }],
         ['7:30:00 AM', false, { time: '07:30' }],
         ['Noon', false, { time: '12:00' }],
+        ['730', false, { time: '07:30' }],
+        ['730', true, { ask: { am: '07:30', pm: '19:30' } }],
+        ['1230', true, { time: '12:30' }],
+        ['midnight', false, { time: '00:00' }],
+        ['12 noon', true, { time: '12:00' }],
+        ['', false, { bad: true }],
         ['13:00 PM', false, { bad: true }],
         ['24:00', false, { bad: true }],
         ['7:75', false, { bad: true }],

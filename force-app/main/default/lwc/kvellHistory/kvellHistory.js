@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { addDays } from 'c/coverageRules';
 import { Plural } from 'c/kvellWords';
+import { longDate } from 'c/kvellDateTime';
 
 // The history's areas (Kvell_Change__c.Area__c), each named in the center's words for its chip.
 const AREAS = [
@@ -185,8 +186,7 @@ export default class KvellHistory extends LightningElement {
     /** "Monday, December 7"; the year only when it isn't this year's. Today is shown by Today, chosen (U10). */
     get dayLabel() {
         if (!this.day) return 'History';
-        const year = this.day.slice(0, 4) !== this._today?.slice(0, 4) ? { year: 'numeric' } : {};
-        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', ...year }).format(new Date(`${this.day}T00:00:00Z`));
+        return longDate(this.day, this._today);
     }
 
     /** The heading as it is read: "Monday, December 7, 3 changes", with no stray space before the comma (U10). */

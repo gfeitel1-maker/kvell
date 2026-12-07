@@ -1,5 +1,6 @@
 import { createElement } from 'lwc';
-import KvellTimeField, { readTime, timeLabel } from 'c/kvellTimeField';
+import KvellTimeField from 'c/kvellTimeField';
+import { readTime, clock as timeLabel } from 'c/kvellDateTime';
 
 function make(props = {}) {
     const el = createElement('c-kvell-time-field', { is: KvellTimeField });

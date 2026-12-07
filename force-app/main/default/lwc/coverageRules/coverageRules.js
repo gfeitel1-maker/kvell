@@ -119,7 +119,8 @@ export function checkTimes(start, end) {
     return e > s ? null : 'endNotAfterStart';
 }
 
-function isDate(value) {
+/** A real calendar date written "YYYY-MM-DD" ("2026-02-30" is not one). */
+export function isDate(value) {
     try {
         weekdayOf(value);
         return true;

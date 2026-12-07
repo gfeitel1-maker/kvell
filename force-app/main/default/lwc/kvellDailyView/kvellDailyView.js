@@ -1,7 +1,8 @@
 import { LightningElement, api } from 'lwc';
 import { toMinutes, dayStatus } from 'c/coverageRules';
 import { word, Word, count, closedDaySentence } from 'c/kvellWords';
-import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, clock, spoken } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, GUTTER_PX, COLUMN_PX, timeRange, hourMarks, coverageColumn, shownColumns, fillColumns, spoken } from 'c/kvellGrid';
+import { clock, longDate } from 'c/kvellDateTime';
 import { inPlaceOrder, nextPlaceUnder, coverPlaceId } from 'c/coveragePlaces';
 
 const EXPAND_PX = 360; // the least room a widened column gives its details (Assign cover, who is covering)
@@ -427,7 +428,7 @@ export default class KvellDailyView extends LightningElement {
 
 /** "Saturday, December 12", as a sentence names a day. */
 function dayName(date) {
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+    return longDate(date);
 }
 
 function emptyLayout() {

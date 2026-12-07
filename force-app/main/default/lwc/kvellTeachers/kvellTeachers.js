@@ -2,6 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { checkTimes, openWeekdays } from 'c/coverageRules';
 import { spoken, NO_NAME, weekDays } from 'c/kvellGrid';
 import { comparePlaces } from 'c/coveragePlaces';
+import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
@@ -741,13 +742,6 @@ function nameOf(record) {
     return record?.name?.trim() || NO_NAME;
 }
 
-function shortDate(date) {
-    try {
-        return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
-    } catch {
-        return String(date);
-    }
-}
 
 function timesOf(start, end) {
     return checkTimes(start, end) === 'notATime' ? `${start || '?'} to ${end || '?'}` : spoken(start, end);
@@ -900,8 +894,8 @@ function scheduleView(state, words, rooms, roomsById) {
         const what = b.kind === 'room' ? (b.roomId ? nameOf(roomsById.get(b.roomId)) : `No ${word('room', words)} chosen`) : kindLabel(b.kind, words);
         const notes = [];
         if (b.kind === 'room' && b.roomId && roomsById.get(b.roomId)?.active === false) notes.push(`${Word('room', words)} inactive`);
-        if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${shortDate(b.effectiveFrom)}`);
-        if (b.effectiveUntil) notes.push(`Until ${shortDate(b.effectiveUntil)}`);
+        if (b.effectiveFrom && b.effectiveFrom > today) notes.push(`From ${monthDay(b.effectiveFrom)}`);
+        if (b.effectiveUntil) notes.push(`Until ${monthDay(b.effectiveUntil)}`);
         const when = timesOf(b.start, b.end);
         const editing = block?.id === b.id;
         // Just saved: the row it landed on says so (U7), until the next thing is opened.

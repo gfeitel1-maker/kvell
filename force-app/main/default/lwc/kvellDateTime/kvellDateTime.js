@@ -1,0 +1,267 @@
+import { isDate, checkTimes, toTime, addDays } from 'c/coverageRules';
+
+/**
+ * Reading and showing dates and times, one way for every screen, the connector and the file readers
+ * (SETUP-77, SETUP-45, IMPORT-10). Dates are "YYYY-MM-DD" and times "HH:MM" (24-hour) inside Kvell;
+ * this module reads what a person typed or a file holds into those, and writes them back out the way
+ * Kvell shows them ("7:30 AM", "Tue, Dec 8", "Tuesday, December 8").
+ *
+ * Plain JavaScript with no Salesforce import, so the Windows version and the connector
+ * (connect/hooks.mjs) use it unchanged. Its formatters are built once, here, not per call.
+ */
+
+export { isDate };
+
+const pad = (n) => String(n).padStart(2, '0');
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const DAY_MS = 86400000;
+
+// ---------- reading a time ----------
+
+const HHMM = (h, m) => `${pad(h)}:${pad(m)}`;
+const ofMinutes = (minutes) => (minutes >= 1440 ? null : HHMM(Math.floor(minutes / 60), minutes % 60));
+// Excel's 1900 date system: January 1, 2000 to December 31, 2099, so a small number is never a date.
+const isSerial = (n) => n >= 36526 && n < 73052;
+
+/**
+ * A time as a person types it or a file holds it, as "HH:MM"; '' when blank; null when it isn't a
+ * time. Reads "7:30", "730a", "7:30 PM", "7.30 p.m.", "14:00", "7", "12:30:00 PM", "noon",
+ * "12 noon", "midnight", a spreadsheet's date and time ("2026-09-07 12:00"), and a number: a whole
+ * number is an hour (as written), a fraction below 1 is Excel's time of day, and a date's number with
+ * a fraction is its time of day.
+ *
+ * One rule for a time written without AM or PM, as a center's day runs (SETUP-77): 6 to 11 are the
+ * morning, 12 is noon, 1 to 5 the afternoon; 0, 13 to 23, and an hour written with a leading zero
+ * ("06:30", "05:00") are read as written. The options say when that rule is not enough:
+ * - `unsure: 'guess'` (the default): the rule decides. A field shows what it read at once, and a
+ *   calendar file's guesses are shown for the admin to check.
+ * - `unsure: 'ask'` (a spreadsheet import, which saves many rows at once): an hour from 1 to 5 written
+ *   with one digit and no AM or PM is not guessed; the answer is { am, pm }, the two readings, for the
+ *   admin to choose between (IMPORT-10).
+ * - `twelveHour` (with 'ask'): the sheet writes AM and PM elsewhere, so any hour from 1 to 9 written
+ *   with one digit and no AM or PM is asked as well.
+ */
+export function readTime(value, { unsure = 'guess', twelveHour = false } = {}) {
+    if (typeof value === 'number') {
+        if (Number.isInteger(value)) return value >= 0 && value <= 23 ? readTime(String(value), { unsure, twelveHour }) : null;
+        if (value > 0 && value < 1) return ofMinutes(Math.round(value * 1440));
+        return isSerial(value) ? ofMinutes(Math.round((value - Math.floor(value)) * 1440)) : null;
+    }
+    let s = String(value ?? '').trim().toLowerCase();
+    if (!s) return '';
+    s = s.replace(/^\d{4}-\d{2}-\d{2}[ t](?=\d)/, '');
+    if (/^(12 ?)?noon$/.test(s)) return '12:00';
+    if (s === 'midnight') return '00:00';
+    s = s.replace(/([ap])\.?\s*m\.?$/, '$1m').replace(/\./g, ':').replace(/\s+/g, '');
+    const m = /^(\d{1,2})(?::?(\d{2}))?(?::\d{2})?(a|am|p|pm)?$/.exec(s);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = Number(m[2] ?? 0);
+    if (min > 59) return null;
+    const half = m[3]?.charAt(0);
+    if (half) {
+        if (h < 1 || h > 12) return null;
+        return HHMM((h % 12) + (half === 'p' ? 12 : 0), min);
+    }
+    if (h > 23) return null;
+    const oneDigit = m[1].length === 1 && h >= 1;
+    if (unsure === 'ask' && oneDigit && (h <= 5 || twelveHour)) return { am: HHMM(h, min), pm: HHMM(h + 12, min) };
+    if (oneDigit && h <= 5) h += 12;
+    return HHMM(h, min);
+}
+
+// ---------- reading a date ----------
+
+/** A real calendar date from 1900 to 2200 as "YYYY-MM-DD", or null. */
+function dateOf(y, m, d) {
+    const t = new Date(Date.UTC(y, m - 1, d));
+    if (!(y >= 1900 && y <= 2200) || t.getUTCMonth() !== m - 1 || t.getUTCDate() !== d) return null;
+    return `${y}-${pad(m)}-${pad(d)}`;
+}
+
+/** Today in this computer's own calendar, as "YYYY-MM-DD", for a date field given no center's today. */
+export function localToday() {
+    const now = new Date();
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * A date as a person types it or a file holds it, as "YYYY-MM-DD"; '' when blank; null when it isn't
+ * a date. Month before day, as US centers and schools write it: "2026-12-08", "2026/12/8", "12/8",
+ * "12/8/26", "12-8-2026", "Dec 8", "Tue, Dec 8, 2026", "Monday, December 8th 2026", "8 December",
+ * "Sept. 7 2027"; a date followed by a time ("9/7/2026 0:00", "2026-09-07T00:00:00") is its date; a
+ * number is Excel's date number (2000 to 2099 only). A date written without a year needs one option:
+ * - `today` (a typed date, SETUP-77): the next such date from two months before today on, so in
+ *   December "Jun 11" is next June and "Nov 30" last week; "today" and "tomorrow" are read too.
+ * - `yearStart` (a school calendar's file, SETUP-45): the school year starting that September,
+ *   September to December that year and January to August the next.
+ * With neither, a date without a year isn't read. `textAfter` (a school calendar's cell, SETUP-45): words
+ * after the date are left aside and a range is read as its first day, so "9/7/2026 (Labor Day)",
+ * "Sep 7, 2026 - Labor Day", "December 21-January 1" and "Nov 26-27" are read; a typed date has no
+ * text after it.
+ */
+export function readDate(value, { today, yearStart, textAfter = false } = {}) {
+    if (typeof value === 'number') return isSerial(value) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * DAY_MS).toISOString().slice(0, 10) : null;
+    const s = String(value ?? '').trim().toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1');
+    if (!s) return '';
+    const base = isDate(today) ? today : null;
+    if (base && s === 'today') return base;
+    if (base && s === 'tomorrow') return addDays(base, 1);
+    let y;
+    let m;
+    let d;
+    let match = textAfter ? firstDate(s) : null;
+    if (match) {
+        [y, m, d] = match;
+    } else if ((match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ t]\d.*)?$/.exec(s))) {
+        return dateOf(...match.slice(1, 4).map(Number));
+    } else if ((match = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{2}|\d{4}))?(?:\s+\d{1,2}:\d{2}.*)?$/.exec(s))) {
+        [m, d] = [Number(match[1]), Number(match[2])];
+        if (match[3]) y = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+    } else {
+        // Words: an optional weekday, then "Dec 8" or "8 Dec", then an optional year.
+        const words = s.replace(/,/g, ' ').split(/\s+/).filter((w) => !/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?$/.test(w));
+        const month = (w) => MONTHS.indexOf(w.replace(/\.$/, '').slice(0, 3)) + 1;
+        if (words.length < 2 || words.length > 3) return null;
+        if (month(words[0]) && /^\d{1,2}$/.test(words[1])) [m, d] = [month(words[0]), Number(words[1])];
+        else if (/^\d{1,2}$/.test(words[0]) && month(words[1])) [m, d] = [month(words[1]), Number(words[0])];
+        else return null;
+        if (words[2]) {
+            if (!/^\d{4}$/.test(words[2])) return null;
+            y = Number(words[2]);
+        }
+    }
+    if (y !== undefined) return dateOf(y, m, d);
+    if (base) {
+        // The next such date from two months ago on: dates are mostly typed ahead, a few just past.
+        const cutoff = addDays(base, -61);
+        const year = Number(base.slice(0, 4));
+        for (let c = year - 1; c <= year + 4; c++) {
+            const date = dateOf(c, m, d);
+            if (date && date >= cutoff) return date;
+        }
+        return null;
+    }
+    if (yearStart) return dateOf(m >= 9 ? yearStart : yearStart + 1, m, d);
+    return null;
+}
+
+/** With `textAfter`: the [year or undefined, month, day] a cell starts with, whatever follows it; null when it starts with none. */
+function firstDate(s) {
+    let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(s);
+    if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+    m = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{4}|\d{2}))?(?!\d)/.exec(s);
+    if (m) return [m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : undefined, Number(m[1]), Number(m[2])];
+    // An optional weekday first ("Monday, September 7 2026"), then "Sep 7" or "7 Sep", an optional year, then anything.
+    const words = s.replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+/, '');
+    const month = (w) => MONTHS.indexOf(w.slice(0, 3)) + 1;
+    m = /^([a-z]+)\.?\s+(\d{1,2})(?!\d),?(?:\s+(\d{4})(?!\d))?/.exec(words);
+    if (m && month(m[1])) return [m[3] ? Number(m[3]) : undefined, month(m[1]), Number(m[2])];
+    m = /^(\d{1,2})\s+([a-z]+)\.?,?(?:\s+(\d{4})(?!\d))?/.exec(words);
+    if (m && month(m[2])) return [m[3] ? Number(m[3]) : undefined, month(m[2]), Number(m[1])];
+    return null;
+}
+
+// ---------- showing a time ----------
+
+/**
+ * A time as every Kvell screen writes it: "07:30" (or 450, minutes after midnight) as "7:30 AM",
+ * "13:05" as "1:05 PM", "00:00" and "24:00" as "12:00 AM". '' for anything that isn't a time.
+ */
+export function clock(time) {
+    const text = typeof time === 'number' ? (Number.isInteger(time) && time >= 0 && time <= 1440 ? toTime(time) : '') : String(time ?? '');
+    const m = /^(\d{1,2}):(\d{2})/.exec(text);
+    if (!m) return '';
+    const h = Number(m[1]);
+    const suffix = h < 12 || h === 24 ? 'AM' : 'PM';
+    return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${suffix}`;
+}
+
+// ---------- showing a date ----------
+
+const format = (options) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options });
+const FORMATS = {
+    short: format({ weekday: 'short', month: 'short', day: 'numeric' }),
+    shortYear: format({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
+    long: format({ weekday: 'long', month: 'long', day: 'numeric' }),
+    longYear: format({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+    monthDay: format({ month: 'short', day: 'numeric' }),
+    monthDayLong: format({ month: 'long', day: 'numeric' }),
+    monthYear: format({ month: 'long', year: 'numeric' }),
+    weekday: format({ weekday: 'long' })
+};
+
+/** A date written with one of FORMATS; a value that isn't a date comes back as it was ('' for none). */
+function said(date, kind) {
+    return isDate(date) ? FORMATS[kind].format(new Date(`${date}T00:00:00Z`)) : String(date ?? '');
+}
+
+/** The year is said when `today` is given and the date is in another year (U11). */
+const otherYear = (date, today) => typeof today === 'string' && today.length >= 4 && String(date).slice(0, 4) !== today.slice(0, 4);
+
+/** "Tue, Dec 8", as Kvell writes a day everywhere; "Fri, Jun 11, 2027" when `today` is given and it isn't this year. */
+export function shortDate(date, today) {
+    return said(date, otherYear(date, today) ? 'shortYear' : 'short');
+}
+
+/** "Tue, Dec 8, 2026": a short date always with its year. */
+export function shortDateYear(date) {
+    return said(date, 'shortYear');
+}
+
+/** "Tuesday, December 8", as a sentence or heading names a day; with ", 2027" when `today` is given and it isn't this year. */
+export function longDate(date, today) {
+    return said(date, otherYear(date, today) ? 'longYear' : 'long');
+}
+
+/** "Tuesday, December 8, 2026": a day in full, always with its year (printed plans, a calendar's days, the connector). */
+export function fullDate(date) {
+    return said(date, 'longYear');
+}
+
+/** "Dec 8": the month and day alone. */
+export function monthDay(date) {
+    return said(date, 'monthDay');
+}
+
+/** "December 2026": a month and its year. */
+export function monthYear(date) {
+    return said(date, 'monthYear');
+}
+
+/** "Tuesday". */
+export function weekdayName(date) {
+    return said(date, 'weekday');
+}
+
+/**
+ * A week's dates as both week views and the app's bar name them: "December 7 to 13, 2026"; across
+ * months "November 30 to December 6, 2026"; across years both years (ROOMS-8, TEACH-13).
+ */
+export function weekLabel(first, last) {
+    const [y1, m1] = first.split('-');
+    const [y2, m2] = last.split('-');
+    const day = (date) => said(date, 'monthDayLong');
+    if (y1 !== y2) return `${day(first)}, ${y1} to ${day(last)}, ${y2}`;
+    if (m1 !== m2) return `${day(first)} to ${day(last)}, ${y2}`;
+    return `${day(first)} to ${Number(last.slice(8))}, ${y2}`;
+}
+
+// ---------- a time that can't be used ----------
+
+/**
+ * What checkTimes refused (R11), in the one set of words every screen and the connector use; null
+ * when nothing was. `one`: a single time is being checked (a center's or room's opening, a special
+ * day's closing), so the words are about one time, not a start and an end.
+ */
+export function timeWords(refused, { one = false } = {}) {
+    if (refused === 'notOnFiveMinutes') return one ? 'Use a time on a 5-minute mark, such as 7:30 or 7:35.' : 'Use times on 5-minute marks, such as 7:30 or 7:35.';
+    if (refused === 'notATime') return one ? 'Write a time such as 7:30 AM or 2:15 PM.' : 'Write the times such as 7:30 AM or 2:15 PM.';
+    if (refused === 'endNotAfterStart') return 'The end time must be after the start time.';
+    return null;
+}
+
+/** One time checked alone (as an opening, closing or a special day's time): its words, or null when fine. A blank one is not checked here. */
+export function oneTimeWords(time) {
+    return timeWords(checkTimes(time, '24:00'), { one: true });
+}

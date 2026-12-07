@@ -203,6 +203,16 @@ describe('SETUP-45 reading a CSV file', () => {
         expect(readDate('1/18')).toBeNull();
     });
 
+    test('SETUP-45 a date cell with words after the date, or a range, is read as its first day', () => {
+        for (const text of ['9/7/2026 (Labor Day)', 'Sep 7, 2026 - Labor Day', '2026-09-07 (Mon)']) expect(readDate(text)).toBe('2026-09-07');
+        expect([readDate('Dec 21 - Jan 1', 2026), readDate('December 21-January 1', 2026)]).toEqual(['2026-12-21', '2026-12-21']);
+        expect([readDate('September 7-11', 2026), readDate('9/7 - 9/11', 2026), readDate('Nov 26-27', 2026)]).toEqual(['2026-09-07', '2026-09-07', '2026-11-26']);
+        // A heading or a title is still no date, so the heading row is still found under a title.
+        for (const text of ['Date', 'Important Dates 2026-27', 'TBD', 'Smarch 3']) expect(readDate(text, 2026)).toBeNull();
+        const rows = [['Important Dates 2026-27'], ['Date', 'Event'], ['9/7/2026 (Labor Day)', 'Labor Day'], ['Dec 21 - Jan 1', 'Winter break']];
+        expect(readRows(rows, { yearStart: 2026 }).events.map((e) => [e.name, e.start])).toEqual([['Labor Day', '2026-09-07'], ['Winter break', '2026-12-21']]);
+    });
+
     test('SETUP-45 what isn\'t a date is not one', () => {
         for (const text of ['', 'TBD', '2/30/2026', '13/1/2026', 'Smarch 3', null, '1/1/1800']) expect(readDate(text)).toBeNull();
     });
@@ -216,6 +226,8 @@ describe('SETUP-45 reading a CSV file', () => {
         expect(readTime('1pm')).toBe('13:00');
         expect(readTime('1:30')).toBe('13:30');
         expect(readTime('06:30')).toBe('06:30');
+        // SETUP-77's one rule for a time without AM or PM: 1 to 5 the afternoon, 6 to 11 the morning.
+        expect([readTime('5:00'), readTime('6:30'), readTime('6')]).toEqual(['17:00', '06:30', '06:00']);
         expect(readTime('13:30')).toBe('13:30');
         expect(readTime('noon')).toBe('12:00');
         expect(readTime('midnight')).toBe('00:00');
