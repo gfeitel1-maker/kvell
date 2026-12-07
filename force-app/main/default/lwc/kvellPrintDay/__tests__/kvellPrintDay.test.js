@@ -1,4 +1,5 @@
-import { roundUp, changedRooms, daySheet } from 'c/kvellRoundUp';
+import { roundUp } from 'c/kvellRoundUp';
+import { changedRooms, daySheet } from 'c/kvellPrintDay';
 import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Every name here is invented (preview/testCenters).

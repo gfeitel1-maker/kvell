@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { usualRoomBlocks, addDays, weekdayOf, toMinutes, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, timeRange, hourMarks, coverageColumn, spoken, weekDays, closedDayText } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
 import { nameOf, youngestFirst, childText, napText } from 'c/kvellRoomFacts';
@@ -118,7 +119,6 @@ function layOut({ data, today, roomId, weeks }) {
     const name = nameOf(room);
     const monday = addDays(today, 1 - weekdayOf(today) + 7 * weeks);
     const dates = weekDays(data.center).map((weekday) => addDays(monday, weekday - 1));
-    const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     // One muted line, as a teacher's week gives its facts (U13): the age groups, the child count and
     // the nap window, nap said once ("Infants · 8 children · Nap 12:00 PM to 2:00 PM", U17); what the
     // room needs each day shows in its counts (D103) and is said with the day's list.
@@ -129,7 +129,7 @@ function layOut({ data, today, roomId, weeks }) {
         return { ...base, inactive: `This ${word('room', words)} is inactive, so it isn't planned. Make it active on the ${Word('rooms', words)} screen to see its week.` };
     }
 
-    const plans = dates.map((date) => (held(date) ? planDay(data, date) : null));
+    const plans = dates.map((date) => heldDay(data, date).plan);
     // The span of the open days; closed and unloaded days take it as it is. With none open, the center's hours.
     const ranges = plans.filter((p) => p && dayStatus(p) === 'open').map(timeRange);
     const range = ranges.length

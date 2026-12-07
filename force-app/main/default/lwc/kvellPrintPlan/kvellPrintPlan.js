@@ -1,10 +1,11 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, toMinutes, toTime, dayStatus } from 'c/coverageRules';
+import { toMinutes, toTime, dayStatus } from 'c/coverageRules';
+import { heldDay } from 'c/coverageHeld';
 import { longDate, fullDate } from 'c/kvellDateTime';
 import { word, Word, plural, Plural, count } from 'c/kvellWords';
-import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
+import { NO_NAME, spoken, needsText, closedDayText, programsRunText, programPlaceText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
-import { changedRooms, daySheet, programsRunText, programWhere } from 'c/kvellRoundUp';
+import { changedRooms, daySheet } from 'c/kvellPrintDay';
 
 const STEP = 5;
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -75,8 +76,10 @@ export default class KvellPrintPlan extends LightningElement {
         const date = fullDate(today);
         const center = data.center?.name?.trim() || '';
         const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', scope: '', dayNote: '' };
-        if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
-        const plan = planDay(data, today);
+        const held = heldDay(data, today);
+        if (held.status === 'unworkable') return { ...base, note: "Today can't be worked out: check the center's opening hours in Setup." };
+        if (held.status === 'notLoaded') return { ...base, note: "Today's records aren't loaded yet." };
+        const { plan } = held;
         const status = dayStatus(plan);
         if (status === 'closed') return { ...base, note: closedDayText(data, today, today) };
         // SHOW-123: a closed day with a special program running prints only the programs, said under the title.
@@ -101,7 +104,7 @@ export default class KvellPrintPlan extends LightningElement {
                 const rows = stretches(planned, inRoom, w, teacherName, leadCheck);
                 // SHOW-123: a special program is its own page like a room, saying what it is and where.
                 const program = planned.kind === 'program';
-                const where = program ? programWhere(data, planned.programId) : '';
+                const where = program ? programPlaceText(data, planned.programId) : '';
                 return {
                     ...room,
                     what: program ? `${Word('program', words)}${where ? ` ${where}` : ''}` : '',

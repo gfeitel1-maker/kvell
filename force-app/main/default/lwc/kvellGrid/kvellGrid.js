@@ -1,7 +1,7 @@
 import { toMinutes, toTime, coverOptions, openWeekdays, whyClosed } from 'c/coverageRules';
 import { clock, longDate, weekdayName } from 'c/kvellDateTime';
 import { word, Word, aWord, count, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
-import { NO_NAME, programWhere } from 'c/coveragePlaces';
+import { NO_NAME, programWhere, placesById } from 'c/coveragePlaces';
 
 /**
  * Laying out the day grid, like a spreadsheet: one column per room showing only its coverage
@@ -503,4 +503,52 @@ export function programLine(data, programId, hours) {
         parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
     }
     return parts.join(' · ');
+}
+
+/**
+ * Where a special program is, after its name: "in Pre-K 1" for a room, "in the Gym" for a place
+ * typed (no "the" added when the place already starts with one, or has a number in it, like "Room 4");
+ * blank when neither is set.
+ */
+export function programPlaceText(data, programId) {
+    // Where it is comes from the places (R27); only the words around it are worked out here.
+    const p = placesById(data).get(programId);
+    if (p?.kind !== 'program' || !p.place) return '';
+    if (p.placeRoomId) return `in ${p.place}`;
+    return /^(the|a|an)\s/i.test(p.place) || /\d/.test(p.place) ? `in ${p.place}` : `in the ${p.place}`;
+}
+
+/**
+ * SHOW-121: the special programs running on a closed day, after the closed-day sentence: "Saturday
+ * Family Gym runs today in the Gym, 9:00 AM to 12:00 PM." or, for several, "2 special programs run
+ * today: A in the Gym, 9:00 AM to 12:00 PM; B in Pre-K 1, 3:30 PM to 6:00 PM."
+ */
+export function programsRunText(data, plan) {
+    const programs = (plan?.rooms ?? []).filter((r) => r.kind === 'program');
+    const where = (r) => {
+        const at = programPlaceText(data, r.programId);
+        return at ? ` ${at}` : '';
+    };
+    const name = (r) => r.name?.trim() || NO_NAME;
+    const when = (r) => spoken(r.hours.open, r.hours.close);
+    if (!programs.length) return '';
+    if (programs.length === 1) return `${name(programs[0])} runs today${where(programs[0])}, ${when(programs[0])}.`;
+    return `${programs.length} ${word('programs', data.words)} run today: ${programs.map((r) => `${name(r)}${where(r)}, ${when(r)}`).join('; ')}.`;
+}
+
+/**
+ * A room's stretches under, on one line (U7): each count once, with its times after it, in time
+ * order ("1 of 2 (1 under), 10:30 AM to 11:00 AM and 12:30 PM to 1:00 PM"). Today and the printed
+ * day summary say them alike.
+ */
+export function underLine(under, planned, words) {
+    const parts = [];
+    for (const s of under) {
+        const what = problemWords(s, planned, words);
+        const last = parts[parts.length - 1];
+        if (last && last.what === what) last.times.push(spoken(s.start, s.end));
+        else parts.push({ what, times: [spoken(s.start, s.end)] });
+    }
+    const list = (times) => (times.length > 1 ? `${times.slice(0, -1).join(', ')} and ${times[times.length - 1]}` : times[0]);
+    return parts.map((p) => `${p.what}, ${list(p.times)}`).join('; ');
 }
