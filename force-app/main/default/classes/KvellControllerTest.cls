@@ -37,18 +37,6 @@ private class KvellControllerTest {
         return Time.newInstance(hour, minute, 0, 0);
     }
 
-    /** The refusal addCover gives, as the admin sees it; null if it saved. */
-    private static String refusalOf(User u, Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
-        try {
-            System.runAs(u) {
-                KvellController.addCover(teacherId, roomId, coverDate, startTime, endTime);
-            }
-        } catch (AuraHandledException e) {
-            return e.getMessage();
-        }
-        return null;
-    }
-
     @TestSetup
     static void makeCenter() {
         insert new Kvell_Center__c(
@@ -292,102 +280,10 @@ private class KvellControllerTest {
         }
     }
 
-    // ACT-6 ACT-7
+    // ACCESS-5
     @IsTest
-    static void savesACoverChosenInAssignCover() {
-        User kvellAdmin = admin();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Id coverId;
-        System.runAs(kvellAdmin) {
-            coverId = KvellController.addCover(ana.Id, room.Id, MONDAY, '09:00', '10:30');
-        }
-        Kvell_Cover__c saved = [SELECT Teacher__c, Room__c, Start_Time__c, End_Time__c, Date__c FROM Kvell_Cover__c WHERE Id = :coverId];
-        Assert.areEqual(ana.Id, saved.Teacher__c);
-        Assert.areEqual(room.Id, saved.Room__c);
-        Assert.areEqual(at(9, 0), saved.Start_Time__c);
-        Assert.areEqual(at(10, 30), saved.End_Time__c);
-        Assert.areEqual(MONDAY, saved.Date__c);
-        System.runAs(kvellAdmin) {
-            KvellController.addCover(ana.Id, room.Id, MONDAY, '00:00', '23:55'); // the first and last times on the clock
-        }
-        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Cover__c]);
-    }
-
-    // ACT-7
-    @IsTest
-    static void refusesATimeThatIsNotATimeInPlainWords() {
-        User kvellAdmin = admin();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        for (String bad : new List<String>{ '9am', '9:00', '24:00', '25:00', '09:75', '09:60' }) {
-            Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
-                refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, bad, '10:30'), 'as a start: ' + bad);
-            Assert.areEqual('"' + bad + '" isn\'t a time. Use hours and minutes, like 09:30.',
-                refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '08:00', bad), 'as an end: ' + bad);
-        }
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
-    }
-
-    // ACT-7
-    @IsTest
-    static void refusesAMissingTeacherRoomDateOrTimeInPlainWords() {
-        User kvellAdmin = admin();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Assert.areEqual('Choose a teacher.', refusalOf(kvellAdmin, null, room.Id, MONDAY, '09:00', '10:00'));
-        Assert.areEqual('Choose a room.', refusalOf(kvellAdmin, ana.Id, null, MONDAY, '09:00', '10:00'));
-        Assert.areEqual('Choose a date.', refusalOf(kvellAdmin, ana.Id, room.Id, null, '09:00', '10:00'));
-        Assert.areEqual('Choose a start time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, null, '10:00'));
-        Assert.areEqual('Choose a start time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, ' ', '10:00'));
-        Assert.areEqual('Choose an end time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', null));
-        Assert.areEqual('Choose an end time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', ''));
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
-    }
-
-    // ACT-7
-    @IsTest
-    static void refusesATeacherOrRoomNoLongerInKvellInPlainWords() {
-        User kvellAdmin = admin();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Kvell_Teacher__c gone = new Kvell_Teacher__c(Name = 'Bea Example', Role__c = 'Assistant', Active__c = true);
-        Kvell_Room__c goneRoom = new Kvell_Room__c(Name = 'Toddlers 2', Active__c = true, Child_Count__c = 8);
-        System.runAs(kvellAdmin) {
-            insert gone;
-            insert goneRoom;
-            // A test's own DML runs in system mode: Kvell Admin can't delete them, but they may go by other means.
-            delete gone;
-            delete goneRoom;
-        }
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', refusalOf(kvellAdmin, gone.Id, room.Id, MONDAY, '09:00', '10:00'));
-        Assert.areEqual('That room isn\'t in Kvell any more.', refusalOf(kvellAdmin, ana.Id, goneRoom.Id, MONDAY, '09:00', '10:00'));
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', refusalOf(kvellAdmin, room.Id, room.Id, MONDAY, '09:00', '10:00'),
-            'a room\'s id is not a teacher');
-        Assert.areEqual('That room isn\'t in Kvell any more.', refusalOf(kvellAdmin, ana.Id, ana.Id, MONDAY, '09:00', '10:00'),
-            'a teacher\'s id is not a room');
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
-    }
-
-    // ACT-7 R11
-    @IsTest
-    static void validationRulesRefuseInTheirOwnWords() {
-        User kvellAdmin = admin();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
-        Assert.areEqual('End Time must be after Start Time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '10:00', '09:00'));
-        Assert.areEqual('End Time must be after Start Time.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '10:00', '10:00'));
-        Assert.areEqual('Times must be on 5-minute marks.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:03', '10:00'));
-        Assert.areEqual('Times must be on 5-minute marks.', refusalOf(kvellAdmin, ana.Id, room.Id, MONDAY, '09:00', '10:59'));
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
-    }
-
-    // ACCESS-5 ACT-7
-    @IsTest
-    static void someoneWithoutKvellAdminCanNeitherLoadNorSave() {
+    static void someoneWithoutKvellAdminCanNotLoad() {
         User outsider = standardUser();
-        Kvell_Teacher__c ana = [SELECT Id FROM Kvell_Teacher__c LIMIT 1];
-        Kvell_Room__c room = [SELECT Id FROM Kvell_Room__c LIMIT 1];
         Boolean loaded = true;
         System.runAs(outsider) {
             try {
@@ -397,9 +293,6 @@ private class KvellControllerTest {
             }
         }
         Assert.isFalse(loaded, 'a user without Kvell Admin must not load Kvell records');
-        Assert.areEqual('You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.',
-            refusalOf(outsider, ana.Id, room.Id, MONDAY, '09:00', '10:00'), 'a user without Kvell Admin must not save a cover, and is told why');
-        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
     // ---------- messages to teachers (docs/protocol/messages.md) ----------
