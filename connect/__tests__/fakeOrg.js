@@ -1,8 +1,11 @@
 /**
- * An invented center as Kvell's REST door returns its records, and a stand-in for the door that
- * applies a change's steps to them as Salesforce would hold them after the save. Every name here is
- * invented. Monday 2026-12-07 is "today" (9:00 AM in New York).
+ * An invented center as Kvell's REST door returns its records, and Kvell's REST door (KvellApi) over
+ * the one in-memory door (preview/memoryDoor.js), which saves a change's steps as Salesforce would
+ * and answers as the door does. Every name here is invented. Monday 2026-12-07 is "today" (9:00 AM
+ * in New York).
  */
+import { memoryDoor } from '../../preview/memoryDoor';
+
 export const NOW = Date.UTC(2026, 11, 7, 14, 0);
 export const SEEN = '2026-12-07T14:00:00.000Z';
 export const CODE = 'K7QXMN';
@@ -49,44 +52,25 @@ export function centerRecords() {
     };
 }
 
-const LISTS = {
-    Kvell_Cover__c: 'covers', Kvell_Absence__c: 'absences', Kvell_Request__c: 'requests', Kvell_Message__c: 'messages',
-    Kvell_Teacher__c: 'teachers', Kvell_Room__c: 'rooms', Kvell_Usual_Block__c: 'usualBlocks'
-};
-
-/** A change's steps applied to the records, as the door saves them; returns the door's answer. */
-export function applyDoor(records, change, ids) {
-    const made = {};
-    for (const step of change.steps ?? []) {
-        if (step.op === 'cover') {
-            const id = `new-${++ids.n}`;
-            records.covers.push({ Id: id, Teacher__c: step.teacherId, ...(step.programId ? { Program__c: step.programId } : { Room__c: step.roomId }), Date__c: step.date, Start_Time__c: `${step.start}:00.000Z`, End_Time__c: `${step.end}:00.000Z` });
-            made[step.ref] = id;
-        } else if (step.op === 'create') {
-            const id = `new-${++ids.n}`;
-            records[LISTS[step.o]].push({ Id: id, ...step.fields });
-            if (step.ref) made[step.ref] = id;
-        } else if (step.op === 'update') {
-            const list = records[LISTS[step.o]];
-            const at = list.findIndex((r) => r.Id === step.id);
-            list[at] = { ...list[at], ...step.fields };
-        } else if (step.op === 'delete') {
-            records[LISTS[step.o]] = records[LISTS[step.o]].filter((r) => r.Id !== step.id);
-        }
-    }
-    return { ok: true, entryId: `e${++ids.n}`, ids: made };
-}
-
-/** The door over REST as the connector sees it: get and post, with every call kept. */
+/**
+ * The door over REST as the connector sees it: get and post, with every call kept. `org.next` holds
+ * answers given in place of the door's, in turn (null: the door answers as usual); `org.history`,
+ * when set, is what a history read answers in place of the door's own history.
+ */
 export function fakeOrg(records = centerRecords()) {
-    const org = { records, calls: [], ids: { n: 0 }, history: [], next: [] };
-    const clone = (x) => JSON.parse(JSON.stringify(x));
+    const door = memoryDoor(records, { start: NOW, me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+    const org = { door, records: door.records, calls: [], history: null, next: [] };
     const strip = (r) => ({ ...r, absences: r.absences.map((a) => ({ ...a, Reason__c: null })), requests: r.requests.map((q) => ({ ...q, Text__c: null })) });
+    const clone = (x) => JSON.parse(JSON.stringify(x));
     org.api = {
         async get(resource, params) {
             org.calls.push({ get: resource, params });
-            if (resource === 'center') return { ok: true, now: SEEN, me: 'u1', records: strip(clone(org.records)) };
-            return { ok: true, entries: org.history, more: false, me: 'u1' };
+            if (resource === 'center') {
+                const read = door.load(params?.from, params?.to);
+                return { ok: true, now: read.now, me: read.me, records: strip(read.records) };
+            }
+            const entries = org.history ?? [...door.history].reverse().map(({ id, label, area, action, at, byId, by }) => ({ id, label, area, action, at, byId, by }));
+            return { ok: true, entries, more: false, me: 'u1' };
         },
         async post(resource, body) {
             org.calls.push({ post: resource, body: clone(body) });
@@ -96,18 +80,14 @@ export function fakeOrg(records = centerRecords()) {
             }
             if (body.action === 'send') {
                 if (body.confirm !== CODE) return { ok: false, kind: 'ask', message: `Kvell asks first: send ${body.ids.length} messages? Sent messages can't be taken back.`, would: body.ids.map((id) => `to ${id}`), confirm: CODE, minutes: 5 };
-                const results = body.ids.map((id) => {
-                    const m = org.records.messages.find((x) => x.Id === id);
-                    m.Status__c = 'Sent';
-                    return { teacher: org.records.teachers.find((t) => t.Id === m.Teacher__c).Name, date: m.Date__c, status: 'Sent', result: 'Sent by email.' };
-                });
-                return { ok: true, results };
+                const { ok, results } = door.send(body.ids, `Sent ${body.ids.length} messages`, { deliver: () => ({ status: 'Sent', result: 'Sent by email.' }) });
+                return { ok, results };
             }
             const steps = body.change.steps ?? [];
             if (steps.length > 5 && !steps.every((s) => s.o === 'Kvell_Message__c') && body.confirm !== CODE) {
                 return { ok: false, kind: 'ask', message: `Kvell asks first: this saves ${steps.length} records (${body.change.label}). Go ahead?`, would: ['5 absences recorded', '1 request changed'], confirm: CODE, minutes: 5 };
             }
-            return applyDoor(org.records, body.change, org.ids);
+            return door.apply(body.change);
         }
     };
     org.posts = () => org.calls.filter((c) => c.post).map((c) => c.body);

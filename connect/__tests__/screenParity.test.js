@@ -1,7 +1,8 @@
 /* global document */
 // The same action through a screen and through the connector leaves the same changes at Kvell's
-// door: the same change, history label and drafted messages (Shoresh review item 4). Every name
-// here is invented.
+// door: the same change, history label and drafted messages (Shoresh review item 4). Both save
+// through one module (kvellSave) but through different adapters (Aura, REST), so the doors' JSON is
+// compared end to end, each over the same in-memory door. Every name here is invented.
 import { createElement } from 'lwc';
 import KvellSalesforceApp from 'c/kvellSalesforceApp';
 import KvellLeave from 'c/kvellLeave';
@@ -11,7 +12,8 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import { toCenterData } from 'c/kvellRecords';
 import { KvellSession, windowAround } from '../session.js';
 import { callTool, acceptChange } from '../tools.js';
-import { fakeOrg, centerRecords, applyDoor, NOW, SEEN } from './fakeOrg';
+import { memoryDoor } from '../../preview/memoryDoor';
+import { fakeOrg, centerRecords, NOW, SEEN } from './fakeOrg';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });
 jest.mock('@salesforce/apex/KvellController.applyChange', () => ({ default: jest.fn() }), { virtual: true });
@@ -24,12 +26,12 @@ const settle = async () => {
 };
 const withoutGroup = ({ group, ...rest }) => (expect(group).toMatch(/^g\d+-\d+$/), rest);
 
-/** The screens, with Salesforce stood in for by the same records the connector reads. */
+/** The screens, with Salesforce stood in for by the in-memory door over the records the connector reads. */
 async function screen(records) {
-    const ids = { n: 0 };
-    loadCenter.mockImplementation(async () => JSON.parse(JSON.stringify(records)));
+    const door = memoryDoor(records, { start: NOW, me: 'u1' });
+    loadCenter.mockImplementation(async ({ fromDate, toDate }) => door.load(fromDate, toDate));
     changesSince.mockResolvedValue({ now: SEEN, me: 'u1', entries: [] });
-    applyChange.mockImplementation(async ({ change }) => applyDoor(records, JSON.parse(change), ids));
+    applyChange.mockImplementation(async ({ change }) => door.apply(change));
     const el = createElement('c-kvell-salesforce-app', { is: KvellSalesforceApp });
     document.body.appendChild(el);
     await settle();
@@ -60,7 +62,7 @@ afterEach(() => {
 });
 
 describe('API-8 an action through the connector leaves exactly what the same screen action leaves', () => {
-    test('Assign cover, then Remove: the same changes, labels and drafted messages at the door', async () => {
+    test('Assign cover, then Remove: the same changes, labels, times read and drafted messages at the door', async () => {
         const s = await screen(centerRecords());
         await s.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r1', date: '2026-12-07', start: '13:00', end: '15:00' } });
         await s.save({ type: 'removeRecord', kind: 'cover', id: 'new-1' });
@@ -70,6 +72,7 @@ describe('API-8 an action through the connector leaves exactly what the same scr
         expect(s.doors()).toHaveLength(4);
         expect(c.doors()).toEqual(s.doors());
         expect(c.doors()[1].steps[0].fields.Body__c).toContain('Cara');
+        expect(c.doors()[3].steps[0].fields.Status__c).toBe('Discarded');
     });
 
     test('Accept on Time off: the same absences and request, with the screen\'s reason and checks', async () => {

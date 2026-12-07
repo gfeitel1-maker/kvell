@@ -11,12 +11,22 @@ public with sharing class KvellController {
      * come from fromDate onward with no last date, so Setup can list, check and change one planned
      * beyond the dates held (SETUP-13), with any that repeat into the range from before it (R23).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
+     *
+     * Answers { now, me, records }: Salesforce's time is read first, then the records, so every
+     * record saved after `now` is one the admin hasn't seen; a change made from these records carries
+     * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin.
      */
     @AuraEnabled(cacheable=false)
-    public static Map<String, List<SObject>> loadCenter(Date fromDate, Date toDate) {
+    public static Map<String, Object> loadCenter(Date fromDate, Date toDate) {
         if (fromDate == null || toDate == null || toDate < fromDate || fromDate.daysBetween(toDate) > 62) {
             throw refusal('Choose a date range of up to two months.');
         }
+        Map<String, Object> stamp = changesSince(null);
+        return new Map<String, Object>{ 'now' => stamp.get('now'), 'me' => stamp.get('me'), 'records' => records(fromDate, toDate) };
+    }
+
+    /** The records loadCenter answers with, read as the signed-in admin (user mode). */
+    private static Map<String, List<SObject>> records(Date fromDate, Date toDate) {
         Map<String, List<SObject>> result = new Map<String, List<SObject>>();
         result.put('centers', [
             SELECT Id, Name, Open_Time__c, Close_Time__c, Open_Weekdays__c, Time_Zone__c, Words__c,

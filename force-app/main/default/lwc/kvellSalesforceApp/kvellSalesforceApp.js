@@ -5,17 +5,11 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import USER_ID from '@salesforce/user/Id';
-import { toCenterData, toDoorSteps, describeChange, undoneAsChange, noticeOf } from 'c/kvellRecords';
-import { draftsFor } from 'c/kvellMessages';
-import { word } from 'c/kvellWords';
+import { toCenterData, noticeOf } from 'c/kvellRecords';
+import { AFTER, windowAround, centeredOn, saveSequence } from 'c/kvellSave';
 import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
 
-const BEFORE = 7; // days loaded before the chosen date, or from the first of its month if earlier
-const AFTER = 31; // and after it; at most 61 days in all, inside the loader's 62 (ACT-3)
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
-const NOTHING_TO_UNDO = 'Nothing to undo since you opened Kvell.';
-
-let groups = 0; // each action's own group id, so its history entries read together
 
 /**
  * Kvell in Salesforce: loads the center's records, turns them into the rules input, and hands
@@ -25,8 +19,10 @@ let groups = 0; // each action's own group id, so its history entries read toget
  *
  * Every save goes through Kvell's one door (KvellController.applyChange, HIST): all or nothing,
  * with its history entry, refused with nothing saved when someone saved a record after this tab
- * read it (D93). The tab keeps the changes it made, so Undo can take them back one at a time (R15),
- * and looks for changes made elsewhere every 20 seconds while it is in view.
+ * read it (D93). The save sequence itself (one change at a time, the reloads, the drafted messages
+ * and Undo's own changes) is kvellSave's; this component is its Salesforce adapter, and keeps the
+ * LWC wiring, the loads screens ask for, the look for changes made elsewhere every 20 seconds while
+ * the tab is in view, and the History screen.
  */
 export default class KvellSalesforceApp extends LightningElement {
     data;
@@ -35,18 +31,25 @@ export default class KvellSalesforceApp extends LightningElement {
     latest = 0; // the newest load; an older one finishing late is ignored
     loading = null; // the range being loaded, so repeated clicks don't load it again
     saved; // the answer to the last change sent with a token: { token, ok, error, said? }
-    queue = Promise.resolve(); // changes are saved one at a time, each with its reload
+    queue = Promise.resolve(); // the last change handed to the save sequence, answered
     newest = null; // the newest load's promise, so a save can wait for whichever load ends last
     failed = null; // the dates the newest finished load asked for, when it failed
     seen = null; // when the records held were read, on Salesforce's clock: sent with every change (D93)
     since = null; // when this tab last looked for changes made elsewhere
     known = new Set(); // history entries this tab made or has already been told about
-    undoStack = []; // this tab's own changes, newest last: { entryId, label } (R15)
     undoable = null; // what Undo would take back next: { label }, for the frame
     notice = null; // changes made elsewhere that just arrived: { text }
     history = null; // the History screen's records: { day, area, entries, more, me, loading, error }
     saving = 0; // changes under way; nothing is looked for meanwhile
     timer = null;
+    saver = saveSequence({
+        apply: (change) => this.door(change),
+        send: (ids, label) => this.send(ids, label),
+        reload: (date, again) => this.reload(date, again),
+        held: () => ({ data: this.data, seen: this.seen }),
+        since: (seen) => this.changesSince(seen),
+        today: () => this.today
+    });
 
     connectedCallback() {
         this.openOnToday();
@@ -100,23 +103,22 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /**
-     * Salesforce's time is read first, then the records, so every record saved after that time is
-     * one this tab hasn't seen (D93, HIST-3).
+     * The loader reads Salesforce's time first, then the records, and answers both, so every record
+     * saved after that time is one this tab hasn't seen (D93, HIST-3).
      */
     async read(date) {
         const { from, to } = windowAround(date);
         const ticket = ++this.latest;
         this.loading = { from, to };
         try {
-            const stamp = await changesSince({ since: null });
-            const records = await loadCenter({ fromDate: from, toDate: to });
+            const answer = await loadCenter({ fromDate: from, toDate: to });
             if (ticket !== this.latest) return;
-            const data = toCenterData(records);
+            const data = toCenterData(answer?.records ?? {});
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
             this.data = { ...data, me: USER_ID, range: { from, to } };
-            this.seen = stamp?.now ?? null;
+            this.seen = answer?.now ?? null;
             this.since = this.seen;
             this.failed = null;
         } catch (e) {
@@ -178,111 +180,98 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     /**
-     * A change from any screen, saved only after the one before it and its reload are done, so a
-     * reload never lands in the middle of another change. A change with a token is answered
-     * through `saved` { token, ok, error, said? } once it and its reload are done.
+     * A change from any screen, handed to the save sequence (kvellSave), which saves it only after
+     * the one before it and its reloads are done, so a reload never lands in the middle of another
+     * change. A change with a token is answered through `saved` { token, ok, error, said? } once it
+     * and its reloads are done. A refusal outlasts the reload, which would otherwise clear it. The
+     * change carries when the records it was worked out from were read, taken as it arrives, so a
+     * change made elsewhere meanwhile is refused rather than written over (D93).
      */
     handleSave(event) {
         const { change } = event.detail;
-        this.queue = this.queue.then(() => this.save(change));
+        let begun = false;
+        const begin = () => {
+            begun = true;
+            this.begin();
+        };
+        this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
+            (result) => this.saidAfter(change, result),
+            // Whatever went wrong is said and answered, and the tab goes on looking for changes.
+            (e) => this.saidAfter(change, begun ? { ok: false, message: messageOf(e), entryIds: [] } : null)
+        );
         return this.queue;
     }
 
-    /**
-     * Every change goes through Kvell's door as one change (HIST-1, HIST-2): a cover, a record, several
-     * records (the leave screen's Accept, a teacher's usual schedule changed in one action) or a
-     * removal, all saved or none, with its history entry; Undo sends the entry to take back (R15).
-     * Then the records are loaded again, refused or not, so every screen shows what Salesforce now
-     * holds; a refusal outlasts the reload, which would otherwise clear it. Sending messages keeps
-     * its own Apex, which keeps its own history entry.
-     */
-    async save(change) {
-        if (!['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'undo'].includes(change.type)) return;
-        if (change.type === 'undo' && !this.undoStack.length) {
-            if (change.token) this.saved = { token: change.token, ok: false, error: NOTHING_TO_UNDO, said: null };
-            return;
-        }
-        const before = this.data; // the records as they were, to tell whom the change moves (R18)
-        let failed = null; // { message, kind? }
-        let answer = null;
-        let undoing = null;
-        const described = change.type === 'undo' ? null : describeChange(change, before);
+    /** A change's turn has come: what the last one said is cleared, and nothing is looked for meanwhile. */
+    begin() {
         this.error = undefined;
         this.saving++;
-        try {
-            if (change.type === 'undo') {
-                undoing = this.undoStack.at(-1);
-                answer = await this.door({ undo: undoing.entryId, words: before?.words ?? {} });
-            } else if (change.type === 'sendMessages') {
-                await sendMessages({ messageIds: change.ids, label: described.label });
-            } else {
-                answer = await this.door({ ...described, group: `g${Date.now()}-${++groups}`, seen: this.seen, words: before?.words ?? {}, steps: toDoorSteps(change, before) });
-            }
-            if (answer && !answer.ok) failed = { message: answer.message, kind: answer.kind };
-        } catch (e) {
-            failed = { message: messageOf(e) };
-        }
-        if (answer?.ok) this.known.add(answer.entryId);
-        if (change.type === 'undo' && undoing && (answer?.ok || failed?.kind === 'changed' || failed?.kind === 'refused')) {
-            // Done, or never possible now (someone changed it since): the next Undo goes to the one before.
-            this.undoStack.pop();
-        } else if (answer?.ok && change.type !== 'undo') {
-            this.undoStack.push({ entryId: answer.entryId, label: described.label });
-        }
-        this.undoable = this.undoStack.length ? { label: this.undoStack.at(-1).label } : null;
-        // A load under way was asked for by a screen (other dates) and may have read before this
-        // change: reload those dates, or they would never arrive. Otherwise keep the window held.
-        const around = this.loading
-            ? this.centeredOn(this.loading)
-            : change.cover?.date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
-        await this.load(around);
-        // A load asked for meanwhile (a screen that needs other dates) supersedes this one; wait for
-        // it too, so the answer and the next change see records read after this change.
-        await this.settled();
-        // If the newest load failed, the records held may be from before this change: try once more.
-        if (this.failed) {
-            await this.load(this.centeredOn(this.failed));
-            await this.settled();
-        }
-        const told = change.type === 'undo' ? undoneAsChange(answer?.touched, this.data) : change;
-        const drafting = await this.draftMessages(before, told);
-        // An undo's answer is said by the frame beside Undo, so it isn't said twice.
-        if (failed && change.type !== 'undo') this.error = failed.message;
-        if (drafting) this.error = this.error ? `${this.error} ${drafting}` : drafting;
-        this.saving--;
-        if (change.token) this.saved = { token: change.token, ok: !failed, error: failed ? failed.message : null, said: answer?.said ?? null };
     }
 
-    /** One change through Kvell's door; its answer is { ok, entryId, ids, said?, touched? } or { ok: false, kind, message }. */
-    door(change) {
-        return applyChange({ change: JSON.stringify(change) });
+    /** The answer to a change, once it and its reloads are done. An undo's answer is said by the frame beside Undo, so it isn't said twice. */
+    saidAfter(change, result) {
+        if (!result) return;
+        if (result.nothing) {
+            if (change.token) this.saved = { token: change.token, ok: false, error: result.message, said: null };
+            return;
+        }
+        for (const id of result.entryIds) this.known.add(id);
+        this.undoable = this.saver.undoable();
+        const failed = result.ok ? null : result.message || messageOf(null);
+        if (failed && change.type !== 'undo') this.error = failed;
+        if (result.draftProblem) this.error = this.error ? `${this.error} ${result.draftProblem}` : result.draftProblem;
+        this.saving--;
+        if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
     }
 
     /**
-     * R18, MSG-1: once a change and its reload are done, the teachers it moved get a draft message,
-     * or their unsent one changes, worked out by comparing the records before and after (kvellMessages),
-     * so only what really saved is told, even after a refusal. The drafts save through the door as
-     * one change of their own (not one Undo takes back: undoing the change redrafts them), and the
-     * records load again so To send shows them. Nothing is sent (D30). Returns what to tell the
-     * admin when a draft couldn't be saved, or ''.
+     * The Aura adapter for kvellSave: one change through Kvell's door; its answer is { ok, entryId, ids,
+     * said?, touched? } or { ok: false, kind, message }. What Salesforce threw is said in its own words.
      */
-    async draftMessages(before, change) {
-        const drafts = draftsFor({ before, after: this.data, change, today: this.today });
-        if (!drafts.length) return '';
-        const words = this.data?.words;
-        const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
-        let problem = '';
+    async door(change) {
         try {
-            const answer = await this.door({ ...describeChange(asChange, this.data), group: `g${Date.now()}-${++groups}`, seen: this.seen, words: words ?? {}, steps: toDoorSteps(asChange, this.data) });
-            if (answer.ok) this.known.add(answer.entryId);
-            else problem = answer.message;
+            return await applyChange({ change: JSON.stringify(change) });
         } catch (e) {
-            problem = messageOf(e);
+            return { ok: false, message: messageOf(e) };
         }
-        if (problem) problem = `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${problem.trim().replace(/[.!]*$/, '.')}`;
-        await this.load(this.centeredOn());
+    }
+
+    /**
+     * The history entries saved since `seen` (HIST-11's own ask), for the save sequence to tell
+     * whether they were all this tab's; null when there may be more than the 50 it answers with.
+     */
+    async changesSince(seen) {
+        const answer = await changesSince({ since: seen });
+        const entries = answer?.entries ?? [];
+        return entries.length >= 50 ? null : entries;
+    }
+
+    /** Sending messages keeps its own Apex, which keeps its own history entry (MSG-12, HIST-14). */
+    async send(ids, label) {
+        try {
+            await sendMessages({ messageIds: ids, label });
+            return { ok: true };
+        } catch (e) {
+            return { ok: false, message: messageOf(e) };
+        }
+    }
+
+    /**
+     * The records read again for the save sequence. A load under way was asked for by a screen (other
+     * dates) and may have read before the change: those dates are read again, or they would never
+     * arrive. Otherwise the change's own date, or the window held. A load asked for meanwhile
+     * supersedes this one and is waited for too. When the newest load failed, the sequence asks
+     * once more (`again`), for the dates that failed.
+     */
+    async reload(date, again) {
+        let around;
+        if (again && this.failed) around = centeredOn(this.failed);
+        else if (this.loading) around = centeredOn(this.loading);
+        else around = date ?? (this.data?.range ? this.centeredOn() : this.today ?? todayIn(undefined, Date.now()));
+        await this.load(around);
         await this.settled();
-        return problem;
+        if (this.failed && !again) throw new Error(this.error);
+        return this.data;
     }
 
     /**
@@ -326,15 +315,8 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window. */
     centeredOn(range = this.data.range) {
-        return addDays(range.to, -AFTER);
+        return centeredOn(range);
     }
-}
-
-/** The dates loaded around `date`: a week before, or from the first of its month (so the home's month, D58, is whole) if earlier. */
-function windowAround(date) {
-    const weekBack = addDays(date, -BEFORE);
-    const monthStart = `${date.slice(0, 7)}-01`;
-    return { from: monthStart < weekBack ? monthStart : weekBack, to: addDays(date, AFTER) };
 }
 
 /**

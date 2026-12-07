@@ -20,6 +20,11 @@ private class KvellControllerTest {
         return u;
     }
 
+    /** The records loadCenter answers with. */
+    private static Map<String, List<SObject>> loaded(Date fromDate, Date toDate) {
+        return (Map<String, List<SObject>>) KvellController.loadCenter(fromDate, toDate).get('records');
+    }
+
     /** A Salesforce user without Kvell Admin. */
     private static User standardUser() {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -88,7 +93,7 @@ private class KvellControllerTest {
                 new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Planning', Weekday__c = 'Thursday',
                     Start_Time__c = at(13, 0), End_Time__c = at(14, 0), Effective_Until__c = MONDAY)
             };
-            result = KvellController.loadCenter(MONDAY, sunday);
+            result = loaded(MONDAY, sunday);
         }
         Assert.areEqual(1, result.get('centers').size());
         Assert.areEqual(1, result.get('rooms').size());
@@ -125,7 +130,7 @@ private class KvellControllerTest {
             };
             // Daily counts may sit in Salesforce, harmless: they are never loaded.
             insert new Kvell_Daily_Count__c(Room__c = room.Id, Date__c = MONDAY, Count__c = 6);
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Kvell_Room__c loaded = (Kvell_Room__c) result.get('rooms')[0];
         Assert.areEqual(at(6, 30), loaded.Open_Time__c);
@@ -157,7 +162,7 @@ private class KvellControllerTest {
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out last month', Start_Date__c = MONDAY.addDays(-30)),
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Replaced', Text__c = 'Out in spring, first try', Start_Date__c = MONDAY.addDays(120))
             };
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Set<String> texts = new Set<String>();
         for (SObject r : result.get('requests')) texts.add((String) r.get('Text__c'));
@@ -179,7 +184,7 @@ private class KvellControllerTest {
                 new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'Accepted', Text__c = 'Out the week before',
                     Start_Date__c = MONDAY.addDays(-9), End_Date__c = MONDAY.addDays(-1))
             };
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Set<String> texts = new Set<String>();
         for (SObject r : result.get('requests')) {
@@ -204,7 +209,7 @@ private class KvellControllerTest {
             insert new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Make that a week later',
                 Replaces__c = earlier.Id);
             insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(2), Request__c = earlier.Id);
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Map<String, SObject> byText = new Map<String, SObject>();
         for (SObject r : result.get('requests')) byText.put((String) r.get('Text__c'), r);
@@ -228,7 +233,7 @@ private class KvellControllerTest {
                 new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(9, 0), End_Time__c = at(10, 15), Note__c = 'Field trip'),
                 new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY.addDays(7), Start_Time__c = at(9, 0), End_Time__c = at(10, 0))
             };
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Assert.areEqual(1, result.get('overrides').size(), 'a mark on a date out of range is left out');
         Kvell_Override__c mark = (Kvell_Override__c) result.get('overrides')[0];
@@ -250,7 +255,7 @@ private class KvellControllerTest {
             Kvell_Special_Day__c lastWeek = new Kvell_Special_Day__c(Name = 'Last week', Date__c = MONDAY.addDays(-7), Closed__c = true);
             insert new List<Kvell_Special_Day__c>{ winterBreak, lastWeek };
             insert new Kvell_Special_Day_Room__c(Special_Day__c = winterBreak.Id, Room__c = room.Id);
-            result = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+            result = loaded(MONDAY, MONDAY.addDays(6));
         }
         Set<String> names = new Set<String>();
         for (SObject d : result.get('specialDays')) names.add((String) d.get('Name'));
@@ -280,6 +285,21 @@ private class KvellControllerTest {
         }
     }
 
+    // HIST-3
+    @IsTest
+    static void loadingAnswersSalesforcesTimeReadBeforeTheRecords() {
+        User kvellAdmin = admin();
+        Datetime before = Datetime.now();
+        Map<String, Object> answer;
+        System.runAs(kvellAdmin) {
+            answer = KvellController.loadCenter(MONDAY, MONDAY.addDays(6));
+        }
+        Datetime now = (Datetime) answer.get('now');
+        Assert.isTrue(now >= before && now <= Datetime.now(), 'the time is Salesforce\'s, read with the records');
+        Assert.areEqual(kvellAdmin.Id, answer.get('me'));
+        Assert.isTrue(((Map<String, List<SObject>>) answer.get('records')).containsKey('covers'));
+    }
+
     // ACCESS-5
     @IsTest
     static void someoneWithoutKvellAdminCanNotLoad() {
@@ -290,6 +310,8 @@ private class KvellControllerTest {
                 KvellController.loadCenter(MONDAY, MONDAY);
             } catch (QueryException e) {
                 loaded = false; // user mode: no access to Kvell's objects
+            } catch (AuraHandledException e) {
+                loaded = false; // no access to the history, whose time is read first: refused before any record
             }
         }
         Assert.isFalse(loaded, 'a user without Kvell Admin must not load Kvell records');
@@ -340,7 +362,7 @@ private class KvellControllerTest {
             Kvell_Message__c discarded = draft(ana.Id, 'Copy');
             discarded.Status__c = 'Discarded';
             insert new List<Kvell_Message__c>{ draft(ana.Id, 'Copy'), later, sent, old, discarded };
-            result = KvellController.loadCenter(MONDAY, MONDAY);
+            result = loaded(MONDAY, MONDAY);
         }
         Map<String, Integer> byStatus = new Map<String, Integer>();
         for (SObject m : result.get('messages')) {
@@ -366,7 +388,7 @@ private class KvellControllerTest {
             edited.Edited__c = true;
             edited.Edited_By__c = kvellAdmin.Id;
             insert as user edited;
-            result = KvellController.loadCenter(MONDAY, MONDAY);
+            result = loaded(MONDAY, MONDAY);
         }
         Assert.areEqual('kvell@requests.example.invalid', result.get('centers')[0].get('Kvell_Email__c'));
         Kvell_Message__c loaded = (Kvell_Message__c) result.get('messages')[0];

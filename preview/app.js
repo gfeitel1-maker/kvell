@@ -1,29 +1,30 @@
 // Local preview: Kvell's screens with an example center (preview/centers, D95), no Salesforce.
 // ?center=small (or split, large, messy, empty) picks one; the demo center is the default; empty
 // opens on the first setup (SETUP-60), and the example files in preview/examples load it. It plays
-// the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events, keeps
-// the history (R16) and takes changes back with Undo (R15). Changes live only until the page is
-// reloaded.
+// the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events. The
+// records sit in the in-memory door (memoryDoor.js) as Salesforce would hold them, and every change
+// goes through Kvell's own save sequence (kvellSave), so the preview saves, refuses, drafts messages,
+// keeps the history (R16) and takes changes back with Undo (R15) as Salesforce does. Changes live only
+// until the page is reloaded.
 //
 // ?screen=year shows the Calendar's school year (kvellSchoolYear) on its own.
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import KvellTimeOffForm from 'c/kvellTimeOffForm';
-import { describeChange, noticeOf } from 'c/kvellRecords';
+import { describeChange, noticeOf, toDoorSteps } from 'c/kvellRecords';
 import { DEMO_DATE } from './syntheticCenter';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
-import { saveChange, historyEntry, undoChange } from './applyChange';
+import { previewCenter } from './previewCenter';
 
 const ME = 'preview-you';
+const JORDAN = 'preview-jordan';
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
 const started = performance.now();
-let data = exampleCenter(key);
-let next = 1;
+const data = exampleCenter(key);
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
-const history = earlierToday(data); // newest first
-const undoStack = []; // this page's own changes, newest last
+const earlier = earlierToday(data); // newest first: made before the page opened
 const app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
 if (alone) {
     // A few special days already on the calendar, so the year shows its marks (invented).
@@ -38,38 +39,33 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-app.data = data;
+const center = previewCenter(data, { me: ME, users: { [ME]: 'You (preview)', [JORDAN]: 'Jordan' }, today: DEMO_DATE });
+const { door, saver } = center;
+app.data = center.data();
 app.today = DEMO_DATE;
 const status = document.getElementById('status');
+const history = () => [...center.history(), ...earlier];
 app.addEventListener('needdata', (e) => {
     // The synthetic center's usual weeks cover every date already.
     status.textContent = `Showing ${e.detail.date}.`;
 });
 app.addEventListener('needhistory', (e) => {
     const { day, area } = e.detail;
-    const entries = history.filter((h) => h.day === day && (!area || h.area === area));
+    const entries = history().filter((h) => h.day === day && (!area || h.area === area));
     app.history = { day, area, entries: entries.slice(0, 200), more: entries.length > 200, me: ME, loading: false };
 });
-app.addEventListener('save', (e) => {
+app.addEventListener('save', async (e) => {
     const { change } = e.detail;
-    if (change.type === 'undo') {
-        undo(change.token);
-        return;
-    }
-    try {
-        const id = `new-${next++}`;
-        const entry = change.type === 'sendMessages' ? { ...describeChange(change, data), records: [] } : historyEntry(data, change, id);
-        data = saveChange(data, change, id, new Date().toISOString(), DEMO_DATE);
-        app.data = data;
-        const kept = keep(entry);
-        if (change.type !== 'sendMessages') undoStack.push(kept);
-        app.undoable = { label: kept.label };
-        status.textContent = `Saved (until reload): ${entry.label}.`;
-        if (change.token) app.saved = { token: change.token, ok: true, error: null };
-    } catch (error) {
-        status.textContent = `Not saved: ${error.message}`;
-        if (change.token) app.saved = { token: change.token, ok: false, error: error.message };
-    }
+    const result = await saver.save(change);
+    if (!result) return;
+    app.data = center.data();
+    app.undoable = saver.undoable();
+    // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens.
+    const said = change.type === 'undo'
+        ? (result.ok ? `${result.said} (until reload)` : `Not undone: ${result.message}`)
+        : (result.ok ? 'Saved (until reload).' : `Not saved: ${result.message}`);
+    status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
+    if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : result.message, said: result.said ?? null };
 });
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
@@ -112,45 +108,21 @@ function showPicker(chosen) {
 }
 
 // Preview only: ?other=1 plays a second admin, Jordan, adding two covers a few seconds after the
-// page opens, so the notice for changes made elsewhere (D93) can be seen.
+// page opens, through the same door, so the notice for changes made elsewhere (D93) can be seen.
 if (new URLSearchParams(window.location.search).get('other')) {
     setTimeout(() => {
-        const plan = data.covers.length;
-        const free = data.teachers.filter((t) => t.role === 'float').slice(0, 2);
-        const room = data.rooms[3];
-        const arrived = free.map((t, i) => {
+        const held = center.data();
+        const free = held.teachers.filter((t) => t.role === 'float').slice(0, 2);
+        const room = held.rooms[3];
+        const made = door.history.length;
+        for (const [i, t] of free.entries()) {
             const change = { type: 'addCover', cover: { teacherId: t.id, roomId: room.id, date: DEMO_DATE, start: i ? '13:00' : '09:00', end: i ? '14:00' : '10:00' } };
-            const entry = { ...historyEntry(data, change, `jordan-${plan + i}`), byId: 'preview-jordan', by: 'Jordan' };
-            data = saveChange(data, change, `jordan-${plan + i}`, new Date().toISOString(), DEMO_DATE);
-            return keep(entry);
-        });
-        app.data = data;
-        app.notice = { text: noticeOf(arrived, ME, data.words) };
+            door.apply({ ...describeChange(change, held), seen: door.now(), words: held.words ?? {}, steps: toDoorSteps(change, held) }, { by: JORDAN });
+        }
+        const arrived = center.history().slice(0, door.history.length - made);
+        app.data = center.read();
+        app.notice = { text: noticeOf(arrived, ME, app.data.words) };
     }, 3000);
-}
-
-/** An entry added to the history, newest first, made today in the preview's center. */
-function keep(entry) {
-    const kept = { id: `h-${history.length + 1}`, byId: ME, by: 'You', at: new Date().toISOString(), day: DEMO_DATE, undone: false, ...entry };
-    history.unshift(kept);
-    return kept;
-}
-
-/** Undo in the preview: the last of this page's own changes, taken back and said (HIST-9). */
-function undo(token) {
-    const entry = undoStack.pop();
-    if (!entry) {
-        app.saved = { token, ok: false, error: 'Nothing to undo since you opened Kvell.' };
-        return;
-    }
-    const label = entry.label.charAt(0).toLowerCase() + entry.label.slice(1);
-    data = saveChange(data, undoChange(entry), `new-${next++}`, new Date().toISOString(), DEMO_DATE);
-    app.data = data;
-    entry.undone = true;
-    keep({ label: `Undid: ${label}`, area: entry.area, action: 'Undone', records: [], isUndo: true });
-    app.undoable = undoStack.length ? { label: undoStack.at(-1).label } : null;
-    app.saved = { token, ok: true, error: null, said: `Undone: ${label}.` };
-    status.textContent = `Undone (until reload): ${entry.label}.`;
 }
 
 /** A few changes made earlier on the demo day by another admin, so History has something to show. */

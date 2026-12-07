@@ -1,0 +1,133 @@
+/**
+ * The preview's center (preview/previewCenter.js): each change kvellApp sends goes through Kvell's
+ * own save sequence to the in-memory door, and lands as Salesforce would hold it after the save and
+ * a reload. Every name is invented.
+ */
+import { toCenterData } from 'c/kvellRecords';
+import { previewCenter } from '../preview/previewCenter';
+import { recordsOf } from '../preview/asRecords';
+import { EXAMPLE_CENTERS, exampleCenter } from '../preview/centers/index';
+import { smallCenter, programCenter, MONDAY } from '../preview/testCenters';
+
+const AT = Date.UTC(2026, 11, 7, 14, 0);
+const ME = 'preview-you';
+const open = (data) => previewCenter(data, { me: ME, users: { [ME]: 'You (preview)' }, today: MONDAY, at: AT });
+const withChannels = (data) => ({
+    ...data,
+    center: { ...data.center, channels: ['email', 'copy'], defaultChannel: 'email' },
+    teachers: data.teachers.map((t) => (t.id === 't-cara' ? { ...t, email: 'cara@example.invalid' } : t)),
+    messages: []
+});
+
+describe('the preview holds an example center as Salesforce would', () => {
+    test('every example center reads back through kvellRecords as it was built', () => {
+        for (const key of Object.keys(EXAMPLE_CENTERS)) {
+            const { links, ...data } = JSON.parse(JSON.stringify(exampleCenter(key))); // eslint-disable-line no-unused-vars
+            const { links: back, ...read } = toCenterData(recordsOf(exampleCenter(key))); // eslint-disable-line no-unused-vars
+            expect([key, read]).toMatchObject([key, data]);
+        }
+    });
+});
+
+describe('preview saves', () => {
+    test('ACT-18 MSG-1 a cover saves and drafts its teacher\'s message; removed with its token, the draft is set aside', async () => {
+        const center = open(withChannels(smallCenter()));
+        const added = await center.saver.save({ type: 'addCover', cover: { teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' } });
+        expect(added).toMatchObject({ ok: true, draftProblem: '' });
+        const held = center.data();
+        expect(held.covers).toEqual([{ id: 'new-1', teacherId: 't-cara', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00' }]);
+        expect(held.messages.map((m) => [m.teacherId, m.status, m.channel])).toEqual([['t-cara', 'draft', 'email']]);
+        const removed = await center.saver.save({ type: 'removeRecord', kind: 'cover', id: 'new-1', token: 'cover-1' });
+        expect(removed.ok).toBe(true);
+        expect(center.data().covers).toEqual([]);
+        expect(center.data().messages.map((m) => m.status)).toEqual(['discarded']);
+    });
+
+    test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', async () => {
+        const center = open({ ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'new' }] });
+        await center.saver.save({ type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday', status: 'new' } });
+        await center.saver.save({ type: 'saveRecord', kind: 'request', record: { id: 'q0', status: 'setAside' } });
+        expect(center.data().requests.map((r) => [r.id, r.text, r.status, r.added])).toEqual([
+            ['q0', 'Earlier', 'setAside', '2026-12-04T15:00:00.000Z'],
+            ['new-1', 'Out Tuesday', 'new', '2026-12-07T14:00:01.000Z']
+        ]);
+    });
+
+    test('DATA-8 HIST-5 the same link asked for twice is held once, as Salesforce\'s link keys hold it', async () => {
+        const center = open(smallCenter());
+        await center.saver.save({ type: 'saveRecord', kind: 'room', record: { id: 'r-pre', ageGroupIds: ['tod', 'tod'] } });
+        expect(center.data().rooms.find((r) => r.id === 'r-pre').ageGroupIds).toEqual(['tod']);
+        await center.saver.save({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Trip', date: MONDAY, roomIds: ['r-pre', 'r-pre'] } });
+        expect(center.data().center.specialDays[0]).toMatchObject({ label: 'Trip', roomIds: ['r-pre'] });
+    });
+
+    test('MSG-12 sending in the preview: nothing leaves the page, a message with no address fails in words, a copied one is sent', async () => {
+        const data = withChannels(smallCenter());
+        data.messages = [
+            { id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft', channel: 'email', kind: 'new' },
+            { id: 'm2', teacherId: 't-ben', date: MONDAY, status: 'draft', channel: 'email', kind: 'new' },
+            { id: 'm3', teacherId: 't-ana', date: MONDAY, status: 'draft', channel: 'copy', kind: 'new' }
+        ];
+        const center = open(data);
+        const sent = await center.saver.save({ type: 'sendMessages', ids: ['m1', 'm2', 'm3'] });
+        expect(sent.ok).toBe(true);
+        expect(center.data().messages.map((m) => [m.id, m.status, m.result, m.sentBy])).toEqual([
+            ['m1', 'sent', 'Preview only: nothing was really sent.', 'You (preview)'],
+            ['m2', 'failed', 'No email address for this teacher. Add one on Teachers, or copy the message.', 'You (preview)'],
+            ['m3', 'sent', 'Copied and sent by the admin.', 'You (preview)']
+        ]);
+        expect(center.history()[0]).toMatchObject({ label: 'Sent 3 messages', action: 'Sent', by: 'You' });
+        expect(center.saver.undoable()).toBeNull(); // sent messages are never offered to Undo (HIST-7)
+    });
+});
+
+describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
+    test('each change is named as in Salesforce and kept; Undo takes it back, says so, and marks it undone', async () => {
+        const center = open({ ...smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, reason: 'Private' }] }), messages: [] });
+        await center.saver.save({ type: 'saveRecords', changes: [
+            { type: 'saveRecord', kind: 'room', record: { id: 'r-pre', childCount: 12 } },
+            { type: 'removeRecord', kind: 'absence', id: 'a1' },
+            { type: 'saveRecord', kind: 'teacher', record: { name: 'Eve New', role: 'assistant', active: true } }
+        ] });
+        expect(center.history()[0]).toMatchObject({ byId: ME, by: 'You', day: MONDAY, area: 'Rooms', action: 'Changed', undone: false });
+        expect(center.history()[0].label).not.toContain('Private');
+        expect(center.saver.undoable()).toEqual({ label: center.history()[0].label });
+        const undone = await center.saver.save({ type: 'undo' });
+        expect(undone).toMatchObject({ ok: true, said: expect.stringMatching(/^Undone: /) });
+        const back = center.data();
+        expect(back.rooms.find((r) => r.id === 'r-pre').childCount).toBe(10);
+        expect(back.absences.map((a) => [a.teacherId, a.reason])).toEqual([['t-ben', 'Private']]);
+        expect(back.teachers.map((t) => t.name)).not.toContain('Eve New');
+        expect(center.history().map((h) => [h.action, h.undone])).toEqual([['Undone', false], ['Changed', true]]);
+        expect(await center.saver.save({ type: 'undo' })).toMatchObject({ ok: false, message: 'Nothing to undo since you opened Kvell.' });
+    });
+});
+
+describe('special programs in the preview (D106)', () => {
+    test('ACT-69 a special program and a day it is placed on are saved and removed as Salesforce would hold them', async () => {
+        const center = open(programCenter());
+        await center.saver.save({ type: 'saveRecord', kind: 'program', record: { name: 'Story Hour', place: 'Library', start: '10:00', end: '11:00', staffNeeded: 1 } });
+        expect(center.data().programs.at(-1)).toMatchObject({ id: 'new-1', name: 'Story Hour', place: 'Library', start: '10:00', end: '11:00', staffNeeded: 1 });
+        await center.saver.save({ type: 'saveRecord', kind: 'programDay', record: { programId: 'new-1', date: '2026-12-19' } });
+        const day = center.data().programDays.at(-1);
+        expect(day).toMatchObject({ programId: 'new-1', date: '2026-12-19' });
+        await center.saver.save({ type: 'removeRecord', kind: 'programDay', id: day.id });
+        expect(center.data().programDays.map((d) => d.id)).toEqual(['pd-gym', 'pd-club']);
+    });
+
+    test('ACT-68 a special program removed takes its days with it and Undo puts both back; one a cover staffs is refused, as Salesforce refuses it', async () => {
+        const center = open(programCenter());
+        const removed = await center.saver.save({ type: 'removeRecord', kind: 'program', id: 'p-gym' });
+        expect(removed.ok).toBe(true);
+        expect(center.history()[0].label).toBe('Removed the special program Saturday Family Gym and every day it was placed on');
+        expect([center.data().programs.map((p) => p.id), center.data().programDays.map((d) => d.id)]).toEqual([['p-club'], ['pd-club']]);
+        await center.saver.save({ type: 'undo' });
+        expect(center.data().programs.map((p) => p.name).sort()).toEqual(['After-School Club', 'Saturday Family Gym']);
+        expect(center.data().programDays.find((d) => d.date === '2026-12-12')).toMatchObject({ repeatUntil: '2026-12-19' });
+
+        const covered = open(programCenter({ covers: [{ id: 'c1', teacherId: 't-cara', programId: 'p-club', date: MONDAY, start: '15:30', end: '18:00' }] }));
+        const refused = await covered.saver.save({ type: 'removeRecord', kind: 'program', id: 'p-club', token: 't1' });
+        expect(refused).toMatchObject({ ok: false, kind: 'refused', message: 'After-School Club has covers on its days, so it can\'t be removed. Make it inactive instead, or remove its covers first.' });
+        expect(covered.data().programs).toHaveLength(2);
+    });
+});
