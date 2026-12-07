@@ -256,16 +256,189 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
     });
 });
 
+describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is saved; nothing typed is lost', () => {
+    const sends = (sent) => sent().filter((c) => c.type === 'sendMessages');
+
+    test('MSG-42 Ana\'s text refused after the admin moved to Ben, then Ben\'s saved: nothing is sent to Ana, and it is said', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana', false);
+        await click(el, '[data-action="send"]');
+        const anaSave = sent()[0].token;
+        await choose(el, 'm2');
+        expect(text($('.status'))).toBe('Not sent: the message to Ana Example was still saving its text when you moved on. Open it and send it again.');
+        el.saved = { token: anaSave, ok: false, error: 'No.' };
+        await flush();
+        await typeText('Words for Ben');
+        el.saved = { token: sent().at(-1).token, ok: true };
+        await flush();
+        expect(sends(sent)).toEqual([]);
+    });
+
+    test('MSG-42 the admin moves on while the text saves: the save succeeds, and still nothing is sent', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana', false);
+        await click(el, '[data-action="send"]');
+        await click(el, '[data-action="close"]');
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect([sends(sent), text($('.status'))]).toEqual([[], 'Saved.']);
+    });
+
+    test('MSG-42 the screen goes while the text saves: nothing is sent when the answer comes', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words for Ana', false);
+        await click(el, '[data-action="send"]');
+        document.body.removeChild(el);
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(sends(sent)).toEqual([]);
+    });
+
+    test('MSG-42 a change made while the text saves goes before the Send; the Send waits for it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('First', false);
+        await click(el, '[data-action="send"]');
+        // Typed again while the Send waits for the text: that change goes first.
+        await typeText('Second');
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(sent()[1].record.body).toBe('Second');
+        expect(sends(sent)).toEqual([]);
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        expect(sends(sent)).toEqual([expect.objectContaining({ ids: ['m1'] })]);
+    });
+
+    test('SHOW-134 a refused text is not sent again by leaving it or opening it again; it is kept, and Try again sends it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words');
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        await choose(el, 'm2');
+        expect(sent()).toHaveLength(1);
+        await choose(el, 'm1');
+        expect([sent().length, $('textarea[data-field="body"]').value, held()]).toEqual([1, 'New words', ['Try again', 'Cancel', 'Not saved yet']]);
+        await click(el, '[data-action="try-again"]');
+        expect(sent()[1].record.body).toBe('New words');
+    });
+
+    test('SHOW-134 a change finished while the text saves is not lost when the admin moves on: it is sent once the first is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('First');
+        await typeText('Second');
+        await choose(el, 'm2');
+        expect(sent()).toHaveLength(1);
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(sent()[1].record).toMatchObject({ id: 'm1', body: 'Second' });
+        expect(text($('.status'))).toBe('Saving…');
+        // Refused after that: kept, refused, and back as typed on m1.
+        el.saved = { token: sent()[1].token, ok: false, error: 'No.' };
+        await flush();
+        expect(text($('.status'))).toBe("The message to Ana Example wasn't saved. What you typed is kept; open it again to finish.");
+        await choose(el, 'm1');
+        expect([$('textarea[data-field="body"]').value, sent().length]).toEqual(['Second', 2]);
+    });
+
+    test('SHOW-134 a refusal follows the records: the text someone else saved shows, not the old one written back', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm2');
+        await typeText('Mine');
+        // Someone else changed it meanwhile: the records arrive, then the refusal.
+        el.data = centerWith(standard().messages.map((m) => (m.id === 'm2' ? { ...m, body: 'Theirs', edited: true } : m)));
+        await flush();
+        el.saved = { token: sent()[0].token, ok: false, error: 'Changed since.' };
+        await flush();
+        expect(text($('.status'))).toBe("The message to Ben Sample wasn't saved: it was changed elsewhere; check before saving.");
+        expect($('textarea[data-field="body"]').value).toBe('Mine');
+        // Leaving the box again sends nothing; Try again is the admin's informed choice.
+        $('textarea[data-field="body"]').dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent()).toHaveLength(1);
+    });
+
+    test('MSG-42 "Email N" never sends a draft whose changed text isn\'t saved: refused and kept, or being typed', async () => {
+        const el = render(centerWith([msg('m1', 't-ana'), msg('m2', 't-cara')]));
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words');
+        el.saved = { token: sent()[0].token, ok: false, error: 'No.' };
+        await flush();
+        await choose(el, 'm2');
+        expect(text($('[data-action="send-all"]'))).toBe('Email 1 message');
+        // Cara's text being typed isn't counted; left, it saves, and nothing can be emailed meanwhile.
+        await typeText('Cara words', false);
+        expect($('[data-action="send-all"]').disabled).toBe(true);
+        await typeText('Cara words');
+        expect($('[data-action="send-all"]').disabled).toBe(true);
+        el.data = centerWith([msg('m1', 't-ana'), msg('m2', 't-cara', { body: 'Cara words', edited: true })]);
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        await click(el, '[data-action="send-all"]');
+        await click(el, '[data-action="send-all-yes"]');
+        expect(sent()[2]).toEqual(expect.objectContaining({ type: 'sendMessages', ids: ['m2'] }));
+    });
+
+    test('SHOW-134 a text that can\'t be saved, and an Undo reaching the box, clear "Saved."', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'm1');
+        await typeText('New words');
+        el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'New words', edited: true } : m)));
+        el.saved = { token: sent()[0].token, ok: true };
+        await flush();
+        expect(text($('.status'))).toBe('Saved.');
+        el.data = standard();
+        await flush();
+        expect([text($('.status')), $('textarea[data-field="body"]').value]).toEqual(['', 'Hi t-ana']);
+        await typeText('Again');
+        el.data = centerWith(standard().messages.map((m) => (m.id === 'm1' ? { ...m, body: 'Again', edited: true } : m)));
+        el.saved = { token: sent()[1].token, ok: true };
+        await flush();
+        await typeText('');
+        expect(text($('.status'))).toBe('');
+    });
+});
+
 describe('MSG-4 R19 the channel can be changed in the panel', () => {
-    test('choosing Copy saves it; choosing the one it has sends nothing', async () => {
+    test('choosing Copy saves it once focus leaves the choices; arrow steps save nothing; the one it has sends nothing', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'm1');
         const [email, copy] = $$(el, 'input[name="channel"]');
-        email.dispatchEvent(new CustomEvent('change'));
+        const group = $(el, 'fieldset');
+        // Arrow keys step through the choices, each a change: nothing is saved while focus stays in them.
         copy.checked = true;
         copy.dispatchEvent(new CustomEvent('change'));
+        email.checked = true;
+        email.dispatchEvent(new CustomEvent('change'));
+        group.dispatchEvent(new FocusEvent('focusout', { relatedTarget: copy }));
+        copy.checked = true;
+        copy.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent()).toEqual([]);
+        group.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+        await flush();
         expect(sent().map((c) => c.record)).toEqual([{ id: 'm1', channel: 'copy' }]);
+        // Back to the one it has, then away: nothing more.
+        email.checked = true;
+        email.dispatchEvent(new CustomEvent('change'));
+        group.dispatchEvent(new FocusEvent('focusout', { relatedTarget: null }));
+        await flush();
+        expect(sent()).toHaveLength(1);
     });
 });
 

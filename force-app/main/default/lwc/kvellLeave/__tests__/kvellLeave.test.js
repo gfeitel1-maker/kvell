@@ -71,6 +71,8 @@ async function setField(root, sel, value, type = 'change') {
     if (node.type === 'checkbox') node.checked = value;
     else node.value = value;
     node.dispatchEvent(new CustomEvent(type));
+    // A list's choice is finished when focus leaves it, as the admin tabs on (SHOW-134).
+    if (node.tagName === 'SELECT' && type === 'change') node.dispatchEvent(new CustomEvent('blur'));
     await flush();
 }
 /** Whatever holds the records answers a change sent with a token (the Accept). */
@@ -2950,5 +2952,112 @@ describe('LEAVE-70 LEAVE-71 LEAVE-72 a request\'s reason is one of the center\'s
         expect([$(sick, 'select[data-field="reason"]').value, text($(sick, '[data-note="unchecked"]'))]).toEqual(['Sick', '?Read from the message, not checked yet']);
         // Nothing close among the center's reasons: left empty for the admin.
         expect(text($(mail('From: ana@center.test\n\nDentist on Dec 9'), '.kv-row .kv-tag'))).toBe('No reason yet');
+    });
+});
+
+describe('SHOW-134 D93 Time off never loses a change, and never writes back old values', () => {
+    const withRequest = (data, id, fields) => ({ ...data, requests: data.requests.map((r) => (r.id === id ? { ...r, ...fields } : r)) });
+
+    test('SHOW-134 a change finished while the request saves is not lost when the admin moves on: sent once the first is answered', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const p = panel(el, 'request');
+        await setField(p, 'input[data-field="end"]', '16:00');
+        await setField(p, 'input[data-field="start"]', '12:00');
+        expect(sent()).toHaveLength(1);
+        await choose(el, 'rq-2');
+        el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
+        await answer(el, sent()[0]);
+        expect(sent()[1].record).toMatchObject({ id: 'rq-1', start: '12:00', end: '16:00' });
+        expect(text($(el, '.note'))).toBe('Saving…');
+    });
+
+    test('SHOW-134 refused after the admin moved on, the request keeps every change typed, not only the first', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const p = panel(el, 'request');
+        await setField(p, 'input[data-field="end"]', '16:00');
+        await setField(p, 'input[data-field="start"]', '12:00');
+        await choose(el, 'rq-2');
+        await answer(el, sent()[0], false, 'No.');
+        expect(text($(el, '.note'))).toBe("Ana Example's request wasn't saved. What you typed is kept; open it again to finish.");
+        await choose(el, 'rq-1');
+        expect([$(el, 'input[data-field="start"]').value, $(el, 'input[data-field="end"]').value, sent().length]).toEqual(['12:00', '16:00', 1]);
+    });
+
+    test('D93 a refusal follows the records: a field changed by someone else shows their value, and Try again sends it, never the old one', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        // Jordan changed the start meanwhile: the records reload, then the refusal comes.
+        el.data = withRequest(data, 'rq-1', { start: '10:00' });
+        await flush();
+        await answer(el, sent()[0], false, 'Jordan changed it since you opened it.');
+        expect([$(el, 'input[data-field="start"]').value, $(el, 'input[data-field="end"]').value]).toEqual(['10:00', '16:00']);
+        await click(el, '[data-panel="request"] [data-action="try-again"]');
+        expect(sent()[1].record).toMatchObject({ start: '10:00', end: '16:00' });
+    });
+
+    test('D93 another admin changes a field typed here: said, and leaving it sends nothing until it is edited again or Try again', async () => {
+        const data = center();
+        data.center.absenceReasons = ['Sick', 'Planned leave', 'Other'];
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const select = () => panel(el, 'request').querySelector('select[data-field="reason"]');
+        // Picked in the list, focus still on it: kept, not yet sent.
+        select().value = 'Planned leave';
+        select().dispatchEvent(new CustomEvent('change'));
+        el.data = withRequest(data, 'rq-1', { reason: 'Other' });
+        await flush();
+        expect(text($(el, '[data-status="request"]'))).toBe("Ana Example's request was changed elsewhere; check before saving.");
+        expect(select().value).toBe('Planned leave');
+        select().dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent()).toEqual([]);
+        await click(el, '[data-panel="request"] [data-action="try-again"]');
+        expect(sent()[0].record).toMatchObject({ reason: 'Planned leave' });
+    });
+
+    test('SHOW-134 a reason picked in the list is saved once focus leaves it, never on each arrow step', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        const select = panel(el, 'request').querySelector('select[data-field="reason"]');
+        select.value = 'Planned leave';
+        select.dispatchEvent(new CustomEvent('change'));
+        select.value = 'Sick';
+        select.dispatchEvent(new CustomEvent('change'));
+        select.value = 'Planned leave';
+        select.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent()).toEqual([]);
+        select.dispatchEvent(new CustomEvent('blur'));
+        await flush();
+        expect(sent().map((c) => c.record.reason)).toEqual(['Planned leave']);
+    });
+
+    test('SHOW-134 an Undo reaching the form, and an edit that can\'t be saved, clear "Saved."', async () => {
+        const data = center();
+        const el = render(data);
+        const sent = saves(el);
+        await choose(el, 'rq-1');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
+        await answer(el, sent()[0]);
+        expect(text($(el, '[data-status="request"]'))).toBe('Saved.');
+        el.data = { ...data };
+        await flush();
+        expect(text($(el, '[data-status="request"]'))).toBe('');
+        await setField(panel(el, 'request'), 'input[data-field="end"]', '16:00');
+        el.data = withRequest(data, 'rq-1', { end: '16:00', checked: true });
+        await answer(el, sent()[1]);
+        await setField(panel(el, 'request'), 'input[data-field="start"]', '18:00');
+        expect(text($(el, '[data-status="request"]'))).toBe('');
     });
 });

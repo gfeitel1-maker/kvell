@@ -170,7 +170,7 @@
                         <!-- One of the center's own reasons (D99, LEAVE-71); a hint says what an old or form request came as. -->
                         <div class="kv-field">
                             <label for="request-reason">{detail.reasonLabel}</label>
-                            <select id="request-reason" class="kv-select" data-field="reason" aria-describedby="request-reason-hint" onchange={editDraft}>
+                            <select id="request-reason" class="kv-select" data-field="reason" aria-describedby="request-reason-hint" onchange={pickDraft} onblur={draftListLeft}>
                                 <option value="" selected={detail.noReasonSelected}>None given</option>
                                 <template for:each={detail.reasonOptions} for:item="r">
                                     <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>
@@ -409,7 +409,7 @@
                     </template>
                     <label class="kv-field">
                         <span>{formView.reasonLabel}</span>
-                        <select class="kv-select" data-field="reason" onchange={editForm}>
+                        <select class="kv-select" data-field="reason" onchange={pickForm} onblur={formListLeft}>
                             <option value="" selected={formView.noReasonSelected}>None given</option>
                             <template for:each={formView.reasonOptions} for:item="r">
                                 <option key={r.key} value={r.key} selected={r.selected}>{r.label}</option>

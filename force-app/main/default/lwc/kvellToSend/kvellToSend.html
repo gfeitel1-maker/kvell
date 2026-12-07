@@ -77,7 +77,7 @@
                         <p lwc:if={panel.sent} class="kv-label" data-note="sent">{panel.sentLine}</p>
 
                         <template lwc:if={panel.open}>
-                            <fieldset class="kv-fieldset" aria-describedby="channel-hint">
+                            <fieldset class="kv-fieldset" aria-describedby="channel-hint" onfocusout={channelLeft}>
                                 <legend>How it goes</legend>
                                 <template for:each={panel.channels} for:item="c">
                                     <label key={c.key} class="kv-check">

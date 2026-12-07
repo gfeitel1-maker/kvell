@@ -243,14 +243,16 @@ export default class KvellLeave extends LightningElement {
             return;
         }
         if (this.req) {
-            const out = answerSave(this.req, value);
+            const r = this.chosenRequest;
+            const out = answerSave(this.req, value, r ? this.draftOf(r) : undefined);
             if (out.settled) {
                 this.req = out.st;
                 this.settleRequest(out.settled);
                 return;
             }
         }
-        const out = answerSave(this.rec, value);
+        const editing = this.editingId && (this._data?.absences ?? []).find((a) => a.id === this.editingId);
+        const out = answerSave(this.rec, value, editing ? this.absenceValues(editing) : undefined);
         if (out.settled) {
             this.rec = out.st;
             this.settleRecord(out.settled);
@@ -269,6 +271,8 @@ export default class KvellLeave extends LightningElement {
         if (!back.settled) return;
         this.away = back.saves;
         const s = back.settled;
+        // A change finished after it, kept when its editor went: sent now that this one is saved.
+        if (back.change) this.send(back.change);
         const absence = s.prefix === 'absence';
         if (back.kept && absence && !s.id && !this.editingId && !hasChanges(this.rec.ed)) {
             // A new absence refused after its form was put away: the empty form shows it again, as typed.
@@ -278,7 +282,10 @@ export default class KvellLeave extends LightningElement {
             this.tell(back.status);
             return;
         }
-        if (absence) this.tell(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
+        if (back.change) {
+            if (!absence) this.markChecked(s.id);
+            this.tell(back.status);
+        } else if (absence) this.tell(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
         else {
             this.markChecked(s.id);
             this.tell(back.status);
@@ -646,7 +653,6 @@ export default class KvellLeave extends LightningElement {
         this.draftSearch = null;
         const left = kept(this.requestKey(id));
         letGo(this.requestKey(id));
-        this.putAway(this.req);
         this.req = left ? resume(left) : start(this.draftOf(this.chosenRequest));
         if (left) this.finishRequest({ leaving: true });
     }
@@ -682,11 +688,12 @@ export default class KvellLeave extends LightningElement {
         const out = finish(this.req, {
             check: (draft) => this.requestCheck(draft, id),
             change: (record) => ({ type: 'saveRecord', kind: 'request', record }),
-            about: { id, prefix: 'request' },
+            about: { id, prefix: 'request', key: this.requestKey(id) },
             prefix: 'request',
             name: this.requestName(this.chosenRequest),
-            // Moving away never sends again a change just refused and unchanged since (SHOW-134).
-            leaving
+            // A change held (refused, or changed elsewhere too) goes again only by a new edit or Try again (SHOW-134).
+            leaving,
+            byHand: submit
         });
         this.req = out.st;
         if (out.change) this.send(out.change);
@@ -980,10 +987,19 @@ export default class KvellLeave extends LightningElement {
 
     /** A field of the request picked or changed (each of them is finished as it changes): saved when it can be (SHOW-134). */
     editDraft(event) {
+        this.pickDraft(event);
+        this.finishRequest();
+    }
+
+    /** A choice in a list (the reason): kept in the draft; saved once focus leaves the list, so arrow keys never save each step. */
+    pickDraft(event) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
         this.req = typedIn(this.req, field, value, ERROR_GROUPS);
         this.plan = null; // what a change would do depends on what is here
+    }
+
+    draftListLeft() {
         this.finishRequest();
     }
 
@@ -1406,6 +1422,12 @@ export default class KvellLeave extends LightningElement {
      */
     leaveRecord() {
         if (this.recording) this.finishRecord({ leaving: true });
+        // A new absence already sent is in flight, not a draft: kept, its form could be pressed and
+        // make it twice; its answer is still said, and a refusal brings it back (settleAway).
+        if (!this.editingId && isWaiting(this.rec)) {
+            letGo(this.recordKey(null));
+            return;
+        }
         keep(this.recordKey(this.editingId), keptOf(this.rec));
     }
 
@@ -1537,9 +1559,18 @@ export default class KvellLeave extends LightningElement {
 
     /** A field of Record absence picked or changed: saved when it can be (SHOW-134). */
     editForm(event) {
+        this.pickForm(event);
+        this.finishRecord();
+    }
+
+    /** A choice in a list (the reason): kept; saved once focus leaves the list. */
+    pickForm(event) {
         const field = event.target.dataset.field;
         const value = field === 'wholeDay' ? event.target.checked : event.target.value;
         this.rec = typedIn(this.rec, field, value, ERROR_GROUPS);
+    }
+
+    formListLeft() {
         this.finishRecord();
     }
 
@@ -1709,10 +1740,13 @@ export default class KvellLeave extends LightningElement {
         const out = finish(st, {
             check: (draft) => this.recordCheck(draft),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
-            about: { id: this.editingId, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence' },
+            about: { id: this.editingId, isNew: !this.editingId, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence', key: this.recordKey(this.editingId) },
             prefix: 'absence',
             name: this.absenceName(f),
-            leaving
+            leaving,
+            // Recording a new absence is a press (LEAVE-16); Try again and Enter are presses too.
+            byHand: submit,
+            explicit: !this.editingId
         });
         // Save pressed on a form nobody changed shows what is missing, but holds nothing as "Not saved yet".
         this.rec = submit && !this.editingId && !hasChanges(this.rec.ed) && !out.change ? { ...out.st, ed: this.rec.ed, held: '' } : out.st;
