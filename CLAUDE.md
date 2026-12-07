@@ -3,8 +3,11 @@
 Project rules and Greg's decisions are in the project folder above (`../CLAUDE.md` loads from
 there, and `../wiki/decisions.md`, `../wiki/product/spec.md`). This file covers the code only.
 
-- Branch and open a pull request for every change; never commit to `main`. CI must pass and an
-  independent review must be done before merging.
+- Branch and open a pull request for every change; never commit to `main`. The checks must pass
+  and an independent review must be done before merging. For now the checks run on this Mac, not
+  on GitHub (D107: no paid GitHub minutes): `npm run lint` and
+  `npx sfdx-lwc-jest --coverage -- --maxWorkers=2`, one run at a time, on the pull request's latest
+  commit, with the result written on the pull request.
 - The coverage rules live in `force-app/main/default/lwc/coverageRules/` as plain JavaScript with
   no Salesforce imports, so Part B (Windows) can reuse them. Keep it that way.
 - Kvell behaves by its protocol (`docs/protocol/README.md`): numbered statements of what happens,
