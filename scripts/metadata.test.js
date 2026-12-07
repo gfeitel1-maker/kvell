@@ -182,7 +182,7 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(26); // 16 in the loader (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), a cover's checks that the teacher and room (or special program) exist, sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        expect(queries.length).toBe(23); // 16 in the loader (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
@@ -198,7 +198,7 @@ describe('Salesforce files', () => {
         // The screens' Apex, and the connector's REST door (API-2) so an admin, not only a system administrator, can use it.
         expect(access).toEqual(['KvellApi', 'KvellController']);
         const saves = [...apex.matchAll(/\b(insert|update|upsert|delete|merge)\b(\s+as\s+user)?\s+\w+;/gi)];
-        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['insert', true], ['update', true]]);
+        expect(saves.map((m) => [m[1], Boolean(m[2])])).toEqual([['update', true]]); // sendMessages' results; a cover is saved only by the door (HIST-19)
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
     });
 
@@ -252,9 +252,9 @@ describe('Salesforce files', () => {
         expect(text(cover.fields.find((f) => f.file === 'Room__c.field-meta.xml').doc, 'required')).toBe('false');
         const rule = cover.rules.find((r) => r.file === 'Room_Or_Program.validationRule-meta.xml');
         expect(text(rule.doc, 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Program__c)');
-        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
-        expect(apex).toContain("if (roomId != null && programId != null) throw refusal('A cover is for one room or one special program, not both.');");
-        expect(apex).toContain("if (roomId == null && programId == null) throw refusal('Choose a room.');");
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('A cover is for one room or one special program, not both.');");
+        expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose a room.');");
     });
 
     test('ACCESS-20 ACCESS-21 an admin may only read and create the history and the support log, never edit or delete them', () => {
@@ -288,9 +288,16 @@ describe('Salesforce files', () => {
 
     test('DATA-5 the loader only reads', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
-        const loader = apex.slice(apex.indexOf('loadCenter('), apex.indexOf('addCover('));
+        const loader = apex.slice(apex.indexOf('loadCenter('), apex.indexOf('applyChange('));
         expect(loader.length).toBeGreaterThan(500);
         expect(loader).not.toMatch(/\b(insert|update|upsert|delete|merge)\b|Database\./i);
+    });
+
+    test('HIST-1 HIST-19 a cover has one way in: the door, never an Apex method of its own', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        expect(apex).not.toMatch(/addCover|coverFor|new Kvell_Cover__c\b/);
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(door).not.toMatch(/KvellController\./);
     });
 
     test('ACCESS-4 the Kvell tab opens the Salesforce app, and the admin permission set shows it', () => {
