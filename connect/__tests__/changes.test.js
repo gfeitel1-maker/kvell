@@ -126,7 +126,7 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
     });
 
     test('Accept\'s plan refuses as the Time off screen refuses', () => {
-        const data = { teachers: [{ id: 't1', name: 'Ana Example', active: true }, { id: 't2', name: 'Old', active: false }], absences: [{ id: 'a', teacherId: 't1', date: '2026-12-09', start: '09:00', end: '10:00' }], center: { openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ date: '2026-12-21', closed: true }], absenceReasons: ['Sick leave'] } };
+        const data = { teachers: [{ id: 't1', name: 'Ana Example', active: true }, { id: 't2', name: 'Old', active: false }], absences: [{ id: 'a', teacherId: 't1', date: '2026-12-09', start: '09:00', end: '10:00' }], center: { openWeekdays: [1, 2, 3, 4, 5], specialDays: [{ date: '2026-12-21', closed: true }], absenceReasons: ['Sick leave'] }, range: { from: '2026-11-24', to: '2027-01-01' } };
         const refused = (request) => {
             try {
                 acceptChange(data, { id: 'q', teacherId: 't1', status: 'new', kind: 'sick', ...request });
@@ -136,6 +136,8 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
             }
             return null;
         };
+        // Records that don't say which days they cover are never accepted from (API-10).
+        expect(() => acceptChange({ ...data, range: undefined }, { id: 'q', teacherId: 't1', status: 'new', kind: 'sick', startDate: '2026-12-10' })).toThrow("Kvell couldn't tell which days its records cover, so it can't check this request.");
         expect(refused({ startDate: '2026-12-10', endDate: '2026-12-08' })).toBe('The last day is before the first day.');
         expect(refused({ startDate: '2026-12-01', endDate: '2027-03-01' })).toBe('That is more than 60 days. Check the dates.');
         expect(refused({ startDate: '2026-12-01', endDate: '2027-01-15' })).toBe('Kvell can\'t hold all of these days at once to check them against the absence records (it can hold Tue, Dec 1 to Fri, Jan 1). Shorten this request to those dates and accept it, then add the rest as a request of its own.');
@@ -157,8 +159,8 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         // R34: with no open weekdays set the center opens Monday to Friday, as the rules plan it.
         delete data.center.openWeekdays;
         expect(acceptChange({ ...data, absences: undefined, center: { specialDays: [] } }, { id: 'q', teacherId: 't1', kind: 'sick', startDate: '2026-12-21' }).change.changes[0].record).toMatchObject({ date: '2026-12-21', reason: null });
-        expect(acceptChange({ teachers: [], center: {} }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-21' }).done).toBe('Accepted. Recorded for (no name) on 1 day (Mon, Dec 21).');
-        expect(() => acceptChange({ teachers: [], center: {} }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-19' })).toThrow('The center is closed on every one of these days.');
+        expect(acceptChange({ teachers: [], center: {}, range: data.range }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-21' }).done).toBe('Accepted. Recorded for (no name) on 1 day (Mon, Dec 21).');
+        expect(() => acceptChange({ teachers: [], center: {}, range: data.range }, { id: 'q', teacherId: 'gone', kind: 'vacation', startDate: '2026-12-19' })).toThrow('The center is closed on every one of these days.');
     });
 });
 
