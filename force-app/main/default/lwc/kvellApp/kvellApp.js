@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, coverOptions, addDays, weekdayOf } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
 import { word, Word } from 'c/kvellWords';
-import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText, nextOpenDay } from 'c/kvellGrid';
+import { NO_NAME, spoken, coverRemovedText, clockIn, alsoCoverTimes, closedDayText, nextOpenDay, placesById, placeName } from 'c/kvellGrid';
 import { weekLabel } from 'c/kvellDates';
 
 let tokens = 0; // each cover's own token (added or removed), so only the answer to it says whether it saved
@@ -419,6 +419,11 @@ export default class KvellApp extends LightningElement {
 
     get rooms() {
         return this.state.data?.rooms ?? [];
+    }
+
+    /** The rooms and the special programs (D106), for the day's screens: plan.rooms holds both (R27). */
+    get places() {
+        return this.state.data ? [...placesById(this.state.data).values()] : [];
     }
 
     get screen() {
@@ -855,7 +860,8 @@ export default class KvellApp extends LightningElement {
             this.nextOpen = null;
         }
         if (!held) this.dayCovers = [];
-        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date);
+        // A cover for a special program is shown in the program's column, whose id is its roomId in the plan (R29).
+        else if (data !== before.data || date !== before.date || screen !== before.screen || !before.request) this.dayCovers = (data.covers ?? []).filter((c) => c.date === date).map((c) => (c.programId ? { ...c, roomId: c.programId } : c));
         this.options = [];
         this.panelCovers = [];
         this.staffing = null;
@@ -920,7 +926,7 @@ export default class KvellApp extends LightningElement {
     }
 
     roomName(roomId) {
-        return this.state.data?.rooms?.find((r) => r.id === roomId)?.name?.trim() || NO_NAME;
+        return this.state.data ? placeName(this.state.data, roomId) : NO_NAME;
     }
 
     /**
@@ -972,7 +978,11 @@ export default class KvellApp extends LightningElement {
             start,
             end
         });
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover, token } } }));
+        // ACT-67: a cover for a special program names it (programId), never as a room.
+        const program = (this.state.data?.programs ?? []).some((p) => p.id === roomId);
+        const { roomId: placeId, ...rest } = cover;
+        const sent = program ? { ...rest, programId: placeId } : cover;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'addCover', cover: sent, token } } }));
     }
 
     renderedCallback() {

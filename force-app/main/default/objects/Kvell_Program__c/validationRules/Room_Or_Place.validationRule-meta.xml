@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Room_Or_Place</fullName>
+    <active>true</active>
+    <errorConditionFormula>NOT(ISBLANK(Room__c)) &amp;&amp; NOT(ISBLANK(Place__c))</errorConditionFormula>
+    <errorDisplayField>Place__c</errorDisplayField>
+    <errorMessage>Choose a room or type a place, not both.</errorMessage>
+</ValidationRule>

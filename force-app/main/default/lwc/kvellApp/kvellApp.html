@@ -62,12 +62,12 @@
                     </div>
                     <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
                     <p lwc:elseif={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
-                    <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={teachers} rooms={rooms} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
+                    <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={teachers} rooms={places} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
                     <div lwc:else class="body">
                         <c-kvell-daily-view
                             class="day"
                             plan={plan}
-                            rooms={rooms}
+                            rooms={places}
                             words={words}
                             focus-room={focusRoom}
                             covers={dayCovers}
@@ -90,7 +90,7 @@
                                 covers={panelCovers}
                                 staffing={staffing}
                                 teachers={teachers}
-                                rooms={rooms}
+                                rooms={places}
                                 words={words}
                                 onchoose={chooseCover}
                                 onremove={removeCover}
@@ -120,7 +120,7 @@
                 covers={panelCovers}
                 staffing={staffing}
                 teachers={teachers}
-                rooms={rooms}
+                rooms={places}
                 words={words}
                 onchoose={chooseCover}
                 onremove={removeCover}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Skipped_Dates__c</fullName>
+    <description>Days taken off a repeat, as dates (YYYY-MM-DD) separated by commas; the rest of the repeat stays (R27, as R23).</description>
+    <inlineHelpText>Filled by Kvell when one day is removed from a repeat. Dates such as 2026-12-19, separated by commas.</inlineHelpText>
+    <label>Days Taken Off</label>
+    <length>32768</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

@@ -18,7 +18,9 @@ const LISTS = {
     cover: 'covers',
     request: 'requests',
     message: 'messages',
-    override: 'overrides'
+    override: 'overrides',
+    program: 'programs',
+    programDay: 'programDays'
 };
 
 export function applyChange(data, change, newId, now) {
@@ -41,7 +43,9 @@ export function applyChange(data, change, newId, now) {
         if (kind === 'specialDay') return { ...data, center: { ...data.center, specialDays: data.center.specialDays.filter((d) => d.id !== id) } };
         const key = LISTS[kind];
         if (!key) throw new Error(`Not a kind the preview removes: ${kind}`);
-        return { ...data, [key]: data[key].filter((r) => r.id !== id) };
+        // ACT-68: a special program removed takes the days it is placed on with it, as Kvell's door does.
+        if (kind === 'program') return { ...data, programs: data.programs.filter((r) => r.id !== id), programDays: (data.programDays ?? []).filter((d) => d.programId !== id) };
+        return { ...data, [key]: (data[key] ?? []).filter((r) => r.id !== id) };
     }
     throw new Error(`Not a change the preview knows: ${change.type}`);
 }
@@ -68,7 +72,11 @@ export function historyEntry(data, change, newId) {
     const records = [];
     const add = (c, id) => {
         if (c.type === 'addCover') records.push({ kind: 'cover', op: 'create', id });
-        else if (c.type === 'removeRecord') records.push({ kind: c.kind, op: 'delete', id: c.id, before: held(c.kind, c.id) });
+        else if (c.type === 'removeRecord') {
+            // A program's days go with it (ACT-68), so Undo puts them back after the program.
+            if (c.kind === 'program') for (const d of (data.programDays ?? []).filter((x) => x.programId === c.id)) records.push({ kind: 'programDay', op: 'delete', id: d.id, before: d });
+            records.push({ kind: c.kind, op: 'delete', id: c.id, before: held(c.kind, c.id) });
+        }
         else if (c.kind === 'center') records.push({ kind: 'center', op: 'update', before: { ...data.center, words: data.words } });
         else if (c.record?.id && held(c.kind, c.record.id)) records.push({ kind: c.kind, op: 'update', id: c.record.id, before: held(c.kind, c.record.id) });
         else records.push({ kind: c.kind, op: 'create', id: c.record?.id ?? id });

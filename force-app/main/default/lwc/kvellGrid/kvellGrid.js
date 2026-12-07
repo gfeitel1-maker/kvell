@@ -477,3 +477,70 @@ function hourLabel(minutes) {
     const twelve = h % 12 === 0 ? 12 : h % 12;
     return `${twelve} ${suffix}`;
 }
+
+// ---------- special programs (D106) ----------
+
+// A special program, looked up where a room is: after every room in display order.
+const PROGRAM_ORDER = Number.MAX_SAFE_INTEGER;
+const placesCache = new WeakMap();
+
+/**
+ * R27: every room and special program by id, a program standing in as a room ({ id, name, kind:
+ * 'program', active, displayOrder after every room, ageGroupIds, childCount, place }), because the
+ * day's rooms (plan.rooms) hold the programs running too. A screen looks a plan entry up here, so a
+ * program has a name and sorts after the rooms. Worked out once per data set.
+ */
+export function placesById(data) {
+    if (data && typeof data === 'object' && placesCache.has(data)) return placesCache.get(data);
+    const places = new Map((data?.rooms ?? []).map((r) => [r.id, r]));
+    for (const p of data?.programs ?? []) {
+        if (places.has(p.id)) continue;
+        places.set(p.id, {
+            id: p.id,
+            name: p.name,
+            kind: 'program',
+            active: p.active !== false,
+            displayOrder: PROGRAM_ORDER,
+            ageGroupIds: p.ageGroupId ? [p.ageGroupId] : [],
+            childCount: p.childCount ?? null,
+            place: programPlace(data, p)
+        });
+    }
+    if (data && typeof data === 'object') placesCache.set(data, places);
+    return places;
+}
+
+/** R27: a room's or a special program's name, as the center wrote it. */
+export function placeName(data, id) {
+    return placesById(data).get(id)?.name?.trim() || NO_NAME;
+}
+
+/** Where a special program is: its room's name, or the place typed (blank when neither). */
+function programPlace(data, p) {
+    if (p.roomId) return (data?.rooms ?? []).find((r) => r.id === p.roomId)?.name?.trim() || '';
+    return typeof p.place === 'string' ? p.place.trim() : '';
+}
+
+/**
+ * A special program in one plain line: "Saturday Family Gym · Gym · 9:00 AM to 12:00 PM · needs 2",
+ * or for an age group "After-School Club · Pre-K 1 · 3:30 PM to 6:00 PM · Pre-K, 12 children". Times
+ * are the program's usual hours, or `hours` ({ start, end }, a day's own) when given. A part not set
+ * is left out.
+ */
+export function programLine(data, programId, hours) {
+    const p = (data?.programs ?? []).find((x) => x.id === programId);
+    if (!p) return NO_NAME;
+    const parts = [p.name?.trim() || NO_NAME];
+    const where = programPlace(data, p);
+    if (where) parts.push(where);
+    const start = hours?.start || p.start;
+    const end = hours?.end || p.end;
+    if (start && end && /^\d{2}:\d{2}$/.test(start) && /^\d{2}:\d{2}$/.test(end)) parts.push(spoken(start, end));
+    if (p.staffNeeded !== null && p.staffNeeded !== undefined && p.staffNeeded !== '') parts.push(`needs ${p.staffNeeded}`);
+    else if (p.ageGroupId) {
+        const group = (data?.ageGroups ?? []).find((g) => g.id === p.ageGroupId)?.name?.trim() || NO_NAME;
+        const n = Number(p.childCount);
+        parts.push(Number.isFinite(n) && p.childCount !== null && p.childCount !== '' ? `${group}, ${n} ${n === 1 ? 'child' : 'children'}` : group);
+    }
+    return parts.join(' · ');
+}

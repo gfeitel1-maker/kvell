@@ -1,6 +1,6 @@
 import { planDay, addDays, weekdayOf, toMinutes, specialDaysOn } from 'c/coverageRules';
 import { word, Word, aWord, closedDaySentence, closedWeekdayReason } from 'c/kvellWords';
-import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, openWeekdays } from 'c/kvellGrid';
+import { NO_NAME, daySummary, spoken, problemStretches, problemWords, needsText, openWeekdays, placesById } from 'c/kvellGrid';
 import { plural } from 'c/kvellRoomFacts';
 import { weekLabel } from 'c/kvellDates';
 
@@ -64,7 +64,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const open = Boolean(plan && !plan.closed);
     // D74: no lead is never shown, in marks or words, while the center's lead check is off (SHOW-91).
     const leadCheck = data.center?.leadRequired === true;
-    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
     const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
@@ -87,7 +87,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     // Why a room's need is unknown: its child count, an age group's ratio, or no age group at all.
     const unknownWhy = (planned) => {
         if (planned.children === null) return 'the child count needs fixing';
-        const hasGroup = (roomsById.get(planned.roomId).ageGroupIds ?? []).some((id) => groupsById.has(id));
+        const hasGroup = (roomsById.get(planned.roomId)?.ageGroupIds ?? []).some((id) => groupsById.has(id));
         return hasGroup ? `the ${w('ratio')} needs fixing` : `it has no ${w('ageGroup')}; choose its ${w('ageGroup')}`;
     };
     for (const { planned } of ordered) {
@@ -385,7 +385,7 @@ function findChanged(data, today) {
     const covered = new Set(plan.teachers.flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => s.roomId)));
     const left = new Set(awayFrom(data, today, plan, true).keys());
     const fine = new Set((data.overrides ?? []).filter((o) => o.date === today).map((o) => o.roomId));
-    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const name = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
     return plan.rooms
         .filter((r) => covered.has(r.roomId) || left.has(r.roomId) || fine.has(r.roomId) || problemStretches(r, day).some((s) => s.short > 0))
@@ -427,7 +427,7 @@ export function daySheet(data, today) {
     const w = (k) => word(k, words);
     const plan = planDay(data, today);
     if (plan.closed) return { closed: true, out: [], covers: [], under: [], rooms: [] };
-    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const roomsById = placesById(data); // rooms, and special programs after them (R27)
     const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
     const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
     const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;

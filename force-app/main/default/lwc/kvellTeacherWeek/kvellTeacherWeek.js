@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects } from 'c/coverageRules';
-import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays, closedDayWhy } from 'c/kvellGrid';
+import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, openWeekdays, closedDayWhy, placesById, placeName } from 'c/kvellGrid';
 import { canMove, moveRefusal, moveChange, blockWhat, moveForm } from 'c/kvellTeachers';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
@@ -403,7 +403,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const cover = (data.covers ?? []).find((c) => c.id === coverId);
         if (!cover) return;
         const words = data.words;
-        const room = nameOf((data.rooms ?? []).find((r) => r.id === cover.roomId));
+        const room = placeName(data, cover.programId ?? cover.roomId);
         const day = format(cover.date, { weekday: 'long', month: 'long', day: 'numeric' });
         const what = word('cover', words);
         this.menu = null;
@@ -566,7 +566,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             backLabel: `All ${word('teachers', words)}`
         };
     }
-    const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+    const roomsById = placesById(data); // rooms, and special programs (R27)
     const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
     // The center's open days, as one room's week shows them.
     const weekdays = openWeekdays(data.center);

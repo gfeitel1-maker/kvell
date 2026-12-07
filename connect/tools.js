@@ -9,7 +9,7 @@
  */
 import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
-import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME } from 'c/kvellGrid';
+import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, placeName, programLine } from 'c/kvellGrid';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
 import { requestReason } from 'c/kvellDates';
@@ -108,18 +108,22 @@ async function readDay(session, args) {
     const plan = planDay(data, date);
     const view = roundUp({ data, today: date });
     const lines = [heading(session, date)];
+    // API-21: the special programs running that day, each in one line, even on a closed day (R30).
+    const programs = plan.rooms.filter((r) => r.kind === 'program');
+    const programLines = programs.map((r) => `- ${programLine(data, r.programId, { start: r.hours.open, end: r.hours.close })}`);
+    const programsRunning = programs.length ? ['', `${Word('programs', words)} running`, ...programLines] : [];
     if (plan.closed) {
-        lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`);
+        lines.push(`${closedDayText(data, date, session.today())} Nobody is planned in.`, ...programsRunning);
     } else {
-        lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`);
+        lines.push(`Open ${spoken(plan.hours.open, plan.hours.close)}.`, ...programsRunning);
         const coverage = view.groups.find((g) => g.key === 'coverage');
         lines.push('', `${Word('rooms', words)} needing a look ${coverage.count}`);
         if (coverage.rows.length) for (const r of coverage.rows) lines.push(`- ${r.title}: ${r.detail}`);
         else lines.push(`- Every ${w('room')} is fully staffed.`);
     }
-    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byName(nameOf(data.rooms, a.roomId), nameOf(data.rooms, b.roomId)) || String(a.start).localeCompare(String(b.start)));
+    const covers = (data.covers ?? []).filter((c) => c.date === date).sort((a, b) => byName(placeName(data, a.programId ?? a.roomId), placeName(data, b.programId ?? b.roomId)) || String(a.start).localeCompare(String(b.start)));
     lines.push('', `${Word('cover', words)}s`);
-    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${nameOf(data.rooms, c.roomId)}, ${spoken(c.start, c.end)}`) : [`- None.`]));
+    lines.push(...(covers.length ? covers.map((c) => `- ${nameOf(data.teachers, c.teacherId)} ${w('covering')} ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`) : [`- None.`]));
     const away = (data.absences ?? []).filter((a) => a.date === date).sort((a, b) => byName(nameOf(data.teachers, a.teacherId), nameOf(data.teachers, b.teacherId)));
     lines.push('', Word('absent', words));
     lines.push(...(away.length ? away.map((a) => `- ${nameOf(data.teachers, a.teacherId)}, ${timesText(a.start, a.end)}`) : ['- Nobody.']));
@@ -138,7 +142,7 @@ const placeText = (seg, data) => {
     const words = data.words;
     switch (seg.place) {
         case 'room':
-            return seg.covering ? `${Word('covering', words)} ${nameOf(data.rooms, seg.roomId)}` : `In ${nameOf(data.rooms, seg.roomId)}`;
+            return seg.covering ? `${Word('covering', words)} ${placeName(data, seg.roomId)}` : `In ${placeName(data, seg.roomId)}`;
         case 'absent':
             return Word('absent', words);
         case 'break':
@@ -148,7 +152,7 @@ const placeText = (seg, data) => {
         case 'onShift':
             return `On shift, not in ${word('room', words) === 'room' ? 'a room' : `a ${word('room', words)}`}`;
         default:
-            return `Double-booked (${list((seg.roomIds ?? []).map((id) => nameOf(data.rooms, id)))})`;
+            return `Double-booked (${list((seg.roomIds ?? []).map((id) => placeName(data, id)))})`;
     }
 };
 
@@ -209,9 +213,9 @@ const factText = (fact, data) => {
         case 'inThisRoom':
             return `Already in this ${word('room', words)}`;
         case 'inRoom':
-            return `In ${nameOf(data.rooms, fact.roomId)}`;
+            return `In ${placeName(data, fact.roomId)}`;
         case 'covering':
-            return `${Word('covering', words)} ${nameOf(data.rooms, fact.roomId)}`;
+            return `${Word('covering', words)} ${placeName(data, fact.roomId)}`;
         case 'break':
             return `On ${word('break', words)}`;
         case 'planning':
@@ -227,7 +231,7 @@ const factText = (fact, data) => {
 function optionText(o, data) {
     const words = data.words;
     const facts = o.facts.map((f) => `${factText(f, data)}, ${spoken(f.start, f.end)}`);
-    const effects = o.effects.map((e) => (e.kind === 'under' ? `${nameOf(data.rooms, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${nameOf(data.rooms, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
+    const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
     if (o.facts.some((f) => f.status === 'absent')) effects.push(`Choosing them fills nothing while they are ${word('absent', words)}`);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;
 }
@@ -388,7 +392,7 @@ async function removeCover(session, args, ctx) {
     const words = data.words;
     const theirs = (data.covers ?? []).filter((c) => c.date === date && c.teacherId === teacher.id && c.roomId === room.id && (!start || c.start === start));
     if (theirs.length !== 1) {
-        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${nameOf(data.rooms, c.roomId)}, ${spoken(c.start, c.end)}`);
+        const that = (data.covers ?? []).filter((c) => c.date === date).map((c) => `${nameOf(data.teachers, c.teacherId)} in ${placeName(data, c.programId ?? c.roomId)}, ${spoken(c.start, c.end)}`);
         if (theirs.length > 1) throw new Refusal(`${teacher.name.trim()} has more than one ${word('cover', words)} in ${room.name.trim()} on ${shortDate(date)}: ${list(theirs.map((c) => spoken(c.start, c.end)))}. Say which by its start time.`);
         throw new Refusal(`${teacher.name.trim()} isn't ${word('covering', words)} ${room.name.trim()}${start ? ` from ${spoken(start, start).split(' to ')[0]}` : ''} on ${shortDate(date)}. That day's ${word('cover', words)}s: ${that.length ? that.join('; ') : 'none'}.`);
     }

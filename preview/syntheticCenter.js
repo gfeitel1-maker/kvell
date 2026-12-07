@@ -7,6 +7,9 @@
  */
 
 export const DEMO_DATE = '2026-12-07'; // a Monday
+// The demo week's Saturday and the next, when the demo center's family gym runs (D106).
+export const SATURDAY = '2026-12-12';
+export const NEXT_SATURDAY = '2026-12-19';
 
 const AGE_GROUPS = [
     { id: 'ag-inf', name: 'Infants', childrenPerTeacher: 4, napChildrenPerTeacher: 4, rooms: 4, children: 8, nap: ['12:00', '14:00'] },
@@ -117,6 +120,8 @@ export function usualCenter() {
         usualBlocks,
         absences: [],
         covers: [],
+        programs: [],
+        programDays: [],
         requests: [],
         messages: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
@@ -144,6 +149,18 @@ export function demoCenter() {
         { id: 'cv-03', teacherId: t(93), roomId: 'room-22', date: DEMO_DATE, start: '07:30', end: '12:30' }
     ];
     data.center.specialDays = [{ id: 'sd-01', date: DEMO_DATE, label: 'Pre-K 7 field trip', closeTime: '13:00', roomIds: ['room-30'] }];
+    // Special programs (D106, DATA-32): a family gym in the gym on the demo week's Saturday and the
+    // next, needing 2 staff and not yet covered; and an after-school club in Pre-K 1 on the demo day
+    // for 12 Pre-K children (needs 1), covered by the fourth float.
+    data.programs = [
+        { id: 'pg-01', name: 'Saturday Family Gym', active: true, roomId: null, place: 'Gym', start: '09:00', end: '12:00', ageGroupId: null, childCount: null, staffNeeded: 2 },
+        { id: 'pg-02', name: 'After-School Club', active: true, roomId: 'room-24', place: '', start: '15:30', end: '17:30', ageGroupId: 'ag-pre', childCount: 12, staffNeeded: null }
+    ];
+    data.programDays = [
+        { id: 'pd-01', programId: 'pg-01', date: SATURDAY, repeatUntil: NEXT_SATURDAY, skippedDates: [], start: null, end: null },
+        { id: 'pd-02', programId: 'pg-02', date: DEMO_DATE, repeatUntil: null, skippedDates: [], start: null, end: null }
+    ];
+    data.covers.push({ id: 'cv-04', teacherId: t(94), programId: 'pg-02', date: DEMO_DATE, start: '15:30', end: '17:30' });
     // Time-off requests waiting (D65): one forwarded by email with its date read as a guess (D66),
     // one pasted (the teacher form isn't built, LEAVE-14, so no request comes from it, U22), and one
     // that changes a request already accepted (LEAVE-25 to LEAVE-27): the absences on Dec 14 to 16

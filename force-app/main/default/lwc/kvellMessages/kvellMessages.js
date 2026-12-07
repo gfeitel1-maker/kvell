@@ -243,7 +243,9 @@ function listed(items) {
 }
 
 function roomName(data, roomId) {
-    return (data.rooms ?? []).find((r) => r.id === roomId)?.name?.trim() || `${aWord('room', data.words)} no longer listed`;
+    // A special program's id stands where a room's does (R27, R29): its name is said the same way.
+    const place = (data.rooms ?? []).find((r) => r.id === roomId) ?? (data.programs ?? []).find((p) => p.id === roomId);
+    return place?.name?.trim() || `${aWord('room', data.words)} no longer listed`;
 }
 
 /** Where a stretch puts the teacher, in the center's words: "in Infants 1", "covering Twos 2", "on break". */

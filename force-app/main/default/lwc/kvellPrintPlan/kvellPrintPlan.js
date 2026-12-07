@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, toMinutes } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { plural } from 'c/kvellRoomFacts';
-import { NO_NAME, spoken, needsText, closedDayText } from 'c/kvellGrid';
+import { NO_NAME, spoken, needsText, closedDayText, placesById } from 'c/kvellGrid';
 import { changedRooms, daySheet } from 'c/kvellRoundUp';
 
 const STEP = 5;
@@ -79,7 +79,7 @@ export default class KvellPrintPlan extends LightningElement {
         if (data.range && (today < data.range.from || today > data.range.to)) return { ...base, note: "Today's records aren't loaded yet." };
         const plan = planDay(data, today);
         if (plan.closed) return { ...base, note: closedDayText(data, today, today) };
-        const roomsById = new Map((data.rooms ?? []).map((r) => [r.id, r]));
+        const roomsById = placesById(data); // rooms, and special programs after them (R27)
         const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
         const roomName = (id) => roomsById.get(id)?.name?.trim() || NO_NAME;
         const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;

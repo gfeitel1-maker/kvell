@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Need_One_Way</fullName>
+    <active>true</active>
+    <errorConditionFormula>ISBLANK(Staff_Needed__c) = ISBLANK(Age_Group__c)</errorConditionFormula>
+    <errorDisplayField>Staff_Needed__c</errorDisplayField>
+    <errorMessage>Give either how many staff it needs, or the age group it is for with how many children, not both.</errorMessage>
+</ValidationRule>

@@ -21,7 +21,8 @@ public with sharing class KvellDoor {
     private static final Set<String> OBJECTS = new Set<String>{
         'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Daily_Count__c',
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
-        'Kvell_Special_Day_Room__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Override__c'
+        'Kvell_Special_Day_Room__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Override__c',
+        'Kvell_Program__c', 'Kvell_Program_Day__c'
     };
     private static final Set<String> AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };
     private static final Set<String> ACTIONS = new Set<String>{ 'Added', 'Changed', 'Removed', 'Sent', 'Undone' };
@@ -125,35 +126,49 @@ public with sharing class KvellDoor {
     /**
      * A cover chosen in Assign cover: the same plain refusals as addCover (ACT-7), then a fresh look
      * at what changed since the admin's records were read: another cover for this teacher or in this
-     * room then, the teacher's usual schedule or an absence, or the room itself (D93, HIST).
+     * room (or special program, HIST-16) then, the teacher's usual schedule or an absence, or the room
+     * or program itself (D93, HIST). A cover names a room or a special program (ACT-67).
      */
     private static Map<String, Object> cover(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         Kvell_Cover__c c = KvellController.coverFor(
-            (Id) step.get('teacherId'), (Id) step.get('roomId'), step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
+            (Id) step.get('teacherId'), (Id) step.get('roomId'), (Id) step.get('programId'),
+            step.get('date') == null ? null : Date.valueOf((String) step.get('date')),
             (String) step.get('start'), (String) step.get('end')
         );
         Kvell_Teacher__c teacher = [SELECT Id, Name FROM Kvell_Teacher__c WHERE Id = :c.Teacher__c WITH USER_MODE FOR UPDATE];
-        Kvell_Room__c room = [
-            SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
-            FROM Kvell_Room__c WHERE Id = :c.Room__c WITH USER_MODE FOR UPDATE
-        ];
-        if (room.LastModifiedDate > seen) throw new ChangedSinceException(changedText(room, room.Name, 'Nothing was saved.'));
+        SObject place;
+        if (c.Program__c != null) {
+            place = [
+                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Program__c WHERE Id = :c.Program__c WITH USER_MODE FOR UPDATE
+            ];
+        } else {
+            place = [
+                SELECT Id, Name, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+                FROM Kvell_Room__c WHERE Id = :c.Room__c WITH USER_MODE FOR UPDATE
+            ];
+        }
+        String placeName = (String) place.get('Name');
+        if ((Datetime) place.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(place, placeName, 'Nothing was saved.'));
         String spokenTimes = spoken(c.Start_Time__c, c.End_Time__c);
+        Id roomId = c.Room__c;
+        Id programId = c.Program__c;
         for (Kvell_Cover__c other : [
-            SELECT Id, Teacher__c, Teacher__r.Name, Room__c, Room__r.Name, Start_Time__c, End_Time__c,
+            SELECT Id, Teacher__c, Teacher__r.Name, Room__c, Room__r.Name, Program__c, Program__r.Name, Start_Time__c, End_Time__c,
                 LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
             FROM Kvell_Cover__c
             WHERE Date__c = :c.Date__c AND Start_Time__c < :c.End_Time__c AND End_Time__c > :c.Start_Time__c
-                AND (Teacher__c = :c.Teacher__c OR Room__c = :c.Room__c)
+                AND (Teacher__c = :c.Teacher__c OR (Room__c != null AND Room__c = :roomId) OR (Program__c != null AND Program__c = :programId))
             WITH USER_MODE
         ]) {
             if (other.LastModifiedDate <= seen) continue;
+            String otherPlace = other.Program__c != null ? other.Program__r.Name : other.Room__r.Name;
             if (other.Teacher__c == c.Teacher__c) {
-                throw new ChangedSinceException(teacher.Name + ' is already ' + word('covering', 'covering') + ' ' + other.Room__r.Name + ', '
+                throw new ChangedSinceException(teacher.Name + ' is already ' + word('covering', 'covering') + ' ' + otherPlace + ', '
                     + spoken(other.Start_Time__c, other.End_Time__c) + ': ' + who(other) + ' placed that ' + word('cover', 'cover') + ' '
                     + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
             }
-            throw new ChangedSinceException(who(other) + ' placed ' + other.Teacher__r.Name + ' in ' + room.Name + ', '
+            throw new ChangedSinceException(who(other) + ' placed ' + other.Teacher__r.Name + ' in ' + placeName + ', '
                 + spoken(other.Start_Time__c, other.End_Time__c) + ', ' + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
         }
         String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
@@ -165,9 +180,9 @@ public with sharing class KvellDoor {
             WITH USER_MODE
         ]) {
             if (b.LastModifiedDate <= seen) continue;
-            String place = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
+            String at = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
-                + ' since you opened it: they are now ' + place + ' then. Nothing was saved.');
+                + ' since you opened it: they are now ' + at + ' then. Nothing was saved.');
         }
         for (Kvell_Absence__c a : [
             SELECT Id, Start_Time__c, End_Time__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
@@ -182,10 +197,12 @@ public with sharing class KvellDoor {
         insert as user c;
         made.put(step.get('ref') == null ? 'cover' : (String) step.get('ref'), c.Id);
         Map<String, Object> after = new Map<String, Object>{
-            'Teacher__c' => c.Teacher__c, 'Room__c' => c.Room__c, 'Date__c' => plain(c.Date__c),
+            'Teacher__c' => c.Teacher__c, 'Date__c' => plain(c.Date__c),
             'Start_Time__c' => plain(c.Start_Time__c), 'End_Time__c' => plain(c.End_Time__c)
         };
-        return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + room.Name + ', ' + spokenTimes), null, after);
+        if (c.Program__c != null) after.put('Program__c', c.Program__c);
+        else after.put('Room__c', c.Room__c);
+        return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + placeName + ', ' + spokenTimes), null, after);
     }
 
     /** A new record. A field's value "@ref" is the id of a record an earlier step made. */
@@ -247,6 +264,7 @@ public with sharing class KvellDoor {
             throw new ChangedSinceException(changedText(current, name(step, o), 'Nothing was saved.'));
         }
         List<Map<String, Object>> out = new List<Map<String, Object>>();
+        if (o == 'Kvell_Program__c') out.addAll(removeProgramDays(id, name(step, o)));
         if (o == 'Kvell_Special_Day__c') {
             List<Kvell_Special_Day_Room__c> rooms = [
                 SELECT Id, Special_Day__c, Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :id WITH USER_MODE
@@ -261,6 +279,31 @@ public with sharing class KvellDoor {
         SObject gone = Schema.getGlobalDescribe().get(o).newSObject(id);
         delete as user gone;
         out.add(entry(o, id, 'delete', name(step, o), before, null));
+        return out;
+    }
+
+    /**
+     * ACT-68: a special program removed takes the days it is placed on with it, each kept in the
+     * history so Undo puts the program back with its days. A program a cover staffs is never
+     * removed: the covers would be left naming nothing, so it is refused in plain words.
+     */
+    private static List<Map<String, Object>> removeProgramDays(Id programId, String label) {
+        if ([SELECT COUNT() FROM Kvell_Cover__c WHERE Program__c = :programId WITH USER_MODE] > 0) {
+            throw new RefusalException(label + ' has ' + word('cover', 'cover') + 's on its days, so it can\'t be removed. Make it inactive instead, or remove its '
+                + word('cover', 'cover') + 's first.');
+        }
+        List<String> names = storedFields('Kvell_Program_Day__c');
+        List<SObject> days = Database.queryWithBinds(
+            'SELECT Id, ' + String.join(names, ', ') + ' FROM Kvell_Program_Day__c WHERE Program__c = :programId FOR UPDATE',
+            new Map<String, Object>{ 'programId' => programId }, AccessLevel.USER_MODE
+        );
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (SObject d : days) {
+            Map<String, Object> before = new Map<String, Object>();
+            for (String field : names) before.put(field, plain(d.get(field)));
+            out.add(entry('Kvell_Program_Day__c', d.Id, 'delete', label, before, null));
+        }
+        if (!days.isEmpty()) delete as user days;
         return out;
     }
 

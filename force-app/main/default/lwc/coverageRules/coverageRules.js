@@ -37,6 +37,10 @@ export const PROBLEM_KINDS = Object.freeze([
     'notOnFiveMinutes',
     'nothingToChange',
     'outsideOpeningHours',
+    'programNotRunning',
+    'twoPlaces',
+    'unclearNeed',
+    'unknownProgram',
     'unknownTeacher',
     'untilBeforeFrom',
     'widensHours'
@@ -170,6 +174,9 @@ const BREAKISH = new Set(['break', 'planning']);
  * note }) is the admin marking a room fine for a time on its date (R20 to R22, D92).
  * A room may have its own openTime and closeTime (blank: the center's, R24). A special day may
  * repeat weekly until repeatUntil, except its skippedDates (R23).
+ * Special programs (`programs`, `programDays`, D106) run on the dates they are placed on, each as
+ * one more entry of plan.rooms after the rooms (kind 'program', R27 to R32); a cover names a room
+ * (roomId) or a program (programId).
  * Absence reasons are never read here, so they can't reach any result (D25). A daily child count
  * (`dailyCounts`, once R6's) is never read: ratio is judged by each room's set child count (R26, D92).
  * Asking again for the same data set and date gives the same plan, worked out once.
@@ -210,13 +217,20 @@ function analyse(data, date) {
     const locations = new Map();
     for (const teacher of ctx.teachers) locations.set(teacher.id, locateTeacher(ctx, teacher));
     const tally = tallyRooms(ctx, locations);
-    const rooms = ctx.rooms.filter((r) => r.active).map((room) => assessRoom(ctx, room, tally.get(room.id)));
+    // R30: a closed day with a special program running holds only the programs; the rooms stay closed.
+    const programsOnly = ctx.closed && ctx.running.length > 0;
+    const realRooms = programsOnly ? [] : ctx.rooms.filter((r) => r.active).map((room) => assessRoom(ctx, room, tally.get(room.id)));
+    // R27: each special program running that day comes after the rooms.
+    const rooms = [...realRooms, ...ctx.running.map((entry) => assessProgram(ctx, entry, tally.get(entry.id)))];
     notNeededCovers(ctx, rooms, locations);
     const plan = {
         date,
         closed: ctx.closed,
-        // The hours the center is open that day, widened to any room open earlier or later on its own hours (R25).
-        hours: ctx.closed ? null : dayHours(ctx),
+        // R30: true when the center is closed but a special program runs (otherwise left out).
+        ...(programsOnly ? { programsOnly: true } : {}),
+        // The hours the center is open that day, widened to any room open earlier or later on its own hours (R25)
+        // and to any special program running (R32); on a closed day, the programs' hours alone.
+        hours: ctx.closed ? (programsOnly ? programSpan(ctx) : null) : dayHours(ctx),
         rooms: rooms.map((r) => publicRoom(r, ctx)),
         teachers: ctx.teachers.map((t) => ({
             teacherId: t.id,
@@ -267,7 +281,8 @@ function prepare(data, date) {
         usualBlocks: sortRecords(data.usualBlocks ?? []).map((b) => ({ ...b, weekday: wholeNumber(b.weekday) })),
         blocksByTeacher: new Map(),
         absences: sortRecords((data.absences ?? []).filter((a) => a.date === date)),
-        covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)),
+        // R29: a cover names a room or a special program; inside the rules both are its place (roomId).
+        covers: sortRecords((data.covers ?? []).filter((c) => c.date === date)).map(placeOfCover),
         overrides: sortRecords((data.overrides ?? []).filter((o) => o.date === date)),
         overridesByRoom: new Map(),
         problems,
@@ -286,8 +301,68 @@ function prepare(data, date) {
     if (hoursRefused) problem(ctx, { rule: 'R11', kind: hoursRefused, recordKind: 'center' });
     roomUsualHours(ctx);
     applySpecialDays(ctx, center.specialDays ?? []);
+    prepareProgramDays(ctx, data);
     checkOverrides(ctx);
     return ctx;
+}
+
+/** R29: a cover's place inside the rules: its program when it names one, else its room. */
+function placeOfCover(c) {
+    if (!c.programId) return c;
+    return { ...c, roomId: c.programId, program: true, twoPlaces: Boolean(c.roomId) };
+}
+
+/**
+ * R27, R31: the special programs running on the date planned: each active program with a day placed
+ * on that date (its own date, or a weekly repeat until its last date, except the days taken off, as
+ * R23 for special days). Its hours are the day's own, else the program's usual hours. A day naming a
+ * program that isn't there, times that can't be used, or a second day of one program on one date are
+ * shown; an inactive program runs nowhere. Ordered by start time, then name, then id.
+ */
+function prepareProgramDays(ctx, data) {
+    const programs = uniqueById(ctx, data.programs, 'program').map((p) => ({ ...p, active: p.active !== false }));
+    ctx.programsById = new Map(programs.map((p) => [p.id, p]));
+    ctx.running = [];
+    ctx.runningById = new Map();
+    const days = sortRecords(data.programDays ?? []);
+    for (const d of days.filter((x) => x.date === ctx.date && x.repeatUntil)) {
+        if (!isDate(d.repeatUntil)) problem(ctx, { rule: 'R31', kind: 'notADate', recordKind: 'programDay', recordId: d.id });
+        else if (d.repeatUntil < d.date) problem(ctx, { rule: 'R31', kind: 'untilBeforeFrom', recordKind: 'programDay', recordId: d.id });
+    }
+    for (const d of days.filter((x) => specialDayOccurs(x, ctx.date))) {
+        const program = ctx.programsById.get(d.programId);
+        if (!program) {
+            problem(ctx, { rule: 'R31', kind: 'unknownProgram', recordKind: 'programDay', recordId: d.id });
+            continue;
+        }
+        if (!program.active) continue;
+        if (ctx.runningById.has(program.id)) {
+            problem(ctx, { rule: 'R31', kind: 'duplicate', recordKind: 'programDay', recordId: d.id, programId: program.id });
+            continue;
+        }
+        const start = d.start || program.start;
+        const end = d.end || program.end;
+        const refused = checkTimes(start, end);
+        if (refused) {
+            const own = Boolean(d.start || d.end);
+            problem(ctx, { rule: 'R31', kind: refused, recordKind: own ? 'programDay' : 'program', recordId: own ? d.id : program.id, programId: program.id });
+            continue;
+        }
+        const room = program.roomId ? ctx.roomsById.get(program.roomId) : null;
+        const entry = {
+            id: program.id,
+            programDayId: d.id,
+            program,
+            name: program.name,
+            place: room ? room.name : typeof program.place === 'string' ? program.place : '',
+            open: toMinutes(start),
+            close: toMinutes(end)
+        };
+        ctx.running.push(entry);
+        ctx.runningById.set(program.id, entry);
+        ctx.roomHours.set(program.id, { closed: false, open: entry.open, close: entry.close, usualOpen: entry.open, usualClose: entry.close });
+    }
+    ctx.running.sort((a, b) => a.open - b.open || COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
 }
 
 /**
@@ -402,6 +477,24 @@ export function specialDayDates(d, from, to) {
         if (date >= from && specialDayOccurs(d, date)) out.push(date);
     }
     return out;
+}
+
+/** R27: whether a special program's day falls on a date: its own date or a weekly repeat, as R23. */
+export function programDayOccurs(programDay, date) {
+    return specialDayOccurs(programDay, date);
+}
+
+/** R27: every date from `from` to `to` (both included) a special program's day falls on, repeats included. */
+export function programDayDates(programDay, from, to) {
+    return specialDayDates(programDay, from, to);
+}
+
+/**
+ * R27: the special programs running on a date, as plan.rooms holds them (kind 'program'), in their
+ * order. The day's plan is worked out once and shared, as planDay's is.
+ */
+export function programsOn(data, date) {
+    return planDay(data, date).rooms.filter((r) => r.kind === 'program');
 }
 
 /**
@@ -532,7 +625,7 @@ function specialTimesRefused(d, ctx) {
     return null;
 }
 
-/** R25: the day's hours: the center's after its special days, widened to every open room's own. */
+/** R25, R32: the day's hours: the center's after its special days, widened to every open room's own and every program running. */
 function dayHours(ctx) {
     let open = ctx.open;
     let close = ctx.close;
@@ -542,7 +635,19 @@ function dayHours(ctx) {
         open = Math.min(open, h.open);
         close = Math.max(close, h.close);
     }
+    for (const entry of ctx.running) {
+        open = Math.min(open, entry.open);
+        close = Math.max(close, entry.close);
+    }
     return { open: toTime(open), close: toTime(close) };
+}
+
+/** R30, R32: on a closed day, the hours from the earliest program running to the latest. */
+function programSpan(ctx) {
+    return {
+        open: toTime(Math.min(...ctx.running.map((e) => e.open))),
+        close: toTime(Math.max(...ctx.running.map((e) => e.close)))
+    };
 }
 
 /**
@@ -670,16 +775,18 @@ export function usualRoomBlocks(data, date) {
  */
 function locateTeacher(ctx, teacher) {
     const slots = Array.from({ length: SLOTS }, () => ({ type: 'none' }));
-    const covers = ctx.covers.filter((c) => c.teacherId === teacher.id);
+    let covers = ctx.covers.filter((c) => c.teacherId === teacher.id);
 
     if (ctx.closed) {
-        // R2, R12: nobody is planned; a cover on a closed day can't apply.
-        for (const cover of covers) problem(ctx, { rule: 'R12', kind: 'coverOnClosedDay', coverId: cover.id });
-        return slots;
+        // R2, R12: nobody is planned; a cover on a closed day can't apply. R30: except a cover to a
+        // special program, which runs on a closed day too.
+        for (const cover of covers.filter((c) => !c.program)) problem(ctx, { rule: 'R12', kind: 'coverOnClosedDay', coverId: cover.id });
+        covers = covers.filter((c) => c.program);
+        if (!covers.length) return slots;
     }
 
-    // R1 and R5: usual blocks, ignored for an inactive teacher.
-    const blocks = (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
+    // R1 and R5: usual blocks, ignored for an inactive teacher (and on a closed day, R30).
+    const blocks = ctx.closed ? [] : (ctx.blocksByTeacher.get(teacher.id) ?? []).filter((b) => blockApplies(b, ctx));
     if (!teacher.active && blocks.length > 0) {
         problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', teacherId: teacher.id });
     }
@@ -714,6 +821,21 @@ function locateTeacher(ctx, teacher) {
         }
         if (!teacher.active) {
             problem(ctx, { rule: 'R12', kind: 'inactiveTeacher', teacherId: teacher.id, coverId: cover.id });
+            continue;
+        }
+        if (cover.program) {
+            // R29: a cover names a room or a special program, never both; it staffs a program only on a day it runs.
+            if (cover.twoPlaces) {
+                problem(ctx, { rule: 'R29', kind: 'twoPlaces', recordKind: 'cover', recordId: cover.id });
+                continue;
+            }
+            if (!ctx.runningById.has(cover.roomId)) {
+                problem(ctx, { rule: 'R29', kind: 'programNotRunning', coverId: cover.id, programId: cover.roomId });
+                continue;
+            }
+            validRecord(ctx, cover, 'cover', hoursFor(ctx, cover.roomId));
+            const [from, to] = slotRange(cover.start, cover.end);
+            for (let i = from; i < to; i++) (coverSlots[i] ??= []).push(cover);
             continue;
         }
         if (!room || !room.active) {
@@ -865,7 +987,8 @@ export function requiredTeachers(room, ageGroups, children, minute) {
 
 /** How many teachers, and how many leads, each room has in every slot: one pass over everyone's day. */
 function tallyRooms(ctx, locations) {
-    const tally = new Map(ctx.rooms.map((r) => [r.id, { present: Array(SLOTS).fill(0), leads: Array(SLOTS).fill(0) }]));
+    const ids = [...ctx.rooms.map((r) => r.id), ...ctx.running.map((e) => e.id)];
+    const tally = new Map(ids.map((id) => [id, { present: Array(SLOTS).fill(0), leads: Array(SLOTS).fill(0) }]));
     for (const teacher of ctx.teachers) {
         const slots = locations.get(teacher.id);
         for (let i = 0; i < SLOTS; i++) {
@@ -906,6 +1029,42 @@ function assessRoom(ctx, room, { present, leads }) {
     // R6, R12: a room with no age group has no requirement; it shows "?" and is a problem.
     if (noAgeGroup) problem(ctx, { rule: 'R12', kind: 'noAgeGroup', roomId: room.id });
     return { room, children, required, present, leads };
+}
+
+/**
+ * R28: what a special program needs while it runs: the staff it says it needs, or its age group's
+ * ratio for its children (rounded up, as R6; no nap figure). It names one or the other: both, neither,
+ * a count that isn't a whole number, or an age group missing or with an unusable ratio leaves its need
+ * unknown ("?") and is shown. It needs nobody outside its hours. R29: only covers staff it.
+ */
+function assessProgram(ctx, entry, { present, leads }) {
+    const p = entry.program;
+    const staff = readCount(p.staffNeeded);
+    const hasStaff = staff !== undefined;
+    const hasGroup = Boolean(p.ageGroupId);
+    const about = { recordKind: 'program', recordId: p.id, programId: p.id };
+    let children;
+    let need = null;
+    if (hasStaff === hasGroup) {
+        problem(ctx, { rule: 'R28', kind: 'unclearNeed', ...about });
+    } else if (hasStaff) {
+        if (staff === null) problem(ctx, { rule: 'R28', kind: 'badCount', ...about });
+        else need = staff;
+    } else {
+        const group = ctx.ageGroups.get(p.ageGroupId);
+        const count = readCount(p.childCount);
+        children = count === null ? null : count ?? 0;
+        if (!group) problem(ctx, { rule: 'R28', kind: 'missingAgeGroup', ...about });
+        else if (!(Number.isFinite(group.childrenPerTeacher) && group.childrenPerTeacher >= 1)) problem(ctx, { rule: 'R28', kind: 'invalidRatio', ...about });
+        else if (count === null) problem(ctx, { rule: 'R28', kind: 'badCount', ...about });
+        else need = requiredTeachers({ ageGroupIds: [p.ageGroupId] }, ctx.ageGroups, children, 0);
+    }
+    const required = [];
+    for (let i = 0; i < SLOTS; i++) {
+        const minute = i * SLOT_MINUTES;
+        required.push(minute >= entry.open && minute < entry.close ? need : 0);
+    }
+    return { room: { id: entry.id }, entry, children, required, present, leads };
 }
 
 /**
@@ -967,14 +1126,27 @@ function fineSlots(ctx, room, hours) {
     return fine;
 }
 
-function publicRoom({ room, children, required, present, leads }, ctx) {
+function publicRoom({ room, entry, children, required, present, leads }, ctx) {
     const hours = hoursFor(ctx, room.id);
     const fine = fineSlots(ctx, room, hours);
     // A slot is marked fine only where the room would otherwise be under: elsewhere it is judged as usual.
     const slots = required.map((need, i) => ({ need, have: present[i], lead: leads[i] > 0, fine: need !== null && present[i] < need ? fine[i]?.id ?? null : null }));
     const ownEnd = new Map((ctx.overridesByRoom.get(room.id) ?? []).map((o) => [o.id, o.end]));
+    // R27: a special program's entry says what it is: its name, where it is, and what it needs.
+    const program = entry
+        ? {
+            kind: 'program',
+            programId: entry.id,
+            programDayId: entry.programDayId,
+            name: entry.name,
+            place: entry.place,
+            staffNeeded: readCount(entry.program.staffNeeded) ?? null,
+            ageGroupId: entry.program.ageGroupId || null
+        }
+        : { kind: 'room' };
     return {
         roomId: room.id,
+        ...program,
         hours: hours.closed ? null : { open: toTime(hours.open), close: toTime(hours.close) },
         children,
         // R6: what the room needs through the day ("?" shows as need: null).
@@ -1096,7 +1268,8 @@ export function coverOptions(data, date, roomId, start, end) {
     const refused = checkTimes(start, end);
     if (refused) throw new Error(`Refused: ${refused}`);
     const work = analyse(keptFor(data).plain, date);
-    if (!work.ctx.roomsById.get(roomId)?.active) throw new Error('Refused: noSuchRoom');
+    // R29: a special program running that day is chosen like a room.
+    if (!work.ctx.roomsById.get(roomId)?.active && !work.ctx.runningById.has(roomId)) throw new Error('Refused: noSuchRoom');
     const teachers = work.ctx.teachers
         .filter((t) => t.active)
         .sort((a, b) => COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
@@ -1151,7 +1324,8 @@ function effectsOf(work, teacher, chosenRoomId, start, end) {
     const { ctx, locations, rooms } = work;
     // A cover that couldn't apply changes nothing (closed day or closed room). coverOptions has
     // already refused a missing or inactive room.
-    if (ctx.closed || hoursFor(ctx, chosenRoomId).closed || !teacher.active) return [];
+    // R30: on a closed day only a special program running can be covered.
+    if ((ctx.closed && !ctx.runningById.has(chosenRoomId)) || hoursFor(ctx, chosenRoomId).closed || !teacher.active) return [];
     const byRoom = new Map(rooms.map((r) => [r.room.id, r]));
     const slots = locations.get(teacher.id);
     const worse = new Map();

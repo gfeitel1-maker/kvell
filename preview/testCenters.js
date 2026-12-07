@@ -87,3 +87,24 @@ export function awkwardCenter() {
         ]
     };
 }
+
+export const SATURDAY = '2026-12-12';
+
+/**
+ * smallCenter with two special programs (D106): a family gym on Saturdays in the gym, needing 2
+ * staff, placed on Saturday 12 and repeating to Saturday 19; and a Monday after-school club in
+ * Pre-K for 12 Pre-K children (ratio 10, so it needs 2), 3:30 PM to 6:00 PM. Nobody covers either.
+ */
+export function programCenter(overrides = {}) {
+    return smallCenter({
+        programs: [
+            { id: 'p-gym', name: 'Saturday Family Gym', active: true, roomId: null, place: 'Gym', start: '09:00', end: '12:00', ageGroupId: null, childCount: null, staffNeeded: 2 },
+            { id: 'p-club', name: 'After-School Club', active: true, roomId: 'r-pre', place: '', start: '15:30', end: '18:00', ageGroupId: 'pre', childCount: 12, staffNeeded: null }
+        ],
+        programDays: [
+            { id: 'pd-gym', programId: 'p-gym', date: SATURDAY, repeatUntil: '2026-12-19', skippedDates: [], start: null, end: null },
+            { id: 'pd-club', programId: 'p-club', date: MONDAY, repeatUntil: null, skippedDates: [], start: null, end: null }
+        ],
+        ...overrides
+    });
+}

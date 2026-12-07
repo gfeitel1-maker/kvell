@@ -6,7 +6,8 @@
 public with sharing class KvellController {
     /**
      * Everything needed to plan the dates from fromDate to toDate (both included): the setup
-     * records whole, and the dated records (absences, covers, overrides) in range. Special days
+     * records whole (special programs among them), and the dated records (absences, covers,
+     * overrides) in range. Special days, and the days special programs are placed on,
      * come from fromDate onward with no last date, so Setup can list, check and change one planned
      * beyond the dates held (SETUP-13), with any that repeat into the range from before it (R23).
      * Daily child counts are not read: ratio is judged by each room's set child count (R26, D92).
@@ -50,7 +51,7 @@ public with sharing class KvellController {
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         result.put('covers', [
-            SELECT Id, Teacher__c, Room__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
+            SELECT Id, Teacher__c, Room__c, Program__c, Date__c, Start_Time__c, End_Time__c FROM Kvell_Cover__c
             WHERE Date__c >= :fromDate AND Date__c <= :toDate WITH USER_MODE ORDER BY Id
         ]);
         // Rooms the admin marked fine for a time (D92, R20), with who marked them and when.
@@ -64,6 +65,16 @@ public with sharing class KvellController {
             WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
         ];
         result.put('specialDays', specialDays);
+        // Special programs (D106, DATA-29): every program, and the days they are placed on from
+        // fromDate onward, with any that repeat into the range from before it, as special days are.
+        result.put('programs', [
+            SELECT Id, Name, Active__c, Room__c, Place__c, Start_Time__c, End_Time__c, Age_Group__c, Child_Count__c, Staff_Needed__c
+            FROM Kvell_Program__c WITH USER_MODE ORDER BY Id
+        ]);
+        result.put('programDays', [
+            SELECT Id, Program__c, Date__c, Repeat_Until__c, Skipped_Dates__c, Start_Time__c, End_Time__c FROM Kvell_Program_Day__c
+            WHERE Date__c >= :fromDate OR Repeat_Until__c >= :fromDate WITH USER_MODE ORDER BY Id
+        ]);
         // Every request not yet accepted, new or set aside, whatever its dates (or none), so one set
         // aside can always be found and moved back; others in the range (D65); and accepted ones
         // still to come or still running, so a later request can be compared with them (LEAVE-25).
@@ -132,8 +143,17 @@ public with sharing class KvellController {
      * with its history entry, after looking at what changed since the admin's records were read.
      */
     public static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Date coverDate, String startTime, String endTime) {
+        return coverFor(teacherId, roomId, null, coverDate, startTime, endTime);
+    }
+
+    /**
+     * The same for a room or a special program (D106, ACT-67): a cover names exactly one of the two,
+     * refused in plain words otherwise (ACCESS-38).
+     */
+    public static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Id programId, Date coverDate, String startTime, String endTime) {
         if (teacherId == null) throw refusal('Choose a teacher.');
-        if (roomId == null) throw refusal('Choose a room.');
+        if (roomId != null && programId != null) throw refusal('A cover is for one room or one special program, not both.');
+        if (roomId == null && programId == null) throw refusal('Choose a room.');
         if (coverDate == null) throw refusal('Choose a date.');
         if (String.isBlank(startTime)) throw refusal('Choose a start time.');
         if (String.isBlank(endTime)) throw refusal('Choose an end time.');
@@ -146,6 +166,14 @@ public with sharing class KvellController {
         }
         if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
             throw refusal('That teacher isn\'t in Kvell any more.');
+        }
+        if (programId != null) {
+            if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
+                throw refusal('That special program isn\'t in Kvell any more.');
+            }
+            return new Kvell_Cover__c(
+                Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
+            );
         }
         if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
             throw refusal('That room isn\'t in Kvell any more.');

@@ -2,13 +2,13 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Room__c</fullName>
     <deleteConstraint>Restrict</deleteConstraint>
-    <description>The room covered.</description>
+    <description>The room covered. Blank when the cover is for a special program (Program); a cover names exactly one of the two (R29).</description>
     <inlineHelpText>The room the teacher covers.</inlineHelpText>
     <label>Room</label>
     <referenceTo>Kvell_Room__c</referenceTo>
     <relationshipLabel>Covers</relationshipLabel>
     <relationshipName>Covers</relationshipName>
-    <required>true</required>
+    <required>false</required>
     <trackHistory>false</trackHistory>
     <type>Lookup</type>
 </CustomField>
