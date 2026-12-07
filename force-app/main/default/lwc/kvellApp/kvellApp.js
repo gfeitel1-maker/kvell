@@ -385,9 +385,11 @@ export default class KvellApp extends LightningElement {
         for (const { start, end } of times) this.sendCover({ teacherId, roomId, date, start, end });
     }
 
-    /** A room's name chosen on the grid: its week (U14). */
+    /** A room's name chosen on the grid: its week (U14); a special program's: the Calendar, where it is set up (SHOW-113). */
     openRoom(event) {
-        this.show({ screen: 'room', roomId: event.detail.roomId });
+        const { roomId } = event.detail;
+        if ((this.state.data?.programs ?? []).some((p) => p.id === roomId)) this.show({ screen: 'calendar' });
+        else this.show({ screen: 'room', roomId });
     }
 
     @api

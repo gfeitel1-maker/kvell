@@ -169,10 +169,24 @@ export default class KvellCoverPanel extends LightningElement {
         return this.fine?.note?.trim() ? `Note: ${this.fine.note.trim()}` : '';
     }
 
-    /** Offered only in Assign cover, on a stretch that is under and not marked already. */
+    /**
+     * The place is a special program (D106), not a room: a program's need is what it says it needs,
+     * so it is never marked fine (overrides are a room's, R20), and "this room" reads "this special
+     * program" (ACT-71).
+     */
+    get isProgram() {
+        return (this.rooms ?? []).find((r) => r.id === this.request?.roomId)?.kind === 'program';
+    }
+
+    /** "room", or "special program" for a program, in the center's words. */
+    get placeWord() {
+        return word(this.isProgram ? 'program' : 'room', this.words);
+    }
+
+    /** Offered only in Assign cover, on a room's stretch that is under and not marked already. */
     get canMarkFine() {
         const { have, need } = this.staffing ?? {};
-        return this.isAssign && !this.fine && Number.isInteger(have) && Number.isInteger(need) && have < need;
+        return this.isAssign && !this.isProgram && !this.fine && Number.isInteger(have) && Number.isInteger(need) && have < need;
     }
 
     /** "Mark Infants 3 fine: fewer children", heading the times asked for. */
@@ -318,7 +332,7 @@ export default class KvellCoverPanel extends LightningElement {
             away: `On ${aWord('break', this.words)} or ${w('planning')} then`,
             elsewhere: `In another ${w('room')} then`,
             off: 'Not scheduled then',
-            here: `Already in this ${w('room')} then`,
+            here: `Already in this ${this.placeWord} then`,
             absent: `${Word('absent', this.words)} then`
         }[key];
     }
@@ -380,7 +394,7 @@ export default class KvellCoverPanel extends LightningElement {
             case 'notScheduled':
                 return 'not scheduled';
             case 'inThisRoom':
-                return `already in this ${w('room')}`;
+                return `already in this ${this.placeWord}`;
             case 'inRoom':
                 return `in ${this.roomName(fact.roomId)}`;
             case 'covering':
@@ -439,7 +453,7 @@ export default class KvellCoverPanel extends LightningElement {
             case 'notScheduled':
                 return 'Not scheduled';
             case 'inThisRoom':
-                return `Already in this ${w('room')}`;
+                return `Already in this ${this.placeWord}`;
             case 'inRoom':
                 return `In ${this.roomName(fact.roomId)}`;
             case 'covering':

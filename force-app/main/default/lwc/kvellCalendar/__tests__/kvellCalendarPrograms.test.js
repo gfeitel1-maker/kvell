@@ -1,0 +1,61 @@
+import { createElement } from 'lwc';
+import KvellCalendar from 'c/kvellCalendar';
+import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+
+// Special programs on the Week and Month (D106): the small center with a Saturday Family Gym on
+// Saturday 12 and 19 (needs 2) and an After-School Club on Monday (needs 2). Invented.
+
+function render(overrides = {}, kind) {
+    const el = createElement('c-kvell-calendar', { is: KvellCalendar });
+    el.data = programCenter(overrides);
+    el.today = MONDAY;
+    if (kind) el.kind = kind;
+    document.body.appendChild(el);
+    return el;
+}
+
+const tile = (el, date, selector = '.week .day') => el.shadowRoot.querySelector(`${selector}[data-date="${date}"]`);
+const facts = (day, selector = '.day-fact') => [...day.querySelectorAll(selector)].map((f) => f.textContent);
+const gymCover = (id, teacherId) => ({ id, teacherId, programId: 'p-gym', date: SATURDAY, start: '09:00', end: '12:00' });
+
+afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+});
+
+describe('SHOW-119 a day with a special program on the Week and Month', () => {
+    test('SHOW-119 a closed Saturday with the gym short says "Closed day", "1 special program", "1 under", striped, and lists the gym with its time', () => {
+        const sat = tile(render(), SATURDAY);
+        expect(facts(sat)).toEqual(['Closed day', '1 special program', '1 under']);
+        expect(sat.className).toContain('kv-mark-under');
+        expect(sat.className).not.toContain('kv-mark-closed');
+        expect([...sat.querySelectorAll('.day-room')].map((r) => r.textContent)).toEqual(['Saturday Family Gym9:00 AM to 12:00 PM']);
+        expect(sat.getAttribute('aria-label')).toBe('Saturday, December 12: closed day. 1 special program, 1 under. Under: Saturday Family Gym, 9:00 AM to 12:00 PM');
+    });
+
+    test('SHOW-119 covered, it is a closed day with its program, quiet grey; with none, "Closed day" alone as before', () => {
+        const sat = tile(render({ covers: [gymCover('c1', 't-ana'), gymCover('c2', 't-ben')] }), SATURDAY);
+        expect(facts(sat)).toEqual(['Closed day', '1 special program']);
+        expect(sat.className).toContain('kv-mark-closed');
+        expect(sat.querySelector('.day-room')).toBeNull();
+        expect(sat.getAttribute('aria-label')).toMatch(/: closed day\. 1 special program, All covered$/);
+        const sunday = tile(render(), '2026-12-13');
+        expect(facts(sunday)).toEqual(['Closed day']);
+    });
+
+    test('SHOW-119 an open day with a program adds "1 special program"; its rooms\' count holds the program when it is short', () => {
+        const mon = tile(render(), MONDAY);
+        expect(facts(mon)).toEqual(['1 under', '1 special program']);
+        expect(mon.querySelector('.day-room-name').textContent).toBe('After-School Club');
+        expect(mon.getAttribute('aria-label')).toMatch(/^Monday, December 7, Today: 1 room under\. 1 special program\. Under: After-School Club/);
+    });
+
+    test('SHOW-119 the month says the same in short: the program counted, and how many are short, before a special day\'s name', () => {
+        const el = render({ center: { ...programCenter().center, specialDays: [{ id: 's1', date: MONDAY, label: 'Picture day', roomIds: [] }] } }, 'month');
+        const sat = tile(el, SATURDAY, '.month .cell');
+        expect(facts(sat, '.cell-fact')).toEqual(['1 special program', '1 under']);
+        expect(sat.className).toContain('kv-mark-under');
+        expect(facts(tile(el, MONDAY, '.month .cell'), '.cell-fact')).toEqual(['1 under', '1 special program', 'Picture day']);
+        const renamed = render({ words: { program: 'event', programs: 'events' } }, 'month');
+        expect(facts(tile(renamed, SATURDAY, '.month .cell'), '.cell-fact')[0]).toBe('1 event');
+    });
+});
