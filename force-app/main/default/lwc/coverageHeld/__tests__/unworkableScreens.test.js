@@ -4,7 +4,7 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import KvellPrintPlan from 'c/kvellPrintPlan';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
 import { roundUp } from 'c/kvellRoundUp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters). The center's opening time can't be read as a
 // time, so every held day is unworkable: the rules can't plan it (ACT-2).

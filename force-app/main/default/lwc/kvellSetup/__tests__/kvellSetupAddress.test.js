@@ -3,7 +3,7 @@ import KvellSetup from 'c/kvellSetup';
 import { toRecordFields, toCenterData } from 'c/kvellRecords';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name and address here is invented.
 function center(extra = {}) {

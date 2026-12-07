@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // After a cover saves on Coverage: the same teacher for the room's other times under (the morning
 // test's friction 2), and what Assign cover is given to show how to reach each teacher.

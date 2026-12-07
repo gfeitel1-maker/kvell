@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellFirstRun from 'c/kvellFirstRun';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 const CENTER = { name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/New_York', specialDays: [] };
 const empty = (center = CENTER) => ({ center, ageGroups: [], rooms: [], teachers: [], usualBlocks: [] });

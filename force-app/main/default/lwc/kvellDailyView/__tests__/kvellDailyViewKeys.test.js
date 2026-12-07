@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
-import { smallCenter as data, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as data, MONDAY } from 'kvell-test/testCenters';
 
 // Invented: Ben is out 9 to 11, so Toddlers is under then; Pre-K keeps its own hours, 9 to 3 (R24).
 const benOut = { id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' };

@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Toddlers is 1 of 2 from 9 to 11 (Ben is out); all invented.
 const data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }] });

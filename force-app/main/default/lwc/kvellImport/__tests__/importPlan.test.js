@@ -1,6 +1,6 @@
 import { planImport, phaseChanges, phaseOutcome, phaseLabel, templateSheets, sortedSections } from '../importPlan';
 import { readSpreadsheet, writeWorkbook } from 'c/kvellSheets';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 const AGE = ['Age group', 'Children per teacher', 'Children per teacher at nap'];
 const ROOMS = ['Room', 'Age groups', 'Children', 'Nap starts', 'Nap ends', 'Order on screens', 'Active'];

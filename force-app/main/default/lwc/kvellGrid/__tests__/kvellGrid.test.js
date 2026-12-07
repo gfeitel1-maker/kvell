@@ -1,7 +1,7 @@
 import { timeRange, hourMarks, daySummary, needsAttention, problemStretches, problemWords, needsText, shownColumns, fillColumns, dayStrip, clockIn, weekDays, spoken, coverRemovedText, alsoCoverTimes, closedDayText } from 'c/kvellGrid';
 import { clock } from 'c/kvellDateTime';
 import { nextOpenDay, planDay } from 'c/coverageRules';
-import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
 import { needUnknownWords } from 'c/kvellGrid';
 import { NEED_UNKNOWN_REASONS } from 'c/coverageRules';
 

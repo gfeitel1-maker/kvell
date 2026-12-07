@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { addDays } from 'c/coverageRules';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 function render(data = smallCenter({ absences: [{ id: 'a1', teacherId: 't-dov', date: MONDAY, start: '09:00', end: '10:00' }] })) {
     const el = createElement('c-kvell-app', { is: KvellApp });

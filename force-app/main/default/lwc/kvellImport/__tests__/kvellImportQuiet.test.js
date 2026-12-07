@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { utf8Encode } from 'c/kvellSheets';
 import { draftsFor } from 'c/kvellMessages';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // IMPORT-32: an import made while the center is being set up drafts no messages to teachers.
 const settle = async () => {

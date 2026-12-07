@@ -1,6 +1,6 @@
 import { roundUp } from 'c/kvellRoundUp';
 import { touchedBy } from 'c/kvellMessages';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // R23: the screens that look special days up by date treat each repeat as that day's special day.
 // Every name is invented.

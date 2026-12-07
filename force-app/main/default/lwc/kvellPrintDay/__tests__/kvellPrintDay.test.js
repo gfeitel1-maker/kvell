@@ -1,6 +1,6 @@
 import { roundUp } from 'c/kvellRoundUp';
 import { changedRooms, daySheet } from 'c/kvellPrintDay';
-import { smallCenter, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });

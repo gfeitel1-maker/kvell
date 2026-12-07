@@ -3,7 +3,7 @@ import KvellTeachers from 'c/kvellTeachers';
 import { roleLabel, kindLabel } from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans, frameHeard, noteRecords } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Today is Monday 7 December 2026; the day before is Sunday the 6th.
 const YESTERDAY = '2026-12-06';

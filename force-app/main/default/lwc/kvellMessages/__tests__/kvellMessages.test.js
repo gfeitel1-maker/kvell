@@ -1,6 +1,6 @@
 import { draftsFor, touchedBy, channelFor, dayOf, compose, sameDay, parseDay, emailProblem, USUAL_DAYS } from 'c/kvellMessages';
 import { clock, longDate } from 'c/kvellDateTime';
-import { smallCenter, MONDAY, TUESDAY, NEXT_MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
 
 // Every name is invented. smallCenter: Ana and Ben in Toddlers, Cara a float on shift, Dov in Pre-K, Mondays 7:00 to 6:00.
 const SUNDAY = '2026-12-06';

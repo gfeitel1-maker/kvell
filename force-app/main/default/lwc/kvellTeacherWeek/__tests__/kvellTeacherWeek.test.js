@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { smallCenter, awkwardCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 const WEDNESDAY = '2026-12-09';
 

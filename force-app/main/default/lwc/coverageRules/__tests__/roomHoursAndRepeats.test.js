@@ -1,8 +1,8 @@
 import { planDay, coverOptions, usualRoomBlocks, specialDayOccurs, specialDaysOn, specialDayDates } from 'c/coverageRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 
-import { smallCenter as center, MONDAY, TUESDAY, NEXT_MONDAY } from '../../../../../../preview/testCenters';
-import { exampleCenter } from '../../../../../../preview/centers/index.js';
+import { smallCenter as center, MONDAY, TUESDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
+import { exampleCenter } from 'kvell-test/centers/index.js';
 
 const room = (plan, id) => plan.rooms.find((r) => r.roomId === id);
 const kinds = (plan) => plan.problems.map((p) => p.kind);

@@ -4,7 +4,7 @@ import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 import KvellSchoolYear, { programFacts } from 'c/kvellSchoolYear';
 import { programRecord } from 'c/kvellCalendarRules';
 import KvellApp from 'c/kvellApp';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs on the Calendar (D106): set up once, placed on days, repeating weekly if wanted.
 // Every name is invented.

@@ -6,7 +6,7 @@ import { daySheet, changedRooms } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'c/coverageRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs (D106) on Today: listed and counted like a room, said on a closed day, printed.
 

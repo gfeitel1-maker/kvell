@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
 import { forgetKept } from 'c/kvellDraft';
 import { planChange, canMove } from 'c/kvellUsualSchedule';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th.
 const YESTERDAY = '2026-12-06';

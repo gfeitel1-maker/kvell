@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // A room's own hours (R24) in the room editor and the rooms list. Every name is invented.
 function render(data = smallCenter()) {

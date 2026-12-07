@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Invented people and rooms only.
 const ROOMS = [

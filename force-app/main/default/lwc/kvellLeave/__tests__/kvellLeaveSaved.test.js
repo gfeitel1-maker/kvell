@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellLeave from 'c/kvellLeave';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name and address here is invented. MONDAY is 2026-12-07; smallCenter's Toddlers needs both
 // Ana and Ben (8 children at 1 to 4), and Pre-K needs Dov alone.

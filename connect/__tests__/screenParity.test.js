@@ -12,7 +12,7 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import { toCenterData } from 'c/kvellRecords';
 import { KvellSession, windowAround } from '../session.js';
 import { callTool, acceptChange } from '../tools.js';
-import { memoryDoor } from '../../preview/memoryDoor';
+import { memoryDoor } from 'kvell-test/memoryDoor';
 import { fakeOrg, centerRecords, NOW, SEEN } from './fakeOrg';
 
 jest.mock('@salesforce/apex/KvellController.loadCenter', () => ({ default: jest.fn() }), { virtual: true });

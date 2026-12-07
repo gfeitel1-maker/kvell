@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs (D106) are entries of the day's rooms (R27). Until each screen shows them in its
 // own way, every screen must still draw with them there: on an open day with a program running and

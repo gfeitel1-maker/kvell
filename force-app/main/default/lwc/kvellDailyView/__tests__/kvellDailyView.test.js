@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 
-import { smallCenter as data, leadCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter as data, leadCenter, MONDAY } from 'kvell-test/testCenters';
 
 function render(input, words) {
     const el = createElement('c-kvell-daily-view', { is: KvellDailyView });

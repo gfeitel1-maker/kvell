@@ -5,7 +5,7 @@ import KvellSchoolYear from 'c/kvellSchoolYear';
 import { specialDayProblems, specialDayWords } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/kvellGrid';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // An invented center with a few special days already on the calendar.
 function center(extra = {}, rest = {}) {

@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellDailyView from 'c/kvellDailyView';
 import { planDay } from 'c/coverageRules';
 import { placesById } from 'c/coveragePlaces';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs on Coverage (D106): the small center with a Saturday Family Gym in the Gym
 // (9:00 AM to 12:00 PM, needs 2, on Saturday 12) and an After-School Club in Pre-K on Monday

@@ -4,7 +4,7 @@ import { specialDayDraft } from 'c/kvellCalendarRules';
 import { typed } from 'c/kvellAutosave';
 import { keep, edit, edited, forgetKept } from 'c/kvellDraft';
 import { forgetOrphans } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // The one special-day editor Setup and the Calendar both show (D109). Every name is invented.
 

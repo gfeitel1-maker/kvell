@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellCalendar from 'c/kvellCalendar';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs on the Week and Month (D106): the small center with a Saturday Family Gym on
 // Saturday 12 and 19 (needs 2) and an After-School Club on Monday (needs 2). Invented.

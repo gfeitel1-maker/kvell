@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Ben is out 9 to 11, so Toddlers is under then; Cara is free to cover. Invented names only.
 const busy = (extra = {}) => smallCenter({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: '09:00', end: '11:00' }], messages: [], ...extra });

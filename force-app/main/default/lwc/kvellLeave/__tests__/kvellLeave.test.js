@@ -14,7 +14,7 @@ import { planDay, coverOptions } from 'c/coverageRules';
 import { utf8Encode } from 'c/kvellSheets';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name, address and message here is invented. MONDAY is 2026-12-07.
 const REASON = 'Private reason 7731';

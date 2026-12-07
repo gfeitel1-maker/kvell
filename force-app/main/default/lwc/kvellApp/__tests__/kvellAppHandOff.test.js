@@ -3,7 +3,7 @@ import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
 import { forgetKept, kept } from 'c/kvellDraft';
 import { forgetOrphans, tellFrame } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 function render() {
     const el = createElement('c-kvell-app', { is: KvellApp });

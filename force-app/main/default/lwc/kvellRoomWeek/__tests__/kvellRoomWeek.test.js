@@ -3,7 +3,7 @@ import KvellRoomWeek from 'c/kvellRoomWeek';
 import { planDay } from 'c/coverageRules';
 import { coverageColumn, timeRange } from 'c/kvellGrid';
 import { addDays } from 'c/coverageRules';
-import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 function render(data = smallCenter(), { today = TUESDAY, roomId = 'r-tod' } = {}) {
     const el = createElement('c-kvell-room-week', { is: KvellRoomWeek });

@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellPrintPlan from 'c/kvellPrintPlan';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 function render(data, today = MONDAY, which) {
     const el = createElement('c-kvell-print-plan', { is: KvellPrintPlan });

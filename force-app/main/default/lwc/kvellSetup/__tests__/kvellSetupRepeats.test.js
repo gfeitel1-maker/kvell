@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellSetup from 'c/kvellSetup';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Special days that repeat weekly (R23) in Setup's Special days section. Every name is invented.
 const FRIDAYS = { id: 's-fri', date: '2026-12-11', repeatUntil: '2027-01-08', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };

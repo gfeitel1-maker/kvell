@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeacherWeek from 'c/kvellTeacherWeek';
-import { smallCenter, awkwardCenter, MONDAY, NEXT_MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY, NEXT_MONDAY } from 'kvell-test/testCenters';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th. The grid draws 1.5px a minute.
 const YESTERDAY = '2026-12-06';

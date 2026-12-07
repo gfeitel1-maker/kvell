@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 function render() {
     const el = createElement('c-kvell-app', { is: KvellApp });

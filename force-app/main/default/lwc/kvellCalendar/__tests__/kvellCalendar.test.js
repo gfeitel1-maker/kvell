@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellCalendar from 'c/kvellCalendar';
-import { smallCenter, leadCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 /** Coverage's Week view (the default) or, with kind 'month', its Month view, on today's date. */
 function render(data, today = MONDAY, kind) {

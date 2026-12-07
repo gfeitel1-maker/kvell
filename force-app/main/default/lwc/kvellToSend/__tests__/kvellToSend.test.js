@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellToSend from 'c/kvellToSend';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans, frameHeard, takeFrameNotes } from 'c/kvellAutosave';
-import { smallCenter, MONDAY, TUESDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name is invented. Ana has an address and gets email; Ben has none; Cara prefers Copy.
 const msg = (id, teacherId, extra = {}) => ({

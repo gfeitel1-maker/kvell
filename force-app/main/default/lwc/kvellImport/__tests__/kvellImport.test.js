@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellImport, { forgetHeldImports } from 'c/kvellImport';
 import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 const AGE = [{ header: 'Age group' }, { header: 'Children per teacher' }];
 const ROOMS = [{ header: 'Room' }, { header: 'Age groups' }, { header: 'Children' }];

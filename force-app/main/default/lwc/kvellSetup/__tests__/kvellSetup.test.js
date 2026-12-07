@@ -3,7 +3,7 @@ import KvellSetup from 'c/kvellSetup';
 import { DEFAULT_WORDS } from 'c/kvellWords';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 function center(extra = {}) {
     const data = smallCenter();

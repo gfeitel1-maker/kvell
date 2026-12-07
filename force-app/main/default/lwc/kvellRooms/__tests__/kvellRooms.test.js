@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans, frameHeard } from 'c/kvellAutosave';
 

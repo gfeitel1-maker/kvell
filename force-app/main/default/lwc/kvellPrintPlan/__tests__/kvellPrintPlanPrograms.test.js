@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellPrintPlan from 'c/kvellPrintPlan';
-import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
+import { programCenter, MONDAY, SATURDAY } from 'kvell-test/testCenters';
 
 // Special programs (D106) on paper: their own page like a room; on a closed day only they print.
 

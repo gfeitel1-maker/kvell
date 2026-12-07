@@ -3,7 +3,7 @@ import { forgetKept } from 'c/kvellDraft';
 import { forgetOrphans } from 'c/kvellAutosave';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { repeatWords } from 'c/kvellCalendarRules';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Special days that repeat weekly (R23) on the Calendar, and rooms with their own hours (R24). Every name is invented.
 const FRIDAYS = { id: 's-fri', date: '2026-12-04', repeatUntil: '2027-01-29', skippedDates: ['2026-12-25'], label: 'Friday early close', closed: false, openTime: null, closeTime: '15:30', roomIds: [] };

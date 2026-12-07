@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellApp from 'c/kvellApp';
-import { programCenter, SATURDAY, MONDAY } from '../../../../../../preview/testCenters';
+import { programCenter, SATURDAY, MONDAY } from 'kvell-test/testCenters';
 
 // Coverage on a closed Saturday with the Saturday Family Gym running (D106, R30), nobody covering
 // it yet. Invented.

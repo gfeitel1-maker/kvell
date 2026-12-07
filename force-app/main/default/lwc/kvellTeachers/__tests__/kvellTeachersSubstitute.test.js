@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeachers, { roleLabel } from 'c/kvellTeachers';
 import { coverOptions } from 'c/coverageRules';
-import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 // A substitute (TEACH-50): called in to cover, with no usual week. Every name is invented.
 const SUB = { id: 't-sam', name: 'Sam Spare', role: 'substitute', active: true };

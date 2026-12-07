@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellCoverPanel from 'c/kvellCoverPanel';
 import { coverOptions } from 'c/coverageRules';
-import { leadCenter as smallCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { leadCenter as smallCenter, MONDAY } from 'kvell-test/testCenters';
 
 function render(data, request, words) {
     const el = createElement('c-kvell-cover-panel', { is: KvellCoverPanel });

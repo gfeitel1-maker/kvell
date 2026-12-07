@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellTeacherDay from 'c/kvellTeacherDay';
 import { planDay } from 'c/coverageRules';
-import { smallCenter, awkwardCenter, MONDAY } from '../../../../../../preview/testCenters';
+import { smallCenter, awkwardCenter, MONDAY } from 'kvell-test/testCenters';
 
 function render(data, date = MONDAY, extra = {}) {
     const el = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
