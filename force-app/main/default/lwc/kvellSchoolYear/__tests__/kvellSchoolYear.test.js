@@ -557,7 +557,7 @@ const SCHOOL = ics(
 );
 
 describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => {
-    test('SETUP-93 SETUP-7 a day sent from an editor since closed, and not yet saved, counts: the same day again is refused, never sent twice', async () => {
+    test('SETUP-93 SETUP-7 a day sent from an editor since closed, and not yet saved: adding on that day again brings it back as sent, never sent twice', async () => {
         const el = render();
         const sent = saves(el);
         await click(el, '.day[data-date="2026-12-08"]');
@@ -567,9 +567,8 @@ describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => 
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="close-special"]');
         await click(el, '[data-action="add-special"]');
-        await type($(el, '[data-special="label"]'), 'Snow');
+        expect($(el, '[data-special="label"]').value).toBe('Snow');
         await click(el, '[data-save="special"]');
-        expect($$(el, '.editor .kv-error').map((e) => e.textContent)).toContain('Snow already closes the center that day: a special day must change something.');
         expect(sent()).toHaveLength(1);
     });
 
@@ -1041,3 +1040,40 @@ describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
         expect(sent()[0].record).toMatchObject({ id: 's-early', closed: true });
     });
 });
+
+describe('SHOW-134 a special day opened again while its save still waits', () => {
+    test('SETUP-42 SHOW-134 opening it again takes the save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-24"]');
+        await click(el, '[data-change="s-early"]');
+        await type($(el, '[data-special="label"]'), 'Early go', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        await click(el, '[data-change="s-early"]');
+        expect([$(el, '[data-special="label"]').value, sent().length]).toEqual(['Early go', 1]);
+        await type($(el, '[data-special="label"]'), 'Early home', 'change');
+        expect(sent()).toHaveLength(1);
+        const saved = center();
+        saved.center.specialDays = saved.center.specialDays.map((x) => (x.id === 's-early' ? { ...x, label: 'Early go' } : x));
+        await answer(el, saved);
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-early', label: 'Early home' });
+    });
+
+    test('SETUP-42 SHOW-134 a new special day opened again while it is being made comes back as sent: never added twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        await type($(el, '[data-special="label"]'), 'Snow', 'change');
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        await click(el, '[data-action="add-special"]');
+        expect([$(el, '[data-special="label"]').value, sent().length]).toEqual(['Snow', 1]);
+        await click(el, '[data-save="special"]');
+        expect(sent()).toHaveLength(1);
+    });
+});
+

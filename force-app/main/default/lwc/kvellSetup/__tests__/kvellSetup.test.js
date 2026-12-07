@@ -1176,26 +1176,24 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sentSecond()).toHaveLength(1);
     });
 
-    test('SETUP-7 a new special day sent, its editor closed before the answer, and the same day entered again is refused, not sent twice', async () => {
+    test('SETUP-7 SHOW-134 a new special day sent, its editor closed before the answer: Add special day brings it back as sent, so it is never sent twice', async () => {
         const el = render();
         const sent = saves(el);
-        const enterSnow = async () => {
-            await click(el, '.add-special');
-            await type(special(el, 'label'), 'Snow');
-            await type(special(el, 'date'), '2026-12-18');
-            await click(el, '[data-save="special"]');
-        };
         await open(el, 'special');
-        await enterSnow();
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Snow');
+        await type(special(el, 'date'), '2026-12-18');
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="close-special"]');
-        await enterSnow();
-        expect(errors(el).slice(1)).toEqual(['Snow already closes the center that day: a special day must change something.']);
+        await click(el, '.add-special');
+        expect([special(el, 'label').value, $(el, '[role="status"]').textContent]).toEqual(['Snow', 'Saving…']);
+        await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
-        // Refused, the first one is gone: the same day can be entered again. Its editor closed, the
-        // answer is still said, and what was typed is kept (SHOW-134).
+        // Refused, the answer is said in the editor it came back to, what was typed kept; its press sends it again.
         await answer(el, center(), { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved. What you typed is kept; open it again to finish.");
+        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved. What you typed is still here.");
+        expect(special(el, 'label').value).toBe('Snow');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(2);
     });
@@ -1312,11 +1310,11 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'date'), '2027-01-04');
         await click(el, '[data-save="special"]');
         await click(el, '[data-action="close-special"]');
-        await click(el, '.add-special');
+        await click(el, '[data-edit="s-old"]');
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: ['r-tod'] });
         await answer(el, part, { ok: false });
-        expect($(el, '.editor h3').textContent).toBe('Add special day');
+        expect($(el, '.editor h3').textContent).toBe('Change Thanksgiving');
         expect(sent()).toHaveLength(2);
     });
 
@@ -1865,3 +1863,42 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         expect(sent().map((c) => c.record.timeZone)).toEqual(['America/Denver']);
     });
 });
+
+describe('SHOW-134 an editor opened again while its save still waits', () => {
+    test('SETUP-7 SHOW-134 a special day opened again while its save waits takes that save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await open(el, 'special');
+        await click(el, '[data-edit="s-new"]');
+        await type(special(el, 'label'), 'Staff day');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
+        await click(el, '[data-edit="s-new"]');
+        expect([special(el, 'label').value, sent().length, $(el, '[role="status"]').textContent]).toEqual(['Staff day', 1, 'Saving…']);
+        await type(special(el, 'label'), 'Staff morning');
+        await leave(special(el, 'label'));
+        expect(sent()).toHaveLength(1);
+        const made = center();
+        made.center.specialDays = made.center.specialDays.map((x) => (x.id === 's-new' ? { ...x, label: 'Staff day' } : x));
+        await answer(el, made, { which: 0 });
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 's-new', label: 'Staff morning' });
+    });
+
+    test('SETUP-7 SHOW-134 a section left and opened again while its save waits keeps that save: it never hands it away, so nothing is sent twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await type(field(el, 'name'), 'Hill House');
+        await leave(field(el, 'name'));
+        expect(sent()).toHaveLength(1);
+        await open(el, 'special');
+        await open(el, 'center');
+        expect([field(el, 'name').value, sent().length]).toEqual(['Hill House', 1]);
+        const named = center();
+        named.center = { ...named.center, name: 'Hill House' };
+        await answer(el, named);
+        expect(sent()).toHaveLength(1);
+    });
+});
+

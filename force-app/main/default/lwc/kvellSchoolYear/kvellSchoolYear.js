@@ -11,12 +11,12 @@ import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     placedHours, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
-import { start, resume, keptOf, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack } from 'c/kvellSpecialDayEditor';
 
 const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
 
@@ -711,10 +711,19 @@ export default class KvellSchoolYear extends LightningElement {
     openEditor(held) {
         this.closeSpecialEditor();
         this.closePlacing();
-        this.special = followSpecial(openSpecial(held, this.chosen, this.chosen), this.source);
         this.removing = NOT_ASKING;
-        this.status = '';
         this.editorFocus = 'first';
+        // Its save still waiting from before it was closed comes back to it: never sent twice (SHOW-134).
+        const fresh = specialDayDraft(held ?? null, this.chosen);
+        const back = takeBack(this.saves, specialKey(fresh, this.chosen), fresh);
+        if (back.st) {
+            this.saves = back.saves;
+            this.special = back.st;
+            this.status = SAVING;
+            return;
+        }
+        this.special = followSpecial(openSpecial(held, this.chosen, this.chosen), this.source);
+        this.status = '';
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
@@ -972,8 +981,18 @@ export default class KvellSchoolYear extends LightningElement {
         this.removing = NOT_ASKING;
         this.removingPlaced = null;
         this.programId = id;
-        const back = kept(`calendar:program:${id}`);
         const held = this.programs.find((p) => p.id === id);
+        // Its save still waiting from before it was closed comes back to it: never sent twice (SHOW-134).
+        const taken = takeBack(this.saves, `calendar:program:${id}`, this.programDraft(held));
+        if (taken.st) {
+            this.saves = taken.saves;
+            this.programEd = taken.st;
+            this.removingProgram = false;
+            this.status = SAVING;
+            this.focusAfter = '.kv-panel-title';
+            return;
+        }
+        const back = kept(`calendar:program:${id}`);
         this.programEd = back ? resume(back) : start(this.programDraft(held));
         if (back && held) this.programEd = follow(this.programEd, this.programDraft(held), nameOf(held));
         this.removingProgram = false;
@@ -1433,12 +1452,20 @@ export default class KvellSchoolYear extends LightningElement {
         this.closeSpecialEditor();
         this.closePlacing();
         const key = this.placingKey(draft);
-        const back = kept(key);
-        this.placingEd = back ? resume(back) : start(draft);
         this.removingPlaced = null;
         this.removing = NOT_ASKING;
-        this.status = '';
         this.focusAfter = '.placing-title';
+        // Its save still waiting from before it was closed comes back to it: never placed twice (SHOW-134).
+        const taken = takeBack(this.saves, key, draft);
+        if (taken.st) {
+            this.saves = taken.saves;
+            this.placingEd = taken.st;
+            this.status = SAVING;
+            return;
+        }
+        const back = kept(key);
+        this.placingEd = back ? resume(back) : start(draft);
+        this.status = '';
         if (back && heldReason(this.placingEd) !== 'refused') this.finishPlacing(false);
     }
 

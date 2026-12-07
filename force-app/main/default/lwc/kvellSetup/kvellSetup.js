@@ -10,7 +10,7 @@ import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
-import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack } from 'c/kvellSpecialDayEditor';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -1039,10 +1039,19 @@ export default class KvellSetup extends LightningElement {
      */
     openEditor(held) {
         this.closeSpecialEditor();
-        this.special = followSpecial(openSpecial(held, ''), this.source);
         this.removing = NOT_ASKING;
-        this.status = '';
         this.editorFocus = 'first';
+        // Its save still waiting from before it was closed comes back to it: never sent twice (SHOW-134).
+        const fresh = specialDayDraft(held ?? null, '');
+        const back = takeBack(this.saves, specialKey(fresh, ''), fresh);
+        if (back.st) {
+            this.saves = back.saves;
+            this.special = back.st;
+            this.status = SAVING;
+            return;
+        }
+        this.special = followSpecial(openSpecial(held, ''), this.source);
+        this.status = '';
         // A draft kept from before is checked again: its errors show, or it is sent.
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }

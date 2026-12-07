@@ -3,9 +3,9 @@ import { Word, word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { shortDate } from 'c/kvellDateTime';
-import { NOT_SAVED_YET, start, resume, finish, answer, follow, isWaiting } from 'c/kvellAutosave';
-import { kept } from 'c/kvellDraft';
-import { idsOf, madeBy, aboutFor, waitingFor } from 'c/kvellSaveTracker';
+import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting } from 'c/kvellAutosave';
+import { kept, letGo } from 'c/kvellDraft';
+import { idsOf, madeBy, aboutFor, waitingFor, forget, waiting } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 
 const TIMES = ['openTime', 'closeTime'];
@@ -31,6 +31,23 @@ const daysIn = (data) => data?.center?.specialDays ?? [];
 /** Where a special day's draft is kept while the admin is away (kvellDraft): by its id, or a new one by where it was added. */
 export function specialKey(draft, where = '') {
     return `specialDay:${draft?.id ?? `new${where ? `:${where}` : ''}`}`;
+}
+
+/**
+ * An editor opened again while its save, handed to the screen (`saves`) when it closed, still waits
+ * (SHOW-134): that save comes back into the editor, answered there, so nothing is sent twice (nor a new
+ * record made twice); a change kept after it is the draft, and goes once the save is answered. `key`
+ * is where the editor's draft is kept; `fresh` the draft it would otherwise open on. Returns
+ * { saves, st }: `st` null when none of the screen's saves is this editor's.
+ */
+export function takeBack(saves, key, fresh) {
+    const mine = forget(saves, (about) => about?.key !== key);
+    if (!waiting(mine)) return { saves, st: null };
+    const back = kept(key);
+    letGo(key);
+    const last = waitingFor(mine).at(-1);
+    const ed = { draft: back?.draft ?? last.draft, baseline: last.draft };
+    return { saves: forget(saves, { key }), st: { ...start(fresh), ed, saves: mine, again: true, status: SAVING } };
 }
 
 /** The editor opened on `held` (or a new day on `date`): a draft kept from before comes back as it was. */

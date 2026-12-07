@@ -706,3 +706,37 @@ describe('SHOW-134 review: programs and placings', () => {
         expect(sent().map((c) => c.record.roomId)).toEqual(['r-tod']);
     });
 });
+
+describe('SHOW-134 a program or placing opened again while its save still waits', () => {
+    test('SETUP-84 SHOW-134 a program opened again takes its waiting save back: answered there, never sent twice; a change after it goes once it is answered', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '[data-program="p-gym"]');
+        await type($(el, '[data-program="place"]'), 'Big gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-program="p-club"]');
+        await click(el, '[data-program="p-gym"]');
+        expect([$(el, '[data-program="place"]').value, sent().length]).toEqual(['Big gym', 1]);
+        await type($(el, '[data-program="place"]'), 'Bigger gym', 'change');
+        expect(sent()).toHaveLength(1);
+        await answer(el, center({ programs: [{ ...GYM, place: 'Big gym' }, CLUB] }));
+        expect(sent()).toHaveLength(2);
+        expect(sent()[1].record).toMatchObject({ id: 'p-gym', place: 'Bigger gym' });
+    });
+
+    test('SETUP-86 SHOW-134 a placing opened again while it is being placed comes back as sent: never placed twice', async () => {
+        const el = render();
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-16"]');
+        await click(el, '[data-action="place-program"]');
+        await choose($(el, '[data-place="programId"]'), 'p-gym');
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-placing"]');
+        await click(el, '[data-action="place-program"]');
+        expect([$(el, '[data-place="programId"]').value, sent().length]).toEqual(['p-gym', 1]);
+        await click(el, '[data-action="place-it"]');
+        expect(sent()).toHaveLength(1);
+    });
+});
+
