@@ -1,5 +1,6 @@
 import { clock, NO_NAME } from 'c/kvellGrid';
 import { word, Word } from 'c/kvellWords';
+import { checkTimes } from 'c/coverageRules';
 
 /**
  * A room and its age groups in words, shared by the Rooms screen and one room's week so both say
@@ -140,7 +141,7 @@ function checkTime(value, key, label, errors) {
  * A room's draft (as typed) checked: { errors, record }. errors maps a field to what is wrong in
  * words; record is the room in the rules' shape when there are none.
  */
-export function checkRoom(draft, words) {
+export function checkRoom(draft, words, center = {}) {
     const errors = {};
     checkName(draft.name, errors);
     const displayOrder = readWhole(draft.displayOrder);
@@ -155,6 +156,8 @@ export function checkRoom(draft, words) {
         if (blank(draft.napStart) !== blank(draft.napEnd)) errors[blank(draft.napStart) ? 'napStart' : 'napEnd'] = `Enter both ${word('nap', words)} times, or neither.`;
         else if (!blank(draft.napStart) && draft.napEnd <= draft.napStart) errors.napEnd = `${nap} end must be after ${word('nap', words)} start.`;
     }
+    const hours = 'openTime' in draft || 'closeTime' in draft;
+    if (hours) Object.assign(errors, hoursErrors(draft, center));
     if (Object.keys(errors).length) return { errors, record: null };
     const record = {
         name: draft.name.trim(),
@@ -165,7 +168,30 @@ export function checkRoom(draft, words) {
         active: draft.active,
         ageGroupIds: [...draft.ageGroupIds]
     };
+    // ROOMS-40: the room's own hours go with it; a blank one is saved blank (the center's).
+    if (hours) Object.assign(record, { openTime: draft.openTime || null, closeTime: draft.closeTime || null });
     return { errors, record: draft.id ? { id: draft.id, ...record } : record };
+}
+
+/**
+ * ROOMS-40: a room's own hours, checked as Salesforce checks them (on 5-minute marks, closing after
+ * opening), a blank one standing for the center's, so a room closing before the center opens is refused.
+ */
+function hoursErrors(draft, center) {
+    const errors = {};
+    for (const key of ['openTime', 'closeTime']) {
+        const refused = draft[key] ? checkTimes(draft[key], '24:00') : null;
+        if (refused) errors[key] = refused === 'notOnFiveMinutes' ? 'Use a time on a 5-minute mark, such as 6:30 or 6:35.' : 'Enter a time, or leave it blank.';
+    }
+    if (Object.keys(errors).length || (!draft.openTime && !draft.closeTime)) return errors;
+    const open = draft.openTime || center.openTime;
+    const close = draft.closeTime || center.closeTime;
+    if (open && close && checkTimes(open, close)) {
+        errors.closeTime = draft.openTime && draft.closeTime
+            ? 'Closing must be after opening.'
+            : `Closing must be after opening: the center's ${draft.openTime ? 'closing' : 'opening'} time is ${clock(draft.openTime ? close : open)}.`;
+    }
+    return errors;
 }
 
 /** An age group's draft checked, the same way. */
