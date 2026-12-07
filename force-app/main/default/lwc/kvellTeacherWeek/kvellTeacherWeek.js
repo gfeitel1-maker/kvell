@@ -1,5 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus } from 'c/coverageRules';
+import { addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus } from 'c/coverageRules';
+import { heldDay } from 'c/coverageHeld';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
 import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
@@ -565,31 +566,20 @@ export function buildWeek({ data, today, teacherId, offset }) {
     const weekStart = addDays(today, 1 - weekdayOf(today) + 7 * offset);
     // The center's open days, as one room's week shows them (every day, each closed, when it opens on none).
     const open = weekDays(data.center);
-    const held = (date) => !data.range || (date >= data.range.from && date <= data.range.to);
     // TEACH-55: a day the center doesn't open is shown too when this teacher covers a special program
     // running on it (R30), so a Saturday program is on their week.
     const inProgram = (weekday) => {
-        const date = addDays(weekStart, weekday - 1);
-        if (!held(date)) return false;
-        try {
-            const plan = planDay(data, date);
-            return dayStatus(plan) === 'programsOnly' && (plan.teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
-        } catch {
-            return false;
-        }
+        const { plan } = heldDay(data, addDays(weekStart, weekday - 1));
+        return Boolean(plan) && dayStatus(plan) === 'programsOnly' && (plan.teachers.find((t) => t.teacherId === teacherId)?.segments.length ?? 0) > 0;
     };
     const weekdays = [1, 2, 3, 4, 5, 6, 7].filter((weekday) => open.includes(weekday) || inProgram(weekday));
 
     const days = weekdays.map((weekday) => {
         const date = addDays(weekStart, weekday - 1);
         const day = { weekday, date, state: 'open', segments: [], hours: null };
-        if (!held(date)) return { ...day, state: 'notLoaded' };
-        let plan;
-        try {
-            plan = planDay(data, date);
-        } catch {
-            return { ...day, state: 'unworkable' };
-        }
+        const held = heldDay(data, date);
+        if (held.status !== 'planned') return { ...day, state: held.status };
+        const { plan } = held;
         const mine = plan.teachers.find((t) => t.teacherId === teacherId);
         // A closed day stays closed for moving blocks (TEACH-41); with this teacher in a special program
         // that day, their time there is still drawn (TEACH-55).

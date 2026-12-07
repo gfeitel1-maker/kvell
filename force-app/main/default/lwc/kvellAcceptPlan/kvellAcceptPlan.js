@@ -1,4 +1,5 @@
 import { addDays, checkTimes, isOpenOn } from 'c/coverageRules';
+import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
 import { word } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
@@ -73,9 +74,18 @@ export function alreadyAbsent(absences, record, exceptId = null) {
     return (absences ?? []).some((a) => (exceptId == null || a.id !== exceptId) && a.teacherId === record.teacherId && a.date === record.date && overlaps(a, record));
 }
 
-/** Is this date inside the records held (all of them when the data doesn't say which): LEAVE-22. */
-export function isHeld(range, date) {
-    return !range?.from || !range?.to || (date >= range.from && date <= range.to);
+// Is this date inside the records held: coverageHeld's one answer (LEAVE-22), handed on for the Time off screen.
+export { isHeld };
+
+const DONE = ['setAside', 'accepted', 'replaced'];
+
+/**
+ * A request still to process: new, or with a status Kvell doesn't know (blank or odd values pass
+ * through from the records, DATA-2). The home, the list of screens and the Time off screen's New
+ * filter all count with this, so their numbers agree.
+ */
+export function isNew(request) {
+    return !DONE.includes(request?.status);
 }
 
 // ---------- a request's form ----------

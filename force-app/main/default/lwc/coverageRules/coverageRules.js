@@ -188,15 +188,29 @@ export function planDay(data, date) {
     return kept.plans.get(date);
 }
 
-// Per data set: a plain copy of it, and the plans already worked out from it. Every screen that
-// shows a day shares its one plan, so a reload (a new data set) plans each day at most once.
-// Records are never changed in place (a change makes a new data set), and nobody changes a plan,
-// so what is kept stays right.
+// Per data set: a plain copy of it, the plans already worked out from it, the slot-by-slot working
+// behind a day once Assign cover has asked about it (`work`), and each day's usual room blocks.
+// Every screen that shows a day shares its one plan, so a reload (a new data set) plans each day at
+// most once, and Assign cover asks about a day's stretches without planning it again (ACT-15). The
+// working is kept only for the days Assign cover asks about (it holds every teacher's slots, too much
+// to keep for every day a calendar shows). Records are never changed in place (a change makes a new
+// data set), and nobody changes a plan, so what is kept stays right.
 const keptByData = new WeakMap();
 
 function keptFor(data) {
-    if (!keptByData.has(data)) keptByData.set(data, { plain: plainCopy(data), plans: new Map() });
+    if (!keptByData.has(data)) keptByData.set(data, { plain: plainCopy(data), plans: new Map(), work: new Map(), usual: new Map() });
     return keptByData.get(data);
+}
+
+/** The day's working (analyse's answer), worked out once per data set and date; its plan is planDay's. */
+function workFor(data, date) {
+    const kept = keptFor(data);
+    if (!kept.work.has(date)) {
+        const work = analyse(kept.plain, date);
+        if (!kept.plans.has(date)) kept.plans.set(date, work.plan);
+        kept.work.set(date, { ...work, plan: kept.plans.get(date) });
+    }
+    return kept.work.get(date);
 }
 
 /**
@@ -563,6 +577,10 @@ export function specialDayDates(d, from, to) {
     return out;
 }
 
+// A program day repeats as a special day does (R23), so these two only hand on to specialDay*. They
+// stay as names of their own because four screens (the Calendar, the school year, the Calendar's rules
+// and the messages) ask about program days, and a reader there shouldn't have to know the repeat is shared.
+
 /** R27: whether a special program's day falls on a date: its own date or a weekly repeat, as R23. */
 export function programDayOccurs(programDay, date) {
     return specialDayOccurs(programDay, date);
@@ -571,14 +589,6 @@ export function programDayOccurs(programDay, date) {
 /** R27: every date from `from` to `to` (both included) a special program's day falls on, repeats included. */
 export function programDayDates(programDay, from, to) {
     return specialDayDates(programDay, from, to);
-}
-
-/**
- * R27: the special programs running on a date, as plan.rooms holds them (kind 'program'), in their
- * order. The day's plan is worked out once and shared, as planDay's is.
- */
-export function programsOn(data, date) {
-    return planDay(data, date).rooms.filter((r) => r.kind === 'program');
 }
 
 /**
@@ -842,15 +852,23 @@ function homeRoomOf(ctx, teacher) {
  * Read-only: the usual room blocks that apply on a date, as { teacherId, roomId, start, end }, by
  * the same test homeRoomOf uses (R1's weekday and effective dates, usable times, an active teacher
  * in an active room that isn't closed that day). Empty on a closed day. For screens that need to
- * know who is usually in a room at a time, not just each teacher's longest room.
+ * know who is usually in a room at a time, not just each teacher's longest room. Worked out once per
+ * data set and date (ACT-15), so the list and its entries are frozen: they are shared.
  */
 export function usualRoomBlocks(data, date) {
-    const ctx = prepare(keptFor(data).plain, date);
-    if (ctx.closed) return [];
-    return ctx.usualBlocks
-        .filter((b) => b.kind === 'room' && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
-        .filter((b) => ctx.teachersById.get(b.teacherId)?.active && ctx.roomsById.get(b.roomId)?.active && !hoursFor(ctx, b.roomId).closed)
-        .map((b) => ({ teacherId: b.teacherId, roomId: b.roomId, start: b.start, end: b.end }));
+    const kept = keptFor(data);
+    if (!kept.usual.has(date)) kept.usual.set(date, findUsualRoomBlocks(prepare(kept.plain, date)));
+    return kept.usual.get(date);
+}
+
+function findUsualRoomBlocks(ctx) {
+    if (ctx.closed) return Object.freeze([]);
+    return Object.freeze(
+        ctx.usualBlocks
+            .filter((b) => b.kind === 'room' && blockApplies(b, ctx) && !checkTimes(b.start, b.end))
+            .filter((b) => ctx.teachersById.get(b.teacherId)?.active && ctx.roomsById.get(b.roomId)?.active && !hoursFor(ctx, b.roomId).closed)
+            .map((b) => Object.freeze({ teacherId: b.teacherId, roomId: b.roomId, start: b.start, end: b.end }))
+    );
 }
 
 /**
@@ -1374,13 +1392,14 @@ const COLLATOR = new Intl.Collator('en', { sensitivity: 'base' });
  * R14: everyone who could be chosen to cover a room for a time, alphabetically. Kvell never ranks,
  * recommends or pre-selects (D23). For each teacher: plain facts about where they are in that
  * window, and what choosing them would do to other rooms (D36). No absence reasons (D25).
+ * The day's working is kept per data set and date, so asking about several stretches of one day
+ * plans it once (ACT-15). A request the rules refuse (coverRefusal) throws a CoverRefused; ask
+ * coverRefusal first to get the refusal as a value.
  */
 export function coverOptions(data, date, roomId, start, end) {
-    const refused = checkTimes(start, end);
-    if (refused) throw new Error(`Refused: ${refused}`);
-    const work = analyse(keptFor(data).plain, date);
-    // R29: a special program running that day is chosen like a room.
-    if (!work.ctx.roomsById.get(roomId)?.active && !work.ctx.runningById.has(roomId)) throw new Error('Refused: noSuchRoom');
+    const refused = coverRefusal(data, date, roomId, start, end);
+    if (refused) throw new CoverRefused(refused);
+    const work = workFor(data, date);
     const teachers = work.ctx.teachers
         .filter((t) => t.active)
         .sort((a, b) => COLLATOR.compare(a.name ?? '', b.name ?? '') || byKey(a.id, b.id));
@@ -1390,6 +1409,27 @@ export function coverOptions(data, date, roomId, start, end) {
         facts: factsInWindow(work.plan, teacher.id, roomId, start, end),
         effects: effectsOf(work, teacher, roomId, start, end)
     }));
+}
+
+/**
+ * R11, R14: why the rules refuse to list who could cover a stretch, as a value: the times' refusal
+ * (notATime, notOnFiveMinutes, endNotAfterStart), or noSuchRoom when the place is neither an active
+ * room nor a special program running that day (R29); null when coverOptions answers.
+ */
+export function coverRefusal(data, date, roomId, start, end) {
+    const refused = checkTimes(start, end);
+    if (refused) return refused;
+    const { ctx } = workFor(data, date);
+    return ctx.roomsById.get(roomId)?.active || ctx.runningById.has(roomId) ? null : 'noSuchRoom';
+}
+
+/** What coverOptions throws for a request the rules refuse; `kind` is coverRefusal's answer. */
+export class CoverRefused extends Error {
+    constructor(kind) {
+        super(`Refused: ${kind}`);
+        this.name = 'CoverRefused';
+        this.kind = kind;
+    }
 }
 
 /**

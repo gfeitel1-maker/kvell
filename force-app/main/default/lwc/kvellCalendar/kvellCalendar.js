@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { addDays, weekdayOf, planDay, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { addDays, weekdayOf, specialDaysOn, dayStatus } from 'c/coverageRules';
+import { heldDay, holdsAll } from 'c/coverageHeld';
 import { spoken } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder } from 'c/coveragePlaces';
 import { word, Word, count } from 'c/kvellWords';
@@ -100,7 +101,7 @@ export default class KvellCalendar extends LightningElement {
         }
         const shown = this.view.shown;
         const range = this.input.data?.range;
-        if (!shown || !range || (shown.from >= range.from && shown.to <= range.to)) return;
+        if (!shown || !range || holdsAll(range, shown.from, shown.to)) return;
         const key = `${shown.from}|${shown.to}`;
         if (key === this.asked) return;
         this.asked = key;
@@ -158,9 +159,8 @@ export default class KvellCalendar extends LightningElement {
      */
     roomsUnder(date) {
         const { data } = this.input;
-        const range = data.range;
-        if (range && (date < range.from || date > range.to)) return [];
-        const plan = planDay(data, date);
+        const { plan } = heldDay(data, date);
+        if (!plan) return [];
         // A closed day lists only the special programs running on it (R30).
         if (dayStatus(plan) === 'closed') return [];
         // The rooms and the special programs, programs after the rooms, in the shared order (R27, R35).
@@ -188,9 +188,8 @@ export default class KvellCalendar extends LightningElement {
      */
     withPrograms(day, isWeek) {
         const { data } = this.input;
-        const range = data?.range;
-        if (!data || (range && (day.date < range.from || day.date > range.to))) return day;
-        const plan = planDay(data, day.date);
+        const { plan } = heldDay(data, day.date);
+        if (!plan) return day;
         const programs = plan.rooms.filter((r) => r.kind === 'program');
         if (!programs.length) return day;
         const words = data.words;

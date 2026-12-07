@@ -6,8 +6,9 @@ import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import USER_ID from '@salesforce/user/Id';
 import { toCenterData, noticeOf } from 'c/kvellRecords';
-import { AFTER, windowAround, centeredOn, saveSequence } from 'c/kvellSave';
-import { addDays, todayIn, weekdayOf } from 'c/coverageRules';
+import { saveSequence } from 'c/kvellSave';
+import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
+import { todayIn } from 'c/coverageRules';
 
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
 
@@ -76,7 +77,9 @@ export default class KvellSalesforceApp extends LightningElement {
         await this.load(utc);
         // Only when what is held is still this load's (a screen may have asked for other dates meanwhile).
         const held = this.data?.range;
-        if (held && this.centeredOn() === utc && (`${this.today.slice(0, 7)}-01` < held.from || addDays(this.today, AFTER) > held.to)) await this.load(this.today);
+        if (!held || this.centeredOn() !== utc) return;
+        const needed = neededForToday(this.today);
+        if (!holdsAll(held, needed.from, needed.to)) await this.load(this.today);
     }
 
     /** Nothing could be loaded as Kvell opened: offered as Try again, since no screen can ask until something is held. */
@@ -173,10 +176,8 @@ export default class KvellSalesforceApp extends LightningElement {
         }
         if (now === this.today) return;
         this.today = now;
-        const monday = addDays(now, 1 - weekdayOf(now));
-        const monthStart = `${now.slice(0, 7)}-01`;
-        const held = this.loading ?? this.data.range;
-        if ((monthStart < monday ? monthStart : monday) < held.from || addDays(now, AFTER) > held.to) this.load(now);
+        const needed = neededForToday(now);
+        if (!holdsAll(this.loading ?? this.data.range, needed.from, needed.to)) this.load(now);
     }
 
     /**

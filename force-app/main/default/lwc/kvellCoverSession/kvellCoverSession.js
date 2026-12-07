@@ -1,4 +1,4 @@
-import { coverOptions } from 'c/coverageRules';
+import { coverOptions, coverRefusal } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { NO_NAME, spoken, coverRemovedText, alsoCoverTimes } from 'c/kvellGrid';
 import { placesById, placeName, nextPlaceUnder, coverPlaceFields } from 'c/coveragePlaces';
@@ -41,12 +41,8 @@ export function assignCover({ data, date, plan, dayCovers = [], request }) {
         .map((c) => ({ id: c.id, name: teacherName(data, c.teacherId), start: c.start, end: c.end }))
         .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name));
     if (request.assign === false) return { options: [], covers, staffing, refused: false };
-    try {
-        return { options: coverOptions(data, date, request.roomId, request.start, request.end), covers, staffing, refused: false };
-    } catch (e) {
-        if (!String(e?.message).startsWith('Refused:')) throw e;
-        return { options: [], covers, staffing, refused: true };
-    }
+    if (coverRefusal(data, date, request.roomId, request.start, request.end)) return { options: [], covers, staffing, refused: true };
+    return { options: coverOptions(data, date, request.roomId, request.start, request.end), covers, staffing, refused: false };
 }
 
 /**

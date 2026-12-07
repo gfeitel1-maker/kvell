@@ -1,10 +1,11 @@
 import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import KvellApp from 'c/kvellApp';
-import { roundUp, daySheet, changedRooms, programWhere } from 'c/kvellRoundUp';
+import { roundUp } from 'c/kvellRoundUp';
+import { daySheet, changedRooms } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'c/coverageRules';
-import { problemStretches, problemWords } from 'c/kvellGrid';
+import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
 import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
 // Special programs (D106) on Today: listed and counted like a room, said on a closed day, printed.
@@ -125,9 +126,9 @@ describe('special programs on Today', () => {
         lead.center = { ...lead.center, leadRequired: true };
         expect(roundUp({ data: lead, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.map((r) => r.id)).not.toContain('nolead-home-p-club');
         // Where a program is, as the screens say it after its name.
-        expect(programWhere(programCenter(), 'p-gym')).toBe('in the Gym');
-        expect(programWhere(programCenter(), 'p-club')).toBe('in Pre-K');
-        const typed = (place) => programWhere(programCenter({ programs: programs({ place }) }), 'p-gym');
+        expect(programPlaceText(programCenter(), 'p-gym')).toBe('in the Gym');
+        expect(programPlaceText(programCenter(), 'p-club')).toBe('in Pre-K');
+        const typed = (place) => programPlaceText(programCenter({ programs: programs({ place }) }), 'p-gym');
         expect(typed('the big hall')).toBe('in the big hall');
         expect(typed('Room 4')).toBe('in Room 4');
         expect(typed('')).toBe('');

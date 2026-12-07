@@ -1,7 +1,8 @@
 import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
-import { programWhere } from 'c/kvellRoundUp';
+import { isHeld } from 'c/coverageHeld';
+import { programPlaceText } from 'c/kvellGrid';
 import { placesById, isProgram } from 'c/coveragePlaces';
 import { clock, longDate } from 'c/kvellDateTime';
 
@@ -40,7 +41,7 @@ export function dayOf(data, teacherId, date) {
         if (s.roomIds) seg.roomIds = [...s.roomIds];
         if (s.coverId) seg.covering = true;
         // MSG-40: time in a special program keeps where the program is, so moving it is a change to tell.
-        if (s.roomId && isProgram(data, s.roomId)) seg.at = programWhere(data, s.roomId);
+        if (s.roomId && isProgram(data, s.roomId)) seg.at = programPlaceText(data, s.roomId);
         const last = out[out.length - 1];
         if (last && last.end === seg.start && sameKind(last, seg)) last.end = seg.end;
         else out.push(seg);
@@ -135,10 +136,9 @@ export function channelFor(teacher, center) {
  */
 export function draftsFor({ before, after, change, today }) {
     if (!before || !after || !today || change?.firstSetup) return [];
-    const holds = (data, date) => !data.range || (date >= data.range.from && date <= data.range.to);
     const pairs = new Map();
     for (const t of touchedBy(change, before, today)) {
-        if (t.date < today || !holds(before, t.date) || !holds(after, t.date)) continue;
+        if (t.date < today || !isHeld(before.range, t.date) || !isHeld(after.range, t.date)) continue;
         const ids = t.teacherId ? [t.teacherId] : (after.teachers ?? []).map((x) => x.id);
         for (const teacherId of ids) pairs.set(`${teacherId}|${t.date}`, { teacherId, date: t.date });
     }
@@ -273,7 +273,7 @@ function roomName(data, roomId, at) {
     const program = place?.kind === 'program' ? (data.programs ?? []).find((p) => p.id === roomId) : null;
     if (!program) return `${aWord('room', data.words)} no longer listed`;
     // MSG-40: where it was when the stretch was kept (`at`), so a program moved says both places.
-    const where = typeof at === 'string' ? at : programWhere(data, program.id);
+    const where = typeof at === 'string' ? at : programPlaceText(data, program.id);
     return `${program.name?.trim() || `${aWord('program', data.words)} no longer listed`}${where ? ` ${where}` : ''}`;
 }
 
