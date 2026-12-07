@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { planDay, addDays, weekdayOf, toMinutes, toTime, checkTimes, problemSubjects, openWeekdays, dayStatus } from 'c/coverageRules';
 import { PX_PER_MINUTE, NO_NAME, hourMarks, spoken, coverRemovedText, weekDays, closedDayText } from 'c/kvellGrid';
 import { placesById, placeName, coverPlaceId } from 'c/coveragePlaces';
-import { canMove, moveRefusal, moveChange, blockWhat, moveForm } from 'c/kvellTeachers';
+import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, aWord, closedDaySentence } from 'c/kvellWords';
 import { weekLabel } from 'c/kvellDates';
 
@@ -218,6 +218,11 @@ export default class KvellTeacherWeek extends LightningElement {
         return (this.input.data?.usualBlocks ?? []).find((b) => b.id === id);
     }
 
+    /** Block `b` moved or copied to `to` by the usual-schedule rules: refused in words, nothing to do, or the change to send. */
+    plan(b, to, copy) {
+        return planChange(this.input.data, this.input.today, { action: copy ? 'copy' : 'move', blockId: b.id, to });
+    }
+
     // ---------- dragging a usual block (TEACH-40 to TEACH-42) ----------
 
     /** A usual block pressed with a mouse or pen may be dragged; touch keeps the block's Move… and Copy…. */
@@ -257,15 +262,15 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /**
      * Why a block can't be dropped at `to` on the week shown (TEACH-41): a day not open on the week
-     * (closed, not loaded, can't be worked out), the usual-schedule rules (moveRefusal), and the hours
-     * drawn for that day, so the grey of closed time is never a place to drop.
+     * (closed, not loaded, can't be worked out), the usual-schedule rules (kvellUsualSchedule), and the
+     * hours drawn for that day, so the grey of closed time is never a place to drop.
      */
     dropRefusal(b, to, copy) {
         const column = this.view.columns.find((c) => c.date === to.date);
         if (column.state === 'closed') return closedDaySentence(column.listLabel, this.input.data.words);
         if (column.state !== 'open') return `${column.listLabel} isn't loaded yet.`;
-        const refused = moveRefusal(this.input.data, b, to, { copy, today: this.input.today });
-        if (refused) return refused.text;
+        const plan = this.plan(b, to, copy);
+        if (!plan.ok) return plan.why;
         const { open, close } = column.hours;
         if (toMinutes(to.start) < toMinutes(open) || toMinutes(to.end) > toMinutes(close)) {
             return `That reaches outside the hours on ${column.listLabel}, ${spoken(open, close)}.`;
@@ -302,11 +307,16 @@ export default class KvellTeacherWeek extends LightningElement {
 
     /** One change through the door, with its own token, said in words now and settled by its answer. */
     save(b, to, copy, focus) {
-        const moved = moveChange(this.input.data, b, to, { copy, today: this.input.today });
+        const moved = this.plan(b, to, copy);
         this.menu = null;
         this.focusNext = focus;
-        if (!moved) {
-            this.status = 'Nothing changed.';
+        if (!moved.ok) {
+            // Checked before it is sent (dropRefusal, saveMove), so only records changed meanwhile reach here.
+            this.status = `${moved.why} Nothing was ${copy ? 'copied' : 'moved'}.`;
+            return;
+        }
+        if (!moved.change) {
+            this.status = moved.said;
             return;
         }
         const token = `teacher-week-${++tokens}`;
@@ -377,9 +387,9 @@ export default class KvellTeacherWeek extends LightningElement {
         const { blockId, segKey, mode, form } = this.menu;
         const b = this.blockById(blockId);
         const copy = mode === 'copy';
-        const refused = moveRefusal(this.input.data, b, form, { copy, today: this.input.today });
-        if (refused) {
-            this.menu = { ...this.menu, errors: { [refused.field]: refused.text } };
+        const plan = this.plan(b, form, copy);
+        if (!plan.ok) {
+            this.menu = { ...this.menu, errors: plan.errors };
             this.focusNext = '[data-move-field][aria-invalid="true"]';
             return;
         }

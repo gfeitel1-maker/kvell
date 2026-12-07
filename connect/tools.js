@@ -1,25 +1,23 @@
 /**
  * What an assistant (over MCP) or a person (on the command line) can do with Kvell: one list, the
  * same names and inputs in both (API-18). Each answer is worked out by the screens' own plain
- * JavaScript (coverageRules, kvellRoundUp, kvellGrid, kvellMessages) and said in the center's words;
+ * JavaScript (coverageRules, kvellRoundUp, kvellGrid, kvellMessages, kvellAcceptPlan) and said in the center's words;
  * each tool's description says what its answer is and what it is not (API-7).
  *
  * A tool's run(session, args, { confirm }) answers { text } or { text, error: true }, or { ask } when
  * Kvell asks first (nothing was done): { message, would, confirm, minutes }.
  */
-import { planDay, coverOptions, checkTimes, addDays, weekdayOf, toMinutes, dayStatus, isOpenOn } from 'c/coverageRules';
+import { planDay, coverOptions, addDays, weekdayOf, toMinutes, dayStatus } from 'c/coverageRules';
 import { word, Word } from 'c/kvellWords';
 import { spoken, problemStretches, problemWords, needsText, coverRemovedText, closedDayText, NO_NAME, programLine } from 'c/kvellGrid';
 import { placeName, coverPlaceId, coverPlaceFields, compareNames } from 'c/coveragePlaces';
 import { roundUp, isNew } from 'c/kvellRoundUp';
 import { dayOf, emailProblem } from 'c/kvellMessages';
-import { requestReason } from 'c/kvellDates';
+import { acceptPlan, alreadyAbsent, draftOf, timeErrors } from 'c/kvellAcceptPlan';
 import { KvellAnswer } from './session.js';
 import { NoAnswer } from './salesforce.js';
 
 const byName = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
-const MAX_DAYS = 60; // as the Time off screen: a request of more than 60 days is refused
-const HOLD_AFTER = 31; // the records one read holds after a date
 const STATUS_LABELS = { new: 'New', setAside: 'Set aside', accepted: 'Accepted', replaced: 'Replaced' };
 const SOURCE_LABELS = { email: 'forwarded by email', paste: 'pasted', upload: 'from a file', form: 'the teacher form' };
 
@@ -80,11 +78,7 @@ function timeArg(value, what) {
 
 /** The Time off screen's words for times that won't do. */
 function timeProblem(start, end) {
-    if (!start || !end) return 'Enter a start and an end time, or choose whole day.';
-    const refused = checkTimes(start, end);
-    if (refused === 'notOnFiveMinutes') return 'Times must be on five-minute marks, like 9:05.';
-    if (refused === 'endNotAfterStart') return 'The end time must be after the start time.';
-    return refused ? 'Those times could not be read.' : '';
+    return timeErrors(start, end)[0] ?? '';
 }
 
 /** API-5: a name in Kvell exactly (letter case and spaces aside), or refused with the names that are. */
@@ -397,8 +391,7 @@ async function recordAbsence(session, args, ctx) {
         if (!reason) throw new Refusal(`"${String(args.reason).trim()}" isn't one of the center's ${word('reasons', words)}. ${reasons.length ? `They are: ${reasons.join(', ')}.` : `The center has none set up; leave it out.`}`);
     }
     const record = { teacherId: teacher.id, date, start, end, reason };
-    const overlaps = (a) => !a.start && !a.end ? true : !start && !end ? true : a.start < end && start < a.end;
-    if ((data.absences ?? []).some((a) => a.teacherId === teacher.id && a.date === date && overlaps(a))) {
+    if (alreadyAbsent(data.absences, record)) {
         throw new Refusal(`${teacher.name.trim()} is already ${word('absent', words)} at that time on ${shortDate(date)}.`);
     }
     const result = await session.save({ type: 'saveRecord', kind: 'absence', record }, ctx);
@@ -453,75 +446,24 @@ function requestArg(session, args) {
 }
 
 /**
- * The Time off screen's Accept (kvellLeave.acceptPlan) for a request that changes nothing earlier:
- * one absence per open day not already recorded, then the request marked accepted and checked
- * (D85), as one change. A request that changes an earlier one is accepted on the screen (LEAVE-27).
+ * The Time off screen's Accept (kvellAcceptPlan, the same plan) for a request that changes nothing
+ * earlier: one absence per open day not already recorded, then the request marked accepted and
+ * checked (D85), as one change. A request that changes an earlier one is accepted on the screen
+ * (LEAVE-27). Its form is the request as saved, its reason as Time off shows it (D99, LEAVE-73).
+ * The first refusal is passed on; one about the request's teacher says where to choose another.
  */
 export function acceptChange(data, request) {
-    const words = data.words;
-    const w = (k) => word(k, words);
     const name = nameOf(data.teachers, request.teacherId);
+    const w = (k) => word(k, data.words);
     if (request.replacesId) throw new Refusal(`This ${w('request')} changes an earlier one. Accept it on Kvell's Time off screen, where it shows what it will remove first.`);
     if (request.status === 'accepted' || request.status === 'replaced') throw new Refusal(`${name}'s ${w('request')} is already ${STATUS_LABELS[request.status].toLowerCase()}.`);
-    // D99, LEAVE-73: the request's reason as Time off shows it (the closest of the center's own), with no mapping.
-    const reason = requestReason(request, data.center?.absenceReasons).reason || null;
-    const record = {
-        id: request.id,
-        teacherId: request.teacherId || null,
-        reason,
-        startDate: request.startDate || null,
-        endDate: request.endDate && request.endDate !== request.startDate ? request.endDate : null,
-        start: request.start ?? null,
-        end: request.end ?? null,
-        status: 'accepted',
-        checked: true
-    };
-    if (!record.start && !record.end) {
-        record.start = null;
-        record.end = null;
-    }
-    const last = record.endDate ?? record.startDate;
-    if (record.endDate && record.endDate < record.startDate) throw new Refusal('The last day is before the first day.');
-    if (record.endDate && record.endDate > addDays(record.startDate, MAX_DAYS - 1)) throw new Refusal(`That is more than ${MAX_DAYS} days. Check the dates.`);
-    if (record.start || record.end) {
-        const problem = timeProblem(record.start, record.end);
-        if (problem) throw new Refusal(problem);
-    }
-    if ((data.teachers ?? []).find((t) => t.id === record.teacherId)?.active === false) throw new Refusal(`${name} is no longer an active ${w('teacher')}. Choose who it is from on Kvell's Time off screen.`);
-    const reach = addDays(record.startDate, HOLD_AFTER);
-    if (last > reach) throw new Refusal(`Kvell can't hold all of these days at once to check them against the ${w('absence')} records (it can hold ${shortDate(record.startDate)} to ${shortDate(reach)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`);
-    const isOpen = (date) => isOpenOn(data.center, date); // R34
-    const overlaps = (a, b) => (!a.start && !a.end) || (!b.start && !b.end) || (a.start < b.end && b.start < a.end);
-    const coversAll = (held, wanted) => {
-        if (held.some((h) => !h.start && !h.end)) return true;
-        if (!wanted.start && !wanted.end) return false;
-        let reached = wanted.start;
-        for (const h of [...held].sort((a, b) => String(a.start).localeCompare(String(b.start)))) if (h.start <= reached && h.end > reached) reached = h.end;
-        return reached >= wanted.end;
-    };
-    const held = (data.absences ?? []).filter((a) => a.teacherId === record.teacherId);
-    const days = [];
-    let closed = 0;
-    let already = 0;
-    for (let date = record.startDate; date <= last; date = addDays(date, 1)) {
-        const clashes = held.filter((a) => a.date === date && overlaps(a, record));
-        if (!isOpen(date)) closed++;
-        else if (coversAll(clashes, record)) already++;
-        else if (clashes.length) throw new Refusal(`${shortDate(date)}: part of this is already recorded (${name}, ${timesText(clashes[0].start, clashes[0].end)}). Change or remove that row in the ${w('absence')} records first, or change the times here.`);
-        else days.push(date);
-    }
-    if (!days.length && !already) throw new Refusal('The center is closed on every one of these days.');
-    const change = {
-        type: 'saveRecords',
-        changes: [
-            ...days.map((date) => ({ type: 'saveRecord', kind: 'absence', record: { teacherId: record.teacherId, date, start: record.start, end: record.end, reason, requestId: request.id } })),
-            { type: 'saveRecord', kind: 'request', record }
-        ]
-    };
-    const count = `${days.length} ${days.length === 1 ? 'day' : 'days'}`;
-    const skipped = [closed ? `${closed} closed ${closed === 1 ? 'day' : 'days'} skipped` : '', already ? `${already} ${already === 1 ? 'day' : 'days'} already recorded` : ''].filter(Boolean);
-    const recorded = days.length ? `Recorded for ${name} on ${count} (${datesText(days[0], days.at(-1))})` : `Nothing new to record for ${name}`;
-    return { change, done: `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`, date: days[0] ?? record.startDate };
+    // The plan treats records that don't say which days they cover as covering all of them (the screen's
+    // preview); the connector never accepts days it hasn't checked, so it refuses instead.
+    if (!data.range?.from || !data.range?.to) throw new Refusal("Kvell couldn't tell which days its records cover, so it can't check this request.");
+    const plan = acceptPlan(data, request, draftOf(request, data.center?.absenceReasons));
+    const [refused] = plan.errors;
+    if (refused) throw new Refusal(refused.field === 'teacherId' ? refused.text.replace(/\.$/, " on Kvell's Time off screen.") : refused.text);
+    return { change: { type: 'saveRecords', changes: plan.changes }, done: plan.done, date: plan.date ?? plan.record.startDate };
 }
 
 async function acceptRequest(session, args, ctx) {

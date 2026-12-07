@@ -1,6 +1,6 @@
 import { createElement } from 'lwc';
 import KvellTeachers from 'c/kvellTeachers';
-import { moveRefusal, canMove } from 'c/kvellTeachers';
+import { planChange, canMove } from 'c/kvellUsualSchedule';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // Today is Monday 7 December 2026; yesterday was Sunday the 6th.
@@ -190,7 +190,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         $(el, '[data-form] [data-field="end"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
         await flush();
         expect([$(el, '[data-form]'), el.shadowRoot.activeElement]).toEqual([null, row(el, 'm3').querySelector('[data-action="change"]')]);
-        expect(moveRefusal(center(), center().usualBlocks[0], { weekday: 1, start: '08:00', end: '12:00' }, { today: MONDAY })).toBeNull();
+        expect(planChange(center(), MONDAY, { action: 'move', blockId: 'm1', to: { weekday: 1, start: '08:00', end: '12:00' } })).toEqual({ ok: true, change: null, said: 'Nothing changed.' });
     });
 
     test('TEACH-44 an open Move… or Copy… form dropped unsaved is said in words', async () => {
@@ -209,9 +209,9 @@ describe('Move… and Copy… on the usual schedule', () => {
 describe('the rules a move follows, shared with a teacher\'s week', () => {
     test('TEACH-41 of several blocks overlapped, the earliest is named', () => {
         const data = center();
-        const wide = { id: 'w', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 3, start: '09:00', end: '17:00' };
+        data.usualBlocks.push({ id: 'w', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 4, start: '09:00', end: '17:00' });
         data.usualBlocks.push({ id: 'm5', teacherId: 't-ana', kind: 'room', roomId: 'r-pre', weekday: 3, start: '09:00', end: '11:00' });
-        expect(moveRefusal(data, wide, { weekday: 3, start: '09:00', end: '17:00' }, { copy: true, today: MONDAY }).text).toBe('That overlaps Pre-K, 9:00 AM to 11:00 AM, on Wednesday.');
+        expect(planChange(data, MONDAY, { action: 'copy', blockId: 'w', to: { weekday: 3, start: '09:00', end: '17:00' } }).why).toBe('That overlaps Pre-K, 9:00 AM to 11:00 AM, on Wednesday.');
     });
 
     test('TEACH-42 a block not started yet is moved in place', async () => {

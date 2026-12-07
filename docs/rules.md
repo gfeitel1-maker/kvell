@@ -128,6 +128,11 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   opens the same place (`nextPlaceUnder`). Special days that each narrow the hours but together
   leave none close the plan's day (R11) without being a reason `whyClosed` gives; screens that only
   ask whether the center opens (Time off counting closed days) don't see that rare case.
+- **The Calendar's rules out of its screen** (architecture round, 2026-12-07). What a special day or
+  a special program may be before it is saved, and how a special day is said and sent, live in
+  `kvellCalendarRules` (plain JavaScript over these rules); Setup and the Calendar both use it and
+  show its one editor, `kvellSpecialDayEditor` (D109). Which days a school calendar dropped in would
+  add is planned in `kvellCalendarPlan`, beside the file reader `kvellCalendarFile`.
 
 ## Problem kinds
 
