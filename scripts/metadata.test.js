@@ -4,6 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { toCenterData } = require('../force-app/main/default/lwc/kvellRecords/kvellRecords');
 
 const root = path.join(__dirname, '..', 'force-app/main/default');
 const objectsDir = path.join(root, 'objects');
@@ -202,6 +203,29 @@ describe('Salesforce files', () => {
         expect(apex).not.toMatch(/Database\.(insert|update|upsert|delete)/);
     });
 
+    test('DATA-1 DATA-5 every field kvellRecords reads from the loader\'s answer is one the loader queries', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
+        const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
+        // Each list the loader answers with, its object, and the fields queried (a lookup's own name, Sent_By__r.Name, counts as Sent_By__r).
+        const queried = {};
+        for (const [, fields, objectApi] of body.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)/g)) {
+            queried[objectApi] = new Set([...(queried[objectApi] ?? []), ...fields.split(',').map((f) => f.trim().split('.')[0])]);
+        }
+        const lists = {};
+        for (const [, list, inline, variable] of body.matchAll(/result\.put\('(\w+)', (?:\[\s*SELECT [\s\S]+?FROM (\w+)|(\w+)\))/g)) {
+            lists[list] = inline ?? new RegExp(`List<(\\w+)> ${variable} =`).exec(body)[1];
+        }
+        expect(Object.keys(lists).length).toBe(15);
+        // toCenterData given one record in each list, noting every field it reads.
+        const read = {};
+        const record = (list) => new Proxy({}, { get: (target, key) => (typeof key === 'string' ? (read[list] ??= new Set()).add(key) && undefined : undefined) });
+        toCenterData(Object.fromEntries(Object.keys(lists).map((list) => [list, [record(list)]])));
+        expect(Object.keys(read).sort()).toEqual(Object.keys(lists).sort());
+        for (const [list, fields] of Object.entries(read)) {
+            for (const field of fields) expect([list, field, queried[lists[list]].has(field)]).toEqual([list, field, true]);
+        }
+    });
+
     test('ACCESS-9 ACCESS-37 a special day, a special program and its days can be removed by any admin, whoever made them (two admins, D93); no other object grants that', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
         const centers = ['Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
@@ -284,6 +308,14 @@ describe('Salesforce files', () => {
         // History and the support log are written only by the door itself, never as a step a screen sends.
         const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(apex)[1];
         for (const api of READ_AND_CREATE_ONLY) expect(allowed).not.toContain(api);
+        // The answers the door shares (support codes, the center's words) read and save the same way.
+        const answers = fs.readFileSync(path.join(root, 'classes/KvellAnswers.cls'), 'utf8');
+        expect(answers).toMatch(/public with sharing class KvellAnswers/);
+        const answerQueries = [...answers.matchAll(/\[\s*SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
+        expect(answerQueries.map(([, , objectApi, rest]) => [objectApi, /WITH USER_MODE/.test(rest)])).toEqual([['Kvell_Support_Log__c', true], ['Kvell_Center__c', true]]);
+        const answerSaves = [...answers.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*)$/gm)];
+        expect(answerSaves.map((m) => m[0].trim())).toEqual(['insert as user new Kvell_Support_Log__c(']);
+        expect(answers).not.toMatch(/without sharing|Database\./);
     });
 
     test('DATA-5 the loader only reads', () => {

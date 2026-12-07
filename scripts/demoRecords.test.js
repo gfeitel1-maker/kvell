@@ -71,6 +71,18 @@ describe('demo records', () => {
         }
     });
 
+    test('DATA-21 the center\'s words, absence reasons and channels, and each teacher\'s mobile and preferred channel, arrive as the center has them', () => {
+        const data = demoCenter();
+        data.words = { room: 'classroom', rooms: 'classrooms' };
+        data.teachers[0].mobile = '555-0199';
+        const loaded = toCenterData(asLoaded(demoTreeFiles(data)));
+        expect(loaded.words).toEqual(data.words);
+        expect(loaded.center).toMatchObject({ absenceReasons: data.center.absenceReasons, channels: ['email', 'copy'], defaultChannel: 'email' });
+        const sent = (list) => list.map((t) => [t.name, t.mobile ?? null, t.preferredChannel ?? null]);
+        expect(sent(loaded.teachers)).toEqual(sent(data.teachers));
+        expect(sent(data.teachers).filter(([, mobile, channel]) => mobile || channel)).toHaveLength(2);
+    });
+
     test('every record arrives, parents before children, at most 200 to a file', () => {
         const count = (type) => files.filter((f) => f.sobject === type).reduce((n, f) => n + f.records.length, 0);
         const data = demoCenter();

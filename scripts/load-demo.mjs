@@ -8,11 +8,16 @@
  */
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { resolve, load } from '../connect/hooks.mjs';
 import { DEMO_DATE } from '../preview/syntheticCenter.js';
 import { EXAMPLE_CENTERS, DEFAULT_CENTER } from '../preview/centers/index.js';
-import { demoTreeFiles, demoDayProblem, KVELL_OBJECTS } from '../preview/demoRecords.js';
+
+// The records are written by kvellRecords (`c/kvellRecords`), which Node finds through the connector's hooks.
+registerHooks({ resolve, load });
+const { demoTreeFiles, demoDayProblem, KVELL_OBJECTS } = await import('../preview/demoRecords.js');
 
 const ORG = 'kvell';
 

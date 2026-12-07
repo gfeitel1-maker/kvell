@@ -148,7 +148,7 @@ public with sharing class KvellController {
      */
     @AuraEnabled
     public static Map<String, Object> changesSince(String since) {
-        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(NO_ACCESS);
+        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(KvellAnswers.NO_ACCESS);
         Datetime now = Datetime.now();
         List<Map<String, Object>> entries = new List<Map<String, Object>>();
         if (String.isNotBlank(since)) {
@@ -184,7 +184,7 @@ public with sharing class KvellController {
         }
         if (onDay == null) throw refusal('Choose a day.');
         if (String.isNotBlank(area) && !HISTORY_AREAS.contains(area)) throw refusal('Choose what to show.');
-        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(NO_ACCESS);
+        if (!Schema.SObjectType.Kvell_Change__c.isAccessible()) throw refusal(KvellAnswers.NO_ACCESS);
         List<Kvell_Center__c> centers = [SELECT Id, Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
         String zoneId = centers.isEmpty() || String.isBlank(centers[0].Time_Zone__c) ? UserInfo.getTimeZone().getID() : centers[0].Time_Zone__c;
         TimeZone zone = TimeZone.getTimeZone(zoneId);
@@ -251,7 +251,7 @@ public with sharing class KvellController {
     public static List<Kvell_Message__c> sendMessages(List<Id> messageIds, String label) {
         if (messageIds == null || messageIds.isEmpty()) throw refusal('Choose a message to send.');
         if (!Schema.SObjectType.Kvell_Message__c.isUpdateable() || !Schema.SObjectType.Kvell_Teacher__c.isAccessible()) {
-            throw refusal(NO_ACCESS);
+            throw refusal(KvellAnswers.NO_ACCESS);
         }
         List<Kvell_Message__c> messages = [
             SELECT Id, Teacher__c, Status__c, Channel__c, Subject__c, Body__c FROM Kvell_Message__c
@@ -332,7 +332,7 @@ public with sharing class KvellController {
         } catch (DmlException e) {
             throw refusal(e.getDmlMessage(0));
         } catch (SecurityException e) {
-            throw refusal(NO_ACCESS);
+            throw refusal(KvellAnswers.NO_ACCESS);
         }
         return changed;
     }
@@ -367,13 +367,8 @@ public with sharing class KvellController {
         m.Result__c = why.abbreviate(255);
     }
 
-    private static final String NO_ACCESS =
-        'You don\'t have access to Kvell. Ask your Salesforce administrator for the Kvell Admin permission set.';
-
-    /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */
+    /** A refusal the screen can show (KvellAnswers). */
     private static AuraHandledException refusal(String message) {
-        AuraHandledException e = new AuraHandledException(message);
-        e.setMessage(message);
-        return e;
+        return KvellAnswers.refusal(message);
     }
 }

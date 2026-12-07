@@ -22,7 +22,7 @@ const byName = new Intl.Collator('en', { numeric: true }).compare;
 /** Header and alias text, compared without case or punctuation. */
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 /** A record's name, compared without case or extra spaces. */
-export const nameKey = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+const nameKey = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 const cellText = (v) => (v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v).trim());
 const quoted = (s) => `"${s}"`;
 
@@ -35,18 +35,68 @@ export function clock(time) {
     return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-/** The sheets Kvell reads, in the center's words: their names, columns and the template's example row. */
-export function sheetDefinitions(words) {
+/**
+ * The sheets Kvell reads, in the center's words: their names, columns and the template's example row.
+ *
+ * A column that fills a record's field says how, so one row loop (planRecords) reads every sheet:
+ * `field`; `read(cell, ask)`, the value, or null when it can't be read (`ask(id, text, choices)`
+ * asks a question and gives its answer, if any); `bad(text)`, the problem when it can't be read
+ * (the row is left out, or only the value when `note`); `said(was, now)`, a change in words;
+ * `heldAs`, the value when Kvell holds none; `fresh`, a new record's value when the cell is blank;
+ * `needed(name)`, the problem when a new record has no value.
+ */
+function sheetDefinitions(words) {
     const w = (k) => word(k, words);
     const W = (k) => Word(k, words);
+    const yesOrNo = (label) => ({ read: yesNo, bad: (t) => `"${t}" in ${label} isn't yes or no.` });
+    /** "role from lead to float"; "email from none to ana@example.org". */
+    const fromTo = (label, show = (v) => v) => (was, now) => `${label} from ${was === undefined || was === '' ? 'none' : show(was)} to ${show(now)}`;
+    const roles = {
+        lead: [w('lead'), 'lead', 'lead teacher', 'head teacher', 'teacher'],
+        assistant: [w('assistant'), 'assistant', 'assistant teacher', 'aide'],
+        float: [w('float'), 'float', 'floater', 'floating'],
+        substitute: [w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call']
+    };
+    /** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float' or 'substitute', or a question. */
+    const roleOf = (cell, ask) => {
+        const t = cellText(cell);
+        const found = Object.keys(roles).find((k) => roles[k].some((a) => nameKey(a) === nameKey(t)));
+        return found ?? ask(`role:${nameKey(t)}`, `What role is "${t}"?`, Object.keys(roles).map((k) => ({ value: k, label: W(k) })));
+    };
+    const displayOrder = (v) => {
+        const n = wholeNumber(v, 0);
+        return n !== null && n <= 9999 ? n : null;
+    };
+    const email = (v) => (EMAIL.test(cellText(v)) && cellText(v).length <= 80 ? cellText(v) : null);
     return {
         ageGroups: {
             title: W('ageGroups'),
             names: [w('ageGroups'), 'age groups', w('ageGroup'), 'age group', 'ratios'],
             columns: [
                 { key: 'name', header: W('ageGroup'), aliases: [w('ageGroup'), 'age group', 'name', 'group'], required: true, width: 22 },
-                { key: 'children', header: `Children per ${w('teacher')}`, aliases: [`children per ${w('teacher')}`, 'children per teacher', 'children per adult', w('ratio'), 'ratio'], required: true, width: 22 },
-                { key: 'nap', header: `Children per ${w('teacher')} at ${w('nap')}`, aliases: [`children per ${w('teacher')} at ${w('nap')}`, 'children per teacher at nap', `${w('nap')} ${w('ratio')}`, 'nap ratio'], width: 30 }
+                {
+                    key: 'children',
+                    header: `Children per ${w('teacher')}`,
+                    aliases: [`children per ${w('teacher')}`, 'children per teacher', 'children per adult', w('ratio'), 'ratio'],
+                    required: true,
+                    width: 22,
+                    field: 'childrenPerTeacher',
+                    read: ratio,
+                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')}. Write a whole number of 1 or more, such as 4 or 1:4.`,
+                    said: (was, now) => `children per ${w('teacher')} from ${was ?? 'none'} to ${now}`,
+                    needed: (name) => `"${name}" has no children per ${w('teacher')}, so Kvell can't add it.`
+                },
+                {
+                    key: 'nap',
+                    header: `Children per ${w('teacher')} at ${w('nap')}`,
+                    aliases: [`children per ${w('teacher')} at ${w('nap')}`, 'children per teacher at nap', `${w('nap')} ${w('ratio')}`, 'nap ratio'],
+                    width: 30,
+                    field: 'napChildrenPerTeacher',
+                    read: ratio,
+                    fresh: null,
+                    bad: (t) => `"${t}" isn't a number of children per ${w('teacher')} at ${w('nap')}. Write a whole number of 1 or more, or leave it blank for the same as usual.`,
+                    said: (was, now) => `at ${w('nap')} from ${was ?? 'the same'} to ${now}`
+                }
             ],
             example: ['Toddlers (example)', 4, 8]
         },
@@ -56,11 +106,32 @@ export function sheetDefinitions(words) {
             columns: [
                 { key: 'name', header: W('room'), aliases: [w('room'), 'room', 'classroom', 'name'], required: true, width: 22 },
                 { key: 'groups', header: W('ageGroups'), aliases: [w('ageGroups'), w('ageGroup'), 'age groups', 'age group', 'ages'], width: 26 },
-                { key: 'children', header: 'Children', aliases: ['children', 'child count', 'number of children', 'kids', 'enrollment', 'capacity'], required: true, width: 12 },
+                {
+                    key: 'children',
+                    header: 'Children',
+                    aliases: ['children', 'child count', 'number of children', 'kids', 'enrollment', 'capacity'],
+                    required: true,
+                    width: 12,
+                    field: 'childCount',
+                    read: (v) => wholeNumber(v, 0),
+                    bad: (t) => `"${t}" isn't a number of children. Write a whole number of 0 or more.`,
+                    said: (was, now) => `children from ${was ?? 'none'} to ${now}`,
+                    needed: (name) => `"${name}" has no number of children, so Kvell can't add it.`
+                },
+                // The nap's two times are read together (planRooms).
                 { key: 'napStart', header: `${W('nap')} starts`, aliases: [`${w('nap')} starts`, `${w('nap')} start`, 'nap starts', 'nap start', 'nap from'], width: 14 },
                 { key: 'napEnd', header: `${W('nap')} ends`, aliases: [`${w('nap')} ends`, `${w('nap')} end`, 'nap ends', 'nap end', 'nap until', 'nap to'], width: 14 },
-                { key: 'order', header: 'Order on screens', aliases: ['order on screens', 'display order', 'order', 'sort'], width: 18 },
-                { key: 'active', header: 'Active', aliases: ['active', 'in use'], width: 10 }
+                {
+                    key: 'order',
+                    header: 'Order on screens',
+                    aliases: ['order on screens', 'display order', 'order', 'sort'],
+                    width: 18,
+                    field: 'displayOrder',
+                    read: displayOrder,
+                    bad: (t) => `"${t}" isn't an order on screens. Write a whole number from 0 to 9999, or leave it blank.`,
+                    said: (was, now) => `order on screens from ${was ?? 'none'} to ${now}`
+                },
+                { key: 'active', header: 'Active', aliases: ['active', 'in use'], width: 10, field: 'active', ...yesOrNo('Active'), heldAs: true, fresh: true, said: (was, now) => (now ? 'back in use' : 'no longer in use') }
             ],
             example: ['Toddlers 1 (example)', 'Toddlers (example)', 8, { time: '12:30' }, { time: '14:30' }, 1, 'yes']
         },
@@ -69,11 +140,50 @@ export function sheetDefinitions(words) {
             names: [w('teachers'), 'teachers', w('teacher'), 'teacher', 'staff'],
             columns: [
                 { key: 'name', header: 'Name', aliases: ['name', `${w('teacher')} name`, 'teacher name', 'full name', w('teacher'), 'teacher', 'staff'], required: true, width: 24 },
-                { key: 'role', header: 'Role', aliases: ['role', 'position', 'title'], width: 14 },
-                { key: 'qualified', header: `Qualified as ${w('lead')}`, aliases: [`qualified as ${w('lead')}`, 'qualified as lead', 'qualified', 'lead qualified'], width: 20 },
-                { key: 'email', header: 'Email', aliases: ['email', 'email address', 'e mail'], width: 28 },
-                { key: 'mobile', header: 'Mobile', aliases: ['mobile', 'mobile phone', 'cell', 'cell phone', 'phone', 'text'], width: 16 },
-                { key: 'active', header: 'Active', aliases: ['active', 'current'], width: 10 }
+                {
+                    key: 'role',
+                    header: 'Role',
+                    aliases: ['role', 'position', 'title'],
+                    width: 14,
+                    field: 'role',
+                    read: roleOf,
+                    said: fromTo('role', (v) => w(v)),
+                    needed: (name) => `"${name}" has no role, so Kvell can't add them. Write ${w('lead')}, ${w('assistant')}, ${w('float')} or ${w('substitute')}.`
+                },
+                {
+                    key: 'qualified',
+                    header: `Qualified as ${w('lead')}`,
+                    aliases: [`qualified as ${w('lead')}`, 'qualified as lead', 'qualified', 'lead qualified'],
+                    width: 20,
+                    field: 'qualifiedLead',
+                    ...yesOrNo(`Qualified as ${w('lead')}`),
+                    heldAs: false,
+                    fresh: false,
+                    said: fromTo(`qualified as ${w('lead')}`, (v) => (v ? 'yes' : 'no'))
+                },
+                {
+                    key: 'email',
+                    header: 'Email',
+                    aliases: ['email', 'email address', 'e mail'],
+                    width: 28,
+                    field: 'email',
+                    read: email,
+                    note: true,
+                    bad: (t) => `"${t}" isn't an email address Kvell can use, so it was left out`,
+                    said: fromTo('email')
+                },
+                {
+                    key: 'mobile',
+                    header: 'Mobile',
+                    aliases: ['mobile', 'mobile phone', 'cell', 'cell phone', 'phone', 'text'],
+                    width: 16,
+                    field: 'mobile',
+                    read: (v) => (cellText(v).length <= 40 ? cellText(v) : null),
+                    note: true,
+                    bad: () => 'the mobile number is longer than 40 characters, so it was left out',
+                    said: fromTo('mobile')
+                },
+                { key: 'active', header: 'Active', aliases: ['active', 'current'], width: 10, field: 'active', ...yesOrNo('Active'), heldAs: true, fresh: true, said: fromTo('active', (v) => (v === false ? 'no' : 'yes')) }
             ],
             example: ['Ana Example (example)', w('lead'), 'yes', 'ana@example.org', '555-0100', 'yes'],
             // A substitute is called in to cover, so the Usual week sheet has no row for them (TEACH-50, IMPORT-31).
@@ -193,7 +303,7 @@ function yesNo(v) {
 }
 
 /** Days written as "Monday", "Mon", "Mon-Fri", "Monday to Friday", "Mon, Wed" or "weekdays": [1..7], or null. */
-export function weekdaysOf(v) {
+function weekdaysOf(v) {
     const t = cellText(v).toLowerCase();
     if (!t) return null;
     if (/^(weekdays|every weekday|mon(day)?\s*(-|–|to|through|thru)\s*fri(day)?)$/.test(t)) return [1, 2, 3, 4, 5];
@@ -322,9 +432,11 @@ function rowsOf(source) {
     return out;
 }
 
+const isExampleText = (text) => /\(example\)\s*$/i.test(text);
+
 /** The template's example rows are left out, said once per sheet. */
 function isExample(r, key) {
-    if (!/\(example\)\s*$/i.test(r.text(key))) return false;
+    if (!isExampleText(r.text(key))) return false;
     r.section.same.push({ row: r.row, text: `Row ${r.row} is the template's example, so Kvell left it out.` });
     return true;
 }
@@ -360,186 +472,192 @@ function matchHeld(ctx, list, name, r, label, facts) {
     return answer === 'new' ? { new: true } : { id: answer, record: held.find((x) => x.id === answer) };
 }
 
-function planAgeGroups(ctx, sources) {
-    const known = new Map((ctx.data.ageGroups ?? []).map((g) => [nameKey(g.name), { id: g.id, name: g.name }]));
+/**
+ * One row loop for the sheets of records (age groups, rooms, teachers), driven by the sheet's
+ * columns (sheetDefinitions): leave out the example row, a row with no name and a name given
+ * twice; read each column's value (a problem leaves the row out); find the record Kvell holds by
+ * name; then add it, or change and describe what differs, or say it is already the same. `kind`
+ * keeps only what is special to it:
+ * - one: the word for one record ("room"); facts(record): how a record Kvell holds is told apart;
+ * - known: what Kvell holds by name to start from (records the file adds join it);
+ * - repeatSaid(r): false when a name given twice is said another way (a room's age groups);
+ * - before(row) / after(row): its own reading before and after the columns', false to leave the row out;
+ * - fresh(row, record): a new record's last values; addSaid(row, record): what adding it says;
+ * - added(row): after a new record is planned; changed(row, held, changes, said): its own changes,
+ *   returning what its step carries beside the record.
+ * Returns what Kvell will have by name: { id, name } (no id until saved).
+ */
+function planRecords(ctx, sources, list, kind) {
+    const columns = ctx.defs[list].columns.filter((c) => c.field);
+    const held = ctx.data[list] ?? [];
+    const known = kind.known ?? new Map();
     const seen = new Map();
     for (const source of sources) {
         for (const r of rowsOf(source)) {
-            const name = r.text('name');
             if (isExample(r, 'name')) continue;
+            const name = r.text('name');
             if (!name) {
-                problem(r.section, r.row, `no name for the ${ctx.w('ageGroup')}, so Kvell left the row out.`);
+                problem(r.section, r.row, `no name for the ${ctx.w(kind.one)}, so Kvell left the row out.`);
                 continue;
             }
-            if (seen.has(nameKey(name))) {
-                problem(r.section, r.row, `"${name}" is also on row ${seen.get(nameKey(name))}, so Kvell used row ${seen.get(nameKey(name))}.`);
+            const key = nameKey(name);
+            if (seen.has(key)) {
+                if (kind.repeatSaid?.(r) !== false) problem(r.section, r.row, `"${name}" is also on row ${seen.get(key)}, so Kvell used row ${seen.get(key)}.`);
                 continue;
             }
-            seen.set(nameKey(name), r.row);
-            const children = ratio(r.get('children'));
-            const napGiven = r.text('nap') !== '';
-            const nap = napGiven ? ratio(r.get('nap')) : undefined;
-            if (r.text('children') && children === null) {
-                problem(r.section, r.row, `"${r.text('children')}" isn't a number of children per ${ctx.w('teacher')}. Write a whole number of 1 or more, such as 4 or 1:4.`);
-                continue;
-            }
-            if (napGiven && nap === null) {
-                problem(r.section, r.row, `"${r.text('nap')}" isn't a number of children per ${ctx.w('teacher')} at ${ctx.w('nap')}. Write a whole number of 1 or more, or leave it blank for the same as usual.`);
-                continue;
-            }
-            const match = matchHeld(ctx, ctx.data.ageGroups ?? [], name, r, word('ageGroups', ctx.words), (g) => `1 to ${g.childrenPerTeacher ?? '?'}`);
-            if (!match) continue;
+            seen.set(key, r.row);
+            ctx.inFile[list]?.set(key, r);
+            const row = { r, name, key, values: {}, notes: [], waiting: false };
+            if (kind.before?.(row) === false || !readColumns(ctx, row, columns) || kind.after?.(row) === false) continue;
+            const match = matchHeld(ctx, held, name, r, word(list, ctx.words), kind.facts);
+            if (!match || row.waiting) continue;
+            for (const n of row.notes) problem(r.section, r.row, `${n}.`);
             if (match.new) {
-                if (children === null) {
-                    problem(r.section, r.row, `"${name}" has no children per ${ctx.w('teacher')}, so Kvell can't add it.`);
+                const missing = columns.find((c) => c.needed && row.values[c.field] === undefined);
+                if (missing) {
+                    problem(r.section, r.row, missing.needed(name));
                     continue;
                 }
-                const record = { name, childrenPerTeacher: children, napChildrenPerTeacher: nap ?? null };
-                ctx.plan.steps.ageGroups.push({ row: r.row, record });
-                known.set(nameKey(name), { name });
-                r.section.adds.push({ row: r.row, text: `Row ${r.row}: add ${name}, 1 to ${children}${nap ? `, at ${ctx.w('nap')} 1 to ${nap}` : ''}.` });
+                const record = { name };
+                for (const c of columns) if ((row.values[c.field] ?? c.fresh) !== undefined) record[c.field] = row.values[c.field] ?? c.fresh;
+                kind.fresh?.(row, record);
+                ctx.plan.steps[list].push({ row: r.row, record, ...(row.step ?? {}) });
+                known.set(key, { name });
+                kind.added?.(row);
+                r.section.adds.push({ row: r.row, text: `Row ${r.row}: add ${kind.addSaid(row, record)}.` });
                 continue;
             }
-            const g = match.record;
-            known.set(nameKey(name), { id: g.id, name: g.name });
+            const x = match.record;
+            known.set(key, { id: x.id, name: x.name });
             const changes = {};
             const said = [];
-            if (children !== null && children !== g.childrenPerTeacher) {
-                changes.childrenPerTeacher = children;
-                said.push(`children per ${ctx.w('teacher')} from ${g.childrenPerTeacher ?? 'none'} to ${children}`);
+            for (const c of columns) {
+                const now = row.values[c.field];
+                const was = x[c.field] ?? c.heldAs;
+                if (now === undefined || now === was) continue;
+                changes[c.field] = now;
+                said.push(c.said(was, now));
             }
-            if (nap && nap !== g.napChildrenPerTeacher) {
-                changes.napChildrenPerTeacher = nap;
-                said.push(`at ${ctx.w('nap')} from ${g.napChildrenPerTeacher ?? 'the same'} to ${nap}`);
+            const extra = kind.changed?.(row, x, changes, said) ?? {};
+            if (!said.length) {
+                r.section.same.push({ row: r.row, text: `Row ${r.row}: ${name} is already in Kvell as the file has it.` });
+                continue;
             }
-            record(ctx, 'ageGroups', r, g, name, changes, said);
+            ctx.plan.steps[list].push({ row: r.row, record: { id: x.id, ...changes }, ...extra });
+            r.section.changes.push({ row: r.row, text: `Row ${r.row}: ${x.name?.trim() || name}: ${said.join('; ')}.` });
         }
     }
     return known;
 }
 
-/** A row matched to a record Kvell holds: a change when anything differs, otherwise the same. */
-function record(ctx, step, r, held, name, changes, said, extra = {}) {
-    if (!said.length) {
-        r.section.same.push({ row: r.row, text: `Row ${r.row}: ${name} is already in Kvell as the file has it.` });
-        return;
+/** A row's values, column by column, into row.values: false (with the problem said) when one can't be read. */
+function readColumns(ctx, row, columns) {
+    const { r } = row;
+    const asked = (id, text, choices) => {
+        const answer = ask(ctx, id, text, choices, r.row, r.section);
+        if (answer === undefined) row.waiting = true;
+        return answer;
+    };
+    for (const c of columns) {
+        const text = r.text(c.key);
+        if (!text) continue;
+        const value = c.read(r.get(c.key), asked);
+        if (value === null && c.note) row.notes.push(c.bad(text));
+        else if (value === null) {
+            problem(r.section, r.row, c.bad(text));
+            return false;
+        } else if (value !== undefined) row.values[c.field] = value;
     }
-    ctx.plan.steps[step].push({ row: r.row, record: { id: held.id, ...changes }, ...extra });
-    r.section.changes.push({ row: r.row, text: `Row ${r.row}: ${held.name?.trim() || name}: ${said.join('; ')}.` });
+    return true;
 }
 
+function planAgeGroups(ctx, sources) {
+    return planRecords(ctx, sources, 'ageGroups', {
+        one: 'ageGroup',
+        known: new Map((ctx.data.ageGroups ?? []).map((g) => [nameKey(g.name), { id: g.id, name: g.name }])),
+        facts: (g) => `1 to ${g.childrenPerTeacher ?? '?'}`,
+        addSaid: ({ name }, g) => `${name}, 1 to ${g.childrenPerTeacher}${g.napChildrenPerTeacher ? `, at ${ctx.w('nap')} 1 to ${g.napChildrenPerTeacher}` : ''}`
+    });
+}
+
+/** Rooms: their age groups (a question when two rows differ, D40) and their nap. */
 function planRooms(ctx, sources) {
     const held = ctx.data.rooms ?? [];
-    const known = new Map(held.map((x) => [nameKey(x.name), { id: x.id, name: x.name }]));
     let order = Math.max(0, ...held.map((x) => Number(x.displayOrder) || 0));
     const groupName = (id) => (ctx.data.ageGroups ?? []).find((g) => g.id === id)?.name ?? '?';
-    const first = new Map();
-    const all = [];
-    for (const source of sources) for (const r of rowsOf(source)) if (!isExample(r, 'name')) all.push(r);
     // A room on two rows with different age groups: mixed-age (both), or one of them? (D40)
     const groupsOf = (r) => r.text('groups').split(/\s*(?:,|;|\/|&|\band\b)\s*/).filter(Boolean);
+    const sameGroups = (a, b) => nameKey(groupsOf(a).join(',')) === nameKey(groupsOf(b).join(','));
     const rowsByName = new Map();
-    for (const r of all) if (r.text('name')) rowsByName.set(nameKey(r.text('name')), [...(rowsByName.get(nameKey(r.text('name'))) ?? []), r]);
-    for (const r of all) {
-        const name = r.text('name');
-        if (!name) {
-            problem(r.section, r.row, `no name for the ${ctx.w('room')}, so Kvell left the row out.`);
-            continue;
+    for (const source of sources) {
+        for (const r of rowsOf(source)) {
+            const key = nameKey(r.text('name'));
+            if (key && !isExampleText(r.text('name'))) rowsByName.set(key, [...(rowsByName.get(key) ?? []), r]);
         }
-        const key = nameKey(name);
-        const same = rowsByName.get(key);
-        let groupNames = groupsOf(r);
-        if (first.has(key)) {
-            const other = first.get(key);
-            const differ = same.some((x) => nameKey(groupsOf(x).join(',')) !== nameKey(groupsOf(same[0]).join(',')));
-            if (!differ) problem(r.section, r.row, `"${name}" is also on row ${other}, so Kvell used row ${other}.`);
-            continue;
-        }
-        first.set(key, r.row);
-        ctx.inFile.rooms.set(key, r);
-        const differ = same.length > 1 && same.some((x) => nameKey(groupsOf(x).join(',')) !== nameKey(groupsOf(r).join(',')));
-        if (differ) {
+    }
+    return planRecords(ctx, sources, 'rooms', {
+        one: 'room',
+        known: new Map(held.map((x) => [nameKey(x.name), { id: x.id, name: x.name }])),
+        facts: (x) => `${x.childCount ?? '?'} children`,
+        repeatSaid: (r) => {
+            const same = rowsByName.get(nameKey(r.text('name')));
+            return !same.some((x) => !sameGroups(x, same[0]));
+        },
+        before: (row) => {
+            const { r, name, key } = row;
+            const same = rowsByName.get(key);
+            row.groupNames = groupsOf(r);
+            if (!(same.length > 1 && same.some((x) => !sameGroups(x, r)))) return true;
             const lists = [];
             for (const x of same) if (!lists.some((l) => nameKey(l.join(',')) === nameKey(groupsOf(x).join(',')))) lists.push(groupsOf(x));
             const union = [...new Map(lists.flat().map((g) => [nameKey(g), g])).values()];
             const choices = [{ value: 'all', label: `Both: a mixed-age ${ctx.w('room')} (${union.join(', ')})` }, ...lists.map((l) => ({ value: nameKey(l.join(',')), label: `Only ${l.join(', ') || `no ${ctx.w('ageGroup')}`}` }))];
             const answer = ask(ctx, `room-groups:${key}`, `"${name}" is on rows ${same.map((x) => x.row).join(' and ')} with different ${ctx.w('ageGroups')}. Which does it have?`, choices, r.row, r.section);
-            if (answer === undefined) continue;
-            groupNames = answer === 'all' ? union : lists.find((l) => nameKey(l.join(',')) === answer);
-        }
-        const childrenText = r.text('children');
-        const children = childrenText ? wholeNumber(r.get('children'), 0) : undefined;
-        if (childrenText && children === null) {
-            problem(r.section, r.row, `"${childrenText}" isn't a number of children. Write a whole number of 0 or more.`);
-            continue;
-        }
-        const orderText = r.text('order');
-        const displayOrder = orderText ? wholeNumber(r.get('order'), 0) : undefined;
-        if (orderText && (displayOrder === null || displayOrder > 9999)) {
-            problem(r.section, r.row, `"${orderText}" isn't an order on screens. Write a whole number from 0 to 9999, or leave it blank.`);
-            continue;
-        }
-        const active = yesNo(r.get('active'));
-        if (active === null) {
-            problem(r.section, r.row, `"${r.text('active')}" in Active isn't yes or no.`);
-            continue;
-        }
-        const nap = napWindow(ctx, r);
-        if (nap === null) continue;
-        // Its age groups, by name, among those Kvell holds or the file adds.
-        const groupIds = [];
-        const unknown = [];
-        for (const g of groupNames) {
-            const found = ctx.groups.get(nameKey(g));
-            if (found) groupIds.push(found.id ? { id: found.id } : { name: found.name });
-            else unknown.push(g);
-        }
-        if (unknown.length) {
-            problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')} Kvell knows: ${unknown.map(quoted).join(', ')} ${unknown.length === 1 ? "isn't" : "aren't"} on the ${Word('ageGroups', ctx.words)} sheet or in Kvell. ${groupIds.length ? `Kvell will use the others.` : `Kvell will add the ${ctx.w('room')} without one; add its ${ctx.w('ageGroup')} in ${Word('rooms', ctx.words)}.`}`);
-        }
-        const match = matchHeld(ctx, held, name, r, word('rooms', ctx.words), (x) => `${x.childCount ?? '?'} children`);
-        if (!match) continue;
-        const groupsSaid = andList(groupIds.map((g) => g.name ?? groupName(g.id)));
-        if (match.new) {
-            if (children === undefined) {
-                problem(r.section, r.row, `"${name}" has no number of children, so Kvell can't add it.`);
-                continue;
+            if (answer === undefined) return false;
+            row.groupNames = answer === 'all' ? union : lists.find((l) => nameKey(l.join(',')) === answer);
+            return true;
+        },
+        after: (row) => {
+            const { r, name } = row;
+            row.nap = napWindow(ctx, r);
+            if (row.nap === null) return false;
+            // Its age groups, by name, among those Kvell holds or the file adds.
+            row.groupIds = [];
+            row.unknown = [];
+            for (const g of row.groupNames) {
+                const found = ctx.groups.get(nameKey(g));
+                if (found) row.groupIds.push(found.id ? { id: found.id } : { name: found.name });
+                else row.unknown.push(g);
             }
-            const recordNew = { name, childCount: children, displayOrder: displayOrder ?? Math.min(9999, ++order), active: active ?? true, napStart: nap.start ?? null, napEnd: nap.end ?? null };
-            ctx.plan.steps.rooms.push({ row: r.row, record: recordNew, groups: groupIds });
-            known.set(key, { name });
+            const { groupIds, unknown } = row;
+            if (unknown.length) {
+                problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')} Kvell knows: ${unknown.map(quoted).join(', ')} ${unknown.length === 1 ? "isn't" : "aren't"} on the ${Word('ageGroups', ctx.words)} sheet or in Kvell. ${groupIds.length ? `Kvell will use the others.` : `Kvell will add the ${ctx.w('room')} without one; add its ${ctx.w('ageGroup')} in ${Word('rooms', ctx.words)}.`}`);
+            }
+            row.groupsSaid = andList(groupIds.map((g) => g.name ?? groupName(g.id)));
+            row.step = { groups: groupIds };
+            return true;
+        },
+        fresh: ({ nap }, record) => {
+            if (record.displayOrder === undefined) record.displayOrder = Math.min(9999, ++order);
+            Object.assign(record, { napStart: nap.start ?? null, napEnd: nap.end ?? null });
+        },
+        added: ({ r, name, groupIds, unknown }) => {
             if (!groupIds.length && !unknown.length) problem(r.section, r.row, `"${name}" has no ${ctx.w('ageGroup')}, so Kvell can't tell how many ${ctx.w('teachers')} it needs until one is added in ${Word('rooms', ctx.words)}.`);
-            r.section.adds.push({ row: r.row, text: `Row ${r.row}: add ${name}${groupsSaid ? `, ${groupsSaid}` : ''}, ${children} children${nap.start ? `, ${ctx.w('nap')} ${clock(nap.start)} to ${clock(nap.end)}` : ''}.` });
-            continue;
+        },
+        addSaid: ({ name, groupsSaid, nap }, x) => `${name}${groupsSaid ? `, ${groupsSaid}` : ''}, ${x.childCount} children${nap.start ? `, ${ctx.w('nap')} ${clock(nap.start)} to ${clock(nap.end)}` : ''}`,
+        changed: ({ nap, groupNames, groupIds, groupsSaid }, x, changes, said) => {
+            if (nap.start && (nap.start !== x.napStart || nap.end !== x.napEnd)) {
+                Object.assign(changes, { napStart: nap.start, napEnd: nap.end });
+                said.push(`${ctx.w('nap')} now ${clock(nap.start)} to ${clock(nap.end)} (${x.napStart ? `was ${clock(x.napStart)} to ${clock(x.napEnd)}` : 'had none'})`);
+            }
+            const before = [...(x.ageGroupIds ?? [])].sort();
+            const after = groupIds.filter((g) => g.id).map((g) => g.id).sort();
+            if (groupNames.length && (groupIds.some((g) => !g.id) || before.join() !== after.join())) {
+                said.push(`${ctx.w('ageGroups')} from ${before.map(groupName).join(', ') || 'none'} to ${groupsSaid || 'none'}`);
+            }
+            return groupNames.length ? { groups: groupIds } : {};
         }
-        const x = match.record;
-        known.set(key, { id: x.id, name: x.name });
-        const changes = {};
-        const said = [];
-        if (children !== undefined && children !== x.childCount) {
-            changes.childCount = children;
-            said.push(`children from ${x.childCount ?? 'none'} to ${children}`);
-        }
-        if (displayOrder !== undefined && displayOrder !== x.displayOrder) {
-            changes.displayOrder = displayOrder;
-            said.push(`order on screens from ${x.displayOrder ?? 'none'} to ${displayOrder}`);
-        }
-        if (active !== undefined && active !== (x.active !== false)) {
-            changes.active = active;
-            said.push(active ? 'back in use' : 'no longer in use');
-        }
-        if (nap.start && (nap.start !== x.napStart || nap.end !== x.napEnd)) {
-            Object.assign(changes, { napStart: nap.start, napEnd: nap.end });
-            said.push(`${ctx.w('nap')} now ${clock(nap.start)} to ${clock(nap.end)} (${x.napStart ? `was ${clock(x.napStart)} to ${clock(x.napEnd)}` : 'had none'})`);
-        }
-        const before = [...(x.ageGroupIds ?? [])].sort();
-        const after = groupIds.filter((g) => g.id).map((g) => g.id).sort();
-        if (groupNames.length && (groupIds.some((g) => !g.id) || before.join() !== after.join())) {
-            said.push(`${ctx.w('ageGroups')} from ${before.map(groupName).join(', ') || 'none'} to ${groupsSaid || 'none'}`);
-        }
-        record(ctx, 'rooms', r, x, name, changes, said, groupNames.length ? { groups: groupIds } : {});
-    }
-    return known;
+    });
 }
 
 /** A room's nap window from its row: { start, end } (both blank: {}), or null with a problem said. */
@@ -552,122 +670,57 @@ function napWindow(ctx, r) {
         return null;
     }
     const twelve = /[ap]\.?m?\.?$/i.test(s) || /[ap]\.?m?\.?$/i.test(e);
+    const times = timesOf(ctx, r, twelve, [['napStart', 'start'], ['napEnd', 'end']], {
+        bad: (key, label) => `"${r.text(key)}" isn't a time for the ${ctx.w('nap')}'s ${label}. Write it like 12:30 PM.`,
+        ask: (key, label) => `${Word('nap', ctx.words)} ${label}s "${r.text(key)}" on the ${r.section.title} sheet: morning or afternoon?`,
+        offMark: `the ${ctx.w('nap')}'s times must be on 5-minute marks (12:30, not 12:32).`,
+        order: `the ${ctx.w('nap')} must end after it starts.`
+    });
+    return times && { start: times[0], end: times[1] };
+}
+
+/**
+ * A row's start and end ([[key, label], [key, label]]), read as its sheet writes times: [start,
+ * end], or null with the problem said, or waiting on a question. `say` holds the words.
+ */
+function timesOf(ctx, r, twelve, keys, say) {
     const times = [];
-    for (const [key, label] of [['napStart', 'start'], ['napEnd', 'end']]) {
+    for (const [key, label] of keys) {
         const t = readTime(r.get(key), twelve);
         if (t.bad) {
-            problem(r.section, r.row, `"${r.text(key)}" isn't a time for the ${ctx.w('nap')}'s ${label}. Write it like 12:30 PM.`);
+            problem(r.section, r.row, say.bad(key, label));
             return null;
         }
         if (t.ask) {
-            const answer = ask(ctx, `time:${r.section.key}:${key}:${r.text(key)}`, `${Word('nap', ctx.words)} ${label}s "${r.text(key)}" on the ${r.section.title} sheet: morning or afternoon?`, [{ value: t.ask.am, label: clock(t.ask.am) }, { value: t.ask.pm, label: clock(t.ask.pm) }], r.row, r.section);
+            const answer = ask(ctx, `time:${r.section.key}:${key}:${r.text(key)}`, say.ask(key, label), [{ value: t.ask.am, label: clock(t.ask.am) }, { value: t.ask.pm, label: clock(t.ask.pm) }], r.row, r.section);
             if (answer === undefined) return null;
             times.push(answer);
         } else times.push(t.time);
     }
     if (times.some(offMark)) {
-        problem(r.section, r.row, `the ${ctx.w('nap')}'s times must be on 5-minute marks (12:30, not 12:32).`);
+        problem(r.section, r.row, say.offMark);
         return null;
     }
     if (minutesOf(times[1]) <= minutesOf(times[0])) {
-        problem(r.section, r.row, `the ${ctx.w('nap')} must end after it starts.`);
+        problem(r.section, r.row, say.order);
         return null;
     }
-    return { start: times[0], end: times[1] };
+    return times;
 }
 
-/** A role from the file ("Lead", "Asst", "Sub"): 'lead', 'assistant', 'float' or 'substitute', or a question. */
-function roleOf(ctx, r) {
-    const t = r.text('role');
-    if (!t) return undefined;
-    const roles = {
-        lead: [ctx.w('lead'), 'lead', 'lead teacher', 'head teacher', 'teacher'],
-        assistant: [ctx.w('assistant'), 'assistant', 'assistant teacher', 'aide'],
-        float: [ctx.w('float'), 'float', 'floater', 'floating'],
-        substitute: [ctx.w('substitute'), 'substitute', 'substitute teacher', 'sub', 'supply', 'supply teacher', 'on call']
-    };
-    const found = Object.keys(roles).find((k) => roles[k].some((a) => nameKey(a) === nameKey(t)));
-    if (found) return found;
-    return ask(ctx, `role:${nameKey(t)}`, `What role is "${t}"?`, Object.keys(roles).map((k) => ({ value: k, label: Word(k, ctx.words) })), r.row, r.section);
-}
-
+/** Teachers: no name over 80 characters; those already in Kvell can be named on the usual week without being on the sheet. */
 function planTeachers(ctx, sources) {
     const held = ctx.data.teachers ?? [];
-    const known = new Map();
-    const seen = new Map();
-    const facts = (t) => [Word(t.role, ctx.words), t.email, t.active === false ? 'inactive' : ''].filter(Boolean).join(', ');
-    for (const source of sources) {
-        for (const r of rowsOf(source)) {
-            const name = r.text('name');
-            if (isExample(r, 'name')) continue;
-            if (!name) {
-                problem(r.section, r.row, `no name for the ${ctx.w('teacher')}, so Kvell left the row out.`);
-                continue;
-            }
-            if (seen.has(nameKey(name))) {
-                problem(r.section, r.row, `"${name}" is also on row ${seen.get(nameKey(name))}, so Kvell used row ${seen.get(nameKey(name))}.`);
-                continue;
-            }
-            seen.set(nameKey(name), r.row);
-            ctx.inFile.teachers.set(nameKey(name), r);
-            if (name.length > 80) {
-                problem(r.section, r.row, `the name is longer than 80 characters, which Kvell can't hold.`);
-                continue;
-            }
-            const role = roleOf(ctx, r);
-            const qualified = yesNo(r.get('qualified'));
-            const active = yesNo(r.get('active'));
-            const email = r.text('email');
-            const mobile = r.text('mobile');
-            if (qualified === null || active === null) {
-                problem(r.section, r.row, `"${qualified === null ? r.text('qualified') : r.text('active')}" in ${qualified === null ? `Qualified as ${ctx.w('lead')}` : 'Active'} isn't yes or no.`);
-                continue;
-            }
-            const match = matchHeld(ctx, held, name, r, word('teachers', ctx.words), facts);
-            if (!match || (r.text('role') && role === undefined)) continue;
-            const notes = [];
-            const fields = {};
-            if (role) fields.role = role;
-            if (qualified !== undefined) fields.qualifiedLead = qualified;
-            if (active !== undefined) fields.active = active;
-            if (email) {
-                if (EMAIL.test(email) && email.length <= 80) fields.email = email;
-                else notes.push(`"${email}" isn't an email address Kvell can use, so it was left out`);
-            }
-            if (mobile) {
-                if (mobile.length <= 40) fields.mobile = mobile;
-                else notes.push('the mobile number is longer than 40 characters, so it was left out');
-            }
-            for (const n of notes) problem(r.section, r.row, `${n}.`);
-            if (match.new) {
-                if (!role) {
-                    problem(r.section, r.row, `"${name}" has no role, so Kvell can't add them. Write ${ctx.w('lead')}, ${ctx.w('assistant')}, ${ctx.w('float')} or ${ctx.w('substitute')}.`);
-                    continue;
-                }
-                ctx.plan.steps.teachers.push({ row: r.row, record: { name, active: true, qualifiedLead: false, ...fields } });
-                known.set(nameKey(name), { name });
-                r.section.adds.push({ row: r.row, text: `Row ${r.row}: add ${name}, ${word(role, ctx.words)}${fields.qualifiedLead && role !== 'lead' ? `, qualified as ${ctx.w('lead')}` : ''}.` });
-                continue;
-            }
-            const t = match.record;
-            known.set(nameKey(name), { id: t.id, name: t.name });
-            const changes = {};
-            const said = [];
-            const differ = (key, label, show = (v) => v) => {
-                const was = t[key] ?? { active: true, qualifiedLead: false }[key];
-                if (fields[key] === undefined || fields[key] === was) return;
-                changes[key] = fields[key];
-                said.push(`${label} from ${was === undefined || was === null || was === '' ? 'none' : show(was)} to ${show(fields[key])}`);
-            };
-            differ('role', 'role', (v) => word(v, ctx.words));
-            differ('qualifiedLead', `qualified as ${ctx.w('lead')}`, (v) => (v ? 'yes' : 'no'));
-            differ('email', 'email');
-            differ('mobile', 'mobile');
-            differ('active', 'active', (v) => (v === false ? 'no' : 'yes'));
-            record(ctx, 'teachers', r, t, name, changes, said);
-        }
-    }
-    // Teachers already in Kvell can be named on the usual week without being on the Teachers sheet.
+    const known = planRecords(ctx, sources, 'teachers', {
+        one: 'teacher',
+        facts: (t) => [Word(t.role, ctx.words), t.email, t.active === false ? 'inactive' : ''].filter(Boolean).join(', '),
+        before: ({ r, name }) => {
+            if (name.length <= 80) return true;
+            problem(r.section, r.row, `the name is longer than 80 characters, which Kvell can't hold.`);
+            return false;
+        },
+        addSaid: ({ name }, t) => `${name}, ${word(t.role, ctx.words)}${t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${ctx.w('lead')}` : ''}`
+    });
     for (const t of held) if (!known.has(nameKey(t.name)) && held.filter((x) => nameKey(x.name) === nameKey(t.name)).length === 1) known.set(nameKey(t.name), { id: t.id, name: t.name });
     return known;
 }
@@ -732,28 +785,13 @@ function planBlocks(ctx, sources) {
                     continue;
                 }
             } else if (r.text('room')) problem(r.section, r.row, `a ${KIND_SAID(ctx, kind)} isn't in a ${ctx.w('room')}, so Kvell left out "${r.text('room')}".`);
-            const times = [];
-            for (const [key, label] of [['start', 'Starts'], ['end', 'Ends']]) {
-                const t = readTime(r.get(key), twelve);
-                if (t.bad) {
-                    problem(r.section, r.row, r.text(key) ? `"${r.text(key)}" isn't a time. Write it like 7:30 AM.` : `${label} is empty.`);
-                    break;
-                }
-                if (t.ask) {
-                    const answer = ask(ctx, `time:${r.section.key}:${key}:${r.text(key)}`, `${label} "${r.text(key)}" on the ${r.section.title} sheet: morning or evening?`, [{ value: t.ask.am, label: clock(t.ask.am) }, { value: t.ask.pm, label: clock(t.ask.pm) }], r.row, r.section);
-                    if (answer === undefined) break;
-                    times.push(answer);
-                } else times.push(t.time);
-            }
-            if (times.length < 2) continue;
-            if (times.some(offMark)) {
-                problem(r.section, r.row, `times must be on 5-minute marks (7:30, not 7:32).`);
-                continue;
-            }
-            if (minutesOf(times[1]) <= minutesOf(times[0])) {
-                problem(r.section, r.row, `it must end after it starts.`);
-                continue;
-            }
+            const times = timesOf(ctx, r, twelve, [['start', 'Starts'], ['end', 'Ends']], {
+                bad: (key, label) => (r.text(key) ? `"${r.text(key)}" isn't a time. Write it like 7:30 AM.` : `${label} is empty.`),
+                ask: (key, label) => `${label} "${r.text(key)}" on the ${r.section.title} sheet: morning or evening?`,
+                offMark: `times must be on 5-minute marks (7:30, not 7:32).`,
+                order: `it must end after it starts.`
+            });
+            if (!times) continue;
             const roomRef = room ? (room.id ? { id: room.id } : { name: room.name }) : null;
             const teacherRef = teacher.id ? { id: teacher.id } : { name: teacher.name };
             const list = wanted.get(nameKey(name)) ?? [];
@@ -823,7 +861,7 @@ function byRow(items, say) {
 }
 
 /** [1, 2, 3, 4, 5] as "Monday to Friday"; [1, 3] as "Monday and Wednesday". */
-export function daysPhrase(days) {
+function daysPhrase(days) {
     const d = [...new Set(days)].sort((a, b) => a - b);
     const names = d.map((x) => WEEKDAYS[x - 1]);
     if (d.length > 2 && d[d.length - 1] - d[0] === d.length - 1) return `${names[0]} to ${names[names.length - 1]}`;

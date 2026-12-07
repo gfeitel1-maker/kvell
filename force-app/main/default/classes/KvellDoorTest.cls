@@ -784,6 +784,6 @@ private class KvellDoorTest {
         Assert.areEqual('2026-12-08T14:00:00.000Z', KvellDoor.plain(Datetime.newInstanceGmt(2026, 12, 8, 14, 0, 0)));
         Assert.areEqual('12:00 PM to 1:30 PM', KvellDoor.spoken(Time.newInstance(12, 0, 0, 0), Time.newInstance(13, 30, 0, 0)));
         Assert.isTrue(KvellDoor.when(Datetime.newInstanceGmt(2020, 1, 6, 15, 0, 0)).startsWith('on Monday, January 6 at 10:00 AM'));
-        Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellDoor.supportCode('Testing', new NullPointerException())));
+        Assert.isTrue(Pattern.matches('[34679ACDEFGHJKMNPQRTUVWXY]{3}-[34679ACDEFGHJKMNPQRTUVWXY]{3}', KvellAnswers.supportCode('Testing', new NullPointerException())));
     }
 }
