@@ -43,13 +43,16 @@ afterEach(() => {
 });
 
 describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup', () => {
-    test('ACCESS-36 a plain field in The center, labelled, with help on where to find it, saved with the center and counted saved once the records hold it', async () => {
-        const el = render();
+    test('ACCESS-36 a plain field in The center, labelled, reading "Not set up yet." with help on what it is for and no Salesforce steps (D101), saved with the center and counted saved once the records hold it', async () => {
+        const data = center();
+        data.words = { teacher: 'educator' };
+        const el = render(data);
         const sent = saves(el);
         const input = $(el, 'input[data-field="kvellEmail"]');
         expect(input.closest('.kv-field').querySelector('label').textContent).toBe("Kvell's email address");
-        expect(described(el, input)).toHaveLength(1);
-        expect(described(el, input)[0]).toContain('Setup, Email Services, Kvell_Requests, under Email Addresses');
+        expect([input.placeholder, input.value]).toEqual(['Not set up yet.', '']);
+        expect(described(el, input)).toEqual(["Where admins will forward an educator's email so it arrives on Time off as a request."]);
+        expect(el.shadowRoot.textContent).not.toMatch(/Email Services|Kvell_Requests|apex\.salesforce\.com/);
         expect(input.getAttribute('aria-required')).toBeNull();
         await type(el, '  kvell@requests.example.invalid ');
         await save(el);
@@ -59,6 +62,7 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         await flush();
         expect($(el, '.kv-status').textContent).toBe('Saved.');
         expect($(el, 'input[data-field="kvellEmail"]').value).toBe('kvell@requests.example.invalid');
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[0]).toMatch(/^Where admins forward an? /);
     });
 
     test('ACCESS-36 something that isn\'t an address is refused in words, tied to the field; clearing a saved one sends it blank', async () => {

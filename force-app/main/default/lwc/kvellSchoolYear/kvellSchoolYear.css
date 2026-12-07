@@ -266,17 +266,13 @@ button.day:hover {
     background: var(--kv-blue);
 }
 
-/* Today: the Today pill's look (kv-today), blue with white words, said in words on hover and to screen readers. */
+/*
+ * Today: a bold blue number, said in words on hover and to screen readers. Never a filled tile, so
+ * today never looks chosen before anyone chooses it (D102); any special day's mark stays under it.
+ */
 .day_today {
-    background: var(--kv-blue);
-    color: var(--kv-white);
+    color: var(--kv-blue);
     font-weight: 600;
-}
-.day_today::after {
-    background: var(--kv-white);
-}
-button.day_today:hover {
-    background: var(--kv-blue-deep);
 }
 
 /* The day chosen: shaded with a full outline (D73), over any mark. */

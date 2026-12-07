@@ -24,7 +24,8 @@
             <div class="kv-card kv-surface list">
                 <!-- The house list head (U8): its name and count on the left, Add outlined on the right (solid blue is kept for Save and Accept). -->
                 <div class="kv-list-head">
-                    <h2 class="kv-title">Requests · {requestRows.length}</h2>
+                    <!-- LEAVE-75: the count is said once, in the line over the list ("1 new request"), not again here. -->
+                    <h2 class="kv-title">Requests</h2>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={startAdding}>Add request</button>
                 </div>
                 <!-- Each filter row has its label in view and is one choice (a radio group) of shared filter chips, the chosen one shaded, outlined and ticked with the drawn tick (U17, D73). -->
@@ -89,7 +90,7 @@
                     <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
                     </div>
-                    <p class="kv-label" data-note="not-built">{notBuilt}</p>
+                    <p class="kv-label" data-note="not-built">{notBuiltHere}</p>
                     <div lwc:if={kvellEmail} class="forward" data-note="address">
                         <span class="address">{kvellEmail}</span>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>

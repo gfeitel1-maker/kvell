@@ -92,6 +92,17 @@
     overflow-wrap: anywhere;
 }
 
+/* D104: a closed day's sentence, with the link to the next open day under it. */
+.today-note {
+    display: grid;
+    gap: var(--kv-space-2);
+    justify-items: start;
+}
+
+.today-note p {
+    margin: 0;
+}
+
 /* A row's mark; the row, what it is and its tag are the shared kv-row, kv-row-what and kv-tag. */
 .mark {
     flex: none;

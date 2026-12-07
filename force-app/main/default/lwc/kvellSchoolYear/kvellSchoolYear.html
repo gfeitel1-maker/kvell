@@ -129,7 +129,7 @@
                     <ul lwc:if={hasChosenDays} class="special-list">
                         <template for:each={chosenDays} for:item="d">
                             <li key={d.id} class={d.className} data-id={d.id}>
-                                <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span><span>{d.rooms}</span></span>
+                                <span class="kv-row-what"><b>{d.label}</b><span>{d.change}</span></span>
                                 <span class="row-actions" onkeydown={removeKey}>
                                     <template lwc:if={d.asking}>
                                         <template lwc:if={d.repeats}>

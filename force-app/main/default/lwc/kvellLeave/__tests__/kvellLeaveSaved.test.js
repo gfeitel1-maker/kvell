@@ -135,7 +135,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         const d = data();
         d.center = { ...d.center, kvellEmail: ' kvell@requests.example.invalid ' };
         const el = render(d);
-        expect(text($(el, '[data-note="not-built"]'))).toBe("Forward a teacher's email to Kvell's own address, below, and it arrives here as a new request. The teacher form is not built yet.");
+        expect(text($(el, '[data-note="not-built"]'))).toBe("Forward a teacher's email to Kvell's own address, below, and it arrives here as a new request. The teacher form isn't turned on yet.");
         expect(text($(el, '[data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
         await click(el, '[data-action="copy-address"]');
         await flush();
@@ -147,7 +147,7 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         expect(text($(el, '[data-panel="add"] [data-note="address"] .address'))).toBe('kvell@requests.example.invalid');
     });
 
-    test('LEAVE-61 when the browser won\'t copy it says to select it; with no address the note says who has it, and no address shows', async () => {
+    test('LEAVE-61 when the browser won\'t copy it says to select it; with no address the note says forwarding isn\'t set up, and no address shows', async () => {
         Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('no')) }, configurable: true });
         const d = data();
         d.center = { ...d.center, kvellEmail: 'kvell@requests.example.invalid' };
@@ -157,6 +157,6 @@ describe('LEAVE-61 Kvell\'s own address shown where requests are chosen and adde
         expect(text($(el, '[data-note="address"] [role="status"]'))).toBe("Couldn't copy here. Select the address and copy it.");
         const none = render(data());
         expect($(none, '[data-note="address"]')).toBeNull();
-        expect(text($(none, '[data-note="not-built"]'))).toContain('whoever set up Kvell has it');
+        expect(text($(none, '[data-note="not-built"]'))).toMatch(/^Forwarding emails to Kvell isn't set up yet/);
     });
 });

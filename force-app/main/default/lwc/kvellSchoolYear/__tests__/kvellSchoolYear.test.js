@@ -142,22 +142,25 @@ describe('SETUP-40 the school year', () => {
         expect(day(el, '2026-12-08').className).toBe('day kv-focus');
     });
 
-    test('SETUP-40 days are plain numbers: closed in the sunken grey, other special days light blue with a dot, today the Today pill\'s blue (U13)', () => {
+    test('SETUP-40 SETUP-81 days are plain numbers: closed in the sunken grey, other special days light blue with a dot, today a bold blue number that never looks chosen (U13, D102)', () => {
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSchoolYear.css'), 'utf8');
         expect(css).toMatch(/\n\.day \{[^}]*border: 0;[^}]*background: transparent;/);
         expect(css).toMatch(/\.day_closed \{\s*background: var\(--kv-well\);/);
         expect(css).toMatch(/\.day_rooms,\s*\.day_early,\s*\.day_late \{\s*background: var\(--kv-blue-50\);/);
         expect(css).toMatch(/\.day_rooms::after,\s*\.day_early::after,\s*\.day_late::after \{[^}]*border-radius: 999px;[^}]*background: var\(--kv-blue\);/);
-        expect(css).toMatch(/\.day_today \{\s*background: var\(--kv-blue\);\s*color: var\(--kv-white\);/);
+        // Today is a bold blue number with no fill or outline, so it never looks like the chosen day (blue-50 with a blue outline).
+        const today = css.match(/\n\.day_today \{([^}]*)\}/)[1];
+        expect([/color: var\(--kv-blue\);/.test(today), /font-weight: 600;/.test(today), /background|box-shadow|outline|border/.test(today)]).toEqual([true, true, false]);
+        expect(css).not.toMatch(/\.day_today:hover|\.day_today::after/);
         expect(css).not.toMatch(/linear-gradient/);
     });
 
     test('SETUP-40 every mark is said in words on hover and to screen readers, today included', () => {
         const el = render();
-        expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: Thanksgiving, closed day (closed all day)');
+        expect(day(el, '2026-11-26').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: Thanksgiving · Closed day');
         expect(day(el, '2026-11-26').title).toBe(day(el, '2026-11-26').getAttribute('aria-label'));
-        expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Friday, December 18, 2026: Pre-K trip, closed day (closed all day) (Pre-K)');
-        expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thursday, December 24, 2026: Early close, closes 1:00 pm');
+        expect(day(el, '2026-12-18').getAttribute('aria-label')).toBe('Friday, December 18, 2026: Pre-K trip: Pre-K is closed');
+        expect(day(el, '2026-12-24').getAttribute('aria-label')).toBe('Thursday, December 24, 2026: Early close · Closes at 1:00 PM');
         expect(day(el, MONDAY).getAttribute('aria-label')).toBe('Monday, December 7, 2026, today: open as usual');
         expect(day(el, MONDAY).classList).toContain('day_today');
     });
@@ -170,9 +173,9 @@ describe('SETUP-40 the school year', () => {
         const el = render(data);
         const all = [...$(el, 'aside .year-notes').querySelectorAll('.note')].map((n) => n.textContent);
         const notes = (prefix) => all.filter((n) => n.startsWith(prefix));
-        expect(notes('Dec')).toEqual(['Dec 18 Pre-K trip · No-school day, Pre-K', 'Dec 24 Early close · Closes 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
+        expect(notes('Dec')).toEqual(['Dec 18 Pre-K trip: Pre-K is closed', 'Dec 24 Early close · Closes at 1:00 PM', 'Dec 28 to 31 Winter break · No-school day']);
         // Over the weekend, Friday and Monday are one run.
-        expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens 9:30 AM']);
+        expect(notes('Jan')).toEqual(['Jan 1 to 4 Winter break · No-school day', 'Jan 11 Late start · Opens at 9:30 AM']);
         expect(notes('Oct')).toEqual([]);
         expect(text(el, 'aside .year-notes-card h2')).toBe('Special days, 2026 to 2027');
         // No month lists its own, so every month keeps the same height; the narrow card holds the same list.
@@ -252,7 +255,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect(el.shadowRoot.activeElement).toBe($(el, '.kv-panel-title'));
         expect(day(el, '2026-11-26').classList).toContain('kv-selected');
         expect(day(el, '2026-11-26').getAttribute('aria-current')).toBe('date');
-        expect($$(el, '.special-list .kv-row-what').map((r) => r.textContent)).toEqual(['ThanksgivingClosed day (closed all day)Whole center']);
+        expect($$(el, '.special-list .kv-row-what').map((r) => r.textContent)).toEqual(['ThanksgivingClosed day']);
     });
 
     test('SETUP-41 a day with no special day says the usual hours, or just open when they aren\'t set', async () => {
@@ -395,7 +398,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await click(el, '[data-action="add-special"]');
         expect($$(el, '.editor legend')[1].textContent).toBe('Groups');
         expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Tick the groups it applies to. None ticked means the whole center.');
-        expect($$(el, '.editor .kv-check')[0].textContent).toBe('Closed day: closed all day');
+        expect($$(el, '.editor .kv-check')[0].textContent).toBe('Closed all day');
         expect(specialDayWords({ closed: false }, {})).toBe('Changes nothing');
     });
 });
@@ -433,7 +436,7 @@ describe('SETUP-41 the checks the Calendar shares with Setup (SETUP-6, SETUP-13)
 
     test('SETUP-41 times that leave no open hours are refused', () => {
         expect(check(day1({ openTime: '12:00', closeTime: '11:00' })).closeTime).toBe('Closing must be after opening.');
-        expect(check(day1({ closeTime: '07:00' })).closeTime).toBe('That leaves no open hours. To close for the day, choose "Closed day: closed all day".');
+        expect(check(day1({ closeTime: '07:00' })).closeTime).toBe('That leaves no open hours. To close for the day, choose "Closed all day".');
         expect(check(day1({ openTime: '06:00' })).openTime).toBe('The center usually opens at 7:00 AM. A special day can open later, not earlier.');
         expect(check(day1({ closed: true, roomIds: ['gone', 'r-x'] })).rooms).toBe(`${NO_NAME}, ${NO_NAME} are no longer in use: untick them to save.`);
     });
@@ -852,5 +855,28 @@ describe('SETUP-49 the school year\'s records', () => {
         await flush();
         expect(asked).not.toHaveBeenCalled();
         expect(el.data.range.from).toBe('2026-01-01');
+    });
+});
+
+describe('SETUP-80 one way to word a special day (D104)', () => {
+    test('SETUP-80 a closed day is "Name · Closed day"; an early close for chosen rooms names them once, as the subject', async () => {
+        const data = center({ specialDays: [
+            { id: 'a', date: '2026-12-09', label: 'Pre-K field trip', closed: false, openTime: null, closeTime: '13:00', roomIds: ['r-pre'] },
+            { id: 'b', date: '2026-12-10', label: 'Staff morning', closed: false, openTime: '09:30', closeTime: '13:00', roomIds: ['r-tod', 'r-pre'] },
+            { id: 'c', date: '2026-12-11', label: 'Pipes', closed: true, roomIds: ['r-tod', 'r-pre', 'r-gone'] },
+            { id: 'd', date: '2026-12-14', label: '', closed: true, roomIds: [] }
+        ] });
+        const el = render(data);
+        const notes = $$(el, 'aside .year-notes .note').map((n) => n.textContent);
+        expect(notes).toEqual([
+            'Dec 9 Pre-K field trip: Pre-K closes at 1:00 PM',
+            'Dec 10 Staff morning: Toddlers and Pre-K open at 9:30 AM and close at 1:00 PM',
+            `Dec 11 Pipes: Toddlers, Pre-K and ${NO_NAME} are closed`,
+            'Dec 14 Special day · Closed day'
+        ]);
+        await click(el, '.day[data-date="2026-12-09"]');
+        expect($$(el, '.special-list .kv-row-what').map((r) => r.textContent)).toEqual(['Pre-K field tripPre-K closes at 1:00 PM']);
+        expect(el.shadowRoot.textContent).not.toMatch(/closed all day\)|Closed day:|\(Pre-K\)/);
+        expect(specialDayWords({ closed: false, openTime: '09:30' }, {}, ['Pre-K'])).toBe('Pre-K opens at 9:30 AM');
     });
 });

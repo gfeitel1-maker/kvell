@@ -117,11 +117,18 @@ describe('home', () => {
         expect(group(el, 'coverage').querySelector('[aria-hidden]').textContent).toBe('· 1 room');
     });
 
-    test('SHOW-17 the chosen item is shaded with a full outline, and its actions show on the right (D72, D73)', async () => {
+    test('SHOW-17 SHOW-110 nothing is chosen until the admin chooses; the chosen item is shaded with a full outline, its actions on the right above Record absence; again or Escape puts it back (D72, D73, D102)', async () => {
         const el = render(leadCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-ana', '10:00', '10:30')],
             requests: [{ id: 'q1', teacherId: 't-ana', status: 'new', kind: 'sick', startDate: TUESDAY }] }));
         const rows = rowsOf(el, 'coverage');
+        const right = () => [...el.shadowRoot.querySelector('.right').children].map((c) => c.dataset.group ?? c.dataset.panel);
+        // D102: Today opens with no item shaded and no chosen item's card: only Record absence and Today's plan.
+        expect([rows[0].className, rows[0].getAttribute('aria-pressed'), panel(el, 'chosen'), el.shadowRoot.querySelectorAll('.kv-selected').length]).toEqual(['kv-row kv-focus', 'false', null, 0]);
+        expect(right()).toEqual(['absence', 'plan']);
+        rows[0].click();
+        await flush();
         expect([rows[0].className, rows[0].getAttribute('aria-pressed')]).toEqual(['kv-row kv-focus kv-selected', 'true']);
+        expect(right()).toEqual(['chosen', 'absence', 'plan']);
         // Each count once, then its times; Assign cover opens the room's first stretch under (U7).
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('1 of 2 (1 under), 9:00 AM to 10:00 AM; 0 of 2 (2 under), no lead, 10:00 AM to 10:30 AM; 1 of 2 (1 under), 10:30 AM to 11:00 AM');
         expect(panel(el, 'chosen').querySelector('.kv-tag')).toBeNull();
@@ -134,6 +141,24 @@ describe('home', () => {
         await flush();
         expect([rowsOf(el, 'coverage')[0].className, rowsOf(el, 'requests')[0].className]).toEqual(['kv-row kv-focus', 'kv-row kv-focus kv-selected']);
         expect(panel(el, 'chosen').querySelector('.detail').textContent).toBe('Tue, Dec 8');
+        // Choosing it again puts it back.
+        rowsOf(el, 'requests')[0].click();
+        await flush();
+        expect([rowsOf(el, 'requests')[0].className, panel(el, 'chosen')]).toEqual(['kv-row kv-focus', null]);
+        // Escape puts the chosen item back and returns focus to its row; another key, or Escape with nothing chosen, does nothing.
+        rowsOf(el, 'coverage')[0].click();
+        await flush();
+        const home = el.shadowRoot.querySelector('.home');
+        home.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await flush();
+        expect(panel(el, 'chosen')).not.toBeNull();
+        home.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        await flush();
+        expect([panel(el, 'chosen'), el.shadowRoot.activeElement]).toEqual([null, rowsOf(el, 'coverage')[0]]);
+        home.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect(panel(el, 'chosen')).toBeNull();
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
         expect(shared).toMatch(/\.kv-selected \{\s*background-color: var\(--kv-blue-tint\);\s*box-shadow: inset 0 0 0 2px var\(--kv-blue\);/);
     });
@@ -231,6 +256,9 @@ describe('home', () => {
         expect(css).toMatch(/@media \(max-width: 900px\) \{\s*\.home \{\s*grid-template-columns: minmax\(0, 1fr\);[\s\S]*?\.inline-actions \{\s*display: grid;[\s\S]*?\[data-panel='chosen'\] \{\s*display: none;/);
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')], requests: [{ id: 'q1', teacherId: 't-ana', startDate: TUESDAY, kind: 'sick', status: 'new' }] }));
         const inline = () => [...el.shadowRoot.querySelectorAll('[data-panel="chosen-inline"]')];
+        expect(inline()).toEqual([]);
+        rowsOf(el, 'coverage')[0].click();
+        await flush();
         // Only the chosen row has its actions under it, the same as the column beside the list.
         expect(inline().map((d) => [d.previousElementSibling.dataset.id, d.getAttribute('aria-label'), [...d.querySelectorAll('button')].map((b) => b.textContent)]))
             .toEqual([[rowsOf(el, 'coverage')[0].dataset.id, 'Toddlers', ['Assign cover', 'Open in Coverage']]]);
@@ -378,7 +406,9 @@ describe('home', () => {
         window.print = print;
         const closed = render(smallCenter(), '2026-12-12');
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        for (const el of [closed, notLoaded]) {
+        // A closed day offers no print at all (SHOW-111); a day not loaded yet offers it, unavailable.
+        expect(panel(closed, 'plan').querySelector('[data-action="print"]')).toBeNull();
+        for (const el of [notLoaded]) {
             const button = panel(el, 'plan').querySelector('[data-action="print"]');
             expect(button.disabled).toBe(true);
             button.click();
@@ -391,34 +421,68 @@ describe('home', () => {
 
     test('SHOW-16 a closed day says so; today\'s coverage gives way while requests and setup needs stay; Loading while records load', () => {
         const closed = render(smallCenter(), '2026-12-12');
-        expect(closed.shadowRoot.querySelector('.kv-notice').textContent).toBe('Closed day today.');
+        expect(closed.shadowRoot.querySelector('.kv-notice p').textContent).toBe("Today is a closed day. The center doesn't open on Saturdays.");
         expect(group(closed, 'coverage')).toBeNull();
         expect([group(closed, 'requests').querySelector('.empty').textContent, group(closed, 'setup').querySelector('.empty').textContent]).toEqual(['No new requests.', 'Nothing missing.']);
         expect(panel(closed, 'chosen')).toBeNull();
-        expect(panel(closed, 'plan').querySelector('[data-action="copy"]').disabled).toBe(true);
-        expect(panel(closed, 'plan').querySelector('[data-action="print"]').disabled).toBe(true);
+        expect([panel(closed, 'plan').querySelector('[data-action="copy"]'), panel(closed, 'plan').querySelector('[data-action="print"]')]).toEqual([null, null]);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        expect(notLoaded.shadowRoot.querySelector('.kv-notice').textContent).toBe('Loading…');
+        expect([notLoaded.shadowRoot.querySelector('.kv-notice p').textContent, notLoaded.shadowRoot.querySelector('[data-action="next-open-day"]')]).toEqual(['Loading…', null]);
         expect(group(notLoaded, 'coverage')).toBeNull();
     });
 
-    test('SHOW-16 on a closed day an unusable ratio is still listed, so what is counted and chosen is what is shown', () => {
+    test('SHOW-111 a closed day says so in one sentence with why, links to the next open day in Coverage, and offers nothing to print (D104)', () => {
+        // A weekday the center doesn't open: the sentence, then the weekday; the link opens Monday in Coverage.
+        const saturday = render(smallCenter(), '2026-12-12');
+        const days = opened(saturday);
+        const link = saturday.shadowRoot.querySelector('[data-action="next-open-day"]');
+        expect([link.textContent, link.className]).toEqual(['Next open day', 'kv-link kv-link_forward kv-focus']);
+        link.click();
+        expect(days.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
+        expect(panel(saturday, 'plan').textContent).not.toMatch(/Every room|\(0\)/);
+        // A special day closing the whole center: its name is why; one for some rooms only is not.
+        const holiday = smallCenter({ words: { closedDay: 'no-school day' } });
+        holiday.center = { ...holiday.center, specialDays: [
+            { id: 's1', date: MONDAY, label: ' Snow day ', closed: true, roomIds: [] },
+            { id: 's2', date: MONDAY, label: 'Snow day', closed: true },
+            { id: 's3', date: MONDAY, label: 'Toddler trip', closed: true, roomIds: ['r-tod'] },
+            { id: 's4', date: MONDAY, label: '  ', closed: true }
+        ] };
+        const snow = render(holiday);
+        expect(snow.shadowRoot.querySelector('.kv-notice p').textContent).toBe('Today is a no-school day. Snow day.');
+        opened(snow);
+        snow.shadowRoot.querySelector('[data-action="next-open-day"]').click();
+        // With no open day in the records held, there is no link.
+        const held = render({ ...smallCenter(), range: { from: '2026-12-12', to: '2026-12-13' } }, '2026-12-12');
+        expect([held.shadowRoot.querySelector('.kv-notice p').textContent, held.shadowRoot.querySelector('[data-action="next-open-day"]')]).toEqual(["Today is a closed day. The center doesn't open on Saturdays.", null]);
+        const { closedWhy, nextOpenDay } = require('c/kvellRoundUp');
+        // Every room closed one by one: closed, with no reason to give; a center open every day has no next open day within 60 days only when every day is closed.
+        const allRooms = smallCenter();
+        allRooms.center = { ...allRooms.center, specialDays: allRooms.rooms.map((r, i) => ({ id: `x${i}`, date: MONDAY, label: 'Trip', closed: true, roomIds: [r.id] })) };
+        expect(closedWhy(allRooms, MONDAY)).toBe('');
+        const never = smallCenter();
+        never.center = { ...never.center, specialDays: [{ id: 'all', date: '2026-12-08', repeatUntil: '2027-12-31', label: 'Closed', closed: true }], openWeekdays: [2] };
+        expect(nextOpenDay(never, MONDAY)).toBeNull();
+    });
+
+    test('SHOW-16 on a closed day an unusable ratio is still listed, so what is counted is what is shown', () => {
         const data = smallCenter({ ageGroups: [{ id: 'tod', name: 'Toddlers', childrenPerTeacher: 0 }] });
         const el = render(data, '2026-12-12');
         const rows = rowsOf(el, 'setup');
-        expect(rows.map((r) => [r.querySelector('b').textContent, r.getAttribute('aria-pressed')])).toEqual([['Toddlers', 'true']]);
-        expect(panel(el, 'chosen').querySelector('h2').textContent).toBe('Toddlers');
+        expect(rows.map((r) => [r.querySelector('b').textContent, r.getAttribute('aria-pressed')])).toEqual([['Toddlers', 'false']]);
         // Every item counted (the Today count beside the screens) is a row on the home.
         const shown = el.shadowRoot.querySelectorAll('[data-group] button.kv-row').length;
         const { roundUp } = require('c/kvellRoundUp');
         expect(roundUp({ data, today: '2026-12-12' }).needs).toBe(shown);
     });
 
-    test('SHOW-2 the home reads in the center\'s words', () => {
+    test('SHOW-2 the home reads in the center\'s words', async () => {
         const words = { absent: 'away', rooms: 'classes', room: 'class', under: 'short', cover: 'sub', teachers: 'educators', teacher: 'educator', lead: 'head teacher' };
         const short = render(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }));
         expect(rowsOf(short, 'coverage')[0].querySelector('.kv-row-what span').textContent).toBe('1 of 2 (1 short), 9:00 AM to 11:00 AM');
         expect(rowsOf(short, 'updates')[0].querySelector('b').textContent).toBe('1 educator away today');
+        rowsOf(short, 'coverage')[0].click();
+        await flush();
         expect(panel(short, 'chosen').querySelector('[data-action="assign"]').textContent).toBe('Assign sub');
         const plan = panel(short, 'plan');
         expect(plan.querySelector('[id^="print-hint"]').textContent).toMatch(/^Prints one page per class,/);
@@ -493,6 +557,8 @@ describe('home', () => {
 
     test('SHOW-17 an action that only goes to another screen or the grid is a link; the main action stays a button (U21)', async () => {
         const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        rowsOf(el, 'coverage')[0].click();
+        await flush();
         const classes = () => [...panel(el, 'chosen').querySelectorAll('button')].map((b) => [b.textContent, b.className]);
         expect(classes()).toEqual([['Assign cover', 'kv-button kv-focus full-width'], ['Open in Coverage', 'kv-link kv-link_forward kv-focus']]);
         const handler = opened(el);
@@ -506,7 +572,7 @@ describe('home', () => {
     });
 
     test('SHOW-28 a button that can\'t be used is white with a grey border and muted words, never faded; a date or time field keeps its ring on its picker', () => {
-        const el = render(smallCenter(), '2026-12-12');
+        const el = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         const print = panel(el, 'plan').querySelector('[data-action="print"]');
         expect([print.disabled, print.className]).toEqual([true, 'kv-button kv-button_secondary kv-button_small kv-focus']);
         const shared = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'kvellStyles', 'kvellStyles.css'), 'utf8');
@@ -532,7 +598,7 @@ describe('Today\'s plan: Record absence and what to print', () => {
         data.center = { ...data.center, absenceReasons: ['Vacation', ' sick '] };
         const el = render(data);
         const right = el.shadowRoot.querySelector('.right');
-        expect([...right.children].map((c) => c.dataset.group ?? c.dataset.panel)).toEqual(['absence', 'chosen', 'plan']);
+        expect([...right.children].map((c) => c.dataset.group ?? c.dataset.panel)).toEqual(['absence', 'plan']);
         const card = group(el, 'absence');
         expect([card.querySelector('h2').textContent, card.querySelector('.kv-label').textContent]).toEqual(['Record absence', 'Opens Time off with them chosen, dated today.']);
         const went = jest.fn();
@@ -590,9 +656,9 @@ describe('Today\'s plan: Record absence and what to print', () => {
         expect(radios().map((r) => [r.value, r.checked])).toEqual([['all', true], ['summary', false]]);
         const calm = render(smallCenter());
         expect([...panel(calm, 'plan').querySelectorAll('input')].map((r) => [r.value, r.checked])).toEqual([['all', true], ['summary', false]]);
-        // A closed day: the choices and Print can't be used.
+        // A closed day: no choices and no Print, only that there is nothing to print (SHOW-111).
         const closed = render(smallCenter(), '2026-12-12');
-        expect([panel(closed, 'plan').querySelector('fieldset').disabled, panel(closed, 'plan').querySelector('[data-action="print"]').disabled]).toEqual([true, true]);
+        expect([panel(closed, 'plan').querySelector('fieldset'), panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([null, 'There is nothing to print or copy today.']);
     });
 });
 
@@ -685,6 +751,10 @@ describe('home on a phone', () => {
         expect(el.focusAssign('r-pre')).toBe(false);
         // On a wide screen: the chosen room's Assign cover, else the room's row.
         const wide = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00'), absent('t-dov', '13:00', '14:00')] }));
+        expect(wide.focusAssign('r-tod')).toBe(true);
+        expect(wide.shadowRoot.activeElement).toBe(wide.shadowRoot.querySelector('.kv-row[data-id="under-r-tod"]'));
+        wide.shadowRoot.querySelector('.kv-row[data-id="under-r-tod"]').click();
+        await flush();
         expect(wide.focusAssign('r-tod')).toBe(true);
         expect(wide.shadowRoot.activeElement.dataset.action).toBe('assign');
         expect(wide.focusAssign('r-pre')).toBe(true);
