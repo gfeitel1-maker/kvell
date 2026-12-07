@@ -36,6 +36,8 @@ export function dayOf(data, teacherId, date) {
         if (s.roomId) seg.roomId = s.roomId;
         if (s.roomIds) seg.roomIds = [...s.roomIds];
         if (s.coverId) seg.covering = true;
+        // MSG-40: time in a special program keeps where the program is, so moving it is a change to tell.
+        if (s.roomId && isProgram(data, s.roomId)) seg.at = programWhere(data, s.roomId);
         const last = out[out.length - 1];
         if (last && last.end === seg.start && sameKind(last, seg)) last.end = seg.end;
         else out.push(seg);
@@ -44,7 +46,13 @@ export function dayOf(data, teacherId, date) {
 }
 
 function sameKind(a, b) {
-    return a.place === b.place && a.roomId === b.roomId && Boolean(a.covering) === Boolean(b.covering) && (a.roomIds ?? []).join() === (b.roomIds ?? []).join();
+    return a.place === b.place && a.roomId === b.roomId && Boolean(a.covering) === Boolean(b.covering) && (a.roomIds ?? []).join() === (b.roomIds ?? []).join()
+        && (a.at ?? null) === (b.at ?? null);
+}
+
+/** A special program's id, standing where a room's does (R27, R29). */
+function isProgram(data, id) {
+    return !(data.rooms ?? []).some((r) => r.id === id) && (data.programs ?? []).some((p) => p.id === id);
 }
 
 /** Two days are the same when every stretch is. */
@@ -255,14 +263,15 @@ function listed(items) {
     return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
 }
 
-function roomName(data, roomId) {
+function roomName(data, roomId, at) {
     // A special program's id stands where a room's does (R27, R29): its name is said, then where it is
     // (MSG-36): "Saturday Family Gym in the Gym".
     const room = (data.rooms ?? []).find((r) => r.id === roomId);
     if (room) return room.name?.trim() || `${aWord('room', data.words)} no longer listed`;
     const program = (data.programs ?? []).find((p) => p.id === roomId);
     if (!program) return `${aWord('room', data.words)} no longer listed`;
-    const where = programWhere(data, program.id);
+    // MSG-40: where it was when the stretch was kept (`at`), so a program moved says both places.
+    const where = typeof at === 'string' ? at : programWhere(data, program.id);
     return `${program.name?.trim() || `${aWord('program', data.words)} no longer listed`}${where ? ` ${where}` : ''}`;
 }
 
@@ -271,7 +280,7 @@ function placeText(s, data, sentence) {
     const words = data.words;
     switch (s.place) {
         case 'room':
-            return s.covering ? `${word('covering', words)} ${roomName(data, s.roomId)}` : `${sentence ? 'in ' : ''}${roomName(data, s.roomId)}`;
+            return s.covering ? `${word('covering', words)} ${roomName(data, s.roomId, s.at)}` : `${sentence ? 'in ' : ''}${roomName(data, s.roomId, s.at)}`;
         case 'break':
             return `${sentence ? 'on ' : ''}${word('break', words)}`;
         case 'planning':

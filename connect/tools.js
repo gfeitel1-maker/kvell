@@ -95,7 +95,6 @@ function findNamed(records, given, singular, plural) {
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
 const teacherArg = (session, given) => findNamed(session.data.teachers, given, word('teacher', session.data.words), word('teachers', session.data.words));
-const roomArg = (session, given) => findNamed(session.data.rooms, given, word('room', session.data.words), word('rooms', session.data.words));
 /**
  * API-23: where a cover goes: a room or a special program, by its name exactly (D106). Refused with
  * both lists when nothing matches, or when a room and a program share the name.
@@ -208,21 +207,25 @@ async function readTeacherWeek(session, args) {
 async function readRoomWeek(session, args) {
     const date = dateArg(session, args.date);
     const data = await session.load(date);
-    const room = roomArg(session, args.room);
+    // API-23: a special program is read by its name too, its days it doesn't run said as such.
+    const room = placeArg(session, args.room);
+    const program = room.kind === 'program';
     const words = data.words;
-    const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${word('room', words)})` : ''}`];
+    const what = word(program ? 'program' : 'room', words);
+    const lines = [heading(session, date), `${room.name.trim()}'s week${room.active === false ? ` (not an active ${what})` : ''}`];
+    const at = (c) => (program ? c.programId === room.id : !c.programId && c.roomId === room.id);
     for (const day of weekOf(date)) {
         const planned = planDay(data, day).rooms.find((r) => r.roomId === room.id);
         if (!planned?.hours) {
-            lines.push(`- ${shortDate(day)}: Closed`);
+            lines.push(`- ${shortDate(day)}: ${program ? 'Not running' : 'Closed'}`);
             continue;
         }
         const range = { start: toMinutes(planned.hours.open), end: toMinutes(planned.hours.close) };
         const problems = problemStretches(planned, range).map((s) => `${problemWords(s, planned, words)}, ${spoken(s.start, s.end)}`);
-        const covers = (data.covers ?? []).filter((c) => c.date === day && c.roomId === room.id).map((c) => `${nameOf(data.teachers, c.teacherId)} ${word('covering', words)} ${spoken(c.start, c.end)}`);
-        lines.push(`- ${shortDate(day)}: ${needsText(planned, words, room)}, open ${spoken(planned.hours.open, planned.hours.close)}. ${problems.length ? problems.join('; ') : 'Fully staffed'}.${covers.length ? ` ${list(covers)}.` : ''}`);
+        const covers = (data.covers ?? []).filter((c) => c.date === day && at(c)).map((c) => `${nameOf(data.teachers, c.teacherId)} ${word('covering', words)} ${spoken(c.start, c.end)}`);
+        lines.push(`- ${shortDate(day)}: ${needsText(planned, words, program ? undefined : room)}, ${program ? 'runs' : 'open'} ${spoken(planned.hours.open, planned.hours.close)}. ${problems.length ? problems.join('; ') : 'Fully staffed'}.${covers.length ? ` ${list(covers)}.` : ''}`);
     }
-    lines.push('', `This is the ${word('room', words)} as Kvell's coverage rules work it out from the records now. It is not a suggestion of who should cover.`);
+    lines.push('', `This is the ${what} as Kvell's coverage rules work it out from the records now. It is not a suggestion of who should cover.`);
     return { text: lines.join('\n') };
 }
 
@@ -569,7 +572,6 @@ async function sendMessages(session, args, ctx) {
 const DATE = { type: 'string', description: 'A date like 2026-12-08, or today or tomorrow (the center\'s clock).' };
 const TIME = (what) => ({ type: 'string', description: `${what}, on a 24-hour clock like 09:30, on five-minute marks.` });
 const TEACHER = { type: 'string', description: 'The teacher\'s full name exactly as Kvell has it.' };
-const ROOM = { type: 'string', description: 'The room\'s name exactly as Kvell has it.' };
 const PLACE = { type: 'string', description: 'The room\'s or special program\'s name exactly as Kvell has it.' };
 const FIRST_DAY = { type: 'string', description: 'The request\'s first day, like 2026-12-08.' };
 
@@ -583,8 +585,8 @@ export const TOOLS = [
         description: 'Where one teacher is each day, Monday to Sunday of the week holding the date: in which room, covering, on break, planning or absent, with times. It is where Kvell has them from their usual schedule, covers and absences. It is not their hours or pay, and it never shows an absence reason.'
     },
     {
-        name: 'read_room_week', title: 'Read a room\'s week', params: { room: ROOM, date: DATE }, required: ['room'], run: readRoomWeek,
-        description: 'One room\'s week, Monday to Sunday of the week holding the date: what it needs, its stretches short and who covers in it each day. It is the room as the coverage rules work it out now. It is not a suggestion of who should cover.'
+        name: 'read_room_week', title: 'Read a room\'s week', params: { room: PLACE, date: DATE }, required: ['room'], run: readRoomWeek,
+        description: 'One room\'s or special program\'s week, Monday to Sunday of the week holding the date: what it needs, its stretches short and who covers in it each day (a program: the days it runs). It is the room as the coverage rules work it out now. It is not a suggestion of who should cover.'
     },
     {
         name: 'read_cover_options', title: 'Read who could cover', params: { room: PLACE, date: DATE, start: TIME('Start'), end: TIME('End') }, required: ['room', 'date', 'start', 'end'], run: readCoverOptions,

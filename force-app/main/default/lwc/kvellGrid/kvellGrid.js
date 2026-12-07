@@ -65,7 +65,8 @@ export function hourMarks(range) {
 export function daySummary(plan) {
     return {
         roomsUnder: plan.rooms.filter((r) => r.under.length > 0).length,
-        roomsNoLead: plan.rooms.filter((r) => r.noLead.length > 0).length,
+        // R33: a special program is never counted for leads.
+        roomsNoLead: plan.rooms.filter((r) => r.kind !== 'program' && r.noLead.length > 0).length,
         roomsUnknown: plan.rooms.filter((r) => r.required.some((q) => q.need === null)).length,
         teachersAbsent: plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).length,
         teachersCovering: plan.teachers.filter((t) => t.segments.some((s) => s.coverId)).length
@@ -168,7 +169,7 @@ export function coverageColumn({ planned, roomName, range, words, covers = [], r
         const fine = overrides.get(fineId[i]) ?? null;
         if (n === null) {
             kinds.push('unknown');
-            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+            parts.push(`${h} ${w(h === 1 ? 'teacher' : 'teachers')}, need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
         } else {
             // Said plainly: "3 teachers, needs 2", never "3 of 2 teachers" (U13). The grid shows "3 of 2".
             parts.push(n === 0 && h === 0 ? 'no children, nobody needed' : `${h} ${w(h === 1 ? 'teacher' : 'teachers')}, needs ${n}`);
@@ -409,13 +410,22 @@ export function problemStretches(planned, range) {
 }
 
 /**
+ * What can't be worked out when a need is unknown: the child count, the ratio, or for a special
+ * program counted in staff (or naming both or neither, R28) the staff it needs.
+ */
+function unknownWhat(planned, words) {
+    if (planned.kind === 'program' && (!planned.ageGroupId || planned.staffNeeded !== null)) return 'staff it needs';
+    return planned.children === null ? 'child count' : word('ratio', words);
+}
+
+/**
  * A problem stretch in words, its count first as the grid shows it (D70): "1 of 2 (1 under)", or
  * "1 under" / "up to 2 under" when the count changes within it, "no lead", "Need unknown: …".
  */
 export function problemWords(stretch, planned, words) {
     const w = (k) => word(k, words);
     const parts = [];
-    if (stretch.unknown) parts.push(`Need unknown: the ${planned.children === null ? 'child count' : w('ratio')} can't be worked out`);
+    if (stretch.unknown) parts.push(`Need unknown: the ${unknownWhat(planned, words)} can't be worked out`);
     if (stretch.short && typeof stretch.have === 'number' && typeof stretch.need === 'number') parts.push(`${stretch.have} of ${stretch.need} (${stretch.short} ${w('under')})`);
     else if (stretch.short) parts.push(stretch.uniform ? `${stretch.short} ${w('under')}` : `up to ${stretch.short} ${w('under')}`);
     if (stretch.noLead) parts.push(`no ${w('lead')}`);

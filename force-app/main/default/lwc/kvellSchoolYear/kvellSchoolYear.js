@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { checkTimes, toMinutes, weekdayOf, specialDaysOn, specialDayDates, programDayDates, programDayOccurs } from 'c/coverageRules';
 import { word, Word, aWord } from 'c/kvellWords';
+import { plural as pluralOf } from 'c/kvellRoomFacts';
 import { NO_NAME, clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
 
@@ -1546,8 +1547,13 @@ export default class KvellSchoolYear extends LightningElement {
             const again = repeats(p.day);
             const facts = programFacts(this.source, p.program.id, p.hours);
             const weekday = WEEKDAYS[weekdayOf(p.day.date) - 1];
-            const dates = programDayDates(p.day, p.day.date, again ? p.day.repeatUntil : p.day.date);
-            const covers = (this.source?.covers ?? []).filter((c) => c.programId === p.program.id && (again ? dates : [this.chosen]).includes(c.date)).length;
+            // ACT-75: the covers that go with each way of removing it, named in the question.
+            const only = this.coversTakenOff(p.day, [this.chosen]);
+            const every = this.coversTakenOff(p.day, this.placedDates(p.day));
+            const takes = (label, covers) => (covers.length ? `${label} takes its ${this.coversCount(covers)} with it: ${this.coversList(covers)}.` : '');
+            const coversNote = again
+                ? [takes(`Only ${short}`, only), takes(`Every ${weekday}`, every)].filter(Boolean).join(' ')
+                : every.length ? `Its ${this.coversCount(every)} ${every.length === 1 ? 'goes' : 'go'} with it: ${this.coversList(every)}.` : '';
             return {
                 id: p.day.id,
                 name,
@@ -1563,9 +1569,40 @@ export default class KvellSchoolYear extends LightningElement {
                 confirmLabel: `Yes, remove ${name} from ${fullDate(this.chosen)}`,
                 changeLabel: `Change ${name} on ${fullDate(this.chosen)}`,
                 removeLabel: `Remove ${name} from ${fullDate(this.chosen)}`,
-                coversNote: covers ? `${plural(covers, 'cover is', 'covers are')} placed for it${again ? ' on its days' : ' that day'}: remove ${covers === 1 ? 'it' : 'them'} on Coverage too.` : ''
+                coversNote
             };
         });
+    }
+
+    /** Every date a placed day runs on: its date, and each week it repeats, days taken off left out (R27). */
+    placedDates(day) {
+        return programDayDates(day, day.date, repeats(day) ? day.repeatUntil : day.date);
+    }
+
+    /**
+     * ACT-75: the covers placed for a program (in the records held) on the dates a removal takes off it,
+     * a date another of its placed days still runs on left out; by date, then teacher.
+     */
+    coversTakenOff(day, dates) {
+        const others = this.programDays.filter((x) => x.id !== day.id && x.programId === day.programId);
+        const off = new Set(dates.filter((date) => !others.some((o) => programDayOccurs(o, date))));
+        const teacher = (id) => (this.source?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
+        return (this.source?.covers ?? [])
+            .filter((c) => c.programId === day.programId && off.has(c.date))
+            .map((c) => ({ ...c, who: teacher(c.teacherId) }))
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.who.localeCompare(b.who) || String(a.start).localeCompare(String(b.start)));
+    }
+
+    /** "1 cover", "3 covers", in the center's words. */
+    coversCount(covers) {
+        const w = word('cover', this.words);
+        return `${covers.length} ${covers.length === 1 ? w : pluralOf(w)}`;
+    }
+
+    /** Who and which day: "Ana Ruiz, Sat, Dec 19; Ben Sample, Sat, Dec 26", the first three and how many more. */
+    coversList(covers) {
+        const shown = covers.slice(0, 3).map((c) => `${c.who}, ${shortDate(c.date)}`).join('; ');
+        return covers.length > 3 ? `${shown}; and ${covers.length - 3} more` : shown;
     }
 
     /** With special programs listed too, the day's special days get their own heading. */
@@ -1807,10 +1844,16 @@ export default class KvellSchoolYear extends LightningElement {
         const day = this.programDays.find((x) => x.id === id);
         const name = programName(this.programs.find((p) => p.id === day?.programId));
         const date = this.chosen;
+        // ACT-75: the covers on the dates taken off go in the same all-or-nothing save, so Undo brings them all back.
+        const covers = this.coversTakenOff(day, this.placedDates(day));
+        const removed = { type: 'removeRecord', kind: 'programDay', id };
+        const change = covers.length ? { type: 'saveRecords', changes: [removed, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : removed;
+        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
+        const withCovers = covers.length ? `, with its ${this.coversCount(covers)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-placed-${id}`, { type: 'removeRecord', kind: 'programDay', id }, (data) => !(data.programDays ?? []).some((x) => x.id === id), () => {
-            this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}.` : `Removed ${name} from ${shortDate(date)}.`;
+        this.send(`remove-placed-${id}`, change, (data) => !(data.programDays ?? []).some((x) => x.id === id) && gone(data), () => {
+            this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${withCovers}.` : `Removed ${name} from ${shortDate(date)}${withCovers}.`;
         }, (why) => {
             this.status = `${name} wasn't removed: ${why}.`;
         });
@@ -1823,12 +1866,18 @@ export default class KvellSchoolYear extends LightningElement {
         const name = programName(this.programs.find((p) => p.id === day?.programId));
         const date = this.chosen;
         const skippedDates = [...new Set([...(day.skippedDates ?? []), date])].sort();
+        // ACT-75: that day's covers go with it, in the same all-or-nothing save.
+        const covers = this.coversTakenOff(day, [date]);
+        const saved = { type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } };
+        const change = covers.length ? { type: 'saveRecords', changes: [saved, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : saved;
+        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
+        const withCovers = covers.length ? ` with its ${this.coversCount(covers)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-placed-${id}`, { type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } },
-            (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
+        this.send(`remove-placed-${id}`, change,
+            (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && gone(data),
             () => {
-                this.status = `Took ${name} off ${shortDate(date)}; the rest of the repeat stays.`;
+                this.status = `Took ${name} off ${shortDate(date)}${withCovers}; the rest of the repeat stays.`;
             },
             (why) => {
                 this.status = `${name} wasn't taken off ${shortDate(date)}: ${why}.`;

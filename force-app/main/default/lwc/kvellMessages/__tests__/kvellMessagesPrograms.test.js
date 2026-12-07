@@ -46,4 +46,29 @@ describe('messages about special programs', () => {
         expect(touchedBy({ type: 'removeRecord', kind: 'program', id: 'p-gym' }, before, '2026-12-13')).toEqual([{ teacherId: null, date: '2026-12-19' }]);
         expect(touchedBy({ type: 'saveRecord', kind: 'program', record: { name: 'New' } }, before, SUNDAY)).toEqual([]);
     });
+
+    test('MSG-40 a special program moved to another place tells whoever covers it in the coming week where it is now', () => {
+        const before = programCenter({ covers: [gym] });
+        const moved = { ...before, programs: before.programs.map((p) => (p.id === 'p-gym' ? { ...p, place: '', roomId: 'r-tod' } : p)) };
+        const out = records(draftsFor({ before, after: moved, change: { type: 'saveRecord', kind: 'program', record: { id: 'p-gym', place: null, roomId: 'r-tod' } }, today: SUNDAY }));
+        expect(out.map((r) => [r.teacherId, r.date])).toEqual([['t-ana', SATURDAY]]);
+        expect(out[0].body).toContain('- 9:00 AM to 12:00 PM: now covering Saturday Family Gym in Toddlers, instead of covering Saturday Family Gym in the Gym');
+        // Renamed only: where it is hasn't changed, so the teacher isn't told again for that.
+        const renamed = { ...before, programs: before.programs.map((p) => (p.id === 'p-gym' ? { ...p, name: 'Family Gym' } : p)) };
+        expect(draftsFor({ before, after: renamed, change: { type: 'saveRecord', kind: 'program', record: { id: 'p-gym', name: 'Family Gym' } }, today: SUNDAY })).toEqual([]);
+    });
+
+    test('MSG-41 a placed day removed on the Calendar with its covers drafts a message to each teacher whose cover went', () => {
+        const ben = { ...gym, id: 'c3', teacherId: 't-ben', start: '09:00', end: '10:00' };
+        const before = programCenter({ covers: [gym, ben] });
+        const after = { ...before, covers: [], programDays: before.programDays.map((d) => (d.id === 'pd-gym' ? { ...d, skippedDates: [SATURDAY] } : d)) };
+        const change = { type: 'saveRecords', changes: [
+            { type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: [SATURDAY] } },
+            { type: 'removeRecord', kind: 'cover', id: 'c2' },
+            { type: 'removeRecord', kind: 'cover', id: 'c3' }
+        ] };
+        const out = records(draftsFor({ before, after, change, today: SUNDAY }));
+        expect(out.map((r) => [r.teacherId, r.date, r.status])).toEqual([['t-ana', SATURDAY, 'draft'], ['t-ben', SATURDAY, 'draft']]);
+        expect(out[0].body).toContain('now not on the plan, instead of covering Saturday Family Gym in the Gym');
+    });
 });

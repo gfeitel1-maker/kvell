@@ -236,7 +236,15 @@ describe('Salesforce files', () => {
         }
         expect(text(field('Kvell_Program_Day__c', 'Program__c'), 'required')).toBe('true');
         const need = objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file.startsWith('Need_One_Way'));
-        expect(text(need.doc, 'errorConditionFormula')).toBe('ISBLANK(Staff_Needed__c) = ISBLANK(Age_Group__c)');
+        expect(text(need.doc, 'errorConditionFormula')).toMatch(/^ISBLANK\(Staff_Needed__c\) = ISBLANK\(Age_Group__c\)/);
+    });
+
+    test('DATA-37 a special program needs a room or a place (one of the two), and an age group needs a child count of 1 or more', () => {
+        const rule = (name) => objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
+        expect(text(rule('Room_Or_Place'), 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Place__c)');
+        expect(text(rule('Room_Or_Place'), 'errorMessage')).toBe('Choose a room or type a place, one of the two.');
+        expect(text(rule('Need_One_Way'), 'errorConditionFormula')).toBe('ISBLANK(Staff_Needed__c) = ISBLANK(Age_Group__c) || (NOT(ISBLANK(Age_Group__c)) && (ISBLANK(Child_Count__c) || Child_Count__c < 1))');
+        expect(text(rule('Need_One_Way'), 'active')).toBe('true');
     });
 
     test('ACCESS-38 a cover names exactly one room or one special program: Salesforce refuses anything else, and so does the door in words', () => {

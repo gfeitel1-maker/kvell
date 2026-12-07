@@ -318,8 +318,29 @@ export default class KvellApp extends LightningElement {
         return Boolean(this.coverStatus && this.coverNext && this.plan?.rooms?.some((r) => r.under.length > 0));
     }
 
+    /** SHOW-132: names what opens next, a room or a special program, in the center's words. */
     get nextUnderLabel() {
-        return `Next ${word('room', this.words)} ${word('under', this.words)}`;
+        const next = this.nextUnderPlace();
+        return `Next ${word(next?.kind === 'program' ? 'program' : 'room', this.words)} ${word('under', this.words)}`;
+    }
+
+    /**
+     * The place under that "Next … under" opens: the first under after the one just covered, in the
+     * grid's order (the rooms by their order and name, then the special programs as planned), else the first.
+     */
+    nextUnderPlace() {
+        const places = placesById(this.state.data);
+        const byName = new Intl.Collator('en', { numeric: true }).compare;
+        const name = (r) => places.get(r.roomId)?.name?.trim() || NO_NAME;
+        const isProgram = (r) => r.kind === 'program';
+        const order = (this.plan?.rooms ?? [])
+            .map((r, i) => ({ r, i }))
+            .sort((a, b) => Number(isProgram(a.r)) - Number(isProgram(b.r))
+                || (isProgram(a.r) ? a.i - b.i : (places.get(a.r.roomId)?.displayOrder ?? 0) - (places.get(b.r.roomId)?.displayOrder ?? 0) || byName(name(a.r), name(b.r))))
+            .map(({ r }) => r);
+        const after = order.findIndex((r) => r.roomId === this.coverNext?.roomId);
+        const under = (r) => r.under.length > 0;
+        return order.slice(after + 1).find(under) ?? order.find(under) ?? null;
     }
 
     openToSend() {

@@ -394,13 +394,13 @@ describe('SETUP-90 a chosen day lists its special programs', () => {
 });
 
 describe('SETUP-91 changing and removing a day a program is placed on', () => {
-    test('SETUP-91 a repeat asks: that day only (taken off) or every day; a cover placed for it is said', async () => {
-        const el = render(center({ covers: [{ id: 'c1', teacherId: 't-cara', programId: 'p-gym', date: '2026-12-19', start: '09:00', end: '12:00' }] }));
+    test('SETUP-91 a repeat asks: that day only (taken off) or every day', async () => {
+        const el = render();
         const sent = saves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
         expect(text(el, '.program-day-list .row-actions .kv-label')).toBe('Remove it on this day only, or on every day it repeats?');
-        expect(text(el, '.covers-note')).toBe('1 cover is placed for it on its days: remove it on Coverage too.');
+        expect($(el, '.covers-note')).toBeNull();
         expect([text(el, '[data-confirm-placed="pd-gym"]'), text(el, '[data-confirm-placed-all="pd-gym"]')]).toEqual(['Only Sat, Dec 19', 'Every Saturday']);
         await click(el, '[data-keep-placed="pd-gym"]');
         expect(sent()).toEqual([]);
@@ -432,6 +432,65 @@ describe('SETUP-91 changing and removing a day a program is placed on', () => {
         await tick($(el, '[data-place="repeats"]'), false);
         await click(el, '[data-save="placing"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', start: '10:00', end: null, repeatUntil: null, skippedDates: [] } });
+    });
+});
+
+describe('ACT-75 removing a placed day takes its covers on the dates taken off with it', () => {
+    const gymCover = (id, teacherId, date) => ({ id, teacherId, programId: 'p-gym', date, start: '09:00', end: '12:00' });
+    const covers = [gymCover('c1', 't-ana', SATURDAY), gymCover('c2', 't-cara', '2026-12-19')];
+
+    test('ACT-75 a repeat names the covers each way takes, and sends them in the same save as the day', async () => {
+        const el = render(center({ covers }));
+        const sent = saves(el);
+        await click(el, '.day[data-date="2026-12-19"]');
+        await click(el, '[data-remove-placed="pd-gym"]');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 19 takes its 1 cover with it: Cara Float, Sat, Dec 19. Every Saturday takes its 2 covers with it: Ana Example, Sat, Dec 12; Cara Float, Sat, Dec 19.');
+        await click(el, '[data-confirm-placed="pd-gym"]');
+        expect(sent()).toEqual([{ type: 'saveRecords', changes: [
+            { type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } },
+            { type: 'removeRecord', kind: 'cover', id: 'c2' }
+        ] }]);
+        await answer(el, center({ covers: [covers[0]], programDays: [{ ...GYM_DAYS, skippedDates: ['2026-12-19'] }, CLUB_DAY] }));
+        expect(text(el, '.kv-status')).toBe('Took Saturday Family Gym off Sat, Dec 19 with its 1 cover; the rest of the repeat stays.');
+        await click(el, `.day[data-date="${SATURDAY}"]`);
+        await click(el, '[data-remove-placed="pd-gym"]');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 takes its 1 cover with it: Ana Example, Sat, Dec 12. Every Saturday takes its 1 cover with it: Ana Example, Sat, Dec 12.');
+        await click(el, '[data-confirm-placed-all="pd-gym"]');
+        expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 'c1' }] });
+        await answer(el, center({ covers: [], programDays: [CLUB_DAY] }));
+        expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym on every Saturday, with its 1 cover.');
+    });
+
+    test('ACT-75 a single day says "Its 1 cover goes with it", lists the first three and how many more, in the center\'s words', async () => {
+        const club = (id, teacherId, start) => ({ id, teacherId, programId: 'p-club', date: MONDAY, start, end: '18:00' });
+        const one = render(center({ covers: [club('k1', 't-cara', '15:30')] }));
+        const sent = saves(one);
+        await click(one, `.day[data-date="${MONDAY}"]`);
+        await click(one, '[data-remove-placed="pd-club"]');
+        expect(text(one, '.covers-note')).toBe('Its 1 cover goes with it: Cara Float, Mon, Dec 7.');
+        await click(one, '[data-confirm-placed="pd-club"]');
+        expect(sent()).toEqual([{ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-club' }, { type: 'removeRecord', kind: 'cover', id: 'k1' }] }]);
+        const many = render(center({ words: { cover: 'shift' }, covers: [club('k1', 't-cara', '15:30'), club('k2', 't-ana', '16:00'), club('k3', 't-ben', '16:30'), club('k4', 't-dov', '17:00')] }));
+        await click(many, `.day[data-date="${MONDAY}"]`);
+        await click(many, '[data-remove-placed="pd-club"]');
+        expect(text(many, '.covers-note')).toBe('Its 4 shifts go with it: Ana Example, Mon, Dec 7; Ben Sample, Mon, Dec 7; Cara Float, Mon, Dec 7; and 1 more.');
+    });
+
+    test('ACT-75 a cover on a date another placed day of the program still runs stays, and with none the day is removed alone', async () => {
+        const again = { id: 'pd-gym-2', programId: 'p-gym', date: '2026-12-19', repeatUntil: null, skippedDates: [], start: '10:00', end: '11:00' };
+        const el = render(center({ covers, programDays: [GYM_DAYS, again, CLUB_DAY] }));
+        const sent = saves(el);
+        await click(el, `.day[data-date="${SATURDAY}"]`);
+        await click(el, '[data-remove-placed="pd-gym"]');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 takes its 1 cover with it: Ana Example, Sat, Dec 12. Every Saturday takes its 1 cover with it: Ana Example, Sat, Dec 12.');
+        await click(el, '[data-keep-placed="pd-gym"]');
+        const plain = render();
+        const alone = saves(plain);
+        await click(plain, `.day[data-date="${MONDAY}"]`);
+        await click(plain, '[data-remove-placed="pd-club"]');
+        await click(plain, '[data-confirm-placed="pd-club"]');
+        expect(alone()).toEqual([{ type: 'removeRecord', kind: 'programDay', id: 'pd-club' }]);
+        expect(sent()).toEqual([]);
     });
 });
 

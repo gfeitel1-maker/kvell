@@ -45,4 +45,13 @@ describe('special programs through the connector', () => {
         const tuesday = (await call('read_day', { date: '2026-12-08' })).text;
         expect(tuesday).not.toContain('Special programs running');
     });
+
+    test('API-23 reading a room\'s week takes a special program by its name: the days it runs, who covers it, and "Not running" otherwise', async () => {
+        const { call } = setup();
+        const week = (await call('read_room_week', { room: 'saturday family gym', date: '2026-12-12' })).text;
+        expect(week).toContain("Saturday Family Gym's week");
+        expect(week).toContain('- Mon, Dec 7: Not running');
+        expect(week).toContain('- Sat, Dec 12: Needs 2, runs 9:00 AM to 12:00 PM. 1 of 2 (1 under), 9:00 AM to 12:00 PM. Ana Example covering 9:00 AM to 12:00 PM.');
+        expect(week).toContain('This is the special program as Kvell');
+    });
 });

@@ -1043,7 +1043,8 @@ function assessProgram(ctx, entry, { present, leads }) {
     const hasStaff = staff !== undefined;
     const hasGroup = Boolean(p.ageGroupId);
     const about = { recordKind: 'program', recordId: p.id, programId: p.id };
-    let children;
+    // A program without an age group has no child count: null, as a room's unknown count is.
+    let children = null;
     let need = null;
     if (hasStaff === hasGroup) {
         problem(ctx, { rule: 'R28', kind: 'unclearNeed', ...about });
@@ -1091,7 +1092,8 @@ function notNeededCovers(ctx, rooms, locations) {
             const g = gone.get(place.roomId);
             const isLead = teacher.role === 'lead';
             const othersLead = r.leads[i] - g.leads[i] - (isLead ? 1 : 0) > 0;
-            const leadOk = !ctx.leadRequired || need === 0 || !isLead || othersLead;
+            // R33: the lead check never applies to a special program.
+            const leadOk = !ctx.leadRequired || Boolean(r.entry) || need === 0 || !isLead || othersLead;
             const spare = r.present[i] - g.count[i] - 1 >= need && leadOk;
             if (anyway || spare) {
                 if (!marks.has(place.coverId)) marks.set(place.coverId, Array(SLOTS).fill(false));
@@ -1179,8 +1181,8 @@ function publicRoom({ room, entry, children, required, present, leads }, ctx) {
             by: typeof s.by === 'string' ? s.by : '',
             note: typeof s.note === 'string' ? s.note : ''
         })),
-        // R13a: needs a teacher but no lead is present, only when the center asks (D74).
-        noLead: stretches(slots, () => 1, (s) => ctx.leadRequired && s.need !== null && s.need >= 1 && !s.lead).map((s) => ({
+        // R13a: needs a teacher but no lead is present, only when the center asks (D74); never a special program (R33).
+        noLead: stretches(slots, () => 1, (s) => ctx.leadRequired && !entry && s.need !== null && s.need >= 1 && !s.lead).map((s) => ({
             start: s.start,
             end: s.end
         }))
@@ -1345,7 +1347,8 @@ function effectsOf(work, teacher, chosenRoomId, start, end) {
             if (!worse.has(r.room.id)) worse.set(r.room.id, Array(SLOTS).fill(0));
             worse.get(r.room.id)[i] = after;
         }
-        if (ctx.leadRequired && teacher.role === 'lead' && need >= 1 && r.leads[i] === 1) {
+        // R33: taking a lead out of a special program loses nothing: the lead check never applies to one.
+        if (ctx.leadRequired && !r.entry && teacher.role === 'lead' && need >= 1 && r.leads[i] === 1) {
             if (!lost.has(r.room.id)) lost.set(r.room.id, Array(SLOTS).fill(false));
             lost.get(r.room.id)[i] = true;
         }

@@ -153,6 +153,7 @@ public with sharing class KvellDoor {
         String spokenTimes = spoken(c.Start_Time__c, c.End_Time__c);
         Id roomId = c.Room__c;
         Id programId = c.Program__c;
+        if (programId != null) programDaysUnchanged(programId, placeName, seen);
         for (Kvell_Cover__c other : [
             SELECT Id, Teacher__c, Teacher__r.Name, Room__c, Room__r.Name, Program__c, Program__r.Name, Start_Time__c, End_Time__c,
                 LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
@@ -203,6 +204,46 @@ public with sharing class KvellDoor {
         if (c.Program__c != null) after.put('Program__c', c.Program__c);
         else after.put('Room__c', c.Room__c);
         return entry('Kvell_Cover__c', c.Id, 'create', name(step, teacher.Name + ' in ' + placeName + ', ' + spokenTimes), null, after);
+    }
+
+    /**
+     * HIST-16: a cover for a special program is refused when any day the program is placed on was
+     * placed, changed or removed after the admin's records were read (D93), as the program itself is:
+     * the cover's date may no longer be one it runs on. A day saved since is seen by when it was saved;
+     * a day placed, changed or removed through the door also by its history entry (a removed day can't
+     * be read any more). Only Setup's entries hold program days.
+     */
+    private static void programDaysUnchanged(Id programId, String programName, Datetime seen) {
+        Set<String> dayIds = new Set<String>();
+        for (Kvell_Program_Day__c d : [
+            SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Program_Day__c WHERE Program__c = :programId WITH USER_MODE
+        ]) {
+            if (d.LastModifiedDate > seen) throw new ChangedSinceException(daysChangedText(who(d), programName, d.LastModifiedDate));
+            dayIds.add(String.valueOf(d.Id));
+        }
+        String program = String.valueOf(programId);
+        for (Kvell_Change__c e : [
+            SELECT Records__c, CreatedDate, CreatedById, CreatedBy.FirstName, CreatedBy.Name
+            FROM Kvell_Change__c WHERE CreatedDate > :seen AND Area__c = 'Setup' WITH USER_MODE ORDER BY CreatedDate LIMIT 200
+        ]) {
+            for (Object raw : (List<Object>) JSON.deserializeUntyped(String.isBlank(e.Records__c) ? '[]' : e.Records__c)) {
+                Map<String, Object> r = (Map<String, Object>) raw;
+                if ((String) r.get('o') != 'Kvell_Program_Day__c') continue;
+                Map<String, Object> before = r.get('before') instanceof Map<String, Object> ? (Map<String, Object>) r.get('before') : new Map<String, Object>();
+                Map<String, Object> after = r.get('after') instanceof Map<String, Object> ? (Map<String, Object>) r.get('after') : new Map<String, Object>();
+                Boolean ours = dayIds.contains(String.valueOf(r.get('id')))
+                    || String.valueOf(before.get('Program__c')) == program || String.valueOf(after.get('Program__c')) == program;
+                if (!ours) continue;
+                String by = e.CreatedById == UserInfo.getUserId() ? 'You'
+                    : e.CreatedBy == null ? 'Someone' : String.isBlank(e.CreatedBy.FirstName) ? e.CreatedBy.Name : e.CreatedBy.FirstName;
+                throw new ChangedSinceException(daysChangedText(by, programName, e.CreatedDate));
+            }
+        }
+    }
+
+    private static String daysChangedText(String by, String programName, Datetime at) {
+        return by + ' changed the days ' + programName + ' is placed on ' + when(at) + ' since you opened it. Nothing was saved.';
     }
 
     /** A new record. A field's value "@ref" is the id of a record an earlier step made. */

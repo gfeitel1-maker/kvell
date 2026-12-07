@@ -1,6 +1,6 @@
 import { planDay, coverOptions, programsOn, programDayDates, programDayOccurs } from 'c/coverageRules';
 import { roundUp } from 'c/kvellRoundUp';
-import { placeName, placesById, programLine } from 'c/kvellGrid';
+import { placeName, placesById, programLine, daySummary, problemStretches, problemWords } from 'c/kvellGrid';
 
 import { programCenter as center, smallCenter, MONDAY, TUESDAY, NEXT_MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
@@ -83,6 +83,40 @@ describe('special programs placed on days (D106)', () => {
         const bad = { ...data, ageGroups: data.ageGroups.map((g) => (g.id === 'pre' ? { ...g, childrenPerTeacher: 0 } : g)), rooms: data.rooms.filter((r) => r.id !== 'r-pre') };
         expect(kinds(planDay(bad, MONDAY))).toContain('invalidRatio');
         expect(entry(planDay(withProgram({ childCount: -2 }), MONDAY), 'p-club').children).toBeNull();
+    });
+
+    test('R28 a program counted in staff has no child count (null), and its unknown need is said as the staff it needs', () => {
+        expect(entry(planDay(center(), SATURDAY), 'p-gym').children).toBeNull();
+        const unclear = planDay(withProgram({ staffNeeded: 3 }), MONDAY);
+        const club = entry(unclear, 'p-club');
+        expect(club.children).toBeNull();
+        const [stretch] = problemStretches(club, { start: 15.5 * 60, end: 18 * 60 });
+        expect(problemWords(stretch, club)).toBe("Need unknown: the staff it needs can't be worked out");
+        const counted = entry(planDay(withProgram({ childCount: -2 }), MONDAY), 'p-club');
+        expect(problemWords(problemStretches(counted, { start: 15.5 * 60, end: 18 * 60 })[0], counted)).toBe("Need unknown: the child count can't be worked out");
+    });
+
+    test('R33 the lead check never applies to a special program: no noLead, nothing counted or listed for leads, no lead lost by choosing one', () => {
+        const leads = (overrides) => {
+            const data = center(overrides);
+            return { ...data, center: { ...data.center, leadRequired: true } };
+        };
+        // Cara (a float) alone in the club and Ana (a lead) covering the gym: neither program is ever without a lead.
+        const data = leads({ covers: [cover('c1', 't-cara', { programId: 'p-club' }, MONDAY, '15:30', '18:00')] });
+        const plan = planDay(data, MONDAY);
+        expect(entry(plan, 'p-club').noLead).toEqual([]);
+        expect(daySummary(plan).roomsNoLead).toBe(plan.rooms.filter((r) => r.kind === 'room' && r.noLead.length).length);
+        const gym = planDay(leads({ covers: [cover('c2', 't-cara', { programId: 'p-gym' }, SATURDAY, '09:00', '12:00')] }), SATURDAY);
+        expect(entry(gym, 'p-gym').noLead).toEqual([]);
+        // Dov, Pre-K's lead, covering the club: choosing him for Toddlers then costs the club no lead.
+        const dov = leads({ covers: [cover('c3', 't-dov', { programId: 'p-club' }, MONDAY, '15:30', '18:00')] });
+        const option = coverOptions(dov, MONDAY, 'r-tod', '16:00', '17:00').find((o) => o.teacherId === 't-dov');
+        expect(option.effects.filter((e) => e.roomId === 'p-club' && e.kind === 'noLead')).toEqual([]);
+        // Today lists no program in "No lead at times", and Today's setup needs hold none for a program.
+        const view = roundUp({ data, today: MONDAY });
+        const rows = view.groups.flatMap((g) => g.rows);
+        expect(rows.filter((r) => r.id === 'nolead').map((r) => r.detail).join()).not.toContain('After-School Club');
+        expect(rows.some((r) => r.id === 'nolead-home-p-club')).toBe(false);
     });
 
     test('R29 covers to a program count toward it as room covers count toward a room, and take the teacher out of their room', () => {

@@ -42,11 +42,19 @@ describe('SHOW-119 a day with a special program on the Week and Month', () => {
         expect(facts(sunday)).toEqual(['Closed day']);
     });
 
-    test('SHOW-119 an open day with a program adds "1 special program"; its rooms\' count holds the program when it is short', () => {
+    test('SHOW-119 an open day with a program adds "1 special program"; its count under holds the program when it is short', () => {
         const mon = tile(render(), MONDAY);
         expect(facts(mon)).toEqual(['1 under', '1 special program']);
         expect(mon.querySelector('.day-room-name').textContent).toBe('After-School Club');
-        expect(mon.getAttribute('aria-label')).toMatch(/^Monday, December 7, Today: 1 room under\. 1 special program\. Under: After-School Club/);
+        expect(mon.getAttribute('aria-label')).toMatch(/^Monday, December 7, Today: 1 special program under\. 1 special program\. Under: After-School Club/);
+    });
+
+    test('SHOW-131 a weekday tile says the rooms and the special programs under apart, in the center\'s words', () => {
+        expect(tile(render(), MONDAY).getAttribute('aria-label')).toMatch(/Today: 1 special program under\. /);
+        const both = tile(render({ absences: [{ id: 'a1', teacherId: 't-ben', date: MONDAY, start: null, end: null }] }), MONDAY);
+        expect(both.getAttribute('aria-label')).toMatch(/Today: 1 room and 1 special program under, 1 teacher absent\. /);
+        const renamed = tile(render({ words: { program: 'event', programs: 'events', room: 'class', rooms: 'classes' } }), MONDAY);
+        expect(renamed.getAttribute('aria-label')).toMatch(/Today: 1 event under\. 1 event\. /);
     });
 
     test('SHOW-119 the month says the same in short: the program counted, and how many are short, before a special day\'s name', () => {

@@ -154,6 +154,94 @@ private class KvellProgramsTest {
         Assert.isTrue(((String) late.get('message')).contains('Saturday Family Gym'), String.valueOf(late));
     }
 
+    // HIST-16
+    @IsTest
+    static void aCoverForAProgramIsRefusedWhenADayItIsPlacedOnWasChangedOrRemovedSinceTheAdminsRecordsWereRead() {
+        Kvell_Teacher__c avery = [SELECT Id FROM Kvell_Teacher__c];
+        Kvell_Program__c gym = gym();
+        Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
+        Map<String, Object> step = new Map<String, Object>{
+            'op' => 'cover', 'teacherId' => avery.Id, 'programId' => gym.Id, 'date' => '2026-12-12', 'start' => '09:00', 'end' => '10:00'
+        };
+        // Dana takes Saturday 19 off the repeat; her save is kept as made after Jordan read the records.
+        Map<String, Object> taken;
+        System.runAs(admin('Dana')) {
+            taken = send(change('Took Saturday Family Gym off on Saturday, December 19 only', new List<Object>{
+                new Map<String, Object>{
+                    'op' => 'update', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday',
+                    'fields' => new Map<String, Object>{ 'Skipped_Dates__c' => '2026-12-19' }
+                }
+            }));
+        }
+        Assert.areEqual(true, taken.get('ok'), String.valueOf(taken));
+        Test.setCreatedDate((Id) taken.get('entryId'), Datetime.now().addMinutes(2));
+        Map<String, Object> afterChange;
+        System.runAs(admin('Jordan')) {
+            afterChange = send(change('Added a cover', new List<Object>{ step }));
+        }
+        Assert.areEqual('changed', afterChange.get('kind'), String.valueOf(afterChange));
+        Assert.isTrue(((String) afterChange.get('message')).startsWith('Dana changed the days Saturday Family Gym is placed on '), String.valueOf(afterChange));
+        Assert.isTrue(((String) afterChange.get('message')).endsWith(' since you opened it. Nothing was saved.'), String.valueOf(afterChange));
+
+        // A day removed is seen by its history entry, since it can't be read any more.
+        Map<String, Object> removed;
+        System.runAs(admin('Dana')) {
+            removed = send(change('Took Saturday Family Gym off on Saturday, December 12', new List<Object>{
+                new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday' }
+            }));
+        }
+        Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+        Test.setCreatedDate((Id) taken.get('entryId'), Datetime.now().addMinutes(-10));
+        Test.setCreatedDate((Id) removed.get('entryId'), Datetime.now().addMinutes(2));
+        Map<String, Object> afterRemoval;
+        System.runAs(admin('Jordan')) {
+            afterRemoval = send(change('Added a cover', new List<Object>{ step }));
+        }
+        Assert.areEqual('changed', afterRemoval.get('kind'), String.valueOf(afterRemoval));
+        Assert.isTrue(((String) afterRemoval.get('message')).contains('changed the days Saturday Family Gym is placed on'), String.valueOf(afterRemoval));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+
+        // Read after both changes, the cover saves.
+        Test.setCreatedDate((Id) removed.get('entryId'), Datetime.now().addMinutes(-10));
+        Map<String, Object> fresh;
+        System.runAs(admin('Jordan')) {
+            fresh = send(change('Added a cover', new List<Object>{ step }));
+        }
+        Assert.areEqual(true, fresh.get('ok'), String.valueOf(fresh));
+    }
+
+    // ACT-75
+    @IsTest
+    static void aPlacedDayRemovedWithItsCoversSavesAllOrNothingAndUndoBringsThemAllBack() {
+        Kvell_Program__c gym = gym();
+        Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
+        Kvell_Cover__c cover = new Kvell_Cover__c(
+            Teacher__c = [SELECT Id FROM Kvell_Teacher__c].Id, Program__c = gym.Id, Date__c = SATURDAY,
+            Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)
+        );
+        insert cover;
+        Map<String, Object> removed;
+        Map<String, Object> back;
+        System.runAs(admin('Dana')) {
+            removed = send(change('Took Saturday Family Gym off on Saturday, November 28, and 1 more', new List<Object>{
+                new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Program_Day__c', 'id' => day.Id, 'name' => 'Saturday Family Gym on Saturday' },
+                new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Cover__c', 'id' => cover.Id, 'name' => 'Avery Example\'s cover in Saturday Family Gym' }
+            }));
+            Assert.areEqual(true, removed.get('ok'), String.valueOf(removed));
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Program_Day__c]);
+            Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
+            back = send(new Map<String, Object>{ 'undo' => removed.get('entryId') });
+        }
+        Assert.areEqual(true, back.get('ok'), String.valueOf(back));
+        Kvell_Program_Day__c remade = [SELECT Program__c, Repeat_Until__c FROM Kvell_Program_Day__c];
+        Assert.areEqual(gym.Id, remade.Program__c);
+        Assert.areEqual(SATURDAY.addDays(7), remade.Repeat_Until__c);
+        Kvell_Cover__c again = [SELECT Program__c, Room__c, Date__c FROM Kvell_Cover__c];
+        Assert.areEqual(gym.Id, again.Program__c);
+        Assert.isNull(again.Room__c);
+        Assert.areEqual(SATURDAY, again.Date__c);
+    }
+
     // ACT-68 HIST-15
     @IsTest
     static void removingAProgramTakesItsDaysWithItUndoPutsThemBackAndAProgramACoverStaffsIsRefusedInWords() {

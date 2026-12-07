@@ -45,6 +45,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 | R30 | A program runs on a closed day: the center stays closed (the closed-day sentence still applies), the day's rooms hold only the programs running (`programsOnly`), their covers count and are not covers on a closed day, and a cover in a room still is | built |
 | R31 | A program day naming a program that isn't there, a second day of one program on one date (the first by id runs), times that can't be used (the day's own or the program's), or a last repeat that isn't a date after the first is flagged; one with unusable times doesn't run | built |
 | R32 | The day's hours widen to every program running; on a closed day with programs running, the day's hours are the programs' own, earliest start to latest end | built |
+| R33 | The lead check (R13a) never applies to a special program: a program's noLead is always empty, even when the center asks for a lead, so nothing counts or lists a program for leads, a cover there is never kept for its lead (R13), and choosing a lead from a program loses it nothing | built |
 
 ## Decided by Greg while building
 
@@ -109,7 +110,7 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
 - **Special programs are entries of the day's rooms** (D106, R27 to R32). A program running that day
   has the same shape as a room (roomId is the program's id; required, staffing, under, noLead,
   overrides), plus kind "program", programId, programDayId, name, place, staffNeeded and ageGroupId,
-  so counts, Assign cover and teachers' days work unchanged. A program's problems name it by
+  so counts, Assign cover and teachers' days work unchanged. A program's noLead is always empty (R33). A program's problems name it by
   programId (and recordKind "program" or "programDay"), never as a room. Programs come after the
   rooms, by start time, then name. A program held in a room doesn't change that room's own need.
   `programsOn(data, date)` gives the day's program entries, and `programDayDates` /

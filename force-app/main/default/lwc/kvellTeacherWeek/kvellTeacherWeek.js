@@ -546,6 +546,14 @@ function usualBlockOf(seg, data, teacherId, date) {
 function problemText(p, data, words, roomsById) {
     const schedule = word('usualSchedule', words);
     if (p.kind === 'inactiveTeacher') return p.coverId ? `Inactive, so their ${word('cover', words)} doesn't count.` : `Inactive, so their ${schedule} doesn't count.`;
+    // SHOW-130: a cover naming a special program on a day it doesn't run, or naming a room too, staffs nothing.
+    if (p.kind === 'programNotRunning' || p.kind === 'twoPlaces') {
+        const cover = (data.covers ?? []).find((c) => c.id === (p.coverId ?? p.recordId));
+        const program = nameOf(roomsById.get(cover?.programId));
+        return p.kind === 'twoPlaces'
+            ? `Their ${word('cover', words)} names both ${nameOf(roomsById.get(cover?.roomId))} and ${program}, so it doesn't count.`
+            : `Their ${word('cover', words)} in ${program} doesn't count: the ${word('program', words)} doesn't run that day.`;
+    }
     if (p.kind !== 'inactiveRoom') return null;
     const record = (p.recordKind === 'cover' ? data.covers : data.usualBlocks).find((r) => r.id === p.recordId);
     const room = roomsById.get(record.roomId);

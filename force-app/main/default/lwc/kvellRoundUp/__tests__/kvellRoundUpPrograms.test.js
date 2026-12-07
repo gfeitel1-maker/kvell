@@ -2,6 +2,7 @@ import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import KvellApp from 'c/kvellApp';
 import { roundUp, daySheet, changedRooms, programWhere } from 'c/kvellRoundUp';
+import { buildWeek } from 'c/kvellTeacherWeek';
 import { programCenter, MONDAY, SATURDAY } from '../../../../../../preview/testCenters';
 
 // Special programs (D106) on Today: listed and counted like a room, said on a closed day, printed.
@@ -109,5 +110,39 @@ describe('special programs on Today', () => {
         expect(typed('the big hall')).toBe('in the big hall');
         expect(typed('Room 4')).toBe('in Room 4');
         expect(typed('')).toBe('');
+    });
+
+    test('SHOW-129 on a closed day with only special programs running and none short, Today\'s coverage counts "0 special programs"', () => {
+        const covered = programCenter({ covers: [gymCover('09:00', '12:00'), { ...gymCover('09:00', '12:00'), id: 'cg2', teacherId: 't-ben' }] });
+        const view = roundUp({ data: covered, today: SATURDAY });
+        const coverage = view.groups.find((g) => g.key === 'coverage');
+        expect([coverage.count, coverage.name]).toEqual(['· 0 special programs', 'Coverage today, 0 special programs to look at']);
+        expect(view.shortSaid).toBe('0 special programs');
+        const renamed = roundUp({ data: { ...covered, words: { program: 'event', programs: 'events' } }, today: SATURDAY });
+        expect(renamed.groups.find((g) => g.key === 'coverage').count).toBe('· 0 events');
+        // An open day with none short still counts rooms.
+        expect(roundUp({ data: programCenter({ programDays: [] }), today: MONDAY }).groups.find((g) => g.key === 'coverage').count).toBe('· 0 rooms');
+    });
+
+    test('SHOW-130 a cover naming a special program on a day it doesn\'t run, or naming a room too, and a day naming no program, are setup needs in plain words', () => {
+        const stranded = { id: 'cs', teacherId: 't-cara', programId: 'p-gym', date: '2026-12-26', start: '09:00', end: '12:00' };
+        const both = { id: 'cb', teacherId: 't-ben', programId: 'p-club', roomId: 'r-tod', date: MONDAY, start: '15:30', end: '16:00' };
+        const past = { ...stranded, id: 'cp', date: '2026-12-05' };
+        const lost = { id: 'pd-lost', programId: 'p-gone', date: '2026-12-15', repeatUntil: null, skippedDates: [] };
+        const data = programCenter({ covers: [stranded, both, past], programDays: [...programCenter().programDays, lost] });
+        const setup = roundUp({ data, today: MONDAY }).groups.find((g) => g.key === 'setup');
+        expect(setup.rows.map((r) => [r.id, r.title, r.detail])).toEqual([
+            ['program-cover-cb', 'Ben Sample', 'Their cover on Mon, Dec 7, 3:30 PM to 4:00 PM names both Toddlers and After-School Club, so it staffs neither'],
+            ['program-cover-cs', 'Cara Float', "Covering Saturday Family Gym on Sat, Dec 26, 9:00 AM to 12:00 PM, a day it doesn't run, so it staffs nothing"],
+            ['program-day-pd-lost', 'Special program on Tue, Dec 15', "It names a special program that isn't there, so it doesn't run"]
+        ]);
+        expect(setup.rows.every((r) => r.actions[0].screen === 'calendar' && r.tag === 'Setup')).toBe(true);
+        expect(roundUp({ data, today: MONDAY }).needs).toBeGreaterThanOrEqual(3);
+        // Placed twice on one date: said once, as the program placed twice.
+        const twice = programCenter({ programDays: [...programCenter().programDays, { id: 'pd-club-2', programId: 'p-club', date: MONDAY, repeatUntil: null, skippedDates: [] }] });
+        expect(roundUp({ data: twice, today: MONDAY }).groups.find((g) => g.key === 'setup').rows.map((r) => [r.title, r.detail])).toEqual([['After-School Club', 'Placed twice on Mon, Dec 7; it counts once']]);
+        // The teacher's own week says it too, on the day.
+        const week = buildWeek({ data: programCenter({ covers: [{ ...stranded, date: '2026-12-08', start: '15:30', end: '16:00', programId: 'p-club' }] }), today: MONDAY, teacherId: 't-cara', offset: 0 });
+        expect(week.columns.find((d) => d.date === '2026-12-08').problems.map((p) => p.text)).toEqual(["Their cover in After-School Club doesn't count: the special program doesn't run that day."]);
     });
 });
