@@ -2434,3 +2434,81 @@ describe('SHOW-134 round 3: a block change queued behind a save is planned again
         expect(heard.change).toEqual({ ...inPlace, token: expect.any(String) });
     });
 });
+
+describe('SHOW-134 round 4: a new teacher or block refused, or answered late, is adopted once it is in the records', () => {
+    const UNKNOWN = "Kvell can't tell whether that saved; check it, then Try again.";
+    const creates = (handler) => changes(handler).filter((c) => c.kind === 'teacher' && !c.record?.id);
+    const addZed = async (el) => {
+        $(el, '[data-action="add"]').click();
+        await flush();
+        await type(el, '[data-field="name"]', 'Zed Example');
+        $(el, '[data-action="create"]').click();
+        await flush();
+    };
+    const withZed = () => {
+        const data = smallCenter();
+        return { ...data, teachers: [...data.teachers, { id: 't-zed', name: 'Zed Example', role: 'assistant', active: true }] };
+    };
+    const withBreak = () => {
+        const data = smallCenter();
+        return { ...data, usualBlocks: [...data.usualBlocks, block('b-new', 't-ana', 'break', 3, '10:00', '10:30', { roomId: null })] };
+    };
+
+    test('TEACH-6 SHOW-134 a slow Add teacher answered late adopts the teacher made: no second add', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        await type(el, '[data-field="email"]', 'zed@example.invalid');
+        // The records arrive holding the new teacher well before the answer does.
+        el.data = withZed();
+        await flush();
+        $(el, '[data-action="create"]')?.click();
+        await flush();
+        expect(creates(saved)).toHaveLength(1);
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('Zed Example');
+        expect($(el, '[data-action="create"]')).toBeNull();
+        expect(creates(saved)).toHaveLength(1);
+        expect(changes(saved).at(-1)).toMatchObject({ kind: 'teacher', record: { id: 't-zed', email: 'zed@example.invalid' } });
+    });
+
+    test('TEACH-6 SHOW-134 an Add teacher whose outcome can\'t be told: once the teacher is in the records it is adopted, and Add is never offered again', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await addZed(el);
+        el.saved = { token: changes(saved)[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        expect($(el, '[data-action="create"]')).not.toBeNull();
+        // Typed after the answer, before the records came back.
+        await type(el, '[data-field="email"]', 'zed@example.invalid');
+        expect(creates(saved)).toHaveLength(1);
+        el.data = withZed();
+        await flush();
+        expect(panel(el, 'details').querySelector('h2').textContent).toBe('Zed Example');
+        expect($(el, '[data-action="create"]')).toBeNull();
+        expect(creates(saved)).toHaveLength(1);
+        expect(changes(saved).at(-1)).toMatchObject({ kind: 'teacher', record: { id: 't-zed', email: 'zed@example.invalid' } });
+    });
+
+    test('TEACH-9 SHOW-134 a new block whose outcome can\'t be told: once it is in the records it is adopted, and a change goes to it, never a second block', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        $(el, '[data-action="add-block"][data-day="3"]').click();
+        await flush();
+        await type(el, '[data-form] [data-field="kind"]', 'break');
+        await type(el, '[data-form] [data-field="start"]', '10:00');
+        await type(el, '[data-form] [data-field="end"]', '10:30');
+        expect(saved).toHaveBeenCalledTimes(1);
+        el.saved = { token: changes(saved)[0].token, ok: false, error: UNKNOWN };
+        await flush();
+        el.data = withBreak();
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(1);
+        await type(el, '[data-form] [data-field="end"]', '10:45');
+        expect(saved).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(changes(saved)[1])).toContain('b-new');
+        expect(JSON.stringify(changes(saved)[1])).toContain('10:45');
+    });
+});

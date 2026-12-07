@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { SAVING, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
@@ -121,7 +121,40 @@ export default class KvellTeachers extends LightningElement {
             }
         }
         this.update(changes);
+        this.adoptMade();
         this.chooseWanted();
+    }
+
+    /**
+     * A new teacher or block whose save was refused, or whose outcome can't be told, may still have
+     * been made: looked for on every reload, and once in the records it is adopted, its editor then
+     * changing it (and a change typed since going to it), so Add is never offered for a record that
+     * exists (SHOW-134).
+     */
+    adoptMade() {
+        const teacher = this.state.teacher;
+        if (teacher?.making && !teacher.ed.draft.id && !isWaiting(teacher)) {
+            const made = madeFrom(teacher, this.teachers(), (t) => nameOf(t) === teacher.making.name);
+            if (made) {
+                letGo(teacherKey(null));
+                const ed = { draft: { ...teacher.ed.draft, id: made.id }, baseline: draftOf(made) };
+                this.update({ chosenId: made.id, teacher: { ...teacher, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
+                this.finishTeacher(true);
+            }
+        }
+        const form = this.state.block;
+        const draft = form?.ed.draft;
+        if (form?.making && draft && !draft.id && !draft.mode && !isWaiting(form)) {
+            const mine = currentBlocks(this.state.data, this.state.chosenId, this.state.today);
+            const landed = madeFrom(form, mine, (b) => weekdayNumber(b.weekday) === weekdayNumber(draft.weekday)
+                && b.kind === draft.kind && (b.roomId ?? '') === (draft.kind === 'room' ? draft.roomId ?? '' : '') && b.start === draft.start);
+            if (landed) {
+                letGo(blockKey(this.state.chosenId, draft));
+                const ed = { draft: { ...draft, id: landed.id }, baseline: formOfBlock(landed, draft.key) };
+                this.update({ block: { ...form, ed, held: '', making: undefined, refusedDraft: undefined, conflicts: [], status: SAVED }, status: SAVED });
+                this.finishBlock(true);
+            }
+        }
     }
 
     /**
