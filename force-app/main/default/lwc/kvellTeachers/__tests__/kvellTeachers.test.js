@@ -2149,4 +2149,47 @@ describe('review: nothing typed is lost, nothing old is written back', () => {
         await leaveField(el, '[data-form] [data-field="kind"]');
         expect(saved).toHaveBeenCalledTimes(2);
     });
+
+    test('TEACH-4 SHOW-134 a teacher opened again while their save still waits takes that save back: answered there, never sent twice', async () => {
+        const el = render(center());
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        await type(el, '[data-field="email"]', 'ana@example.org');
+        expect(saved).toHaveBeenCalledTimes(1);
+        await choose(el, 't-ben');
+        await choose(el, 't-ana');
+        expect([$(el, '[data-field="email"]').value, $(el, '.status').textContent, saved.mock.calls.length]).toEqual(['ana@example.org', 'Saving…', 1]);
+        // A change finished now waits for that save, and goes once it is answered here.
+        await type(el, '[data-field="mobile"]', '555-0199');
+        expect(saved).toHaveBeenCalledTimes(1);
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(2);
+        expect(changes(saved)[1]).toMatchObject({ record: { id: 't-ana', email: 'ana@example.org', mobile: '555-0199' } });
+    });
+
+    test('TEACH-9 SHOW-134 a block form opened again while its save still waits takes that save back: answered there, never sent twice', async () => {
+        const el = render();
+        const saved = listen(el, 'save');
+        await choose(el, 't-ana');
+        daySection(el, 1).querySelector('[data-action="change"]').click();
+        await flush();
+        await type(el, '[data-form] [data-field="end"]', '17:00');
+        expect(saved).toHaveBeenCalledTimes(1);
+        $(el, '[data-action="close-block"]').click();
+        await flush();
+        daySection(el, 1).querySelector('[data-action="change"]').click();
+        await flush();
+        expect([$(el, '[data-form] [data-field="end"]').value, saved.mock.calls.length]).toEqual(['17:00', 1]);
+        await type(el, '[data-form] [data-field="end"]', '17:30');
+        expect(saved).toHaveBeenCalledTimes(1);
+        const data = smallCenter();
+        el.data = { ...data, usualBlocks: data.usualBlocks.map((b) => (b.id === 'b1' ? { ...b, end: '17:00' } : b)) };
+        await flush();
+        el.saved = { token: changes(saved)[0].token, ok: true };
+        await flush();
+        expect(saved).toHaveBeenCalledTimes(2);
+        expect(JSON.stringify(changes(saved)[1])).toContain('17:30');
+    });
 });
+

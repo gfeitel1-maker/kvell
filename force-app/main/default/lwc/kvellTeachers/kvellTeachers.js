@@ -6,9 +6,9 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, start, resume, keptOf, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, send as track, settle, waiting, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria } from 'c/kvellFieldErrors';
 import { ask, isAsked, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
@@ -182,6 +182,25 @@ export default class KvellTeachers extends LightningElement {
         if (isWaiting(st)) this.away = merge(this.away, st.saves);
     }
 
+    /**
+     * Opening a teacher or block again while its save, handed to the screen when its editor went,
+     * still waits: the editor takes that save back, so it is answered there and nothing is sent
+     * twice; a change finished meanwhile (`held`, the draft kept after it) goes once it is answered
+     * (SHOW-134). Null when none of its saves waits. Only an existing teacher or block: Add opens a
+     * fresh new one, while a new one still being made is answered by the screen (answerAway).
+     */
+    takeBack(key, values, held) {
+        if (!values.id) return null;
+        const mine = forget(this.away, (about) => about.key !== key);
+        if (!waiting(mine)) return null;
+        this.away = forget(this.away, { key });
+        // A block form's own key is the new form's, so its answer reaches it.
+        const withKey = (draft) => (values.key === undefined ? draft : { ...draft, key: values.key });
+        const sent = withKey(waitingFor(mine).at(-1).draft);
+        const ed = { draft: held ? withKey(held.draft) : sent, baseline: sent };
+        return { ...start(values), ed, saves: mine, again: true, status: SAVING };
+    }
+
     /** The answer to a teacher's autosave: a new one that arrived becomes the teacher being changed. */
     answerTeacher(value) {
         if (!this.state.teacher) return false;
@@ -351,6 +370,11 @@ export default class KvellTeachers extends LightningElement {
     openEditor(id, values, status) {
         const held = kept(teacherKey(id));
         letGo(teacherKey(id));
+        const back = this.takeBack(teacherKey(id), values, held);
+        if (back) {
+            this.update({ chosenId: id, teacher: back, block: null, copying: false, status: SAVING });
+            return;
+        }
         this.update({ chosenId: id, teacher: held ? resume(held) : start(values), block: null, copying: false, status });
         if (held) this.finishTeacher(true);
     }
@@ -561,6 +585,12 @@ export default class KvellTeachers extends LightningElement {
         const key = values.mode ? null : blockKey(this.state.chosenId, values);
         const held = key && kept(key);
         if (key) letGo(key);
+        const back = key && this.takeBack(key, values, held);
+        if (back) {
+            this.focusNext = focus;
+            this.update({ block: back, copying: false, justSaved: null, status: SAVING });
+            return;
+        }
         const st = held ? resume({ ...held, draft: { ...held.draft, key: values.key }, baseline: { ...held.baseline, key: values.key } }) : start(values);
         this.focusNext = focus;
         this.update({ block: st, copying: false, justSaved: null, status });
