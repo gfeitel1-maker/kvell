@@ -1,4 +1,4 @@
-import { readSpreadsheet, fileBytes, readXlsx, readZip, readCsv, writeWorkbook, writeZip, utf8Encode, utf8Decode, toBase64, inflateRaw, formatKind, serialToText, sheetName, SheetError } from 'c/kvellSheets';
+import { readSpreadsheet, fileBytes, decodeText, readXlsx, readZip, readCsv, writeWorkbook, writeZip, utf8Encode, utf8Decode, toBase64, inflateRaw, formatKind, serialToText, sheetName, SheetError } from 'c/kvellSheets';
 
 const zlib = require('zlib');
 
@@ -193,6 +193,10 @@ describe('IMPORT-2 a file Kvell can\'t read is refused in words that say what to
     test.each([
         ['an older .xls file', 'Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'older Excel file (.xls)'],
         ['a PDF', 'Rooms.pdf', utf8Encode('%PDF-1.4'), 'Kvell reads Excel workbooks (.xlsx) and .csv files'],
+        ['a Numbers file', 'Rooms.numbers', new Uint8Array([0x50, 0x4b, 3, 4]), 'In the app that made this file, export or save it as .xlsx or .csv'],
+        ['an OpenDocument sheet', 'Rooms.ods', new Uint8Array([0x50, 0x4b, 3, 4]), 'In the app that made this file, export or save it as .xlsx or .csv'],
+        // A password-protected .xlsx: Excel's older container (as .xls) holding an "EncryptedPackage" part.
+        ['a password-protected .xlsx', 'Locked.xlsx', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, ...Array.from('EncryptionInfo').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0, ...Array.from('EncryptedPackage').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0]), 'protected with a password'],
         ['a broken zip', 'Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), "couldn't read this file as an Excel workbook"],
         ['a file over 5 MB', 'Huge.csv', new Uint8Array(5 * 1024 * 1024 + 1), 'larger than 5 MB']
     ])('IMPORT-2 %s', async (label, name, bytes, words) => {
@@ -219,7 +223,7 @@ describe('IMPORT-2 a file Kvell can\'t read is refused in words that say what to
     test('IMPORT-2 a sheet with more than 5000 rows is refused as not a center\'s list', async () => {
         const book = excelWorkbook({ sheets: [{ name: 'Big', xml: sheetXml('<row r="5001"><c r="A5001"><v>1</v></c></row>') }] });
         await expect(readXlsx(book, { inflate })).rejects.toThrow('more than 5000 rows');
-        await expect(async () => readCsv('a\n'.repeat(5002))).rejects.toThrow('more than 5000 rows');
+        await expect(async () => readCsv('a\n'.repeat(5002))).rejects.toThrow('The file has more than 5000 rows, far more than Kvell expects. Check that this is the right file.');
     });
 });
 
@@ -261,8 +265,32 @@ describe('IMPORT-3 Kvell reads a .csv file as one sheet named after the file', (
     });
 });
 
-describe('IMPORT-1 SETUP-43 a chosen file is read as bytes, in the browser', () => {
-    test('IMPORT-1 SETUP-43 fileBytes gives the file\'s bytes, and fails when the browser can\'t read it', async () => {
+describe('IMPORT-3 SETUP-45 a text file is read however a Windows or Mac app saved it', () => {
+    const cp1252 = (text) => Uint8Array.from(Array.from(text, (ch) => ({ '\u20ac': 0x80, '\u2019': 0x92, '\u2013': 0x96 })[ch] ?? ch.charCodeAt(0)));
+    const utf16 = (text, little) => Uint8Array.from([...(little ? [0xff, 0xfe] : [0xfe, 0xff]), ...Array.from(text).flatMap((ch) => (little ? [ch.charCodeAt(0) & 255, ch.charCodeAt(0) >> 8] : [ch.charCodeAt(0) >> 8, ch.charCodeAt(0) & 255]))]);
+
+    test('IMPORT-3 SETUP-45 a Windows-1252 .csv (an older Excel\'s "CSV", Notepad\'s "ANSI") keeps every row and every letter', async () => {
+        const read = await readSpreadsheet('Dates.csv', cp1252('Date,Name\n9/7/2026,Caf\u00e9 day\n9/8/2026,Fall break \u2013 no school\n9/9/2026,Teachers\u2019 day \u20ac'));
+        expect(read.sheets[0].rows).toEqual([['Date', 'Name'], ['9/7/2026', 'Caf\u00e9 day'], ['9/8/2026', 'Fall break \u2013 no school'], ['9/9/2026', 'Teachers\u2019 day \u20ac']]);
+    });
+
+    test('IMPORT-3 SETUP-45 UTF-8 with or without a byte-order mark, and UTF-16 either way round by its byte-order mark', () => {
+        expect(decodeText(utf8Encode('\uFEFFCaf\u00e9 \u2013 \u{1F600}'))).toBe('Caf\u00e9 \u2013 \u{1F600}');
+        expect(decodeText(utf8Encode('Caf\u00e9'))).toBe('Caf\u00e9');
+        expect(decodeText(utf16('Date,Name\r\n9/7/2026,Caf\u00e9', true))).toBe('Date,Name\r\n9/7/2026,Caf\u00e9');
+        expect(decodeText(utf16('Caf\u00e9 \u2013', false))).toBe('Caf\u00e9 \u2013');
+        expect(decodeText(new Uint8Array(0))).toBe('');
+    });
+
+    test('IMPORT-1 a byte that isn\'t UTF-8 is replaced on its own, never swallowing the comma or line break after it', () => {
+        expect(utf8Decode(Uint8Array.from([0x61, 0xe9, 0x2c, 0x62, 0x0a, 0x63]))).toBe('a\uFFFD,b\nc');
+        expect(utf8Decode(Uint8Array.from([0xc0, 0xaf, 0xed, 0xa0, 0x80, 0xf4, 0x90, 0x80, 0x80, 0x80, 0xe2, 0x82]))).toBe('\uFFFD'.repeat(12));
+        expect(utf8Decode(Uint8Array.from([0x61, 0xe9]), { strict: true })).toBeNull();
+    });
+});
+
+describe('SETUP-43 a chosen file is read as bytes, in the browser', () => {
+    test('SETUP-43 fileBytes gives the file\'s bytes, and fails when the browser can\'t read it', async () => {
         expect(await fileBytes(new File([utf8Encode('Date,Name\n')], 'a.csv'))).toEqual(utf8Encode('Date,Name\n'));
         expect(await fileBytes(new File([], 'empty.csv'))).toEqual(new Uint8Array(0));
         await expect(fileBytes({ name: 'not a file' })).rejects.toThrow();

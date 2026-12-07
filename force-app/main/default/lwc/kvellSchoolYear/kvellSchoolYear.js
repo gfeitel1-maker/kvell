@@ -4,7 +4,7 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { plural as pluralOf } from 'c/kvellRoomFacts';
 import { NO_NAME, clock, spoken, programLine, closedDayText } from 'c/kvellGrid';
 import { readCalendarFile, eventDates, guessEvent, plusDays, fileKind } from 'c/kvellCalendarFile';
-import { fileBytes, readSpreadsheet, utf8Decode, SheetError } from 'c/kvellSheets';
+import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -469,7 +469,8 @@ export default class KvellSchoolYear extends LightningElement {
     errors = {};
     status = '';
     pending = {}; // saves sent and not yet answered, by key: { token, matches(data), done(data), failed(error) }
-    file = null; // { name, text } of the file dropped in
+    file = null; // the file dropped in: { name, text } for .ics, { name, sheets } for a spreadsheet
+    reading = 0; // counts files taken, so only the latest one's read is shown
     fileProblem = '';
     edits = {}; // the admin's changes to Kvell's guesses, by row key: { kind, time }
     askingAdd = false;
@@ -1936,6 +1937,8 @@ export default class KvellSchoolYear extends LightningElement {
         }
         this.askingAdd = false;
         this.edits = {};
+        // A read that finishes after another file was taken, or the list was cleared, is ignored.
+        const mine = ++this.reading;
         if (file.size > FILE_MAX) {
             this.file = null;
             this.fileProblem = `${file.name} is too big to be a school calendar. Export just the school year's events.`;
@@ -1945,22 +1948,27 @@ export default class KvellSchoolYear extends LightningElement {
         try {
             bytes = await fileBytes(file);
         } catch {
+            if (mine !== this.reading) return;
             this.file = null;
             this.fileProblem = `Kvell couldn't open ${file.name}. Try saving it again.`;
             return;
         }
         // A spreadsheet (.xlsx or .csv) becomes rows in kvellSheets, as the import's files do.
-        const kind = fileKind(file.name, utf8Decode(bytes.subarray(0, 32)));
+        if (mine !== this.reading) return;
+        const kind = fileKind(file.name, decodeText(bytes.subarray(0, 64)));
         if (kind === 'csv' || kind === 'excel') {
             try {
-                this.file = { name: file.name, sheets: (await readSpreadsheet(file.name, bytes)).sheets };
+                const { sheets } = await readSpreadsheet(file.name, bytes);
+                if (mine !== this.reading) return;
+                this.file = { name: file.name, sheets };
             } catch (e) {
+                if (mine !== this.reading) return;
                 this.file = null;
                 this.fileProblem = e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`;
                 return;
             }
         } else {
-            this.file = { name: file.name, text: utf8Decode(bytes) };
+            this.file = { name: file.name, text: decodeText(bytes) };
         }
         const read = this.importView;
         this.fileProblem = read.problem ? `${file.name}: ${read.problem}` : '';
@@ -1969,6 +1977,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     clearFile() {
+        this.reading++; // a file still being read doesn't come back after Clear
         this.file = null;
         this.edits = {};
         this.askingAdd = false;

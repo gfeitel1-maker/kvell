@@ -341,13 +341,41 @@ describe('SETUP-43 SETUP-45 an Excel calendar (.xlsx) is read like a CSV one', (
         ]);
     });
 
-    test('SETUP-45 a date-and-time cell in a time column gives its time; a small number is never taken for a date', () => {
+    test('SETUP-45 a date-and-time cell gives its date in a date column and its time in a time column; a small number is never taken for a date', () => {
         expect(readTime('2026-12-23 12:00')).toBe('12:00');
         expect(readTime(0.75)).toBe('18:00');
-        expect(readTime(1.5)).toBeNull();
-        expect(readDate(7)).toBeNull();
-        expect(readDate(46272.5)).toBeNull();
+        expect(readTime(46272.5)).toBe('12:00');
+        expect(readDate(46272.5)).toBe('2026-09-07');
         expect(readDate(46272)).toBe('2026-09-07');
+        expect(readDate(7)).toBeNull();
+        expect(readDate(73052)).toBeNull();
+    });
+
+    test('SETUP-45 a whole number in a time column is an hour, read as the same number written in a CSV', () => {
+        expect([readTime(12), readTime(1), readTime(7), readTime(13), readTime(0)]).toEqual(['12:00', '13:00', '07:00', '13:00', '00:00']);
+        expect([readTime(12), readTime(1)]).toEqual([readTime('12'), readTime('1')]);
+        expect([readTime(24), readTime(-1)]).toEqual([null, null]);
+    });
+
+    test('SETUP-45 a title above the headings is fine: the heading row is found in the first ten rows', async () => {
+        const bytes = excelCalendar([{
+            name: 'Calendar',
+            rows: [['Riverside School Calendar 2026-27'], [], ['Made up for this test'], ['Date', 'Event', 'Dismissal'], [{ n: 46379, s: 1 }, 'Early release', { n: 12 }], ['TBD', 'Field day']]
+        }]);
+        const read = readCalendarFile('School year.xlsx', await readSpreadsheet('School year.xlsx', bytes), { yearStart: 2026 });
+        expect(read).toMatchObject({ problem: null, unreadRows: [6] });
+        expect(read.events.map((e) => [e.name, e.start, e.endTime])).toEqual([['Early release', '2026-12-23', '12:00']]);
+        // A title that itself names dates, or an event named like a heading ("Labor Day"), isn't the heading row.
+        expect(readRows([['Important Dates 2026-27'], ['Date', 'Event'], ['9/7/2026', 'Labor Day']]).events.map((e) => e.name)).toEqual(['Labor Day']);
+        expect(readRows([['Name', 'Kind'], ['Labor Day', 'Closed']]).problem).toMatch(/no date column/);
+        const deep = [...Array.from({ length: 10 }, (_, i) => [`Note ${i + 1}`]), ['Date', 'Event'], ['9/7/2026', 'Labor Day']];
+        expect(readRows(deep).problem).toBe('Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.');
+    });
+
+    test('SETUP-45 a Windows-1252 CSV keeps every row and reads its accented names', async () => {
+        const bytes = Uint8Array.from(Array.from('Date,Name\n9/7/2026,Caf\u00e9 closed\n9/8/2026,Fall break', (ch) => ch.charCodeAt(0)));
+        const read = readCalendarFile('Dates.csv', await readSpreadsheet('Dates.csv', bytes), { yearStart: 2026 });
+        expect(read.events.map((e) => [e.start, e.name])).toEqual([['2026-09-07', 'Caf\u00e9 closed'], ['2026-09-08', 'Fall break']]);
     });
 
     test('SETUP-43 an older .xls, or a file that isn\'t really a workbook, is refused by the spreadsheet reader in words', async () => {

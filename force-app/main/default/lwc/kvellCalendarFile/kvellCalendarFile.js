@@ -286,12 +286,13 @@ export function readDate(text, yearStart) {
 }
 
 /**
- * A date Excel holds as a plain number (a date cell formatted as a number), 2000 to 2100 only, so a
- * small number is never taken for a date. Dates in a date-formatted cell arrive as text already.
+ * A date Excel holds as a plain number (a date cell formatted as a number; a fraction is its time of
+ * day), 2000 to 2100 only, so a small number is never taken for a date. Dates in a date-formatted
+ * cell arrive as text already. Excel's 1900 date system, the one Windows and today's Mac Excel use.
  */
 function serialDate(serial) {
-    if (!Number.isInteger(serial) || serial < 36526 || serial > 73051) return null;
-    return fromMs(Date.UTC(1899, 11, 30) + serial * DAY_MS);
+    if (!(serial >= 36526 && serial < 73052)) return null;
+    return fromMs(Date.UTC(1899, 11, 30) + Math.floor(serial) * DAY_MS);
 }
 
 function withYear(month, day, year, yearStart) {
@@ -305,8 +306,12 @@ function withYear(month, day, year, yearStart) {
  * am or pm read as the working day does: 7 to 11 morning, 12 noon, 1 to 6 afternoon. Null otherwise.
  */
 export function readTime(text) {
-    // A time Excel holds as a plain fraction of a day.
-    if (typeof text === 'number') return text >= 0 && text < 1 ? clockOf(Math.round(text * 1440)) : null;
+    if (typeof text === 'number') {
+        // A whole number is an hour, read as the same number written in a CSV ("12", "1") is.
+        if (Number.isInteger(text)) return text >= 0 && text <= 23 ? readTime(String(text)) : null;
+        // A time Excel holds as a plain fraction of a day, or a date and time: its time of day.
+        return text > 0 ? clockOf(Math.round((text - Math.floor(text)) * 1440)) : null;
+    }
     // A date and time in one cell ("2026-09-07 12:00", as a spreadsheet's date and time cell reads): its time.
     const t = String(text ?? '').trim().toLowerCase().replace(/^\d{4}-\d{2}-\d{2}[ t](?=\d{2}:\d{2})/, '');
     if (/^noon$|^12 ?noon$/.test(t)) return '12:00';
@@ -334,19 +339,40 @@ function clockTime(hour, minute, half, asWritten) {
 
 const cellText = (cell) => String(cell ?? '').trim();
 
+const HEADING_ROWS = 10; // the heading row is looked for this far down, as the import does (IMPORT-5)
+
+const filled = (row) => row.some((c) => cellText(c) !== '');
+
 /**
- * The events in a sheet's rows (as kvellSheets reads them: row n is rows[n - 1], blank rows kept). The
- * first row with anything in it is the header; blank rows after it are skipped. Rows with no date that
- * can be read are counted, with their row numbers in the file (`unreadRows`), not guessed.
+ * The heading row's index, or -1: within the first ten rows, the first that names a date column with
+ * a date Kvell can read under it in the next row, so a title above the headings is fine and an
+ * event named "Labor Day" is never taken for a heading. With none, the first row with anything in it
+ * when it names a date column (its dates then said as unreadable), else none.
+ */
+function headingRow(rows, yearStart) {
+    for (let i = 0; i < Math.min(rows.length, HEADING_ROWS); i++) {
+        const start = csvColumns(rows[i]).start;
+        if (start === undefined) continue;
+        const next = rows.slice(i + 1).find(filled);
+        if (next && readDate(next[start], yearStart)) return i;
+    }
+    const first = rows.findIndex(filled);
+    return first >= 0 && csvColumns(rows[first]).start !== undefined ? first : -1;
+}
+
+/**
+ * The events in a sheet's rows (as kvellSheets reads them: row n is rows[n - 1], blank rows kept),
+ * under its heading row (headingRow); blank rows after it are skipped. Rows with no date that can be
+ * read are counted, with their row numbers in the file (`unreadRows`), not guessed.
  */
 export function readRows(rows, { yearStart } = {}) {
-    const top = rows.findIndex((r) => r.some((c) => cellText(c) !== ''));
-    const cols = csvColumns(top < 0 ? [] : rows[top]);
-    if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'Kvell found no date column. Name the columns in the first row, such as Date, Name and End date.' };
+    const top = headingRow(rows, yearStart);
+    const cols = top < 0 ? {} : csvColumns(rows[top]);
+    if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.' };
     const events = [];
     const unreadRows = [];
     rows.forEach((row, i) => {
-        if (i <= top || !row.some((c) => cellText(c) !== '')) return;
+        if (i <= top || !filled(row)) return;
         const start = readDate(row[cols.start], yearStart);
         if (!start) {
             unreadRows.push(i + 1);

@@ -5,7 +5,7 @@ import { word, Word, aWord } from 'c/kvellWords';
 import { readRequest, readableText, requestReason } from 'c/kvellDates';
 import { isNew } from 'c/kvellRoundUp';
 import { relatedRequest } from 'c/kvellRelated';
-import { fileBytes, utf8Decode } from 'c/kvellSheets';
+import { fileBytes, decodeText } from 'c/kvellSheets';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
 const STATUSES = [
@@ -1260,7 +1260,7 @@ export default class KvellLeave extends LightningElement {
         fileBytes(file).then(
             (bytes) => {
                 if (mine !== this.reading) return;
-                const text = utf8Decode(bytes).replace(/^\uFEFF/, ''); // a byte-order mark isn't part of the message
+                const text = decodeText(bytes); // UTF-8, UTF-16 or Windows-1252, without a byte-order mark
                 this.add = { text: readableText(text), source: 'upload', fileName: file.name, error: '', errorField: 'text' };
             },
             () => {

@@ -1030,6 +1030,27 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
         expect($(el, 'textarea').value).toBe('Out tomorrow');
     });
 
+    test('a .txt saved by Notepad as UTF-16 ("Unicode"), as UTF-8 with a byte-order mark, or as Windows-1252 ("ANSI") reads as written', async () => {
+        const el = render();
+        await click(el, '[data-action="add"]');
+        const message = 'Out Dec 9 \u2013 caf\u00e9 trip, \u201cback\u201d Dec 10';
+        const utf16 = Uint8Array.from([0xff, 0xfe, ...Array.from(message).flatMap((ch) => [ch.charCodeAt(0) & 255, ch.charCodeAt(0) >> 8])]);
+        chooseFile(el, new File([utf16], 'unicode.txt'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe(message);
+        await setField(panel(el, 'add'), 'textarea', '', 'input');
+        // The byte-order mark isn't part of the message, so an email file starting with one still reads as an email.
+        const eml = 'From: Dov <dov@center.test>\r\nSubject: Trip\r\nDate: Fri, 4 Dec 2026 09:00:00 -0500\r\n\r\nAway Dec 21-23.\r\n';
+        chooseFile(el, new File([utf8Encode(`\uFEFF${eml}`)], 'bom.eml'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe('From: Dov <dov@center.test>\nDate: Fri, 4 Dec 2026 09:00:00 -0500\nSubject: Trip\n\nAway Dec 21-23.');
+        await setField(panel(el, 'add'), 'textarea', '', 'input');
+        const cp1252 = Uint8Array.from(Array.from(message, (ch) => ({ '\u2013': 0x96, '\u201c': 0x93, '\u201d': 0x94 })[ch] ?? ch.charCodeAt(0)));
+        chooseFile(el, new File([cp1252], 'ansi.txt'));
+        await settle(el);
+        expect($(el, 'textarea').value).toBe(message);
+    });
+
     test('a file reader that gives nothing leaves the box empty, not "null"', async () => {
         const el = render();
         await click(el, '[data-action="add"]');

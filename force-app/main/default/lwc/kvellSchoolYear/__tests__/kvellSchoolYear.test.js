@@ -1,7 +1,7 @@
 import { createElement } from 'lwc';
 import KvellSchoolYear, { specialDayProblems, specialDayWords } from 'c/kvellSchoolYear';
 import { NO_NAME } from 'c/kvellGrid';
-import { writeWorkbook } from 'c/kvellSheets';
+import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from '../../../../../../preview/testCenters';
 
 // An invented center with a few special days already on the calendar.
@@ -598,13 +598,36 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
 
     test('SETUP-43 an Excel workbook (.xlsx) is read like a CSV; the picker offers it, and the words say so', async () => {
         const el = render();
-        expect($(el, 'input[type="file"]').getAttribute('accept')).toBe('.ics,.xlsx,.csv,text/calendar,text/csv');
+        expect($(el, 'input[type="file"]').getAttribute('accept')).toBe('.ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv');
         expect(text(el, '.drop-words')).toBe("Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv).");
         const book = writeWorkbook([{ name: 'Calendar', columns: [{ header: 'Date' }, { header: 'Event' }], rows: [['9/7/2026', 'Labor Day'], [], ['TBD', 'Field day'], ['12/23/2026', 'Early release at noon']] }]);
         await drop(el, fakeFile('year.xlsx', book));
         expect(text(el, '.file-problem')).toBeUndefined();
         expect(rows(el).map((r) => [r.name, r.kind])).toEqual([['Labor Day', 'closed'], ['Early release at noon', 'early']]);
         expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 4), and is not listed.']);
+    });
+
+    test('SETUP-43 of two files dropped quickly, the later one is listed even if the first finishes last; a read finishing after Clear adds nothing', async () => {
+        const readers = [];
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
+            readers.push(this);
+        });
+        const release = async (i, text) => {
+            Object.defineProperty(readers[i], 'result', { value: utf8Encode(text).buffer });
+            readers[i].onload();
+            for (let k = 0; k < 4; k++) await flush();
+        };
+        const el = render();
+        await drop(el, fakeFile('first.csv', 'x'));
+        await drop(el, fakeFile('second.csv', 'x'));
+        await release(1, 'Date,Name\n9/7/2026,Labor Day');
+        await release(0, 'Date,Name\n10/12/2026,Columbus Day');
+        expect(text(el, '.review-title')).toBe('From second.csv: 1 event in this school year');
+        expect(rows(el).map((r) => r.name)).toEqual(['Labor Day']);
+        await drop(el, fakeFile('third.csv', 'x'));
+        await click(el, '[data-action="clear-file"]');
+        await release(2, 'Date,Name\n11/11/2026,Veterans Day');
+        expect($(el, '.review')).toBeNull();
     });
 
     test('SETUP-43 an older Excel file (.xls) or a damaged workbook is refused in words saying what to do', async () => {
