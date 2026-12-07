@@ -87,7 +87,7 @@ function deepText(node) {
 }
 /**
  * Every refusal shown, in order: each field's own error (beside it, LEAVE-24), then whatever the
- * summary says about no one field. The summary's "Check the marked field" line is left out.
+ * summary says about no one field. The summary's "One thing to fix before saving." line is left out.
  */
 function problems(el, scope = '') {
     const fields = $$(el, `${scope} .kv-error[id]`).map(text).filter(Boolean);
@@ -778,7 +778,23 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         expect([$(el, 'input[data-field="end"]').value, $(el, '[data-note="held"]'), sent()]).toEqual(['17:00', null, [sent()[0]]]);
     });
 
-    test('typing while a save is under way goes once it is answered; an answer for a request left behind changes nothing here', async () => {
+    test('SHOW-134 a change just refused is not sent again by Close or choosing another; a new edit or Try again sends it', async () => {
+        const el = render();
+        const sent = saves(el);
+        await choose(el, 'rq-2');
+        await setField(panel(el, 'request'), 'select[data-field="reason"]', 'Sick');
+        await answer(el, sent()[0], false, 'Record locked');
+        await click(el, '[data-panel="request"] [data-action="close-panel"]');
+        expect(sent()).toHaveLength(1);
+        // Chosen again, it comes back as typed and is tried once more; refused, choosing another doesn't resend it.
+        await choose(el, 'rq-2');
+        expect([$(el, 'select[data-field="reason"]').value, sent()]).toEqual(['Sick', [sent()[0], expect.objectContaining({ record: expect.objectContaining({ reason: 'Sick' }) })]]);
+        await answer(el, sent()[1], false, 'Record locked');
+        await choose(el, 'rq-1');
+        expect(sent()).toHaveLength(2);
+    });
+
+    test('SHOW-134 typing while a save is under way goes once it is answered; an answer for a request left behind is still said, and its typing kept', async () => {
         const el = render();
         const sent = saves(el);
         await choose(el, 'rq-2');
@@ -789,10 +805,19 @@ describe('LEAVE-12 set aside, bring back, and save changes without accepting', (
         await answer(el, sent()[0]);
         expect(sent()[1].record).toMatchObject({ endDate: '2026-12-22', reason: 'Sick' });
         expect($(el, 'select[data-field="reason"]').value).toBe('Sick');
-        // Left for another request before the answer: a refusal there changes nothing here.
+        // Left for another request before the answer: the refusal is still said, the request open
+        // here is left as it is, and what was typed there is kept for when it is chosen again.
         await choose(el, 'rq-1');
         await answer(el, sent()[1], false, 'Record locked');
-        expect([$(el, '.note'), text($(el, '[data-status="request"]')), text(panel(el, 'request').querySelector('h2'))]).toEqual([null, '', 'Ana Example']);
+        expect([text($(el, '.note')), text($(el, '[data-status="request"]')), text(panel(el, 'request').querySelector('h2'))])
+            .toEqual(["The request wasn't saved. What you typed is kept; open it again to finish.", '', 'Ana Example']);
+        await choose(el, 'rq-2');
+        expect($(el, 'select[data-field="reason"]').value).toBe('Sick');
+        expect(sent()[2].record).toMatchObject({ endDate: '2026-12-22', reason: 'Sick' });
+        // Answered yes after being left: "Saved." is said where the admin now is.
+        await choose(el, 'rq-1');
+        await answer(el, sent()[2]);
+        expect(text($(el, '.note'))).toBe('Saved.');
     });
 
     test('SHOW-134 choosing another request never asks: a finished change is saved, one that can\'t be saved yet is kept for when it is chosen again', async () => {
@@ -1171,7 +1196,7 @@ describe('LEAVE-15 every absence can be reached: Earlier and Later move the date
 });
 
 describe('LEAVE-16 recording an absence: checked in words, saved without a preview (D37)', () => {
-    test('SHOW-134 a new absence is made the first time it can be saved, then the editor changes it as each field is finished', async () => {
+    test('SHOW-134 a new absence is made only when Record absence is pressed, then the editor changes it as each field is finished', async () => {
         const data = center();
         const el = render(data);
         const sent = saves(el);
@@ -1187,17 +1212,25 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await flush();
         expect([teacherBox(form).value, chosenTeacher(form), teacherBox(form).getAttribute('aria-expanded')]).toEqual(['Ben Sample', 't-ben', 'false']);
         expect(form.querySelector('[role="listbox"]').hidden).toBe(true);
-        // Ben is already absent today: that can't be saved, so it is said and nothing is sent.
+        // Filling the form makes nothing: recording has consequences, so only the press does (LEAVE-16).
+        expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([[], []]);
+        expect(text($(el, '[data-action="save-absence"]'))).toBe('Record absence');
+        // Ben is already absent today: pressed, that is said in words and nothing is sent.
+        await click(el, '[data-action="save-absence"]');
         expect([problems(el, '[data-panel="record"]'), sent()]).toEqual([['Ben Sample is already absent at that time on Mon, Dec 7.'], []]);
-        // Another day can be: the absence is made then (whole day, as the form stands), once.
+        // Another day can be: still nothing until pressed; then the absence is made, once.
         await setField(form, 'input[data-field="date"]', '2026-12-09');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="save-absence"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'absence', record: { teacherId: 't-ben', date: '2026-12-09', start: null, end: null, reason: null }, token: expect.stringMatching(/^absence-\d+$/) }]);
         expect(text($(el, '[data-status="record"]'))).toBe('Saving…');
+        // Changed while it is being made: nothing more is sent until it is made.
         await setField(form, 'input[data-field="wholeDay"]', false);
         await setField(form, 'input[data-field="start"]', '09:00');
         await setField(form, 'input[data-field="end"]', '10:30');
         expect([...form.querySelector('select[data-field="reason"]').options].map((o) => o.textContent)).toEqual(['None given', 'Sick', 'Planned leave']);
         await setField(form, 'select[data-field="reason"]', 'Planned leave');
+        await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
         el.data = { ...data, absences: [...data.absences, { id: 'a-new', teacherId: 't-ben', date: '2026-12-09', start: null, end: null, reason: null }] };
         await flush();
@@ -1230,6 +1263,8 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already absent at that time on Tue, Dec 8.']);
         expect(sent()).toEqual([]);
         await setField(form, 'input[data-field="start"]', '11:00');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="save-absence"]');
         expect(sent()).toHaveLength(1);
         expect($(el, '[data-panel="record"] .errors')).toBeNull();
         await answer(el, sent()[0]);
@@ -1245,6 +1280,7 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         await showAbsences(el);
         expect(text($(el, '[data-panel="record"] select[data-field="reason"] + *') ?? $$(el, '[data-panel="record"] p.kv-label')[0])).toBe('No reason list is set up yet; it is kept in Setup.');
         await pickTeacher(panel(el, 'record'), 't-dov');
+        await click(el, '[data-action="save-absence"]');
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test, Mon, Dec 7, whole day\. /);
@@ -1278,6 +1314,8 @@ describe('LEAVE-22 a day outside the records held is checked before anything is 
         const form = panel(el, 'record');
         await setField(form, 'input[data-field="date"]', '2027-01-20');
         await pickTeacher(form, 't-ana');
+        expect(sent()).toEqual([]);
+        await click(el, '[data-action="save-absence"]');
         expect(problems(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. It saves once they are here.']);
         expect([sent(), asked()]).toEqual([[], ['2027-01-20']]);
         // Its records arrive, holding an absence that day: the clash is now seen, by itself.
@@ -1652,7 +1690,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
             ['true', 'Enter a start and an end time, or choose whole day.'],
             ['true', 'Enter a start and an end time, or choose whole day.']
         ]);
-        expect(summary(el, '[data-panel="record"]')).toEqual(['Check the 3 marked fields.']);
+        expect(summary(el, '[data-panel="record"]')).toEqual(['3 things to fix before saving.']);
         expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
         // Fixed fields lose their mark on the next press; a clash is the date's.
         await pickTeacher(form, 't-ana');
@@ -1662,7 +1700,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         await click(el, '[data-action="save-absence"]');
         await flush();
         expect([errorOf(el, field('teacherId')), errorOf(el, field('date')), errorOf(el, field('start'))]).toEqual([['false', ''], ['true', 'Ana Example is already absent at that time on Tue, Dec 8.'], ['false', '']]);
-        expect(summary(el, '[data-panel="record"]')).toEqual(['Check the marked field.']);
+        expect(summary(el, '[data-panel="record"]')).toEqual(['One thing to fix before saving.']);
         expect(el.shadowRoot.activeElement).toBe(field('date'));
     });
 
@@ -1694,7 +1732,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
             ['true', 'Enter the first day.'],
             ['false', '']
         ]);
-        expect(summary(el, '[data-panel="request"]')).toEqual(['Check the 2 marked fields.']);
+        expect(summary(el, '[data-panel="request"]')).toEqual(['2 things to fix before saving.']);
         expect(el.shadowRoot.activeElement).toBe(field('teacherId'));
         await setField(p, 'input[data-field="startDate"]', '2026-12-10');
         await setField(p, 'input[data-field="endDate"]', '2026-12-09');
@@ -1729,7 +1767,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         expect([errorOf(el, box), errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['false', ''], ['false', ''], []]);
         await click(el, '[data-action="save-request"]');
         await flush();
-        expect([errorOf(el, box), errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['true', 'Paste the message, or choose its file.'], ['false', ''], ['Check the marked field.']]);
+        expect([errorOf(el, box), errorOf(el, file), summary(el, '[data-panel="add"]')]).toEqual([['true', 'Paste the message, or choose its file.'], ['false', ''], ['One thing to fix before saving.']]);
         expect(el.shadowRoot.activeElement).toBe(box);
         Object.defineProperty(input, 'files', { value: [new File(['x'], 'photo.png')], configurable: true });
         input.dispatchEvent(new CustomEvent('change'));

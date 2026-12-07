@@ -8,10 +8,10 @@ import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isHeld, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, typed as typedIn, finish, answer as answerSave, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { start, resume, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, NOT_SAVED_YET } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
-import { clearField, firstInError } from 'c/kvellFieldErrors';
+import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 
 const byName = new Intl.Collator('en', { numeric: true }).compare;
@@ -63,8 +63,10 @@ const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New'
  * Kvell never suggests who should cover (D23).
  *
  * Changes save themselves as the admin works (D108, SHOW-134): a request's teacher, days, times and
- * reason, and Record absence (a new absence made the first time it can be saved, then changed), each
- * sent when a field is finished (left, ticked or picked), one save at a time, through kvellAutosave.
+ * reason, and an absence once recorded, each sent when a field is finished (left, ticked or picked),
+ * one save at a time, through kvellAutosave. Recording an absence is an action with consequences
+ * (coverage, teachers' messages), so a new one is made only when "Record absence" is pressed, as
+ * adding a request is only when "Read the message" is (LEAVE-16).
  * What can't be saved yet stays, marked "Not saved yet", and is kept while the admin is away
  * (kvellDraft's keep), so nothing typed is lost; nothing asks before moving on. Every change goes
  * with a token (kvellSaveTracker) and is said only once its own answer comes back.
@@ -98,6 +100,7 @@ export default class KvellLeave extends LightningElement {
     recordSearch = null; // what is typed in Record absence's teacher field, or null to show the teacher chosen
     asking = NOT_ASKING; // "Remove this absence?" (kvellAskFirst)
     actions = NO_SAVES; // the decisions sent and waiting for their answers: Accept, Set aside, Link, Add request, Remove
+    away = NO_SAVES; // saves of an editor put away (closed, another chosen) while they waited: still answered here (SHOW-134)
     focusNote = false;
     focusRow = null; // { id, action }: the row button to focus after its editor closes
     focusNext = null; // a selector for what to focus after the next render (the first field refused)
@@ -214,7 +217,7 @@ export default class KvellLeave extends LightningElement {
         if (this.form.reason && !this.reasons.includes(this.form.reason)) this.rec = typedIn(this.rec, 'reason', '');
         this.followRequest();
         // Record absence waiting on its day's records (LEAVE-22) saves once they are here.
-        if (this.rec.errors.note && this.recording && this.isHeld(this.form.date)) this.finishRecord();
+        if (this.rec.errors.note && this.recording && this.isHeld(this.form.date)) this.finishRecord({ submit: !this.editingId });
         if (this.rangeAsked && (value?.range?.from !== this.rangeAsked.from || value?.range?.to !== this.rangeAsked.to)) this.rangeAsked = null;
         this.takeWantedTeacher();
         this.takeWantedRecord();
@@ -251,7 +254,40 @@ export default class KvellLeave extends LightningElement {
         if (out.settled) {
             this.rec = out.st;
             this.settleRecord(out.settled);
+            return;
         }
+        this.settleAway(value);
+    }
+
+    /**
+     * The answer to a save of an editor put away while it waited (SHOW-134): still said, "Saved." (an
+     * absence with what it does to its day, LEAVE-60), or that it wasn't saved, the draft as typed
+     * kept so opening it again brings it back.
+     */
+    settleAway(value) {
+        const back = answerAway(this.away, value);
+        if (!back.settled) return;
+        this.away = back.saves;
+        const s = back.settled;
+        const absence = s.prefix === 'absence';
+        if (back.kept && absence && !s.id && !this.editingId && !hasChanges(this.rec.ed)) {
+            // A new absence refused after its form was put away: the empty form shows it again, as typed.
+            this.rec = { ...resume(back.kept), held: 'refused' };
+        } else if (back.kept) keep(absence ? this.recordKey(s.id) : this.requestKey(s.id), back.kept);
+        if (!s.ok) {
+            this.tell(back.status);
+            return;
+        }
+        if (absence) this.tell(`${s.id ? 'Changed' : 'Saved'}: ${s.what}. ${this.dayEffect(s.date)}`, s.date);
+        else {
+            this.markChecked(s.id);
+            this.tell(back.status);
+        }
+    }
+
+    /** An editor put away while its save waits hands that save to the screen, which still answers it. */
+    putAway(st) {
+        if (isWaiting(st)) this.away = merge(this.away, st.saves);
     }
 
     /** A decision answered: said in words, a refusal with Salesforce's own words for what went wrong. */
@@ -610,15 +646,17 @@ export default class KvellLeave extends LightningElement {
         this.draftSearch = null;
         const left = kept(this.requestKey(id));
         letGo(this.requestKey(id));
+        this.putAway(this.req);
         this.req = left ? resume(left) : start(this.draftOf(this.chosenRequest));
-        if (left) this.finishRequest();
+        if (left) this.finishRequest({ leaving: true });
     }
 
     /** Moving away from the open request: what is finished is saved, and what can't be saved yet is kept. */
     leaveRequest() {
         if (!this.req || !this.chosenId) return;
-        this.finishRequest();
+        this.finishRequest({ leaving: true });
         keep(this.requestKey(this.chosenId), this.req.ed);
+        this.putAway(this.req);
     }
 
     /** The records arrived: the open request's untouched fields follow them; typed ones stay. */
@@ -638,15 +676,17 @@ export default class KvellLeave extends LightningElement {
      * saved as Save changes did, marking what was read as checked (D85), unless it can't be saved
      * yet; not while its Accept saves, which sends the form as it is.
      */
-    finishRequest({ submit = false } = {}) {
+    finishRequest({ submit = false, leaving = false } = {}) {
         if (!this.req?.ed.draft || this.acceptWaiting(this.chosenId)) return;
         const id = this.chosenId;
         const out = finish(this.req, {
             check: (draft) => this.requestCheck(draft, id),
             change: (record) => ({ type: 'saveRecord', kind: 'request', record }),
-            about: { id },
+            about: { id, prefix: 'request' },
             prefix: 'request',
-            name: this.requestName(this.chosenRequest)
+            name: this.requestName(this.chosenRequest),
+            // Moving away never sends again a change just refused and unchanged since (SHOW-134).
+            leaving
         });
         this.req = out.st;
         if (out.change) this.send(out.change);
@@ -1106,7 +1146,8 @@ export default class KvellLeave extends LightningElement {
         const { error, errorField } = this.add;
         const text = error && errorField === 'text' ? error : '';
         const file = error && errorField === 'file' ? error : '';
-        return { hasError: Boolean(error), textError: text, textInvalid: String(Boolean(text)), fileError: file, fileInvalid: String(Boolean(file)) };
+        // Summed up as every editor's errors are (kvellFieldErrors): "One thing to fix before saving."
+        return { hasError: Boolean(error), summary: summaryWords(error ? { [this.add.errorField]: error } : {}), textError: text, textInvalid: String(Boolean(text)), fileError: file, fileInvalid: String(Boolean(file)) };
     }
 
     editAddText(event) {
@@ -1299,6 +1340,7 @@ export default class KvellLeave extends LightningElement {
         this.sendAction({ type: 'removeRecord', kind: 'absence', id }, { saying: `${absence} removed.`, refusal: `${absence} not removed` });
         this.asking = NOT_ASKING;
         letGo(this.recordKey(id));
+        this.putAway(this.rec);
         this.rec = start(this.rec.ed.baseline); // nothing typed on it is saved or kept now
         this.stopEditing();
         this.recording = false;
@@ -1309,14 +1351,12 @@ export default class KvellLeave extends LightningElement {
         return `Record ${word('absence', this.words)}`;
     }
 
-    /** Record absence opens the editor empty, or as left when it couldn't be saved yet (while one is being changed, starts a new one instead). */
+    /** Record absence opens the editor empty, or as the admin left it (while one is being changed, starts a new one instead). Nothing is made until it is pressed in the form. */
     startRecording() {
         if (this.editingId) this.stopEditing();
         this.recording = true;
         this.asking = NOT_ASKING;
         this.focusNext = '[data-panel="record"] h2';
-        // A new absence left when it couldn't be saved yet shows again, with what stopped it.
-        if (hasChanges(this.rec.ed)) this.finishRecord();
     }
 
     /** Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9). */
@@ -1355,13 +1395,17 @@ export default class KvellLeave extends LightningElement {
         this.recordSearch = null;
         const left = fresh ? null : kept(this.recordKey(id));
         letGo(this.recordKey(id));
+        this.putAway(this.rec);
         this.rec = left ? resume(left) : start(values);
-        if (left) this.finishRecord();
+        if (left) this.finishRecord({ leaving: true });
     }
 
-    /** Leaving the absence in the editor: what is finished is saved, what can't be saved yet is kept for later. */
+    /**
+     * Leaving the absence in the editor: a change to a recorded one that is finished is saved, and
+     * what can't be saved yet is kept for later; a new one not recorded yet is kept as it is, never sent.
+     */
     leaveRecord() {
-        if (this.recording) this.finishRecord();
+        if (this.recording) this.finishRecord({ leaving: true });
         keep(this.recordKey(this.editingId), this.rec.ed);
     }
 
@@ -1649,12 +1693,15 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * A finished change to Record absence saves (SHOW-134): a new absence is made the first time it
-     * can be saved, then changed; one save at a time. `submit` (Save, Enter, Try again) also takes a
-     * form filled in for the admin as finished, and moves focus to the first field in error.
+     * Record absence: a new absence is made only when "Record absence" is pressed (`submit`, as Enter
+     * does), since it changes the day's coverage and drafts messages (LEAVE-16); a form filled in for
+     * the admin counts as filled. Once recorded, a finished change to it saves (SHOW-134), one save at
+     * a time. `submit` (and Try again) moves focus to the first field in error; `leaving` never sends
+     * again a change just refused and unchanged since.
      */
-    finishRecord({ submit = false } = {}) {
+    finishRecord({ submit = false, leaving = false } = {}) {
         if (!this.recording && !submit) return;
+        if (!this.editingId && !submit) return;
         let st = this.rec;
         const f = st.ed.draft;
         if (submit && !this.editingId && !hasChanges(st.ed)) st = { ...st, ed: { ...st.ed, baseline: {} } };
@@ -1662,9 +1709,10 @@ export default class KvellLeave extends LightningElement {
         const out = finish(st, {
             check: (draft) => this.recordCheck(draft),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
-            about: { id: this.editingId, known: idsOf(this._data?.absences), what, date: f.date },
+            about: { id: this.editingId, known: idsOf(this._data?.absences), what, date: f.date, prefix: 'absence' },
             prefix: 'absence',
-            name: this.absenceName(f)
+            name: this.absenceName(f),
+            leaving
         });
         // Save pressed on a form nobody changed shows what is missing, but holds nothing as "Not saved yet".
         this.rec = submit && !this.editingId && !hasChanges(this.rec.ed) && !out.change ? { ...out.st, ed: this.rec.ed, held: '' } : out.st;
@@ -1712,7 +1760,8 @@ export default class KvellLeave extends LightningElement {
             this.rec = { ...this.rec, ed: { draft: this.rec.ed.draft, baseline: this.absenceValues(made) } };
         }
         this.tell(`${settled.id ? 'Changed' : 'Saved'}: ${settled.what}. ${this.dayEffect(settled.date)}`, settled.date);
-        if (settled.again) this.finishRecord();
+        // Recorded: anything changed meanwhile now saves as a change to it.
+        if (settled.again || !settled.id) this.finishRecord();
     }
 
     /** What a day now looks like, in rooms under (D83), from the records held. */
@@ -1747,7 +1796,8 @@ export default class KvellLeave extends LightningElement {
 
     /**
      * Each field's error, beside it and describing it ({field}Error, {field}Invalid), and a short
-     * summary to announce: "Check the marked field(s)" and whatever is about no one field ('note').
+     * summary to announce, as every editor words it (kvellFieldErrors: "One thing to fix before
+     * saving."), and whatever is about no one field ('note').
      */
     errorView(byField, fields) {
         const errors = Object.entries(byField ?? {}).map(([key, text]) => ({ field: key === 'note' ? null : key, text }));
@@ -1760,9 +1810,9 @@ export default class KvellLeave extends LightningElement {
             view[`${field}Error`] = text;
             view[`${field}Invalid`] = String(Boolean(text));
         }
-        const marked = new Set(errors.filter((e) => e.field).map((e) => e.field)).size;
+        const marked = summaryWords(Object.fromEntries(errors.filter((e) => e.field).map((e) => [e.field, e.text])));
         const summary = [
-            ...(marked ? [{ key: 'fields', text: marked === 1 ? 'Check the marked field.' : `Check the ${marked} marked fields.`, fields: 'true' }] : []),
+            ...(marked ? [{ key: 'fields', text: marked, fields: 'true' }] : []),
             ...errors.filter((e) => !e.field).map((e, i) => ({ key: String(i), text: e.text, fields: 'false' }))
         ];
         return { ...view, hasErrors: summary.length > 0, errors: summary };

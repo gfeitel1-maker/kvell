@@ -84,7 +84,7 @@
                         <span id="add-file-error" class="kv-error">{addView.fileError}</span>
                     </div>
                     <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
-                    <p lwc:if={addView.hasError} class="kv-error" role="alert">Check the marked field.</p>
+                    <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
                     <p class="kv-label">Kvell reads the sender, days, times and {reasonWord} from it. You check them before accepting.</p>
                     <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                     <div class="kv-actions">
@@ -423,12 +423,13 @@
                         </template>
                     </ul>
                     <!--
-                        Changes save themselves (SHOW-134). A new absence keeps Save until it is made, for a form filled in for the admin;
-                        "Not saved yet" with Cancel (and Try again after a refusal) only while something is held; for an absence being
-                        changed a quiet Remove that asks first on the line (U9, SHOW-135); Close puts the editor away (U20).
+                        A new absence is made only when Record absence is pressed (LEAVE-16); once recorded, its changes save
+                        themselves (SHOW-134). "Not saved yet" with Cancel (and Try again after a refusal) only while something is
+                        held; for an absence being changed a quiet Remove that asks first on the line (U9, SHOW-135); Close puts the
+                        editor away (U20).
                     -->
                     <div class="kv-actions">
-                        <button lwc:if={formView.showSave} class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>Save</button>
+                        <button lwc:if={formView.showSave} class="kv-button kv-focus" data-action="save-absence" onclick={saveAbsence}>{recordLabel}</button>
                         <button lwc:elseif={formView.refused} class="kv-button kv-focus" data-action="try-again" onclick={tryRecordAgain}>Try again</button>
                         <button lwc:if={formView.held} class="kv-button kv-button_secondary kv-focus" data-action="cancel-changes" onclick={cancelRecord}>Cancel</button>
                         <span lwc:if={formView.held} class="kv-label" data-note="held">{formView.heldText}</span>
