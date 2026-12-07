@@ -974,8 +974,7 @@ export default class KvellApp extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'cover', id: cover.id, token } } }));
     }
 
-    /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
-    /** ACT-60, ACT-61 on a phone: the sheet's Assign cover isn't in the grid, so its mark is saved here, for the sheet's day. */
+    /** ACT-60 on a phone (SHOW-70): the sheet's Assign cover isn't in the grid, so its mark is saved here, for the sheet's day. */
     markFine(event) {
         event.stopPropagation();
         const { roomId, start, end, note } = event.detail;
@@ -983,12 +982,7 @@ export default class KvellApp extends LightningElement {
         this.closeCover();
     }
 
-    removeFine(event) {
-        event.stopPropagation();
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'removeRecord', kind: 'override', id: event.detail.overrideId } } }));
-        this.closeCover();
-    }
-
+    /** Assign cover closed without a choice: focus goes back to the stretch that opened it. */
     closeCover() {
         const { roomId, start, end } = this.state.request;
         this.returnFocus = { roomId, start, end };

@@ -272,7 +272,7 @@ describe('Today\'s Assign cover on a phone', () => {
 });
 
 describe('Today\'s Assign cover on a phone, marking a room fine', () => {
-    test('ACT-60 ACT-61 "It\'s fine: fewer children" in the phone sheet saves the mark for that day and closes the sheet; Remove the mark saves its removal', async () => {
+    test('ACT-60 SHOW-70 "It\'s fine: fewer children" in the phone sheet saves the mark for that day and closes the sheet', async () => {
         mockWidth(true);
         const el = render();
         await flush();
@@ -280,14 +280,12 @@ describe('Today\'s Assign cover on a phone, marking a room fine', () => {
         await flush();
         const saved = jest.fn();
         el.addEventListener('save', saved);
-        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('markfine', { bubbles: true, detail: { roomId: 'r-tod', start: '09:00', end: '11:00', note: 'Field trip' } }));
+        const panel = q(el, '.cover-sheet c-kvell-cover-panel');
+        panel.shadowRoot.querySelector('[data-action="mark-fine"]').click();
         await flush();
-        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'override', record: { roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', note: 'Field trip' } }]);
+        panel.shadowRoot.querySelector('[data-action="save-fine"]').click();
+        await flush();
+        expect(saved.mock.calls.map((c) => c[0].detail.change)).toEqual([{ type: 'saveRecord', kind: 'override', record: { roomId: 'r-tod', date: MONDAY, start: '09:00', end: '11:00', note: '' } }]);
         expect(q(el, '.cover-sheet')).toBe(null);
-        q(el, 'c-kvell-home').dispatchEvent(new CustomEvent('openday', { detail: { date: MONDAY, roomId: 'r-tod', start: '09:00', end: '11:00' } }));
-        await flush();
-        q(el, '.cover-sheet c-kvell-cover-panel').dispatchEvent(new CustomEvent('removefine', { bubbles: true, detail: { overrideId: 'o1' } }));
-        await flush();
-        expect(saved.mock.calls[1][0].detail.change).toEqual({ type: 'removeRecord', kind: 'override', id: 'o1' });
     });
 });
