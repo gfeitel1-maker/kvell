@@ -61,7 +61,7 @@
                     <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
                         aria-label={closeLabel} onclick={closePanel}>Close</button>
                 </div>
-                <p lwc:if={hasErrors} class="kv-error" role="alert">Check the fields marked below.</p>
+                <p lwc:if={hasErrors} class="kv-error" aria-live="polite">{errorSummary}</p>
                 <div class="kv-field">
                     <label for="field-name">{fields.name.label}</label>
                     <input id="field-name" class="kv-input" type="text" aria-required="true" maxlength="80" data-field="name" value={fields.name.value}
@@ -135,10 +135,11 @@
                     <p lwc:if={ageGroupUse} class="kv-label note" data-note="use">{ageGroupUse}</p>
                     <p class="kv-label note">{neverDeletedNote}</p>
                 </template>
-                <div lwc:if={isHeld} class="kv-actions">
-                    <button lwc:if={isRefused} type="button" class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
-                    <button type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
-                    <span class="kv-label">Not saved yet</span>
+                <div lwc:if={showActions} class="kv-actions">
+                    <button lwc:if={isNewRecord} type="button" class="kv-button kv-focus" data-action="add-new" onclick={addNew}>{addNewLabel}</button>
+                    <button lwc:elseif={isRefused} type="button" class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+                    <button lwc:if={isHeld} type="button" class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                    <span lwc:if={isHeld} class="kv-label">Not saved yet</span>
                 </div>
             </form>
             <p lwc:else class="kv-card kv-surface kv-empty editor-empty">{emptyEditorText}</p>
