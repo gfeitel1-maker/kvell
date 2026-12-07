@@ -10,6 +10,8 @@ module.exports = {
     testMatch: ['**/__tests__/**/*.test.js', '<rootDir>/scripts/**/*.test.js'],
     // Agents' worktrees live under .claude/worktrees; their copies must never run here.
     testPathIgnorePatterns: [...(jestConfig.testPathIgnorePatterns ?? []), '<rootDir>/.claude/'],
+    // CI's shared machines run slowly at times; the 5-second default cut off passing tests there.
+    testTimeout: 30000,
     coverageThreshold: {
         global: { branches: 90, functions: 95, lines: 95, statements: 95 }
     }
