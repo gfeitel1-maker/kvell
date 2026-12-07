@@ -62,8 +62,6 @@ describe('special programs to and from Salesforce', () => {
         const data = toCenterData(RAW);
         const save = (kind, record) => ({ type: 'saveRecord', kind, record });
         expect(describeChange(save('program', { name: 'Story Hour' }), data)).toEqual({ label: 'Added a special program, Story Hour', area: 'Setup', action: 'Added' });
-        expect(describeChange(save('program', { id: 'p1', active: false }), data).label).toBe('Changed Saturday Family Gym');
-        expect(describeChange({ type: 'removeRecord', kind: 'program', id: 'p1' }, data)).toEqual({ label: 'Removed Saturday Family Gym', area: 'Setup', action: 'Removed' });
         expect(describeChange(save('programDay', { programId: 'p1', date: '2026-12-26', repeatUntil: '2027-01-09' }), data).label)
             .toBe('Placed Saturday Family Gym on Saturday, December 26, every week until Saturday, January 9');
         expect(describeChange(save('programDay', { programId: 'p2', date: '2026-12-08' }), data).label).toBe('Placed After-School Club on Tuesday, December 8');

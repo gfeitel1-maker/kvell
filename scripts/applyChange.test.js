@@ -155,7 +155,7 @@ describe('special programs in the preview (D106)', () => {
         const entry = historyEntry(data, change, 'n1');
         const after = applyChange(data, change, 'n1');
         expect([after.programs.map((p) => p.id), after.programDays.map((d) => d.id)]).toEqual([['p-club'], ['pd-club']]);
-        expect(entry.label).toBe('Removed Saturday Family Gym');
+        expect(entry.label).toBe('Removed the special program Saturday Family Gym and every day it was placed on');
         const back = applyChange(after, undoChange(entry), 'n2');
         expect(back.programs.map((p) => p.id).sort()).toEqual(['p-club', 'p-gym']);
         expect(back.programDays.find((d) => d.id === 'pd-gym')).toEqual(data.programDays[0]);
