@@ -20,8 +20,10 @@ function render(data = center()) {
 }
 
 const flush = () => Promise.resolve();
-const $ = (el, selector) => el.shadowRoot.querySelector(selector);
-const $$ = (el, selector) => [...el.shadowRoot.querySelectorAll(selector)];
+// The screen and the special-day editor inside it (D109), searched as one page.
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
+const $$ = (el, selector) => roots(el).flatMap((r) => [...r.querySelectorAll(selector)]);
 const special = (el, field) => $(el, `.editor [data-special="${field}"]`);
 const saves = (el) => {
     const handler = jest.fn();
@@ -120,5 +122,46 @@ describe('SETUP-72 removing a repeat in Setup removes every day of it, and says 
         expect($(el, '[data-confirm="s-fri"]').getAttribute('aria-label')).toBe('Yes, remove Friday early close on all 4 days');
         await click(el, '[data-confirm="s-fri"]');
         expect(sent()).toEqual([{ type: 'removeRecord', kind: 'specialDay', id: 's-fri' }]);
+    });
+});
+
+describe('SETUP-93 Setup shows the one special-day editor (D109)', () => {
+    test('SETUP-93 a room ticked clears the date\'s error it may have fixed; changing a repeat says it changes every day', async () => {
+        const el = render();
+        await click(el, '[data-section="special"]');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Trip');
+        await type(special(el, 'date'), '2026-12-12');
+        await click(el, '[data-save="special"]');
+        expect(errorOf(el, 'date')).toBe('The center is closed on Saturdays already: a special day must change something.');
+        await tick($(el, '.editor [data-id="r-pre"]'), true);
+        expect(errorOf(el, 'date')).toBe('');
+        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-edit="s-fri"]');
+        expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Dec 11.');
+    });
+});
+
+describe('SETUP-93 SETUP-7 Setup keeps the editor\'s changes while another section is open', () => {
+    test('SETUP-93 typed, away to The center and back: Escape keeps it, and leaving Setup still asks', async () => {
+        const el = render(center([]));
+        await click(el, '[data-section="special"]');
+        await click(el, '.add-special');
+        await type(special(el, 'label'), 'Staff training');
+        await type(special(el, 'date'), '2026-12-09');
+        await click(el, '[data-section="center"]');
+        await click(el, '[data-section="special"]');
+        expect(special(el, 'label').value).toBe('Staff training');
+        special(el, 'label').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+        await flush();
+        expect($(el, '.editor')).not.toBeNull();
+        expect(el.hasUnsavedChanges()).toBe(true);
+    });
+
+    test('SETUP-93 SETUP-70 a repeat starting in another year says its year', async () => {
+        const el = render(center([{ ...FRIDAYS, id: 's-next', date: '2027-01-08', repeatUntil: '2027-02-26', skippedDates: [] }]));
+        await click(el, '[data-section="special"]');
+        await click(el, '[data-edit="s-next"]');
+        expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Jan 8, 2027.');
     });
 });

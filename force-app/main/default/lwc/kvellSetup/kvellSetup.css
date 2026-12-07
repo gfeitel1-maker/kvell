@@ -203,25 +203,9 @@
     gap: var(--kv-space-2) var(--kv-space-4);
 }
 
-/* SETUP-70: "Repeats every Friday", and its last day under it when ticked; a repeat's words under its date. */
-.repeat {
-    display: grid;
-    gap: var(--kv-space-2);
-}
-
-/* The last day is a date, as wide as the date above it. */
-.repeat .kv-field {
-    max-width: 16rem;
-}
-
+/* SETUP-70: a repeat's words under its date. */
 .repeat-words {
     display: block;
-}
-
-.times {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: var(--kv-space-4);
 }
 
 /* A section's Save sits a little apart from its fields. */
@@ -265,12 +249,7 @@
     max-width: 560px;
 }
 
-/* Special days: the editor above the list, an inner box in the section's card (kv-box, never a card in a card). */
-.editor {
-    display: grid;
-    gap: var(--kv-space-3);
-}
-
+/* Special days: the list under the shared editor (kvellSpecialDayEditor, D109). */
 .days .name {
     overflow-wrap: anywhere;
 }

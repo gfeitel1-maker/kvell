@@ -178,47 +178,9 @@
                 <p class="kv-label intro">Close a whole day, or open late or close early, for the whole center or chosen {roomsWord}.</p>
                 <button class="kv-link kv-link_forward kv-focus to-calendar" data-action="calendar" onclick={openCalendar}>Set up the school year on the Calendar, or drop in the school's calendar</button>
 
-                <div lwc:if={editing} class="kv-box editor" role="group" aria-label={specialHeading} onkeydown={editorKey}>
-                    <h3 class="kv-title">{specialHeading}</h3>
-                    <div class="fields">
-                        <c-kvell-date-field data-special="date" label="Date (required)" required value={special.date} today={today} error={errors.date} data-invalid={invalid.date} onchange={editSpecialField}></c-kvell-date-field>
-                        <div class="kv-field">
-                            <label for="special-label">Name (required)</label>
-                            <input id="special-label" class="kv-input" data-special="label" aria-required="true" value={special.label} maxlength="80" placeholder="Staff training" aria-invalid={invalid.label} aria-describedby={described.label} oninput={editSpecialField} />
-                            <span lwc:if={errors.label} id="special-label-error" class="kv-error">{errors.label}</span>
-                        </div>
-                        <fieldset class="kv-fieldset wide" aria-describedby={described.change}>
-                            <legend>What changes</legend>
-                            <span lwc:if={errors.change} id="special-change-error" class="kv-error">{errors.change}</span>
-                            <div class="checks">
-                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="closed" checked={special.closed} aria-invalid={invalid.change} onchange={chooseClosed} />{closedLabel}</label>
-                                <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={specialOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
-                            </div>
-                            <div lwc:if={specialOpen} class="times">
-                                <c-kvell-time-field data-special="openTime" label="Opens at" hint="Blank: the usual time" value={special.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={editSpecialField}></c-kvell-time-field>
-                                <c-kvell-time-field data-special="closeTime" label="Closes at" hint="Blank: the usual time" value={special.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={editSpecialField}></c-kvell-time-field>
-                            </div>
-                        </fieldset>
-                        <div class="repeat wide">
-                            <label class="kv-check"><input type="checkbox" class="kv-focus" data-special="repeats" checked={special.repeats} onchange={toggleRepeat} />{repeatLabel}</label>
-                            <c-kvell-date-field lwc:if={special.repeats} data-special="repeatUntil" label="Until (required)" required hint="The last day it repeats, such as the last day of school." value={special.repeatUntil} today={today} error={errors.repeatUntil} data-invalid={invalid.repeatUntil} onchange={editSpecialField}></c-kvell-date-field>
-                        </div>
-                        <fieldset class="kv-fieldset wide">
-                            <legend>{roomsLegend}</legend>
-                            <p class="kv-label">{roomsHint}</p>
-                            <span lwc:if={errors.rooms} id="special-rooms-error" class="kv-error">{errors.rooms}</span>
-                            <div class="checks">
-                                <template for:each={specialRooms} for:item="room">
-                                    <label key={room.id} class="kv-check"><input type="checkbox" class="kv-focus" data-id={room.id} checked={room.checked} aria-invalid={room.invalid} aria-describedby={room.describedBy} onchange={toggleSpecialRoom} />{room.name}</label>
-                                </template>
-                            </div>
-                        </fieldset>
-                    </div>
-                    <div class="kv-actions">
-                        <button class="kv-button kv-focus" data-save="special" aria-disabled={savingSpecial} onclick={saveSpecial}>Save the special day</button>
-                        <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancelSpecial}>Cancel</button>
-                    </div>
-                </div>
+                <!-- D109: the one special-day editor, the same as the Calendar's. -->
+                <c-kvell-special-day-editor lwc:if={editing} draft={special} data={data} words={words} today={today} sent={sentDays} saving={savingSpecial}
+                    ondraftchange={editDraft} onsave={saveSpecial} onrefused={specialRefused} oncancel={cancelSpecial}></c-kvell-special-day-editor>
 
                 <table lwc:if={hasSpecialDays} class="kv-table days">
                     <caption class="sr">Special days, latest date first</caption>
