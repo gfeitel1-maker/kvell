@@ -1,4 +1,5 @@
 import { createElement } from 'lwc';
+import { forgetKept } from 'c/kvellDraft';
 import KvellSchoolYear from 'c/kvellSchoolYear';
 import { specialDayProblems, specialDayWords } from 'c/kvellCalendarRules';
 import { NO_NAME } from 'c/kvellGrid';
@@ -46,8 +47,15 @@ const focused = (el) => {
 };
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
 const text = (el, s) => $(el, s)?.textContent;
+/**
+ * SHOW-134: no Save to press. Asked for by hand (Enter in a box, or the special-day editor's own
+ * finish), the change is sent now, as a Save press did.
+ */
 async function click(el, s) {
-    $(el, s).click();
+    const save = /^\[data-save="(\w+)"\]$/.exec(s);
+    if (save?.[1] === 'special') el.shadowRoot.querySelector('c-kvell-special-day-editor').dispatchEvent(new CustomEvent('finish', { detail: { focus: true } }));
+    else if (save) el.shadowRoot.querySelector(save[1] === 'program' ? '.program-form' : '.placing').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    else $(el, s).click();
     await flush();
 }
 async function key(target, k) {
@@ -79,7 +87,7 @@ function saves(el) {
     el.addEventListener('save', handler);
     return () => handler.mock.calls.map((c) => {
         const { token, ...change } = c[0].detail.change;
-        expect(token).toMatch(/^year-\d+$/);
+        expect(token).toMatch(/^(year|special|program|placing)-\d+$/);
         return change;
     });
 }
@@ -113,6 +121,7 @@ const rows = (el) => $$(el, '.events tbody tr').map((tr) => ({
 
 afterEach(() => {
     while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+    forgetKept();
     jest.restoreAllMocks();
 });
 
@@ -299,28 +308,27 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect($(el, 'aside').className).toBe('side kv-panel');
     });
 
-    test('SETUP-41 Escape closes an unchanged editor with the panel, but not one with changes; another day waits for it', async () => {
+    test('SETUP-41 SHOW-134 Escape closes the editor; another day, or Close, never waits for it, and a draft that can\'t be saved is kept', async () => {
         const el = render();
+        const sent = saves(el);
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-action="add-special"]');
         expect(focused(el)).toBe($(el, '[data-special="label"]'));
         await key($(el, '[data-special="label"]'), 'Escape');
         expect($(el, '.editor')).toBeNull();
-        expect($(el, 'aside').className).toBe('side kv-panel');
-        await click(el, '.day[data-date="2026-12-08"]');
+        expect($(el, 'aside').className).toContain('kv-panel-open'); // the editor's Escape closes the editor only
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow');
-        await key($(el, '[data-special="label"]'), 'Escape');
-        expect($(el, '.editor')).not.toBeNull();
-        await click(el, '[data-action="close"]');
-        expect(text(el, '.kv-status')).toBe('Save or cancel the special day first.');
+        await type($(el, '[data-special="label"]'), '');
+        // Another day: the editor gives way without a word; nothing could be saved, so nothing is sent.
         await click(el, '.day[data-date="2026-12-09"]');
-        expect(text(el, '.kv-status')).toBe('Save or cancel the special day open in the panel first.');
-        expect(text(el, '.kv-panel-title')).toBe('Tuesday, December 8, 2026');
-        expect(focused(el)).toBe($(el, '[data-save="special"]'));
-        await click(el, '.day[data-date="2026-12-08"]'); // the same day is fine
-        await click(el, '[data-action="cancel"]');
-        expect(focused(el)).toBe($(el, '[data-action="add-special"]'));
+        expect([text(el, '.kv-panel-title'), $(el, '.editor'), text(el, '.kv-status'), sent()]).toEqual(['Wednesday, December 9, 2026', null, '', []]);
+        // Back on the day, Add special day brings back what was kept.
+        await click(el, '.day[data-date="2026-12-08"]');
+        await click(el, '[data-action="add-special"]');
+        expect($(el, '[data-special="label"]').value).toBe('');
+        await click(el, '[data-action="close"]');
+        expect([$(el, 'aside').className, focused(el)]).toEqual(['side kv-panel', day(el, '2026-12-08')]);
     });
 
     test('SETUP-41 the editor refuses what Setup refuses, in the same words', async () => {
@@ -336,7 +344,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect(focused(el)).toBe($(el, '.focus-error'));
         // Same words as Setup's own check.
         expect(specialDayProblems({ date: '2026-11-26', label: 'X', closed: true, roomIds: [] }, { data, words: {}, others: data.center.specialDays.filter((d) => d.date === '2026-11-26') }).date).toBe(errors()[1]);
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-action="close-special"]');
         await click(el, '[data-action="close"]');
         await click(el, '.day[data-date="2026-12-08"]');
         await click(el, '[data-change="s-old"]');
@@ -375,15 +383,14 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         expect(inField(close(), '.kv-error').textContent).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
     });
 
-    test('SETUP-41 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
+    test('SETUP-41 SHOW-135 Change opens a special day as it is; Remove asks first, Keep and Escape keep it', async () => {
         const el = render();
         await click(el, '.day[data-date="2026-12-24"]');
         await click(el, '[data-change="s-early"]');
         expect(text(el, '.editor .kv-title')).toBe('Change Early close');
         expect($(el, '[data-special="closeTime"]').value).toBe('13:00');
-        expect($(el, '[data-change="s-early"]').disabled).toBe(true);
         expect($(el, '.special-list li').classList).toContain('kv-selected');
-        await click(el, '[data-action="cancel"]');
+        await click(el, '[data-action="close-special"]');
         await click(el, '[data-remove="s-early"]');
         expect(text(el, '.row-actions .kv-label')).toBe('Remove it?');
         expect(focused(el)).toBe($(el, '[data-confirm="s-early"]'));
@@ -443,38 +450,37 @@ describe('SETUP-42 saving from the Calendar', () => {
     }
     const snow = { date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: ['r-tod'] };
 
-    test('SETUP-42 Save sends the special day with a token; it is saved only when the answer says yes and the records hold it', async () => {
+    test('SETUP-42 SHOW-134 a special day is sent with a token once it can be saved; it is saved only when the answer says yes and the records hold it', async () => {
         const el = render();
         const sent = saves(el);
         await addSnow(el);
-        await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: snow }]);
-        expect($(el, '[data-save="special"]').getAttribute('aria-disabled')).toBe('true');
         expect(text(el, '.kv-status')).toBe('Saving…');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(1);
-        expect(text(el, '.kv-status')).toBe('Still saving…');
         el.saved = { token: 'year-999', ok: true };
         await flush();
-        expect($(el, '.editor')).not.toBeNull();
+        expect(text(el, '.kv-status')).toBe('Saving…');
         const held = center();
         held.center.specialDays.push({ ...snow, id: 'new-1' });
         await answer(el, held);
-        expect($(el, '.editor')).toBeNull();
+        expect(text(el, '.editor .kv-title')).toBe('Change Snow');
         expect(text(el, '.kv-status')).toBe('Saved Snow.');
         expect(day(el, '2026-12-08').classList).toContain('day_rooms');
     });
 
-    test('SETUP-42 a refusal is said with Salesforce\'s words and the editor keeps the changes; a yes the records don\'t show is not saved', async () => {
+    test('SETUP-42 SHOW-134 a refusal keeps what was typed, Not saved yet with Try again; a yes the records don\'t show is not saved', async () => {
         const el = render();
+        const sent = saves(el);
         await addSnow(el);
-        await click(el, '[data-save="special"]');
         await answer(el, center(), false, 'Insufficient access.');
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved: Insufficient access. Your changes are still here to try again.");
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
         expect($(el, '[data-special="label"]').value).toBe('Snow');
-        await click(el, '[data-save="special"]');
+        expect(text(el, '.editor .not-saved')).toBe('Not saved yet');
+        await click(el, '[data-action="try-again"]');
+        expect(sent()).toHaveLength(2);
         await answer(el, center(), true);
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved: Salesforce didn't confirm it. Your changes are still here to try again.");
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
         expect($(el, '.editor')).not.toBeNull();
     });
 
@@ -484,26 +490,29 @@ describe('SETUP-42 saving from the Calendar', () => {
         await click(el, '.day[data-date="2027-01-11"]');
         await click(el, '[data-change="s-late"]');
         await type($(el, '[data-special="openTime"]'), '10:00');
-        await click(el, '[data-save="special"]');
         expect(sent()[0].record).toEqual({ id: 's-late', date: '2027-01-11', label: 'Late start', closed: false, openTime: '10:00', closeTime: null, roomIds: [] });
         const held = center();
         held.center.specialDays[3].openTime = '10:00';
-        // The editor was closed meanwhile? No: the answer closes it.
         await answer(el, held);
-        expect($(el, '.editor')).toBeNull();
+        expect(text(el, '.kv-status')).toBe('Saved Late start.');
+        $$(el, 'input[name="change"]')[0].checked = true;
+        $$(el, 'input[name="change"]')[0].dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect(sent()[1].record).toEqual({ id: 's-late', date: '2027-01-11', label: 'Late start', closed: true, openTime: null, closeTime: null, roomIds: [] });
+        await click(el, '[data-action="close-special"]');
         expect(focused(el)).toBe($(el, '[data-action="add-special"]'));
     });
 
     test('SETUP-42 an answer for an editor since closed only says it saved', async () => {
         const el = render();
         await addSnow(el);
-        await click(el, '[data-save="special"]');
-        $(el, '[data-action="cancel"]').click();
+        $(el, '[data-action="close-special"]').click();
         await flush();
         const held = center();
         held.center.specialDays.push({ ...snow, id: 'new-1' });
         await answer(el, held);
-        expect(text(el, '.kv-status')).toBe('Saved Snow.');
+        expect(text(el, '.kv-status')).toBe('Saved.');
+        expect($(el, '.editor')).toBeNull();
     });
 
     test('SETUP-42 Remove goes with a token and says it was removed, or why not', async () => {
@@ -546,7 +555,8 @@ describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => 
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow');
         await click(el, '[data-save="special"]');
-        await click(el, '[data-action="cancel"]');
+        expect(sent()).toHaveLength(1);
+        await click(el, '[data-action="close-special"]');
         await click(el, '[data-action="add-special"]');
         await type($(el, '[data-special="label"]'), 'Snow');
         await click(el, '[data-save="special"]');
@@ -554,7 +564,7 @@ describe('SETUP-93 the Calendar shows the one special-day editor (D109)', () => 
         expect(sent()).toHaveLength(1);
     });
 
-    test('SETUP-93 Save while a save is waiting still checks: a draft with something wrong says so, and nothing more is sent', async () => {
+    test('SETUP-93 a change finished while a save waits is still checked: a draft with something wrong says so, and nothing more is sent', async () => {
         const el = render();
         const sent = saves(el);
         await click(el, '.day[data-date="2026-12-08"]');
@@ -825,7 +835,6 @@ describe('SETUP-48 adding the days, asked first', () => {
         expect(text(el, '.kv-status')).toBe('Still adding…');
         await drop(el, fakeFile('other.csv', 'Date,Name\n9/7/2026,X'));
         expect(text(el, '.file-problem')).toBe('Wait until the days being added are saved.');
-        expect(el.hasUnsavedChanges()).toBe(true);
         const half = center();
         half.center.specialDays.push({ ...changes[0].record, id: 'n1' });
         await answer(el, half, false, 'One was refused.');
@@ -839,7 +848,6 @@ describe('SETUP-48 adding the days, asked first', () => {
         expect(text(el, '.kv-status')).toBe('Added 3 days to the calendar.');
         expect($(el, '.review')).toBeNull();
         expect(focused(el)).toBe($(el, '.year-title'));
-        expect(el.hasUnsavedChanges()).toBe(false);
     });
 
     test('SETUP-48 with nothing to add, Add is unavailable and says why; Clear the list drops it, adding nothing', async () => {
@@ -861,12 +869,12 @@ describe('SETUP-48 adding the days, asked first', () => {
         expect(sent()).toEqual([]);
     });
 
-    test('SETUP-48 an open editor, or a list not added, is a change not saved', async () => {
+    test('SHOW-35 SHOW-134 an open editor, or a list not added, never holds the frame: the Calendar has no question before leaving', async () => {
         const el = render();
-        expect(el.hasUnsavedChanges()).toBe(false);
+        expect(el.hasUnsavedChanges).toBeUndefined();
         await click(el, `.day[data-date="${MONDAY}"]`);
         await click(el, '[data-action="add-special"]');
-        expect(el.hasUnsavedChanges()).toBe(true);
+        expect(el.isStillSaving).toBeUndefined();
     });
 });
 

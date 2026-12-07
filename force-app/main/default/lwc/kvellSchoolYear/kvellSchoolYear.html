@@ -174,7 +174,7 @@
                                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-keep={d.id} onclick={keepSpecial}>Keep</button>
                                     </template>
                                     <template lwc:else>
-                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-change={d.id} data-id={d.id} aria-label={d.changeLabel} disabled={editing} onclick={changeSpecial}>Change</button>
+                                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-change={d.id} data-id={d.id} aria-label={d.changeLabel} onclick={changeSpecial}>Change</button>
                                         <button class="kv-button kv-button_text kv-focus" data-remove={d.id} data-id={d.id} aria-label={d.removeLabel} onclick={askRemove}>Remove</button>
                                     </template>
                                 </span>
@@ -214,8 +214,8 @@
                     </template>
 
                     <!-- D109: the one special-day editor, the same as Setup's; its date is the chosen day. -->
-                    <c-kvell-special-day-editor lwc:if={editor} draft={editor} data={data} words={words} today={today} date-fixed sent={sentDays} saving={savingSpecial}
-                        ondraftchange={editDraft} onsave={saveSpecial} onrefused={specialRefused} oncancel={cancelSpecial}></c-kvell-special-day-editor>
+                    <c-kvell-special-day-editor lwc:if={editor} draft={editor} errors={editorErrors} held={editorHeld} data={data} words={words} today={today} date-fixed
+                        ondraftchange={editDraft} onfinish={finishSpecialEvent} oncancel={cancelSpecial} onclose={closeSpecial}></c-kvell-special-day-editor>
                     <div lwc:elseif={dayActions} class="kv-actions panel-actions">
                         <button lwc:if={canAddSpecial} class="kv-button kv-button_secondary kv-focus" data-action="add-special" onclick={addSpecial}>Add special day</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="place-program" onclick={placeProgram}>{placeProgramLabel}</button>
@@ -226,12 +226,12 @@
                     <!-- SETUP-83 to SETUP-85: a special program's editor, its placed days, and removing it. -->
                     <template lwc:else>
                         <p lwc:if={placing} class="kv-label program-summary">{programSummary}</p>
-                        <div lwc:else class="program-form" role="group" aria-label={programTitle}>
+                        <div lwc:else class="program-form" role="group" aria-label={programTitle} onkeydown={programKey}>
                             <p lwc:if={hasProgramErrors} class="kv-error" role="alert">{programErrorSummary}</p>
                             <div class="kv-field">
                                 <label for="program-name-field">Name (required)</label>
                                 <input id="program-name-field" class="kv-input" data-program="name" aria-required="true" value={program.name} maxlength="80"
-                                    aria-invalid={programInvalid.name} aria-describedby={programDescribed.name} oninput={editProgram} />
+                                    aria-invalid={programInvalid.name} aria-describedby={programDescribed.name} oninput={typeProgram} onchange={editProgram} />
                                 <span lwc:if={programErrors.name} id="program-name-error" class="kv-error">{programErrors.name}</span>
                             </div>
                             <fieldset class="kv-fieldset" aria-describedby={programDescribed.where}>
@@ -254,7 +254,7 @@
                                 <div lwc:if={wherePlace} class="kv-field">
                                     <label for="program-place-field">Place (required)</label>
                                     <input id="program-place-field" class="kv-input" data-program="place" aria-required="true" value={program.place} maxlength="80"
-                                        aria-invalid={programInvalid.place} aria-describedby={programDescribed.place} oninput={editProgram} />
+                                        aria-invalid={programInvalid.place} aria-describedby={programDescribed.place} oninput={typeProgram} onchange={editProgram} />
                                     <span lwc:if={programErrors.place} id="program-place-error" class="kv-error">{programErrors.place}</span>
                                 </div>
                             </fieldset>
@@ -286,14 +286,14 @@
                                     <div class="kv-field">
                                         <label for="program-children-field">Children (required)</label>
                                         <input id="program-children-field" class="kv-input" type="number" min="1" max="999" step="1" inputmode="numeric" data-program="childCount" aria-required="true" value={program.childCount}
-                                            aria-invalid={programInvalid.childCount} aria-describedby={programDescribed.childCount} oninput={editProgram} />
+                                            aria-invalid={programInvalid.childCount} aria-describedby={programDescribed.childCount} oninput={typeProgram} onchange={editProgram} />
                                         <span lwc:if={programErrors.childCount} id="program-childCount-error" class="kv-error">{programErrors.childCount}</span>
                                     </div>
                                 </div>
                                 <div lwc:if={whoStaff} class="kv-field staff-field">
                                     <label for="program-staff-field">Staff needed (required)</label>
                                     <input id="program-staff-field" class="kv-input" type="number" min="1" max="999" step="1" inputmode="numeric" data-program="staffNeeded" aria-required="true" value={program.staffNeeded}
-                                        aria-invalid={programInvalid.staffNeeded} aria-describedby={programDescribed.staffNeeded} oninput={editProgram} />
+                                        aria-invalid={programInvalid.staffNeeded} aria-describedby={programDescribed.staffNeeded} oninput={typeProgram} onchange={editProgram} />
                                     <span id="program-staffNeeded-hint" class="kv-label">How many staff it needs while it runs.</span>
                                     <span lwc:if={programErrors.staffNeeded} id="program-staffNeeded-error" class="kv-error">{programErrors.staffNeeded}</span>
                                 </div>
@@ -302,10 +302,10 @@
                                 <label class="kv-check"><input type="checkbox" class="kv-focus" data-program="active" checked={program.active} aria-describedby="program-active-hint" onchange={editProgram} />Active</label>
                                 <span id="program-active-hint" class="kv-label active-hint">An inactive one runs on none of its days, and keeps them.</span>
                             </template>
-                            <div class="kv-actions">
-                                <button class="kv-button kv-focus" data-save="program" aria-disabled={savingProgram} onclick={saveProgram}>{programSaveLabel}</button>
+                            <div lwc:if={programHeld} class="kv-actions">
+                                <button lwc:if={programRefused} class="kv-button kv-focus" data-action="try-program" onclick={tryProgramAgain}>Try again</button>
                                 <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-program" onclick={cancelProgram}>Cancel</button>
-                                <span lwc:if={programChanged} class="kv-label">Not saved yet</span>
+                                <span class="kv-label">{notSavedYet}</span>
                             </div>
                         </div>
 
@@ -331,7 +331,7 @@
                     </template>
 
                     <!-- SETUP-86, SETUP-87: placing a special program on a day (or changing a day it is placed on), in the panel. -->
-                    <div lwc:if={placing} class="kv-box editor placing" role="group" aria-label={placingTitle}>
+                    <div lwc:if={placing} class="kv-box editor placing" role="group" aria-label={placingTitle} onkeydown={placingEnter}>
                         <h3 class="kv-title placing-title" tabindex="-1">{placingTitle}</h3>
                         <p lwc:if={hasPlaceErrors} class="kv-error" role="alert">{placeErrorSummary}</p>
                         <div lwc:if={showPlacingSelect} class="kv-field">
@@ -358,8 +358,12 @@
                             <p lwc:if={placingRepeatNote} class="kv-label repeat-note">{placingRepeatNote}</p>
                         </div>
                         <div class="kv-actions">
-                            <button class="kv-button kv-focus" data-save="placing" aria-disabled={savingPlacing} onclick={savePlacing}>{placingSaveLabel}</button>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-placing" onclick={cancelPlacing}>Cancel</button>
+                            <button lwc:if={placingRefused} class="kv-button kv-focus" data-action="try-placing" onclick={tryPlacingAgain}>Try again</button>
+                            <template lwc:if={placingHeld}>
+                                <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-placing" onclick={cancelPlacing}>Cancel</button>
+                                <span class="kv-label">{notSavedYet}</span>
+                            </template>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="close-placing" onclick={closePlacingByHand}>Close</button>
                         </div>
                     </div>
                 </section>

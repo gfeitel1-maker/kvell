@@ -3,8 +3,14 @@ import { checkTimes, specialDayDates, openWeekdays as openWeekdaysOf } from 'c/c
 import { DEFAULT_WORDS, word, Word, aWord, singularKey } from 'c/kvellWords';
 import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
-import { specialDayWords, timeProblem, repeats, repeatWords, specialDayDraft, openedDraft, sentSpecialDays } from 'c/kvellCalendarRules';
+import { specialDayWords, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
+import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { edited, hasChanges, keep, kept, letGo } from 'c/kvellDraft';
+import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
+import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
@@ -15,8 +21,6 @@ const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; y
 // one would change nothing.
 const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
 const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
-let tokens = 0; // each save's own token, so only the answer to it settles it
-const TIMES = ['openTime', 'closeTime']; // judged together, so changing one clears both their errors
 
 // What some of Kvell's words mean, so the admin knows what they are renaming.
 const WORD_HINTS = {
@@ -70,22 +74,43 @@ function otherTimeZones() {
 
 const WEEKDAYS_DEFAULT = [1, 2, 3, 4, 5];
 
-/** The object without one key. */
-function without(object, key) {
-    const left = { ...object };
-    delete left[key];
-    return left;
+/** What each section's draft is, from the records. A reasons list keeps its order, so it is held as one text. */
+function storedOf(section, data) {
+    const center = data?.center ?? {};
+    if (section === 'center') {
+        return {
+            name: center.name ?? '',
+            openTime: center.openTime ?? '',
+            closeTime: center.closeTime ?? '',
+            openWeekdays: openWeekdaysOf(center),
+            timeZone: center.timeZone ?? '',
+            kvellEmail: center.kvellEmail ?? ''
+        };
+    }
+    if (section === 'words') return Object.fromEntries(Object.keys(DEFAULT_WORDS).map((k) => [k, data?.words?.[k] ?? '']));
+    if (section === 'reasons') return { reasons: JSON.stringify(center.absenceReasons ?? []) };
+    return { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '' };
 }
 
 const sameList = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const sorted = (list) => [...list].sort();
+const SECTIONS = ['center', 'words', 'reasons', 'channels'];
+const FOCUS_ERROR = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
+// Fields judged together: a change to one clears the others' errors too.
+const GROUPS = {
+    center: [['openTime', 'closeTime']],
+    channels: [['channels', 'defaultChannel']]
+};
+const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
 
 /**
  * The Setup screen (spec section 5.8): the center's details, its own words (D3, D48), absence
  * reasons and special days (D51). Sections are listed on the left and the chosen one's form sits
  * beside it, like the home's inbox (D68, D72); the chosen section is shaded with a full outline
- * (D73). Nothing is saved until the admin presses Save or Remove; a section's unsaved changes are
- * kept while another section is open.
+ * (D73). Every section saves as the admin works (D108, SHOW-134): a change is sent when the admin
+ * finishes it (leaves a box, ticks or picks something, presses Enter), as the one change its Save
+ * used to send, with a token of its own (kvellAutosave). What can't be saved yet stays, its errors
+ * shown, marked "Not saved yet" in the list of sections and beside Cancel, and is kept while the
+ * admin is away (kvellDraft). Removing a special day or a reason still asks first (SHOW-135).
  *
  * Inputs: `data` (the rules input, docs/data.md), `today`, `saved` { token, ok, error }, the
  * answer to a change sent with a token.
@@ -95,26 +120,19 @@ const sorted = (list) => [...list].sort();
 export default class KvellSetup extends LightningElement {
     @api today;
     section = 'center';
-    centerDraft = { name: '', openTime: '', closeTime: '', openWeekdays: [], timeZone: '', kvellEmail: '' };
-    wordsDraft = {};
-    reasonsDraft = [];
-    channelsDraft = { channels: [], defaultChannel: '' };
+    edits = {}; // each section's editor (kvellAutosave): center, words, reasons, channels
     newReason = '';
-    dirty = { center: false, words: false, reasons: false, channels: false };
-    errors = {};
+    newReasonTaken = false; // the new reason kept from before was taken back
+    addErrors = {}; // the new reason's own error (it isn't part of the list until added)
     status = '';
-    special = null; // the special day being added or edited: a draft, with id when it exists
-    removing = null; // the special day asking "Remove?"
+    special = null; // the special day's editor (kvellAutosave), or null
+    removing = NOT_ASKING; // the special day or reason asking "Remove it?" (kvellAskFirst)
     askingDefaults = false; // "Back to Kvell's words" asking before it empties every box
-    wordsBefore = null; // the words draft before "Back to Kvell's words", for its Undo (U22)
-    nextKey = 1;
     focusAfter = null; // a selector to focus once the screen has re-rendered
-    editorFocus = null; // 'first' or 'save': where focus goes in the special-day editor once drawn
+    editorFocus = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
     unknownWeekdays = false; // the records held a weekday Kvell can't read; saving drops it
-    // Saves sent and not yet answered, by section: { token, matches(data), done(data), failed(data) }.
-    // A section stays "not saved yet" until its own answer says so, so a refused save loses nothing.
-    pending = {};
-    refused = {}; // sections whose last save was refused, by the same keys as `pending`
+    saves = NO_SAVES; // removals sent and not yet answered, and saves of special-day editors since closed
+    resumeLater = []; // sections whose kept draft came back, finished once the screen is in the page
     source;
     _saved;
 
@@ -127,33 +145,49 @@ export default class KvellSetup extends LightningElement {
         this.takeRecords();
     }
 
-    /** Each section with no unsaved changes shows what the records hold. */
+    /**
+     * Each section's draft follows the records (SHOW-134): fields not typed in show what they hold,
+     * typed ones stay and a change made elsewhere is said. A section first drawn takes back a draft
+     * kept from before (the admin left with it not saved).
+     */
     takeRecords() {
         const value = this.source;
         const center = value?.center ?? {};
-        if (!this.dirty.center) {
-            const openWeekdays = openWeekdaysOf(center);
-            this.unknownWeekdays = openWeekdays.length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
-            this.centerDraft = {
-                name: center.name ?? '',
-                openTime: center.openTime ?? '',
-                closeTime: center.closeTime ?? '',
-                openWeekdays,
-                timeZone: center.timeZone ?? '',
-                kvellEmail: center.kvellEmail ?? ''
-            };
+        this.unknownWeekdays = openWeekdaysOf(center).length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
+        const edits = { ...this.edits };
+        for (const key of SECTIONS) {
+            const stored = storedOf(key, value);
+            if (edits[key]) {
+                const st = follow(edits[key], stored, this.sectionLabel(key));
+                if (st.status !== edits[key].status) this.status = st.status;
+                edits[key] = st;
+                continue;
+            }
+            const back = kept(`setup:${key}`);
+            if (back) {
+                edits[key] = follow(resume(back), stored, this.sectionLabel(key));
+                this.resumeLater = [...this.resumeLater, key];
+            } else {
+                edits[key] = start(stored);
+            }
         }
-        if (!this.dirty.words) this.wordsDraft = { ...(value?.words ?? {}) };
-        if (!this.dirty.reasons) this.reasonsDraft = (center.absenceReasons ?? []).map((text) => this.row(text));
-        if (!this.dirty.channels) this.channelsDraft = { channels: [...(center.channels ?? [])], defaultChannel: center.defaultChannel ?? '' };
+        this.edits = edits;
+        if (this.special) this.special = followSpecial(this.special, value);
+        if (!this.newReasonTaken) {
+            this.newReasonTaken = true;
+            this.newReason = kept('setup:newReason')?.draft?.text ?? '';
+        }
+    }
+
+    sectionLabel(key) {
+        return { center: 'The center', words: 'The words', reasons: this.reasonsTitle, channels: this.channelsTitle }[key];
     }
 
     /**
      * The answer to a change sent with a token: { token, ok, error }, given once that change and its
      * reload are done. Only the answer to a save's own token settles it, never records that arrive
      * for another change: saved when the answer is yes and the reloaded records hold it; otherwise
-     * not (Salesforce may have refused it), and its draft stays to try again. Answered either way,
-     * it stops waiting, so its Save works again.
+     * not (Salesforce may have refused it), and what was typed stays, "Not saved yet", to try again.
      */
     @api
     get saved() {
@@ -161,32 +195,53 @@ export default class KvellSetup extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        const key = Object.keys(this.pending).find((k) => this.pending[k].token === value?.token);
-        if (!key) return;
-        const p = this.pending[key];
-        this.pending = without(this.pending, key);
+        if (!value?.token) return;
         const records = this.source ?? {};
-        if (value.ok && p.matches(records)) {
-            p.done(records);
-            this.takeRecords(); // a section saved now shows the records as saved
-            this.refused = without(this.refused, key);
-        } else {
-            p.failed?.(records);
-            this.refused = { ...this.refused, [key]: true };
+        for (const key of SECTIONS) {
+            const st = this.edits[key];
+            const w = (st?.saves?.waiting ?? []).find((x) => x.token === value.token);
+            if (!w) continue;
+            const confirmed = value.ok && !w.about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const out = answer(st, confirmed);
+            const stored = storedOf(key, records);
+            let next = follow(out.st, stored, this.sectionLabel(key));
+            // Saved with nothing typed since: the form shows the records as they now hold it.
+            if (out.settled.ok && !hasChanges(next.ed)) next = { ...next, ed: edited(stored) };
+            this.edits = { ...this.edits, [key]: next };
+            if (out.settled.again) this.finishSection(key);
+            this.status = this.overall(this.edits[key].status === SAVING ? SAVING : out.st.status);
+            return;
         }
-        // "Saved." only once nothing is refused and still unsaved, and nothing else is waiting.
-        if (Object.keys(this.refused).some((k) => this.stillRefused(k))) this.status = NOT_SAVED;
-        else this.status = Object.keys(this.pending).length ? 'Saving…' : 'Saved.';
+        if (this.special) {
+            const out = answerSpecial(this.special, value, records);
+            if (out.settled) {
+                this.special = followSpecial(out.st, records);
+                this.status = this.overall(out.st.status);
+                if (out.settled.again) this.finishSpecialNow(false);
+                return;
+            }
+        }
+        const { saves, settled } = settle(this.saves, value);
+        if (!settled) return;
+        this.saves = saves;
+        if (settled.remove) {
+            const gone = !(records.center?.specialDays ?? []).some((x) => x.id === settled.remove);
+            this.status = settled.ok && gone ? this.overall(SAVED) : `${settled.name} wasn't removed.`;
+        } else {
+            this.status = settled.ok ? this.overall(SAVED) : `${settled.name} wasn't saved.`;
+        }
     }
 
-    /** A refused save still counts until its section is saved or its special day's editor closes. */
-    stillRefused(key) {
-        if (key.startsWith('special:')) return `special:${this.special?.token}` === key;
-        return Boolean(this.dirty[key]); // a refused removal keeps nothing to try again
+    /** SETUP-7: "Saved." only once nothing else is waiting and no section holds a refused save. */
+    overall(said) {
+        if (said !== SAVED) return said;
+        if (this.anyWaiting()) return SAVING;
+        if (SECTIONS.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED;
+        return SAVED;
     }
 
-    row(text) {
-        return { key: `reason-${this.nextKey++}`, text };
+    anyWaiting() {
+        return SECTIONS.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
     }
 
     get words() {
@@ -199,6 +254,27 @@ export default class KvellSetup extends LightningElement {
 
     get centerId() {
         return this.source?.center?.id;
+    }
+
+    /** A section's draft (or the records' before its editor exists). */
+    draftOf(key) {
+        return this.edits[key]?.ed?.draft ?? storedOf(key, this.source);
+    }
+
+    get centerDraft() {
+        return this.draftOf('center');
+    }
+
+    get wordsDraft() {
+        return this.draftOf('words');
+    }
+
+    get channelsDraft() {
+        return this.draftOf('channels');
+    }
+
+    get reasonsDraft() {
+        return reasonsOf(this.draftOf('reasons')).map((text, i) => ({ key: `reason-${i}`, text }));
     }
 
     // ---------- the list of sections ----------
@@ -219,13 +295,15 @@ export default class KvellSetup extends LightningElement {
             { key: 'import', label: 'Import from a spreadsheet', short: 'Import' }
         ].map((s) => {
             const current = s.key === this.section;
+            // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
+            const held = s.key === 'special' ? heldReason(this.special) : heldReason(this.edits[s.key]);
             return {
                 ...s,
                 className: `section kv-focus${current ? ' kv-selected' : ''}`,
                 // A long name gives way to its short one in the narrow row (U15).
                 nameClass: s.short ? 'section-name section-name_long' : 'section-name',
                 current: current ? 'true' : null,
-                unsaved: this.dirty[s.key] || (s.key === 'special' && this.special) ? 'Not saved yet' : ''
+                unsaved: held ? NOT_SAVED_YET : ''
             };
         });
     }
@@ -264,43 +342,126 @@ export default class KvellSetup extends LightningElement {
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
     }
 
+    /**
+     * Another section: what can be saved in this one is (its change finished), the rest kept as it is
+     * (SHOW-134). A refused change isn't sent again by moving on: Try again does that.
+     */
     chooseSection(event) {
+        if (SECTIONS.includes(this.section) && heldReason(this.edits[this.section]) !== 'refused') this.finishSection(this.section);
         this.section = event.currentTarget.dataset.section;
         this.status = '';
-        this.errors = {};
+        this.addErrors = {};
+        this.removing = NOT_ASKING;
     }
 
-    /**
-     * Changes not saved in any section, or a special day open in its form (as the list of sections
-     * says them): the frame asks before leaving Setup (SHOW-35).
-     */
+    /** Only an import still saving holds the frame (SHOW-35, IMPORT-14): nothing else ever asks before leaving. */
     @api
-    hasUnsavedChanges() {
-        return Object.values(this.dirty).some(Boolean) || Boolean(this.special) || Boolean(this.template.querySelector('c-kvell-import')?.hasUnsavedChanges());
+    isStillSaving() {
+        return Boolean(this.template.querySelector('c-kvell-import')?.isStillSaving());
     }
 
-    /** The open section has changes not saved yet: said beside its Save, with Cancel to drop them (U12). */
+    /** Leaving: each draft not saved is kept for when the admin comes back (SHOW-134). */
+    disconnectedCallback() {
+        for (const key of SECTIONS) {
+            const st = this.edits[key];
+            if (notSaved(st)) keep(`setup:${key}`, st.ed);
+            else letGo(`setup:${key}`);
+        }
+        if (this.special) this.keepSpecial(this.special);
+        keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
+    }
+
+    /** A special day's editor going: a draft not saved is kept, by the day it is about (SHOW-134). */
+    keepSpecial(st) {
+        const key = specialKey(st.ed.draft);
+        if (notSaved(st)) keep(key, st.ed);
+        else letGo(key);
+    }
+
+    /** Changes held unsent in the open section: "Not saved yet" beside Cancel, and Try again when refused. */
     get sectionUnsaved() {
-        return Boolean(this.dirty[this.section]);
+        return Boolean(heldReason(this.edits[this.section]));
+    }
+
+    get sectionRefused() {
+        return heldReason(this.edits[this.section]) === 'refused';
+    }
+
+    get notSavedYet() {
+        return NOT_SAVED_YET;
     }
 
     /**
-     * Cancel drops the open section's changes and shows what is saved again; nothing is sent. Focus
-     * goes to the section's Save, which stays where it was.
+     * Cancel drops the open section's changes that weren't saved and shows what is saved again;
+     * nothing is sent. Focus goes to the section's heading.
      */
     cancelSection() {
         const key = this.section;
-        this.dirty = { ...this.dirty, [key]: false };
-        if (key === 'reasons') this.newReason = '';
-        if (key === 'words') {
-            this.askingDefaults = false;
-            this.wordsBefore = null;
-        }
-        this.refused = without(this.refused, key);
-        this.errors = {};
-        this.takeRecords();
+        this.edits = { ...this.edits, [key]: cancel(this.edits[key]) };
+        letGo(`setup:${key}`);
+        if (key === 'words') this.askingDefaults = false;
+        if (key === 'reasons') this.addErrors = {};
         this.status = 'Your changes were dropped; nothing was saved.';
-        this.focusAfter = `[data-save="${key}"]`;
+        this.focusAfter = '[data-heading]';
+    }
+
+    tryAgain() {
+        this.finishSection(this.section, true);
+    }
+
+    // ---------- autosave ----------
+
+    /** One field typed in: kept in the section's draft, its errors (and its group's) gone; nothing sent. */
+    typeIn(section, field, value) {
+        this.edits = { ...this.edits, [section]: typed(this.edits[section], field, value, GROUPS[section] ?? []) };
+    }
+
+    /**
+     * A change finished: sent when the section's draft can be saved, as the one change its Save sent;
+     * otherwise its errors show where they are (focus goes to the first only when asked: Enter, Try again).
+     */
+    finishSection(section, focus = false) {
+        const st = this.edits[section];
+        if (!st) return;
+        const checks = { center: () => this.checkCenter(), words: () => this.checkWords(), reasons: () => this.checkReasons(), channels: () => this.checkChannels() };
+        const made = checks[section]();
+        // Asked for by hand (Enter, Try again) with nothing changed, what is held is still checked, so its problems are said.
+        if (focus && !hasChanges(st.ed) && hasErrors(made.errors)) {
+            this.edits = { ...this.edits, [section]: { ...st, errors: made.errors } };
+            this.status = '';
+            this.focusAfter = FOCUS_ERROR;
+            return;
+        }
+        const out = finish(st, {
+            check: () => made,
+            change: (record) => ({ type: 'saveRecord', kind: 'center', record }),
+            about: { matches: made.matches ?? (() => true) },
+            name: this.sectionLabel(section),
+            prefix: 'setup'
+        });
+        this.edits = { ...this.edits, [section]: out.st };
+        if (out.change) {
+            letGo(`setup:${section}`);
+            this.status = this.overall(out.st.status);
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+        } else if (hasErrors(out.st.errors)) {
+            this.status = '';
+            if (focus) this.focusAfter = FOCUS_ERROR;
+        }
+    }
+
+    /** Enter in a box finishes the section's change at once, focus going to anything left to fix. */
+    sectionKey(event) {
+        const target = event.target;
+        if (event.key !== 'Enter' || !SECTIONS.includes(this.section) || target?.classList?.contains('new-reason') || target?.tagName === 'BUTTON') return;
+        event.preventDefault();
+        this.finishSection(this.section, true);
+    }
+
+    /** The open section's errors (and the new reason's, on the reasons). */
+    get errors() {
+        const own = SECTIONS.includes(this.section) ? this.edits[this.section]?.errors ?? NO_ERRORS : NO_ERRORS;
+        return this.isReasons ? { ...own, ...this.addErrors } : own;
     }
 
     // ---------- the center ----------
@@ -318,11 +479,15 @@ export default class KvellSetup extends LightningElement {
         }));
     }
 
-    editCenter(event) {
+    typeCenter(event) {
+        this.typeIn('center', event.target.dataset.field, event.target.value);
+    }
+
+    /** A box left, a time read or a time zone picked: the center's change is finished. */
+    finishCenter(event) {
         const { field } = event.target.dataset;
-        this.centerDraft = { ...this.centerDraft, [field]: event.target.value };
-        this.markDirty('center');
-        this.clearErrors(TIMES.includes(field) ? TIMES : [field]);
+        if (event.target.value !== this.centerDraft[field]) this.typeIn('center', field, event.target.value);
+        this.finishSection('center');
     }
 
     toggleWeekday(event) {
@@ -330,17 +495,16 @@ export default class KvellSetup extends LightningElement {
         const days = new Set(this.centerDraft.openWeekdays);
         if (event.target.checked) days.add(day);
         else days.delete(day);
-        this.centerDraft = { ...this.centerDraft, openWeekdays: [...days].sort((a, b) => a - b) };
-        this.markDirty('center');
-        this.clearErrors(['openWeekdays']);
+        this.typeIn('center', 'openWeekdays', [...days].sort((a, b) => a - b));
+        this.finishSection('center');
     }
 
-    saveCenter() {
+    checkCenter() {
         const d = this.centerDraft;
         const errors = {};
         const name = d.name.trim();
-        const typed = d.timeZone.trim();
-        const timeZone = canonicalTimeZone(typed);
+        const typedZone = d.timeZone.trim();
+        const timeZone = canonicalTimeZone(typedZone);
         if (!name) errors.name = 'Give the center a name.';
         const openProblem = timeProblem(d.openTime);
         const closeProblem = timeProblem(d.closeTime);
@@ -349,28 +513,29 @@ export default class KvellSetup extends LightningElement {
         if (!openProblem && !closeProblem && checkTimes(d.openTime, d.closeTime)) errors.closeTime = 'Closing must be after opening.';
         if (!d.openWeekdays.length) errors.openWeekdays = 'Choose at least one day the center is open.';
         // Chosen from a list, so only a value the records already held can be wrong.
-        if (!typed) errors.timeZone = "Choose the center's time zone.";
-        else if (!timeZone) errors.timeZone = `"${typed}" isn't a time zone Kvell recognises. Choose the center's time zone from the list.`;
+        if (!typedZone) errors.timeZone = "Choose the center's time zone.";
+        else if (!timeZone) errors.timeZone = `"${typedZone}" isn't a time zone Kvell recognises. Choose the center's time zone from the list.`;
         // A short form such as EST stands for a place without daylight saving: "today" would be an hour off half the year.
         // So does a fixed offset such as Etc/GMT+5, though it has a slash (Etc/UTC is UTC, and fine).
-        else if ((!typed.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typed}" is a short form, which can get daylight saving wrong. Choose the center's time zone from the list.`;
+        else if ((!typedZone.includes('/') && timeZone !== 'UTC') || timeZone.startsWith('Etc/')) errors.timeZone = `"${typedZone}" is a short form, which can get daylight saving wrong. Choose the center's time zone from the list.`;
         // Kvell's own email address (ACCESS-36): optional, since it exists only once someone makes it in
         // Salesforce; when typed, it must look like an address, or forwarding to it would go nowhere.
         const kvellEmail = (d.kvellEmail ?? '').trim();
         if (kvellEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(kvellEmail) || kvellEmail.length > 255)) {
             errors.kvellEmail = kvellEmail.length > 255 ? 'An email address can be at most 255 characters.' : "That doesn't look like an email address. Copy it whole, with the @ and everything after it.";
         }
-        if (this.refuse(errors)) return;
+        if (hasErrors(errors)) return { errors, record: null };
         // Saved by its full name, as the browser spells it ("america/new_york" becomes "America/New_York").
         const record = { name, openTime: d.openTime, closeTime: d.closeTime, openWeekdays: d.openWeekdays, timeZone };
         // Sent when typed, or to clear one held; a center that never had one sends nothing for it.
         if (kvellEmail || this.source?.center?.kvellEmail) record.kvellEmail = kvellEmail;
         if (this.centerId) record.id = this.centerId;
-        this.send('center', { type: 'saveRecord', kind: 'center', record }, (data) => {
+        const matches = (data) => {
             const c = data.center ?? {};
             return (c.name ?? '') === name && c.openTime === d.openTime && c.closeTime === d.closeTime && c.timeZone === timeZone && (c.kvellEmail ?? '') === kvellEmail
                 && sameList(openWeekdaysOf(c).sort((a, b) => a - b), d.openWeekdays);
-        });
+        };
+        return { errors: NO_ERRORS, record, matches };
     }
 
     /**
@@ -426,7 +591,6 @@ export default class KvellSetup extends LightningElement {
         });
     }
 
-    /** "Back to Kvell's words" asks first, since it empties every box the center filled in. */
     /** The words in the boxes that differ from Kvell's own: what "Back to Kvell's words" would empty. */
     get changedWordCount() {
         return this.wordRows.filter((row) => row.changed).length;
@@ -441,9 +605,10 @@ export default class KvellSetup extends LightningElement {
         return this.askingDefaults ? 'true' : 'false';
     }
 
+    /** "Back to Kvell's words" asks first, since it empties every box the center filled in; Undo brings them back. */
     get defaultsQuestion() {
         const n = this.changedWordCount;
-        return `Put ${n === 1 ? "the center's 1 word" : `all ${n} of the center's words`} back to Kvell's? ${n === 1 ? 'It is' : 'They are'} lost once you save.`;
+        return `Put ${n === 1 ? "the center's 1 word" : `all ${n} of the center's words`} back to Kvell's? Undo brings ${n === 1 ? 'it' : 'them'} back.`;
     }
 
     askDefaultWords() {
@@ -458,38 +623,37 @@ export default class KvellSetup extends LightningElement {
 
     /** Escape on the question keeps the words, as "Keep these" does. */
     defaultsKey(event) {
-        if (event.key === 'Escape') this.keepWords();
+        if (escapeKeeps(event)) this.keepWords();
     }
 
-    editWord(event) {
-        this.wordsBefore = null;
-        this.wordsDraft = { ...this.wordsDraft, [event.target.dataset.key]: event.target.value };
-        this.markDirty('words');
-        this.clearErrors([event.target.dataset.key]);
+    typeWord(event) {
+        this.typeIn('words', event.target.dataset.key, event.target.value);
     }
 
-    /** Every box back to Kvell's word; nothing saved, and Undo puts the center's words back (U22). */
+    finishWord(event) {
+        const { key } = event.target.dataset;
+        if (event.target.value !== (this.wordsDraft[key] ?? '')) this.typeIn('words', key, event.target.value);
+        this.finishSection('words');
+    }
+
+    /** Every box back to Kvell's word, saved as one change; the frame's Undo puts the center's words back (U22, SHOW-134). */
     defaultWords() {
         this.askingDefaults = false;
-        this.wordsBefore = { draft: this.wordsDraft, dirty: Boolean(this.dirty.words) };
-        this.focusAfter = '[data-action="undo-defaults"]';
-        this.wordsDraft = {};
-        this.errors = {};
-        this.markDirty('words');
-        this.status = "Kvell's words are filled in. Save to use them, or Undo.";
+        const st = this.edits.words;
+        const blank = Object.fromEntries(Object.keys(st.ed.draft).map((k) => [k, '']));
+        this.edits = { ...this.edits, words: { ...st, ed: { ...st.ed, draft: blank }, errors: NO_ERRORS } };
+        this.focusAfter = '[data-heading]';
+        this.finishSection('words');
     }
 
-    undoDefaultWords() {
-        const { draft, dirty } = this.wordsBefore;
-        this.wordsBefore = null;
-        this.wordsDraft = draft;
-        this.dirty = { ...this.dirty, words: dirty };
-        this.focusAfter = '[data-action="default-words"]';
-        this.status = "The center's words are back in their boxes.";
+    /** Words are saved on the center, so it must exist first (SETUP-4). */
+    needsCenter() {
+        return this.centerId ? null : { errors: { center: "Save the center's details first (under The center)." }, record: null };
     }
 
-    saveWords() {
-        if (this.needsCenter()) return;
+    checkWords() {
+        const missing = this.needsCenter();
+        if (missing) return missing;
         const errors = {};
         const words = {};
         for (const key of Object.keys(DEFAULT_WORDS)) {
@@ -497,40 +661,42 @@ export default class KvellSetup extends LightningElement {
             if (value.length > WORD_MAX) errors[key] = `Use ${WORD_MAX} characters or fewer.`;
             else if (value && value !== DEFAULT_WORDS[key]) words[key] = value;
         }
-        if (this.refuse(errors)) return;
-        this.wordsBefore = null;
-        this.send('words', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, words } }, (data) =>
-            Object.keys(DEFAULT_WORDS).every((key) => {
-                const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
-                return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
-            }));
+        if (hasErrors(errors)) return { errors, record: null };
+        const matches = (data) => Object.keys(DEFAULT_WORDS).every((key) => {
+            const now = typeof data.words?.[key] === 'string' ? data.words[key].trim() : '';
+            return (now === DEFAULT_WORDS[key] ? '' : now) === (words[key] ?? '');
+        });
+        return { errors: NO_ERRORS, record: { id: this.centerId, words }, matches };
     }
 
     // ---------- absence reasons ----------
 
     get reasonRows() {
-        const last = this.reasonsDraft.length - 1;
-        return this.reasonsDraft.map((r, i) => ({
-            ...r,
-            label: `${Word('reason', this.words)} ${i + 1}`,
-            upLabel: `Move ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`} up`,
-            downLabel: `Move ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`} down`,
-            removeLabel: `Remove ${r.text.trim() || `${word('reason', this.words)} ${i + 1}`}`,
-            first: i === 0,
-            last: i === last,
-            error: this.errors[r.key] ?? '',
-            errorId: `${r.key}-error`,
-            describedBy: this.errors[r.key] ? `${r.key}-error` : null,
-            invalid: this.errors[r.key] ? 'true' : null
-        }));
+        const list = this.reasonsDraft;
+        const last = list.length - 1;
+        return list.map((r, i) => {
+            const name = r.text.trim() || `${word('reason', this.words)} ${i + 1}`;
+            const asking = isAsked(this.removing, r.key);
+            return {
+                ...r,
+                label: `${Word('reason', this.words)} ${i + 1}`,
+                upLabel: `Move ${name} up`,
+                downLabel: `Move ${name} down`,
+                removeLabel: `Remove ${name}`,
+                confirmLabel: `Yes, remove ${name}`,
+                asking,
+                first: i === 0,
+                last: i === last,
+                error: this.errors[r.key] ?? '',
+                errorId: `${r.key}-error`,
+                describedBy: this.errors[r.key] ? `${r.key}-error` : null,
+                invalid: this.errors[r.key] ? 'true' : null
+            };
+        });
     }
 
     get hasReasons() {
         return this.reasonsDraft.length > 0;
-    }
-
-    get saveReasonsLabel() {
-        return `Save the ${this.reasonsTitle.toLowerCase()}`;
     }
 
     get newReasonLabel() {
@@ -546,20 +712,25 @@ export default class KvellSetup extends LightningElement {
         return `The choices offered for each ${w('absence')}. Renaming one doesn't change ${w('absence')} records already made.`;
     }
 
-    editReason(event) {
-        const { key } = event.target.dataset;
-        this.reasonsDraft = this.reasonsDraft.map((r) => (r.key === key ? { ...r, text: event.target.value } : r));
-        this.markDirty('reasons');
-        this.clearErrors([key]);
+    /** The list changed as a whole (a reason added, moved or removed). */
+    setReasons(texts) {
+        this.typeIn('reasons', 'reasons', JSON.stringify(texts));
+    }
+
+    typeReason(event) {
+        const at = Number(event.target.dataset.key.replace('reason-', ''));
+        const texts = reasonsOf(this.draftOf('reasons'));
+        texts[at] = event.target.value;
+        this.edits = { ...this.edits, reasons: typed(this.edits.reasons, 'reasons', JSON.stringify(texts), [[event.target.dataset.key, 'reasons']]) };
+    }
+
+    finishReason() {
+        this.finishSection('reasons');
     }
 
     editNewReason(event) {
         this.newReason = event.target.value;
-        this.clearErrors(['newReason']);
-        // Typed and cleared again changes nothing, so the list isn't marked unsaved for it.
-        const loaded = this.source?.center?.absenceReasons ?? [];
-        const changed = Boolean(this.newReason.trim()) || !sameList(this.reasonsDraft.map((r) => r.text), loaded);
-        this.dirty = { ...this.dirty, reasons: changed };
+        if ('newReason' in this.addErrors) this.addErrors = {};
     }
 
     newReasonKey(event) {
@@ -569,64 +740,97 @@ export default class KvellSetup extends LightningElement {
         }
     }
 
+    /** Add puts the reason on the list and saves the list (SHOW-134). */
     addReason() {
+        if (this.needsCenter()) {
+            this.addErrors = this.needsCenter().errors;
+            this.focusAfter = FOCUS_ERROR;
+            return;
+        }
         const text = this.newReason.trim();
+        const texts = reasonsOf(this.draftOf('reasons'));
         const problem = !text
             ? `Type a ${word('reason', this.words)} to add.`
             : text.length > REASON_MAX
                 ? `Use ${REASON_MAX} characters or fewer.`
-                : this.reasonsDraft.some((r) => r.text.trim().toLowerCase() === text.toLowerCase())
+                : texts.some((r) => r.trim().toLowerCase() === text.toLowerCase())
                     ? `"${text}" is already on the list.`
                     : null;
-        if (this.refuse(problem ? { newReason: problem } : {})) return;
-        this.reasonsDraft = [...this.reasonsDraft, this.row(text)];
+        if (problem) {
+            this.addErrors = { newReason: problem };
+            this.focusAfter = FOCUS_ERROR;
+            return;
+        }
+        this.addErrors = {};
+        this.setReasons([...texts, text]);
         this.newReason = '';
-        this.status = `Added ${text}. Save to keep it.`;
-        this.markDirty('reasons');
+        this.finishSection('reasons');
+        if (this.edits.reasons.status !== SAVING) this.status = `Added ${text}. It saves once the list can be saved.`;
     }
 
     moveReason(event) {
         const { key, by } = event.currentTarget.dataset;
-        const list = [...this.reasonsDraft];
-        const from = list.findIndex((r) => r.key === key);
+        const list = reasonsOf(this.draftOf('reasons'));
+        const from = Number(key.replace('reason-', ''));
         const to = from + Number(by);
         [list[from], list[to]] = [list[to], list[from]];
-        this.reasonsDraft = list;
-        this.markDirty('reasons');
+        this.setReasons(list);
+        this.finishSection('reasons');
         // The button may have reached the end of the list and gone disabled: keep focus on the reason's row.
         const edge = to === 0 || to === list.length - 1;
-        this.focusAfter = `[data-key="${key}"]${edge ? '.reason-input' : `[data-by="${by}"]`}`;
-        this.status = `${list[to].text.trim() || Word('reason', this.words)} is now number ${to + 1} of ${list.length}.`;
+        const moved = `reason-${to}`;
+        this.focusAfter = `[data-key="${moved}"]${edge ? '.reason-input' : `[data-by="${by}"]`}`;
+        this.status = `${list[to].trim() || Word('reason', this.words)} is now number ${to + 1} of ${list.length}.`;
+    }
+
+    /** Removing a reason saves the list, so it asks first, on its line (SHOW-135). */
+    askRemoveReason(event) {
+        const { key } = event.currentTarget.dataset;
+        this.removing = ask(key, 'Remove it?');
+        this.focusAfter = `[data-confirm-reason="${key}"]`;
+    }
+
+    keepReason() {
+        const key = this.removing?.id;
+        this.removing = NOT_ASKING;
+        this.focusAfter = `[data-remove-reason="${key}"]`;
+    }
+
+    removeReasonKey(event) {
+        if (this.removing && escapeKeeps(event)) this.keepReason();
     }
 
     removeReason(event) {
         const { key } = event.currentTarget.dataset;
-        const at = this.reasonsDraft.findIndex((r) => r.key === key);
-        const gone = this.reasonsDraft[at];
-        this.reasonsDraft = this.reasonsDraft.filter((r) => r.key !== key);
-        const next = this.reasonsDraft[at] ?? this.reasonsDraft[at - 1];
-        this.focusAfter = next ? `.reason-input[data-key="${next.key}"]` : '.new-reason';
-        this.status = `Removed ${gone.text.trim() || word('reason', this.words)}. Save to keep the change.`;
-        this.markDirty('reasons');
+        this.removing = NOT_ASKING;
+        const texts = reasonsOf(this.draftOf('reasons'));
+        const at = Number(key.replace('reason-', ''));
+        const gone = texts[at];
+        texts.splice(at, 1);
+        this.setReasons(texts);
+        this.finishSection('reasons');
+        const next = texts.length ? `reason-${Math.min(at, texts.length - 1)}` : null;
+        this.focusAfter = next ? `.reason-input[data-key="${next}"]` : '.new-reason';
+        if (this.edits.reasons.status !== SAVING) this.status = `Removed ${gone.trim() || word('reason', this.words)}. It saves once the list can be saved.`;
     }
 
-    saveReasons() {
-        if (this.needsCenter()) return;
+    checkReasons() {
+        const missing = this.needsCenter();
+        if (missing) return missing;
         const errors = {};
-        // A reason typed but not added would otherwise be dropped without a word.
-        if (this.newReason.trim()) errors.newReason = `Add this ${word('reason', this.words)} or clear it before saving.`;
         const seen = new Set();
-        for (const r of this.reasonsDraft) {
-            const text = r.text.trim();
-            if (!text) errors[r.key] = `Name this ${word('reason', this.words)} or remove it.`;
-            else if (text.length > REASON_MAX) errors[r.key] = `Use ${REASON_MAX} characters or fewer.`;
-            else if (seen.has(text.toLowerCase())) errors[r.key] = `"${text}" is on the list twice.`;
+        const texts = reasonsOf(this.draftOf('reasons'));
+        texts.forEach((raw, i) => {
+            const text = raw.trim();
+            const key = `reason-${i}`;
+            if (!text) errors[key] = `Name this ${word('reason', this.words)} or remove it.`;
+            else if (text.length > REASON_MAX) errors[key] = `Use ${REASON_MAX} characters or fewer.`;
+            else if (seen.has(text.toLowerCase())) errors[key] = `"${text}" is on the list twice.`;
             seen.add(text.toLowerCase());
-        }
-        if (this.refuse(errors)) return;
-        const absenceReasons = this.reasonsDraft.map((r) => r.text.trim());
-        this.send('reasons', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, absenceReasons } }, (data) =>
-            sameList(data.center?.absenceReasons ?? [], absenceReasons));
+        });
+        if (hasErrors(errors)) return { errors, record: null };
+        const absenceReasons = texts.map((t) => t.trim());
+        return { errors: NO_ERRORS, record: { id: this.centerId, absenceReasons }, matches: (data) => sameList(data.center?.absenceReasons ?? [], absenceReasons) };
     }
 
     // ---------- messages: the center's channels (SETUP-12, R19, D29) ----------
@@ -667,10 +871,6 @@ export default class KvellSetup extends LightningElement {
         return choices;
     }
 
-    get savingChannels() {
-        return this.isSaving('channels');
-    }
-
     toggleChannel(event) {
         const key = event.target.dataset.channel;
         const on = new Set(this.channelsDraft.channels);
@@ -679,26 +879,29 @@ export default class KvellSetup extends LightningElement {
         const channels = ALL_CHANNELS.filter((c) => on.has(c));
         // A default no longer chosen is cleared, so the list never shows one that can't be used.
         const defaultChannel = channels.includes(this.channelsDraft.defaultChannel) ? this.channelsDraft.defaultChannel : channels.length === 1 ? channels[0] : '';
-        this.channelsDraft = { channels, defaultChannel };
-        this.markDirty('channels');
-        this.clearErrors(['channels', 'defaultChannel']);
+        this.typeIn('channels', 'channels', channels);
+        this.typeIn('channels', 'defaultChannel', defaultChannel);
+        this.finishSection('channels');
     }
 
     chooseDefaultChannel(event) {
-        this.channelsDraft = { ...this.channelsDraft, defaultChannel: event.target.value };
-        this.markDirty('channels');
-        this.clearErrors(['defaultChannel']);
+        this.typeIn('channels', 'defaultChannel', event.target.value);
+        this.finishSection('channels');
     }
 
-    saveChannels() {
-        if (this.needsCenter()) return;
+    checkChannels() {
+        const missing = this.needsCenter();
+        if (missing) return missing;
         const { channels, defaultChannel } = this.channelsDraft;
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}. Copy needs nothing set up.`;
         else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose the default from the ways ticked above.';
-        if (this.refuse(errors)) return;
-        this.send('channels', { type: 'saveRecord', kind: 'center', record: { id: this.centerId, channels, defaultChannel } }, (data) =>
-            sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel);
+        if (hasErrors(errors)) return { errors, record: null };
+        return {
+            errors: NO_ERRORS,
+            record: { id: this.centerId, channels, defaultChannel },
+            matches: (data) => sameList([...(data.center?.channels ?? [])].sort(), [...channels].sort()) && data.center?.defaultChannel === defaultChannel
+        };
     }
 
     // ---------- special days ----------
@@ -711,7 +914,7 @@ export default class KvellSetup extends LightningElement {
         const dateOf = (d) => d.date ?? '';
         const days = [...this.specialDays].sort((a, b) => (dateOf(a) < dateOf(b) ? 1 : dateOf(a) > dateOf(b) ? -1 : 0));
         return days.map((d) => {
-            const editing = this.special?.id === d.id;
+            const editing = this.special?.ed?.draft?.id === d.id;
             const label = d.label?.trim() || 'Special day';
             const again = repeats(d);
             const days = again ? specialDayDates(d, d.date, d.repeatUntil).length : 1;
@@ -728,7 +931,7 @@ export default class KvellSetup extends LightningElement {
                 className: editing ? 'kv-selected' : '',
                 editLabel: `Change ${label}`,
                 removeLabel: `Remove ${label}`,
-                asking: this.removing === d.id,
+                asking: isAsked(this.removing, d.id),
                 // SETUP-72: removing a repeat here removes every day of it, and says how many.
                 ask: again ? `Remove all ${days} days? To take off one day, choose it on the Calendar.` : 'Remove it?',
                 confirmLabel: again ? `Yes, remove ${label} on all ${days} days` : `Yes, remove ${label}`
@@ -744,6 +947,19 @@ export default class KvellSetup extends LightningElement {
         return Boolean(this.special);
     }
 
+    /** What the one special-day editor shows (D109). */
+    get specialDraft() {
+        return this.special?.ed?.draft;
+    }
+
+    get specialErrors() {
+        return this.special?.errors ?? NO_ERRORS;
+    }
+
+    get specialHeld() {
+        return heldReason(this.special);
+    }
+
     /**
      * D101: Kvell's email address is a placeholder until someone makes it: "Not set up yet." in the box,
      * and help that says only what it is for (how to make it is in skills/deploy-to-org, not here).
@@ -751,27 +967,6 @@ export default class KvellSetup extends LightningElement {
     get kvellEmailHint() {
         const when = this.source?.center?.kvellEmail?.trim() ? 'forward' : 'will forward';
         return `Where admins ${when} ${aWord('teacher', this.words)}'s email so it arrives on Time off as a request.`;
-    }
-
-    /** A special day's Save is waiting for its answer. */
-    get savingSpecial() {
-        return this.isSaving(`special:${this.special?.token}`);
-    }
-
-    get savingCenter() {
-        return this.isSaving('center');
-    }
-
-    get savingWords() {
-        return this.isSaving('words');
-    }
-
-    get savingReasons() {
-        return this.isSaving('reasons');
-    }
-
-    isSaving(key) {
-        return this.pending[key] ? 'true' : null;
     }
 
     get roomsLegend() {
@@ -788,67 +983,95 @@ export default class KvellSetup extends LightningElement {
     }
 
     addSpecial() {
-        this.openEditor(specialDayDraft(null));
-    }
-
-    /** Open the shared special-day editor (D109) on a draft; its token stays with it through every change. */
-    openEditor(draft) {
-        this.special = openedDraft(draft, this.nextKey++);
-        this.removing = null;
-        this.errors = {};
-        this.status = '';
-        this.editorFocus = 'first';
+        this.openEditor(null);
     }
 
     editSpecial(event) {
-        this.openEditor(specialDayDraft(this.specialDays.find((x) => x.id === event.currentTarget.dataset.id)));
+        const id = event.currentTarget.dataset.id;
+        if (this.special?.ed?.draft?.id === id) return;
+        this.openEditor(this.specialDays.find((x) => x.id === id));
+    }
+
+    /**
+     * Open the shared special-day editor (D109) on a day (or a new one). One open already gives way
+     * without a word: what can be saved in it is, the rest kept for when it is opened again (SHOW-134).
+     */
+    openEditor(held) {
+        this.closeSpecialEditor();
+        this.special = followSpecial(openSpecial(held, ''), this.source);
+        this.removing = NOT_ASKING;
+        this.status = '';
+        this.editorFocus = 'first';
+        // A draft kept from before is checked again: its errors show, or it is sent.
+        if (hasChanges(this.special.ed)) this.finishSpecialNow(false);
+    }
+
+    /** The editor goes: its change is finished, a draft that can't be saved is kept, and a save still waiting is still counted (SETUP-7). */
+    closeSpecialEditor() {
+        if (!this.special) return;
+        if (heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
+        const st = this.special;
+        this.keepSpecial(st);
+        // Its save still waiting is still counted (SETUP-7) and still answered here.
+        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        this.special = null;
     }
 
     editDraft(event) {
-        this.special = event.detail.draft;
+        const { draft, clears } = event.detail;
+        let st = this.special;
+        for (const field of Object.keys(draft)) {
+            if (draft[field] !== st.ed.draft[field]) st = typed(st, field, draft[field], [clearsFor(field)]);
+        }
+        this.special = { ...st, errors: Object.fromEntries(Object.entries(st.errors).filter(([k]) => !clears.includes(k))) };
     }
 
-    specialRefused() {
-        this.status = '';
+    finishSpecialEvent(event) {
+        this.finishSpecialNow(event.detail.focus);
     }
 
+    /** The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise. */
+    finishSpecialNow(focus) {
+        if (!this.special) return;
+        if (focus && !hasChanges(this.special.ed)) {
+            const { errors } = checkSpecialDay(this.special.ed.draft, { data: this.source, words: this.words, sent: this.sentDays });
+            if (hasErrors(errors)) {
+                this.special = { ...this.special, errors };
+                this.status = '';
+                this.editorFocus = 'error';
+                return;
+            }
+        }
+        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays });
+        this.special = out.st;
+        if (out.change) {
+            letGo(specialKey(out.st.ed.draft));
+            this.status = this.overall(out.st.status);
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+        } else if (hasErrors(out.st.errors)) {
+            this.status = '';
+            if (focus) this.editorFocus = 'error';
+        }
+    }
+
+    /** Cancel drops what wasn't saved: a day back as saved, a new one never made closes. */
     cancelSpecial() {
-        this.special = null;
-        this.errors = {};
-        this.focusAfter = '.add-special';
+        const st = cancel(this.special);
+        letGo(specialKey(st.ed.draft));
+        if (!st.ed.draft.id) {
+            this.special = isWaiting(st) ? st : null;
+            if (!this.special) this.focusAfter = '.add-special';
+        } else {
+            this.special = st;
+            this.editorFocus = 'first';
+        }
+        this.status = 'Your changes were dropped; nothing was saved.';
     }
 
-    /** The editor checked it (SETUP-6, SETUP-13, the same checks as the Calendar's); sent with a token of its own. */
-    saveSpecial(event) {
-        const { draft: d, record } = event.detail;
-        const label = record.label;
-        // The editor stays open until the special day is in the records, so a refused save loses nothing.
-        const before = new Set(this.specialDays.map((x) => x.id));
-        const isNew = (x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.date === record.date && (x.label ?? '').trim() === label;
-        const found = (data) => (data.center?.specialDays ?? []).find((x) => isNew(x)
-            && Boolean(x.closed) === record.closed
-            && (x.openTime ?? null) === record.openTime
-            && (x.closeTime ?? null) === record.closeTime
-            && sameList(sorted(x.roomIds ?? []), sorted(record.roomIds))
-            && (x.repeatUntil ?? null) === (record.repeatUntil ?? null));
-        // A new day, once made, is edited from then on: another Save changes it rather than making a second.
-        const takeId = (x) => {
-            this.special = { ...this.special, id: x.id, original: label };
-        };
-        const sameEditor = () => this.special?.token === d.token;
-        this.send(`special:${d.token}`, { type: 'saveRecord', kind: 'specialDay', record }, (data) => Boolean(found(data)), (data) => {
-            if (!sameEditor()) return;
-            // Closed once saved, unless it was changed after it was sent (then it stays, to save again).
-            if (JSON.stringify(this.special) === JSON.stringify(d)) {
-                this.special = null;
-                this.focusAfter = '.add-special';
-            } else if (!this.special.id) takeId(found(data));
-        }, (data) => {
-            if (!sameEditor() || this.special.id) return;
-            // Saved in part (the day made, one of its rooms refused): the day made is the one to fix.
-            const made = (data.center?.specialDays ?? []).find(isNew);
-            if (made) takeId(made);
-        });
+    closeSpecial() {
+        const id = this.special?.ed?.draft?.id;
+        this.closeSpecialEditor();
+        this.focusAfter = id && this.specialDays.some((x) => x.id === id) ? `[data-edit="${id}"]` : '.add-special';
     }
 
     get specialDays() {
@@ -856,37 +1079,45 @@ export default class KvellSetup extends LightningElement {
     }
 
     /**
-     * The new special days sent from another editor and not in the records yet, which the editor
-     * checks against (SETUP-6, SETUP-7): a day sent, its editor closed, and the same day entered again
-     * is refused rather than made twice.
+     * The new special days sent and not in the records yet, which the editor checks against
+     * (SETUP-6, SETUP-7): a day sent, its editor closed, and the same day entered again is refused
+     * rather than made twice. The open editor's own are left out.
      */
     get sentDays() {
-        const others = Object.fromEntries(Object.entries(this.pending).filter(([key]) => key !== `special:${this.special?.token}`));
-        return sentSpecialDays(others, this.source);
+        return sentDays([this.saves], this.source);
     }
 
     askRemove(event) {
-        this.removing = event.currentTarget.dataset.id;
-        this.focusAfter = `[data-confirm="${this.removing}"]`;
+        const { id } = event.currentTarget.dataset;
+        this.removing = ask(id, 'Remove it?');
+        this.focusAfter = `[data-confirm="${id}"]`;
     }
 
-    /** Escape on "Remove it?" keeps the special day, as Keep it does. */
+    /** Escape on "Remove it?" keeps the special day, as Keep does. */
     removeKey(event) {
-        if (event.key === 'Escape' && this.removing === event.currentTarget.dataset.id) this.keepSpecial();
+        if (isAsked(this.removing, event.currentTarget.dataset.id) && escapeKeeps(event)) this.keepSpecialDay();
     }
 
-    keepSpecial() {
-        const id = this.removing;
-        this.removing = null;
+    keepSpecialDay() {
+        const id = this.removing?.id;
+        this.removing = NOT_ASKING;
         this.focusAfter = `[data-remove="${id}"]`;
     }
 
+    /** Removed after the yes, with a token of its own (SHOW-135). */
     removeSpecial(event) {
         const { id } = event.currentTarget.dataset;
-        this.removing = null;
-        if (this.special?.id === id) this.special = null;
+        const label = this.specialDays.find((x) => x.id === id)?.label?.trim() || 'Special day';
+        this.removing = NOT_ASKING;
+        if (this.special?.ed?.draft?.id === id) {
+            letGo(specialKey(this.special.ed.draft));
+            this.special = null;
+        }
         this.focusAfter = '.add-special';
-        this.send(`remove-${id}`, { type: 'removeRecord', kind: 'specialDay', id }, (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id), () => {});
+        const out = send(this.saves, { type: 'removeRecord', kind: 'specialDay', id }, { remove: id, name: label }, 'setup');
+        this.saves = out.saves;
+        this.status = SAVING;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
     // ---------- shared ----------
@@ -917,69 +1148,20 @@ export default class KvellSetup extends LightningElement {
     }
 
     get hasErrors() {
-        return Object.keys(this.errors).length > 0;
+        return hasErrors(this.errors);
     }
 
     get errorSummary() {
-        const n = Object.keys(this.errors).length;
-        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
-    }
-
-    /**
-     * Fields changed: their errors go, so a corrected field isn't still marked wrong (S5); Save
-     * checks everything again. Opening and closing times are judged together, so they go together.
-     */
-    clearErrors(keys) {
-        if (keys.some((key) => key in this.errors)) this.errors = Object.fromEntries(Object.entries(this.errors).filter(([key]) => !keys.includes(key)));
-    }
-
-    markDirty(section) {
-        this.dirty = { ...this.dirty, [section]: true };
-    }
-
-    /** Words and reasons are saved on the center, so it must exist first. */
-    needsCenter() {
-        if (this.centerId) return false;
-        this.refuse({ center: "Save the center's details first (under The center)." });
-        return true;
-    }
-
-    /** Show what's wrong, in words; true when anything is. */
-    refuse(errors) {
-        this.errors = errors;
-        if (!Object.keys(errors).length) return false;
-        this.status = '';
-        // The first field to fix takes focus, so a keyboard or screen reader user lands on it (or
-        // on the message itself, when it is about no one field).
-        this.focusAfter = '[aria-invalid="true"], [data-invalid="true"], .focus-error';
-        return true;
-    }
-
-    /**
-     * Ask the app to save, with a token of its own. The section stays marked unsaved, its draft
-     * kept, until the answer to that token comes (see `saved`): when it says yes and the records
-     * `matches`, `done` runs (by default: the mark clears, unless the draft changed since); otherwise
-     * `failed`, if given. While a save waits for its answer, the same Save sends nothing more, so a
-     * second press can't make a second record.
-     */
-    send(key, change, matches, done, failed) {
-        if (this.isSaving(key)) {
-            this.status = 'Still saving…';
-            return;
-        }
-        const drafts = { center: 'centerDraft', words: 'wordsDraft', reasons: 'reasonsDraft', channels: 'channelsDraft' };
-        const draft = this[drafts[key]];
-        const finish = done ?? (() => {
-            if (this[drafts[key]] === draft) this.dirty = { ...this.dirty, [key]: false };
-        });
-        const token = `setup-${++tokens}`;
-        this.pending = { ...this.pending, [key]: { token, change, matches, done: finish, failed } };
-        this.errors = {};
-        this.status = 'Saving…';
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...change, token } } }));
+        return summaryWords(this.errors);
     }
 
     renderedCallback() {
+        // A draft kept from before came back: checked again, so its errors show or it is sent (SHOW-134).
+        if (this.resumeLater.length) {
+            const later = this.resumeLater;
+            this.resumeLater = [];
+            later.forEach((key) => this.finishSection(key));
+        }
         // The time zone list shows the value being edited, however the options were drawn.
         const zone = this.template.querySelector('select[data-field="timeZone"]');
         if (zone && zone.value !== zone.dataset.value) zone.value = zone.dataset.value;

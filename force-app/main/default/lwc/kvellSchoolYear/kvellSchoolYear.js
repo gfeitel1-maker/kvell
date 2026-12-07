@@ -9,12 +9,17 @@ import { importPlan, KINDS } from 'c/kvellCalendarPlan';
 import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
 import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
-    specialDayDraft, openedDraft, sentSpecialDays, placedHours, programProblems, programRecord, placementProblems
+    placedHours, programProblems, programRecord, placementProblems
 } from 'c/kvellCalendarRules';
+import { start, resume, typed, finish, answer, cancel, follow, notSaved, heldReason, isWaiting, SAVED, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
+import { NO_SAVES, send, settle, waiting, idsOf, madeBy } from 'c/kvellSaveTracker';
+import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
+import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
+import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, followSpecial, sentDays, specialKey, clearsFor } from 'c/kvellSpecialDayEditor';
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
-let tokens = 0; // each save's own token, so only the answer to it settles it
 
 /** "2 rows have no date Kvell could read (rows 4 and 9), and are not listed.": row numbers as in the file. */
 function unreadRowsNote(numbers) {
@@ -32,7 +37,22 @@ function roomNameIn(data, id) {
 
 const pad = (n) => String(n).padStart(2, '0');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const sameList = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+// Fields judged together: a change to one clears the others' errors too.
+const PROGRAM_RELATED = {
+    where: ['where', 'roomId', 'place'],
+    roomId: ['roomId', 'where'],
+    place: ['place', 'where'],
+    start: ['start', 'end'],
+    end: ['start', 'end'],
+    who: ['who', 'ageGroupId', 'childCount', 'staffNeeded'],
+    ageGroupId: ['ageGroupId', 'who'],
+    childCount: ['childCount', 'who'],
+    staffNeeded: ['staffNeeded', 'who']
+};
+const PLACING_RELATED = { programId: ['programId', 'date', 'start', 'end'], date: ['date', 'repeatUntil'], start: ['start', 'end'], end: ['start', 'end'], repeatUntil: ['repeatUntil', 'date'], repeats: ['repeats', 'repeatUntil', 'date'] };
+const groupOf = (related, field) => [related[field] ?? [field]];
+// A placing's draft also says where it was opened from; those never change, and aren't saved.
+const PLACING_UI = ['fixedProgram', 'fixedDate', 'from'];
 
 /** The school year a date falls in: the year its September is in. */
 function schoolYearOf(date) {
@@ -89,11 +109,11 @@ export default class KvellSchoolYear extends LightningElement {
     _saved;
     yearStart = null; // the school year shown, by the year its September is in; null for today's
     chosen = null; // the date whose details are in the panel
-    editor = null; // the special day being added or changed in the panel
-    editorFocus = null; // 'first' or 'save': where focus goes in the special-day editor once drawn
-    removing = null; // the special day asking "Remove it?"
+    special = null; // the special day's editor in the panel (kvellAutosave), or null
+    editorFocus = null; // 'first' or 'error': where focus goes in the special-day editor once drawn
+    removing = NOT_ASKING; // the special day asking "Remove it?" (kvellAskFirst)
     status = '';
-    pending = {}; // saves sent and not yet answered, by key: { token, matches(data), done(data), failed(error) }
+    saves = NO_SAVES; // removals, the file's days and saves of editors since closed, sent and not yet answered
     file = null; // the file dropped in: { name, text } for .ics, { name, sheets } for a spreadsheet
     reading = 0; // counts files taken, so only the latest one's read is shown
     fileProblem = '';
@@ -104,14 +124,11 @@ export default class KvellSchoolYear extends LightningElement {
     focusAfter = null;
     asked = '';
     programId = null; // the special program whose editor is in the panel ('new' for one being added)
-    program = null; // its draft
-    programStart = null; // what the draft held when it opened
-    programErrors = {};
+    programEd = null; // its editor (kvellAutosave)
     removingProgram = false; // the program asking "Remove it?"
-    placing = null; // a program being placed on a day, or a placed day being changed
-    placingStart = null;
-    placeErrors = {};
+    placingEd = null; // a program being placed on a day, or a placed day being changed (kvellAutosave)
     removingPlaced = null; // the placed day asking "Remove it?"
+    leaving = false; // the screen is going: nothing more can be sent from it
 
     @api
     get data() {
@@ -119,6 +136,19 @@ export default class KvellSchoolYear extends LightningElement {
     }
     set data(value) {
         this.source = value;
+        // Each open editor follows the records: fields not typed in show what they hold (SHOW-134).
+        if (this.special) this.special = followSpecial(this.special, value);
+        const held = this.heldProgram;
+        if (this.programEd && held) this.programEd = this.followed(this.programEd, this.programDraft(held), nameOf(held));
+        const day = this.placingEd && this.programDays.find((d) => d.id === this.placing.id);
+        if (day) this.placingEd = this.followed(this.placingEd, this.placedDraft(day, this.placing), nameOf(this.placingProgram));
+    }
+
+    /** An editor following the records, its words said in the status line when what was typed met a change made elsewhere. */
+    followed(st, stored, who) {
+        const next = follow(st, stored, who);
+        if (next !== st && next.status !== st.status) this.status = next.status;
+        return next;
     }
 
     @api
@@ -131,7 +161,8 @@ export default class KvellSchoolYear extends LightningElement {
 
     /**
      * The answer to a change sent with a token: saved when the answer is yes and the reloaded records
-     * hold it; otherwise not, and what was being saved stays to try again.
+     * hold it; otherwise not, and what was being saved stays, "Not saved yet", to try again. Only the
+     * answer to a save's own token settles it (kvellSaveTracker).
      */
     @api
     get saved() {
@@ -139,20 +170,48 @@ export default class KvellSchoolYear extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        const key = Object.keys(this.pending).find((k) => this.pending[k].token === value?.token);
-        if (!key) return;
-        const p = this.pending[key];
-        const left = { ...this.pending };
-        delete left[key];
-        this.pending = left;
-        if (value.ok && p.matches(this.source ?? {})) p.done();
-        else p.failed((typeof value.error === 'string' && value.error.trim().replace(/[.!]+$/, '')) || 'Salesforce didn\'t confirm it');
+        if (!value?.token) return;
+        const records = this.source ?? {};
+        if (this.special) {
+            const out = answerSpecial(this.special, value, records);
+            if (out.settled) {
+                this.special = followSpecial(out.st, records);
+                const label = out.st.ed.draft.label?.trim() || 'The special day';
+                this.status = out.settled.ok && out.st.status === SAVED ? `Saved ${label}.` : out.st.status;
+                if (out.settled.again) this.finishSpecialNow(false);
+                return;
+            }
+        }
+        for (const which of ['programEd', 'placingEd']) {
+            const st = this[which];
+            const w = (st?.saves?.waiting ?? []).find((x) => x.token === value.token);
+            if (!w) continue;
+            const confirmed = value.ok && !w.about.matches(records) ? { ...value, ok: false, error: "Salesforce didn't confirm it" } : value;
+            const out = answer(st, confirmed);
+            this[which] = out.st;
+            w.about.settle(out.settled, records);
+            if (out.settled.again) this[which === 'programEd' ? 'finishProgram' : 'finishPlacing'](false);
+            return;
+        }
+        const { saves, settled } = settle(this.saves, value);
+        if (!settled) return;
+        this.saves = saves;
+        // A save of an editor since closed has nothing left to settle: only said.
+        if (!settled.done) {
+            this.status = settled.ok ? SAVED : `${settled.name || 'That change'} wasn't saved.`;
+            return;
+        }
+        if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
+        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Salesforce didn't confirm it");
     }
 
-    /** An open editor or a file's list not added yet: the frame asks before leaving (SHOW-35). */
-    @api
-    hasUnsavedChanges() {
-        return Boolean(this.editor) || Boolean(this.file && this.importView.events.length) || this.programChanged || this.placingChanged;
+    /**
+     * Leaving: the Calendar never asks (D108, SHOW-35). Nothing can be sent from a screen no longer
+     * shown, so each open editor's draft not saved is kept as it is, for when the admin comes back.
+     */
+    disconnectedCallback() {
+        this.leaving = true;
+        this.closeEditors();
     }
 
     get hasData() {
@@ -437,37 +496,24 @@ export default class KvellSchoolYear extends LightningElement {
 
     // ---------- the day's panel ----------
 
+    /** Another day: whatever is open gives way without a word, what can be saved saved and the rest kept (SHOW-134). */
     chooseDay(event) {
         const date = event.currentTarget.dataset.date;
-        if (this.editor && date !== this.chosen) {
-            this.status = 'Save or cancel the special day open in the panel first.';
-            this.editorFocus = 'save';
-            return;
-        }
-        if (this.busyElsewhere(date)) return;
+        if (date !== this.chosen) this.closeEditors();
         this.closeProgram();
-        this.placing = null;
         this.chosen = date;
         this.focusDate = date;
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.removingPlaced = null;
         this.status = '';
         this.focusAfter = '.kv-panel-title';
     }
 
-    /** A program's editor or a placing with changes stays until saved or cancelled; says so and keeps it. */
-    busyElsewhere(date) {
-        if (this.placingChanged && !(date && date === this.chosen)) {
-            this.status = `Save or cancel the ${word('program', this.words)} being placed first.`;
-            this.focusAfter = '.kv-panel [data-save="placing"]';
-            return true;
-        }
-        if (this.programChanged) {
-            this.status = `Save or cancel the ${word('program', this.words)} open in the panel first.`;
-            this.focusAfter = '.kv-panel [data-save="program"]';
-            return true;
-        }
-        return false;
+    /** Every editor open in the panel goes: its change finished, a draft that can't be saved kept for when it opens again. */
+    closeEditors() {
+        this.closeSpecialEditor();
+        this.closePlacing();
+        this.closeProgram();
     }
 
     get panelOpen() {
@@ -506,7 +552,7 @@ export default class KvellSchoolYear extends LightningElement {
                 everyLabel: `Every ${WEEKDAYS[weekdayOf(d.date) - 1]}`,
                 onlyAria: `Remove ${label} on ${fullDate(this.chosen)} only; the rest of the repeat stays`,
                 everyAria: `Remove ${label} on every ${WEEKDAYS[weekdayOf(d.date) - 1]} it repeats`,
-                asking: this.removing === d.id,
+                asking: isAsked(this.removing, d.id),
                 editing: this.editor?.id === d.id,
                 className: `kv-row kv-row_still${this.editor?.id === d.id ? ' kv-selected' : ''}`,
                 changeLabel: `Change ${label}`,
@@ -554,60 +600,70 @@ export default class KvellSchoolYear extends LightningElement {
         return Boolean(this.chosen && this.openDays.includes(weekdayOf(this.chosen)));
     }
 
+    /** Close puts the panel away; whatever is open in it gives way without a word (SHOW-134). */
     closePanel() {
-        if (this.editor) {
-            this.status = 'Save or cancel the special day first.';
-            return;
-        }
-        if (this.placingChanged || this.programChanged) {
-            this.status = `Save or cancel the ${word('program', this.words)} first.`;
-            return;
-        }
-        this.placing = null;
+        const programId = this.programId;
+        this.closeEditors();
         this.removingPlaced = null;
-        if (this.programId) {
-            const id = this.programId;
-            this.closeProgram();
-            this.focusAfter = id === 'new' ? '[data-action="add-program"]' : `[data-program="${id}"]`;
+        if (programId) {
+            this.focusAfter = programId === 'new' || !this.programs.some((p) => p.id === programId) ? '[data-action="add-program"]' : `[data-program="${programId}"]`;
             return;
         }
         const date = this.chosen;
         this.chosen = null;
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.focusAfter = `.day[data-date="${date}"]`;
     }
 
-    /** Escape closes the panel and returns focus to the day; with something typed in an editor it does nothing (Cancel throws it away). */
+    /** Escape closes the placing open, or else the panel, returning focus to the day (the special-day editor closes itself on Escape). */
     panelKey(event) {
         if (event.key !== 'Escape' || !this.panelOpen || this.removing || this.removingPlaced || this.removingProgram) return;
-        if (this.editor && this.template.querySelector('c-kvell-special-day-editor')?.changed) return;
-        if (this.placingChanged || this.programChanged) return;
-        if (this.placing) {
-            this.cancelPlacing();
+        if (this.placingEd) {
+            this.closePlacingByHand();
             return;
         }
-        this.editor = null;
         this.closePanel();
     }
 
     addSpecial() {
-        this.openEditor(specialDayDraft(null, this.chosen));
+        this.openEditor(null);
     }
 
     changeSpecial(event) {
-        this.openEditor(specialDayDraft(this.specialDays.find((x) => x.id === event.currentTarget.dataset.id)));
+        const id = event.currentTarget.dataset.id;
+        if (this.editor?.id === id) return;
+        this.openEditor(this.specialDays.find((x) => x.id === id));
     }
 
-    /** The shared special-day editor (D109) opens on a draft with a token of its own, its name taking focus (the date is the chosen day). */
-    openEditor(draft) {
-        this.editor = openedDraft(draft, ++tokens);
-        this.removing = null;
+    /**
+     * The shared special-day editor (D109) opens on a day (or a new one on the chosen date), its name
+     * taking focus; a draft kept from before comes back as it was, checked again (SHOW-134).
+     */
+    openEditor(held) {
+        this.closeSpecialEditor();
+        this.closePlacing();
+        this.special = followSpecial(openSpecial(held, this.chosen, this.chosen), this.source);
+        this.removing = NOT_ASKING;
         this.status = '';
         this.editorFocus = 'first';
+        if (hasChanges(this.special.ed)) this.finishSpecialNow(false);
+    }
+
+    /** The special day in the editor (D109). */
+    get editor() {
+        return this.special?.ed?.draft ?? null;
+    }
+
+    get editorErrors() {
+        return this.special?.errors ?? NO_ERRORS;
+    }
+
+    get editorHeld() {
+        return heldReason(this.special);
     }
 
     get editing() {
-        return Boolean(this.editor || this.placing);
+        return Boolean(this.special || this.placingEd);
     }
 
     /**
@@ -615,82 +671,122 @@ export default class KvellSchoolYear extends LightningElement {
      * day sent from an editor since closed, included), which the editor checks against; not its own.
      */
     get sentDays() {
-        const mine = (key, p) => key === 'special' && p.editorToken === this.editor?.token;
-        return sentSpecialDays(Object.fromEntries(Object.entries(this.pending).filter(([key, p]) => !mine(key, p))), this.source);
+        return sentDays([this.saves], this.source);
     }
 
     editDraft(event) {
-        this.editor = event.detail.draft;
+        const { draft, clears } = event.detail;
+        let st = this.special;
+        for (const field of Object.keys(draft)) {
+            if (draft[field] !== st.ed.draft[field]) st = typed(st, field, draft[field], [clearsFor(field)]);
+        }
+        this.special = { ...st, errors: Object.fromEntries(Object.entries(st.errors).filter(([k]) => !clears.includes(k))) };
     }
 
-    specialRefused() {
-        this.status = '';
+    finishSpecialEvent(event) {
+        this.finishSpecialNow(event.detail.focus);
     }
 
+    /** The editor's change finished: sent when it can be saved (SETUP-6), its errors shown otherwise. */
+    finishSpecialNow(focus) {
+        if (!this.special) return;
+        // Asked for by hand (Enter, Try again) with nothing changed, it is still checked, so its problems are said.
+        if (focus && !hasChanges(this.special.ed)) {
+            const { errors } = checkSpecialDay(this.special.ed.draft, { data: this.source, words: this.words, sent: this.sentDays });
+            if (hasErrors(errors)) {
+                this.special = { ...this.special, errors };
+                this.status = '';
+                this.editorFocus = 'error';
+                return;
+            }
+        }
+        const out = finishSpecial(this.special, { data: this.source, words: this.words, sent: this.sentDays });
+        this.special = out.st;
+        if (out.change) {
+            letGo(specialKey(out.st.ed.draft, this.chosen));
+            this.status = out.st.status;
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+        } else if (hasErrors(out.st.errors)) {
+            this.status = '';
+            if (focus) this.editorFocus = 'error';
+        }
+    }
+
+    /** The editor goes: its change finished, a draft that can't be saved kept, a save still waiting still counted (SETUP-7). */
+    closeSpecialEditor() {
+        if (!this.special) return;
+        // A refused change isn't sent again by moving on: Try again does that.
+        if (!this.leaving && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
+        const st = this.special;
+        const key = specialKey(st.ed.draft, this.chosen);
+        if (notSaved(st)) keep(key, st.ed);
+        else letGo(key);
+        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        this.special = null;
+    }
+
+    /** Cancel drops what wasn't saved: a day back as saved, a new one never made closes. */
     cancelSpecial() {
-        this.editor = null;
+        const st = cancel(this.special);
+        letGo(specialKey(st.ed.draft, this.chosen));
+        this.status = 'Your changes were dropped; nothing was saved.';
+        if (st.ed.draft.id) {
+            this.special = st;
+            this.editorFocus = 'first';
+            return;
+        }
+        this.special = st;
+        this.closeSpecialEditor();
         this.focusAfter = '[data-action="add-special"]';
     }
 
-    get savingSpecial() {
-        return this.pending.special ? 'true' : null;
+    closeSpecial() {
+        this.closeSpecialEditor();
+        this.focusAfter = '[data-action="add-special"]';
     }
 
-    /** The editor checked it (SETUP-6, SETUP-13); saved with a token of its own, the editor staying open until the records hold it. */
-    saveSpecial(event) {
-        if (this.pending.special) {
-            this.status = 'Still saving…';
-            return;
-        }
-        const { draft: d, record } = event.detail;
-        const label = record.label;
-        const before = new Set(this.specialDays.map((x) => x.id));
-        const holds = (data) => (data.center?.specialDays ?? []).some((x) => (d.id ? x.id === d.id : !before.has(x.id))
-            && x.date === record.date && (x.label ?? '').trim() === label && Boolean(x.closed) === record.closed
-            && (x.openTime ?? null) === record.openTime && (x.closeTime ?? null) === record.closeTime && sameList(x.roomIds ?? [], record.roomIds)
-            && (x.repeatUntil ?? null) === (record.repeatUntil ?? null));
-        this.send('special', { type: 'saveRecord', kind: 'specialDay', record }, holds, () => {
-            if (this.editor?.token === d.token) {
-                this.editor = null;
-                this.focusAfter = '[data-action="add-special"]';
-            }
-            this.status = `Saved ${label}.`;
-        }, (why) => {
-            this.status = `${label} wasn't saved: ${why}. Your changes are still here to try again.`;
-        });
-        this.pending = { ...this.pending, special: { ...this.pending.special, editorToken: d.token } };
+    /** Sent with a token of its own (kvellSaveTracker); `done` or `failed` says how it went, once its answer comes. */
+    sendChange(change, about, saying = 'Saving…') {
+        const out = send(this.saves, change, about, 'year');
+        this.saves = out.saves;
+        this.status = saying;
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
     askRemove(event) {
-        this.removing = event.currentTarget.dataset.id;
-        this.focusAfter = `[data-confirm="${this.removing}"]`;
+        const { id } = event.currentTarget.dataset;
+        this.removing = ask(id, 'Remove it?');
+        this.focusAfter = `[data-confirm="${id}"]`;
     }
 
     keepSpecial() {
-        const id = this.removing;
-        this.removing = null;
+        const id = this.removing?.id;
+        this.removing = NOT_ASKING;
         this.focusAfter = `[data-remove="${id}"]`;
     }
 
     removeKey(event) {
-        if (event.key === 'Escape' && this.removing) {
-            event.stopPropagation();
-            this.keepSpecial();
-        }
+        if (this.removing && escapeKeeps(event)) this.keepSpecial();
     }
 
     removeSpecial(event) {
         const { id } = event.currentTarget.dataset;
         const label = this.specialDays.find((x) => x.id === id)?.label?.trim() || 'Special day';
-        this.removing = null;
+        this.removing = NOT_ASKING;
+        if (this.editor?.id === id) {
+            letGo(specialKey(this.editor));
+            this.special = null;
+        }
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-${id}`, { type: 'removeRecord', kind: 'specialDay', id }, (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id),
-            () => {
+        this.sendChange({ type: 'removeRecord', kind: 'specialDay', id }, {
+            matches: (data) => !(data.center?.specialDays ?? []).some((x) => x.id === id),
+            done: () => {
                 this.status = `Removed ${label}.`;
             },
-            (why) => {
+            failed: (why) => {
                 this.status = `${label} wasn't removed: ${why}.`;
-            });
+            }
+        });
     }
 
     /**
@@ -703,16 +799,17 @@ export default class KvellSchoolYear extends LightningElement {
         const date = this.chosen;
         const label = d.label?.trim() || 'Special day';
         const skippedDates = [...new Set([...(d.skippedDates ?? []), date])].sort();
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-${id}`, { type: 'saveRecord', kind: 'specialDay', record: { id, skippedDates } },
-            (data) => (data.center?.specialDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
-            () => {
+        this.sendChange({ type: 'saveRecord', kind: 'specialDay', record: { id, skippedDates } }, {
+            matches: (data) => (data.center?.specialDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)),
+            done: () => {
                 this.status = `Removed ${label} on ${shortDate(date)} only; the rest of the repeat stays.`;
             },
-            (why) => {
+            failed: (why) => {
                 this.status = `${label} wasn't removed from ${shortDate(date)}: ${why}.`;
-            });
+            }
+        });
     }
 
     goToSetup() {
@@ -786,52 +883,66 @@ export default class KvellSchoolYear extends LightningElement {
         };
     }
 
-    /** Whether something else open in the panel must be saved or cancelled before a program opens. */
-    blockedForProgram() {
-        if (this.editor) {
-            this.status = 'Save or cancel the special day open in the panel first.';
-            this.editorFocus = 'save';
-            return true;
-        }
-        return this.busyElsewhere(null);
-    }
-
     addProgram() {
-        if (this.blockedForProgram()) return;
-        this.openProgram('new', this.programDraft(null));
+        this.openProgram('new');
     }
 
     chooseProgram(event) {
         const id = event.currentTarget.dataset.program;
         if (id === this.programId) return;
-        if (this.blockedForProgram()) return;
-        this.openProgram(id, this.programDraft(this.programs.find((p) => p.id === id)));
+        this.openProgram(id);
     }
 
-    openProgram(id, draft) {
+    /** A program's editor opens; whatever was open gives way without a word, and a draft kept from before comes back (SHOW-134). */
+    openProgram(id) {
+        this.closeEditors();
         this.chosen = null;
-        this.removing = null;
-        this.placing = null;
+        this.removing = NOT_ASKING;
         this.removingPlaced = null;
         this.programId = id;
-        this.program = draft;
-        this.programStart = JSON.stringify(draft);
-        this.programErrors = {};
+        const back = kept(`calendar:program:${id}`);
+        const held = this.programs.find((p) => p.id === id);
+        this.programEd = back ? resume(back) : start(this.programDraft(held));
+        if (back && held) this.programEd = follow(this.programEd, this.programDraft(held), nameOf(held));
         this.removingProgram = false;
         this.status = '';
         this.focusAfter = '.kv-panel-title';
+        if (back) this.finishProgram(false);
     }
 
+    /** The program's editor goes: its change finished, a draft that can't be saved kept (SHOW-134). */
     closeProgram() {
+        if (this.programEd) {
+            if (!this.leaving && this.programHeld !== 'refused') this.finishProgram(false);
+            const st = this.programEd;
+            const key = `calendar:program:${this.programId}`;
+            if (notSaved(st)) keep(key, st.ed);
+            else letGo(key);
+            if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        }
         this.programId = null;
-        this.program = null;
-        this.programStart = null;
-        this.programErrors = {};
+        this.programEd = null;
         this.removingProgram = false;
     }
 
-    get programChanged() {
-        return Boolean(this.program) && JSON.stringify(this.program) !== this.programStart;
+    get program() {
+        return this.programEd?.ed?.draft ?? null;
+    }
+
+    get programErrors() {
+        return this.programEd?.errors ?? NO_ERRORS;
+    }
+
+    get programHeld() {
+        return heldReason(this.programEd);
+    }
+
+    get programRefused() {
+        return this.programHeld === 'refused';
+    }
+
+    get notSavedYet() {
+        return NOT_SAVED_YET;
     }
 
     get heldProgram() {
@@ -848,7 +959,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get programKind() {
-        if (this.isNewProgram) return 'Not saved yet';
+        if (this.isNewProgram) return NOT_SAVED_YET;
         return `${Word('program', this.words)}${this.heldProgram?.active === false ? ', inactive' : ''}`;
     }
 
@@ -910,83 +1021,122 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get hasProgramErrors() {
-        return Object.keys(this.programErrors).length > 0;
+        return hasErrors(this.programErrors);
     }
 
     get programErrorSummary() {
-        const n = Object.keys(this.programErrors).length;
-        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+        return summaryWords(this.programErrors);
     }
 
-    get programSaveLabel() {
-        return `Save the ${word('program', this.words)}`;
+    /** A key typed in a box: kept, not sent. */
+    typeProgram(event) {
+        this.programEd = typed(this.programEd, event.target.dataset.program, event.target.value, groupOf(PROGRAM_RELATED, event.target.dataset.program));
     }
 
-    get savingProgram() {
-        return this.pending.program ? 'true' : null;
-    }
-
+    /** A box left, a time read, a choice picked or a box ticked: the program's change is finished (SHOW-134). */
     editProgram(event) {
         const field = event.target.dataset.program;
         const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
-        this.program = { ...this.program, [field]: value };
-        const related = {
-            where: ['where', 'roomId', 'place'],
-            roomId: ['roomId', 'where'],
-            place: ['place', 'where'],
-            start: ['start', 'end'],
-            end: ['start', 'end'],
-            who: ['who', 'ageGroupId', 'childCount', 'staffNeeded'],
-            ageGroupId: ['ageGroupId', 'who'],
-            childCount: ['childCount', 'who'],
-            staffNeeded: ['staffNeeded', 'who']
-        }[field] ?? [field];
-        if (related.some((k) => k in this.programErrors)) this.programErrors = Object.fromEntries(Object.entries(this.programErrors).filter(([k]) => !related.includes(k)));
+        if (value !== this.program[field]) this.programEd = typed(this.programEd, field, value, groupOf(PROGRAM_RELATED, field));
+        this.finishProgram(false);
     }
 
+    /** Enter in a box finishes the program's change at once, focus going to anything left to fix. */
+    programKey(event) {
+        if (event.key !== 'Enter' || event.target.tagName === 'BUTTON') return;
+        event.preventDefault();
+        this.finishProgram(true);
+    }
+
+    /** Cancel drops what wasn't saved: a program back as saved, a new one never made closes. */
     cancelProgram() {
         const id = this.programId;
-        this.placing = null;
+        letGo(`calendar:program:${id}`);
+        this.programEd = cancel(this.programEd);
+        this.status = 'Your changes were dropped; nothing was saved.';
+        if (id !== 'new') {
+            this.focusAfter = '.kv-panel-title';
+            return;
+        }
         this.closeProgram();
-        this.focusAfter = id === 'new' ? '[data-action="add-program"]' : `[data-program="${id}"]`;
+        this.focusAfter = '[data-action="add-program"]';
     }
 
-    /** SETUP-84: saved with a token of its own, settled only by the answer to it and the records holding it. */
-    saveProgram() {
-        if (this.pending.program) {
-            this.status = 'Still saving…';
-            return;
+    tryProgramAgain() {
+        this.finishProgram(true);
+    }
+
+    /**
+     * SETUP-84: a change finished in the program's editor is sent when it can be saved, with a token of
+     * its own, settled only by the answer to it and the records holding it. A new one is made the first
+     * time it can be saved, then stays open as itself, ready to be placed on days.
+     */
+    finishProgram(focus) {
+        if (!this.programEd) return;
+        // Asked for by hand (Enter) with nothing changed, it is still checked, so its problems are said.
+        if (focus && !hasChanges(this.programEd.ed)) {
+            const errors = programProblems(this.program, { data: this.source, words: this.words });
+            if (hasErrors(errors)) {
+                this.programEd = { ...this.programEd, errors };
+                this.status = '';
+                this.focusAfter = '.program-form [aria-invalid="true"], .program-form [data-invalid="true"]';
+                return;
+            }
         }
-        const d = this.program;
-        const errors = programProblems(d, { data: this.source, words: this.words });
-        this.programErrors = errors;
-        if (Object.keys(errors).length) {
-            this.status = '';
-            this.focusAfter = '.program-form [aria-invalid="true"], .program-form [data-invalid="true"]';
-            return;
-        }
-        const record = programRecord(d);
-        const before = new Set(this.programs.map((p) => p.id));
+        const before = idsOf(this.programs);
+        const id = this.programId;
         const norm = (v) => (v === '' || v === undefined ? null : v);
         const num = (v) => (norm(v) === null ? null : Number(v));
-        const same = (x) => (x.name ?? '').trim() === record.name && (x.active !== false) === record.active && norm(x.roomId) === record.roomId
-            && norm(typeof x.place === 'string' ? x.place.trim() : x.place) === record.place && x.start === record.start && x.end === record.end
-            && norm(x.ageGroupId) === record.ageGroupId && num(x.childCount) === record.childCount && num(x.staffNeeded) === record.staffNeeded;
-        const find = (data) => (data.programs ?? []).find((x) => (d.id ? x.id === d.id : !before.has(x.id)) && same(x));
-        const id = this.programId;
-        this.send('program', { type: 'saveRecord', kind: 'program', record }, (data) => Boolean(find(data)), () => {
-            const saved = find(this.source ?? {});
-            if (this.programId === id && saved) {
-                // A new program stays open as itself, ready to be placed on days.
-                this.programId = saved.id;
-                this.program = this.programDraft(saved);
-                this.programStart = JSON.stringify(this.program);
-                if (id === 'new') this.focusAfter = '[data-action="place-day"]';
-            }
-            this.status = id === 'new' ? `Saved ${record.name}. Place it on the days it runs.` : `Saved ${record.name}.`;
-        }, (why) => {
-            this.status = `${record.name} wasn't saved: ${why}. Your changes are still here to try again.`;
+        let record = null;
+        const out = finish(this.programEd, {
+            check: (d) => {
+                const errors = programProblems(d, { data: this.source, words: this.words });
+                if (hasErrors(errors)) return { errors, record: null };
+                record = programRecord(d);
+                return { errors: NO_ERRORS, record };
+            },
+            change: (r) => ({ type: 'saveRecord', kind: 'program', record: r }),
+            about: {
+                matches: (data) => Boolean(find(data)),
+                settle: (settled, data) => {
+                    const saved = find(data);
+                    if (this.programId === id && settled.ok && id === 'new' && saved) {
+                        // A new program stays open as itself, ready to be placed on days.
+                        this.programId = saved.id;
+                        const draft = { ...this.programEd.ed.draft, id: saved.id };
+                        this.programEd = { ...this.programEd, ed: { draft, baseline: { ...this.programEd.ed.baseline, id: saved.id } } };
+                        this.focusAfter = '[data-action="place-day"]';
+                    } else if (this.programId === id && id === 'new') {
+                        // Made but not as sent: still the one to change from now on, never made twice.
+                        const made = madeBy(this.programs, before, (x) => (x.name ?? '').trim() === sent.name);
+                        if (made) {
+                            this.programId = made.id;
+                            const draft = { ...this.programEd.ed.draft, id: made.id };
+                            this.programEd = { ...this.programEd, ed: { draft, baseline: { ...this.programEd.ed.baseline, id: made.id } } };
+                        }
+                    }
+                    this.status = settled.ok
+                        ? id === 'new' ? `Saved ${sent.name}. Place it on the days it runs.` : `Saved ${sent.name}.`
+                        : this.programEd?.status ?? `${sent.name} wasn't saved.`;
+                }
+            },
+            name: (this.program.name ?? '').trim() || this.addProgramLabel,
+            prefix: 'program'
         });
+        const sent = record;
+        const same = (x) => (x.name ?? '').trim() === sent.name && (x.active !== false) === sent.active && norm(x.roomId) === sent.roomId
+            && norm(typeof x.place === 'string' ? x.place.trim() : x.place) === sent.place && x.start === sent.start && x.end === sent.end
+            && norm(x.ageGroupId) === sent.ageGroupId && num(x.childCount) === sent.childCount && num(x.staffNeeded) === sent.staffNeeded;
+        const find = (data) => (data.programs ?? []).find((x) => (sent.id ? x.id === sent.id : !before.has(x.id)) && same(x));
+        this.programEd = out.st;
+        if (out.change) {
+            letGo(`calendar:program:${id}`);
+            this.status = out.st.status;
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+        } else if (hasErrors(out.st.errors)) {
+            this.status = '';
+            if (focus) this.focusAfter = '.program-form [aria-invalid="true"], .program-form [data-invalid="true"]';
+        }
     }
 
     /** SETUP-85: the covers placed for the program open in the panel (in the records held). */
@@ -1017,6 +1167,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     askRemoveProgram() {
+        this.finishProgram(false);
         this.removingProgram = true;
         this.focusAfter = '[data-confirm-program]';
     }
@@ -1027,25 +1178,28 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     removeProgramKey(event) {
-        if (event.key === 'Escape' && this.removingProgram) {
-            event.stopPropagation();
-            this.keepProgram();
-        }
+        if (this.removingProgram && escapeKeeps(event)) this.keepProgram();
     }
 
     removeProgram() {
         const id = this.programId;
         const name = this.programTitle;
         this.removingProgram = false;
-        this.send(`remove-program-${id}`, { type: 'removeRecord', kind: 'program', id }, (data) => !(data.programs ?? []).some((p) => p.id === id), () => {
-            if (this.programId === id) {
-                this.placing = null;
-                this.closeProgram();
+        this.sendChange({ type: 'removeRecord', kind: 'program', id }, {
+            matches: (data) => !(data.programs ?? []).some((p) => p.id === id),
+            done: () => {
+                if (this.programId === id) {
+                    letGo(`calendar:program:${id}`);
+                    this.placingEd = null;
+                    this.programEd = null;
+                    this.programId = null;
+                }
+                this.status = `Removed ${name}.`;
+                this.focusAfter = '[data-action="add-program"]';
+            },
+            failed: (why) => {
+                this.status = `${name} wasn't removed: ${why}.`;
             }
-            this.status = `Removed ${name}.`;
-            this.focusAfter = '[data-action="add-program"]';
-        }, (why) => {
-            this.status = `${name} wasn't removed: ${why}.`;
         });
     }
 
@@ -1157,39 +1311,80 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** SETUP-86: from a chosen day: the date is that day, and no program is chosen until the admin chooses one (D102). */
     placeProgram() {
-        if (this.editor || this.placing) return;
         this.openPlacing({ programId: '', date: this.chosen, fixedProgram: false, fixedDate: true, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'day' });
     }
 
-    /** SETUP-86: from a program's panel: the program is that one, and the date is the admin's to choose. */
+    /** SETUP-86: from a program's panel: the program is that one, and the date is the admin's to choose; the program's own change is finished first. */
     placeFromProgram() {
-        if (this.programChanged) {
-            this.status = `Save or cancel the changes to the ${word('program', this.words)} first.`;
-            this.focusAfter = '.kv-panel [data-save="program"]';
-            return;
-        }
+        this.finishProgram(false);
         this.openPlacing({ programId: this.programId, date: '', fixedProgram: true, fixedDate: false, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'program' });
     }
 
-    changePlaced(event) {
-        if (this.editor || this.placing) return;
-        const day = this.programDays.find((d) => d.id === event.currentTarget.dataset.id);
-        this.openPlacing({ id: day.id, programId: day.programId, date: day.date, fixedProgram: true, fixedDate: true, start: day.start || '', end: day.end || '',
-            repeats: repeats(day), repeatUntil: day.repeatUntil || '', skippedDates: day.skippedDates ?? [], from: 'day' });
+    /** A placed day's draft from its record, keeping where the editor was opened from. */
+    placedDraft(day, ui) {
+        return {
+            id: day.id, programId: day.programId, date: day.date, start: day.start || '', end: day.end || '',
+            repeats: repeats(day), repeatUntil: day.repeatUntil || '', skippedDates: day.skippedDates ?? [],
+            ...Object.fromEntries(PLACING_UI.map((k) => [k, ui[k]]))
+        };
     }
 
+    changePlaced(event) {
+        const day = this.programDays.find((d) => d.id === event.currentTarget.dataset.id);
+        this.openPlacing(this.placedDraft(day, { fixedProgram: true, fixedDate: true, from: 'day' }));
+    }
+
+    /** The placing editor opens; one open gives way without a word, and a draft kept from before comes back (SHOW-134). */
     openPlacing(draft) {
-        this.placing = { ...draft, token: ++tokens };
-        this.placingStart = JSON.stringify(this.placing);
-        this.placeErrors = {};
+        this.closeSpecialEditor();
+        this.closePlacing();
+        const key = this.placingKey(draft);
+        const back = kept(key);
+        this.placingEd = back ? resume(back) : start(draft);
         this.removingPlaced = null;
-        this.removing = null;
+        this.removing = NOT_ASKING;
         this.status = '';
         this.focusAfter = '.placing-title';
+        if (back) this.finishPlacing(false);
     }
 
-    get placingChanged() {
-        return Boolean(this.placing) && JSON.stringify(this.placing) !== this.placingStart;
+    placingKey(draft) {
+        return `calendar:placing:${draft.id ?? `new:${draft.from}:${draft.from === 'day' ? draft.date : draft.programId}`}`;
+    }
+
+    /** The placing editor goes: its change finished, a draft that can't be saved kept (SHOW-134). */
+    closePlacing() {
+        if (!this.placingEd) return;
+        if (!this.leaving && this.placingHeld !== 'refused') this.finishPlacing(false);
+        const st = this.placingEd;
+        const key = this.placingKey(st.ed.draft);
+        if (notSaved(st)) keep(key, st.ed);
+        else letGo(key);
+        if (isWaiting(st)) this.saves = { waiting: [...this.saves.waiting, ...st.saves.waiting] };
+        this.placingEd = null;
+    }
+
+    /** Close (or Escape) puts the placing away, focus going back to the button that opened it. */
+    closePlacingByHand() {
+        const from = this.placing?.from;
+        this.closePlacing();
+        this.focusAfter = from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
+    }
+
+    get placing() {
+        return this.placingEd?.ed?.draft ?? null;
+    }
+
+    get placeErrors() {
+        return this.placingEd?.errors ?? NO_ERRORS;
+    }
+
+    get placingHeld() {
+        return heldReason(this.placingEd);
+    }
+
+    get placingRefused() {
+        return this.placingHeld === 'refused';
     }
 
     get placingProgram() {
@@ -1278,21 +1473,12 @@ export default class KvellSchoolYear extends LightningElement {
         return held && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(held.date)}.` : '';
     }
 
-    get placingSaveLabel() {
-        return this.placing.id ? 'Save the change' : `Place the ${word('program', this.words)}`;
-    }
-
-    get savingPlacing() {
-        return this.pending.placing ? 'true' : null;
-    }
-
     get hasPlaceErrors() {
-        return Object.keys(this.placeErrors).length > 0;
+        return hasErrors(this.placeErrors);
     }
 
     get placeErrorSummary() {
-        const n = Object.keys(this.placeErrors).length;
-        return n === 1 ? 'One thing to fix before saving.' : `${n} things to fix before saving.`;
+        return summaryWords(this.placeErrors);
     }
 
     get placeInvalid() {
@@ -1303,65 +1489,117 @@ export default class KvellSchoolYear extends LightningElement {
         return { programId: this.placeErrors.programId ? 'place-program-error' : null };
     }
 
+    /** A date or time read, or a program picked: the placing's change is finished (SHOW-134). */
     editPlacing(event) {
         const field = event.target.dataset.place;
-        this.placing = { ...this.placing, [field]: event.target.value };
-        const related = { programId: ['programId', 'date', 'start', 'end'], date: ['date', 'repeatUntil'], start: ['start', 'end'], end: ['start', 'end'], repeatUntil: ['repeatUntil', 'date'] }[field] ?? [field];
-        if (related.some((k) => k in this.placeErrors)) this.placeErrors = Object.fromEntries(Object.entries(this.placeErrors).filter(([k]) => !related.includes(k)));
+        if (event.target.value !== this.placing[field]) this.placingEd = typed(this.placingEd, field, event.target.value, groupOf(PLACING_RELATED, field));
+        this.finishPlacing(false);
     }
 
     togglePlacingRepeat(event) {
-        this.placing = { ...this.placing, repeats: event.target.checked };
-        if ('repeatUntil' in this.placeErrors || 'date' in this.placeErrors) this.placeErrors = Object.fromEntries(Object.entries(this.placeErrors).filter(([k]) => !['repeatUntil', 'date'].includes(k)));
+        this.placingEd = typed(this.placingEd, 'repeats', event.target.checked, groupOf(PLACING_RELATED, 'repeats'));
+        this.finishPlacing(false);
     }
 
+    /** Cancel drops what wasn't saved: a placed day back as saved, a new placing never made closes. */
     cancelPlacing() {
-        const from = this.placing?.from;
-        this.placing = null;
-        this.placeErrors = {};
-        this.focusAfter = from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
+        const st = this.placingEd;
+        letGo(this.placingKey(st.ed.draft));
+        this.placingEd = cancel(st);
+        this.status = 'Your changes were dropped; nothing was saved.';
+        if (st.ed.draft.id) return;
+        this.closePlacingByHand();
     }
 
-    /** SETUP-86: a placing saved with a token of its own, as kind 'programDay', settled by the answer and the records holding it. */
-    savePlacing() {
-        if (this.pending.placing) {
-            this.status = 'Still saving…';
-            return;
+    /** Enter in a box finishes the placing's change at once, focus going to anything left to fix. */
+    placingEnter(event) {
+        if (event.key !== 'Enter' || event.target.tagName === 'BUTTON') return;
+        event.preventDefault();
+        this.finishPlacing(true);
+    }
+
+    tryPlacingAgain() {
+        this.finishPlacing(true);
+    }
+
+    /**
+     * SETUP-86: a placing's change, once finished and it can be saved, goes with a token of its own, as
+     * kind 'programDay', settled by the answer and the records holding it. A new one is placed the first
+     * time it can be, then the editor changes that placed day.
+     */
+    finishPlacing(focus) {
+        if (!this.placingEd) return;
+        if (focus && !hasChanges(this.placingEd.ed)) {
+            const errors = placementProblems(this.placing, { data: this.source, words: this.words });
+            if (hasErrors(errors)) {
+                this.placingEd = { ...this.placingEd, errors };
+                this.status = '';
+                this.focusAfter = '.placing [aria-invalid="true"], .placing [data-invalid="true"], .placing .focus-error';
+                return;
+            }
         }
         const d = this.placing;
-        const errors = placementProblems(d, { data: this.source, words: this.words });
-        this.placeErrors = errors;
-        if (Object.keys(errors).length) {
-            this.status = '';
-            this.focusAfter = '.placing [aria-invalid="true"], .placing [data-invalid="true"]';
-            return;
-        }
         const held = this.programDays.find((x) => x.id === d.id);
-        const record = d.id ? { id: d.id } : { programId: d.programId, date: d.date };
-        Object.assign(record, { start: d.start || null, end: d.end || null }, repeatFields(d, held));
-        const until = d.repeats ? d.repeatUntil : null;
-        const before = new Set(this.programDays.map((x) => x.id));
-        const holds = (data) => (data.programDays ?? []).some((x) => (d.id ? x.id === d.id : !before.has(x.id)) && x.programId === d.programId && x.date === d.date
-            && (x.start || null) === record.start && (x.end || null) === record.end && (x.repeatUntil || null) === until);
-        const name = nameOf(this.placingProgram);
-        const when = `${shortDate(d.date)}${until ? `, every ${WEEKDAYS[weekdayOf(d.date) - 1]} until ${shortDateYear(until)}` : ''}`;
-        // ACT-75: a changed day that no longer runs on some dates takes their covers with it (the door removes them); said once saved.
-        const now = held ? { ...held, date: d.date, repeatUntil: until, skippedDates: record.skippedDates ?? held.skippedDates } : null;
-        const taken = held ? this.coversTakenOff(held, this.placedDates(held).filter((date) => !programDayOccurs(now, date))) : [];
-        const withCovers = taken.length ? `; its ${this.coversCount(taken)} on the dates it no longer runs went with it` : '';
-        this.send('placing', { type: 'saveRecord', kind: 'programDay', record }, holds, () => {
-            if (this.placing?.token === d.token) {
-                this.placing = null;
-                this.focusAfter = d.from === 'program' ? '[data-action="place-day"]' : '[data-action="place-program"]';
-            }
-            this.status = d.id ? `Saved ${name} on ${when}${withCovers}.` : `Placed ${name} on ${when}.`;
-        }, (why) => {
-            this.status = `${name} wasn't ${d.id ? 'saved' : 'placed'}: ${why}. Your changes are still here to try again.`;
+        const before = idsOf(this.programDays);
+        let sent = null;
+        const out = finish(this.placingEd, {
+            check: (draft) => {
+                const errors = placementProblems(draft, { data: this.source, words: this.words });
+                if (hasErrors(errors)) return { errors, record: null };
+                const record = draft.id ? { id: draft.id } : { programId: draft.programId, date: draft.date };
+                Object.assign(record, { start: draft.start || null, end: draft.end || null }, repeatFields(draft, held));
+                sent = { record, draft };
+                return { errors: NO_ERRORS, record };
+            },
+            change: (record) => ({ type: 'saveRecord', kind: 'programDay', record }),
+            about: {
+                matches: (data) => Boolean(placed(data)),
+                settle: (settled, data) => {
+                    const name = nameOf(this.programs.find((p) => p.id === sent.draft.programId));
+                    const until = sent.draft.repeats ? sent.draft.repeatUntil : null;
+                    const when = `${shortDate(sent.draft.date)}${until ? `, every ${WEEKDAYS[weekdayOf(sent.draft.date) - 1]} until ${shortDateYear(until)}` : ''}`;
+                    // A new placing, once made (or made in part), is the one changed from then on: never placed twice.
+                    const made = !sent.draft.id && (placed(data) ?? madeBy(data.programDays, before, (x) => x.programId === sent.draft.programId && x.date === sent.draft.date));
+                    if (made && this.placingEd && !this.placing.id) {
+                        const { draft, baseline } = this.placingEd.ed;
+                        this.placingEd = { ...this.placingEd, ed: { draft: { ...draft, id: made.id }, baseline: { ...baseline, id: made.id } } };
+                    }
+                    if (!settled.ok) {
+                        this.status = `${name} wasn't ${sent.draft.id ? 'saved' : 'placed'}. What you typed is still here.`;
+                        return;
+                    }
+                    this.status = sent.draft.id ? `Saved ${name} on ${when}${withCovers}.` : `Placed ${name} on ${when}.`;
+                }
+            },
+            name: nameOf(this.placingProgram),
+            prefix: 'placing'
         });
+        // ACT-75: a changed day that no longer runs on some dates takes their covers with it (the door removes them); said once saved.
+        let withCovers = '';
+        const placed = (data) => {
+            const until = sent.draft.repeats ? sent.draft.repeatUntil : null;
+            return (data.programDays ?? []).find((x) => (sent.draft.id ? x.id === sent.draft.id : !before.has(x.id)) && x.programId === sent.draft.programId && x.date === sent.draft.date
+                && (x.start || null) === sent.record.start && (x.end || null) === sent.record.end && (x.repeatUntil || null) === until);
+        };
+        if (out.change && held) {
+            const until = d.repeats ? d.repeatUntil : null;
+            const now = { ...held, date: d.date, repeatUntil: until, skippedDates: sent.record.skippedDates ?? held.skippedDates };
+            const taken = this.coversTakenOff(held, this.placedDates(held).filter((date) => !programDayOccurs(now, date)));
+            withCovers = taken.length ? `; its ${this.coversCount(taken)} on the dates it no longer runs went with it` : '';
+        }
+        this.placingEd = out.st;
+        if (out.change) {
+            letGo(this.placingKey(d));
+            this.status = out.st.status;
+            this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+        } else if (hasErrors(out.st.errors)) {
+            this.status = '';
+            if (focus) this.focusAfter = '.placing [aria-invalid="true"], .placing [data-invalid="true"], .placing .focus-error';
+        }
     }
 
     askRemovePlaced(event) {
-        if (this.placing) return;
+        if (this.placingEd) return;
         this.removingPlaced = event.currentTarget.dataset.id;
         this.focusAfter = `[data-confirm-placed="${this.removingPlaced}"]`;
     }
@@ -1373,10 +1611,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     removePlacedKey(event) {
-        if (event.key === 'Escape' && this.removingPlaced) {
-            event.stopPropagation();
-            this.keepPlaced();
-        }
+        if (this.removingPlaced && escapeKeeps(event)) this.keepPlaced();
     }
 
     /** SETUP-91: removing a placed day: every day it repeats, or the only one. */
@@ -1393,10 +1628,14 @@ export default class KvellSchoolYear extends LightningElement {
         const withCovers = covers.length ? `, with its ${this.coversCount(covers)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-placed-${id}`, change, (data) => !(data.programDays ?? []).some((x) => x.id === id) && gone(data), () => {
-            this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${withCovers}.` : `Removed ${name} from ${shortDate(date)}${withCovers}.`;
-        }, (why) => {
-            this.status = `${name} wasn't removed: ${why}.`;
+        this.sendChange(change, {
+            matches: (data) => !(data.programDays ?? []).some((x) => x.id === id) && gone(data),
+            done: () => {
+                this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${withCovers}.` : `Removed ${name} from ${shortDate(date)}${withCovers}.`;
+            },
+            failed: (why) => {
+                this.status = `${name} wasn't removed: ${why}.`;
+            }
         });
     }
 
@@ -1415,14 +1654,15 @@ export default class KvellSchoolYear extends LightningElement {
         const withCovers = covers.length ? ` with its ${this.coversCount(covers)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
-        this.send(`remove-placed-${id}`, change,
-            (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && gone(data),
-            () => {
+        this.sendChange(change, {
+            matches: (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && gone(data),
+            done: () => {
                 this.status = `Took ${name} off ${shortDate(date)}${withCovers}; the rest of the repeat stays.`;
             },
-            (why) => {
+            failed: (why) => {
                 this.status = `${name} wasn't taken off ${shortDate(date)}: ${why}.`;
-            });
+            }
+        });
     }
 
     // ---------- the school's calendar, dropped in ----------
@@ -1459,7 +1699,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
     async takeFile(file) {
-        if (this.pending.import) {
+        if (this.addingDays) {
             this.fileProblem = 'Wait until the days being added are saved.';
             return;
         }
@@ -1566,7 +1806,12 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get addDisabled() {
-        return this.review.nothing || this.pending.import ? 'true' : null;
+        return this.review.nothing || this.addingDays ? 'true' : null;
+    }
+
+    /** The file's days are being added: their save waits for its answer. */
+    get addingDays() {
+        return waiting(this.saves, (about) => Boolean(about.newDays));
     }
 
     editKind(event) {
@@ -1585,7 +1830,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     askAdd() {
         if (this.addDisabled) {
-            this.status = this.pending.import ? 'Still adding…' : 'No days to add: every day listed is already on the calendar, or not a closure.';
+            this.status = this.addingDays ? 'Still adding…' : 'No days to add: every day listed is already on the calendar, or not a closure.';
             return;
         }
         this.askingAdd = true;
@@ -1610,25 +1855,22 @@ export default class KvellSchoolYear extends LightningElement {
             && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
             && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null)));
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
-        this.send('import', { type: 'saveRecords', changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, holds, () => {
-            this.file = null;
-            this.edits = {};
-            this.status = `Added ${plural(n, 'day', 'days')} to the calendar.`;
-            this.focusAfter = '.year-title';
-        }, (why) => {
-            this.status = `The days weren't all added: ${why}. The list is still here; any day that was added shows as already on the calendar.`;
+        this.sendChange({ type: 'saveRecords', changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, {
+            newDays: records,
+            matches: holds,
+            done: () => {
+                this.file = null;
+                this.edits = {};
+                this.status = `Added ${plural(n, 'day', 'days')} to the calendar.`;
+                this.focusAfter = '.year-title';
+            },
+            failed: (why) => {
+                this.status = `The days weren't all added: ${why}. The list is still here; any day that was added shows as already on the calendar.`;
+            }
         }, `Adding ${plural(n, 'day', 'days')}…`);
     }
 
     // ---------- shared ----------
-
-    /** Ask the app to save, with a token of its own, answered through `saved`. */
-    send(key, change, matches, done, failed, saying = 'Saving…') {
-        const token = `year-${++tokens}`;
-        this.pending = { ...this.pending, [key]: { token, change, matches, done, failed } };
-        this.status = saying;
-        this.dispatchEvent(new CustomEvent('save', { detail: { change: { ...change, token } } }));
-    }
 
     renderedCallback() {
         if (this.editorFocus) {
