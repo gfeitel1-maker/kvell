@@ -1,8 +1,11 @@
 <template>
-    <div class="home kv-enter" lwc:if={hasData}>
+    <div class="home kv-enter" lwc:if={hasData} onkeydown={homeKey}>
         <!-- A phone (SHOW-69): what needs the admin now first, each item with its actions right under it. -->
         <section lwc:if={phone} class="middle" aria-label="Needs attention">
-            <p lwc:if={view.todayNote} class="kv-card kv-surface kv-notice" role="status">{view.todayNote}</p>
+            <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
+                <p role="status">{view.todayNote}</p>
+                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
+            </div>
             <div class="kv-card kv-surface group absence" data-group="absence">
                 <div class="kv-list-head"><h2 class="kv-title">{absenceTitle}</h2></div>
                 <div class="find">
@@ -46,7 +49,10 @@
             </div>
         </section>
         <section lwc:else class="middle" aria-label="Needs attention">
-            <p lwc:if={view.todayNote} class="kv-card kv-surface kv-notice" role="status">{view.todayNote}</p>
+            <div lwc:if={view.todayNote} class="kv-card kv-surface kv-notice today-note">
+                <p role="status">{view.todayNote}</p>
+                <button lwc:if={nextOpenDay} class="kv-link kv-link_forward kv-focus" data-action="next-open-day" onclick={openNextDay}>Next open day</button>
+            </div>
             <template for:each={view.groups} for:item="group">
                 <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
                     <!-- The count beside the title ("Coverage today · 2 rooms"), said in words in the heading's name; an empty group is one line with what it means. -->
@@ -85,7 +91,16 @@
         </section>
 
         <aside class="right" aria-label="Actions">
-            <!-- U8: Record absence heads the side column, the same card as on a phone (SHOW-69, SHOW-90). -->
+            <!-- D102: the chosen item's actions, only once the admin chooses one, above Record absence and Today's plan. -->
+            <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
+                <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
+                <p class="kv-label detail">{view.chosen.detail}</p>
+                <template for:each={view.chosen.actions} for:item="action">
+                    <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
+                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
+                </template>
+            </div>
+            <!-- U8: Record absence heads the side column until an item is chosen, the same card as on a phone (SHOW-69, SHOW-90). -->
             <template lwc:if={wide}>
                 <div class="kv-card kv-surface group absence" data-group="absence">
                     <div class="kv-list-head"><h2 class="kv-title">{absenceTitle}</h2></div>
@@ -95,35 +110,31 @@
                     </div>
                 </div>
             </template>
-            <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
-                <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
-                <p class="kv-label detail">{view.chosen.detail}</p>
-                <template for:each={view.chosen.actions} for:item="action">
-                    <button key={action.key} class={action.className} data-action={action.key} data-screen={action.screen} data-request-id={action.requestId}
-                        data-message-id={action.messageId} data-room-id={action.roomId} data-age-group-id={action.ageGroupId} data-start={action.start} data-end={action.end} onclick={act}>{action.label}</button>
-                </template>
-            </div>
             <!-- Today's plan (U8): what to print and the day summary to copy, nothing else; the two buttons side by side, each hint one line. -->
             <div class="kv-card kv-surface panel" data-panel="plan">
                 <div class="kv-list-head"><h2 class="kv-title">Today's plan</h2></div>
-                <!-- What to print (SETUP-75, SETUP-76): the changed rooms, every room, or the day on one page. -->
-                <fieldset class="kv-fieldset print-what" disabled={print.disabled}>
-                    <legend>What to print</legend>
-                    <template for:each={print.choices} for:item="choice">
-                        <label key={choice.value} class="kv-check">
-                            <input type="radio" class="kv-focus" name="print-what" value={choice.value} checked={choice.checked} data-print={choice.value} onchange={choosePrint} />
-                            <span>{choice.label}</span>
-                        </label>
-                    </template>
-                </fieldset>
-                <div class="kv-actions plan-buttons">
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={print.disabled} data-action="print" aria-describedby="print-hint" onclick={planAction}>{print.label}</button>
-                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={copy.disabled} data-action="copy" aria-describedby="copy-hint" onclick={planAction}>{copy.label}</button>
-                </div>
-                <p id="print-hint" class="kv-label hint">{print.note}</p>
-                <p id="copy-hint" class="kv-label hint">{copy.note}</p>
-                <p lwc:if={copied} class="kv-label hint" role="status">{copied}</p>
-                <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="Day summary">{fallback}</textarea>
+                <!-- D104: a closed day has nothing to print or copy, said in one line. -->
+                <p lwc:if={view.nothingToPrint} class="kv-label hint" data-note="nothing-to-print">{view.nothingToPrint}</p>
+                <template lwc:if={planOffered}>
+                    <!-- What to print (SETUP-75, SETUP-76): the changed rooms, every room, or the day on one page. -->
+                    <fieldset class="kv-fieldset print-what" disabled={print.disabled}>
+                        <legend>What to print</legend>
+                        <template for:each={print.choices} for:item="choice">
+                            <label key={choice.value} class="kv-check">
+                                <input type="radio" class="kv-focus" name="print-what" value={choice.value} checked={choice.checked} data-print={choice.value} onchange={choosePrint} />
+                                <span>{choice.label}</span>
+                            </label>
+                        </template>
+                    </fieldset>
+                    <div class="kv-actions plan-buttons">
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={print.disabled} data-action="print" aria-describedby="print-hint" onclick={planAction}>{print.label}</button>
+                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={copy.disabled} data-action="copy" aria-describedby="copy-hint" onclick={planAction}>{copy.label}</button>
+                    </div>
+                    <p id="print-hint" class="kv-label hint">{print.note}</p>
+                    <p id="copy-hint" class="kv-label hint">{copy.note}</p>
+                    <p lwc:if={copied} class="kv-label hint" role="status">{copied}</p>
+                    <textarea lwc:if={fallback} class="kv-textarea" readonly aria-label="Day summary">{fallback}</textarea>
+                </template>
             </div>
         </aside>
         <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today} which={chosenPrint}></c-kvell-print-plan>

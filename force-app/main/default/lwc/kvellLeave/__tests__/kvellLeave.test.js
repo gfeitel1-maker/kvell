@@ -266,14 +266,16 @@ describe('LEAVE-7 the lists use the shared row and don\'t repeat the switch', ()
         expect(css.match(/^\.(row|what|tag|empty|small|range|status)(?![\w-])/gm)).toBeNull();
     });
 
-    test('U8 each list has the house head: its name with how many it shows, and its one outlined action on the right', async () => {
+    test('U8 LEAVE-75 each list has the house head: its name, and its one outlined action on the right; how many it shows is said once, in the line over the list', async () => {
         const el = render();
         const head = () => $(el, '.list .kv-list-head');
-        expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Requests · 3', 'Add request']);
+        expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Requests', 'Add request']);
+        expect($$(el, '[data-note="count"]').map(text)).toEqual(['3 new requests']);
         // The filters sit in the card's body, under the head, not in it.
         expect([head().querySelector('[role="radiogroup"]'), $$(el, '.list .filters [role="radiogroup"]').length]).toEqual([null, 2]);
         await click(el, '[data-filter="status"][data-key="setAside"]');
-        expect(text(head().querySelector('h2'))).toBe('Requests · 1');
+        expect([text(head().querySelector('h2')), text($(el, '[data-note="count"]'))]).toEqual(['Requests', '1 request set aside']);
+        expect($(el, '.list').textContent).not.toMatch(/Requests ·/);
         await showAbsenceList(el);
         expect([text(head().querySelector('h2')), text(head().querySelector('button'))]).toEqual(['Absence records · 3', 'Record absence']);
         expect($(el, '.list table').className).toBe('kv-table');
@@ -1040,13 +1042,12 @@ describe('LEAVE-13 Add a request: paste it or choose its file', () => {
     });
 });
 
-describe('LEAVE-53 forwarded emails arrive here, and the teacher form says plainly it is not built yet', () => {
-    test('where requests are chosen and where one is added', async () => {
+describe('LEAVE-53 the note says what is true: forwarding isn\'t set up and the teacher form isn\'t turned on yet (D100, D101)', () => {
+    test('LEAVE-53 where requests are chosen and where one is added', async () => {
         const el = render();
-        const said = "Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The teacher form is not built yet.";
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe(said);
+        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the teacher form isn't turned on yet. For now, paste a message or add its file in Add request.");
         await click(el, '[data-action="add"]');
-        expect(text($(el, '[data-panel="add"] [data-note="not-built"]'))).toBe(said);
+        expect(text($(el, '[data-panel="add"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the teacher form isn't turned on yet. For now, paste a message or add its file here.");
     });
 });
 
@@ -1550,7 +1551,7 @@ describe('LEAVE-19 the center\'s own words', () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. The educator form is not built yet.");
+        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the educator form isn't turned on yet. For now, paste a message or add its file in Add request.");
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');

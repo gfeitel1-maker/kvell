@@ -70,19 +70,40 @@ function longDate(date) {
     return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 }
 
-/** "Closed day: closed all day", in the center's words. */
-export function closedLabel(words) {
-    return `${Word('closedDay', words)}: closed all day`;
+/** The editor's choice to close for the day (D104: never "Closed day: closed all day"). */
+export function closedLabel() {
+    return 'Closed all day';
 }
 
-/** What a special day changes, in words: closed all day, opens late, closes early. */
-export function specialDayWords(d, words) {
-    if (d.closed) return `${Word('closedDay', words)} (closed all day)`;
+/** "Pre-K 6", "Pre-K 6 and Pre-K 7", "Infants, Pre-K 6 and Pre-K 7". */
+function nameList(names) {
+    return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+}
+
+/**
+ * What a special day changes, in words (D104): for the whole center the center's word ("Closed day")
+ * or the hours ("Closes at 1:00 PM"); for chosen rooms, named once as the subject ("Pre-K 7 closes at
+ * 1:00 PM", "Pre-K 6 and Pre-K 7 are closed"). `roomNames` are the chosen rooms' names, when known.
+ */
+export function specialDayWords(d, words, roomNames = []) {
+    const who = roomNames.length ? nameList(roomNames) : '';
+    const many = roomNames.length > 1;
+    if (d.closed) return who ? `${who} ${many ? 'are' : 'is'} closed` : Word('closedDay', words);
     const parts = [];
-    if (minutesOf(d.openTime) !== null) parts.push(`opens ${clock(d.openTime)}`);
-    if (minutesOf(d.closeTime) !== null) parts.push(`closes ${clock(d.closeTime)}`);
-    const said = parts.join(', ');
-    return said ? said.charAt(0).toUpperCase() + said.slice(1) : 'Changes nothing';
+    if (minutesOf(d.openTime) !== null) parts.push(`${many ? 'open' : 'opens'} at ${clock(d.openTime)}`);
+    if (minutesOf(d.closeTime) !== null) parts.push(`${many ? 'close' : 'closes'} at ${clock(d.closeTime)}`);
+    if (!parts.length) return 'Changes nothing';
+    const said = parts.join(' and ');
+    return who ? `${who} ${said}` : said.charAt(0).toUpperCase() + said.slice(1);
+}
+
+/**
+ * A special day in one line (D104): "Labor Day · Closed day", "Early release · Closes at 1:00 PM", or,
+ * for chosen rooms, "Pre-K 7 field trip: Pre-K 7 closes at 1:00 PM", each room named once.
+ */
+export function specialDayLine(d, words, roomNames = []) {
+    const label = d.label?.trim() || 'Special day';
+    return `${label}${roomNames.length ? ':' : ' ·'} ${specialDayWords(d, words, roomNames)}`;
 }
 
 /** Whether a special day repeats weekly (R23): a last date after its first. */
@@ -194,7 +215,7 @@ function alreadyShortened(d, data, others, words) {
  * R11, D51: a special day changes something, on 5-minute marks, close after open, within the usual
  * hours of what it applies to (R25: it narrows a day, never widens it), and leaves some open hours.
  */
-function specialTimeProblems(d, data, words) {
+function specialTimeProblems(d, data) {
     const errors = {};
     if (!d.openTime && !d.closeTime) {
         errors.change = 'Choose closed all day, or an opening or closing time: a special day must change something.';
@@ -219,7 +240,7 @@ function specialTimeProblems(d, data, words) {
     if ((close ?? usualClose) <= (open ?? usualOpen)) {
         errors.closeTime = open !== null && close !== null
             ? 'Closing must be after opening.'
-            : `That leaves no open hours. To close for the day, choose "${closedLabel(words)}".`;
+            : `That leaves no open hours. To close for the day, choose "${closedLabel()}".`;
     }
     return errors;
 }
@@ -237,7 +258,7 @@ export function specialDayProblems(d, { data, words, others }) {
     if (dateProblem) errors.date = dateProblem;
     if (!label) errors.label = 'Give it a name, such as Staff training.';
     else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
-    if (!d.closed) Object.assign(errors, specialTimeProblems(d, data, words));
+    if (!d.closed) Object.assign(errors, specialTimeProblems(d, data));
     // SETUP-70: a repeat needs its last day, after its first.
     if (d.repeats && !isDate(d.repeatUntil)) errors.repeatUntil = 'Choose the last day it repeats.';
     else if (d.repeats && isDate(d.date) && d.repeatUntil <= d.date) errors.repeatUntil = `Choose a day after ${longDate(d.date)}.`;
@@ -453,14 +474,20 @@ export default class KvellSchoolYear extends LightningElement {
         return null;
     }
 
-    /** What a day says in words: its special days, or that it opens as usual. */
+    /** What a day says in words: its special days, each in its one line (D104), or that it opens as usual. */
     dayWords(days) {
         if (!days.length) return 'open as usual';
-        return days.map((d) => `${d.label?.trim() || 'Special day'}, ${specialDayWords(d, this.words).toLowerCase()}${(d.roomIds ?? []).length ? ` (${this.roomList(d.roomIds)})` : ''}${repeats(d) ? `, ${repeatWords(d)}` : ''}`).join('; ');
+        return days.map((d) => `${this.line(d)}${repeats(d) ? `, ${repeatWords(d)}` : ''}`).join('; ');
     }
 
-    roomList(ids) {
-        return ids.map((id) => roomNameIn(this.source, id)).join(', ');
+    /** The chosen rooms' names, in the order chosen. */
+    roomNames(d) {
+        return (d.roomIds ?? []).map((id) => roomNameIn(this.source, id));
+    }
+
+    /** A special day in one line (D104), its rooms named once. */
+    line(d) {
+        return specialDayLine(d, this.words, this.roomNames(d));
     }
 
     /** Twelve months, September to August: each day a button (or, on a day the center never opens, a quiet number), and its special days in words. */
@@ -494,7 +521,7 @@ export default class KvellSchoolYear extends LightningElement {
                     current: d === this.chosen ? 'date' : null
                 });
                 for (const s of days) {
-                    const text = `${s.label?.trim() || 'Special day'} · ${this.noteWords(s)}${(s.roomIds ?? []).length ? `, ${this.roomList(s.roomIds)}` : ''}`;
+                    const text = this.line(s);
                     // A run of open days with the same special day (a week's break) is one line, and
                     // so is a repeat's days in the month (SETUP-71).
                     const run = repeats(s)
@@ -540,12 +567,6 @@ export default class KvellSchoolYear extends LightningElement {
     previousOpenDay(date) {
         for (let d = plusDays(date, -1), n = 0; n < 7; d = plusDays(d, -1), n++) if (this.openDays.includes(weekdayOf(d))) return d;
         return null;
-    }
-
-    /** A special day in a month's few words: "Closed day", or "Opens 9:30 AM, closes 1:00 PM". */
-    noteWords(s) {
-        if (s.closed) return Word('closedDay', this.words);
-        return specialDayWords(s, this.words);
     }
 
     get letters() {
@@ -611,16 +632,17 @@ export default class KvellSchoolYear extends LightningElement {
         return (this.byDate.get(this.chosen) ?? []).map((d) => {
             const label = d.label?.trim() || 'Special day';
             const again = repeats(d);
+            // D104: what it changes names its rooms once, so there is no separate line of rooms.
+            const change = specialDayWords(d, this.words, this.roomNames(d));
             return {
                 id: d.id,
                 label,
-                change: again ? `${specialDayWords(d, this.words)} · ${repeatWords(d)}` : specialDayWords(d, this.words),
+                change: again ? `${change} · ${repeatWords(d)}` : change,
                 repeats: again,
                 onlyLabel: `Only ${shortDate(this.chosen)}`,
                 everyLabel: `Every ${WEEKDAYS[weekdayOf(d.date) - 1]}`,
                 onlyAria: `Remove ${label} on ${fullDate(this.chosen)} only; the rest of the repeat stays`,
                 everyAria: `Remove ${label} on every ${WEEKDAYS[weekdayOf(d.date) - 1]} it repeats`,
-                rooms: (d.roomIds ?? []).length ? this.roomList(d.roomIds) : 'Whole center',
                 asking: this.removing === d.id,
                 editing: this.editor?.id === d.id,
                 className: `kv-row kv-row_still${this.editor?.id === d.id ? ' kv-selected' : ''}`,
@@ -718,7 +740,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get closedChoice() {
-        return closedLabel(this.words);
+        return closedLabel();
     }
 
     get roomsLegend() {

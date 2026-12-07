@@ -553,13 +553,19 @@ export default class KvellLeave extends LightningElement {
     }
 
     /**
-     * Forwarded emails arrive by themselves (LEAVE-50); the teacher form is still to come (LEAVE-53).
+     * What is true about the other ways in (LEAVE-53): forwarding emails to Kvell isn't set up yet (D101)
+     * and the teacher form isn't turned on yet (D100), so for now a message is pasted or its file added.
      * Once Setup holds Kvell's address it is shown under this note with a Copy button (LEAVE-61).
      */
     get notBuilt() {
-        const form = `The ${word('teacher', this.words)} form is not built yet.`;
+        const form = `The ${word('teacher', this.words)} form isn't turned on yet.`;
         if (this.kvellEmail) return `Forward ${aWord('teacher', this.words)}'s email to Kvell's own address, below, and it arrives here as a new request. ${form}`;
-        return `Emails forwarded to Kvell's own address (whoever set up Kvell has it) arrive here as new requests. ${form}`;
+        return `Forwarding emails to Kvell isn't set up yet, and the ${word('teacher', this.words)} form isn't turned on yet. For now, paste a message or add its file in Add request.`;
+    }
+
+    /** The same note inside New request, where the message is pasted or its file added. */
+    get notBuiltHere() {
+        return this.notBuilt.replace(' in Add request.', ' here.');
     }
 
     get kvellEmail() {

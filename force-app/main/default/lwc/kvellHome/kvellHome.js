@@ -6,7 +6,8 @@ import { word } from 'c/kvellWords';
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
  * grouped (coverage, time-off requests, setup), with quiet updates; and the chosen item's actions with
- * today's plan. The chosen item is shaded with a full outline (D73). No time grid here (D71). The
+ * today's plan. Nothing is chosen until the admin chooses an item (D102); the chosen item is shaded
+ * with a full outline (D73), and choosing it again or Escape puts it back. No time grid here (D71). The
  * round-up itself is worked out in kvellRoundUp.
  *
  * Record absence (find a teacher by name) heads the actions column (U8); messages to check and
@@ -34,6 +35,7 @@ export default class KvellHome extends LightningElement {
     printing = false; // the daily plan is drawn, to print once it has rendered
     printChoice = null; // what to print, as chosen (SETUP-75); null is the default: the changed rooms when there are any
     toPrint = false;
+    focusRow = null; // the row to focus once drawn, after Escape puts its item back (D102)
     afterPrint = () => {
         this.printing = false;
     };
@@ -136,10 +138,35 @@ export default class KvellHome extends LightningElement {
         return Boolean(this.input.data && this.input.today);
     }
 
+    /** D102: choosing an item shows its actions; choosing it again puts it back, nothing chosen. */
     choose(event) {
         this.copied = '';
         this.fallback = '';
-        this.change({ chosen: event.currentTarget.dataset.id });
+        const id = event.currentTarget.dataset.id;
+        this.change({ chosen: this.view.chosen?.id === id ? null : id });
+    }
+
+    /** D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row. */
+    homeKey(event) {
+        if (event.key !== 'Escape' || !this.view.chosen) return;
+        const id = this.view.chosen.id;
+        this.change({ chosen: null });
+        this.focusRow = id;
+    }
+
+    /** D104: on a closed day, the next day the center opens, said as the link's words promise. */
+    get nextOpenDay() {
+        return this.view.nextOpenDay;
+    }
+
+    /** D104: the next open day opens in Coverage. */
+    openNextDay() {
+        this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.view.nextOpenDay } }));
+    }
+
+    /** D104: a closed day has nothing to print or copy, so Today's plan says that instead of its choices. */
+    get planOffered() {
+        return !this.view.nothingToPrint;
     }
 
     /**
@@ -192,6 +219,11 @@ export default class KvellHome extends LightningElement {
     }
 
     renderedCallback() {
+        if (this.focusRow) {
+            const id = this.focusRow;
+            this.focusRow = null;
+            this.template.querySelector(`.kv-row[data-id="${id}"]`)?.focus();
+        }
         if (!this.toPrint) return;
         this.toPrint = false;
         window.print();
