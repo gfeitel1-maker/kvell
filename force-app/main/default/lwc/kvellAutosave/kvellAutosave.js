@@ -121,9 +121,9 @@ export function finish(st, options) {
         // A save still waiting keeps saying so until its answer comes; otherwise nothing is saved now.
         return { st: { ...st, errors: shown, status: waiting(st.saves) ? st.status : '', held: 'invalid' }, change: null };
     }
-    // A new record is made only by its press.
-    if (explicit && !byHand) return { st: { ...st, errors: NO_ERRORS, held: st.held === 'invalid' ? '' : st.held }, change: null };
     if (waiting(st.saves)) return { st: { ...st, errors: NO_ERRORS, again: true }, change: null };
+    // A new record is made only by its press (a change finished while it is being made goes after it, above).
+    if (explicit && !byHand) return { st: { ...st, errors: NO_ERRORS, held: st.held === 'invalid' ? '' : st.held }, change: null };
     const { ed, before } = sent(st.ed);
     // What to send again for a change finished while this one waits, even once the editor has gone.
     const redo = { check, change, about, prefix, name };

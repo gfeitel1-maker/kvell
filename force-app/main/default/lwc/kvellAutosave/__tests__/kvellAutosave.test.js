@@ -219,5 +219,8 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(finish(st, { ...opts, explicit: true }).change).toBeNull();
         expect(finish(st, { ...opts, explicit: true, byHand: true }).change.record).toMatchObject({ name: 'Garden', childCount: 4 });
         expect(finish(typed(blank, 'childCount', 'x'), { ...opts, explicit: true }).st.errors).toEqual({ childCount: 'A whole number.' });
+        // A change finished while it is being made is queued, never dropped.
+        const making = finish(st, { ...opts, explicit: true, byHand: true }).st;
+        expect(finish(typed(making, 'name', 'Garden 2'), { ...opts, explicit: true }).st.again).toBe(true);
     });
 });
