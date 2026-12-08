@@ -746,7 +746,8 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         expect($(el, '.review-title').tagName).toBe('H2');
         expect(focused(el)).toBe($(el, '.review-title'));
         expect(text(el, '.kv-status')).toBe('');
-        expect(text(el, '.review-intro')).toMatch(/^Read on this computer, not uploaded\. .* Nothing is added until you add the days/);
+        // One short line (D112): each row already says it was read from the file and not checked yet.
+        expect(text(el, '.review-intro')).toBe('Read on this computer, not uploaded. Nothing is added until you add the days.');
     });
 
     test('SETUP-43 the list read has its file\'s name and Choose another file; a file dropped on it or chosen replaces it', async () => {

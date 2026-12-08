@@ -17,7 +17,7 @@
                             </span>
                         </div>
                         <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
-                        <p class="kv-label review-intro">Read on this computer, not uploaded. Each guess is Kvell's reading of the event's name; change any that are wrong. Nothing is added until you add the days, and days already on the calendar aren't added again.</p>
+                        <p class="kv-label review-intro">Read on this computer, not uploaded. Nothing is added until you add the days.</p>
                         <ul lwc:if={review.notes.length} class="review-notes">
                             <template for:each={review.notes} for:item="n">
                                 <li key={n.key} class="kv-label">{n.text}</li>
