@@ -218,7 +218,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
     const groups = [
         open && { key: 'coverage', title: 'Coverage today', rows: coverage, empty: programsOnly ? `✓ Every ${w('program')} is fully staffed today.` : `✓ Every ${w('room')} is fully staffed today.` },
         { key: 'requests', title: 'Time off requests', rows: requests, empty: 'No new requests.' },
-        { key: 'messages', title: Word('messages', words), rows: messages.rows, empty: messages.empty, said: messages.count },
+        // MSG-48: the group offers Write a message, which opens it in To send.
+        { key: 'messages', title: Word('messages', words), rows: messages.rows, empty: messages.empty, said: messages.count, write: `Write ${aWord('message', words)}` },
         { key: 'setup', title: 'Setup needs', rows: setup, empty: 'Nothing missing.' }
     ]
         .filter(Boolean)
@@ -335,7 +336,8 @@ function messageRows(data, teacherName) {
             rows.push({
                 id: `message-${m.id}`,
                 title: teacherName(m.teacherId),
-                detail: `For ${shortDate(m.date)}: ${textStart(m.body) || 'no text yet'}`,
+                // MSG-50: a message written about no day starts with its text.
+                detail: `${m.date ? `For ${shortDate(m.date)}: ` : ''}${textStart(m.body) || 'no text yet'}`,
                 messageId: m.id,
                 actions: [{ key: 'review', label: 'Review and send', messageId: m.id }]
             });
@@ -345,7 +347,7 @@ function messageRows(data, teacherName) {
         rows.push({
             id: `message-failed-${m.id}`,
             title: `${teacherName(m.teacherId)}: failed to send`,
-            detail: `For ${shortDate(m.date)}. ${String(m.result ?? '').trim() || "It didn't send."}`,
+            detail: `${m.date ? `For ${shortDate(m.date)}. ` : ''}${String(m.result ?? '').trim() || "It didn't send."}`,
             actions: [{ key: 'failed', label: 'Open in To send', screen: 'tosend', messageId: m.id }]
         });
     }

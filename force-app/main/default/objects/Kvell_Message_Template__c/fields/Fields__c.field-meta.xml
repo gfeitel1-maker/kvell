@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fields__c</fullName>
+    <description>A ready-made message's own fill-in fields, one per line (such as Meeting time): each is a box to fill when the message is written.</description>
+    <inlineHelpText>The message's own fill-in fields, one per line.</inlineHelpText>
+    <label>Fill-in Fields</label>
+    <length>1000</length>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

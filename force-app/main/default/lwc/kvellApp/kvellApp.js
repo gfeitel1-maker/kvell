@@ -55,7 +55,7 @@ const PHONE = '(max-width: 599.98px)';
  * Also: `undoable` ({ label } of what Undo would take back, or null), `notice` ({ text }: changes
  * made elsewhere that just arrived, D93) and `history` ({ day, area, entries, more, me, loading,
  * error }), each said or shown by the frame.
- * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence?, messageId? } and
+ * Every screen may send `save`, `navigate` { screen, roomId?, ageGroupId?, teacherId?, requestId?, recordAbsence?, messageId?, write? } and
  * `openday`; the Time off screen, a room's week and a teacher's week also `needdata` { date, to? },
  * passed on as they are: asking for other dates never changes the day chosen on the grid.
  */

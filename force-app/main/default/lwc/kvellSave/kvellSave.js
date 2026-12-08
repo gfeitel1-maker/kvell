@@ -112,7 +112,9 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             }
             if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
             else if (!answer) answer = await door.apply({ ...described, group: group(), seen: await seenFor(seen, held), words, steps }, options);
-            if (change.type === 'sendMessages') described = null; // sent messages are never offered to Undo
+            // Sent messages are never offered to Undo; nor are messages the admin wrote (MSG-49): messages are
+            // never deleted (ACCESS-9), so one not wanted is taken back with Don't send.
+            if (change.type === 'sendMessages' || change.written) described = null;
         }
         answer = answer ?? {};
         if (answer.kind === 'ask') return { asked: answer };

@@ -1,0 +1,107 @@
+<template>
+    <!-- Inside Setup's Messages card: no card of its own, only headed parts and one inner box for the editor (no card in a card). -->
+    <div lwc:if={hasData} class="wording">
+        <p class="kv-status kv-label" role="status">{status}</p>
+
+        <section class="part" data-list="kinds" aria-labelledby="kinds-title">
+            <div class="kv-list-head"><h3 class="kv-title" id="kinds-title">{wordingTitle}</h3></div>
+            <p class="kv-label intro">{wordingNote}</p>
+            <template for:each={kindRows} for:item="row">
+                <button key={row.key} class={row.className} aria-pressed={row.pressed} data-kind={row.key} onclick={chooseKind}>
+                    <span class="kv-row-what"><b>{row.title}</b><span>{row.line}</span></span>
+                    <span lwc:if={row.changed} class="kv-tag">Changed</span>
+                </button>
+            </template>
+        </section>
+
+        <section class="part" data-list="own" aria-labelledby="own-title">
+            <div class="kv-list-head">
+                <h3 class="kv-title" id="own-title">{ownTitle}</h3>
+                <button class="kv-button kv-button_secondary kv-focus" data-action="add-own" onclick={addOwn}>{addOwnLabel}</button>
+            </div>
+            <p class="kv-label intro">{ownNote}</p>
+            <template lwc:if={hasOwn}>
+                <template for:each={ownRows} for:item="row">
+                    <button key={row.id} class={row.className} aria-pressed={row.pressed} data-id={row.id} onclick={chooseOwn}>
+                        <span class="kv-row-what"><b>{row.name}</b><span>{row.line}</span></span>
+                    </button>
+                </template>
+            </template>
+            <p lwc:else class="kv-empty">{ownEmpty}</p>
+        </section>
+
+        <div lwc:if={hasEditor} class="kv-box editor" role="group" aria-label={editorTitle} onkeydown={editorKey}>
+            <div class="kv-panel-head">
+                <div class="kv-panel-heading">
+                    <h3 class="kv-panel-title kv-focus" tabindex="-1" data-editor-title>{editorTitle}</h3>
+                    <p lwc:if={editorKind} class="kv-panel-kind">{editorKind}</p>
+                </div>
+                <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close"
+                    aria-label={closeLabel} onclick={closeEditor}>Close</button>
+            </div>
+            <p lwc:if={hasErrorSummary} class="kv-error" aria-live="polite">{errorSummary}</p>
+
+            <div lwc:if={isOwn} class="kv-field">
+                <label for="wording-name">Name (required)</label>
+                <input id="wording-name" class="kv-input" type="text" maxlength="80" aria-required="true" data-field="name" value={draft.name}
+                    aria-invalid={nameField.invalid} aria-describedby={nameField.describedBy} oninput={edit} onchange={finishField} />
+                <span lwc:if={nameField.error} id={nameField.errorId} class="kv-error" data-error="name">{nameField.error}</span>
+            </div>
+
+            <div class="kv-field">
+                <span class="chips-label" id="wording-chips">{chipsLabel}</span>
+                <div class="chips" role="group" aria-labelledby="wording-chips">
+                    <template for:each={chips} for:item="chip">
+                        <button key={chip.key} type="button" class="kv-chip" data-token={chip.token} aria-label={chip.aria} onclick={putField}>{chip.label}</button>
+                    </template>
+                </div>
+            </div>
+
+            <div lwc:if={hasSubject} class="kv-field">
+                <label for="wording-subject">Subject</label>
+                <input id="wording-subject" class="kv-input" type="text" maxlength="255" data-field="subject" value={draft.subject}
+                    aria-invalid={subjectField.invalid} aria-describedby={subjectField.describedBy} oninput={edit} onchange={finishField} onfocusout={noteCaret} />
+                <span lwc:if={subjectField.error} id={subjectField.errorId} class="kv-error" data-error="subject">{subjectField.error}</span>
+            </div>
+
+            <div class="kv-field">
+                <label for="wording-body">Text (required)</label>
+                <textarea id="wording-body" class="kv-textarea body" rows="10" data-field="body" aria-required="true"
+                    aria-invalid={bodyField.invalid} aria-describedby={bodyField.describedBy} oninput={edit} onchange={finishField} onfocusout={noteCaret}></textarea>
+                <span lwc:if={bodyField.error} id={bodyField.errorId} class="kv-error" data-error="body">{bodyField.error}</span>
+            </div>
+
+            <div lwc:if={isOwn} class="kv-field">
+                <label for="wording-fields">Its own fill-in fields</label>
+                <textarea id="wording-fields" class="kv-textarea own-fields" rows="3" data-field="fields"
+                    aria-invalid={fieldsField.invalid} aria-describedby={fieldsField.describedBy} oninput={edit} onchange={finishField}></textarea>
+                <span id="wording-fields-hint" class="kv-label">{fieldsHint}</span>
+                <span lwc:if={fieldsField.error} id={fieldsField.errorId} class="kv-error" data-error="fields">{fieldsField.error}</span>
+            </div>
+
+            <div class="preview" data-panel="preview">
+                <span class="kv-label">{previewLabel}</span>
+                <div class="kv-box kv-box_quiet" aria-live="polite">
+                    <p lwc:if={hasSubject} class="preview-subject" data-preview="subject">{preview.subject}</p>
+                    <pre class="preview-text" data-preview="body">{preview.body}</pre>
+                </div>
+            </div>
+
+            <div class="kv-actions">
+                <button lwc:if={showAdd} class="kv-button kv-focus" data-action="add-new" onclick={addNew}>{addNewLabel}</button>
+                <template lwc:if={isHeld}>
+                    <button lwc:if={isRefused} class="kv-button kv-focus" data-action="try-again" onclick={tryAgain}>Try again</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="cancel" onclick={cancel}>Cancel</button>
+                    <span class="kv-label">Not saved yet</span>
+                </template>
+                <button lwc:if={canGoBack} class="kv-button kv-button_text kv-focus" data-action="back-to-kvell" onclick={askBack}>Back to Kvell's wording</button>
+                <button lwc:if={canRemove} class="kv-button kv-button_text kv-focus" data-action="remove-own" onclick={askRemove}>Remove</button>
+            </div>
+            <div lwc:if={isAsking} class="kv-ask confirm" role="group" aria-label={askWords} onkeydown={askKey}>
+                <p>{askWords}</p>
+                <button class="kv-button kv-button_small kv-focus" data-action="ask-yes" onclick={confirmAsk}>{askYes}</button>
+                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="ask-keep" onclick={keepIt}>{askKeep}</button>
+            </div>
+        </div>
+    </div>
+</template>

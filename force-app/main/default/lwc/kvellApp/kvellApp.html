@@ -105,7 +105,7 @@
                 <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
-                <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
+                <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
                 <c-kvell-history lwc:if={isHistory} data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
                 <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>

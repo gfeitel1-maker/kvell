@@ -149,7 +149,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c'];
+        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -183,7 +183,7 @@ describe('Salesforce files', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(23); // 16 in the loader (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        expect(queries.length).toBe(24); // 17 in the loader (the center's message wording among them, DATA-38) (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
@@ -218,7 +218,7 @@ describe('Salesforce files', () => {
         }
         expect(lists.requests.length).toBe(2);
         expect(Object.values(lists).every((queries) => queries.length > 0)).toBe(true);
-        expect(Object.keys(lists).length).toBe(15);
+        expect(Object.keys(lists).length).toBe(16);
         // toCenterData given one record in each list, noting every field it reads.
         const read = {};
         const record = (list) => new Proxy({}, { get: (target, key) => (typeof key === 'string' ? (read[list] ??= new Set()).add(key) && undefined : undefined) });
@@ -233,12 +233,12 @@ describe('Salesforce files', () => {
 
     test('ACCESS-3 ACCESS-9 ACCESS-37 a special day, a special program and its days, and an age group can be removed by any admin, whoever made them (two admins, D93, D114); no other object grants that', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        const centers = ['Kvell_Age_Group__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
+        const centers = ['Kvell_Age_Group__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
         const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
         expect(modifyAll.sort()).toEqual(centers);
         // Salesforce grants Modify All only with View All; these are open to every admin anyway.
         expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object')).sort()).toEqual(centers);
-        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c']) {
+        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Message_Template__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
             const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete'].map((g) => text(p, g));
             expect([api, grants]).toEqual([api, ['true', 'true', 'true', 'true']]);
@@ -246,6 +246,23 @@ describe('Salesforce files', () => {
         const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
         const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1];
         for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Room_Age_Group__c']) expect(allowed).toContain(api);
+    });
+
+    test('DATA-38 ACCESS-39 the center\'s message wording is one object for both kinds, the center\'s (any admin changes or removes it), written only through the door; a message may be about no day', () => {
+        const o = objects.find((x) => x.api === 'Kvell_Message_Template__c');
+        expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body__c', 'Fields__c', 'Kind__c', 'Subject__c']);
+        const kind = o.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc;
+        expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Own']);
+        expect(text(kind, 'restricted')).toBe('true');
+        expect([text(o.doc, 'sharingModel'), text(o.doc, 'externalSharingModel')]).toEqual(['ReadWrite', 'Private']);
+        expect(text(o.fields.find((f) => f.file === 'Body__c.field-meta.xml').doc, 'type')).toBe('LongTextArea');
+        const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
+        expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Message_Template__c');
+        // MSG-49: a message the admin wrote may be about no day, and is told apart from Kvell's drafts.
+        const message = objects.find((x) => x.api === 'Kvell_Message__c');
+        expect(text(message.fields.find((f) => f.file === 'Date__c.field-meta.xml').doc, 'required')).toBe('false');
+        const kinds = [...message.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc.getElementsByTagName('value')].map((v) => text(v, 'fullName'));
+        expect(kinds).toEqual(['New', 'Update', 'Written']);
     });
 
     test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {

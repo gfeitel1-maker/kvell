@@ -22,14 +22,16 @@ const STATUSES = { New: 'new', Accepted: 'accepted', 'Set aside': 'setAside', Re
 // Messages to teachers (R18, R19): the channel picklists' values, and a message's status and kind.
 const CHANNELS = { 'Salesforce Email': 'email', Copy: 'copy', Outlook: 'outlook', Vonage: 'vonage', Teams: 'teams' };
 const MESSAGE_STATUSES = { Draft: 'draft', Sent: 'sent', Failed: 'failed', Discarded: 'discarded' };
-const MESSAGE_KINDS = { New: 'new', Update: 'update' };
+const MESSAGE_KINDS = { New: 'new', Update: 'update', Written: 'written' };
+// D116: the center's wording for each kind of Kvell's drafts, and its own ready-made messages (MSG-44, MSG-46).
+const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 'own' };
 
 /**
  * raw: the record lists as the Apex loader returns them:
  * { centers, ageGroups, rooms, roomAgeGroups, teachers, usualBlocks, absences, covers,
- *   specialDays, specialDayRooms, overrides, programs, programDays }. Any list may be missing.
+ *   specialDays, specialDayRooms, overrides, programs, programDays, messageTemplates }. Any list may be missing.
  * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs,
- * programDays, words }.
+ * programDays, messageTemplates, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
  * With more than one center record, the first by id is used (docs/data.md).
  */
@@ -190,7 +192,8 @@ export function toCenterData(raw = {}) {
         messages: list('messages').map((m) => ({
             id: m.Id,
             teacherId: m.Teacher__c,
-            date: m.Date__c,
+            // MSG-49: a message the admin wrote may be about no day.
+            date: m.Date__c ?? null,
             subject: m.Subject__c ?? '',
             body: m.Body__c ?? '',
             kvellText: m.Kvell_Text__c ?? '',
@@ -206,6 +209,16 @@ export function toCenterData(raw = {}) {
             sentAt: m.Sent_At__c ?? null,
             sentBy: m.Sent_By__r?.Name ?? null,
             result: m.Result__c ?? ''
+        })),
+        // D116, DATA-38: the center's wording for Kvell's drafts (one per kind) and its ready-made messages, with
+        // their fill-in fields in braces; a ready-made message's own fields come one per line.
+        messageTemplates: list('messageTemplates').map((t) => ({
+            id: t.Id,
+            name: t.Name ?? '',
+            kind: TEMPLATE_KINDS[t.Kind__c] ?? t.Kind__c,
+            subject: t.Subject__c ?? '',
+            body: t.Body__c ?? '',
+            fields: (t.Fields__c ?? '').split('\n').map((f) => f.trim()).filter(Boolean)
         })),
         // The link records' own ids, so a change to a room's age groups or a special day's rooms can
         // add and remove exactly the links that changed.
@@ -260,6 +273,7 @@ const API_NAMES = {
     override: 'Kvell_Override__c',
     program: 'Kvell_Program__c',
     programDay: 'Kvell_Program_Day__c',
+    messageTemplate: 'Kvell_Message_Template__c',
     roomAgeGroup: 'Kvell_Room_Age_Group__c',
     specialDayRoom: 'Kvell_Special_Day_Room__c'
 };
@@ -274,6 +288,7 @@ const STATUS_NAMES = invert(STATUSES);
 const CHANNEL_NAMES = invert(CHANNELS);
 const MESSAGE_STATUS_NAMES = invert(MESSAGE_STATUSES);
 const MESSAGE_KIND_NAMES = invert(MESSAGE_KINDS);
+const TEMPLATE_KIND_NAMES = invert(TEMPLATE_KINDS);
 const channelName = (c) => CHANNEL_NAMES[c] ?? c;
 
 /** "HH:MM" as a Salesforce Time value; blank clears it. */
@@ -339,6 +354,11 @@ const FIELDS = {
         teacherId: ['Teacher__c'], date: ['Date__c'], subject: ['Subject__c'], body: ['Body__c'], kvellText: ['Kvell_Text__c'], before: ['Before__c'],
         status: ['Status__c', (s) => MESSAGE_STATUS_NAMES[s] ?? s], channel: ['Channel__c', channelName], kind: ['Kind__c', (k) => MESSAGE_KIND_NAMES[k] ?? k],
         edited: ['Edited__c'], editedBy: ['Edited_By__c'], changedSinceEdit: ['Changed_Since_Edit__c'], result: ['Result__c']
+    },
+    // DATA-38 (D116): a message's wording; its own fill-in fields are kept one per line.
+    messageTemplate: {
+        name: ['Name'], kind: ['Kind__c', (k) => TEMPLATE_KIND_NAMES[k] ?? k], subject: ['Subject__c', (v) => v || null], body: ['Body__c'],
+        fields: ['Fields__c', (list) => (list.length ? list.join('\n') : null)]
     },
     // A link's own record, for a center loaded whole (preview/asRecords.js); a change sets links through the door (toDoorSteps).
     roomAgeGroup: { roomId: ['Room__c'], ageGroupId: ['Age_Group__c'] },

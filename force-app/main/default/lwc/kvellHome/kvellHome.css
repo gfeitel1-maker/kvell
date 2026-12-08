@@ -92,6 +92,12 @@
     overflow-wrap: anywhere;
 }
 
+/* MSG-48: the Messages group's Write a message, a link at the card's foot, as wide as its words. */
+.write-link {
+    justify-self: start;
+    margin: var(--kv-space-2) var(--kv-space-4) var(--kv-space-3);
+}
+
 /* D104: a closed day's sentence, with the link to the next open day under it. */
 .today-note {
     display: grid;

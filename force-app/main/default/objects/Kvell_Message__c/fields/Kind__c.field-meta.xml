@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Kind__c</fullName>
-    <description>New for the first message about a day; Update for one after a message about that day has gone (R18).</description>
-    <inlineHelpText>New, or an update to a message already sent.</inlineHelpText>
+    <description>New for the first message about a day; Update for one after a message about that day has gone (R18); Written for one the admin wrote (MSG-49), which Kvell never redrafts.</description>
+    <inlineHelpText>New, an update to a message already sent, or written by the admin.</inlineHelpText>
     <label>Kind</label>
     <required>false</required>
     <trackHistory>false</trackHistory>
@@ -20,6 +20,11 @@
                 <fullName>Update</fullName>
                 <default>false</default>
                 <label>Update</label>
+            </value>
+            <value>
+                <fullName>Written</fullName>
+                <default>false</default>
+                <label>Written</label>
             </value>
         </valueSetDefinition>
     </valueSet>

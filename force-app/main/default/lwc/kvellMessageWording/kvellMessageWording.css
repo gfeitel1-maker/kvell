@@ -1,0 +1,78 @@
+@import 'c/kvellStyles';
+
+/*
+ * The center's message wording, inside Setup's Messages card (no card of its own): two headed lists of
+ * rows, then the one open editor in an inner box under them (D79: details open in place, below what
+ * opened them, as Setup has no side panel of its own). The preview reads as To send's text does.
+ */
+.wording {
+    display: grid;
+    gap: var(--kv-space-4);
+    margin-top: var(--kv-space-4);
+}
+
+.part {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+/* Its heads sit on Setup's card's own padding, in line with the lines under them. */
+.part .kv-list-head {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.intro {
+    margin: 0 0 var(--kv-space-2);
+}
+
+.editor {
+    display: grid;
+    gap: var(--kv-space-3);
+}
+
+/* The chips' line is a label like any field's, quiet. */
+.chips-label {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+.body {
+    min-height: 12rem;
+    line-height: var(--kv-leading);
+}
+
+.own-fields {
+    min-height: 4rem;
+}
+
+.preview {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.preview-subject {
+    margin: 0 0 var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+/* The text as the teacher reads it: the body font, its own line breaks kept. */
+.preview-text {
+    margin: 0;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.confirm {
+    margin: 0;
+}

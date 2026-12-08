@@ -26,7 +26,8 @@ const LISTS = {
     Kvell_Center__c: 'centers', Kvell_Age_Group__c: 'ageGroups', Kvell_Room__c: 'rooms', Kvell_Room_Age_Group__c: 'roomAgeGroups',
     Kvell_Daily_Count__c: 'dailyCounts', Kvell_Teacher__c: 'teachers', Kvell_Usual_Block__c: 'usualBlocks', Kvell_Absence__c: 'absences',
     Kvell_Cover__c: 'covers', Kvell_Special_Day__c: 'specialDays', Kvell_Special_Day_Room__c: 'specialDayRooms', Kvell_Request__c: 'requests',
-    Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays'
+    Kvell_Message__c: 'messages', Kvell_Override__c: 'overrides', Kvell_Program__c: 'programs', Kvell_Program_Day__c: 'programDays',
+    Kvell_Message_Template__c: 'messageTemplates'
 };
 const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when

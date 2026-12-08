@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Date__c</fullName>
-    <description>The day the change is about. One unsent message per teacher and day (R18).</description>
-    <inlineHelpText>The day whose plan changed.</inlineHelpText>
+    <description>The day the message is about: for Kvell's drafts, the day the change moved (one unsent message per teacher and day, R18); for a message the admin wrote, the day chosen for its {Day}, or blank (MSG-49).</description>
+    <inlineHelpText>The day the message is about, if any.</inlineHelpText>
     <label>Date</label>
-    <required>true</required>
+    <required>false</required>
     <trackHistory>false</trackHistory>
     <type>Date</type>
 </CustomField>
