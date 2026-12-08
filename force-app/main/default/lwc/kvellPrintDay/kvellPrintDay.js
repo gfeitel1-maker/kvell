@@ -1,7 +1,7 @@
 /**
- * What the printed daily plan holds, apart from how it is drawn (kvellPrintPlan draws it): which rooms
- * changed today (SETUP-75) and the day on one page (SETUP-76). Today's plan on the home offers the
- * choices from `changedRooms`; nothing here is Today's own view.
+ * What Today's plan holds, apart from how it is drawn: every room's page (SETUP-9) and the day on
+ * one page (SETUP-76), as kvellPrintPlan prints them, and the same as plain text for Email and Text
+ * (SETUP-94). Nothing here is Today's own view.
  *
  * Plain JavaScript with no Salesforce code, over the coverage rules, so the Windows version and the
  * connector reuse it unchanged.
@@ -9,52 +9,25 @@
 
 import { toMinutes, toTime, dayStatus, usualRoomBlocks } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
-import { word } from 'c/kvellWords';
-import { NO_NAME, spoken, problemStretches, needsText, closedDayText, programsRunText, underLine } from 'c/kvellGrid';
+import { word, Word, plural, Plural } from 'c/kvellWords';
+import { NO_NAME, spoken, problemStretches, needsText, closedDayText, programsRunText, programPlaceText, underLine, unworkableText } from 'c/kvellGrid';
 import { placesById, placeName, inPlaceOrder, compareNames } from 'c/coveragePlaces';
+import { longDate, fullDate } from 'c/kvellDateTime';
 
-const changedByData = new WeakMap();
-
-/**
- * SETUP-75: the rooms whose day differs from the usual one, in display order: a cover placed in it, a
- * teacher missing from it (absent, or gone to cover elsewhere), a time marked fine (D92), or a stretch
- * under, so nothing the admin must see is left off the paper. A missing teacher's room is the room of
- * their usual block in force today over the time they are absent or covering, so the day is planned
- * only once (ACT-15). None while today isn't held (ACT-2). Plain JavaScript, kept per data set.
- */
-export function changedRooms(data, today) {
-    if (!data || !today) return [];
-    if (!changedByData.has(data)) changedByData.set(data, new Map());
-    const kept = changedByData.get(data);
-    if (!kept.has(today)) kept.set(today, findChanged(data, today));
-    return kept.get(today);
-}
-
-function findChanged(data, today) {
-    const { plan } = heldDay(data, today);
-    if (!plan || dayStatus(plan) === 'closed') return [];
-    const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
-    const covered = new Set(plan.teachers.flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => s.roomId)));
-    const left = new Set(awayFrom(data, today, plan, true).keys());
-    const fine = new Set((data.overrides ?? []).filter((o) => o.date === today).map((o) => o.roomId));
-    // R35: rooms, then special programs, in the order every screen shows them.
-    return inPlaceOrder(plan.rooms, placesById(data))
-        .filter((r) => covered.has(r.roomId) || left.has(r.roomId) || fine.has(r.roomId) || problemStretches(r, day).some((s) => s.short > 0))
-        .map((r) => r.roomId);
-}
+const STEP = 5;
 
 /**
  * Who is missing from which room today: room id → the ids of teachers whose usual room block in force
- * today puts them there while they are absent (or, with `covering`, also covering another room).
+ * today puts them there while they are absent.
  */
-function awayFrom(data, today, plan, covering) {
+function awayFrom(data, today, plan) {
     // The rules' own test of which usual room blocks apply today (R1), so a block they refuse never marks a room.
     const usual = new Map();
     for (const b of usualRoomBlocks(data, today)) usual.set(b.teacherId, [...(usual.get(b.teacherId) ?? []), b]);
     const overlaps = (a, b) => toMinutes(a.start) < toMinutes(b.end) && toMinutes(b.start) < toMinutes(a.end);
     const away = new Map();
     for (const t of plan.teachers) {
-        for (const s of t.segments.filter((x) => x.place === 'absent' || (covering && x.coverId))) {
+        for (const s of t.segments.filter((x) => x.place === 'absent')) {
             for (const b of usual.get(t.teacherId) ?? []) {
                 if (b.roomId !== s.roomId && overlaps(b, s)) away.set(b.roomId, new Set([...(away.get(b.roomId) ?? []), t.teacherId]));
             }
@@ -82,7 +55,7 @@ export function daySheet(data, today) {
     const day = { start: toMinutes(plan.hours.open), end: toMinutes(plan.hours.close) };
     const clip = (s) => spoken(toTime(Math.max(toMinutes(s.start), day.start)), toTime(Math.min(toMinutes(s.end), day.end)));
     const out = plan.teachers.filter((t) => t.scheduled && t.segments.some((s) => s.place === 'absent')).map((t) => teacherName(t.teacherId)).sort(compareNames);
-    const away = awayFrom(data, today, plan, false);
+    const away = awayFrom(data, today, plan);
     const covers = plan.teachers
         .flatMap((t) => t.segments.filter((s) => s.coverId).map((s) => ({ who: teacherName(t.teacherId), roomId: s.roomId, start: s.start, text: `${teacherName(t.teacherId)} in ${roomName(s.roomId)}, ${clip(s)}` })))
         .sort((a, b) => compareNames(a.who, b.who) || a.start.localeCompare(b.start));
@@ -110,4 +83,172 @@ export function daySheet(data, today) {
         under: rooms.filter((r) => r.under).map((r) => ({ key: r.id, text: `${r.name}: ${r.under}` })),
         rooms
     };
+}
+
+/**
+ * SETUP-9: every room's page, in display order (R35), then each special program's (SHOW-123): what it
+ * needs, its hours and its coverage as stretches of the same staffing with who is in each, a cover
+ * marked "(cover)". Never an absence reason or a request's text (D25, ACCESS-7): it reads only the
+ * rules' plan and names, which hold neither. A closed day, a day not loaded or one that can't be worked
+ * out is a `note` instead; a closed day with a special program running says so in `dayNote`.
+ */
+export function dailyPlan(data, today) {
+    if (!data || !today) return null;
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const date = fullDate(today);
+    const center = data.center?.name?.trim() || '';
+    const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', dayNote: '' };
+    const held = heldDay(data, today);
+    if (held.status === 'unworkable') return { ...base, note: unworkableText('Today') };
+    if (held.status === 'notLoaded') return { ...base, note: "Today's records aren't loaded yet." };
+    const { plan } = held;
+    const status = dayStatus(plan);
+    if (status === 'closed') return { ...base, note: closedDayText(data, today, today) };
+    // SHOW-123: a closed day with a special program running prints only the programs, said under the title.
+    const dayNote = status === 'programsOnly' ? `${closedDayText(data, today)} ${programsRunText(data, plan)}` : '';
+    const roomsById = placesById(data); // rooms, and special programs after them (R27)
+    const teachersById = new Map((data.teachers ?? []).map((t) => [t.id, t]));
+    const teacherName = (id) => teachersById.get(id)?.name?.trim() || NO_NAME;
+    // D74: no lead is printed only while the center's lead check is on (SHOW-91).
+    const leadCheck = data.center?.leadRequired === true;
+    // planDay only lists rooms from the data, so every room has its record. R35: the shared order.
+    const rooms = inPlaceOrder(plan.rooms, roomsById).map((planned) => {
+        const name = placeName(data, planned.roomId);
+        const room = { id: planned.roomId, name, what: '', needs: 'Closed today', hours: '', rows: [] };
+        if (!planned.hours) return room;
+        const inRoom = plan.teachers.flatMap((t) => t.segments.filter((s) => s.place === 'room' && s.roomId === planned.roomId).map((s) => ({ ...s, teacherId: t.teacherId })));
+        // SHOW-123: a special program is its own page like a room, saying what it is and where.
+        const program = planned.kind === 'program';
+        const where = program ? programPlaceText(data, planned.programId) : '';
+        return {
+            ...room,
+            what: program ? `${Word('program', words)}${where ? ` ${where}` : ''}` : '',
+            needs: needsText(planned, words, roomsById.get(planned.roomId)),
+            hours: program ? spoken(planned.hours.open, planned.hours.close) : `open ${spoken(planned.hours.open, planned.hours.close)}`,
+            rows: stretches(planned, inRoom, w, teacherName, leadCheck)
+        };
+    });
+    return { ...base, rooms, dayNote, note: rooms.length ? '' : `No ${w('rooms')} to plan.` };
+}
+
+/** The room's open hours as stretches where the need, the count, the lead and the people stay the same. */
+function stretches(planned, inRoom, w, teacherName, leadCheck) {
+    const open = toMinutes(planned.hours.open);
+    const slots = (toMinutes(planned.hours.close) - open) / STEP;
+    const at = (list, fn) => {
+        for (const s of list) {
+            const from = Math.max(0, (toMinutes(s.start) - open) / STEP);
+            const to = Math.min(slots, (toMinutes(s.end) - open) / STEP);
+            for (let i = from; i < to; i++) fn(i, s);
+        }
+    };
+    const need = Array(slots).fill(0);
+    const have = Array(slots).fill(0);
+    const noLead = Array(slots).fill(false);
+    const people = Array.from({ length: slots }, () => new Map());
+    at(planned.required, (i, s) => (need[i] = s.need));
+    at(planned.staffing, (i, s) => (have[i] = s.have));
+    if (leadCheck) at(planned.noLead, (i) => (noLead[i] = true));
+    at(inRoom, (i, s) => people[i].set(s.teacherId, Boolean(s.coverId) || people[i].get(s.teacherId) === true));
+    const key = (i) => `${need[i]}|${have[i]}|${noLead[i]}|${[...people[i]].map(([id, c]) => `${id}:${c}`).sort().join(',')}`;
+    const rows = [];
+    for (let i = 0; i < slots; ) {
+        let j = i;
+        while (j < slots && key(j) === key(i)) j++;
+        const n = need[i];
+        const h = have[i];
+        const parts = [];
+        if (n === null) parts.push(`${h} of ?`, "need can't be worked out");
+        else if (n === 0 && h === 0) parts.push('Nobody needed');
+        else if (h < n) parts.push(`${h} of ${n} (${n - h} ${w('under')})`);
+        else parts.push(`${h} of ${n}`);
+        const under = n !== null && h < n;
+        if (noLead[i]) parts.push(`no ${w('lead')}`);
+        const names = [...people[i]].map(([id, covering]) => `${teacherName(id)}${covering ? ` (${w('cover')})` : ''}`).sort(compareNames);
+        rows.push({
+            key: toTime(open + i * STEP),
+            time: spoken(toTime(open + i * STEP), toTime(open + j * STEP)),
+            staffing: parts.join(', '),
+            who: names.length ? names.join(', ') : 'Nobody',
+            problem: under || noLead[i] || n === null
+        });
+        i = j;
+    }
+    return rows;
+}
+
+/**
+ * SETUP-76: the day on one page as it is laid out: titled "Day summary · Monday, December 7" with the
+ * center and date, then who is absent, the covers, the rooms under and every room in a line, each
+ * headed in the center's words; a closed day or a day not loaded is a `note`.
+ */
+export function summarySheet(data, today) {
+    if (!data || !today) return null;
+    const words = data.words;
+    const w = (k) => word(k, words);
+    const date = fullDate(today);
+    const center = data.center?.name?.trim() || '';
+    const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
+    const day = daySheet(data, today);
+    if (!day) return { ...base, note: "Today's records aren't loaded yet." };
+    if (day.closed) return { ...base, note: closedDayText(data, today, today) };
+    return {
+        ...base,
+        // SHOW-123: on a closed day with a special program running, that said first.
+        dayNote: day.note ?? '',
+        outHead: `${Word('absent', words)} today`,
+        out: day.out.length ? day.out.join(', ') : 'Nobody',
+        coversHead: Plural('cover', words),
+        covers: day.covers,
+        noCovers: `No ${plural('cover', words)} placed.`,
+        underHead: `${Word('rooms', words)} ${w('under')}`,
+        under: day.under,
+        noUnder: `Every ${w('room')} is fully staffed.`,
+        roomsHead: Word('rooms', words),
+        roomHead: Word('room', words),
+        caption: `Every ${w('room')}, ${date}`,
+        rooms: day.rooms
+    };
+}
+
+/**
+ * SETUP-94: the plan chosen ('all': every room's page; 'summary': the day on one page) as plain text,
+ * for the admin's own email or messages app: a subject (the printed title) and the text, holding the
+ * same facts as the paper and nothing more (never an absence reason or a request's text, SETUP-10).
+ * Lines end in "\n". null with nothing to give.
+ */
+export function planText(data, today, which) {
+    if (which === 'summary') {
+        const s = summarySheet(data, today);
+        if (!s) return null;
+        const head = [s.title, s.center, s.date].filter(Boolean);
+        if (s.note) return { subject: s.title, text: [...head, '', s.note].join('\n') };
+        const list = (items, none) => (items.length ? items.map((i) => `- ${i.text}`) : [none]);
+        const body = [
+            ...(s.dayNote ? ['', s.dayNote] : []),
+            '',
+            `${s.outHead}: ${s.out}`,
+            '',
+            `${s.coversHead}:`,
+            ...list(s.covers, s.noCovers),
+            '',
+            `${s.underHead}:`,
+            ...list(s.under, s.noUnder),
+            ...(s.rooms.length ? ['', `${s.roomsHead}:`, ...s.rooms.map((r) => `- ${r.name} (${r.needs}): ${r.today}`)] : [])
+        ];
+        return { subject: s.title, text: [...head, ...body].join('\n') };
+    }
+    const p = dailyPlan(data, today);
+    if (!p) return null;
+    const lines = [p.title, p.center, p.date].filter(Boolean);
+    if (p.dayNote) lines.push('', p.dayNote);
+    if (p.note) lines.push('', p.note);
+    for (const r of p.rooms) {
+        lines.push('', r.name);
+        if (r.what) lines.push(r.what);
+        lines.push(r.hours ? `${r.needs}, ${r.hours}` : r.needs);
+        for (const row of r.rows) lines.push(`${row.time}: ${row.staffing}. ${row.who}`);
+    }
+    return { subject: p.title, text: lines.join('\n') };
 }

@@ -296,9 +296,9 @@ export default class KvellApp extends LightningElement {
         return `Assign ${word('cover', this.words)}, ${this.roomName(this.state.request.roomId)}`;
     }
 
-    /** The way to the messages waiting: checking them is "check" everywhere (U19). */
+    /** The way to the messages waiting, said the same as on Today: "Review and send in To send" (U19, D113). */
     get toSendLabel() {
-        return 'Check in To send';
+        return 'Review and send in To send';
     }
 
     openToSend() {

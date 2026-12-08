@@ -142,3 +142,18 @@
 .since-tag {
     justify-self: start;
 }
+
+/*
+ * D113: on Today, one message's card alone in Today's actions column: no screen padding, no tabs,
+ * no side panel or drawer; its status line and its card stacked as in the panel.
+ */
+.tosend_only {
+    padding: 0;
+}
+
+.single,
+.single-panel {
+    display: grid;
+    gap: var(--kv-space-2);
+    min-width: 0;
+}

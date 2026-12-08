@@ -50,6 +50,7 @@ async function ax(name) {
 }
 const STEPS = [
   ['01-today', `nav('Today')`],
+  ['01b-today-message', `nav('Today'); await wait(400); deep(document,'c-kvell-home')[0].shadowRoot.querySelector('[data-group=messages] button.kv-row, [data-group=messages] [data-action=review]').click()`],
   ['02-coverage-rooms', `nav('Coverage'); await wait(300); view('rooms')`],
   ['03-assign-cover', `const dv=deep(document,'c-kvell-daily-view')[0].shadowRoot; [...dv.querySelectorAll('button')].find(b=>/under/i.test(b.getAttribute('aria-label')||'')).click()`],
   ['04-coverage-teachers', `view('teachers')`],
@@ -75,7 +76,7 @@ const STEPS = [
   ['22-to-send', `nav('To send')`],
   ['23-to-send-draft', `const r=deep(document,'c-kvell-to-send')[0].shadowRoot; r.querySelector('button.kv-row').click()`],
   ['24-history', `nav('History')`],
-  ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /Print the daily plan/); await wait(800)`, 'print'],
+  ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /^Print$/); await wait(800)`, 'print'],
 ];
 try {
   browser = await startChrome({ width: W, height: H, port: Number(process.env.DEBUG_PORT || 9333), profile, prelude: PRELUDE });

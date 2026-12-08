@@ -32,8 +32,6 @@ describe('special programs in the daily plan', () => {
         expect(rows(club)).toEqual([['3:30 PM to 6:00 PM', '1 of 2 (1 under)', 'Cara Float (cover)']]);
         // A room's page has no program line.
         expect(pages[0].querySelector('[data-what]')).toBeNull();
-        const changed = render(data, MONDAY, 'changed');
-        expect(changed.shadowRoot.querySelector('.scope').textContent).toBe('Only rooms with changes or covers: 1 of 2 rooms and 1 special program');
     });
 
     test('SHOW-123 on a closed day with a special program running only the program prints, under the closed-day sentence, and the day summary says it', () => {
