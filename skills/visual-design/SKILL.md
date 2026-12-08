@@ -46,7 +46,8 @@ If this skill and a decision disagree, the decision wins: fix this file in the s
    throwaway headless Chrome, saves one PNG per screen state, and with `AX=1` also writes what a
    screen reader is told, the first 60 Tab-key stops and anything cut off (`<screen>.ax.txt`); a
    line `CUT OFF on <screen>` in its output is a defect to fix before showing anyone. `ONLY=05,10` limits it to
-   some screens.
+   some screens; `PORT=5312` points it at a preview served elsewhere, and `DEBUG_PORT=9334` keeps two
+   runs at once apart.
 8. **Run the review checklist and the anti-pattern list** at the end of this file. Fix, re-shoot, check again. Do at least two rounds before showing Greg (D77).
 9. **Learn from it (double loop).** After a review, ask two questions:
    - Which finding would have been caught earlier by a rule?
