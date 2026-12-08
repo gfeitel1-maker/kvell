@@ -19,6 +19,7 @@ import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
+const CHOOSE_FILE = '[data-action="choose-file"]'; // the box's Choose a file, or the list's Choose another file
 const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -124,6 +125,7 @@ export default class KvellSchoolYear extends LightningElement {
     edits = {}; // the admin's changes to Kvell's guesses, by row key: { kind, time }
     askingAdd = false;
     dragging = false;
+    dragDepth = 0; // drag enters less leaves over the card: Safari gives no reliable relatedTarget on drag events
     focusDate = null; // the year's one Tab stop, once the admin has moved it
     focusAfter = null;
     asked = '';
@@ -1906,19 +1908,26 @@ export default class KvellSchoolYear extends LightningElement {
         if (file) this.takeFile(file);
     }
 
-    dragOver(event) {
+    /** Each part of the card entered counts once, so moving from one part to another keeps the shade. */
+    dragEnter(event) {
         event.preventDefault();
+        this.dragDepth++;
         this.dragging = true;
     }
 
-    /** Off the box, not just from one of its parts to another. */
-    dragLeave(event) {
-        if (event.relatedTarget && event.currentTarget.contains(event.relatedTarget)) return;
-        this.dragging = false;
+    dragOver(event) {
+        event.preventDefault();
+    }
+
+    /** Off the card only once every part entered has been left. */
+    dragLeave() {
+        this.dragDepth = Math.max(0, this.dragDepth - 1);
+        if (!this.dragDepth) this.dragging = false;
     }
 
     drop(event) {
         event.preventDefault();
+        this.dragDepth = 0;
         this.dragging = false;
         const file = event.dataTransfer?.files?.[0];
         if (file) this.takeFile(file);
@@ -1942,6 +1951,11 @@ export default class KvellSchoolYear extends LightningElement {
         return `kv-card kv-surface import${this.compactDrop && !this.file ? ' import_small' : ''}`;
     }
 
+    /** A file held over the list: it would replace the list, so the card says so while it is there. */
+    get replacing() {
+        return this.dragging && Boolean(this.file);
+    }
+
     get dropClass() {
         return `drop${this.compactDrop ? ' drop_small' : ''}${this.dragging ? ' drop_over' : ''}`;
     }
@@ -1953,7 +1967,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** What the box is, shown rather than explained (D112): the kinds of file are in the picker and said to screen readers. */
     get dropWords() {
         if (this.readingName) return `Reading ${this.readingName}…`;
-        return this.calendarIn ? 'Drop another calendar here' : "Drop the school's calendar here";
+        return this.calendarIn ? 'Drop a calendar here' : "Drop the school's calendar here";
     }
 
     /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
@@ -1964,14 +1978,17 @@ export default class KvellSchoolYear extends LightningElement {
         }
         this.askingAdd = false;
         this.edits = {};
-        // The latest file wins: a list shown gives way to the file being read, in the box's place.
+        // The latest file wins: a list shown gives way to the file being read, in the box's place,
+        // and focus, which may have been on the list, goes to the box's Choose a file.
+        if (this.file) this.focusAfter = CHOOSE_FILE;
         this.file = null;
         this.fileProblem = '';
         // A read that finishes after another file was taken, or the list was cleared, is ignored.
         const mine = ++this.reading;
         if (file.size > FILE_MAX) {
+            if (this.readingName && this.status === `Reading ${this.readingName}…`) this.status = '';
             this.readingName = '';
-            this.fileProblem = `${file.name} is too big to be a school calendar. Export just the school year's events.`;
+            this.refuse(`${file.name} is too big to be a school calendar. Export just the school year's events.`);
             return;
         }
         const saying = `Reading ${file.name}…`;
@@ -1987,7 +2004,7 @@ export default class KvellSchoolYear extends LightningElement {
         } catch {
             if (mine !== this.reading) return;
             done();
-            this.fileProblem = `Kvell couldn't open ${file.name}. Try saving it again.`;
+            this.refuse(`Kvell couldn't open ${file.name}. Try saving it again.`);
             return;
         }
         // A spreadsheet (.xlsx or .csv) becomes rows in kvellSheets, as the import's files do.
@@ -2001,7 +2018,7 @@ export default class KvellSchoolYear extends LightningElement {
             } catch (e) {
                 if (mine !== this.reading) return;
                 done();
-                this.fileProblem = e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`;
+                this.refuse(e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`);
                 return;
             }
         } else {
@@ -2009,10 +2026,20 @@ export default class KvellSchoolYear extends LightningElement {
         }
         done();
         const read = this.importView;
-        this.fileProblem = read.problem ? `${file.name}: ${read.problem}` : '';
         // Read: the list takes the box's place, and focus goes to its title, which names the file.
-        if (read.problem) this.file = null;
-        else this.focusAfter = '.review-title';
+        if (read.problem) {
+            this.file = null;
+            this.refuse(`${file.name}: ${read.problem}`);
+        } else {
+            this.fileProblem = '';
+            this.focusAfter = '.review-title';
+        }
+    }
+
+    /** A file refused: said in place under the box, focus on its Choose a file, ready for another. */
+    refuse(problem) {
+        this.fileProblem = problem;
+        this.focusAfter = CHOOSE_FILE;
     }
 
     clearFile() {
@@ -2023,7 +2050,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.askingAdd = false;
         this.fileProblem = '';
         this.status = 'The list was cleared; nothing was added.';
-        this.focusAfter = '[data-action="choose-file"]';
+        this.focusAfter = CHOOSE_FILE;
     }
 
     /** The file's events read for the school year shown: a row each, with the days Kvell would add (the plan: kvellCalendarPlan). */

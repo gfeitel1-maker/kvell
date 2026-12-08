@@ -664,15 +664,25 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         const el = render(FIRST_TIME());
         const card = $(el, '.import');
         const zone = $(el, '.drop');
+        const enter = new CustomEvent('dragenter', { cancelable: true });
+        card.dispatchEvent(enter);
         const over = new CustomEvent('dragover', { cancelable: true });
         card.dispatchEvent(over);
         await flush();
+        expect(enter.defaultPrevented).toBe(true);
         expect(over.defaultPrevented).toBe(true);
         expect(zone.className).toBe('drop drop_over');
-        // From the box onto its button: still over the card.
-        const within = new CustomEvent('dragleave');
-        within.relatedTarget = $(el, '[data-action="choose-file"]');
-        card.dispatchEvent(within);
+        // From the box onto its button: the button is entered before the box is left (no relatedTarget,
+        // as Safari gives none), so the card stays shaded.
+        $(el, '[data-action="choose-file"]').dispatchEvent(new CustomEvent('dragenter', { cancelable: true, bubbles: true }));
+        card.dispatchEvent(new CustomEvent('dragleave'));
+        await flush();
+        expect(zone.className).toBe('drop drop_over');
+        $(el, '[data-action="choose-file"]').dispatchEvent(new CustomEvent('dragleave', { bubbles: true }));
+        await flush();
+        expect(zone.className).toBe('drop');
+        card.dispatchEvent(new CustomEvent('dragleave')); // a stray leave never counts below none
+        card.dispatchEvent(new CustomEvent('dragenter', { cancelable: true }));
         await flush();
         expect(zone.className).toBe('drop drop_over');
         card.dispatchEvent(new CustomEvent('dragleave'));
@@ -704,7 +714,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         const el = render(); // Thanksgiving and others, for the whole center
         expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
         expect($(el, '.drop').className).toBe('drop drop_small');
-        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '[data-action="choose-file"]').className).toBe('kv-button kv-button_secondary kv-focus kv-button_small');
         expect(describedBy(el, $(el, '[data-action="choose-file"]'))).toMatch(/^A calendar file \(\.ics/);
         await click(el, '[data-nav="next"]');
@@ -724,7 +734,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         held.center.specialDays.push({ id: 'n1', date: '2026-11-26', label: 'Thanksgiving', closed: true, openTime: null, closeTime: null, roomIds: [] });
         await answer(el, held);
         expect(text(el, '.kv-status')).toBe('Added 1 day to the calendar.');
-        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
     });
 
@@ -765,12 +775,54 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         expect(rows(el).map((r) => r.name)).toEqual(['Labor Day']);
     });
 
+    test('SETUP-43 a file held over a list shades the whole card and says it would replace the list; a drop replaces it', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        const card = $(el, '.import');
+        expect($(el, '.replace-over')).toBeNull();
+        card.dispatchEvent(new CustomEvent('dragenter', { cancelable: true }));
+        await flush();
+        expect(text(el, '.replace-over')).toBe('Drop to replace this list');
+        expect($(el, '.replace-over').getAttribute('aria-hidden')).toBe('true');
+        card.dispatchEvent(new CustomEvent('dragleave'));
+        await flush();
+        expect($(el, '.replace-over')).toBeNull();
+        expect(text(el, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        card.dispatchEvent(new CustomEvent('dragenter', { cancelable: true }));
+        await drop(el, fakeFile('dates.csv', 'Date,Name\n9/7/2026,Labor Day'));
+        expect($(el, '.replace-over')).toBeNull();
+        expect(text(el, '.review-title')).toBe('From dates.csv: 1 event in this school year');
+    });
+
+    test('SETUP-43 a file taken from the list and refused leaves focus on the box\'s Choose a file, never lost', async () => {
+        const el = render();
+        for (const bad of [fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }), fakeFile('notes.pdf', '%PDF'), fakeFile('year.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0])), { name: 'broken.ics', size: 0 }]) {
+            await drop(el, fakeFile('school.ics', SCHOOL));
+            $(el, '[data-action="choose-file"]').focus(); // Choose another file, on the list
+            await drop(el, bad);
+            expect($(el, '.review')).toBeNull();
+            expect(text(el, '.file-problem')).toContain(bad.name);
+            expect(focused(el)).toBe($(el, '.drop [data-action="choose-file"]'));
+        }
+    });
+
+    test('SETUP-43 a file too big, taken while another is read, leaves no "Reading…" behind', async () => {
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(() => {});
+        const el = render();
+        await drop(el, fakeFile('slow.ics', 'x'));
+        expect(text(el, '.kv-status')).toBe('Reading slow.ics…');
+        await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
+        expect(text(el, '.kv-status')).toBe('');
+        expect(text(el, '.drop-words')).toBe('Drop a calendar here');
+        expect(text(el, '.file-problem')).toBe("big.ics is too big to be a school calendar. Export just the school year's events.");
+    });
+
     test('SETUP-43 a file refused is said in place, in the box, with the box ready for another', async () => {
         const el = render();
         await drop(el, fakeFile('school.ics', SCHOOL));
         await drop(el, fakeFile('notes.pdf', '%PDF'));
         expect($(el, '.review')).toBeNull();
-        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '.import-body .file-problem').getAttribute('role')).toBe('alert');
         expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Kvell reads calendar files/);
         await drop(el, fakeFile('school.ics', SCHOOL));

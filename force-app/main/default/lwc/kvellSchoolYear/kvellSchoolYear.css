@@ -61,6 +61,30 @@
     text-align: start;
 }
 
+/*
+ * A file held over the list: the whole card takes the chosen look (D73) with one line saying the
+ * list would be replaced, at the card's top (a long list runs below the window), over the list and
+ * never moving it.
+ */
+.import {
+    position: relative;
+}
+
+.replace-over {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: grid;
+    place-items: start center;
+    margin: 0;
+    padding-top: var(--kv-space-5);
+    border-radius: var(--kv-radius);
+    background: var(--kv-blue-50);
+    box-shadow: inset 0 0 0 2px var(--kv-blue);
+    font-weight: 600;
+    pointer-events: none;
+}
+
 .drop_over {
     background: var(--kv-blue-50);
     box-shadow: inset 0 0 0 2px var(--kv-blue);
