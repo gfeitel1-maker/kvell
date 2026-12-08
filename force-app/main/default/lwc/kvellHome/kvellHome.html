@@ -13,15 +13,15 @@
             <template for:each={view.phoneBlocks} for:item="block">
                 <div key={block.key} class="kv-card kv-surface group" data-group={block.key}>
                     <div lwc:if={block.hasRows} class="kv-list-head">
-                        <h2 class="kv-title" aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
+                        <h2 class="kv-title" tabindex="-1" data-heading={block.key} aria-label={block.name}>{block.title}<span class="count kv-muted" aria-hidden="true">{block.count}</span></h2>
                     </div>
                     <div lwc:else class="kv-list-head group-head_empty">
-                        <h2 class="kv-title">{block.title}</h2>
+                        <h2 class="kv-title" tabindex="-1" data-heading={block.key}>{block.title}</h2>
                         <span class="empty kv-label">{block.empty}</span>
                     </div>
                     <template for:each={block.rows} for:item="row">
                         <div key={row.id} data-item={row.id}>
-                            <div class="kv-row kv-row_still">
+                            <div class="kv-row kv-row_still" data-id={row.id}>
                                 <span lwc:if={row.hasMark} class={row.markClass} aria-hidden="true"></span>
                                 <span class="kv-row-what"><b>{row.title}</b><span>{row.detail}</span></span>
                                 <span lwc:if={row.tag} class="kv-tag">{row.tag}</span>
@@ -54,10 +54,10 @@
                 <div key={group.key} class="kv-card kv-surface group" data-group={group.key}>
                     <!-- The count beside the title ("Coverage today · 2 rooms"), said in words in the heading's name; an empty group is one line with what it means. -->
                     <div lwc:if={group.hasRows} class="kv-list-head">
-                        <h2 class="kv-title" aria-label={group.name}>{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span></h2>
+                        <h2 class="kv-title" tabindex="-1" data-heading={group.key} aria-label={group.name}>{group.title}<span class="count kv-muted" aria-hidden="true">{group.count}</span></h2>
                     </div>
                     <div lwc:else class="kv-list-head group-head_empty">
-                        <h2 class="kv-title">{group.title}</h2>
+                        <h2 class="kv-title" tabindex="-1" data-heading={group.key}>{group.title}</h2>
                         <span class="empty kv-label">{group.empty}</span>
                     </div>
                     <template lwc:if={group.hasRows}>
@@ -90,9 +90,12 @@
         <aside class="right" aria-label="Actions">
             <!-- D113: what happened to the message sent (or not to be sent) from here, once its card has gone. -->
             <p class="kv-status kv-label" role="status" data-note="message-status">{messageStatus}</p>
-            <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. -->
-            <c-kvell-to-send lwc:if={messageOpen} data-panel="message" data={data} today={today} saved={saved} single={messageOpen}
-                onsave={passSave} onnavigate={passNavigate} onclose={messageClosed}></c-kvell-to-send>
+            <!-- D113: a message chosen is reviewed and sent here, in To send's own card for it (`single`), never copied. A card
+                 put away while its Send or Don't send waits stays, out of sight, until the answer comes, which is said above. -->
+            <template for:each={cards} for:item="card">
+                <c-kvell-to-send key={card.key} class={card.className} data-panel={card.panel} data-card={card.key} data={data} today={today} saved={saved}
+                    single={card.id} onsave={passSave} onnavigate={passNavigate} onclose={cardClosed} onanswer={cardAnswered}></c-kvell-to-send>
+            </template>
             <!-- D102: the chosen item's actions, only once the admin chooses one, above the box for finding a teacher and Today's plan. -->
             <div lwc:if={chosenShown} class="kv-card kv-surface panel" data-panel="chosen">
                 <div class="kv-list-head"><h2 class="kv-title">{view.chosen.title}</h2><span lwc:if={view.chosen.tag} class="kv-tag">{view.chosen.tag}</span></div>
@@ -127,8 +130,15 @@
                     <!-- Email and Text open the admin's own apps (mailto: and sms: links), so they are links shaped like the buttons beside them. -->
                     <div class="kv-actions plan-buttons">
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled={plan.disabled} data-action="print" aria-describedby="plan-hint" onclick={printPlan}>Print</button>
-                        <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.email} aria-disabled={share.off} data-action="email" aria-describedby="plan-hint" onclick={sharePlan}>Email</a>
-                        <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.text} aria-disabled={share.off} data-action="text" aria-describedby="plan-hint" onclick={sharePlan}>Text</a>
+                        <template lwc:if={share.on}>
+                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.email} data-action="email" aria-describedby="plan-hint" onclick={sharePlan}>Email</a>
+                            <a class="kv-button kv-button_secondary kv-button_small kv-focus" href={share.text} data-action="text" aria-describedby="plan-hint" onclick={sharePlan}>Text</a>
+                        </template>
+                        <!-- A day not loaded yet: Email and Text are there but can't be used, as Print. -->
+                        <template lwc:else>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="email" aria-describedby="plan-hint">Email</button>
+                            <button class="kv-button kv-button_secondary kv-button_small kv-focus" disabled data-action="text" aria-describedby="plan-hint">Text</button>
+                        </template>
                     </div>
                     <p id="plan-hint" class="kv-label hint">{plan.note}</p>
                     <p class="kv-status kv-label hint" role="status" data-note="plan-status">{planStatus}</p>

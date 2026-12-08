@@ -2,7 +2,7 @@
 
 /*
  * To send (R18, MSG-10): the house pattern, as on Teachers and Time off. The shared tabs (kv-tabs)
- * switch the view (To check, Sent and failed); the list sits on the left and the chosen message
+ * switch the view (Waiting, Sent and failed); the list sits on the left and the chosen message
  * opens in the shared side panel (kv-panel) on the right, which below 1180px is the shared drawer
  * (kv-split). The one loudest thing is the list's "Email 2 messages"; in the panel, Send (or Mark as
  * sent), in a footer that stays in view. Asking first ("Send 5 messages?", "Don't send this

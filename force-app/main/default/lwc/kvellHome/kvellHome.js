@@ -6,6 +6,16 @@ import { planText } from 'c/kvellPrintDay';
 /** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
 export const LINK_LIMIT = 2000;
 
+/** SETUP-95: what a link carries when the plan itself was copied for pasting. */
+export const PASTE_LINE = "Kvell copied today's plan. Paste it here.";
+
+/** Opens the admin's mail or messages app at a link, once the long plan is copied (the tests stand in for it). */
+export const openApp = {
+    go(href) {
+        window.location.assign(href);
+    }
+};
+
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
@@ -41,8 +51,13 @@ export default class KvellHome extends LightningElement {
     @api saved;
     planStatus = '';
     fallback = '';
-    messageOpen = null; // the message chosen to review and send here (D113), until its card closes
+    // D113: To send's cards for messages: the one shown, and any put away while a decision sent from
+    // it waits for its answer (kept out of sight so that answer is heard and said). { key, id, shown }
+    cards = [];
+    cardCount = 0;
+    messageOrder = []; // the message rows as listed when one was opened, to focus the next once it is sent
     messageStatus = '';
+    focusHeading = null; // a group's heading to focus once drawn (no message left after one was sent)
     printing = false; // the daily plan is drawn, to print once it has rendered
     planChoice = null; // which plan, as chosen (SETUP-94); null is the default: All rooms
     planKept = { last: null }; // the plan's text, kept while the records, the day and the choice stay the same
@@ -133,53 +148,53 @@ export default class KvellHome extends LightningElement {
     /**
      * SETUP-94: Email and Text as links to the admin's own apps: a mailto: link with the plan's title as
      * its subject and the plan as its body, and an sms: link with the plan as its body, each encoded.
-     * A link longer than LINK_LIMIT would be cut off, so its body is then one line saying the plan is
-     * copied, ready to paste, and pressing it copies the whole plan (`long`). Not offered (no link) while
-     * the plan can't be given.
+     * A link longer than LINK_LIMIT would be cut off, so its body is then PASTE_LINE and pressing it
+     * copies the whole plan first (`long`). While the plan can't be given (a day not loaded) Email and
+     * Text are unusable buttons, as Print is.
      */
     get share() {
         const words = this.view.plan.disabled ? null : this.planWords;
-        if (!words) return { email: null, text: null, off: 'true', emailLong: false, textLong: false };
-        const short = `Kvell copied the ${words.subject}. Paste it here.`;
+        if (!words) return { on: false, email: null, text: null, emailLong: false, textLong: false };
         const email = mailtoLink(words.subject, words.text);
         const text = smsLink(words.text);
         const emailLong = email.length > LINK_LIMIT;
         const textLong = text.length > LINK_LIMIT;
         return {
-            email: emailLong ? mailtoLink(words.subject, short) : email,
-            text: textLong ? smsLink(short) : text,
-            off: null,
+            on: true,
+            email: emailLong ? mailtoLink(words.subject, PASTE_LINE) : email,
+            text: textLong ? smsLink(PASTE_LINE) : text,
             emailLong,
             textLong
         };
     }
 
     /**
-     * Email or Text pressed: the link opens the app. Too long for a link, the whole plan is copied
-     * first and the status says to paste it; when it can't be copied, it is shown to select and copy.
+     * Email or Text pressed: a plan that fits opens the app as the link says. Too long for a link, the
+     * whole plan is copied first, and only once it is copied does the app open, saying to paste it; when
+     * it can't be copied the app doesn't open: the plan is shown to select and copy, and the status says so.
      */
     async sharePlan(event) {
         const how = event.currentTarget.dataset.action;
         const share = this.share;
-        if (share.off) {
-            event.preventDefault();
-            return;
-        }
         this.fallback = '';
         const long = how === 'email' ? share.emailLong : share.textLong;
         if (!long) {
             this.planStatus = '';
             return;
         }
+        event.preventDefault();
+        const href = how === 'email' ? share.email : share.text;
         const where = how === 'email' ? 'the email' : 'the message';
         const text = this.planWords.text;
         try {
             await navigator.clipboard.writeText(text);
-            this.planStatus = `The plan is too long to fill in, so Kvell copied it. Paste it into ${where}.`;
         } catch {
-            this.planStatus = `The plan is too long to fill in and couldn't be copied here. It is below: select it, copy it and paste it into ${where}.`;
+            this.planStatus = `The plan is too long to fill in, and it couldn't be copied here. Select it below, copy it, and paste it into ${how === 'email' ? 'an email' : 'a message'}.`;
             this.fallback = text;
+            return;
         }
+        this.planStatus = `The plan is too long to fill in, so Kvell copied it. Paste it into ${where}.`;
+        openApp.go(href);
     }
 
     /**
@@ -220,7 +235,7 @@ export default class KvellHome extends LightningElement {
         this.fallback = '';
         this.messageStatus = '';
         this.change({ chosen: id });
-        this.messageOpen = this.view.chosen?.messageId ?? null;
+        this.showMessage(this.view.chosen?.messageId ?? null);
     }
 
     /** D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row. */
@@ -228,20 +243,76 @@ export default class KvellHome extends LightningElement {
         if (event.key !== 'Escape' || !this.view.chosen) return;
         const id = this.view.chosen.id;
         this.change({ chosen: null });
-        this.messageOpen = null;
+        this.showMessage(null);
         this.focusRow = id;
     }
 
+    /** D113: the message whose card is shown, or null. */
+    get messageOpen() {
+        return this.cards.find((c) => c.shown)?.id ?? null;
+    }
+
     /**
-     * D113: the message's card closed (Close, Escape, sent, or not to be sent): nothing is chosen, what
-     * happened is said in the column's status line, and focus goes back to its row while it is listed.
+     * D113, MSG-43: show the card for message `id` (or none), putting away the one shown: To send's
+     * card saves or keeps its text and says what it has to (a Send that waited for that text doesn't
+     * go, "Not sent: …"); while a Send or Don't send from it waits for its answer the card stays, out
+     * of sight, and Today says that answer when it comes (`cardAnswered`).
      */
-    messageClosed(event) {
-        const id = this.messageOpen ? `message-${this.messageOpen}` : null;
-        this.messageOpen = null;
-        this.messageStatus = event.detail?.status ?? '';
-        if (this.view.chosen?.id === id) this.change({ chosen: null });
-        this.focusRow = id;
+    showMessage(id) {
+        const shown = this.cards.find((c) => c.shown);
+        if (shown && shown.id === id) return;
+        if (shown) this.putAwayCard(shown);
+        if (!id) return;
+        this.messageOrder = (this.view.groups.find((g) => g.key === 'messages')?.rows ?? []).map((r) => r.id);
+        this.cardCount += 1;
+        this.cards = [...this.cards, card(`card-${this.cardCount}`, id, true)];
+    }
+
+    putAwayCard(shown) {
+        const el = this.template.querySelector(`[data-card="${shown.key}"]`);
+        const out = el ? el.putAway() : { status: '', waiting: false };
+        if (out.status) this.messageStatus = out.status;
+        this.keepWhileWaiting(shown.key, out.waiting);
+    }
+
+    /** A card is kept, out of sight, only while a decision sent from it waits for its answer. */
+    keepWhileWaiting(key, waiting) {
+        this.cards = waiting ? this.cards.map((c) => (c.key === key ? card(c.key, c.id, false) : c)) : this.cards.filter((c) => c.key !== key);
+    }
+
+    /**
+     * D113: the card shown closed itself (Close, Escape, sent, not to be sent, or gone from the
+     * records): nothing is chosen and what happened is said in the column's status line. Focus goes
+     * back to its row; once it is sent (or not to be sent) to the next message listed, else the
+     * Messages heading.
+     */
+    cardClosed(event) {
+        const key = event.currentTarget.dataset.card;
+        const c = this.cards.find((x) => x.key === key);
+        if (!c) return;
+        const { status = '', reason = 'closed', waiting = false } = event.detail ?? {};
+        this.messageStatus = status;
+        this.keepWhileWaiting(key, waiting);
+        if (!c.shown) return;
+        const rowId = `message-${c.id}`;
+        if (this.view.chosen?.id === rowId) this.change({ chosen: null });
+        if (reason === 'sent' || reason === 'discarded') {
+            const listed = new Set((this.view.groups.find((g) => g.key === 'messages')?.rows ?? []).map((r) => r.id));
+            const after = this.messageOrder.slice(this.messageOrder.indexOf(rowId) + 1).concat(this.messageOrder.slice(0, this.messageOrder.indexOf(rowId)));
+            const next = after.find((id) => listed.has(id) && /^message-(?!failed-)/.test(id));
+            if (next) this.focusRow = next;
+            else this.focusHeading = 'messages';
+            return;
+        }
+        this.focusRow = rowId;
+    }
+
+    /** D113: the answer to a decision sent from a card put away: said in Today's status line, and the card goes once nothing waits. */
+    cardAnswered(event) {
+        const c = this.cards.find((x) => x.key === event.currentTarget.dataset.card);
+        if (!c || c.shown) return;
+        this.messageStatus = event.detail.status;
+        if (!event.detail.waiting) this.keepWhileWaiting(c.key, false);
     }
 
     /** The message card's changes go to the frame, as To send's do (D113). */
@@ -323,12 +394,23 @@ export default class KvellHome extends LightningElement {
         if (this.focusRow) {
             const id = this.focusRow;
             this.focusRow = null;
-            this.template.querySelector(`.kv-row[data-id="${id}"]`)?.focus();
+            // A wide screen's row is a button; a phone's row is still, so its first action takes focus.
+            (this.template.querySelector(`button.kv-row[data-id="${id}"]`) ?? this.template.querySelector(`[data-item="${id}"] .row-actions button`))?.focus();
+        }
+        if (this.focusHeading) {
+            const key = this.focusHeading;
+            this.focusHeading = null;
+            this.template.querySelector(`[data-heading="${key}"]`)?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;
         window.print();
     }
+}
+
+/** D113: a message's card as Today draws it: shown, or kept out of sight while its answer is waited for. */
+function card(key, id, shown) {
+    return { key, id, shown, panel: shown ? 'message' : 'message-settling', className: shown ? 'card-shown' : 'card-settling' };
 }
 
 /** A mailto: link with no address (the admin chooses who it goes to), its subject and body encoded, lines ending CRLF (RFC 6068). */

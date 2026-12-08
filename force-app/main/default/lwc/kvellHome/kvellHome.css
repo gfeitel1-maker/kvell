@@ -175,6 +175,19 @@
     }
 }
 
+/*
+ * D113: a message's card (To send's own) heads the column; one put away while its Send or Don't
+ * send waits stays on the page out of sight, so its answer is still heard and said.
+ */
+.card-shown {
+    display: block;
+    min-width: 0;
+}
+
+.card-settling {
+    display: none;
+}
+
 /* The box for finding a teacher's card lets the search's list of matches open over what follows, never clipped. */
 .absence {
     overflow: visible;

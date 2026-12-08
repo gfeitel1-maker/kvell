@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import { smallCenter, leadCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { flush, flushTask, resetPage, mount } from 'kvell-test/testSupport';
-import { LINK_LIMIT, mailtoLink, smsLink } from 'c/kvellHome';
+import { LINK_LIMIT, PASTE_LINE, openApp, mailtoLink, smsLink } from 'c/kvellHome';
 
 function render(data, today = MONDAY) {
     return mount('c-kvell-home', KvellHome, { data, today });
@@ -338,7 +338,7 @@ describe('home', () => {
         expect([mailtoLink('A b', 'x\ny'), smsLink('x y')]).toEqual(['mailto:?subject=A%20b&body=x%0D%0Ay', 'sms:?&body=x%20y']);
     });
 
-    test('SETUP-95 a plan too long for a link is copied, the link saying it is ready to paste, and the status line says so; uncopyable, it is shown', async () => {
+    test('SETUP-95 a plan too long for a link is copied first, and only then does the app open, saying it is ready to paste; uncopyable, the app stays shut and the plan is shown', async () => {
         // 30 rooms make the All rooms plan far longer than a link holds.
         const data = smallCenter();
         data.rooms = Array.from({ length: 30 }, (_, i) => ({ id: `r-${i}`, name: `Room ${i + 1}`, displayOrder: i, active: true, childCount: 4, ageGroupIds: ['tod'] }));
@@ -350,20 +350,33 @@ describe('home', () => {
         expect(mailtoLink(full.subject, full.text).length).toBeGreaterThan(LINK_LIMIT);
         const email = plan.querySelector('[data-action="email"]');
         const text = plan.querySelector('[data-action="text"]');
-        expect(decodeURIComponent(email.getAttribute('href'))).toBe('mailto:?subject=Daily plan · Monday, December 7&body=Kvell copied the Daily plan · Monday, December 7. Paste it here.');
-        expect(decodeURIComponent(text.getAttribute('href'))).toBe('sms:?&body=Kvell copied the Daily plan · Monday, December 7. Paste it here.');
-        const writeText = jest.fn().mockResolvedValue();
+        expect(PASTE_LINE).toBe("Kvell copied today's plan. Paste it here.");
+        expect(decodeURIComponent(email.getAttribute('href'))).toBe("mailto:?subject=Daily plan · Monday, December 7&body=Kvell copied today's plan. Paste it here.");
+        expect(decodeURIComponent(text.getAttribute('href'))).toBe("sms:?&body=Kvell copied today's plan. Paste it here.");
+        const go = jest.spyOn(openApp, 'go').mockImplementation(() => {});
+        const order = [];
+        const writeText = jest.fn().mockImplementation(() => {
+            order.push('copied');
+            return Promise.resolve();
+        });
+        go.mockImplementation(() => order.push('opened'));
         Object.assign(navigator, { clipboard: { writeText } });
-        email.addEventListener('click', (e) => e.preventDefault());
-        text.addEventListener('click', (e) => e.preventDefault());
-        email.click();
+        const press = (link) => {
+            const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+            link.dispatchEvent(event);
+            return event;
+        };
+        // Copied first, then the app opens at the short link.
+        expect(press(email).defaultPrevented).toBe(true);
         await flushTask();
-        expect(writeText.mock.calls[0][0]).toBe(full.text);
+        expect([writeText.mock.calls[0][0], order, go.mock.calls[0][0]]).toEqual([full.text, ['copied', 'opened'], email.getAttribute('href')]);
         expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe('The plan is too long to fill in, so Kvell copied it. Paste it into the email.');
+        // The copy refused: the app doesn't open; the plan is shown to select and copy, and that is said.
         writeText.mockRejectedValue(new Error('blocked'));
-        text.click();
+        expect(press(text).defaultPrevented).toBe(true);
         await flushTask();
-        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan is too long to fill in and couldn't be copied here. It is below: select it, copy it and paste it into the message.");
+        expect(go).toHaveBeenCalledTimes(1);
+        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan is too long to fill in, and it couldn't be copied here. Select it below, copy it, and paste it into a message.");
         const box = plan.querySelector('textarea');
         expect([box.value, box.className, box.getAttribute('aria-label'), box.readOnly]).toEqual([full.text, 'kv-textarea', 'The plan, to copy', true]);
         // Choosing again starts afresh.
@@ -372,13 +385,15 @@ describe('home', () => {
         expect([plan.querySelector('textarea'), plan.querySelector('[data-note="plan-status"]').textContent]).toEqual([null, '']);
     });
 
-    test('SETUP-94 SETUP-95 on a day not loaded Email and Text are no link and do nothing; a closed day offers none of them', async () => {
+    test('SETUP-94 on a day not loaded Email and Text are buttons that can\'t be used, as Print; a closed day offers none of them', async () => {
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
-        const links = [...panel(notLoaded, 'plan').querySelectorAll('a')];
-        expect(links.map((a) => [a.dataset.action, a.getAttribute('href'), a.getAttribute('aria-disabled')])).toEqual([['email', null, 'true'], ['text', null, 'true']]);
-        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-        links[0].dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(true);
+        const actions = [...panel(notLoaded, 'plan').querySelectorAll('.plan-buttons > *')];
+        expect(actions.map((a) => [a.tagName, a.dataset.action, a.textContent, a.disabled, a.className])).toEqual([
+            ['BUTTON', 'print', 'Print', true, 'kv-button kv-button_secondary kv-button_small kv-focus'],
+            ['BUTTON', 'email', 'Email', true, 'kv-button kv-button_secondary kv-button_small kv-focus'],
+            ['BUTTON', 'text', 'Text', true, 'kv-button kv-button_secondary kv-button_small kv-focus']
+        ]);
+        expect(panel(notLoaded, 'plan').querySelector('a')).toBeNull();
         const closed = render(smallCenter(), '2026-12-12');
         expect([...panel(closed, 'plan').querySelectorAll('[data-action]')]).toEqual([]);
     });
@@ -460,6 +475,92 @@ describe('home', () => {
         rowsOf(el, 'messages')[0].click();
         await flushTask();
         expect([...inCard(el, '[data-panel="footer"] .kv-actions').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Copy the text', 'Mark as sent', "Don't send"]);
+    });
+
+    describe('MSG-43 a message put away while its Send waits: its answer is still said on Today', () => {
+        const unknown = "Kvell can't tell whether it went: Salesforce didn't answer. Check Sent and failed before sending it again.";
+        const ways = {
+            Close: async (el) => inCard(el, '[data-action="close"]').click(),
+            Escape: async (el) => el.shadowRoot.querySelector('.home').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+            'another item': async (el) => el.shadowRoot.querySelector('.kv-row[data-id="message-m2"]').click()
+        };
+        test.each([
+            ['Close', 'sent', { ok: true }, '1 sent.'],
+            ['Escape', 'refused', { ok: false, error: 'Bounced.' }, 'Nothing was sent: Bounced.'],
+            ['another item', "can't tell", { ok: false, error: unknown }, unknown]
+        ])('MSG-43 MSG-42 put away by %s right after Send, the answer (%s) is said in Today\'s status line', async (how, _, answer, said) => {
+            const data = withMessages([draft('m1', 't-ana'), draft('m2', 't-ben')]);
+            const el = render(data);
+            const sent = [];
+            el.addEventListener('save', (e) => sent.push(e.detail.change));
+            el.shadowRoot.querySelector('.kv-row[data-id="message-m1"]').click();
+            await flushTask();
+            inCard(el, '[data-action="send"]').click();
+            await flushTask();
+            expect(sent).toEqual([{ type: 'sendMessages', ids: ['m1'], token: expect.any(String) }]);
+            await ways[how](el);
+            await flushTask();
+            // Put away, but kept out of sight while the Send waits; Today says it is sending.
+            const settling = () => el.shadowRoot.querySelector('[data-panel="message-settling"]');
+            const status = () => el.shadowRoot.querySelector('[data-note="message-status"]').textContent;
+            expect([settling()?.className, status()]).toEqual(['card-settling', 'Sending the message to Ana Example…']);
+            expect(card(el)?.single ?? null).toBe(how === 'another item' ? 'm2' : null);
+            if (answer.ok) el.data = { ...data, messages: [draft('m1', 't-ana', { status: 'sent' }), data.messages[1]] };
+            el.saved = { token: sent[0].token, ...answer };
+            await flushTask();
+            expect([status(), settling()]).toEqual([said, null]);
+            // Nothing is sent again by itself.
+            expect(sent.filter((c) => c.type === 'sendMessages')).toHaveLength(1);
+        });
+
+        test('MSG-43 MSG-42 a Send waiting for its own text, put away, never goes, and Today says so at once', async () => {
+            const el = render(withMessages([draft('m1', 't-ana'), draft('m2', 't-ben')]));
+            const sent = [];
+            el.addEventListener('save', (e) => sent.push(e.detail.change));
+            el.shadowRoot.querySelector('.kv-row[data-id="message-m1"]').click();
+            await flushTask();
+            const box = inCard(el, 'textarea[data-field="body"]');
+            box.value = 'Hi Ana, come in at 9:30 AM.';
+            box.dispatchEvent(new CustomEvent('input'));
+            inCard(el, '[data-action="send"]').click();
+            await flushTask();
+            expect(sent.map((c) => c.type)).toEqual(['saveRecord']);
+            el.shadowRoot.querySelector('.kv-row[data-id="message-m2"]').click();
+            await flushTask();
+            expect(el.shadowRoot.querySelector('[data-note="message-status"]').textContent)
+                .toBe('Not sent: the message to Ana Example was still saving its text when you moved on. Open it and send it again.');
+            expect(el.shadowRoot.querySelector('[data-panel="message-settling"]')).toBeNull();
+            expect(sent.map((c) => c.type)).toEqual(['saveRecord']);
+        });
+
+        test('MSG-43 once a message is sent, focus goes to the next one listed, then to the Messages heading when none is left; a phone\'s rows carry their id', async () => {
+            const data = withMessages([draft('m1', 't-ana'), draft('m2', 't-ben')]);
+            const el = render(data);
+            const sent = [];
+            el.addEventListener('save', (e) => sent.push(e.detail.change));
+            const sendOne = async (id, messages) => {
+                el.shadowRoot.querySelector(`.kv-row[data-id="message-${id}"]`).click();
+                await flushTask();
+                inCard(el, '[data-action="send"]').click();
+                await flushTask();
+                el.data = { ...data, messages };
+                el.saved = { token: sent.at(-1).token, ok: true };
+                await flushTask();
+                await flushTask();
+            };
+            await sendOne('m1', [draft('m1', 't-ana', { status: 'sent' }), draft('m2', 't-ben')]);
+            expect(el.shadowRoot.activeElement).toBe(el.shadowRoot.querySelector('.kv-row[data-id="message-m2"]'));
+            await sendOne('m2', [draft('m1', 't-ana', { status: 'sent' }), draft('m2', 't-ben', { status: 'sent' })]);
+            const heading = el.shadowRoot.querySelector('[data-heading="messages"]');
+            expect([el.shadowRoot.activeElement, heading.getAttribute('tabindex'), heading.textContent]).toEqual([heading, '-1', 'Messages']);
+            const phone = mount('c-kvell-home', KvellHome, { phone: true, data: withMessages([draft('m1', 't-ana')]), today: MONDAY });
+            expect(phone.shadowRoot.querySelector('[data-item="message-m1"] .kv-row').dataset.id).toBe('message-m1');
+            // On Today the card is one region inside Today's actions, not a landmark of its own.
+            phone.shadowRoot.querySelector('[data-action="review"]').click();
+            await flushTask();
+            const aside = inCard(phone, 'aside');
+            expect([aside.getAttribute('role'), aside.getAttribute('aria-label'), inCard(phone, 'section[data-panel="message"]').getAttribute('aria-label')]).toEqual(['presentation', null, 'Ana Example']);
+        });
     });
 
     test('MSG-43 Close, Escape, choosing it again or another item put the message away, its text kept as on To send, focus back on its row', async () => {

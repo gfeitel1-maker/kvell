@@ -224,7 +224,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         .filter(Boolean)
         .map((g) => {
             // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
-            // messages by what they wait for: "· 2 to check, 1 failed".
+            // messages by what they wait for: "· 2 to send, 1 failed".
             const count = g.key === 'coverage' ? shortSaid : g.said ?? String(g.rows.length);
             return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: g.said ? `${g.title}, ${count}` : `${g.title}, ${count} to look at` };
         });

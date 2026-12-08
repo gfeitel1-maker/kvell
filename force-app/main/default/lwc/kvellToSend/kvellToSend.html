@@ -1,6 +1,6 @@
 <template>
     <div class={rootClass} lwc:if={hasData}>
-        <!-- The shared segmented control (U5); each tab's name is its words as shown, "To check · 2", never repeating the page title. -->
+        <!-- The shared segmented control (U5); each tab's name is its words as shown, "Waiting · 2", never repeating the page title. -->
         <!-- On Today (`single`, D113) none of the list shows: only the one message's card, the same card as here. -->
         <div lwc:if={listShown} class="kv-tabs" role="tablist" aria-label="Show" onkeydown={moveChoice}>
             <button id="tab-drafts" role="tab" class={draftsTab.className} aria-selected={draftsTab.selected} aria-controls="panel-messages" tabindex={draftsTab.tabIndex} data-section="drafts" onclick={showSection}>{draftsTab.label}</button>
@@ -60,7 +60,7 @@
                 <p lwc:else class="kv-empty" role="status">{historyEmpty}</p>
             </section>
 
-            <aside class={panelClass} aria-label="The chosen message" onkeydown={panelKey}>
+            <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
                 <p class="kv-label kv-status status" role="status">{status}</p>
                 <p lwc:if={showPlaceholder} class="kv-card kv-surface kv-empty" data-panel="none">{placeholder}</p>
                 <template lwc:if={panel}>

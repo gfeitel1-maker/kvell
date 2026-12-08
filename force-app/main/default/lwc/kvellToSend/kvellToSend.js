@@ -14,7 +14,7 @@ const NO_NAME = '(no name)';
 /**
  * To send (R18, R19, D27, D29, D30; docs/protocol/messages.md): the messages Kvell drafted for
  * teachers whose day a change moved, for the admin to review, change and send. Nothing goes until
- * the admin presses Send (D30). Two tabs: To check (drafts, by date) and Sent and failed (the last
+ * the admin presses Send (D30). Two tabs: Waiting (drafts, by date) and Sent and failed (the last
  * 30 days, with why a message failed and Retry). Choosing a message opens it in the right-hand
  * panel, as every list does (the skill's one rule): its channel, its text to change, Kvell's newer
  * text when the day changed since the admin edited it, and Send (or, for Copy, Copy the text and
@@ -114,6 +114,15 @@ export default class KvellToSend extends LightningElement {
         return this.onlyId ? null : this.tabLabelledBy;
     }
 
+    /** On Today the panel is no landmark of its own: the card is the one region, inside Today's actions. */
+    get panelRole() {
+        return this.onlyId ? 'presentation' : null;
+    }
+
+    get panelLabel() {
+        return this.onlyId ? null : 'The chosen message';
+    }
+
     takeWantedMessage() {
         const m = this.messages.find((x) => x.id === this.wantedMessage);
         if (!m || m.status === 'discarded') return;
@@ -131,7 +140,7 @@ export default class KvellToSend extends LightningElement {
         this.takeWantedMessage();
         this.takeOnly();
         // A message no longer listed (sent from elsewhere, discarded) closes its panel.
-        if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close();
+        if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close('gone');
         // The text not typed in follows the records (Undo, Kvell's redraft, another admin); typed text stays.
         const m = this.chosen;
         if (m && this.text) {
@@ -152,6 +161,16 @@ export default class KvellToSend extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        const before = this.actions;
+        this.hear(value);
+        // D113: Today's card says each answer to a decision (Send, Mark as sent, Don't send, a
+        // channel), so Today can say it even once the admin has put the card away (MSG-43).
+        if (this.onlyId && this.actions !== before) {
+            this.dispatchEvent(new CustomEvent('answer', { detail: { status: this.status, waiting: waiting(this.actions) } }));
+        }
+    }
+
+    hear(value) {
         // The text of a message left while it was saving: "Saved.", the change made after it sent
         // now, or the refusal with what was typed kept to open again (SHOW-134).
         const gone = answerAway(this.away, value);
@@ -192,7 +211,7 @@ export default class KvellToSend extends LightningElement {
         }
         if (p.what === 'discard') {
             this.status = `The ${word('message', this.words)} won't be sent.`;
-            this.close();
+            this.close('discarded');
             return;
         }
         const now = this.messages.filter((m) => p.ids.includes(m.id));
@@ -210,7 +229,7 @@ export default class KvellToSend extends LightningElement {
             this.status = `${said} Now ${this.nameOf(next)}'s ${word('message', this.words)}.`;
             return;
         }
-        if (this.chosen?.status === 'sent') this.close();
+        if (this.chosen?.status === 'sent') this.close('sent');
     }
 
     /**
@@ -262,10 +281,10 @@ export default class KvellToSend extends LightningElement {
 
     // ---------- tabs ----------
 
-    /** "To check · 2": the count is part of the words shown, so it is read once, as shown (U8). */
+    /** "Waiting · 2": the count is part of the words shown, so it is read once, as shown (U8). */
     get draftsTab() {
         const n = this.drafts.length;
-        return { ...this.tab('drafts'), label: n ? `To check · ${n}` : 'To check' };
+        return { ...this.tab('drafts'), label: n ? `Waiting · ${n}` : 'Waiting' };
     }
 
     get historyTab() {
@@ -348,10 +367,10 @@ export default class KvellToSend extends LightningElement {
         return this.drafts.length > 0;
     }
 
-    /** The card's title, with the count beside it: "To check · 2". */
+    /** The card's title, with the count beside it: "Waiting · 2". */
     get listTitle() {
         const n = this.drafts.length;
-        return n ? `To check · ${n}` : 'To check';
+        return n ? `Waiting · ${n}` : 'Waiting';
     }
 
     get emptyText() {
@@ -506,7 +525,11 @@ export default class KvellToSend extends LightningElement {
         this.focusAfter = '[data-panel-title]';
     }
 
-    close() {
+    /**
+     * `reason` (Today's card, D113): 'closed' (Close or Escape), 'sent', 'discarded' (Don't send),
+     * 'gone' (no longer in the records) or 'away' (Today put it away: `putAway`, no event).
+     */
+    close(reason = 'closed') {
         const id = this.chosenId;
         const note = this.leaveText();
         if (note) this.status = note;
@@ -516,11 +539,28 @@ export default class KvellToSend extends LightningElement {
         this.copied = '';
         if (this.asking === 'discard') this.asking = null;
         if (id) this.focusAfter = `.kv-row[data-id="${id}"]`;
-        // D113: Today's one message closed: Today puts it back and says what happened.
+        // D113: Today's one message closed: Today puts it back and says what happened, keeping the
+        // card (out of sight) while a decision sent from it still waits for its answer.
         if (this.onlyId && id) {
             this.onlyClosed = true;
-            this.dispatchEvent(new CustomEvent('close', { detail: { status: this.status } }));
+            if (reason !== 'away') this.dispatchEvent(new CustomEvent('close', { detail: { status: this.status, reason, waiting: waiting(this.actions) } }));
         }
+    }
+
+    /**
+     * D113, MSG-43: Today puts its card away (another item chosen, the same one again, Escape on
+     * Today): the text is saved or kept as on leaving To send; a Send waiting for that text never goes
+     * and says so. Returns what Today says now ("Not sent: …", or "Sending…" while a decision waits)
+     * and whether a decision still waits, so Today keeps the card until its answer comes.
+     */
+    @api
+    putAway() {
+        const before = this.status;
+        const had = Boolean(this.chosenId);
+        this.close('away');
+        const decided = waiting(this.actions);
+        const said = had && this.status !== before ? this.status : decided ? this.status : '';
+        return { status: said, waiting: decided };
     }
 
     closePanel() {

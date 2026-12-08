@@ -272,7 +272,7 @@ async function readMessages(session) {
     const data = await session.load();
     const words = data.words;
     const drafts = draftsOf(data);
-    const lines = [heading(session, session.today()), `${Word('messages', words)} to check in To send: ${drafts.length}`];
+    const lines = [heading(session, session.today()), `${Word('messages', words)} waiting in To send: ${drafts.length}`];
     for (const m of drafts) {
         const tags = [m.kind === 'update' ? 'Update' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
         lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${fullDate(m.date)}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));

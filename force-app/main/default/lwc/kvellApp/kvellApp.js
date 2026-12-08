@@ -556,7 +556,7 @@ export default class KvellApp extends LightningElement {
             teachers: badge(counts.teachersCount, 'to fix'),
             leave: badge(counts.requestsWaiting, 'new'),
             // Drafts waiting for the admin to check and send (R18, MSG-10), and failed sends (R19, U3): what waits there.
-            tosend: drafts + failed ? { badge: String(drafts + failed), badgeWords: [drafts && `, ${drafts} to check`, failed && `, ${failed} failed`].filter(Boolean).join('') } : {}
+            tosend: drafts + failed ? { badge: String(drafts + failed), badgeWords: [drafts && `, ${drafts} to send`, failed && `, ${failed} failed`].filter(Boolean).join('') } : {}
             // History holds every change, who made it and when (R16): no count.
         };
         const items = [];

@@ -82,10 +82,10 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($('[data-id="m4"] .kv-tag').className).toContain('kv-tag_problem');
         // U8: one name, read once as shown, never repeating the page title; the count beside the date.
         expect($$(el, '[role="tab"]').map((t) => [text(t), t.className, t.getAttribute('aria-label')])).toEqual([
-            ['To check · 4', 'kv-tab', null], ['Sent and failed · 1 failed', 'kv-tab', null]
+            ['Waiting · 4', 'kv-tab', null], ['Sent and failed · 1 failed', 'kv-tab', null]
         ]);
         expect($('[role="tablist"]').className).toBe('kv-tabs');
-        expect(text($('h2.kv-title'))).toBe('To check · 4');
+        expect(text($('h2.kv-title'))).toBe('Waiting · 4');
         expect($$(el, '.kv-group-head').map((h) => [text(h.querySelector('h3')), h.querySelector('h3').getAttribute('aria-label'), text(h.querySelector('.kv-label'))])).toEqual([
             ['Monday, December 7', 'Monday, December 7, 3 messages', '3'], ['Tuesday, December 8', 'Tuesday, December 8, 1 message', '1']
         ]);
