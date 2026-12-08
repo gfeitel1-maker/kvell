@@ -1,7 +1,49 @@
-# Kvell code
+# Kvell: teacher coverage (for the J)
 
-Project rules and Greg's decisions are in the project folder above (`../CLAUDE.md` loads from
-there, and `../wiki/decisions.md`, `../wiki/product/spec.md`). This file covers the code only.
+The project's rules and its code rules, in one file. `~/Dev/ECC Teacher App/CLAUDE.md` imports
+this file, so sessions started in the project folder load it too. Everything here is for this
+project only.
+
+A program (Salesforce first, then Windows) an early childhood center's admin team uses to plan which teacher is in which
+room when, and to cover the day when teachers are out. Greg built the first version at the J; the
+J owns it and will sell the finished product to other centers.
+
+## Read the wiki first
+
+`~/Dev/ECC Teacher App/wiki/` (`../wiki/` from this repo) is the project's Obsidian vault. Read
+`wiki/decisions.md` before asking Greg anything about scope, users or direction: what is there is
+settled. When Greg decides something new, add it to `wiki/decisions.md` the same day and fix every
+page that said otherwise. Greg should never have to give the same instruction twice (Greg,
+2026-12-05). The vault's own rules are in `wiki/README.md`; it commits straight to `main`.
+
+## Settled, in brief (details and dates in `wiki/decisions.md`)
+
+- Users are the early childhood admin team. Not teachers (who may not have Microsoft accounts),
+  not the front desk. Teachers may send a time-off request through a form with no login (D65).
+- Coverage only: no weekly hours, payroll or HR records. Rooms are judged by each age group's
+  ratio, which each center sets. Kvell never suggests who should cover.
+- Teachers get messages about changes; the admin reviews and sends them.
+- Salesforce unmanaged package first, then a Windows program using the center's own backend
+  (such as a free cloud account). Centers run it; not a subscription. No paid signing certificate.
+- One visual system on every screen: warm grey, white and blue; one button, one card.
+- The builders' spec is `wiki/product/spec.md`.
+- Start from scratch: the original prototype in `~/Dev/ECC Teacher App/from-zip/` is the J's, kept
+  unchanged as reference for the idea; its code is not carried forward.
+- Write recommendations as recommendations. Only Greg's quoted words go in `wiki/decisions.md`;
+  open readings go in `wiki/open-questions.md`.
+
+## Boundaries
+
+- The J owns the original and will get the product. `~/Dev/wiki` and the Shoresh repos keep out
+  anything belonging to Greg's employer, so nothing from here goes there. Shoresh material comes
+  in only as Greg directs (`wiki/reference/borrowing.md`).
+- Example data is made up. Never real staff, children or families, and never one center's brand
+  in the product.
+- Kvell's Salesforce org is its own Developer Edition org, CLI alias `kvell` (D53). It is not the
+  J's, Greg's or anyone else's. Every `sf` command here names `--target-org kvell` (or
+  `--target-dev-hub kvell`); never use the Shoresh orgs, which are the CLI's defaults.
+
+## Code
 
 - Branch and open a pull request for every change; never commit to `main`. The checks must pass
   and an independent review must be done before merging. For now the checks run on this Mac, not
@@ -16,8 +58,6 @@ there, and `../wiki/decisions.md`, `../wiki/product/spec.md`). This file covers 
   `scripts/protocol.test.js` fails the build otherwise. A new or changed behaviour updates the
   spec in the wiki, the protocol and its tests together.
 - Run tests with limited workers: `npx sfdx-lwc-jest -- --maxWorkers=2`. Lint: `npm run lint`.
-- Kvell's own Salesforce org has the CLI alias `kvell` (D53). Every `sf` command names it
-  (`--target-org kvell`). How to deploy: `skills/deploy-to-org/SKILL.md`.
+- How to deploy to the `kvell` org: `skills/deploy-to-org/SKILL.md`.
 - Repeatable work is written down as a skill folder in `skills/` (a `SKILL.md` with plain steps),
   so any agent system can use it.
-- Example data is invented. Never real staff, children or families.
