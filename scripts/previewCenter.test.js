@@ -43,6 +43,20 @@ describe('preview saves', () => {
         expect(center.data().messages.map((m) => m.status)).toEqual(['discarded']);
     });
 
+    test('SETUP-48 days added from a calendar file draft no messages, nor does undoing them; a day added by hand still does (D115)', async () => {
+        const closing = (date) => ({ type: 'saveRecord', kind: 'specialDay', record: { label: 'Snow day', date, closed: true } });
+        const fromFile = open(withChannels(smallCenter()));
+        const added = await fromFile.saver.save({ type: 'saveRecords', fromFile: true, changes: [closing(MONDAY)] });
+        expect([added.ok, added.drafted]).toEqual([true, []]);
+        expect(fromFile.data().messages).toEqual([]);
+        const undone = await fromFile.saver.save({ type: 'undo' });
+        expect([undone.ok, undone.drafted]).toEqual([true, []]);
+        expect(fromFile.data().messages).toEqual([]);
+        const byHand = open(withChannels(smallCenter()));
+        await byHand.saver.save({ type: 'saveRecords', changes: [closing(MONDAY)] });
+        expect(byHand.data().messages.length).toBeGreaterThan(0);
+    });
+
     test('LEAVE-25 a new request is stamped with when it was added; an edited one keeps its own', async () => {
         const center = open({ ...smallCenter(), requests: [{ id: 'q0', text: 'Earlier', added: '2026-12-04T15:00:00.000Z', status: 'new' }] });
         await center.saver.save({ type: 'saveRecord', kind: 'request', record: { text: 'Out Tuesday', status: 'new' } });
