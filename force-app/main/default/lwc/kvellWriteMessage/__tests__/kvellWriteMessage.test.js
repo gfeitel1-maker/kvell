@@ -127,6 +127,7 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         expect(writer).not.toBeNull();
         expect($(el, '[data-panel="none"]')).toBeNull();
         $$(writer, '.who input')[0].click();
+        await setValue(writer, '[data-field="subject"]', 'Contact sheet');
         await setValue(writer, '[data-field="body"]', 'Please update your contact sheet.');
         $(writer, '[data-action="create"]').click();
         await host.settle();
@@ -153,5 +154,81 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         writer.dispatchEvent(new CustomEvent('close'));
         await flush();
         expect($(el, 'c-kvell-write-message')).toBeNull();
+    });
+});
+
+describe('MSG-48 MSG-49 HIST-20 MSG-50 the subject, lengths, a room by day, the history name, an emptied written message', () => {
+    const plain = { id: 'own-2', kind: 'own', name: 'Snow day', subject: '', body: 'Hi {First name}, closed on {Day}.', fields: [] };
+    const withPlain = () => ({ ...center(), messageTemplates: [staff, plain] });
+
+    test('a ready-made message with no subject starts with its name; a blank message needs one', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        const host = testHost(el, withPlain());
+        await flush();
+        await setValue(el, 'select[data-field="templateId"]', 'own-2', 'change');
+        expect($(el, '[data-field="subject"]').value).toBe('Snow day');
+        await setValue(el, 'select[data-field="templateId"]', '', 'change');
+        $$(el, '.who input')[0].click();
+        await setValue(el, '[data-field="body"]', 'Hello');
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(host.sent).toEqual([]);
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Write a subject.');
+    });
+
+    test('a subject too long once filled for a teacher is refused, naming them, and nothing is made', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        const host = testHost(el, center());
+        await flush();
+        $$(el, '.who input')[0].click();
+        await setValue(el, '[data-field="subject"]', 'About {Topic}');
+        await setValue(el, '[data-field="body"]', 'Hi');
+        await setValue(el, '[data-fill="Topic"]', 'z'.repeat(250));
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(host.sent).toEqual([]);
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("Ana Example's subject would be 256 characters; Salesforce keeps 255. Shorten the subject or what fills it.");
+    });
+
+    test('by room uses the day {Day} reads: its weekday and the blocks in effect then', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, center());
+        await flush();
+        await setValue(el, '[data-field="subject"]', 'On {Day}');
+        const day = $(el, 'c-kvell-date-field');
+        day.value = '2026-12-08';
+        day.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
+        expect(text(el, '.kv-status')).toBe('No teachers work in Toddlers on Tuesday, December 8 on their usual schedule.');
+        expect($$(el, '.who input').every((i) => !i.checked)).toBe(true);
+    });
+
+    test('the history names a blank message by its subject only when nothing in it is filled in', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        const host = testHost(el, center());
+        await flush();
+        $$(el, '.who input')[0].click();
+        await setValue(el, '[data-field="subject"]', 'Your day {Day}');
+        await setValue(el, '[data-field="body"]', 'Hi');
+        $(el, '[data-action="create"]').click();
+        await host.settle();
+        expect(host.door.history.map((h) => h.label)).toEqual(['Wrote 1 message']);
+    });
+
+    test('an emptied written message says to write something or not send it, never to use Kvell\'s text', async () => {
+        const el = mount('c-kvell-to-send', KvellToSend, { today: MONDAY });
+        const data = center();
+        data.messages = [{ id: 'w1', teacherId: 't-ana', date: null, status: 'draft', kind: 'written', channel: 'email', subject: 'S', body: 'Hi Ana', kvellText: 'Hi Ana' }];
+        testHost(el, data);
+        await flush();
+        $(el, '.kv-row[data-id="w1"]').click();
+        await flush();
+        const box = $(el, 'textarea[data-field="body"]');
+        box.value = '  ';
+        box.dispatchEvent(new CustomEvent('input'));
+        box.dispatchEvent(new CustomEvent('change'));
+        await flush();
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain("A message can't be empty. Write something, or choose Don't send.");
     });
 });

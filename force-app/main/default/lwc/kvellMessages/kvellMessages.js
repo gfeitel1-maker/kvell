@@ -1,4 +1,4 @@
-import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus } from 'c/coverageRules';
+import { planDay, addDays, weekdayOf, toMinutes, toTime, specialDayDates, programDayDates, dayStatus, usualRoomBlocks } from 'c/coverageRules';
 import { word, aWord } from 'c/kvellWords';
 import { toTeacher } from 'c/kvellWhere';
 import { isHeld } from 'c/coverageHeld';
@@ -223,7 +223,7 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
         [FIELDS.where]: where
     };
     const wording = wordingFor(data, kind === 'update' ? 'update' : 'change');
-    return { subject: fillLine(wording.subject, values), text: fill(wording.body, values) };
+    return { subject: oneLine(fillLine(wording.subject, values)), text: fill(wording.body, values) };
 }
 
 /** An edited message whose day went back to how it was: what Kvell would now say (MSG-6), in the center's wording (MSG-44). */
@@ -368,12 +368,33 @@ export function checkWording(draft, { kind, words, others = [] } = {}) {
     const subject = String(draft.subject ?? '');
     if (subject.length > 255) errors.subject = 'Keep the subject to 255 characters.';
     const strange = (text) => fieldsIn(text).filter((f) => !isField(f, allowed));
+    // MSG-44: a subject is one line: {What changed} and {Where they are} fill several, so they stay in the text.
+    const long = fieldsIn(subject).filter((f) => isField(f, LONG_FIELDS));
+    if (!errors.subject && kind !== 'back' && long.length) errors.subject = longWords(long);
     if (!errors.subject && kind !== 'back' && strange(subject).length) errors.subject = strangeWords(strange(subject), own);
     const body = String(draft.body ?? '');
     if (!body.trim()) errors.body = own ? `Write the ${message}.` : `The text can't be empty. Write something, or go back to Kvell's wording.`;
     else if (body.length > 32000) errors.body = 'Keep the text shorter.';
     else if (strange(body).length) errors.body = strangeWords(strange(body), own);
     return errors;
+}
+
+/** The fields that fill several lines: Kvell's own, for its drafts about a change, never in a subject or a written message. */
+const LONG_FIELDS = [FIELDS.changes, FIELDS.where];
+
+/** The longest subject Salesforce keeps (Subject__c), and the longest text (Body__c). */
+export const SUBJECT_MAX = 255;
+export const TEXT_MAX = 32768;
+
+function longWords(list) {
+    const named = list.map((f) => `{${f}}`).join(' and ');
+    return `${named} can't go in a subject: it fills several lines. Use it in the text, and {First name}, {Day} or {Center} here.`;
+}
+
+/** MSG-44: a filled subject on one line, cut to what Salesforce keeps, so one long subject never stops a batch of drafts. */
+export function oneLine(text, max = SUBJECT_MAX) {
+    const flat = String(text ?? '').replace(/\s+/g, ' ').trim();
+    return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 
 function strangeWords(list, own) {
@@ -403,17 +424,23 @@ export function fieldsProblem(text) {
     if (braces) return `Write a field's name without { and }: ${braces.replace(/[{}]/g, '')}.`;
     const taken = list.find((f) => isField(f, KIND_FIELDS.own));
     if (taken) return `${taken} is already a fill-in field.`;
+    // MSG-46: Kvell's own fields for its drafts about a change are never a ready-made message's.
+    const kvells = list.find((f) => isField(f, LONG_FIELDS));
+    if (kvells) return `${kvells} is Kvell's own field for its messages about a change. Choose another name.`;
     return '';
 }
 
 /**
- * MSG-48: the teachers working in a room: those whose usual schedule places them there on `date` or
- * later (blocks still in effect), active ones only, by name. "By room" in Write a message adds them.
+ * MSG-48: the teachers working in a room, active ones only. With a day chosen, those whose usual
+ * schedule places them there that day (R1: its weekday and effective dates, as the plan reads it);
+ * with none, those with a block in that room in effect on `today`, any weekday.
  */
-export function teachersInRoom(data, roomId, date) {
-    const ids = new Set((data?.usualBlocks ?? [])
-        .filter((b) => b.kind === 'room' && b.roomId === roomId && (!b.effectiveUntil || !date || b.effectiveUntil >= date))
-        .map((b) => b.teacherId));
+export function teachersInRoom(data, roomId, { day, today } = {}) {
+    const ids = day
+        ? new Set(usualRoomBlocks(data, day).filter((b) => b.roomId === roomId).map((b) => b.teacherId))
+        : new Set((data?.usualBlocks ?? [])
+            .filter((b) => b.kind === 'room' && b.roomId === roomId && (!today || ((!b.effectiveFrom || b.effectiveFrom <= today) && (!b.effectiveUntil || b.effectiveUntil >= today))))
+            .map((b) => b.teacherId));
     return (data?.teachers ?? []).filter((t) => ids.has(t.id) && t.active !== false).map((t) => t.id);
 }
 
@@ -425,9 +452,14 @@ export function teachersInRoom(data, roomId, date) {
 export function checkWriting({ subject, body, teacherIds, date, values = {} }, words) {
     const errors = {};
     if (!(teacherIds ?? []).length) errors.teachers = `Choose at least one ${word('teacher', words)}.`;
-    if (String(subject ?? '').length > 255) errors.subject = 'Keep the subject to 255 characters.';
-    if (!String(body ?? '').trim()) errors.body = `Write the ${word('message', words)}.`;
+    // MSG-49: an email needs a subject, and a written message's is never Kvell's "A change to your day".
+    if (!String(subject ?? '').trim()) errors.subject = 'Write a subject.';
+    else if (String(subject).length > SUBJECT_MAX) errors.subject = 'Keep the subject to 255 characters.';
     const used = fieldsIn(`${subject ?? ''}\n${body ?? ''}`);
+    // MSG-49: Kvell's own fields for its drafts about a change have nothing to fill in a written message.
+    const kvells = used.filter((f) => isField(f, LONG_FIELDS));
+    if (!String(body ?? '').trim()) errors.body = `Write the ${word('message', words)}.`;
+    else if (kvells.length) errors.body = `${kvells.map((f) => `{${f}}`).join(' and ')} ${kvells.length === 1 ? 'is' : 'are'} filled only in Kvell's own messages about a change. Take ${kvells.length === 1 ? 'it' : 'them'} out, or use another name.`;
     if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day: the text says {Day}.';
     for (const f of formFields(subject, body)) {
         if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
@@ -454,10 +486,24 @@ export function writeMessages({ data, subject, body, teacherIds, date, values = 
         const text = fill(body, filled).trim();
         out.push({
             teacherId: id, date: date || null, status: 'draft', kind: 'written', channel: channelFor(teacher, data?.center),
-            subject: fillLine(subject, filled).trim(), body: text, kvellText: text, edited: false, changedSinceEdit: false
+            subject: fillLine(subject, filled).replace(/\s+/g, ' ').trim(), body: text, kvellText: text, edited: false, changedSinceEdit: false
         });
     }
     return out;
+}
+
+/**
+ * MSG-49: what stops the drafts once filled for each teacher (a value can make one longer than
+ * Salesforce keeps): { subject?, body? } in words naming the teacher, or {} when every one fits.
+ */
+export function checkWritten(records, data, words) {
+    const errors = {};
+    const name = (r) => String((data?.teachers ?? []).find((t) => t.id === r.teacherId)?.name ?? '').trim() || `One ${word('teacher', words)}`;
+    const longSubject = records.find((r) => r.subject.length > SUBJECT_MAX);
+    if (longSubject) errors.subject = `${name(longSubject)}'s subject would be ${longSubject.subject.length} characters; Salesforce keeps ${SUBJECT_MAX}. Shorten the subject or what fills it.`;
+    const longText = records.find((r) => r.body.length > TEXT_MAX);
+    if (longText) errors.body = `${name(longText)}'s ${word('message', words)} would be ${longText.body.length} characters; Salesforce keeps ${TEXT_MAX}. Shorten the text or what fills it.`;
+    return errors;
 }
 
 const STEP = 5;

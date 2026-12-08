@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { longDate } from 'c/kvellDateTime';
 import {
-    FIELDS, ownMessages, fieldsIn, isField, formFields, checkWriting, writeMessages, teachersInRoom, fill, fillLine, standardValues
+    FIELDS, ownMessages, fieldsIn, isField, formFields, checkWriting, checkWritten, writeMessages, teachersInRoom, fill, fillLine, standardValues
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
 import { sortPlaces } from 'c/coveragePlaces';
@@ -271,7 +271,8 @@ export default class KvellWriteMessage extends LightningElement {
         const id = event.target.value;
         const t = ownMessages(this.records).find((x) => x.id === id);
         // A ready-made message's subject and text come in; its own fields are boxes to fill (MSG-48).
-        this.set({ templateId: id, subject: t ? t.subject ?? '' : '', body: t ? t.body ?? '' : '', values: {} });
+        // MSG-49: a ready-made message with no subject of its own starts with its name as the subject.
+        this.set({ templateId: id, subject: t ? String(t.subject ?? '').trim() || String(t.name ?? '').trim() : '', body: t ? t.body ?? '' : '', values: {} });
         this.errors = {};
     }
 
@@ -291,17 +292,22 @@ export default class KvellWriteMessage extends LightningElement {
         this.status = 'None chosen.';
     }
 
-    /** A room's teachers added (those its usual schedule places there), keeping any chosen already (MSG-48). */
+    /**
+     * A room's teachers added, keeping any chosen already (MSG-48): those its usual schedule places
+     * there on the day {Day} reads, or with no day, in effect today.
+     */
     addRoom(event) {
         const roomId = event.target.value;
         if (!roomId) return;
-        const ids = teachersInRoom(this.records, roomId, this.today);
-        const room = (this.records?.rooms ?? []).find((r) => r.id === roomId);
+        const day = this.usesDay && this.form.date ? this.form.date : null;
+        const ids = teachersInRoom(this.records, roomId, { day, today: this.today });
+        const room = String((this.records?.rooms ?? []).find((r) => r.id === roomId)?.name ?? '').trim();
         const added = ids.filter((id) => !this.form.teacherIds.includes(id));
         this.set({ teacherIds: [...this.form.teacherIds, ...added] });
+        const when = day ? ` on ${longDate(day)}` : '';
         this.status = ids.length
-            ? `Added ${count(added.length, 'teacher', this.words)} from ${String(room?.name ?? '').trim()}.`
-            : `No ${word('teachers', this.words)} work in ${String(room?.name ?? '').trim()} on their ${word('usualSchedule', this.words)}.`;
+            ? `Added ${count(added.length, 'teacher', this.words)} from ${room}${when}.`
+            : `No ${word('teachers', this.words)} work in ${room}${when} on their ${word('usualSchedule', this.words)}.`;
         event.target.value = '';
     }
 
@@ -357,7 +363,17 @@ export default class KvellWriteMessage extends LightningElement {
             return;
         }
         const records = writeMessages({ data: this.records, subject: f.subject, body: f.body, teacherIds: f.teacherIds, date: this.usesDay ? f.date : null, values: f.values });
-        const name = ownMessages(this.records).find((t) => t.id === f.templateId)?.name ?? f.subject;
+        // MSG-49: filled for each teacher, a subject or text longer than Salesforce keeps is refused here, naming them.
+        const tooLong = checkWritten(records, this.records, this.words);
+        if (hasErrors(tooLong)) {
+            this.errors = tooLong;
+            this.status = '';
+            this.focusNext = '[aria-invalid="true"]';
+            return;
+        }
+        // HIST-20: named by its ready-made message, or by its subject when nothing in it is filled in; else by the count alone.
+        const template = ownMessages(this.records).find((t) => t.id === f.templateId)?.name;
+        const name = template ?? (fieldsIn(f.subject).length ? '' : f.subject);
         const change = { type: 'saveRecords', written: true, name: String(name ?? '').trim(), changes: records.map((record) => ({ type: 'saveRecord', kind: 'message', record })) };
         const out = send(this.saves, change, { count: records.length }, 'write');
         this.saves = out.saves;

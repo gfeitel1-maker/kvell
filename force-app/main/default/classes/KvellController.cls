@@ -258,7 +258,7 @@ public with sharing class KvellController {
             throw refusal(KvellAnswers.NO_ACCESS);
         }
         List<Kvell_Message__c> messages = [
-            SELECT Id, Teacher__c, Status__c, Channel__c, Subject__c, Body__c FROM Kvell_Message__c
+            SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c FROM Kvell_Message__c
             WHERE Id IN :messageIds WITH USER_MODE ORDER BY Id
         ];
         Set<Id> teacherIds = new Set<Id>();
@@ -294,7 +294,8 @@ public with sharing class KvellController {
             }
             Messaging.SingleEmailMessage email = new Messaging.SingleEmailMessage();
             email.setToAddresses(new List<String>{ teacher.Email__c });
-            email.setSubject(String.isBlank(m.Subject__c) ? 'A change to your day' : m.Subject__c);
+            // MSG-49: a blank subject is Kvell's own only for its drafts about a change; a message the admin wrote is never called one.
+            email.setSubject(String.isNotBlank(m.Subject__c) ? m.Subject__c : (m.Kind__c == 'Written' ? 'A message' : 'A change to your day'));
             email.setPlainTextBody(m.Body__c);
             email.setSenderDisplayName(sender);
             email.setSaveAsActivity(false);

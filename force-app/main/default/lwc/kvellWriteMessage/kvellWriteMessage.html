@@ -54,8 +54,8 @@
         </div>
 
         <div class="kv-field">
-            <label for="write-subject">Subject</label>
-            <input id="write-subject" class="kv-input" type="text" maxlength="255" data-field="subject" value={form.subject}
+            <label for="write-subject">Subject (required)</label>
+            <input id="write-subject" class="kv-input" type="text" maxlength="255" data-field="subject" value={form.subject} aria-required="true"
                 aria-invalid={subjectError.invalid} aria-describedby={subjectError.describedBy} oninput={typeText} onfocusout={noteCaret} />
             <span lwc:if={subjectError.error} id="write-subject-error" class="kv-error">{subjectError.error}</span>
         </div>

@@ -677,7 +677,9 @@ export default class KvellToSend extends LightningElement {
         const out = finish(this.text, {
             check: (draft) => {
                 const body = String(draft.body ?? '').trim();
-                if (!body) return { errors: { body: `A ${word('message', this.words)} can't be empty. Write something, or use Kvell's text.` }, record: null };
+                // MSG-42; MSG-49: a message the admin wrote has no text of Kvell's to go back to.
+                const empty = m.kind === 'written' ? `A ${word('message', this.words)} can't be empty. Write something, or choose Don't send.` : `A ${word('message', this.words)} can't be empty. Write something, or use Kvell's text.`;
+                if (!body) return { errors: { body: empty }, record: null };
                 return { errors: {}, record: { id: m.id, body, edited: true, changedSinceEdit: false, ...by } };
             },
             change: (record) => ({ type: 'saveRecord', kind: 'message', record }),

@@ -238,7 +238,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect((await call('read_teacher_week', { teacher: 'Cara Float' })).text).toContain('On shift, not in a classroom');
     });
 
-    test('time off lists each request\'s teacher, days and status, never its reason (D25, D99); messages their route and text; history its changes', async () => {
+    test('MSG-50 time off lists each request\'s teacher, days and status, never its reason (D25, D99); messages their route and text; history its changes', async () => {
         const { org, call } = setup();
         org.records.requests.push({ Id: 'q-5', Teacher__c: null, From__c: 'someone@else.test', Source__c: 'Email', Kind__c: 'Odd', Status__c: 'New' });
         org.records.requests.push({ Id: 'q-6', Teacher__c: null, Source__c: 'Weird', Status__c: 'Accepted', Start_Date__c: '2026-12-01', End_Date__c: '2026-12-02', Start_Time__c: '09:00:00.000Z', End_Time__c: '11:00:00.000Z' });
@@ -268,6 +268,17 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(msgs).toContain('- To Ben Sample, Monday, December 7, 2026. Copy it and send it yourself.');
         expect(msgs).toContain('- Didn\'t go: to Cara Float, Monday, December 7, 2026: Salesforce didn\'t send it: bad address');
         expect(msgs).toContain('- Didn\'t go: to Cara Float, Sunday, December 6, 2026: no reason given');
+        // MSG-50: a message the admin wrote about no day says so, never "null"; the list says drafts aren't all from changes.
+        org.records.messages.push(
+            { Id: 'm6', Teacher__c: 't-dov', Date__c: null, Status__c: 'Draft', Kind__c: 'Written', Channel__c: 'Copy', Body__c: 'Staff meeting' },
+            { Id: 'm7', Teacher__c: 't-dov', Date__c: null, Status__c: 'Failed', Kind__c: 'Written', Channel__c: 'Salesforce Email', Result__c: 'bad address' }
+        );
+        const written = (await call('read_messages_to_send', {})).text;
+        expect(written).toContain('- To Dov Test, not about one day. Copy it and send it yourself.\n    Staff meeting');
+        expect(written).toContain('- Didn\'t go: to Dov Test, not about one day: bad address');
+        expect(written).toContain('and any the person wrote themselves; nothing has been sent.');
+        expect(written).not.toContain('null');
+        org.records.messages = org.records.messages.filter((m) => !['m6', 'm7'].includes(m.Id));
         org.history = [
             { id: 'e2', label: 'Added a cover, Cara Float in Infants 3', at: '2026-12-07T14:12:00.000Z', byId: 'u1', by: 'Dana', undone: true },
             { id: 'e1', label: 'Recorded an absence, Ben Sample', at: '2026-12-07T13:05:00.000Z', byId: 'u2', by: 'Jordan' },

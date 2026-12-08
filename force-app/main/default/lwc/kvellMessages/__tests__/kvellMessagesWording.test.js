@@ -1,6 +1,6 @@
 import {
     draftsFor, compose, dayOf, fill, fillLine, fieldsIn, wordingFor, checkWording, checkWriting, writeMessages, teachersInRoom, formFields,
-    ownFields, fieldsProblem, KVELL_WORDING
+    ownFields, fieldsProblem, checkWritten, oneLine, KVELL_WORDING
 } from 'c/kvellMessages';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 
@@ -83,6 +83,22 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
         expect(checkWording({ body: 'Hi {First name}, {What changed}' }, { kind: 'back' }).body).toMatch(/\{What changed\} isn't a fill-in field/);
         expect(checkWording({ subject: KVELL_WORDING.change.subject, body: KVELL_WORDING.change.body }, { kind: 'change' })).toEqual({});
     });
+
+    test('a subject may use only first name, day and center: the fields that fill several lines are refused there; a filled subject is one line, cut to 255', () => {
+        expect(checkWording({ subject: 'Your day: {What changed}', body: 'Hi' }, { kind: 'update' }).subject).toBe(
+            "{What changed} can't go in a subject: it fills several lines. Use it in the text, and {First name}, {Day} or {Center} here."
+        );
+        expect(checkWording({ subject: '{Where they are}', body: 'Hi' }, { kind: 'change' }).subject).toMatch(/^\{Where they are\} can't go in a subject/);
+        expect(oneLine('a\n b  c')).toBe('a b c');
+        expect(oneLine('x'.repeat(300))).toHaveLength(255);
+        // Defensive: a wording saved before this check still never makes a draft Salesforce refuses.
+        const old = { id: 'mt9', kind: 'change', name: 'A change', subject: '{Where they are}', body: 'Hi' };
+        const data = withCover(center([old]));
+        const { subject } = compose({ data, teacher: cara(data), date: MONDAY }, dayOf(center(), 't-cara', MONDAY), dayOf(data, 't-cara', MONDAY));
+        expect(subject.startsWith('Where you are that day: - 7:00 AM to 9:00 AM')).toBe(true);
+        expect(subject).not.toMatch(/\n/);
+        expect(subject.length).toBeLessThanOrEqual(255);
+    });
 });
 
 describe('MSG-46 MSG-47 a ready-made message: a name not another\'s, its own fields, only known fields', () => {
@@ -101,18 +117,26 @@ describe('MSG-46 MSG-47 a ready-made message: a name not another\'s, its own fie
         expect(fieldsProblem('x'.repeat(41))).toBe('Keep each fill-in field to 40 characters.');
         expect(fieldsProblem('{Time}')).toBe("Write a field's name without { and }: Time.");
         expect(fieldsProblem('day')).toBe('day is already a fill-in field.');
+        expect(fieldsProblem('Where they are')).toBe("Where they are is Kvell's own field for its messages about a change. Choose another name.");
+        expect(fieldsProblem('what  changed')).toBe("what changed is Kvell's own field for its messages about a change. Choose another name.");
         expect(fieldsProblem('Meeting time')).toBe('');
     });
 });
 
 describe('MSG-48 MSG-49 writing a message to any teachers: one draft each, nothing sent', () => {
-    test('a room\'s teachers are the active ones its usual schedule places there', () => {
+    test('a room\'s teachers are the active ones its usual schedule places there: in effect today, or on the day chosen', () => {
         const data = center();
-        expect(teachersInRoom(data, 'r-tod', MONDAY)).toEqual(['t-ana', 't-ben']);
+        expect(teachersInRoom(data, 'r-tod', { today: MONDAY })).toEqual(['t-ana', 't-ben']);
         const ended = { ...data, usualBlocks: data.usualBlocks.map((b) => (b.id === 'b2' ? { ...b, effectiveUntil: SUNDAY } : b)) };
-        expect(teachersInRoom(ended, 'r-tod', MONDAY)).toEqual(['t-ana']);
+        expect(teachersInRoom(ended, 'r-tod', { today: MONDAY })).toEqual(['t-ana']);
         const inactive = { ...data, teachers: data.teachers.map((t) => (t.id === 't-ana' ? { ...t, active: false } : t)) };
-        expect(teachersInRoom(inactive, 'r-tod', MONDAY)).toEqual(['t-ben']);
+        expect(teachersInRoom(inactive, 'r-tod', { today: MONDAY })).toEqual(['t-ben']);
+        // A block starting later isn't in effect today, but is on a day it applies.
+        const later = { ...data, usualBlocks: data.usualBlocks.map((b) => (b.id === 'b2' ? { ...b, effectiveFrom: '2026-12-14' } : b)) };
+        expect(teachersInRoom(later, 'r-tod', { today: MONDAY })).toEqual(['t-ana']);
+        expect(teachersInRoom(later, 'r-tod', { day: '2026-12-14', today: MONDAY })).toEqual(['t-ana', 't-ben']);
+        // The chosen day's weekday counts: the blocks are Mondays only.
+        expect(teachersInRoom(data, 'r-tod', { day: '2026-12-08', today: MONDAY })).toEqual([]);
     });
 
     test('the form\'s boxes are the fields beyond first name, day and center', () => {
@@ -133,8 +157,25 @@ describe('MSG-48 MSG-49 writing a message to any teachers: one draft each, nothi
         expect(checkWriting({ subject: '{Day}', body: ' ', teacherIds: [], date: '', values: {} })).toEqual({
             teachers: 'Choose at least one teacher.', body: 'Write the message.', day: 'Choose the day: the text says {Day}.'
         });
-        expect(checkWriting({ subject: '', body: 'At {Meeting time}', teacherIds: ['t-ana'], values: { 'Meeting time': ' ' } })).toEqual({ 'field:Meeting time': 'Fill in Meeting time.' });
-        expect(checkWriting({ subject: '', body: 'Hi {First name}', teacherIds: ['t-ana'] })).toEqual({});
+        expect(checkWriting({ subject: 'S', body: 'At {Meeting time}', teacherIds: ['t-ana'], values: { 'Meeting time': ' ' } })).toEqual({ 'field:Meeting time': 'Fill in Meeting time.' });
+        expect(checkWriting({ subject: 'S', body: 'Hi {First name}', teacherIds: ['t-ana'] })).toEqual({});
+        // A subject is needed: a written message is never emailed as Kvell's "A change to your day".
+        expect(checkWriting({ subject: '  ', body: 'Hi', teacherIds: ['t-ana'] })).toEqual({ subject: 'Write a subject.' });
+        // Kvell's own fields for its drafts about a change are refused in a written message, not left as written.
+        expect(checkWriting({ subject: 'S', body: 'Hi {where they are} {What changed}', teacherIds: ['t-ana'] })).toEqual({
+            body: "{where they are} and {What changed} are filled only in Kvell's own messages about a change. Take them out, or use another name."
+        });
+    });
+
+    test('filled for each teacher, a subject or text longer than Salesforce keeps is refused, naming the teacher', () => {
+        const data = center();
+        const out = writeMessages({ data, subject: 'At {Place}', body: 'Hi {First name}\n{Place}', teacherIds: ['t-ana', 't-ben'], values: { Place: 'x'.repeat(260) } });
+        expect(checkWritten(out, data)).toEqual({ subject: "Ana Example's subject would be 263 characters; Salesforce keeps 255. Shorten the subject or what fills it." });
+        const long = writeMessages({ data, subject: 'S', body: '{Place}', teacherIds: ['t-ben'], values: { Place: 'y'.repeat(32769) } });
+        expect(checkWritten(long, data).body).toBe("Ben Sample's message would be 32769 characters; Salesforce keeps 32768. Shorten the text or what fills it.");
+        expect(checkWritten(writeMessages({ data, subject: 'S', body: 'B', teacherIds: ['t-ana'] }), data)).toEqual({});
+        // A filled subject is one line.
+        expect(writeMessages({ data, subject: 'A {Place}', body: 'B', teacherIds: ['t-ana'], values: { Place: 'two\nlines' } })[0].subject).toBe('A two lines');
     });
 
     test('a written message is never Kvell\'s to change, discard or count as sent', () => {

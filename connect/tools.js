@@ -279,7 +279,7 @@ async function readMessages(session) {
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
     for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}: ${m.result || 'no reason given'}`);
-    lines.push('', `These are the drafts Kvell made when changes moved ${word('teachers', words)}; nothing has been sent. Sending is the person's: send_messages asks them first.`);
+    lines.push('', `These are the drafts waiting: those Kvell made when changes moved ${word('teachers', words)}, and any the person wrote themselves; nothing has been sent. Sending is the person's: send_messages asks them first.`);
     return { text: lines.join('\n') };
 }
 
@@ -461,7 +461,7 @@ async function sendMessages(session, args, ctx) {
     const sent = result.results.filter((r) => r.status === 'Sent');
     const failed = result.results.filter((r) => r.status !== 'Sent');
     const lines = [heading(session, today), `Sent ${count(sent.length, 'message', words)}.`];
-    for (const f of failed) lines.push(`Didn't go: to ${f.teacher}, ${shortDate(f.date)}: ${f.result}`);
+    for (const f of failed) lines.push(`Didn't go: to ${f.teacher}${f.date ? `, ${shortDate(f.date)}` : ''}: ${f.result}`);
     if (toCopy) lines.push(`${toCopy} to copy yourself, still in To send.`);
     return { text: lines.join('\n'), error: failed.length > 0 };
 }
@@ -497,7 +497,7 @@ export const TOOLS = [
     },
     {
         name: 'read_messages_to_send', title: 'Read messages to send', params: {}, required: [], run: readMessages,
-        description: 'The draft messages to teachers waiting in To send, each with its teacher, date, how it would go (by email, or to copy yourself, and why) and its text, and any that didn\'t go. It is what Kvell drafted when changes moved teachers. It is not sent: nothing is sent until the person says yes to send_messages.'
+        description: 'The draft messages to teachers waiting in To send, each with its teacher, date, how it would go (by email, or to copy yourself, and why) and its text, and any that didn\'t go. They are what Kvell drafted when changes moved teachers, and messages the person wrote themselves (some about no day). It is not sent: nothing is sent until the person says yes to send_messages.'
     },
     {
         name: 'read_history', title: 'Read the history', params: { date: DATE }, required: [], run: readHistory,
