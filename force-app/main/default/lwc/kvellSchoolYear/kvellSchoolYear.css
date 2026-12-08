@@ -23,28 +23,42 @@
     overflow-wrap: anywhere;
 }
 
-/* ---------- dropping in the school's calendar ---------- */
+/* ---------- dropping in the school's calendar (D112) ---------- */
 
 .import-body {
     display: grid;
     gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
+    padding: var(--kv-space-4);
+}
+
+/* Once a calendar is in, the box is one slim line, so the year takes the space. */
+.import_small .import-body {
+    padding: var(--kv-space-2);
 }
 
 /*
- * The drop zone: a sunken well with a solid line (dashes read as draft). While a file is over it, it
- * takes the chosen look: lightly shaded with a full outline (D73).
+ * The drop zone: a sunken well with a solid line (dashes read as draft), its one line and the button
+ * in its middle. While a file is over the card, it takes the chosen look: lightly shaded with a full
+ * outline (D73).
  */
 .drop {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: var(--kv-space-3);
-    padding: var(--kv-space-4);
+    padding: var(--kv-space-5) var(--kv-space-4);
     border: 1px solid var(--kv-line);
     border-radius: var(--kv-radius-small);
     background: var(--kv-well);
+    text-align: center;
     transition: background-color var(--kv-motion), box-shadow var(--kv-motion);
+}
+
+.drop_small {
+    justify-content: space-between;
+    padding: var(--kv-space-1) var(--kv-space-1) var(--kv-space-1) var(--kv-space-3);
+    text-align: start;
 }
 
 .drop_over {
@@ -53,9 +67,14 @@
 }
 
 .drop-words {
-    flex: 1 1 280px;
     margin: 0;
+    font-weight: 600;
+}
+
+.drop_small .drop-words {
     font-size: var(--kv-text-sm);
+    font-weight: 400;
+    color: var(--kv-muted);
 }
 
 /* The browser's own file input stays out of sight; "Choose a file" opens it. */
@@ -63,7 +82,6 @@
     display: none;
 }
 
-.import-body > .kv-label,
 .file-problem {
     margin: 0;
 }
@@ -73,7 +91,6 @@
     display: grid;
     gap: var(--kv-space-3);
     padding: var(--kv-space-4);
-    border-top: 1px solid var(--kv-line);
 }
 
 .review-head {
@@ -81,6 +98,17 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: var(--kv-space-2);
+}
+
+.review-title {
+    flex: 1 1 280px;
+}
+
+.review-file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--kv-space-2);
 }
 

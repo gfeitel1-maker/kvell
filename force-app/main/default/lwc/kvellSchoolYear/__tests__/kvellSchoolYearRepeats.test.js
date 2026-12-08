@@ -66,7 +66,7 @@ const fakeFile = (name, content) => new File([content], name);
 async function drop(el, file) {
     const event = new CustomEvent('drop', { cancelable: true });
     event.dataTransfer = { files: [file] };
-    $(el, '.drop').dispatchEvent(event);
+    $(el, '.import').dispatchEvent(event);
     await flush();
     await flush();
 }

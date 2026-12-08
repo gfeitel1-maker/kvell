@@ -29,6 +29,9 @@ function center(extra = {}, rest = {}) {
     return { ...data, ...rest };
 }
 
+// The first time: no special day for the whole center yet, only one room's trip (D112).
+const FIRST_TIME = () => center({ specialDays: [{ id: 's-pre', date: '2026-12-18', label: 'Pre-K trip', closed: true, roomIds: ['r-pre'] }] });
+
 const tokensOf = new WeakMap();
 function render(data = center(), today = MONDAY) {
     const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
@@ -51,6 +54,8 @@ const focused = (el) => {
 };
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
 const text = (el, s) => $(el, s)?.textContent;
+/** What a button's aria-describedby says, as a screen reader reads it. */
+const describedBy = (el, b) => (b.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => el.shadowRoot.querySelector(`[id="${id}"]`)?.textContent ?? '').join(' ');
 /**
  * SHOW-134: no Save to press. Asked for by hand (Enter in a box, or the special-day editor's own
  * finish), the change is sent now, as a Save press did.
@@ -93,7 +98,7 @@ function fakeFile(name, content, { size } = {}) {
 async function drop(el, file) {
     const event = new CustomEvent('drop', { cancelable: true });
     event.dataTransfer = { files: [file] };
-    $(el, '.drop').dispatchEvent(event);
+    $(el, '.import').dispatchEvent(event); // the whole card takes a file (D112), the list read included
     for (let i = 0; i < 4; i++) await flush(); // the file's bytes, then its rows
 }
 const ics = (...lines) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...lines.flat(), 'END:VCALENDAR'].join('\r\n');
@@ -597,10 +602,10 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect(rows(el)).toHaveLength(1);
     });
 
-    test('SETUP-43 an Excel workbook (.xlsx) is read like a CSV; the picker offers it, and the words say so', async () => {
+    test('SETUP-43 an Excel workbook (.xlsx) is read like a CSV; the picker offers it, and the button\'s description says so', async () => {
         const el = render();
         expect($(el, 'input[type="file"]').getAttribute('accept')).toBe('.ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv');
-        expect(text(el, '.drop-words')).toBe("Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv).");
+        expect(describedBy(el, $(el, '[data-action="choose-file"]'))).toMatch(/a spreadsheet \(\.xlsx or \.csv\)/);
         const book = writeWorkbook([{ name: 'Calendar', columns: [{ header: 'Date' }, { header: 'Event' }], rows: [['9/7/2026', 'Labor Day'], [], ['TBD', 'Field day'], ['12/23/2026', 'Early release at noon']] }]);
         await drop(el, fakeFile('year.xlsx', book));
         expect(text(el, '.file-problem')).toBeUndefined();
@@ -608,7 +613,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 4), and is not listed.']);
     });
 
-    test('SETUP-43 of two files dropped quickly, the later one is listed even if the first finishes last; a read finishing after Clear adds nothing', async () => {
+    test('SETUP-43 of two files dropped quickly, the later one is listed even if the first finishes last; a file dropped on a list replaces it', async () => {
         const readers = [];
         jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
             readers.push(this);
@@ -626,9 +631,11 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect(text(el, '.review-title')).toBe('From second.csv: 1 event in this school year');
         expect(rows(el).map((r) => r.name)).toEqual(['Labor Day']);
         await drop(el, fakeFile('third.csv', 'x'));
-        await click(el, '[data-action="clear-file"]');
-        await release(2, 'Date,Name\n11/11/2026,Veterans Day');
         expect($(el, '.review')).toBeNull();
+        expect(text(el, '.drop-words')).toBe('Reading third.csv…');
+        await release(2, 'Date,Name\n11/11/2026,Veterans Day');
+        expect(text(el, '.review-title')).toBe('From third.csv: 1 event in this school year');
+        expect(rows(el).map((r) => r.name)).toEqual(['Veterans Day']);
     });
 
     test('SETUP-43 an older Excel file (.xls) or a damaged workbook is refused in words saying what to do', async () => {
@@ -653,21 +660,120 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         expect($(el, '.review')).toBeNull();
     });
 
-    test('SETUP-43 a file held over the drop zone shades it; leaving or dropping nothing changes nothing', async () => {
-        const el = render();
+    test('SETUP-43 a file held over the card shades its drop box; moving within it keeps the shade, leaving or dropping nothing changes nothing', async () => {
+        const el = render(FIRST_TIME());
+        const card = $(el, '.import');
         const zone = $(el, '.drop');
         const over = new CustomEvent('dragover', { cancelable: true });
-        zone.dispatchEvent(over);
+        card.dispatchEvent(over);
         await flush();
         expect(over.defaultPrevented).toBe(true);
         expect(zone.className).toBe('drop drop_over');
-        zone.dispatchEvent(new CustomEvent('dragleave'));
+        // From the box onto its button: still over the card.
+        const within = new CustomEvent('dragleave');
+        within.relatedTarget = $(el, '[data-action="choose-file"]');
+        card.dispatchEvent(within);
+        await flush();
+        expect(zone.className).toBe('drop drop_over');
+        card.dispatchEvent(new CustomEvent('dragleave'));
         await flush();
         expect(zone.className).toBe('drop');
         const empty = new CustomEvent('drop', { cancelable: true });
-        zone.dispatchEvent(empty);
+        card.dispatchEvent(empty);
         await flush();
         expect($(el, '.review')).toBeNull();
+    });
+});
+
+describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a calendar is in', () => {
+    test('SETUP-43 the first time, one line and Choose a file: the kinds of file and that nothing is uploaded are said to screen readers, not on the screen', () => {
+        const el = render(FIRST_TIME());
+        expect($(el, '.import').className).toBe('kv-card kv-surface import');
+        expect($(el, '.import').getAttribute('aria-label')).toBe("The school's calendar");
+        expect(text(el, '.drop-words')).toBe("Drop the school's calendar here");
+        const choose = $(el, '[data-action="choose-file"]');
+        expect(choose.textContent).toBe('Choose a file');
+        expect(choose.className).toBe('kv-button kv-button_secondary kv-focus');
+        expect(describedBy(el, choose)).toBe("A calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv). Kvell reads it on this computer; it isn't uploaded anywhere.");
+        // No explainer on the screen: the box is its one line and its button.
+        expect($$(el, '.import p').map((p) => p.textContent)).toEqual(["Drop the school's calendar here"]);
+        expect($(el, '.drop').querySelectorAll('button')).toHaveLength(1);
+    });
+
+    test('SETUP-43 with a calendar in (a special day for the whole center in the year shown), the box is one slim line; a year without one, or only rooms\' days, has the full box', async () => {
+        const el = render(); // Thanksgiving and others, for the whole center
+        expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
+        expect($(el, '.drop').className).toBe('drop drop_small');
+        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect($(el, '[data-action="choose-file"]').className).toBe('kv-button kv-button_secondary kv-focus kv-button_small');
+        expect(describedBy(el, $(el, '[data-action="choose-file"]'))).toMatch(/^A calendar file \(\.ics/);
+        await click(el, '[data-nav="next"]');
+        expect(text(el, '.drop-words')).toBe("Drop the school's calendar here");
+        expect($(el, '.import').className).toBe('kv-card kv-surface import');
+        const rooms = render(FIRST_TIME());
+        expect(text(rooms, '.drop-words')).toBe("Drop the school's calendar here");
+    });
+
+    test('SETUP-43 SETUP-48 once the days from a file are added, the box is the slim line', async () => {
+        const el = render(FIRST_TIME());
+        await drop(el, fakeFile('x.csv', 'Date,Name\n11/26/2026,Thanksgiving'));
+        expect($(el, '.drop')).toBeNull();
+        await click(el, '[data-action="add-days"]');
+        await click(el, '[data-action="add-yes"]');
+        const held = FIRST_TIME();
+        held.center.specialDays.push({ id: 'n1', date: '2026-11-26', label: 'Thanksgiving', closed: true, openTime: null, closeTime: null, roomIds: [] });
+        await answer(el, held);
+        expect(text(el, '.kv-status')).toBe('Added 1 day to the calendar.');
+        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect($(el, '.import').className).toBe('kv-card kv-surface import import_small');
+    });
+
+    test('SETUP-43 while a file is read, the box names it, full size, and the status line says so; read, the list takes its place and focus goes to its title', async () => {
+        const readers = [];
+        jest.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function hold() {
+            readers.push(this);
+        });
+        const el = render();
+        await drop(el, fakeFile('school.ics', 'x'));
+        expect(text(el, '.drop-words')).toBe('Reading school.ics…');
+        expect($(el, '.drop').className).toBe('drop');
+        expect(text(el, '.kv-status')).toBe('Reading school.ics…');
+        Object.defineProperty(readers[0], 'result', { value: utf8Encode(SCHOOL).buffer });
+        readers[0].onload();
+        for (let k = 0; k < 4; k++) await flush();
+        expect($(el, '.drop')).toBeNull();
+        expect(text(el, '.review-title')).toBe('From school.ics: 8 events in this school year');
+        expect($(el, '.review-title').tagName).toBe('H2');
+        expect(focused(el)).toBe($(el, '.review-title'));
+        expect(text(el, '.kv-status')).toBe('');
+        expect(text(el, '.review-intro')).toMatch(/^Read on this computer, not uploaded\. .* Nothing is added until you add the days/);
+    });
+
+    test('SETUP-43 the list read has its file\'s name and Choose another file; a file dropped on it or chosen replaces it', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        const another = $(el, '[data-action="choose-file"]');
+        expect(another.textContent).toBe('Choose another file');
+        expect(describedBy(el, another)).toMatch(/^A calendar file \(\.ics/);
+        const input = $(el, 'input[type="file"]');
+        input.click = jest.fn();
+        await click(el, '[data-action="choose-file"]');
+        expect(input.click).toHaveBeenCalled();
+        await drop(el, fakeFile('dates.csv', 'Date,Name\n9/7/2026,Labor Day'));
+        expect(text(el, '.review-title')).toBe('From dates.csv: 1 event in this school year');
+        expect(rows(el).map((r) => r.name)).toEqual(['Labor Day']);
+    });
+
+    test('SETUP-43 a file refused is said in place, in the box, with the box ready for another', async () => {
+        const el = render();
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await drop(el, fakeFile('notes.pdf', '%PDF'));
+        expect($(el, '.review')).toBeNull();
+        expect(text(el, '.drop-words')).toBe('Drop another calendar here');
+        expect($(el, '.import-body .file-problem').getAttribute('role')).toBe('alert');
+        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Kvell reads calendar files/);
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        expect($(el, '.file-problem')).toBeNull();
     });
 });
 

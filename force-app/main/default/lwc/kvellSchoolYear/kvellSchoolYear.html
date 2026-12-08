@@ -2,23 +2,22 @@
     <div lwc:if={hasData} class="school-year kv-enter">
         <div class="kv-split">
             <div class="work">
-                <section class="kv-card kv-surface import" aria-labelledby="import-title">
-                    <div class="kv-list-head"><h2 id="import-title" class="kv-title">Drop in the school's calendar</h2></div>
-                    <div class="import-body">
-                        <div class={dropClass} ondragenter={dragOver} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
-                            <p class="drop-words">Drop the school's calendar here: a calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv).</p>
-                            <button class="kv-button kv-button_secondary kv-focus" data-action="choose-file" onclick={chooseFile}>Choose a file</button>
-                            <input type="file" class="file-input" accept=".ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
-                        </div>
-                        <p class="kv-label">Kvell reads the file on this computer; it isn't uploaded anywhere. Nothing is added until you check the list and add the days.</p>
-                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
-                    </div>
+                <!-- D112: the school's calendar, dropped in. The whole card takes a file; the box shows what it is
+                     (the kinds of file are in the picker and the button's description), small once a calendar is in,
+                     and the list read takes its place. -->
+                <section class={importClass} aria-label="The school's calendar" ondragenter={dragOver} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
+                    <span id="drop-about" class="sr">A calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv). Kvell reads it on this computer; it isn't uploaded anywhere.</span>
+                    <input type="file" class="file-input" accept=".ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
                     <div lwc:if={hasFile} class="review">
                         <div class="review-head">
-                            <h3 class="kv-title review-title" tabindex="-1">{review.title}</h3>
-                            <button class="kv-button kv-button_text kv-focus" data-action="clear-file" onclick={clearFile}>Clear the list</button>
+                            <h2 class="kv-title review-title" tabindex="-1">{review.title}</h2>
+                            <span class="review-file">
+                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="choose-file" aria-describedby="drop-about" onclick={chooseFile}>Choose another file</button>
+                                <button class="kv-button kv-button_text kv-focus" data-action="clear-file" onclick={clearFile}>Clear the list</button>
+                            </span>
                         </div>
-                        <p class="kv-label review-intro">Each guess is Kvell's reading of the event's name. Check them, and change any that are wrong. Days already on the calendar aren't added again.</p>
+                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
+                        <p class="kv-label review-intro">Read on this computer, not uploaded. Each guess is Kvell's reading of the event's name; change any that are wrong. Nothing is added until you add the days, and days already on the calendar aren't added again.</p>
                         <ul lwc:if={review.notes.length} class="review-notes">
                             <template for:each={review.notes} for:item="n">
                                 <li key={n.key} class="kv-label">{n.text}</li>
@@ -66,6 +65,13 @@
                                 <span lwc:if={review.needTime} class="kv-label">{review.needTime}</span>
                             </template>
                         </div>
+                    </div>
+                    <div lwc:else class="import-body">
+                        <div class={dropClass}>
+                            <p class="drop-words">{dropWords}</p>
+                            <button class={chooseClass} data-action="choose-file" aria-describedby="drop-about" onclick={chooseFile}>Choose a file</button>
+                        </div>
+                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
                     </div>
                 </section>
 
