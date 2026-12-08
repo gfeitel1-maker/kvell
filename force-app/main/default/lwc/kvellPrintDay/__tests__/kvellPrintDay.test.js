@@ -1,66 +1,85 @@
 import { roundUp } from 'c/kvellRoundUp';
-import { changedRooms, daySheet } from 'c/kvellPrintDay';
+import { daySheet, dailyPlan, summarySheet, planText } from 'c/kvellPrintDay';
 import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
 const cover = (teacherId, roomId, start, end) => ({ id: `c-${teacherId}-${start}`, teacherId, roomId, date: MONDAY, start, end });
 const SATURDAY = '2026-12-12';
-const planAction = (data, key) => roundUp({ data, today: MONDAY }).plan.find((a) => a.key === key);
 
-describe('SETUP-75 the rooms with changes or covers', () => {
-    test('SETUP-75 a usual day has none; a teacher out, a teacher gone to cover, a cover placed and a time marked fine each count their room', () => {
-        expect(changedRooms(smallCenter(), MONDAY)).toEqual([]);
-        // Ben out of Toddlers: Toddlers only (it is under too).
-        expect(changedRooms(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), MONDAY)).toEqual(['r-tod']);
-        // Ana leaves Toddlers to cover Pre-K: both rooms changed, in display order.
-        expect(changedRooms(smallCenter({ covers: [cover('t-ana', 'r-pre', '09:00', '10:00')] }), MONDAY)).toEqual(['r-tod', 'r-pre']);
-        // Cara, on shift in no room, covers Pre-K: only Pre-K.
-        expect(changedRooms(smallCenter({ covers: [cover('t-cara', 'r-pre', '09:00', '10:00')] }), MONDAY)).toEqual(['r-pre']);
-        // A time marked fine (D92) is a change to that room's day.
-        expect(changedRooms(smallCenter({ overrides: [{ id: 'o1', roomId: 'r-pre', date: MONDAY, start: '09:00', end: '10:00', by: 'Dana' }] }), MONDAY)).toEqual(['r-pre']);
-        // A room under on its usual schedule is listed, so nothing to act on is left off the paper.
-        const short = smallCenter();
-        short.usualBlocks = short.usualBlocks.filter((b) => b.id !== 'b2');
-        expect(changedRooms(short, MONDAY)).toEqual(['r-tod']);
+describe('SETUP-94 Today\'s plan: All rooms or Daily summary', () => {
+    test('SETUP-94 two choices, All rooms first, each saying what it holds in the center\'s words; unusable on a day not loaded', () => {
+        const plan = roundUp({ data: smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), today: MONDAY }).plan;
+        expect(plan).toEqual({
+            choices: [
+                { value: 'all', label: 'All rooms', note: 'One page per room, with no absence reason.' },
+                { value: 'summary', label: 'Daily summary', note: 'The day on one page, with no absence reason.' }
+            ],
+            defaultChoice: 'all',
+            disabled: false
+        });
+        const words = { rooms: 'classes', room: 'class', absence: 'out day' };
+        expect(roundUp({ data: smallCenter({ words }), today: MONDAY }).plan.choices.map((c) => [c.label, c.note])).toEqual([
+            ['All classes', 'One page per class, with no out day reason.'],
+            ['Daily summary', 'The day on one page, with no out day reason.']
+        ]);
+        expect(roundUp({ data: { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, today: MONDAY }).plan.disabled).toBe(true);
+        expect(roundUp({ data: smallCenter(), today: SATURDAY }).plan.disabled).toBe(true);
     });
 
-    test('SETUP-75 R1 a usual block the rules refuse puts nobody in a room, so their absence marks no room changed on the print or the day summary', () => {
+    test('SETUP-76 R1 a usual block the rules refuse puts nobody in a room, so their absence marks no one absent from it on the day summary', () => {
         // Cara, on shift in no room, also has a Pre-K block whose "effective until" isn't a date: it never applies (R1).
         const data = smallCenter({ absences: [absent('t-cara', '09:00', '11:00')] });
         data.usualBlocks = [...data.usualBlocks, { id: 'b5', teacherId: 't-cara', kind: 'room', roomId: 'r-pre', weekday: 1, start: '07:00', end: '18:00', effectiveUntil: 'next June' }];
-        expect(changedRooms(data, MONDAY)).toEqual([]);
         expect(daySheet(data, MONDAY).rooms.find((r) => r.id === 'r-pre').today).toBe('Fully staffed');
     });
+});
 
-    test('SETUP-75 a closed day, a day not loaded or no data has none; rooms with no order sort by name; the answer is kept per data set', () => {
-        expect(changedRooms(smallCenter({ absences: [absent('t-ben', '09:00', '11:00', { date: SATURDAY })] }), SATURDAY)).toEqual([]);
-        expect(changedRooms({ ...smallCenter({ absences: [absent('t-ben', null, null)] }), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY)).toEqual([]);
-        expect([changedRooms(null, MONDAY), changedRooms(smallCenter(), null)]).toEqual([[], []]);
-        const data = smallCenter({ covers: [cover('t-ana', 'r-pre', '09:00', '10:00')] });
-        data.rooms = data.rooms.map((r) => ({ ...r, displayOrder: undefined, name: r.id === 'r-pre' ? '  ' : 'Toddlers' }));
-        expect(changedRooms(data, MONDAY)).toEqual(['r-pre', 'r-tod']);
-        expect(changedRooms(data, MONDAY)).toBe(changedRooms(data, MONDAY));
+describe('SETUP-95 the plan as plain text, for Email and Text', () => {
+    const busy = () => {
+        const data = smallCenter({
+            absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })],
+            covers: [cover('t-cara', 'r-pre', '06:00', '10:00')],
+            requests: [{ id: 'q1', teacherId: 't-dov', status: 'new', startDate: MONDAY, text: 'PRIVATE-REQUEST' }]
+        });
+        data.center = { ...data.center, name: 'Maple Street Early Learning' };
+        return data;
+    };
+
+    test('SETUP-95 All rooms: the title as its subject, then each room with what it needs, its hours and each stretch with who is in it', () => {
+        const { subject, text } = planText(busy(), MONDAY, 'all');
+        expect(subject).toBe('Daily plan · Monday, December 7');
+        const lines = text.split('\n');
+        expect(lines.slice(0, 5)).toEqual(['Daily plan · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026', '', 'Toddlers']);
+        expect(lines[5]).toBe('Needs 2, 1 at nap, open 7:00 AM to 6:00 PM');
+        expect(lines).toContain('9:00 AM to 11:00 AM: 1 of 2 (1 under). Ana Example');
+        expect(lines).toContain('Pre-K');
+        expect(lines.some((l) => /Cara Float \(cover\)/.test(l))).toBe(true);
+        // The same facts as the paper, never a reason or a request's text (SETUP-10).
+        expect(text).not.toMatch(/PRIVATE/);
+        expect(dailyPlan(busy(), MONDAY).rooms.map((r) => r.name)).toEqual(['Toddlers', 'Pre-K']);
     });
 
-    test('SETUP-75 Print offers only the changed rooms first (with how many) when there are any, every room and the one page; with none, every room first', () => {
-        const print = planAction(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }), 'print');
-        expect([print.choices, print.defaultChoice, print.label, print.summaryLabel]).toEqual([
-            [
-                { value: 'changed', label: 'Only rooms with changes or covers (1)' },
-                { value: 'all', label: 'Every room (2)' },
-                { value: 'summary', label: 'A one-page day summary' }
-            ],
-            'changed', 'Print the daily plan', 'Print the day summary'
-        ]);
-        const calm = planAction(smallCenter(), 'print');
-        expect([calm.choices.map((c) => c.value), calm.defaultChoice]).toEqual([['all', 'summary'], 'all']);
-        const words = { rooms: 'classes', room: 'class', cover: 'sub', absent: 'away', absence: 'out day' };
-        const renamed = planAction(smallCenter({ words, absences: [absent('t-ben', '09:00', '11:00')] }), 'print');
-        expect(renamed.choices.map((c) => c.label)).toEqual(['Only classes with changes or subs (1)', 'Every class (2)', 'A one-page day summary']);
-        expect([renamed.note, renamed.summaryNote]).toEqual(['Prints one page per class, with no out day reason.', 'Prints the day on one page, with no out day reason.']);
-        const closed = roundUp({ data: smallCenter(), today: SATURDAY }).plan.find((a) => a.key === 'print');
-        expect([closed.disabled, closed.choices.map((c) => c.value)]).toEqual([true, ['all', 'summary']]);
+    test('SETUP-95 Daily summary: who is absent, the covers, the rooms under and every room in a line, in the center\'s words', () => {
+        const { subject, text } = planText(busy(), MONDAY, 'summary');
+        expect(subject).toBe('Day summary · Monday, December 7');
+        expect(text).toBe([
+            'Day summary · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026',
+            '', 'Absent today: Ben Sample',
+            '', 'Covers:', '- Cara Float in Pre-K, 7:00 AM to 10:00 AM',
+            '', 'Rooms under:', '- Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM',
+            '', 'Rooms:', '- Toddlers (Needs 2, 1 at nap): 1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample', '- Pre-K (Needs 1): Fully staffed; covering: Cara Float'
+        ].join('\n'));
+        const words = { absent: 'away', cover: 'sub', rooms: 'classes', room: 'class', under: 'short' };
+        const quiet = planText(smallCenter({ words }), MONDAY, 'summary').text.split('\n');
+        expect(quiet.slice(2)).toEqual(['', 'Away today: Nobody', '', 'Subs:', 'No subs placed.', '', 'Classes short:', 'Every class is fully staffed.', '',
+            'Classes:', '- Toddlers (Needs 2, 1 at nap): Fully staffed', '- Pre-K (Needs 1): Fully staffed']);
+    });
+
+    test('SETUP-95 a closed day, a day not loaded and no data say so or give nothing', () => {
+        expect(planText(smallCenter(), SATURDAY, 'all').text).toBe("Daily plan · Saturday, December 12\nSaturday, December 12, 2026\n\nToday is a closed day. The center doesn't open on Saturdays.");
+        expect(planText({ ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } }, MONDAY, 'summary').text).toBe("Day summary · Monday, December 7\nMonday, December 7, 2026\n\nToday's records aren't loaded yet.");
+        expect([planText(null, MONDAY, 'all'), planText(smallCenter(), null, 'summary'), dailyPlan(null, MONDAY), summarySheet(smallCenter(), null)]).toEqual([null, null, null, null]);
     });
 });
 
@@ -101,14 +120,14 @@ describe('SETUP-76 the day on one page', () => {
     });
 });
 
-describe('SHOW-90 Record absence on Today, and a plan of print and copy only', () => {
-    test('SHOW-90 the center\'s own Sick reason is handed on when its list has one; today\'s plan is print and copy (U8)', () => {
+describe('SHOW-90 the box for finding a teacher on Today, and a plan of print, email and text only', () => {
+    test('SHOW-90 the center\'s own Sick reason is handed on when its list has one; today\'s plan holds only its two choices (U8, D111)', () => {
         const reason = (data) => roundUp({ data, today: MONDAY }).absenceReason;
         expect(reason(smallCenter())).toBe('');
         const center = { ...smallCenter().center, absenceReasons: ['Vacation', ' sick ', 'Other'] };
         expect(reason(smallCenter({ center }))).toBe('sick');
         expect(reason(smallCenter({ center: { ...center, absenceReasons: ['Ill', 7] } }))).toBe('');
-        expect(roundUp({ data: smallCenter(), today: MONDAY }).plan.map((a) => a.key)).toEqual(['print', 'copy']);
+        expect(roundUp({ data: smallCenter(), today: MONDAY }).plan.choices.map((c) => c.value)).toEqual(['all', 'summary']);
     });
 });
 

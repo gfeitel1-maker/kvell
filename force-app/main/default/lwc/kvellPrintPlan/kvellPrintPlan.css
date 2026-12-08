@@ -95,7 +95,7 @@
     break-inside: avoid;
 }
 
-/* Which rooms are on the paper, when only the changed ones are (SETUP-75), said under the title. */
+/* A closed day with a special program running (SHOW-123), said under the title. */
 .scope {
     margin: -6pt 0 12pt;
 }

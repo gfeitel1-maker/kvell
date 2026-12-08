@@ -977,7 +977,7 @@ describe('SETUP-48 adding the days, asked first', () => {
             day1('2026-12-08', 'Early release', false, null, '12:00'),
             day1('2027-01-12', 'Delayed opening', false, '10:00', null)
         ];
-        expect(sent()).toEqual([{ type: 'saveRecords', changes }]);
+        expect(sent()).toEqual([{ type: 'saveRecords', fromFile: true, changes }]); // D115: no messages drafted for a file's days
         expect(text(el, '.kv-status')).toBe('Adding 4 days…');
         expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="add-days"]');

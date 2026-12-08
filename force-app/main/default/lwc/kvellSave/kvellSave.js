@@ -58,7 +58,7 @@ let groups = 0; // each action's own group id, so its history entries read toget
  */
 export function saveSequence(door, { now = () => Date.now() } = {}) {
     let tail = Promise.resolve();
-    const undoStack = []; // this sequence's own changes, newest last: { entryId, label }
+    const undoStack = []; // this sequence's own changes, newest last: { entryId, label, fromFile }
     const own = new Set(); // every history entry this sequence saved
     const group = () => `g${now()}-${++groups}`;
 
@@ -122,7 +122,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             // Done, or never possible now (someone changed it since): the next Undo goes to the one before.
             undoStack.pop();
         } else if (ok && described && answer.entryId) {
-            undoStack.push({ entryId: answer.entryId, label: described.label });
+            undoStack.push({ entryId: answer.entryId, label: described.label, fromFile: change.fromFile === true });
         }
         // Refused or not, the records are read again, around the dates the change was worked out
         // from, so what is shown is what Salesforce holds. When nothing was saved and they can't be
@@ -140,6 +140,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 : `The change is saved, but Kvell couldn't read the records again (${why}), so the screens may be behind and no ${word('messages', words)} were drafted for it. Reload the page to see it.`;
             return result(answer, ok, { drafts: [], problem, entryId: null });
         }
+        // D115: days added from a calendar file draft no messages, nor does undoing them.
+        if (undoing ? undoing.fromFile : change.fromFile === true) return result(answer, ok, { drafts: [], problem: '', entryId: null });
         const told = undoing ? undoneAsChange(answer.touched, after) : change;
         return result(answer, ok, await draftMessages(before, after, told));
     }

@@ -3,7 +3,7 @@
 /* Beside the app's list of screens: what needs attention, and actions (D72). */
 .home {
     display: grid;
-    /* The actions column is the side panel's one width (U8), so Print and Copy fit side by side. */
+    /* The actions column is the side panel's one width (U8), so Print, Email and Text fit side by side. */
     grid-template-columns: minmax(0, 1fr) var(--kv-panel-width);
     gap: var(--kv-space-5);
     align-items: start;
@@ -133,14 +133,25 @@
     justify-self: start;
 }
 
-/* What to print sits over the two buttons, in the column's rhythm. */
-.print-what {
+/* Which plan (All rooms, Daily summary) sits over the three buttons, in the column's rhythm. */
+.plan-which {
     margin-bottom: var(--kv-space-1);
 }
 
-/* U8: Print and Copy side by side (wrapping in a narrow column), each hint a line under them. */
+/* D111: Print, Email and Text side by side (wrapping in a narrow column), the hint a line under them. */
 .plan-buttons {
     margin-bottom: var(--kv-space-1);
+}
+
+/*
+ * Email and Text are links (mailto:, sms:) shaped like the Print button beside them: no underline,
+ * their words centred as a button's are, at any height (a phone's taller targets too).
+ */
+.plan-buttons a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
 }
 
 .hint {
@@ -148,7 +159,7 @@
 }
 
 /*
- * A phone (SHOW-69): one column with less padding, the search for Record absence in its card, and
+ * A phone (SHOW-69): one column with less padding, the box for finding a teacher in its card, and
  * each item's actions right under its line, the main one full width; nothing under 44px to press
  * (the shared phone rule).
  */
@@ -164,19 +175,27 @@
     }
 }
 
-/* Record absence's card lets the search's list of matches open over what follows, never clipped. */
+/*
+ * D113: a message's card (To send's own) heads the column; one put away while its Send or Don't
+ * send waits stays on the page out of sight, so its answer is still heard and said.
+ */
+.card-shown {
+    display: block;
+    min-width: 0;
+}
+
+.card-settling {
+    display: none;
+}
+
+/* The box for finding a teacher's card lets the search's list of matches open over what follows, never clipped. */
 .absence {
     overflow: visible;
 }
 
+/* D110: the card is just the box, on the card's own padding, with no heading or hint. */
 .find {
-    display: grid;
-    gap: var(--kv-space-2);
-    padding: 0 var(--kv-space-4) var(--kv-space-4);
-}
-
-.find .kv-label {
-    margin: 0;
+    padding: var(--kv-space-4);
 }
 
 .row-actions {

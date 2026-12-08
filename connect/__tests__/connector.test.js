@@ -262,7 +262,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
             { Id: 'm5', Teacher__c: 't-cara', Date__c: '2026-12-06', Status__c: 'Failed', Channel__c: 'Salesforce Email' }
         );
         const msgs = (await call('read_messages_to_send', {})).text;
-        expect(msgs).toContain('Messages to check in To send: 3');
+        expect(msgs).toContain('Messages waiting in To send: 3');
         expect(msgs).toContain('- To Ana Example, Tuesday, December 8, 2026. By email. Update; Changed since you edited.\n    Hi Ana,\n    You cover Infants 3.');
         expect(msgs).toContain('- To Dov Test, Tuesday, December 8, 2026. Can\'t go by email: Dov Test has no email address. Add one on teachers, or copy the message.');
         expect(msgs).toContain('- To Ben Sample, Monday, December 7, 2026. Copy it and send it yourself.');
