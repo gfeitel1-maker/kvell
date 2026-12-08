@@ -2154,7 +2154,8 @@ export default class KvellSchoolYear extends LightningElement {
             && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
             && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null)));
         const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
-        this.sendChange({ type: 'saveRecords', changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, {
+        // D115: a calendar file's days are known to everyone, so adding them drafts no messages.
+        this.sendChange({ type: 'saveRecords', fromFile: true, changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, {
             newDays: records,
             matches: holds,
             done: () => {
