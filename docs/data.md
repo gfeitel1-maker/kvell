@@ -29,13 +29,16 @@ Message and change-history objects come with the messages and history work (R16,
   Kvell's own Setup screen edits it, never the raw field.
 - **Children of a teacher, room or special day are master-detail.** Deleting the parent deletes
   them, and their sharing follows the parent.
-- **Lookups to rooms and age groups refuse deletion while in use.** Rooms and age groups are
-  deactivated, not deleted.
+- **Lookups to rooms and age groups refuse deletion while in use.** Rooms are deactivated, not
+  deleted. An age group can be removed (D114): Kvell's door first removes its room links and clears
+  it from the special programs that name it, each in the history so Undo brings them back
+  (ROOMS-47, ACCESS-3).
 - **Validation rules refuse what R11 refuses:** an end not after its start, and times off a
   5-minute mark. They also refuse a room block with no room, an effective-until before
   effective-from, and a special day that changes nothing.
-- **Teachers, rooms, age groups and the center can't be deleted by the admin permission set.**
-  They are deactivated instead, so a teacher's past usual weeks, absences and covers survive.
+- **Teachers, rooms and the center can't be deleted by the admin permission set.** They are
+  deactivated instead, so a teacher's past usual weeks, absences and covers survive. Age groups
+  can be deleted by any admin, whoever made them (D114, ACCESS-3), through the door as above.
 - **A cover can be moved to another teacher** without deleting it.
 - **A special program's days are a lookup, not master-detail** (D106): a program a day or a cover
   names can't be deleted from under it. Kvell's door removes a program's days with it (each in the

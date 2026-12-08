@@ -14,6 +14,7 @@
  * - a special program a cover staffs isn't removed (ACT-68), and one removed takes its days;
  * - a placed day that stops running on a date takes that date's covers (ACT-75);
  * - a special day removed takes its rooms; links become exactly those wanted (HIST-5);
+ * - an age group removed takes its room links and is cleared from programs naming it (ROOMS-47);
  * - Undo by the admin who made the change only, once, never over a newer change (HIST-8).
  * Not modelled: field types and validation rules, sharing and field access, support codes, and the
  * loader's date limits other than absences, covers and marked-fine rooms in range.
@@ -311,6 +312,21 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             for (const l of records.specialDayRooms.filter((x) => x.Special_Day__c === step.id)) {
                 out.push(entry('Kvell_Special_Day_Room__c', l.Id, 'delete', label, without(l), null));
                 remove('Kvell_Special_Day_Room__c', l.Id);
+            }
+        }
+        if (o === 'Kvell_Age_Group__c') {
+            // ROOMS-47: its room links go with it and the programs naming it are cleared, each kept for Undo.
+            for (const l of records.roomAgeGroups.filter((x) => x.Age_Group__c === step.id)) {
+                if (modified(l) > seen) throw changed(changedText(l, nameOf('Kvell_Room__c', l.Room__c)));
+                out.push(entry('Kvell_Room_Age_Group__c', l.Id, 'delete', label, without(l), null));
+            }
+            for (const p of records.programs.filter((x) => x.Age_Group__c === step.id)) {
+                if (modified(p) > seen) throw changed(changedText(p, p.Name));
+                out.push(entry('Kvell_Program__c', p.Id, 'update', p.Name, { Age_Group__c: step.id }, { Age_Group__c: null }));
+            }
+            for (const r of out) {
+                if (r.op === 'delete') remove(r.o, r.id);
+                else write(r.o, r.id, r.after);
             }
         }
         out.push(entry(o, step.id, 'delete', label, without(current), null));

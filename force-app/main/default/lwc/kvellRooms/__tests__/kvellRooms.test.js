@@ -124,7 +124,7 @@ describe('rooms list', () => {
         expect(all(el, '[data-list="rooms"] h3').map((h) => h.textContent)).toEqual(['No age group · 1', 'Odd group, (missing age group) · 1']);
         expect(rows(el, 'ageGroups').map(cells)).toEqual([['Odd group', '1 to ?, nap 1 to ? · used by 1 room', '']]);
         await chooseGroup(el, 'odd');
-        expect($(el, '[data-note="use"]').textContent).toBe('Used by Odd.');
+        expect(['childrenPerTeacher', 'napChildrenPerTeacher'].map((f) => $(el, `[data-field="${f}"]`).value)).toEqual(['0', '2.5']);
     });
 
     test('ROOMS-6 every age group with its children per teacher, nap figure ("same" when blank) and how many rooms use it, each a row button', () => {
@@ -250,9 +250,8 @@ describe('choosing and editing', () => {
         expect($(el, '[data-list="ageGroups"] button.kv-row[data-id="tod"]').getAttribute('aria-pressed')).toBe('true');
         expect(chosenRows(el, 'rooms')).toHaveLength(0);
         expect($(el, 'form h2').textContent).toBe('Toddlers');
-        expect($(el, '[data-note="use"]').textContent).toBe('Used by Toddlers, Mixed.');
         await chooseGroup(el, 'inf');
-        expect($(el, '[data-note="use"]').textContent).toBe('No room uses it yet.');
+        expect($(el, 'form h2').textContent).toBe('Infants');
     });
 });
 
@@ -605,7 +604,7 @@ describe('asked for a room or age group', () => {
         expect($(el, 'form h2').textContent).toBe('(no name)');
     });
 
-    test('ROOMS-4 a room is made inactive, never deleted; nothing on the screen deletes a room or an age group', async () => {
+    test('ROOMS-4 a room is made inactive, never deleted; nothing on the screen removes a room', async () => {
         const el = render();
         const handler = saved(el);
         await chooseRoom(el, 'r-pre');
@@ -614,10 +613,12 @@ describe('asked for a room or age group', () => {
         await tick($(el, '[data-field="active"]'), false);
         await submit(el);
         expect(handler.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecord', kind: 'room', record: { id: 'r-pre', active: false } });
-        await chooseGroup(el, 'pre');
-        expect($(el, 'form').textContent).toContain('Age groups are never deleted.');
         expect(all(el, 'button').map((b) => b.textContent).join('|')).not.toMatch(/delete|remove/i);
         expect(handler.mock.calls.every((c) => c[0].detail.change.type === 'saveRecord')).toBe(true);
+        // An age group can be removed (ROOMS-46); a room's editor never offers it.
+        await chooseGroup(el, 'pre');
+        expect($(el, 'form').textContent).not.toMatch(/never deleted/);
+        expect($(el, '[data-action="remove-age-group"]').textContent).toBe('Remove age group');
     });
 
     test('ROOMS-6 an age group is changed or added, with a blank nap figure meaning the same', async () => {
@@ -816,8 +817,8 @@ describe('words and access', () => {
         await submit(el);
         expect(errorOf(el, 'napEnd')[1]).toBe('Enter both rest times, or neither.');
         await chooseGroup(el, 'tod');
-        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Children per educator (required)', 'Rest children per educator']);
-        expect($(el, 'form').textContent).toContain('Age bands are never deleted.');
+        expect(all(el, 'form .kv-field > label').map((s) => s.textContent)).toEqual(['Name (required)', 'Class Ratio (required)', 'Rest Ratio']);
+        expect($(el, '[data-action="remove-age-group"]').textContent).toBe('Remove age band');
         expect($(el, '.editor-empty')).toBeNull();
     });
 
@@ -841,7 +842,7 @@ describe('words and access', () => {
         await chooseRoom(el, 'r-tod');
         expect($(el, 'fieldset legend').textContent).toBe('Children');
         await chooseGroup(el, 'tod');
-        expect($(el, 'form').textContent).toContain('Children are never deleted.');
+        expect($(el, '[data-action="remove-age-group"]').textContent).toBe('Remove child');
         expect(el.shadowRoot.textContent).not.toMatch(/childs/i);
     });
 
@@ -1493,5 +1494,200 @@ describe('D93 SHOW-134 round 5: a clear refusal made nothing', () => {
         await flush();
         await flush();
         expect([$(el, 'form h2').textContent, Boolean($(el, '[data-action="add-new"]')), handler.mock.calls.length]).toEqual(['New room', true, 1]);
+    });
+});
+
+describe('D114 age groups: Room Ratio and Nap Ratio, and removing one', () => {
+    /** smallCenter with a special program for Pre-K: Pre-K is used by 2 rooms and 1 program. */
+    const withProgram = (overrides = {}) => withExtras({ programs: [{ id: 'p1', name: 'Family Gym', ageGroupId: 'pre', childCount: 6 }], ...overrides });
+    const focused = (el) => el.shadowRoot.activeElement;
+
+    test('ROOMS-45 the ratio fields are "Room Ratio" (required) and "Nap Ratio", children per teacher, with no blank hint and no "used by"; the list rows stay as they are', async () => {
+        const el = render(withProgram());
+        const facts = rows(el, 'ageGroups').map((r) => cells(r)[1]);
+        expect(facts).toEqual(['1 to 4, nap 1 to 8 · used by 2 rooms', '1 to 10, nap same · used by 2 rooms', '1 to 3, nap 1 to 3 · used by 0 rooms']);
+        await chooseGroup(el, 'tod');
+        expect(all(el, 'form .kv-field > label').map((l) => l.textContent)).toEqual(['Name (required)', 'Room Ratio (required)', 'Nap Ratio']);
+        // Accessible names: each input is named by its own label, the required one marked so.
+        const room = $(el, '[data-field="childrenPerTeacher"]');
+        const nap = $(el, '[data-field="napChildrenPerTeacher"]');
+        expect([$(el, `label[for="${room.id}"]`).textContent, $(el, `label[for="${nap.id}"]`).textContent]).toEqual(['Room Ratio (required)', 'Nap Ratio']);
+        expect([room.getAttribute('aria-required'), nap.getAttribute('aria-required')]).toEqual(['true', null]);
+        // The unit stays clear: the Room Ratio's hint, tied to it; the Nap Ratio has none.
+        const hint = $(el, '[id^="hint-childrenPerTeacher"]');
+        expect([hint.textContent, room.getAttribute('aria-describedby')]).toEqual(['For 1 to 4, enter 4.', hint.id]);
+        expect(nap.getAttribute('aria-describedby')).toBeNull();
+        const form = $(el, 'form').textContent;
+        expect(form).not.toMatch(/blank|same as normal|used by|uses it|never deleted/i);
+        expect($(el, '[data-note]')).toBeNull();
+        expect(rows(el, 'ageGroups').map((r) => cells(r)[1])).toEqual(facts);
+    });
+
+    test('ROOMS-46 Remove age group asks first, naming the rooms and special programs that use it; Keep and Escape send nothing', async () => {
+        const el = render(withProgram());
+        const handler = saved(el);
+        await chooseGroup(el, 'pre');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        const asking = $(el, '.kv-ask');
+        expect([asking.getAttribute('role'), asking.getAttribute('aria-label')]).toEqual(['group', 'Remove age group']);
+        expect($(el, '.kv-ask p').textContent).toBe('Pre-K is used by 2 rooms and 1 special program. Remove it? They will have no age group until you choose one.');
+        expect(all(el, '.kv-ask button').map((b) => b.textContent)).toEqual(['Remove', 'Keep']);
+        expect(focused(el)).toBe($(el, '[data-confirm-remove]'));
+        $(el, '[data-action="keep-age-group"]').click();
+        await flush();
+        expect([$(el, '.kv-ask'), focused(el)]).toEqual([null, $(el, '[data-action="remove-age-group"]')]);
+        // Escape keeps too, and leaves the editor open.
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        $(el, '.kv-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flush();
+        expect([$(el, '.kv-ask'), $(el, 'form h2').textContent, focused(el)]).toEqual([null, 'Pre-K', $(el, '[data-action="remove-age-group"]')]);
+        expect(handler).not.toHaveBeenCalled();
+    });
+
+    test('ROOMS-46 one nothing uses asks only "Remove Infants?"; rooms only are said as rooms; a new age group has no Remove', async () => {
+        const el = render(withProgram());
+        await chooseGroup(el, 'inf');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        expect($(el, '.kv-ask p').textContent).toBe('Remove Infants?');
+        await chooseGroup(el, 'tod');
+        expect($(el, '.kv-ask')).toBeNull();
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        expect($(el, '.kv-ask p').textContent).toBe('Toddlers is used by 2 rooms. Remove it? They will have no age group until you choose one.');
+        $(el, '[data-action="add-age-group"]').click();
+        await flush();
+        expect([$(el, '[data-action="remove-age-group"]'), $(el, '.kv-ask')]).toEqual([null, null]);
+    });
+
+    test('ROOMS-46 Remove sends the one removal; once the records no longer hold it the editor closes, and Undo brings it back', async () => {
+        const data = withProgram();
+        const el = render(data);
+        const handler = saved(el);
+        await chooseGroup(el, 'pre');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        $(el, '[data-confirm-remove]').click();
+        await flush();
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(handler.mock.calls[0][0].detail.change).toEqual({ type: 'removeRecord', kind: 'ageGroup', id: 'pre', token: expect.any(String) });
+        // Waiting for its answer: said, and Remove isn't offered twice.
+        expect([$(el, '.kv-status').textContent, $(el, '[data-action="remove-age-group"]')]).toEqual(['Removing…', null]);
+        // The frame reloads (the door took the links and cleared the program, ROOMS-47), then answers.
+        const after = {
+            ...data,
+            ageGroups: data.ageGroups.filter((g) => g.id !== 'pre'),
+            rooms: data.rooms.map((r) => ({ ...r, ageGroupIds: (r.ageGroupIds ?? []).filter((id) => id !== 'pre') })),
+            programs: [{ ...data.programs[0], ageGroupId: null }]
+        };
+        el.data = after;
+        await answer(el, handler, 0);
+        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
+        expect(focused(el)).toBe($(el, '[data-action="add-age-group"]'));
+        expect(rows(el, 'ageGroups').map((r) => r.dataset.id)).toEqual(['tod', 'inf']);
+        // The room it was the only age group of now sits under "No age group" (ROOMS-1).
+        expect(all(el, '[data-list="rooms"] h3').map((h) => h.textContent)).toContain('No age group · 2');
+        // Undo (the frame's) brings the records back: the age group and its rooms return.
+        el.data = data;
+        await flush();
+        expect(rows(el, 'ageGroups').map(cells)[1]).toEqual(['Pre-K', '1 to 10, nap same · used by 2 rooms', '']);
+        expect(handler).toHaveBeenCalledTimes(1);
+    });
+
+    test('ROOMS-46 a refused removal keeps the editor open and says why in the refusal\'s words', async () => {
+        const el = render(withProgram());
+        const handler = saved(el);
+        await chooseGroup(el, 'pre');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        $(el, '[data-confirm-remove]').click();
+        await flush();
+        await answer(el, handler, 0, false, 'Jordan changed Toddlers 1 at 9:12 AM since you opened it. Nothing was saved.');
+        expect([$(el, 'form h2').textContent, $(el, '.kv-status').textContent]).toEqual(['Pre-K', "Pre-K wasn't removed: Jordan changed Toddlers 1 at 9:12 AM since you opened it. Nothing was saved."]);
+        expect($(el, '[data-action="remove-age-group"]')).not.toBeNull();
+    });
+});
+
+describe('ROOMS-48 review: a room never keeps an age group that is gone', () => {
+    const without = (data, id) => ({
+        ...data,
+        ageGroups: data.ageGroups.filter((g) => g.id !== id),
+        rooms: data.rooms.map((r) => ({ ...r, ageGroupIds: (r.ageGroupIds ?? []).filter((x) => x !== id) }))
+    });
+
+    test('ROOMS-48 a kept room draft ticking an age group removed elsewhere drops it on opening, says so, and its save never names it', async () => {
+        const data = withExtras();
+        const el = render(data);
+        const handler = saved(el);
+        await chooseRoom(el, 'r-tod');
+        // A change that can't be saved yet (no child count), and Pre-K ticked: kept, nothing sent.
+        await type(el, 'childCount', '');
+        await leave(el, 'childCount');
+        await tick($(el, 'fieldset input[data-id="pre"]'), true);
+        $(el, '[data-action="close"]').click();
+        await flush();
+        expect(handler).not.toHaveBeenCalled();
+        // Another admin removes Pre-K.
+        el.data = without(data, 'pre');
+        await flush();
+        await chooseRoom(el, 'r-tod');
+        expect($(el, '.kv-status').textContent).toBe('One age group was removed, so it is no longer chosen for Toddlers.');
+        expect(all(el, 'fieldset input').filter((i) => i.checked).map((i) => i.dataset.id)).toEqual(['tod']);
+        await type(el, 'childCount', '9');
+        await leave(el, 'childCount');
+        expect(handler).toHaveBeenCalledTimes(1);
+        expect(handler.mock.calls[0][0].detail.change.record).toMatchObject({ id: 'r-tod', childCount: 9, ageGroupIds: ['tod'] });
+    });
+
+    test('ROOMS-48 the open room\'s draft drops an age group removed on this screen, naming it, and the next save leaves it out', async () => {
+        const data = withExtras();
+        const el = render(data);
+        const handler = saved(el);
+        // Pre-K removed here first, its answer not back yet.
+        await chooseGroup(el, 'pre');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        $(el, '[data-confirm-remove]').click();
+        await flush();
+        // A room with Pre-K ticked in a draft that can't be saved yet.
+        await chooseRoom(el, 'r-tod');
+        await type(el, 'childCount', '');
+        await leave(el, 'childCount');
+        await tick($(el, 'fieldset input[data-id="pre"]'), true);
+        expect(handler).toHaveBeenCalledTimes(1);
+        // The records arrive without Pre-K: the draft drops it and says so by name.
+        el.data = without(data, 'pre');
+        await flush();
+        expect($(el, '.kv-status').textContent).toBe('Pre-K was removed, so it is no longer chosen for Toddlers.');
+        await type(el, 'childCount', '9');
+        await leave(el, 'childCount');
+        expect(handler.mock.calls[1][0].detail.change.record.ageGroupIds).toEqual(['tod']);
+    });
+
+    test('ROOMS-48 an age group the records still link the room to stays in its draft, so opening it sends nothing', async () => {
+        const el = render(withExtras({
+            rooms: [{ id: 'r1', name: 'Odd', active: true, childCount: 4, ageGroupIds: ['gone', 'tod'] }]
+        }));
+        const handler = saved(el);
+        await chooseRoom(el, 'r1');
+        await type(el, 'childCount', '5');
+        await leave(el, 'childCount');
+        expect(handler.mock.calls[0][0].detail.change.record.ageGroupIds).toEqual(['gone', 'tod']);
+        expect($(el, '.kv-status').textContent).toBe('Saving…');
+    });
+
+    test('ROOMS-46 a removal the door answered yes is removed, even when the records after it still hold it (their reload failed)', async () => {
+        const el = render(withExtras());
+        const handler = saved(el);
+        await chooseGroup(el, 'pre');
+        $(el, '[data-action="remove-age-group"]').click();
+        await flush();
+        $(el, '[data-confirm-remove]').click();
+        await flush();
+        await answer(el, handler, 0, true);
+        expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Removed Pre-K.']);
+        expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-age-group"]'));
     });
 });
