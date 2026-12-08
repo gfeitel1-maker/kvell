@@ -1,8 +1,8 @@
 # Kvell: teacher coverage (for the J)
 
 The project's rules and its code rules, in one file. `~/Dev/ECC Teacher App/CLAUDE.md` imports
-this file, so sessions started in the project folder load it too. Everything here is for this
-project only.
+this file, so sessions started in the project folder load it too. Change it by pull request like
+any other file. Everything here is for this project only.
 
 A program (Salesforce first, then Windows) an early childhood center's admin team uses to plan which teacher is in which
 room when, and to cover the day when teachers are out. Greg built the first version at the J; the
@@ -10,11 +10,12 @@ J owns it and will sell the finished product to other centers.
 
 ## Read the wiki first
 
-`~/Dev/ECC Teacher App/wiki/` (`../wiki/` from this repo) is the project's Obsidian vault. Read
-`wiki/decisions.md` before asking Greg anything about scope, users or direction: what is there is
-settled. When Greg decides something new, add it to `wiki/decisions.md` the same day and fix every
-page that said otherwise. Greg should never have to give the same instruction twice (Greg,
-2026-12-05). The vault's own rules are in `wiki/README.md`; it commits straight to `main`.
+`~/Dev/ECC Teacher App/wiki/` is the project's Obsidian vault; below, `wiki/…` means this vault,
+never `~/Dev/wiki`. Read `wiki/decisions.md` before asking Greg anything about scope, users or
+direction: what is there is settled. When Greg decides something new, add it to
+`wiki/decisions.md` the same day and fix every page that said otherwise. Greg should never have to
+give the same instruction twice (Greg, 2026-12-05). The vault's own rules are in `wiki/README.md`;
+the vault commits straight to `main` (kvell never does).
 
 ## Settled, in brief (details and dates in `wiki/decisions.md`)
 
@@ -44,6 +45,8 @@ page that said otherwise. Greg should never have to give the same instruction tw
   `--target-dev-hub kvell`); never use the Shoresh orgs, which are the CLI's defaults.
 
 ## Code
+
+Paths here are relative to the kvell repo (or the worktree you are in); run `mac-checks` there.
 
 - Branch and open a pull request for every change; never commit to `main`. The checks must pass
   and an independent review must be done before merging. For now the checks run on this Mac, not
