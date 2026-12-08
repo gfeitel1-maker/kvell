@@ -29,8 +29,19 @@ const BLANK = '';
  * `done` { status, count } once they are made; `close` when the admin closes it.
  */
 export default class KvellWriteMessage extends LightningElement {
-    @api today;
+    _today;
     records;
+
+    /** The center's today: the day {Day} starts on, until another is chosen. */
+    @api
+    get today() {
+        return this._today;
+    }
+    set today(value) {
+        this._today = value;
+        if (this.form && !this.form.date && value) this.form = { ...this.form, date: value };
+    }
+
     _saved;
     form = null;
     errors = {};
@@ -46,6 +57,7 @@ export default class KvellWriteMessage extends LightningElement {
     set data(value) {
         this.records = value;
         if (!this.form) this.form = kept(KEY)?.draft ?? this.blank();
+        if (!this.form.date && this._today) this.form = { ...this.form, date: this._today };
         // A teacher no longer listed (or made inactive) is no longer chosen.
         const active = new Set(this.teachers.map((t) => t.id));
         if (this.form.teacherIds.some((id) => !active.has(id))) this.form = { ...this.form, teacherIds: this.form.teacherIds.filter((id) => active.has(id)) };

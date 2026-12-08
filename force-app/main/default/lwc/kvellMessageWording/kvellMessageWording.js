@@ -636,7 +636,9 @@ const aTeacher = (words) => `a ${word('teacher', words)}`;
 /** The first line of a text with something to say, beyond its greeting: "There's a change to your day on {Day}." */
 function firstLine(text) {
     const lines = String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
-    const line = (lines.length > 1 && /^(hi|hello|dear)\b/i.test(lines[0]) ? lines[1] : lines[0]) ?? '';
+    // A greeting ("Hi {First name},", "Good morning {First name},") says nothing about which message it is.
+    const greeting = /^(hi|hello|dear|good (morning|afternoon|evening))\b/i.test(lines[0] ?? '') || /,$/.test(lines[0] ?? '');
+    const line = (lines.length > 1 && greeting ? lines[1] : lines[0]) ?? '';
     return line.length > 80 ? `${line.slice(0, 79)}…` : line;
 }
 

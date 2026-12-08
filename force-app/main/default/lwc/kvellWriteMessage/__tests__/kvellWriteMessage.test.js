@@ -145,8 +145,12 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         const el = mount('c-kvell-to-send', KvellToSend, { today: MONDAY, write: true });
         testHost(el, center());
         await flush();
-        expect($(el, 'c-kvell-write-message')).not.toBeNull();
-        $(el, 'c-kvell-write-message').dispatchEvent(new CustomEvent('close'));
+        const writer = $(el, 'c-kvell-write-message');
+        expect(writer).not.toBeNull();
+        // The day {Day} reads starts on the center's today, whatever order To send hands things over.
+        await setValue(writer, 'select[data-field="templateId"]', 'own-1', 'change');
+        expect($(writer, 'c-kvell-date-field').value).toBe(MONDAY);
+        writer.dispatchEvent(new CustomEvent('close'));
         await flush();
         expect($(el, 'c-kvell-write-message')).toBeNull();
     });
