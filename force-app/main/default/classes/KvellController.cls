@@ -123,6 +123,10 @@ public with sharing class KvellController {
             WHERE Status__c = 'Draft' OR (Status__c IN ('Sent', 'Failed') AND Sent_At__c >= :monthAgo)
             WITH USER_MODE ORDER BY Date__c, Id LIMIT 2000
         ]);
+        // The center's wording for Kvell's drafts and its ready-made messages, with fill-in fields (D116, MSG-44, MSG-46).
+        result.put('messageTemplates', [
+            SELECT Id, Name, Kind__c, Subject__c, Body__c, Fields__c FROM Kvell_Message_Template__c WITH USER_MODE ORDER BY Name, Id
+        ]);
         result.put('specialDayRooms', [
             SELECT Id, Special_Day__c, Room__c FROM Kvell_Special_Day_Room__c
             WHERE Special_Day__c IN :specialDays WITH USER_MODE ORDER BY Id

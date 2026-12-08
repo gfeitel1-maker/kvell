@@ -143,7 +143,8 @@ export function draftsFor({ before, after, change, today }) {
         for (const teacherId of ids) pairs.set(`${teacherId}|${t.date}`, { teacherId, date: t.date });
     }
     const out = [];
-    const messages = after.messages ?? [];
+    // MSG-49: a message the admin wrote is never Kvell's to change, nor counted as one sent about a change.
+    const messages = (after.messages ?? []).filter((m) => m.kind !== 'written');
     for (const { teacherId, date } of [...pairs.values()].sort((a, b) => (a.date + a.teacherId).localeCompare(b.date + b.teacherId))) {
         const teacher = (after.teachers ?? []).find((t) => t.id === teacherId);
         if (!teacher) continue;
@@ -201,12 +202,7 @@ export function parseDay(value) {
  * (D25); a teacher absent part of the day is told only that they are marked absent for those times.
  */
 export function compose({ data, teacher, date }, was, now, kind = 'new') {
-    const words = data.words;
-    const first = (teacher.name ?? '').trim().split(/\s+/)[0] || word('teacher', words);
-    const day = longDate(date);
     const plan = planDay(data, date);
-    const lines = [`Hi ${first},`, ''];
-    lines.push(kind === 'update' ? `Another change to your day on ${day}.` : `There's a change to your day on ${day}.`);
     const changed = changes(was, now).map((c) => {
         // Never "instead of not on the plan": time newly on the plan says so after it.
         if (c.was.every((w) => !w)) return `${times(c)}: now ${placeText(c.now, data, true)} (you weren't on the plan then)`;
@@ -214,22 +210,254 @@ export function compose({ data, teacher, date }, was, now, kind = 'new') {
         const before = [...new Set(c.was.map((w) => (w ? placeText(w, data, true) : 'off the plan')))];
         return `${times(c)}: now ${after}, instead of ${listed(before)}`;
     });
-    if (changed.length) lines.push('', 'What changed:', ...changed.map((l) => `- ${l}`));
-    lines.push('');
     // MSG-36: on a closed day with a special program running, where they are in it is still told.
     const status = dayStatus(plan);
-    if (status === 'closed' || (status === 'programsOnly' && !now.length)) lines.push(`The center is closed that day.`);
-    else if (!now.length) lines.push(`You aren't on the plan that day.`);
-    else lines.push('Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`));
-    lines.push('', 'Thank you,', (data.center?.name ?? '').trim() || 'Kvell');
-    const subject = kind === 'update' ? `Update: your day on ${day}` : `A change to your day on ${day}`;
-    return { subject, text: lines.join('\n') };
+    let where;
+    if (status === 'closed' || (status === 'programsOnly' && !now.length)) where = `The center is closed that day.`;
+    else if (!now.length) where = `You aren't on the plan that day.`;
+    else where = ['Where you are that day:', ...now.map((s) => `- ${times(s)}: ${placeText(s, data, false)}`)].join('\n');
+    // MSG-44: the center's own wording for this kind, or Kvell's, with its fill-in fields filled.
+    const values = {
+        ...standardValues(data, teacher, date),
+        [FIELDS.changes]: changed.length ? ['What changed:', ...changed.map((l) => `- ${l}`)].join('\n') : '',
+        [FIELDS.where]: where
+    };
+    const wording = wordingFor(data, kind === 'update' ? 'update' : 'change');
+    return { subject: fillLine(wording.subject, values), text: fill(wording.body, values) };
 }
 
-/** An edited message whose day went back to how it was: what Kvell would now say (MSG-6). */
+/** An edited message whose day went back to how it was: what Kvell would now say (MSG-6), in the center's wording (MSG-44). */
 function backText({ data, teacher, date }) {
-    const first = (teacher.name ?? '').trim().split(/\s+/)[0] || word('teacher', data.words);
-    return `Hi ${first},\n\nYour day on ${longDate(date)} is back to how it was. Nothing has changed after all.\n\nThank you,\n${(data.center?.name ?? '').trim() || 'Kvell'}`;
+    return fill(wordingFor(data, 'back').body, standardValues(data, teacher, date));
+}
+
+// ---------- wording with fill-in fields (D116) ----------
+
+/** The fill-in fields Kvell knows, by the words shown on their chips and written in a text: "{First name}". */
+export const FIELDS = Object.freeze({
+    firstName: 'First name',
+    day: 'Day',
+    changes: 'What changed',
+    where: 'Where they are',
+    center: 'Center'
+});
+
+/** Kvell's own drafts, each kind a wording a center can change (MSG-44): a change, a change after one was sent, and a day back to how it was. */
+export const WORDING_KINDS = Object.freeze(['change', 'update', 'back']);
+
+/** The fill-in fields each kind of wording can use; a center's own message (`own`) adds the fields it defines (MSG-46). */
+export const KIND_FIELDS = Object.freeze({
+    change: [FIELDS.firstName, FIELDS.day, FIELDS.changes, FIELDS.where, FIELDS.center],
+    update: [FIELDS.firstName, FIELDS.day, FIELDS.changes, FIELDS.where, FIELDS.center],
+    back: [FIELDS.firstName, FIELDS.day, FIELDS.center],
+    own: [FIELDS.firstName, FIELDS.day, FIELDS.center]
+});
+
+/** Kvell's own wording for each kind (MSG-8): what a draft starts from until the center changes it, and after "Back to Kvell's wording". */
+export const KVELL_WORDING = Object.freeze({
+    change: Object.freeze({
+        subject: 'A change to your day on {Day}',
+        body: "Hi {First name},\n\nThere's a change to your day on {Day}.\n\n{What changed}\n\n{Where they are}\n\nThank you,\n{Center}"
+    }),
+    update: Object.freeze({
+        subject: 'Update: your day on {Day}',
+        body: 'Hi {First name},\n\nAnother change to your day on {Day}.\n\n{What changed}\n\n{Where they are}\n\nThank you,\n{Center}'
+    }),
+    // A day back to how it was changes only an edited message's "Kvell's text", never its subject (MSG-6).
+    back: Object.freeze({
+        subject: '',
+        body: 'Hi {First name},\n\nYour day on {Day} is back to how it was. Nothing has changed after all.\n\nThank you,\n{Center}'
+    })
+});
+
+/** The most fill-in fields a center's own message may define, and the longest name of one. */
+export const MAX_OWN_FIELDS = 10;
+export const FIELD_MAX = 40;
+
+const TOKEN = /\{([^{}\n]{1,60})\}/g;
+const keyOf = (label) => String(label ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The fill-in fields a text uses, as written and in order, each once: "Hi {First name}" gives ["First name"]. */
+export function fieldsIn(text) {
+    const seen = new Map();
+    for (const m of String(text ?? '').matchAll(TOKEN)) {
+        const label = m[1].trim().replace(/\s+/g, ' ');
+        if (label && !seen.has(keyOf(label))) seen.set(keyOf(label), label);
+    }
+    return [...seen.values()];
+}
+
+/** Whether `label` is one of `fields` (case and spacing aside). */
+export function isField(label, fields) {
+    return (fields ?? []).some((f) => keyOf(f) === keyOf(label));
+}
+
+/** The center's wording for a kind of Kvell's draft, or Kvell's own (MSG-44, MSG-45): { id?, subject, body, own }. The first by id wins. */
+export function wordingFor(data, kind) {
+    const mine = (data?.messageTemplates ?? [])
+        .filter((t) => t.kind === kind && String(t.body ?? '').trim())
+        .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0];
+    const kvell = KVELL_WORDING[kind];
+    if (!mine) return { subject: kvell.subject, body: kvell.body, own: false };
+    return { id: mine.id, subject: kind === 'back' ? '' : String(mine.subject ?? '').trim() || kvell.subject, body: mine.body, own: true };
+}
+
+/** The center's own ready-made messages (MSG-46), by name. */
+export function ownMessages(data) {
+    return (data?.messageTemplates ?? []).filter((t) => t.kind === 'own').sort((a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')) || String(a.id).localeCompare(String(b.id)));
+}
+
+/** First name, the day and the center: the fields every message knows (MSG-44, MSG-48). The day is blank without a date. */
+export function standardValues(data, teacher, date) {
+    const first = String(teacher?.name ?? '').trim().split(/\s+/)[0] || word('teacher', data?.words);
+    return {
+        [FIELDS.firstName]: first,
+        [FIELDS.day]: date ? longDate(date) : '',
+        [FIELDS.center]: String(data?.center?.name ?? '').trim() || 'Kvell'
+    };
+}
+
+/**
+ * MSG-44: a text with its fill-in fields filled from `values` (by label, case and spacing aside). A
+ * field with no value is left as written ("{Mood}"), so the admin sees it before sending (D30); a field
+ * alone on its line whose value is blank takes its line out, with one blank line next to it, so an empty
+ * "{What changed}" leaves no gap.
+ */
+export function fill(text, values = {}) {
+    const known = new Map(Object.entries(values).map(([k, v]) => [keyOf(k), v === null || v === undefined ? '' : String(v)]));
+    const lines = String(text ?? '').split('\n');
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const only = /^\s*\{([^{}\n]{1,60})\}\s*$/.exec(lines[i]);
+        if (only && known.has(keyOf(only[1])) && known.get(keyOf(only[1])) === '') {
+            // Its line goes, and with it one of the blank lines around it.
+            if (out.length && out[out.length - 1].trim() === '' && (lines[i + 1] ?? '').trim() === '') i++;
+            continue;
+        }
+        out.push(fillLine(lines[i], values, known));
+    }
+    return out.join('\n');
+}
+
+/** One line (a subject) filled; a field with no value is left as written. */
+export function fillLine(text, values = {}, known) {
+    const map = known ?? new Map(Object.entries(values).map(([k, v]) => [keyOf(k), v === null || v === undefined ? '' : String(v)]));
+    return String(text ?? '').replace(TOKEN, (whole, label) => (map.has(keyOf(label)) ? map.get(keyOf(label)) : whole));
+}
+
+/**
+ * MSG-44, MSG-46, MSG-47: what is wrong with a wording before it is saved, in words, by field:
+ * { name?, subject?, body?, fields? }. `kind`: a kind of Kvell's draft, or 'own' for a center's
+ * message, which needs a name not taken by another (`others`, the other messages' names) and may
+ * define its own fill-in fields (`draft.fields`, one per line).
+ */
+export function checkWording(draft, { kind, words, others = [] } = {}) {
+    const errors = {};
+    const own = kind === 'own';
+    const defined = own ? ownFields(draft.fields) : [];
+    const allowed = [...KIND_FIELDS[kind] ?? KIND_FIELDS.own, ...defined];
+    const message = word('message', words);
+    if (own) {
+        const name = String(draft.name ?? '').trim();
+        if (!name) errors.name = `Give the ${message} a name.`;
+        else if (name.length > 80) errors.name = 'Keep the name to 80 characters.';
+        else if (others.some((o) => keyOf(o) === keyOf(name))) errors.name = `There's already a ${message} called ${name}.`;
+        const problem = fieldsProblem(draft.fields);
+        if (problem) errors.fields = problem;
+    }
+    const subject = String(draft.subject ?? '');
+    if (subject.length > 255) errors.subject = 'Keep the subject to 255 characters.';
+    const strange = (text) => fieldsIn(text).filter((f) => !isField(f, allowed));
+    if (!errors.subject && kind !== 'back' && strange(subject).length) errors.subject = strangeWords(strange(subject), own);
+    const body = String(draft.body ?? '');
+    if (!body.trim()) errors.body = own ? `Write the ${message}.` : `The text can't be empty. Write something, or go back to Kvell's wording.`;
+    else if (body.length > 32000) errors.body = 'Keep the text shorter.';
+    else if (strange(body).length) errors.body = strangeWords(strange(body), own);
+    return errors;
+}
+
+function strangeWords(list, own) {
+    const named = list.map((f) => `{${f}}`).join(' and ');
+    const one = list.length === 1;
+    const fix = own ? 'Add it to the fill-in fields below, or change it.' : 'Use the fill-in fields above the box.';
+    return `${named} ${one ? "isn't a fill-in field" : "aren't fill-in fields"}. ${fix}`;
+}
+
+/** A center's own fill-in fields, from their text (one per line), each once, blanks left out. */
+export function ownFields(text) {
+    const out = [];
+    for (const raw of (Array.isArray(text) ? text : String(text ?? '').split('\n'))) {
+        const label = String(raw).trim().replace(/\s+/g, ' ');
+        if (label && !out.some((f) => keyOf(f) === keyOf(label))) out.push(label);
+    }
+    return out;
+}
+
+/** What is wrong with a center's own fill-in fields (MSG-46), or ''. */
+export function fieldsProblem(text) {
+    const list = ownFields(text);
+    if (list.length > MAX_OWN_FIELDS) return `Up to ${MAX_OWN_FIELDS} fill-in fields.`;
+    const long = list.find((f) => f.length > FIELD_MAX);
+    if (long) return `Keep each fill-in field to ${FIELD_MAX} characters.`;
+    const braces = list.find((f) => /[{}]/.test(f));
+    if (braces) return `Write a field's name without { and }: ${braces.replace(/[{}]/g, '')}.`;
+    const taken = list.find((f) => isField(f, KIND_FIELDS.own));
+    if (taken) return `${taken} is already a fill-in field.`;
+    return '';
+}
+
+/**
+ * MSG-48: the teachers working in a room: those whose usual schedule places them there on `date` or
+ * later (blocks still in effect), active ones only, by name. "By room" in Write a message adds them.
+ */
+export function teachersInRoom(data, roomId, date) {
+    const ids = new Set((data?.usualBlocks ?? [])
+        .filter((b) => b.kind === 'room' && b.roomId === roomId && (!b.effectiveUntil || !date || b.effectiveUntil >= date))
+        .map((b) => b.teacherId));
+    return (data?.teachers ?? []).filter((t) => ids.has(t.id) && t.active !== false).map((t) => t.id);
+}
+
+/**
+ * MSG-48, MSG-49: what stops messages being written, by field: { teachers?, day?, subject?, body?,
+ * ['field:<label>']? }. Every fill-in field the text uses beyond first name, the day and the center
+ * is a box in the form and must be filled; the day must be chosen when the text uses it.
+ */
+export function checkWriting({ subject, body, teacherIds, date, values = {} }, words) {
+    const errors = {};
+    if (!(teacherIds ?? []).length) errors.teachers = `Choose at least one ${word('teacher', words)}.`;
+    if (String(subject ?? '').length > 255) errors.subject = 'Keep the subject to 255 characters.';
+    if (!String(body ?? '').trim()) errors.body = `Write the ${word('message', words)}.`;
+    const used = fieldsIn(`${subject ?? ''}\n${body ?? ''}`);
+    if (isField(FIELDS.day, used) && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) errors.day = 'Choose the day: the text says {Day}.';
+    for (const f of formFields(subject, body)) {
+        if (!String(values[f] ?? '').trim()) errors[`field:${f}`] = `Fill in ${f}.`;
+    }
+    return errors;
+}
+
+/** The boxes Write a message's form shows: every fill-in field the text uses beyond first name, the day and the center (MSG-48). */
+export function formFields(subject, body) {
+    return fieldsIn(`${subject ?? ''}\n${body ?? ''}`).filter((f) => !isField(f, KIND_FIELDS.own) && !isField(f, [FIELDS.changes, FIELDS.where]));
+}
+
+/**
+ * MSG-49: one draft per teacher chosen, the text filled for each (their first name, the day, the
+ * center and the form's values), by the teacher's channel (MSG-4); kind "written", about the day
+ * chosen or none. Nothing is sent (D30): they wait in To send as Kvell's drafts do.
+ */
+export function writeMessages({ data, subject, body, teacherIds, date, values = {} }) {
+    const out = [];
+    for (const id of teacherIds ?? []) {
+        const teacher = (data?.teachers ?? []).find((t) => t.id === id);
+        if (!teacher) continue;
+        const filled = { ...values, ...standardValues(data, teacher, date) };
+        const text = fill(body, filled).trim();
+        out.push({
+            teacherId: id, date: date || null, status: 'draft', kind: 'written', channel: channelFor(teacher, data?.center),
+            subject: fillLine(subject, filled).trim(), body: text, kvellText: text, edited: false, changedSinceEdit: false
+        });
+    }
+    return out;
 }
 
 const STEP = 5;

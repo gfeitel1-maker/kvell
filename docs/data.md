@@ -19,7 +19,10 @@ Kvell's records, as built in `force-app/main/default/objects/`. The spec's data 
 | `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | none |
 | `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Program (lookup, restrict delete) |
 
-Message and change-history objects come with the messages and history work (R16, R18).
+| `Kvell_Message__c` | A message to a teacher: date (blank for one the admin wrote about no day, MSG-49), kind (New, Update, or Written by the admin), subject, text, Kvell's text, channel, status, who sent it | Teacher |
+| `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | none |
+
+The change history and the support log are `Kvell_Change__c` and `Kvell_Support_Log__c` (R16, HIST).
 
 ## Choices made while building (for review)
 
@@ -44,6 +47,17 @@ Message and change-history objects come with the messages and history work (R16,
   names can't be deleted from under it. Kvell's door removes a program's days with it (each in the
   history, so Undo brings them back) and refuses to remove a program a cover staffs (ACT-68). Like
   special days, any admin may change or remove any program or program day (ACCESS-37).
+- **Message wording is one object for both kinds** (D116, DATA-38). The wording of Kvell's own drafts
+  is a record of kind Change, Update or Back, made the first time the center changes it and removed by
+  "Back to Kvell's wording"; with none, Kvell's own wording in `kvellMessages` is used. A ready-made
+  message is a record of kind Own. Fill-in fields are written in the text itself, in braces
+  (`{First name}`), so the text reads as the teacher will read it; a ready-made message's own fields
+  are listed one per line. Like special days, the records are the center's: any admin may change or
+  remove one (ACCESS-39), through the door, so Undo takes it back.
+- **A message's date is optional** (MSG-49, MSG-50). Kvell's drafts always have one (one unsent
+  message per teacher and day); a message the admin writes has the day chosen for its `{Day}`, or
+  none. Written messages are kind Written, which Kvell never redrafts or discards. Messages are never
+  deleted, so writing them isn't offered to Undo; Don't send takes one back.
 - **Required:** the center's time zone, open weekdays and hours; each room's child count.
 - **Not prevented at the data level yet:** two daily counts for one room and date, the same age
   group linked to a room twice, or more than one center record. The screens will prevent these.
@@ -101,6 +115,7 @@ wall-clock time; dates are "YYYY-MM-DD"; weekdays are 1 (Monday) to 7 (Sunday).
 | `programs` | `{ id, name, active, roomId, place, start, end, ageGroupId, childCount, staffNeeded }`: a special program (D106); either `ageGroupId` with `childCount`, or `staffNeeded` (R28) |
 | `programDays` | `{ id, programId, date, repeatUntil, skippedDates, start, end }`: a program placed on a date, repeating weekly as a special day does (R27); blank times are the program's usual ones |
 | `words` | the center's renamed words (not read by the rules; for the screens) |
+| `messageTemplates` | `{ id, name, kind: 'change' / 'update' / 'back' / 'own', subject, body, fields }`: the center's message wording (not read by the rules; for messages, D116) |
 
 A missing `active` means active. Anything that doesn't fit is shown as a problem, never dropped
 quietly (docs/rules.md, "Problem kinds").

@@ -18,12 +18,21 @@ import { placeName, coverPlaceId } from 'c/coveragePlaces';
 const AREAS = {
     cover: 'Covers', absence: 'Absences', usualBlock: 'Schedules', room: 'Rooms', ageGroup: 'Rooms', dailyCount: 'Rooms',
     teacher: 'Teachers', center: 'Setup', specialDay: 'Setup', request: 'Requests', message: 'Messages', override: 'Rooms',
-    program: 'Setup', programDay: 'Setup'
+    program: 'Setup', programDay: 'Setup', messageTemplate: 'Messages'
 };
 const HELD = {
     ageGroup: 'ageGroups', room: 'rooms', teacher: 'teachers', usualBlock: 'usualBlocks', absence: 'absences', cover: 'covers', request: 'requests',
-    message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays'
+    message: 'messages', dailyCount: 'dailyCounts', override: 'overrides', program: 'programs', programDay: 'programDays',
+    messageTemplate: 'messageTemplates'
 };
+
+/** HIST-20: what each kind of Kvell's drafts is about, as its wording is named ("Kvell's wording for a change"). */
+const WORDING_NAMES = { change: 'a change', update: 'another change, after one was sent', back: 'a day back to how it was' };
+
+/** HIST-20: what the center's ready-made messages are called, in its words: "ready-made messages". */
+export function readyMade(words, plural = true) {
+    return `ready-made ${word(plural ? 'messages' : 'message', words)}`;
+}
 
 /** "2026-12-08" as " on Tuesday, December 8"; nothing for a missing date. */
 function onDay(date) {
@@ -81,6 +90,9 @@ export function recordName(part, data) {
             return `the fine mark on ${nameOf(data?.rooms, r.roomId)}`;
         case 'center':
             return "the center's settings";
+        case 'messageTemplate':
+            if (r.kind === 'own') return r.name?.trim() || `the ${readyMade(words, false)}`;
+            return `Kvell's wording for ${WORDING_NAMES[r.kind] ?? `a ${word('message', words)}`}`;
         default:
             return r.name?.trim() || `the ${word(part.kind, words)}`;
     }
@@ -141,6 +153,16 @@ function partLabel(part, data) {
         case 'request':
             if (verb === 'Added') return `Added ${aWord('request', words)} from ${teacher}`;
             return `${r.status === 'setAside' ? 'Set aside' : 'Changed'} ${teacher}'s ${word('request', words)}`;
+        case 'messageTemplate': {
+            // HIST-20: "Added a ready-made message, Staff meeting"; a Kvell kind's wording changed, or put back.
+            if (r.kind === 'own') {
+                if (verb === 'Added') return `Added a ${readyMade(words, false)}, ${recordName(part, data)}`;
+                return `${verb} the ${readyMade(words, false)} ${recordName(part, data)}`;
+            }
+            const about = WORDING_NAMES[r.kind] ?? `a ${word('message', words)}`;
+            if (verb === 'Removed') return `Put back Kvell's wording for ${word('messages', words)} about ${about}`;
+            return `Changed the wording of ${word('messages', words)} about ${about}`;
+        }
         case 'message':
             if (verb === 'Added') return `Drafted ${aWord('message', words)} to ${teacher}${onDay(r.date)}`;
             return `${r.status === 'discarded' ? "Didn't send" : 'Changed'} the ${word('message', words)} to ${teacher}${onDay(r.date)}`;
@@ -165,6 +187,11 @@ export function describeChange(change, data) {
     }
     const parts = partsOf(change);
     if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
+    if (change.written) {
+        // HIST-20, MSG-49: messages the admin wrote, one per teacher: "Wrote 3 messages: Staff meeting".
+        const what = String(change.name ?? '').trim();
+        return { label: `Wrote ${count(parts.length, 'message', words)}${what ? `: ${what}` : ''}`, area: 'Messages', action: 'Added' };
+    }
     const action = parts.every((p) => p.type === 'saveRecord' && !p.record?.id && p.kind !== 'center') ? 'Added' : parts.every((p) => p.type === 'removeRecord') ? 'Removed' : 'Changed';
     const accepted = parts.find((p) => p.kind === 'request' && p.type === 'saveRecord' && p.record?.status === 'accepted');
     if (accepted) {

@@ -18,6 +18,7 @@ export function emptyExampleCenter() {
         overrides: [],
         requests: [],
         messages: [],
+        messageTemplates: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }

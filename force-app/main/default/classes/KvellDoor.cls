@@ -22,7 +22,7 @@ public with sharing class KvellDoor {
         'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Room_Age_Group__c', 'Kvell_Daily_Count__c',
         'Kvell_Teacher__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Special_Day__c',
         'Kvell_Special_Day_Room__c', 'Kvell_Request__c', 'Kvell_Message__c', 'Kvell_Override__c',
-        'Kvell_Program__c', 'Kvell_Program_Day__c'
+        'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c'
     };
     private static final Set<String> AREAS = new Set<String>{ 'Covers', 'Absences', 'Schedules', 'Rooms', 'Teachers', 'Setup', 'Requests', 'Messages' };
     private static final Set<String> ACTIONS = new Set<String>{ 'Added', 'Changed', 'Removed', 'Sent', 'Undone' };

@@ -17,7 +17,7 @@ import { apiNameOf } from 'c/kvellRecords';
 const LOAD_ORDER = [
     ['centers', 'center'], ['ageGroups', 'ageGroup'], ['rooms', 'room'], ['roomAgeGroups', 'roomAgeGroup'], ['teachers', 'teacher'],
     ['usualBlocks', 'usualBlock'], ['absences', 'absence'], ['programs', 'program'], ['programDays', 'programDay'], ['covers', 'cover'],
-    ['specialDays', 'specialDay'], ['specialDayRooms', 'specialDayRoom']
+    ['specialDays', 'specialDay'], ['specialDayRooms', 'specialDayRoom'], ['messageTemplates', 'messageTemplate']
 ];
 
 /** The import refuses more than 200 records in one file. */
@@ -85,7 +85,9 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
             repeatUntil: moved(d.repeatUntil),
             skippedDates: (d.skippedDates ?? []).map(moved)
         })),
-        covers: data.covers.map((v) => ({ ...v, id: refOf(v.id), teacherId: at(v.teacherId), roomId: at(v.roomId), programId: at(v.programId), date: on(v.date) }))
+        covers: data.covers.map((v) => ({ ...v, id: refOf(v.id), teacherId: at(v.teacherId), roomId: at(v.roomId), programId: at(v.programId), date: on(v.date) })),
+        // DATA-38: the center's ready-made messages (D116).
+        messageTemplates: (data.messageTemplates ?? []).map((t) => ({ ...t, id: refOf(t.id) }))
     };
     const records = recordsOf(loading, { link: at });
     const files = [];

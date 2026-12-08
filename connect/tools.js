@@ -275,10 +275,10 @@ async function readMessages(session) {
     const lines = [heading(session, session.today()), `${Word('messages', words)} waiting in To send: ${drafts.length}`];
     for (const m of drafts) {
         const tags = [m.kind === 'update' ? 'Update' : '', m.changedSinceEdit ? 'Changed since you edited' : ''].filter(Boolean);
-        lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${fullDate(m.date)}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
+        lines.push('', `- To ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}. ${routeOf(m, data).line}.${tags.length ? ` ${tags.join('; ')}.` : ''}`, ...String(m.body ?? '').split('\n').map((l) => `    ${l}`));
     }
     const failed = (data.messages ?? []).filter((m) => m.status === 'failed');
-    for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${fullDate(m.date)}: ${m.result || 'no reason given'}`);
+    for (const m of failed) lines.push(`- Didn't go: to ${nameOf(data.teachers, m.teacherId)}, ${m.date ? fullDate(m.date) : 'not about one day'}: ${m.result || 'no reason given'}`);
     lines.push('', `These are the drafts Kvell made when changes moved ${word('teachers', words)}; nothing has been sent. Sending is the person's: send_messages asks them first.`);
     return { text: lines.join('\n') };
 }

@@ -124,6 +124,7 @@ export function usualCenter() {
         programDays: [],
         requests: [],
         messages: [],
+        messageTemplates: [],
         links: { roomAgeGroups: [], specialDayRooms: [] }
     };
 }
@@ -202,6 +203,14 @@ export function demoCenter() {
             body: `Hi Parker,\n\nThere's a change to your day on Friday, December 4.\n\nWhere you are that day:\n- 7:30 AM to 12:00 PM: covering Twos 2${sign}`,
             kvellText: '', before: '[]', edited: false, changedSinceEdit: false, sentAt: '2026-12-03T22:40:00.000Z', sentBy: 'Robin Admin',
             result: "Salesforce's daily email limit for this org is used up, so nothing was sent. Try again tomorrow, or copy the message and send it yourself." }
+    ];
+    // D116, DATA-38: two ready-made messages of the center's own, each with a field of its own; Kvell's
+    // drafts keep Kvell's wording, so Setup shows both states. The words are invented.
+    data.messageTemplates = [
+        { id: 'mt-01', kind: 'own', name: 'Staff meeting', subject: 'Staff meeting on {Day}',
+            body: 'Hi {First name},\n\nA reminder: staff meeting on {Day} at {Meeting time} in {Meeting room}.\n\nThank you,\n{Center}', fields: ['Meeting time', 'Meeting room'] },
+        { id: 'mt-02', kind: 'own', name: 'Picture day', subject: 'Picture day is {Day}',
+            body: 'Hi {First name},\n\nPicture day is {Day}. Photos start at {Start time}; please have your room ready.\n\nThank you,\n{Center}', fields: ['Start time'] }
     ];
     for (const [i, date] of ['2026-12-14', '2026-12-15', '2026-12-16'].entries()) {
         data.absences.push({ id: `ab-${String(8 + i).padStart(2, '0')}`, teacherId: t(20), date, start: null, end: null, reason: 'Planned leave', requestId: 'rq-03' });
