@@ -399,7 +399,8 @@ export default class KvellToSend extends LightningElement {
 
     /** What the list is, and how many can't go by email, as one muted line under the card's head (U8). */
     get introText() {
-        const intro = `Kvell drafts these when a change moves ${aWord('teacher', this.words)}. Nothing goes until you send it.`;
+        // MSG-15: one short line, true of Kvell's drafts and messages the admin wrote alike (show, don't tell).
+        const intro = 'Nothing goes until you send it.';
         const hint = this.sendAllHint;
         return hint ? `${intro} ${hint}` : intro;
     }

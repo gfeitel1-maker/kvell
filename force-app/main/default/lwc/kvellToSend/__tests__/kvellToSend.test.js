@@ -132,13 +132,13 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         expect($(full, '[data-panel="message"]')).toBeNull();
     });
 
-    test('words are the center\'s', async () => {
+    test('MSG-15 words are the center\'s; the line under the head says only that nothing goes until it is sent, then the counts', async () => {
         const data = { ...standard(), words: { message: 'note', messages: 'notes', teacher: 'educator' } };
         render(data);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 note');
         expect(text($('[data-panel="none"]'))).toBe('Choose a note to read or change it.');
-        expect(text($('.intro'))).toBe('Kvell drafts these when a change moves an educator. Nothing goes until you send it. 2 to copy yourself. 1 to choose a text for first.');
+        expect(text($('.intro'))).toBe('Nothing goes until you send it. 2 to copy yourself. 1 to choose a text for first.');
     });
 });
 
@@ -699,7 +699,7 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         const sent = saves(el);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 2 messages');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 2 to copy yourself.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 2 to copy yourself.');
         await click(el, '[data-action="send-all"]');
         expect(text($('.confirm p'))).toBe('Send 2 messages?');
         expect(el.shadowRoot.activeElement).toBe($('[data-action="send-all-yes"]'));
@@ -728,14 +728,14 @@ describe('MSG-15 "Email 2 messages" sends only what can go by email, and asks fi
         await flush();
         expect($('[data-action="send-all"]').disabled).toBe(true);
         expect(text($('[data-action="send-all"]'))).toBe('Email messages');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. None of these can go by email. Open each one to copy it.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. None of these can go by email. Open each one to copy it.');
         const one = render(centerWith([msg('m1', 't-ana'), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect(text(one.shadowRoot.querySelector('[data-action="send-all"]'))).toBe('Email 1 message');
-        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself.');
+        expect(text(one.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself.');
         const all = render(centerWith([msg('m1', 't-ana')]));
         await flush();
-        expect(text(all.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it.');
+        expect(text(all.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it.');
     });
 });
 
@@ -779,7 +779,7 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         const sent = saves(el);
         await flush();
         expect(text($('[data-action="send-all"]'))).toBe('Email 1 message');
-        expect(text($('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
+        expect(text($('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
         await choose(el, 'm3');
         expect($('[data-action="mark-sent"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="mark-sent"]');
@@ -793,7 +793,7 @@ describe('MSG-32 a message changed since it was edited waits for the admin to ch
         const none = render(centerWith([msg('m4', 't-dov', { changedSinceEdit: true }), msg('m3', 't-cara', { channel: 'copy' })]));
         await flush();
         expect(none.shadowRoot.querySelector('[data-action="send-all"]').disabled).toBe(true);
-        expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Kvell drafts these when a change moves a teacher. Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
+        expect(text(none.shadowRoot.querySelector('[id^="send-all-hint"]'))).toBe('Nothing goes until you send it. 1 to copy yourself. 1 to choose a text for first.');
     });
 });
 
