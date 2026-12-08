@@ -1,0 +1,153 @@
+// Write a message (D116). Every name here is invented.
+import KvellWriteMessage from 'c/kvellWriteMessage';
+import KvellToSend from 'c/kvellToSend';
+import { smallCenter, MONDAY } from 'kvell-test/testCenters';
+import { testHost } from 'kvell-test/testHost';
+import { flush, mount, resetPage, listen } from 'kvell-test/testSupport';
+
+const staff = { id: 'own-1', kind: 'own', name: 'Staff meeting', subject: 'Staff meeting on {Day}', body: 'Hi {First name},\n\nWe meet at {Meeting time}.\n\n{Center}', fields: ['Meeting time'] };
+const center = () => {
+    const data = smallCenter();
+    return {
+        ...data,
+        center: { ...data.center, name: 'Sample Center', timeZone: 'America/New_York', channels: ['email', 'copy'], defaultChannel: 'email' },
+        teachers: data.teachers.map((t) => ({ ...t, email: t.id === 't-ben' ? undefined : `${t.id}@example.invalid` })),
+        messages: [],
+        messageTemplates: [staff]
+    };
+};
+const $ = (el, sel) => el.shadowRoot.querySelector(sel);
+const $$ = (el, sel) => [...el.shadowRoot.querySelectorAll(sel)];
+const text = (el, sel) => $(el, sel)?.textContent ?? '';
+
+async function setValue(el, sel, value, event = 'input') {
+    const box = $(el, sel);
+    box.value = value;
+    box.dispatchEvent(new CustomEvent(event));
+    await flush();
+}
+
+afterEach(resetPage);
+
+describe('MSG-48 Write a message: a ready-made message or a blank one, teachers, the form and a preview', () => {
+    test('starting from a ready-made message brings its subject and text, and a box for its own field; the preview follows', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, center());
+        await flush();
+        expect(text(el, '[data-write-title]')).toBe('Write a message');
+        expect($$(el, 'select[data-field="templateId"] option').map((o) => o.textContent)).toEqual(['A blank message', 'Staff meeting']);
+        await setValue(el, 'select[data-field="templateId"]', 'own-1', 'change');
+        expect($(el, '[data-field="subject"]').value).toBe('Staff meeting on {Day}');
+        expect($(el, '[data-field="body"]').value).toBe(staff.body);
+        expect($$(el, '[data-fill]').map((b) => b.dataset.fill)).toEqual(['Meeting time']);
+        expect($(el, 'c-kvell-date-field')).not.toBeNull();
+        expect($$(el, '.kv-chip').map((c) => c.textContent)).toEqual(['First name', 'Day', 'Center', 'Meeting time']);
+        // An example until a teacher is chosen; then the first one chosen, filled.
+        expect(text(el, '.preview .kv-label')).toBe('Preview: An example, until you choose a teacher');
+        $$(el, '.who input')[2].click(); // Cara Float, by name
+        await setValue(el, '[data-fill="Meeting time"]', '3:30 PM');
+        expect(text(el, '[data-preview="subject"]')).toBe('Staff meeting on Monday, December 7');
+        expect(text(el, '[data-preview="body"]')).toBe('Hi Cara,\n\nWe meet at 3:30 PM.\n\nSample Center');
+        await setValue(el, '[data-field="subject"]', 'Hello');
+        await setValue(el, '[data-field="body"]', 'Hello {First name} and {Room}');
+        expect($$(el, '[data-fill]').map((b) => b.dataset.fill)).toEqual(['Room']);
+        expect($(el, 'c-kvell-date-field')).toBeNull();
+    });
+
+    test('teachers by name, every teacher, none, or a room\'s teachers (said in words)', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        testHost(el, center());
+        await flush();
+        expect($$(el, '.who label').map((l) => l.textContent)).toEqual(['Ana Example', 'Ben Sample', 'Cara Float', 'Dov Test']);
+        $(el, '[data-action="everyone"]').click();
+        await flush();
+        expect(text(el, '[data-note="chosen"]')).toBe('4 chosen');
+        $(el, '[data-action="no-one"]').click();
+        await flush();
+        expect(text(el, '[data-note="chosen"]')).toBe('None chosen yet');
+        await setValue(el, '[data-action="by-room"]', 'r-tod', 'change');
+        expect($$(el, '.who input').map((i) => i.checked)).toEqual([true, true, false, false]);
+        expect(text(el, '.kv-status')).toBe('Added 2 teachers from Toddlers.');
+        expect($(el, '[data-action="by-room"]').value).toBe('');
+    });
+});
+
+describe('MSG-49 Create makes one draft per teacher, through the door; nothing is sent', () => {
+    test('with nothing chosen and no text, nothing is made and each is said', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        const host = testHost(el, center());
+        await flush();
+        await setValue(el, 'select[data-field="templateId"]', 'own-1', 'change');
+        $(el, '[data-action="create"]').click();
+        await flush();
+        expect(host.sent).toEqual([]);
+        expect(text(el, '#write-teachers-error, .teachers .kv-error')).toBe('Choose at least one teacher.');
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Fill in Meeting time.');
+    });
+
+    test('one draft each, filled for each teacher, by their channel, kind written; said, and the drafts wait in To send', async () => {
+        const el = mount('c-kvell-write-message', KvellWriteMessage, { today: MONDAY });
+        const host = testHost(el, center());
+        const done = listen(el, 'done');
+        await flush();
+        await setValue(el, 'select[data-field="templateId"]', 'own-1', 'change');
+        $$(el, '.who input')[0].click();
+        $$(el, '.who input')[1].click();
+        await setValue(el, '[data-fill="Meeting time"]', '3:30 PM');
+        expect(text(el, '[data-action="create"]')).toBe('Create 2 messages');
+        $(el, '[data-action="create"]').click();
+        await host.settle();
+        const [change] = host.sent;
+        expect(change).toMatchObject({ type: 'saveRecords', written: true, name: 'Staff meeting' });
+        expect(change.changes.map((c) => c.record)).toEqual([
+            expect.objectContaining({ teacherId: 't-ana', date: MONDAY, kind: 'written', channel: 'email', subject: 'Staff meeting on Monday, December 7', body: 'Hi Ana,\n\nWe meet at 3:30 PM.\n\nSample Center', status: 'draft' }),
+            expect.objectContaining({ teacherId: 't-ben', kind: 'written', channel: 'copy', body: 'Hi Ben,\n\nWe meet at 3:30 PM.\n\nSample Center' })
+        ]);
+        const made = host.data().messages;
+        expect(made.map((m) => [m.teacherId, m.status, m.kind])).toEqual([['t-ana', 'draft', 'written'], ['t-ben', 'draft', 'written']]);
+        expect(host.door.history.map((h) => [h.label, h.area, h.action])).toEqual([['Wrote 2 messages: Staff meeting', 'Messages', 'Added']]);
+        expect(done.mock.calls[0][0].detail).toEqual({ status: '2 messages to check in Waiting. Nothing is sent until you send them.', count: 2 });
+        // Writing them is not offered to Undo: messages are never deleted.
+        el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
+        await host.settle();
+        expect(host.data().messages).toHaveLength(2);
+    });
+});
+
+describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message about no day in its own group', () => {
+    test('Write a message opens in the panel; once made, the drafts are listed, the one about no day last', async () => {
+        const el = mount('c-kvell-to-send', KvellToSend, { today: MONDAY });
+        const data = center();
+        data.messages = [{ id: 'm1', teacherId: 't-dov', date: MONDAY, status: 'draft', kind: 'new', channel: 'email', subject: 'S', body: 'Hi Dov', kvellText: 'Hi Dov' }];
+        const host = testHost(el, data);
+        await flush();
+        $(el, '[data-action="write"]').click();
+        await flush();
+        const writer = $(el, 'c-kvell-write-message');
+        expect(writer).not.toBeNull();
+        expect($(el, '[data-panel="none"]')).toBeNull();
+        $$(writer, '.who input')[0].click();
+        await setValue(writer, '[data-field="body"]', 'Please update your contact sheet.');
+        $(writer, '[data-action="create"]').click();
+        await host.settle();
+        expect($(el, 'c-kvell-write-message')).toBeNull();
+        expect(text(el, '.status')).toBe('1 message to check in Waiting. Nothing is sent until you send it.');
+        expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, '~']);
+        expect(text(el, '[data-group="~"] h3')).toBe('Not about one day');
+        const row = el.shadowRoot.querySelector('[data-group="~"] .kv-row');
+        expect(row.textContent).toBe('Ana ExampleBy email to t-ana@example.invalid');
+        row.click();
+        await flush();
+        expect(text(el, '.kv-panel-kind')).toBe('Message you wrote');
+    });
+
+    test('asked for by Today (write), it opens at once', async () => {
+        const el = mount('c-kvell-to-send', KvellToSend, { today: MONDAY, write: true });
+        testHost(el, center());
+        await flush();
+        expect($(el, 'c-kvell-write-message')).not.toBeNull();
+        $(el, 'c-kvell-write-message').dispatchEvent(new CustomEvent('close'));
+        await flush();
+        expect($(el, 'c-kvell-write-message')).toBeNull();
+    });
+});

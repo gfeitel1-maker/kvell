@@ -1,0 +1,99 @@
+<template>
+    <!-- To send's right-hand panel card while writing a message (MSG-48): the same panel head as a message's, one main button. -->
+    <section lwc:if={hasData} class="kv-card kv-surface write" data-panel="write" aria-label={title} onkeydown={key}>
+        <div class="kv-panel-head">
+            <div class="kv-panel-heading">
+                <h2 class="kv-panel-title kv-focus" tabindex="-1" data-write-title>{title}</h2>
+                <p class="kv-panel-kind">To any {teachersWord}</p>
+            </div>
+            <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus kv-panel-close kv-panel-close_always" data-action="close-write"
+                aria-label={closeLabel} onclick={close}>Close</button>
+        </div>
+        <p class="kv-status kv-label" role="status">{status}</p>
+        <p lwc:if={hasErrorSummary} class="kv-error" aria-live="polite">{errorSummary}</p>
+
+        <div class="kv-field">
+            <label for="write-start">{startLabel}</label>
+            <select id="write-start" class="kv-select" data-field="templateId" onchange={chooseStart}>
+                <template for:each={startChoices} for:item="c">
+                    <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
+                </template>
+            </select>
+        </div>
+
+        <fieldset class="kv-fieldset teachers" aria-describedby={teachersError.describedBy}>
+            <legend>{teachersLegend}</legend>
+            <div class="pick">
+                <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="everyone" onclick={chooseEveryone}>{everyoneLabel}</button>
+                <button type="button" class="kv-button kv-button_text kv-focus" data-action="no-one" onclick={chooseNoOne}>No one</button>
+                <select class="kv-select by-room" aria-label={roomLabel} data-action="by-room" onchange={addRoom}>
+                    <template for:each={roomChoices} for:item="r">
+                        <option key={r.value} value={r.value}>{r.label}</option>
+                    </template>
+                </select>
+            </div>
+            <span class="kv-label" data-note="chosen">{chosenLine}</span>
+            <div class="who" tabindex="-1" data-invalid={teachersError.invalid}>
+                <template for:each={teacherRows} for:item="t">
+                    <label key={t.id} class="kv-check">
+                        <input type="checkbox" class="kv-focus" data-id={t.id} checked={t.checked} onchange={toggleTeacher} />
+                        <span>{t.name}</span>
+                    </label>
+                </template>
+            </div>
+            <span lwc:if={teachersError.error} id="write-teachers-error" class="kv-error">{teachersError.error}</span>
+        </fieldset>
+
+        <div class="kv-field">
+            <span class="chips-label" id="write-chips">{chipsLabel}</span>
+            <div class="chips" role="group" aria-labelledby="write-chips">
+                <template for:each={chips} for:item="chip">
+                    <button key={chip.key} type="button" class="kv-chip" data-token={chip.token} aria-label={chip.aria} onclick={putField}>{chip.label}</button>
+                </template>
+            </div>
+        </div>
+
+        <div class="kv-field">
+            <label for="write-subject">Subject</label>
+            <input id="write-subject" class="kv-input" type="text" maxlength="255" data-field="subject" value={form.subject}
+                aria-invalid={subjectError.invalid} aria-describedby={subjectError.describedBy} oninput={typeText} onfocusout={noteCaret} />
+            <span lwc:if={subjectError.error} id="write-subject-error" class="kv-error">{subjectError.error}</span>
+        </div>
+
+        <div class="kv-field">
+            <label for="write-body">Text (required)</label>
+            <textarea id="write-body" class="kv-textarea body" rows="9" data-field="body" aria-required="true"
+                aria-invalid={bodyError.invalid} aria-describedby={bodyError.describedBy} oninput={typeText} onfocusout={noteCaret}></textarea>
+            <span lwc:if={bodyError.error} id="write-body-error" class="kv-error">{bodyError.error}</span>
+        </div>
+
+        <c-kvell-date-field lwc:if={usesDay} data-field="date" label={dayLabel} required value={form.date} today={today} hint={dayHint}
+            error={dayError} data-invalid={dayInvalid} onchange={chooseDay}></c-kvell-date-field>
+
+        <template lwc:if={hasBoxes}>
+            <template for:each={formBoxes} for:item="box">
+                <div key={box.key} class="kv-field">
+                    <label for={box.id}>{box.label}</label>
+                    <input id={box.id} class="kv-input" type="text" maxlength="200" data-fill={box.field} value={box.value} aria-required="true"
+                        aria-invalid={box.invalid} aria-describedby={box.describedBy} oninput={typeValue} />
+                    <span lwc:if={box.error} id={box.errorId} class="kv-error">{box.error}</span>
+                </div>
+            </template>
+        </template>
+
+        <div class="preview" data-panel="preview">
+            <span class="kv-label">{previewLabel}</span>
+            <div class="kv-box kv-box_quiet" aria-live="polite">
+                <p class="preview-subject" data-preview="subject">{preview.subject}</p>
+                <pre class="preview-text" data-preview="body">{preview.body}</pre>
+            </div>
+        </div>
+
+        <div class="footer">
+            <div class="kv-actions">
+                <button class="kv-button kv-focus" data-action="create" disabled={busy} onclick={create}>{createLabel}</button>
+            </div>
+            <p class="kv-label">{sendNote}</p>
+        </div>
+    </section>
+</template>

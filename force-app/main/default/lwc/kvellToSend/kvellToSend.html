@@ -11,6 +11,8 @@
             <section lwc:if={draftsShown} class="kv-card kv-surface list" data-list="drafts" aria-label={listTitle}>
                 <div class="kv-list-head">
                     <h2 class="kv-title">{listTitle}</h2>
+                    <!-- MSG-48: a message for anything to any teachers, written in the panel; the list's one main button stays Email N. -->
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="write" onclick={openWrite}>{writeLabel}</button>
                     <button lwc:if={showSendAll} class="kv-button kv-focus" data-action="send-all" disabled={sendAllDisabled} aria-describedby="send-all-hint" onclick={askAll}>{sendAllLabel}</button>
                 </div>
                 <!-- MSG-35: with nothing to check, the empty line below says it once; this line is only for a list. -->
@@ -63,6 +65,8 @@
             <aside class={panelClass} role={panelRole} aria-label={panelLabel} onkeydown={panelKey}>
                 <p class="kv-label kv-status status" role="status">{status}</p>
                 <p lwc:if={showPlaceholder} class="kv-card kv-surface kv-empty" data-panel="none">{placeholder}</p>
+                <c-kvell-write-message lwc:if={writeShown} data={data} today={today} saved={saved}
+                    onsave={passWriteSave} ondone={writeDone} onclose={writeClosed}></c-kvell-write-message>
                 <template lwc:if={panel}>
                     <section class="kv-card kv-surface panel" data-panel="message" aria-label={panel.title}>
                         <div class="kv-panel-head">

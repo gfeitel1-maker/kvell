@@ -173,6 +173,8 @@
                         <span class="kv-label">{notSavedYet}</span>
                     </template>
                 </div>
+                <!-- D116: how Kvell's messages start, and the center's ready-made messages (MSG-44 to MSG-47); each saves itself through the frame. -->
+                <c-kvell-message-wording data={data} today={today} saved={saved} onsave={passImportSave}></c-kvell-message-wording>
             </template>
 
             <template lwc:if={isSpecial}>

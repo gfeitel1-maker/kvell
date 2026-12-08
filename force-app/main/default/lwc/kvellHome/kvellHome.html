@@ -34,6 +34,7 @@
                             </div>
                         </div>
                     </template>
+                    <button lwc:if={block.write} class="kv-link kv-link_forward kv-focus write-link" data-action="write-message" onclick={writeMessage}>{block.write}</button>
                 </div>
             </template>
             <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">
@@ -75,6 +76,8 @@
                             </div>
                         </template>
                     </template>
+                    <!-- MSG-48: Write a message, opened in To send. -->
+                    <button lwc:if={group.write} class="kv-link kv-link_forward kv-focus write-link" data-action="write-message" onclick={writeMessage}>{group.write}</button>
                 </div>
             </template>
             <div lwc:if={view.hasUpdates} class="kv-card kv-surface group" data-group="updates">

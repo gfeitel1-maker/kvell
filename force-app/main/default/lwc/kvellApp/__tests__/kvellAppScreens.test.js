@@ -16,7 +16,8 @@ const VALUES = {
     teacherId: 't-cara',
     requestId: 'req-1',
     recordAbsence: { date: MONDAY, reason: 'Sick', teacherId: 't-cara' },
-    messageId: 'm-1'
+    messageId: 'm-1',
+    write: true
 };
 
 afterEach(() => {

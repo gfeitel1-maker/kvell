@@ -365,6 +365,11 @@ export default class KvellHome extends LightningElement {
         this.dispatchEvent(new CustomEvent('openday', { detail }));
     }
 
+    /** MSG-48: Write a message, in To send's panel. */
+    writeMessage() {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend', write: true } }));
+    }
+
     connectedCallback() {
         window.addEventListener('afterprint', this.afterPrint);
     }

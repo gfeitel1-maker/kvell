@@ -10,6 +10,8 @@ import { escapeKeeps } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
 
 const NO_NAME = '(no name)';
+/** MSG-50: the group of messages the admin wrote about no day. */
+const NO_DAY = 'Not about one day';
 
 /**
  * To send (R18, R19, D27, D29, D30; docs/protocol/messages.md): the messages Kvell drafted for
@@ -63,6 +65,17 @@ export default class KvellToSend extends LightningElement {
     set messageId(value) {
         this.wantedMessage = value || null;
         this.takeWantedMessage();
+    }
+
+    writing = false; // Write a message open in the panel (MSG-48)
+
+    /** MSG-48: Write a message asked for (Today's Messages group): it opens in the panel, on Waiting. */
+    @api
+    get write() {
+        return this.writing;
+    }
+    set write(value) {
+        if (value && !this.onlyId) this.openWrite();
     }
 
     onlyId = null;
@@ -313,6 +326,7 @@ export default class KvellToSend extends LightningElement {
     showSection(event) {
         this.section = event.currentTarget.dataset.section;
         this.asking = null;
+        this.writing = false;
         this.close();
     }
 
@@ -349,18 +363,24 @@ export default class KvellToSend extends LightningElement {
 
     get groups() {
         const byDate = new Map();
-        for (const m of [...this.drafts].sort((a, b) => a.date.localeCompare(b.date) || this.nameOf(a).localeCompare(this.nameOf(b)))) {
-            if (!byDate.has(m.date)) byDate.set(m.date, []);
-            byDate.get(m.date).push(m);
+        // MSG-50: a message the admin wrote about no day comes after the dated ones, in a group of its own.
+        const dateKey = (m) => m.date || '~';
+        const dayless = (m) => (m.date ? 0 : 1);
+        for (const m of [...this.drafts].sort((a, b) => dayless(a) - dayless(b) || dateKey(a).localeCompare(dateKey(b)) || this.nameOf(a).localeCompare(this.nameOf(b)))) {
+            if (!byDate.has(dateKey(m))) byDate.set(dateKey(m), []);
+            byDate.get(dateKey(m)).push(m);
         }
         // The count beside the date, a quiet label ("2"), said in words in the heading's name.
-        return [...byDate.entries()].map(([date, list]) => ({
-            key: date,
-            title: longDate(date),
-            count: String(list.length),
-            name: `${longDate(date)}, ${this.count(list.length)}`,
-            rows: list.map((m) => this.row(m))
-        }));
+        return [...byDate.entries()].map(([date, list]) => {
+            const title = date === '~' ? NO_DAY : longDate(date);
+            return {
+                key: date,
+                title,
+                count: String(list.length),
+                name: `${title}, ${this.count(list.length)}`,
+                rows: list.map((m) => this.row(m))
+            };
+        });
     }
 
     get hasDrafts() {
@@ -394,7 +414,7 @@ export default class KvellToSend extends LightningElement {
             return {
                 id: m.id,
                 name: this.nameOf(m),
-                line: `For ${longDate(m.date)} · ${failed ? 'Tried' : how}${when ? ` ${when}` : ''}${who}`,
+                line: `${m.date ? `For ${longDate(m.date)} · ` : ''}${failed ? 'Tried' : how}${when ? ` ${when}` : ''}${who}`,
                 result: failed ? m.result || 'It didn\'t send.' : '',
                 failed,
                 tag: failed ? 'Failed' : 'Sent',
@@ -516,6 +536,8 @@ export default class KvellToSend extends LightningElement {
 
     openMessage(id) {
         const note = this.leaveText();
+        // Write a message goes from the panel; what was written is kept for when it is opened again.
+        this.writing = false;
         this.chosenId = id;
         this.kvellTextOpen = false;
         this.openText();
@@ -698,12 +720,48 @@ export default class KvellToSend extends LightningElement {
     /** On Today (D113) the one message is a card in Today's own column, never the side panel or drawer. */
     get panelClass() {
         if (this.onlyId) return 'side single-panel';
-        return `side kv-panel${this.chosen ? ' kv-panel-open' : ''}`;
+        return `side kv-panel${this.chosen || this.writeShown ? ' kv-panel-open' : ''}`;
     }
 
     /** With nothing chosen, the panel says what it is for, as every list screen's does (U8). */
     get showPlaceholder() {
-        return this.listShown && !this.chosen && (this.isDrafts ? this.hasDrafts : this.hasHistory);
+        return this.listShown && !this.chosen && !this.writeShown && (this.isDrafts ? this.hasDrafts : this.hasHistory);
+    }
+
+    // ---------- Write a message (MSG-48, MSG-49) ----------
+
+    get writeShown() {
+        return this.writing && this.draftsShown;
+    }
+
+    get writeLabel() {
+        return `Write ${aWord('message', this.words)}`;
+    }
+
+    /** Write a message opens in the panel, where a chosen message would; the one open is put away first. */
+    openWrite() {
+        if (this.chosenId) this.close();
+        this.section = 'drafts';
+        this.asking = null;
+        this.writing = true;
+    }
+
+    /** Its save (the drafts, one per teacher) goes to the frame as every To send change does; the answer comes back through `saved`. */
+    passWriteSave(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
+    }
+
+    /** The drafts are made: the panel goes, the list shows them, and what happened is said. */
+    writeDone(event) {
+        this.writing = false;
+        this.status = event.detail?.status ?? '';
+        this.focusAfter = '[data-action="write"]';
+    }
+
+    writeClosed() {
+        this.writing = false;
+        this.focusAfter = '[data-action="write"]';
     }
 
     get placeholder() {
@@ -731,7 +789,10 @@ export default class KvellToSend extends LightningElement {
         const aria = fieldAria(this.text?.errors, 'body');
         return {
             title: name,
-            kind: `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : ''}`,
+            // MSG-50: one the admin wrote says so, with its day when it has one.
+            kind: m.kind === 'written'
+                ? `${Word('message', words)} you wrote${m.date ? `, for ${longDate(m.date)}` : ''}`
+                : `${Word('message', words)} for ${longDate(m.date)}${m.kind === 'update' ? ', an update' : ''}`,
             closeLabel: `Close the ${word('message', words)} to ${name}`,
             open,
             sent: m.status === 'sent',

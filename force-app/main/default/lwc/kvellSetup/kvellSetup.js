@@ -368,7 +368,7 @@ export default class KvellSetup extends LightningElement {
         return this.section !== 'import';
     }
 
-    /** The import's saves go to the frame as every Setup save does; their answers come back through `saved`. */
+    /** The import's saves, and the message wording's (MSG-44), go to the frame as every Setup save does; their answers come back through `saved`. */
     passImportSave(event) {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));

@@ -1,0 +1,80 @@
+@import 'c/kvellStyles';
+
+/*
+ * Write a message: the card in To send's right-hand panel, where a chosen message's card goes (the
+ * skill's one rule: details open in the side panel beside the list). One main button, Create, in a
+ * footer at its foot; the preview reads as To send's text does.
+ */
+.write {
+    display: grid;
+    gap: var(--kv-space-3);
+    padding: var(--kv-space-4);
+}
+
+.teachers {
+    gap: var(--kv-space-2);
+}
+
+.pick {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-2);
+}
+
+.by-room {
+    width: auto;
+    max-width: 100%;
+}
+
+/* Every teacher, in a box that scrolls on its own so the form stays in reach. */
+.who {
+    display: grid;
+    gap: var(--kv-space-1);
+    max-height: 12rem;
+    overflow-y: auto;
+    padding: var(--kv-space-2);
+    border: 1px solid var(--kv-line);
+    border-radius: var(--kv-radius-small);
+}
+
+.chips-label {
+    font-weight: 400;
+    color: var(--kv-muted);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kv-space-1);
+}
+
+.body {
+    min-height: 10rem;
+    line-height: var(--kv-leading);
+}
+
+.preview {
+    display: grid;
+    gap: var(--kv-space-1);
+}
+
+.preview-subject {
+    margin: 0 0 var(--kv-space-2);
+    font-size: var(--kv-text-sm);
+    font-weight: 600;
+}
+
+.preview-text {
+    margin: 0;
+    font: inherit;
+    font-size: var(--kv-text-sm);
+    line-height: var(--kv-leading);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.footer {
+    display: grid;
+    gap: var(--kv-space-1);
+}

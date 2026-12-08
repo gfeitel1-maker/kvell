@@ -20,7 +20,7 @@ export const SCREENS = [
     // Today's "Record an absence" sends recordAbsence (SHOW-92), a teacher's week teacherId (LEAVE-23).
     { key: 'leave', label: 'Time off', group: 2, component: 'c-kvell-leave', takes: ['teacherId', 'requestId', 'recordAbsence'] },
     // Today's failed message asks To send to open it (MSG-14, U3).
-    { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId'] },
+    { key: 'tosend', label: 'To send', group: 2, component: 'c-kvell-to-send', takes: ['messageId', 'write'] },
     { key: 'history', label: 'History', group: 2, takes: [] },
     { key: 'setup', label: 'Setup', group: 3, editor: 'c-kvell-setup', takes: [] },
     {
