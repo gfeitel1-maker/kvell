@@ -1,12 +1,12 @@
-# Kvell: teacher coverage (for the J)
+# Kvell: teacher coverage
 
 The project's rules and its code rules, in one file. `~/Dev/ECC Teacher App/CLAUDE.md` imports
-this file, so sessions started in the project folder load it too. Change it by pull request like
+this file and the vault's `project-boundaries.md` (ownership and what stays apart, kept out of this
+public repository), so every session in the project loads both. Change this file by pull request like
 any other file. Everything here is for this project only.
 
 A program (Salesforce first, then Windows) an early childhood center's admin team uses to plan which teacher is in which
-room when, and to cover the day when teachers are out. Greg built the first version at the J; the
-J owns it and will sell the finished product to other centers.
+room when, and to cover the day when teachers are out.
 
 ## Read the wiki first
 
@@ -28,21 +28,20 @@ the vault commits straight to `main` (kvell never does).
   (such as a free cloud account). Centers run it; not a subscription. No paid signing certificate.
 - One visual system on every screen: warm grey, white and blue; one button, one card.
 - The builders' spec is `wiki/product/spec.md`.
-- Start from scratch: the original prototype in `~/Dev/ECC Teacher App/from-zip/` is the J's, kept
-  unchanged as reference for the idea; its code is not carried forward.
+- Start from scratch: the original prototype in `~/Dev/ECC Teacher App/from-zip/` is kept unchanged
+  as reference for the idea; its code is not carried forward.
 - Write recommendations as recommendations. Only Greg's quoted words go in `wiki/decisions.md`;
   open readings go in `wiki/open-questions.md`.
 
 ## Boundaries
 
-- The J owns the original and will get the product. `~/Dev/wiki` and the Shoresh repos keep out
-  anything belonging to Greg's employer, so nothing from here goes there. Shoresh material comes
-  in only as Greg directs (`wiki/reference/borrowing.md`).
+- Ownership, and what stays apart from other work: `wiki/project-boundaries.md`. Nothing in this
+  repository (code, docs, commits, PRs) names the organization that owns the original.
 - Example data is made up. Never real staff, children or families, and never one center's brand
   in the product.
-- Kvell's Salesforce org is its own Developer Edition org, CLI alias `kvell` (D53). It is not the
-  J's, Greg's or anyone else's. Every `sf` command here names `--target-org kvell` (or
-  `--target-dev-hub kvell`); never use the Shoresh orgs, which are the CLI's defaults.
+- Kvell's Salesforce org is its own Developer Edition org, CLI alias `kvell` (D53). Every `sf`
+  command here names `--target-org kvell` (or `--target-dev-hub kvell`); never use the CLI's
+  default orgs, which belong to other work.
 
 ## Code
 
