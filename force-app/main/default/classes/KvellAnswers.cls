@@ -35,7 +35,9 @@ public with sharing class KvellAnswers {
      */
     public static Boolean isAccess(Exception e) {
         return e instanceof SecurityException || e instanceof System.NoAccessException
-            || (e instanceof QueryException && (e.getMessage().containsIgnoreCase('access') || e.getMessage().containsIgnoreCase('is not supported')));
+            || (e instanceof QueryException && (e.getMessage().containsIgnoreCase('access') || e.getMessage().containsIgnoreCase('is not supported')))
+            // A save "as user" the person has no permission for: "DML operation DELETE not allowed on Kvell_Room__c".
+            || (e instanceof TypeException && Pattern.matches('DML operation \\w+ not allowed on .+', e.getMessage()));
     }
 
     /** A refusal the screen can show: without setMessage, getMessage() hides the text in tests. */

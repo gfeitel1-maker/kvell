@@ -64,6 +64,7 @@ export default class KvellRooms extends LightningElement {
     query = ''; // "Find by name" on the rooms list (ROOMS-15)
     asking = NOT_ASKING; // the age group asking "Remove it?" (kvellAskFirst, ROOMS-46)
     removals = NO_SAVES; // age group removals sent and not yet answered (ROOMS-46)
+    removedNames = {}; // id -> name of the age groups removed here, to name them once they are gone (ROOMS-48)
 
     /** New records never settle a save: only the answer to its token does (see `saved`). */
     @api
@@ -74,6 +75,8 @@ export default class KvellRooms extends LightningElement {
         this.records = value;
         this.adoptMade();
         this.refresh();
+        const note = this.dropGone();
+        if (note) this.status = note;
         this.chooseWanted();
     }
 
@@ -150,9 +153,10 @@ export default class KvellRooms extends LightningElement {
         const { saves, settled } = settle(this.removals, value);
         if (!settled) return false;
         this.removals = saves;
-        const gone = settled.ok && !this.findAgeGroup(settled.id);
-        if (!gone) {
-            this.status = `${settled.name} wasn't removed: ${settled.ok ? "Salesforce didn't confirm it" : settled.why}.`;
+        // The answer decides, never the records: a removal that went, whose reload then failed, is
+        // removed (the frame says so), and the records catch up on the next reload (SHOW-134).
+        if (!settled.ok) {
+            this.status = `${settled.name} wasn't removed: ${settled.why}.`;
             return true;
         }
         letGo(keyOf({ kind: 'ageGroup', id: settled.id }));
@@ -596,6 +600,26 @@ export default class KvellRooms extends LightningElement {
         return this.draft.ageGroupIds.length > 1 ? `With more than one, the strictest ${word('ratio', this.words)} wins.` : '';
     }
 
+    /**
+     * ROOMS-48: the open room's draft drops any age group that no longer exists (removed here or
+     * elsewhere) and that the records don't still link to it, so a kept draft never sends one
+     * Salesforce can't link and the admin can't untick. Returns the words saying so, or ''.
+     */
+    dropGone() {
+        if (this.chosen?.kind !== 'room' || !this.editing) return '';
+        const ids = this.draft?.ageGroupIds ?? [];
+        const stored = (this.chosen.id && this.findRoom(this.chosen.id)?.ageGroupIds) || [];
+        const gone = ids.filter((id) => !this.findAgeGroup(id) && !stored.includes(id));
+        if (!gone.length) return '';
+        this.editing = typed(this.editing, 'ageGroupIds', ids.filter((id) => !gone.includes(id)));
+        const w = this.words;
+        const room = String(this.draft.name ?? '').trim() || this.editorTitle;
+        const names = gone.map((id) => this.removedNames[id]).filter(Boolean);
+        const one = gone.length === 1;
+        const what = names.length === gone.length ? names.join(' and ') : one ? `One ${word('ageGroup', w)}` : `${gone.length} ${word('ageGroups', w)}`;
+        return `${what} ${one ? 'was' : 'were'} removed, so ${one ? 'it is' : 'they are'} no longer chosen for ${room}.`;
+    }
+
     // ---------- removing an age group (ROOMS-46, D114) ----------
 
     /** A saved age group's editor offers Remove, except while its removal waits for its answer. */
@@ -650,7 +674,9 @@ export default class KvellRooms extends LightningElement {
     removeAgeGroup() {
         const id = this.chosen.id;
         this.asking = NOT_ASKING;
-        const out = send(this.removals, { type: 'removeRecord', kind: 'ageGroup', id }, { id, name: nameOf(this.findAgeGroup(id)) }, 'rooms');
+        const name = nameOf(this.findAgeGroup(id));
+        this.removedNames = { ...this.removedNames, [id]: name };
+        const out = send(this.removals, { type: 'removeRecord', kind: 'ageGroup', id }, { id, name }, 'rooms');
         this.removals = out.saves;
         this.status = 'Removing…';
         this.focusNext = '[data-editor-title]';
@@ -731,7 +757,12 @@ export default class KvellRooms extends LightningElement {
         this.editing = keptEd ? resume(keptEd) : start(draft);
         if (!keptEd) return;
         if (chosen.id) this.refresh();
+        const dropped = this.dropGone();
         this.autosave({ leaving: true });
+        if (dropped) {
+            this.status = isWaiting(this.editing) ? `${dropped} ${SAVING}` : dropped;
+            return;
+        }
         const what = word(chosen.kind === 'room' ? 'room' : 'ageGroup', this.words);
         if (keptEd.making) {
             // Its press was made, and it isn't in the list: it may have been refused, or its answer missed.
@@ -813,6 +844,8 @@ export default class KvellRooms extends LightningElement {
         if (!this.editing) return;
         const kind = this.chosen.kind;
         const list = kind === 'room' ? this.roomList : this.groupList;
+        // ROOMS-48: a room's save never names an age group that is gone.
+        const dropped = this.dropGone();
         const { st, change } = finish(this.editing, {
             check: (d) => (kind === 'room' ? checkRoom(d, this.words, this.data?.center ?? {}) : checkAgeGroup(d, this.words)),
             change: (record) => ({ type: 'saveRecord', kind, record }),
@@ -830,6 +863,7 @@ export default class KvellRooms extends LightningElement {
         this.editing = st;
         // "Saving…", or nothing once an edit can't be saved (a "Saved." from before no longer holds).
         if (change || st.held === 'invalid') this.status = st.status;
+        if (dropped) this.status = `${dropped}${change ? ` ${st.status}` : ''}`;
         if (change) {
             this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
             return;

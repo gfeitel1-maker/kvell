@@ -219,6 +219,27 @@ private class KvellAgeGroupRemovalTest {
         Assert.areEqual(preK.Id, program('Family Gym').Age_Group__c);
     }
 
+    // ACCESS-3 ACCESS-5
+    @IsTest
+    static void aDeleteThePersonMayNotMakeIsThePlainNoAccessRefusalNeverASupportCode() {
+        User dana = admin('Dana');
+        Kvell_Room__c tod = room('Toddlers 1');
+        Map<String, Object> refused;
+        System.runAs(dana) {
+            refused = send(new Map<String, Object>{
+                'label' => 'Removed Toddlers 1', 'area' => 'Rooms', 'action' => 'Removed', 'seen' => fresh(),
+                'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'delete', 'o' => 'Kvell_Room__c', 'id' => tod.Id, 'name' => 'Toddlers 1' } }
+            });
+        }
+        Assert.areEqual('refused', refused.get('kind'), String.valueOf(refused));
+        Assert.areEqual(KvellAnswers.NO_ACCESS, refused.get('message'));
+        Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Room__c WHERE Name = 'Toddlers 1']);
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Support_Log__c]);
+        // Salesforce's words for it, recognised; another type error is still a problem.
+        Assert.isTrue(KvellAnswers.isAccess(new TypeException('DML operation DELETE not allowed on Kvell_Room__c')));
+        Assert.isFalse(KvellAnswers.isAccess(new TypeException('Invalid conversion from runtime type String to Date')));
+    }
+
     // DATA-37
     @IsTest
     static void salesforceRefusesAProgramNamingBothButKeepsOneNamingNeither() {
