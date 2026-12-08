@@ -122,7 +122,7 @@
                             value={fields.childrenPerTeacher.value} aria-invalid={fields.childrenPerTeacher.invalid}
                             aria-describedby={fields.childrenPerTeacher.describedBy} oninput={edit} onchange={finishField} />
                         <span lwc:if={fields.childrenPerTeacher.error} class="kv-error" id={fields.childrenPerTeacher.errorId}>{fields.childrenPerTeacher.error}</span>
-                        <span class="kv-label" id={fields.childrenPerTeacher.hintId}>{fields.childrenPerTeacher.hint}</span>
+                        <span lwc:if={fields.childrenPerTeacher.hint} class="kv-label" id={fields.childrenPerTeacher.hintId}>{fields.childrenPerTeacher.hint}</span>
                     </div>
                     <div class="kv-field">
                         <label for="field-napChildrenPerTeacher">{fields.napChildrenPerTeacher.label}</label>
@@ -130,10 +130,17 @@
                             value={fields.napChildrenPerTeacher.value} aria-invalid={fields.napChildrenPerTeacher.invalid}
                             aria-describedby={fields.napChildrenPerTeacher.describedBy} oninput={edit} onchange={finishField} />
                         <span lwc:if={fields.napChildrenPerTeacher.error} class="kv-error" id={fields.napChildrenPerTeacher.errorId}>{fields.napChildrenPerTeacher.error}</span>
-                        <span class="kv-label" id={fields.napChildrenPerTeacher.hintId}>{fields.napChildrenPerTeacher.hint}</span>
                     </div>
-                    <p lwc:if={ageGroupUse} class="kv-label note" data-note="use">{ageGroupUse}</p>
-                    <p class="kv-label note">{neverDeletedNote}</p>
+                    <template lwc:if={canRemoveAgeGroup}>
+                        <div lwc:if={isAskingRemove} class="kv-ask" role="group" aria-label={removeAgeGroupLabel} onkeydown={removeKey}>
+                            <p>{removeAsk}</p>
+                            <button type="button" class="kv-button kv-button_small kv-focus" data-confirm-remove onclick={removeAgeGroup}>Remove</button>
+                            <button type="button" class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="keep-age-group" onclick={keepAgeGroup}>Keep</button>
+                        </div>
+                        <div lwc:else class="kv-actions">
+                            <button type="button" class="kv-button kv-button_text kv-focus" data-action="remove-age-group" onclick={askRemove}>{removeAgeGroupLabel}</button>
+                        </div>
+                    </template>
                 </template>
                 <div lwc:if={showActions} class="kv-actions">
                     <button lwc:if={isNewRecord} type="button" class="kv-button kv-focus" data-action="add-new" onclick={addNew}>{addNewLabel}</button>

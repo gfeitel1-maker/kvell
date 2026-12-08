@@ -22,7 +22,7 @@ function play(c) {
     return { door, answer: door.apply(change) };
 }
 
-describe('ACT-7 ACT-68 ACT-75 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
+describe('ACT-7 ACT-68 ACT-75 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
         const { door, answer } = play(c);
         expect(answer).toMatchObject(c.answer);

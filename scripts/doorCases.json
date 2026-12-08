@@ -10,7 +10,7 @@
         "usualBlocks": [{ "Id": "b1", "Teacher__c": "t2", "Kind__c": "On Shift", "Weekday__c": "Monday", "Start_Time__c": "07:00:00.000Z", "End_Time__c": "18:00:00.000Z" }],
         "absences": [],
         "covers": [{ "Id": "cv1", "Teacher__c": "t1", "Program__c": "p1", "Date__c": "2026-12-12", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" }, { "Id": "cv2", "Teacher__c": "t2", "Program__c": "p1", "Date__c": "2026-12-19", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z" }],
-        "programs": [{ "Id": "p1", "Name": "Saturday Family Gym", "Active__c": true, "Place__c": "Gym", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z", "Staff_Needed__c": 2 }, { "Id": "p2", "Name": "Story Hour", "Active__c": true, "Place__c": "Library", "Start_Time__c": "10:00:00.000Z", "End_Time__c": "11:00:00.000Z", "Staff_Needed__c": 1 }],
+        "programs": [{ "Id": "p1", "Name": "Saturday Family Gym", "Active__c": true, "Place__c": "Gym", "Start_Time__c": "09:00:00.000Z", "End_Time__c": "12:00:00.000Z", "Staff_Needed__c": 2 }, { "Id": "p2", "Name": "Story Hour", "Active__c": true, "Place__c": "Library", "Start_Time__c": "10:00:00.000Z", "End_Time__c": "11:00:00.000Z", "Staff_Needed__c": 1 }, { "Id": "p3", "Name": "Toddler Music", "Active__c": true, "Place__c": "Music room", "Start_Time__c": "15:00:00.000Z", "End_Time__c": "16:00:00.000Z", "Age_Group__c": "g1", "Child_Count__c": 6 }],
         "programDays": [{ "Id": "pd1", "Program__c": "p1", "Date__c": "2026-12-12", "Repeat_Until__c": "2026-12-19" }, { "Id": "pd2", "Program__c": "p2", "Date__c": "2026-12-10" }],
         "specialDays": [{ "Id": "s1", "Name": "Field trip", "Date__c": "2026-12-09", "Closed__c": false, "Close_Time__c": "13:00:00.000Z" }],
         "specialDayRooms": [{ "Id": "sr1", "Special_Day__c": "s1", "Room__c": "r1" }],
@@ -61,13 +61,13 @@
             "name": "ACT-68 a special program a cover staffs is never removed",
             "change": { "label": "Removed the special program Saturday Family Gym", "steps": [{ "op": "delete", "o": "Kvell_Program__c", "id": "p1", "name": "Saturday Family Gym" }] },
             "answer": { "ok": false, "kind": "refused", "message": "Saturday Family Gym has covers on its days, so it can't be removed. Make it inactive instead, or remove its covers first." },
-            "counts": { "programs": 2, "programDays": 2 }
+            "counts": { "programs": 3, "programDays": 2 }
         },
         {
             "name": "ACT-68 a special program no cover staffs is removed with its days",
             "change": { "label": "Removed the special program Story Hour", "steps": [{ "op": "delete", "o": "Kvell_Program__c", "id": "p2", "name": "Story Hour" }] },
             "answer": { "ok": true },
-            "counts": { "programs": 1, "programDays": 1 }
+            "counts": { "programs": 2, "programDays": 1 }
         },
         {
             "name": "ACT-75 a placed day that stops repeating takes the covers on the dates it no longer runs",
@@ -145,11 +145,34 @@
             "fields": { "roomAgeGroups": { "$only": { "Room__c": "r1", "Age_Group__c": "g2", "Unique_Key__c": "r1:g2" } } }
         },
         {
+            "name": "ROOMS-47 an age group removed takes its room links and is cleared from the special programs naming it, in one entry",
+            "change": { "label": "Removed Toddlers", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g1", "name": "Toddlers" }] },
+            "answer": { "ok": true },
+            "counts": { "ageGroups": 1, "roomAgeGroups": 0, "programs": 3 },
+            "fields": { "programs": { "p3": { "Age_Group__c": null, "Child_Count__c": 6 } } }
+        },
+        {
+            "name": "ROOMS-47 Undo brings back the age group with its rooms' links and the programs' age group",
+            "earlier": [{ "by": "u1", "change": { "label": "Removed Toddlers", "area": "Rooms", "action": "Removed", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g1", "name": "Toddlers" }] } }],
+            "change": { "undo": "$last" },
+            "answer": { "ok": true, "said": "Undone: removed Toddlers." },
+            "counts": { "ageGroups": 2, "roomAgeGroups": 1, "programs": 3 }
+        },
+        {
+            "name": "ROOMS-47 a removal is refused, with nothing saved, when a program naming the age group was changed since",
+            "earlier": [{ "by": "u2", "change": { "label": "Changed the special program Toddler Music", "steps": [{ "op": "update", "o": "Kvell_Program__c", "id": "p3", "fields": { "Child_Count__c": 7 }, "name": "Toddler Music" }] } }],
+            "seen": "start",
+            "change": { "label": "Removed Toddlers", "steps": [{ "op": "delete", "o": "Kvell_Age_Group__c", "id": "g1", "name": "Toddlers" }] },
+            "answer": { "ok": false, "kind": "changed", "message": "Jordan changed Toddler Music at 9:00 AM since you opened it. Nothing was saved." },
+            "counts": { "ageGroups": 2, "roomAgeGroups": 1 },
+            "fields": { "programs": { "p3": { "Age_Group__c": "g1" } } }
+        },
+        {
             "name": "HIST-8 Undo takes a change back",
             "earlier": [{ "by": "u1", "change": { "label": "Removed the special program Story Hour", "steps": [{ "op": "delete", "o": "Kvell_Program__c", "id": "p2", "name": "Story Hour" }] } }],
             "change": { "undo": "$last" },
             "answer": { "ok": true, "said": "Undone: removed the special program Story Hour." },
-            "counts": { "programs": 2, "programDays": 2 }
+            "counts": { "programs": 3, "programDays": 2 }
         },
         {
             "name": "HIST-8 only the admin who made a change may undo it",

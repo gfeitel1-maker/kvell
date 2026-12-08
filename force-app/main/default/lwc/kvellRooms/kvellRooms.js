@@ -8,8 +8,9 @@ import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
 import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason, handOff, takeOrphans } from 'c/kvellAutosave';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, idsOf, madeBy, forget, waiting, waitingFor } from 'c/kvellSaveTracker';
+import { NO_SAVES, idsOf, madeBy, forget, waiting, waitingFor, send, settle } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
+import { NOT_ASKING, ask, isAsked, questionFor, escapeKeeps } from 'c/kvellAskFirst';
 const NAP_TIMES = ['napStart', 'napEnd']; // judged together, so changing one clears both their errors
 const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together too (ROOMS-40)
 
@@ -18,8 +19,10 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * inactive, in display order then name) with its age groups and ratios, child count, nap window
  * and an Inactive tag when it is, then the age groups, each a row button like the Teachers and
  * Leave lists (D68); the chosen one is shaded with a full outline (D73) and its editor sits on the
- * right, like the home (D72), with "Open its week" for a saved room. Rooms and age groups are never
- * deleted: a room is made inactive (ACCESS-3). Everything is checked in words before it is saved.
+ * right, like the home (D72), with "Open its week" for a saved room. Rooms are never deleted: a room
+ * is made inactive (ACCESS-3). An age group may be removed, asking first, naming the rooms and
+ * special programs that use it (ROOMS-46, D114); the door takes its links with it (ROOMS-47).
+ * Everything is checked in words before it is saved.
  *
  * Focus follows the editor: opening it moves focus to its heading (which also brings it into view
  * when the editor sits below the lists on a narrow screen); closing it returns focus to the button
@@ -42,7 +45,8 @@ const HOURS = ['openTime', 'closeTime']; // a room's own hours, judged together 
  * that room or age group is chosen, its editor open, as soon as it is in the records (the home's
  * "Fix it in Rooms" sends the one to fix). Focus stays where the frame puts it (the page's title).
  * Events: `save` { change: { type: 'saveRecord', kind: 'room' | 'ageGroup', record, token } } (a room's
- * ageGroupIds set its links; no id creates it); `navigate` { screen: 'room', roomId } to open a
+ * ageGroupIds set its links; no id creates it), or { type: 'removeRecord', kind: 'ageGroup', id, token };
+ * `navigate` { screen: 'room', roomId } to open a
  * room's week.
  */
 export default class KvellRooms extends LightningElement {
@@ -58,6 +62,8 @@ export default class KvellRooms extends LightningElement {
     focusNext = null; // what to focus once the screen has drawn
     wanted = null; // { kind, id }: a room or age group asked for by roomId or ageGroupId, chosen once it is in the records
     query = ''; // "Find by name" on the rooms list (ROOMS-15)
+    asking = NOT_ASKING; // the age group asking "Remove it?" (kvellAskFirst, ROOMS-46)
+    removals = NO_SAVES; // age group removals sent and not yet answered (ROOMS-46)
 
     /** New records never settle a save: only the answer to its token does (see `saved`). */
     @api
@@ -99,6 +105,7 @@ export default class KvellRooms extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (this.answerRemoval(value)) return;
         // A save of an editor closed while it waited: "Saved.", or the refusal, with what was typed
         // kept so opening it again brings it back (SHOW-134).
         const gone = answerAway(this.away, value);
@@ -132,6 +139,30 @@ export default class KvellRooms extends LightningElement {
             if (made) this.becomeMade(settled, made);
         }
         if (settled.again) this.autosave();
+    }
+
+    /**
+     * ROOMS-46: the answer to an age group's removal. Removed once the answer says yes and the
+     * records no longer hold it: its editor (if still open) closes and focus goes to Add age group;
+     * otherwise it stays, and the status says why. Returns whether the answer was this one.
+     */
+    answerRemoval(value) {
+        const { saves, settled } = settle(this.removals, value);
+        if (!settled) return false;
+        this.removals = saves;
+        const gone = settled.ok && !this.findAgeGroup(settled.id);
+        if (!gone) {
+            this.status = `${settled.name} wasn't removed: ${settled.ok ? "Salesforce didn't confirm it" : settled.why}.`;
+            return true;
+        }
+        letGo(keyOf({ kind: 'ageGroup', id: settled.id }));
+        if (this.isChosen('ageGroup', settled.id)) {
+            this.chosen = null;
+            this.editing = null;
+            this.focusNext = '[data-action="add-age-group"]';
+        }
+        this.status = `Removed ${settled.name}.`;
+        return true;
     }
 
     /**
@@ -512,11 +543,12 @@ export default class KvellRooms extends LightningElement {
                 closeTime: field('closeTime', 'Closes', this.centerTimeHint('closeTime'))
             };
         }
+        // ROOMS-45 (D114): "Room Ratio" and "Nap Ratio", each children per teacher, with no line on
+        // what a blank one means or which rooms use it.
         return {
             name: field('name', 'Name', '', true),
-            childrenPerTeacher: field('childrenPerTeacher', `Children per ${word('teacher', w)}`, `For 1 to 4, enter 4.`, true),
-            napChildrenPerTeacher: field('napChildrenPerTeacher', `${Word('nap', w)} children per ${word('teacher', w)}`,
-                `Blank means the same as normal.`)
+            childrenPerTeacher: field('childrenPerTeacher', `${Word('room', w)} ${Word('ratio', w)}`, `For 1 to 4, enter 4.`, true),
+            napChildrenPerTeacher: field('napChildrenPerTeacher', `${Word('nap', w)} ${Word('ratio', w)}`)
         };
     }
 
@@ -564,16 +596,65 @@ export default class KvellRooms extends LightningElement {
         return this.draft.ageGroupIds.length > 1 ? `With more than one, the strictest ${word('ratio', this.words)} wins.` : '';
     }
 
-    get ageGroupUse() {
-        if (!this.chosen.id) return '';
-        const using = this.roomList.filter((r) => (r.ageGroupIds ?? []).includes(this.chosen.id));
-        const w = this.words;
-        if (using.length === 0) return `No ${word('room', w)} uses it yet.`;
-        return `Used by ${using.map(nameOf).join(', ')}.`;
+    // ---------- removing an age group (ROOMS-46, D114) ----------
+
+    /** A saved age group's editor offers Remove, except while its removal waits for its answer. */
+    get canRemoveAgeGroup() {
+        const id = this.chosen?.kind === 'ageGroup' ? this.chosen.id : null;
+        return Boolean(id) && !waiting(this.removals, { id });
     }
 
-    get neverDeletedNote() {
-        return `${Word('ageGroups', this.words)} are never deleted.`;
+    get isAskingRemove() {
+        return isAsked(this.asking, this.chosen?.id);
+    }
+
+    get removeAsk() {
+        return questionFor(this.asking, this.chosen?.id);
+    }
+
+    get removeAgeGroupLabel() {
+        return `Remove ${word('ageGroup', this.words)}`;
+    }
+
+    /**
+     * "Pre-K is used by 7 rooms and 1 special program. Remove it? They will have no age group until
+     * you choose one."; "Remove Pre-K?" when nothing uses it.
+     */
+    removeQuestion(id) {
+        const w = this.words;
+        const name = nameOf(this.findAgeGroup(id));
+        const rooms = this.roomList.filter((r) => (r.ageGroupIds ?? []).includes(id)).length;
+        const programs = (this.data?.programs ?? []).filter((p) => p.ageGroupId === id).length;
+        const uses = [rooms ? count(rooms, 'room', w) : '', programs ? count(programs, 'program', w) : ''].filter(Boolean);
+        if (!uses.length) return `Remove ${name}?`;
+        return `${name} is used by ${uses.join(' and ')}. Remove it? They will have no ${word('ageGroup', w)} until you choose one.`;
+    }
+
+    askRemove() {
+        // What can be saved goes first, as on leaving; the removal then takes the age group as saved.
+        this.autosave({ leaving: true });
+        this.asking = ask(this.chosen.id, this.removeQuestion(this.chosen.id));
+        this.focusNext = '[data-confirm-remove]';
+    }
+
+    keepAgeGroup() {
+        this.asking = NOT_ASKING;
+        this.focusNext = '[data-action="remove-age-group"]';
+    }
+
+    removeKey(event) {
+        if (escapeKeeps(event)) this.keepAgeGroup();
+    }
+
+    /** Remove: the one removal, with its own token; the door takes the links and clears programs (ROOMS-47). */
+    removeAgeGroup() {
+        const id = this.chosen.id;
+        this.asking = NOT_ASKING;
+        const out = send(this.removals, { type: 'removeRecord', kind: 'ageGroup', id }, { id, name: nameOf(this.findAgeGroup(id)) }, 'rooms');
+        this.removals = out.saves;
+        this.status = 'Removing…';
+        this.focusNext = '[data-editor-title]';
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
     }
 
     get hasErrors() {
@@ -616,6 +697,7 @@ export default class KvellRooms extends LightningElement {
      */
     open(chosen, draft, opener) {
         this.putAway();
+        this.asking = NOT_ASKING;
         this.chosen = chosen;
         const key = keyOf(chosen);
         const keptEd = kept(key);
@@ -696,6 +778,7 @@ export default class KvellRooms extends LightningElement {
         const hidden = Boolean(id && this.findRoom(id) && !this.rooms.some((r) => r.id === id));
         // A save still waiting is handed to the screen, which says its answer once it comes.
         if (isWaiting(this.editing)) this.away = merge(this.away, this.editing.saves);
+        this.asking = NOT_ASKING;
         this.chosen = null;
         this.editing = null;
         this.focusNext = hidden ? '[data-search]' : this.opener;

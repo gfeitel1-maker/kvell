@@ -350,6 +350,7 @@ public with sharing class KvellDoor {
         }
         if (o == 'Kvell_Program__c') out.addAll(removeProgramDays(id, name(step, o)));
         if (o == 'Kvell_Program_Day__c') out.addAll(coversTakenOff(current, null, seen, name(step, o)));
+        if (o == 'Kvell_Age_Group__c') out.addAll(ageGroupLetGo(id, seen, name(step, o)));
         if (o == 'Kvell_Special_Day__c') {
             List<Kvell_Special_Day_Room__c> rooms = [
                 SELECT Id, Special_Day__c, Room__c, Unique_Key__c FROM Kvell_Special_Day_Room__c WHERE Special_Day__c = :id WITH USER_MODE
@@ -389,6 +390,41 @@ public with sharing class KvellDoor {
             out.add(entry('Kvell_Program_Day__c', d.Id, 'delete', label, before, null));
         }
         if (!days.isEmpty()) delete as user days;
+        return out;
+    }
+
+    /**
+     * ROOMS-47 (D114): an age group removed takes its room links with it and is cleared from the
+     * special programs that name it, each kept in the history, so Undo brings back the age group with
+     * its rooms' links and the programs' age group. A link or program changed since the admin's
+     * records were read is refused, with nothing saved (D93). Those rooms then have no age group,
+     * and those programs no need until one is chosen (R12, R28).
+     */
+    private static List<Map<String, Object>> ageGroupLetGo(Id ageGroupId, Datetime seen, String label) {
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        List<Kvell_Room_Age_Group__c> links = [
+            SELECT Id, Room__c, Room__r.Name, Age_Group__c, Unique_Key__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Room_Age_Group__c WHERE Age_Group__c = :ageGroupId WITH USER_MODE FOR UPDATE
+        ];
+        for (Kvell_Room_Age_Group__c l : links) {
+            String room = l.Room__r == null || String.isBlank(l.Room__r.Name) ? '(no name)' : l.Room__r.Name.trim();
+            if (seen != null && l.LastModifiedDate > seen) throw new ChangedSinceException(changedText(l, room, 'Nothing was saved.'));
+            out.add(entry('Kvell_Room_Age_Group__c', l.Id, 'delete', label, linkFields(l), null));
+        }
+        List<Kvell_Program__c> programs = [
+            SELECT Id, Name, Age_Group__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
+            FROM Kvell_Program__c WHERE Age_Group__c = :ageGroupId WITH USER_MODE FOR UPDATE
+        ];
+        List<Kvell_Program__c> cleared = new List<Kvell_Program__c>();
+        for (Kvell_Program__c p : programs) {
+            String program = String.isBlank(p.Name) ? '(no name)' : p.Name.trim();
+            if (seen != null && p.LastModifiedDate > seen) throw new ChangedSinceException(changedText(p, program, 'Nothing was saved.'));
+            out.add(entry('Kvell_Program__c', p.Id, 'update', program,
+                new Map<String, Object>{ 'Age_Group__c' => p.Age_Group__c }, new Map<String, Object>{ 'Age_Group__c' => null }));
+            cleared.add(new Kvell_Program__c(Id = p.Id, Age_Group__c = null));
+        }
+        if (!links.isEmpty()) delete as user links;
+        if (!cleared.isEmpty()) update as user cleared;
         return out;
     }
 

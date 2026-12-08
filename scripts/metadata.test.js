@@ -137,9 +137,9 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-3 an admin cannot delete teachers, rooms, age groups or the center; teachers and rooms are made inactive instead', () => {
+    test('ACCESS-3 an admin cannot delete teachers, rooms or the center; teachers and rooms are made inactive instead', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c']) {
+        for (const api of ['Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Center__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
             expect([api, text(p, 'allowDelete'), text(p, 'modifyAllRecords')]).toEqual([api, 'false', 'false']);
         }
@@ -149,7 +149,7 @@ describe('Salesforce files', () => {
     });
 
     test('ACCESS-9 an admin can delete only what a screen removes (covers among them), never daily counts or requests', () => {
-        const removedByScreens = ['Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c'];
+        const removedByScreens = ['Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Override__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program__c', 'Kvell_Program_Day__c'];
         for (const p of permissionSet.getElementsByTagName('objectPermissions')) {
             const api = text(p, 'object');
             expect([api, text(p, 'allowDelete')]).toEqual([api, removedByScreens.includes(api) ? 'true' : 'false']);
@@ -231,21 +231,21 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-9 ACCESS-37 a special day, a special program and its days can be removed by any admin, whoever made them (two admins, D93); no other object grants that', () => {
+    test('ACCESS-3 ACCESS-9 ACCESS-37 a special day, a special program and its days, and an age group can be removed by any admin, whoever made them (two admins, D93, D114); no other object grants that', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        const centers = ['Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
+        const centers = ['Kvell_Age_Group__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
         const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
         expect(modifyAll.sort()).toEqual(centers);
         // Salesforce grants Modify All only with View All; these are open to every admin anyway.
         expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object')).sort()).toEqual(centers);
-        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c']) {
+        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
             const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete'].map((g) => text(p, g));
             expect([api, grants]).toEqual([api, ['true', 'true', 'true', 'true']]);
         }
         const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
         const allowed = /OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1];
-        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c']) expect(allowed).toContain(api);
+        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Room_Age_Group__c']) expect(allowed).toContain(api);
     });
 
     test('DATA-33 a special program and the days it is placed on hold what the rules read, refusing what the rules refuse', () => {
@@ -265,14 +265,15 @@ describe('Salesforce files', () => {
         }
         expect(text(field('Kvell_Program_Day__c', 'Program__c'), 'required')).toBe('true');
         const need = objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file.startsWith('Need_One_Way'));
-        expect(text(need.doc, 'errorConditionFormula')).toMatch(/^ISBLANK\(Staff_Needed__c\) = ISBLANK\(Age_Group__c\)/);
+        // Both is refused; neither is kept, so an age group removed (ROOMS-47) can leave a program with no need, shown "?" (R28).
+        expect(text(need.doc, 'errorConditionFormula')).toMatch(/^\(NOT\(ISBLANK\(Staff_Needed__c\)\) && NOT\(ISBLANK\(Age_Group__c\)\)\)/);
     });
 
     test('DATA-37 a special program needs a room or a place (one of the two), and an age group needs a child count of 1 or more', () => {
         const rule = (name) => objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
         expect(text(rule('Room_Or_Place'), 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Place__c)');
         expect(text(rule('Room_Or_Place'), 'errorMessage')).toBe('Choose a room or type a place, one of the two.');
-        expect(text(rule('Need_One_Way'), 'errorConditionFormula')).toBe('ISBLANK(Staff_Needed__c) = ISBLANK(Age_Group__c) || (NOT(ISBLANK(Age_Group__c)) && (ISBLANK(Child_Count__c) || Child_Count__c < 1))');
+        expect(text(rule('Need_One_Way'), 'errorConditionFormula')).toBe('(NOT(ISBLANK(Staff_Needed__c)) && NOT(ISBLANK(Age_Group__c))) || (NOT(ISBLANK(Age_Group__c)) && (ISBLANK(Child_Count__c) || Child_Count__c < 1))');
         expect(text(rule('Need_One_Way'), 'active')).toBe('true');
     });
 
