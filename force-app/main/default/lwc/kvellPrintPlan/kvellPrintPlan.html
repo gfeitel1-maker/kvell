@@ -1,7 +1,6 @@
 <template>
     <article lwc:if={view} class="print" aria-label="Daily plan">
         <h1 class="title">{view.title}</h1>
-        <p lwc:if={view.scope} class="scope">{view.scope}</p>
         <p lwc:if={view.dayNote} class="scope" data-note="programs-only">{view.dayNote}</p>
         <template lwc:if={view.note}>
             <header class="page-head">

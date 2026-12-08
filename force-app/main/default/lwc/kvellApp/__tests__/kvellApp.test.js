@@ -425,7 +425,7 @@ describe('Kvell app shell, home', () => {
         const saved = jest.fn();
         el.addEventListener('save', saved);
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to check' });
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ label: 'To send', badge: '2', badgeWords: ', 2 to send' });
         el.shadowRoot.querySelector('c-kvell-home').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'tosend' } }));
         await flush();
         const screen = el.shadowRoot.querySelector('c-kvell-to-send');
@@ -441,7 +441,7 @@ describe('Kvell app shell, home', () => {
         const message = (id, status) => ({ id, teacherId: 't-ana', date: MONDAY, status, channel: 'email', body: 'Hi', kind: 'new' });
         const el = render(smallCenter({ messages: [message('m1', 'draft'), message('m2', 'draft'), message('m3', 'failed'), message('m4', 'sent')] }));
         const nav = () => el.shadowRoot.querySelector('c-kvell-nav');
-        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '3', badgeWords: ', 2 to check, 1 failed' });
+        expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '3', badgeWords: ', 2 to send, 1 failed' });
         el.data = smallCenter({ messages: [message('m3', 'failed')] });
         return Promise.resolve().then(() => {
             expect(nav().items.find((i) => i.key === 'tosend')).toMatchObject({ badge: '1', badgeWords: ', 1 failed' });
@@ -1025,7 +1025,7 @@ describe('ACT-16 after a cover saves, the grid gives the ways on (U12)', () => {
         expect(q(el, '.day-status').textContent).toBe('Cara Float is now covering Pre-K, 9:00 AM to 10:00 AM. A message to Cara Float is waiting in To send.');
         const toSend = q(el, '[data-action="to-send"]');
         const next = q(el, '[data-action="next-under"]');
-        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Check in To send', true, 'Next room under']);
+        expect([toSend.textContent, toSend.className.includes('kv-link_forward'), next.textContent]).toEqual(['Review and send in To send', true, 'Next room under']);
         // Toddlers is still under at 3:00 PM: Next room under opens it in place, as if chosen.
         next.click();
         await flush();

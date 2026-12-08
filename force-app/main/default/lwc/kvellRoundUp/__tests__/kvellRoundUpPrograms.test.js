@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellHome from 'c/kvellHome';
 import KvellApp from 'c/kvellApp';
 import { roundUp } from 'c/kvellRoundUp';
-import { daySheet, changedRooms } from 'c/kvellPrintDay';
+import { daySheet, planText } from 'c/kvellPrintDay';
 import { buildWeek } from 'c/kvellTeacherWeek';
 import { planDay } from 'c/coverageRules';
 import { problemStretches, problemWords, programPlaceText } from 'c/kvellGrid';
@@ -79,27 +79,25 @@ describe('special programs on Today', () => {
         expect(nav.items.find((i) => i.key === 'home').badge).toBe('1');
     });
 
-    test('SHOW-123 a special program prints: counted in the print choices, and on a closed day only it, with the closed-day sentence', () => {
-        const monday = roundUp({ data: programCenter(), today: MONDAY }).plan.find((p) => p.key === 'print');
-        expect(monday.choices.find((c) => c.value === 'all').label).toBe('Every room and special program (3)');
-        expect(monday.note).toBe('Prints one page per room or special program, with no absence reason.');
+    test('SHOW-123 a special program prints: said in the plan\'s choices, and on a closed day only it, with the closed-day sentence', () => {
+        const monday = roundUp({ data: programCenter(), today: MONDAY }).plan;
+        expect(monday.choices.find((c) => c.value === 'all')).toEqual({ value: 'all', label: 'All rooms', note: 'One page per room or special program, with no absence reason.' });
         const data = programCenter({ covers: [gymCover('09:00', '10:00')] });
         const saturday = roundUp({ data, today: SATURDAY });
         expect(saturday.nothingToPrint).toBe('');
-        const print = saturday.plan.find((p) => p.key === 'print');
-        expect(print.disabled).toBe(false);
-        expect(print.choices.map((c) => c.label)).toEqual(['Every special program (1)', 'A one-page day summary']);
-        expect(saturday.plan.find((p) => p.key === 'copy').note).toBe('Copies covers and special programs under, for a message.');
-        expect(saturday.plan.find((p) => p.key === 'copy').disabled).toBe(false);
-        expect(saturday.summaryText).toContain('Saturday Family Gym: up to 2 under, 9:00 AM to 12:00 PM');
-        expect(changedRooms(data, SATURDAY)).toEqual(['p-gym']);
+        expect(saturday.plan.disabled).toBe(false);
+        expect(saturday.plan.choices.map((c) => [c.label, c.note])).toEqual([
+            ['All special programs', 'One page per special program, with no absence reason.'],
+            ['Daily summary', 'The day on one page, with no absence reason.']
+        ]);
+        expect(planText(data, SATURDAY, 'summary').text).toContain('Saturday Family Gym runs today in the Gym');
         const sheet = daySheet(data, SATURDAY);
         expect(sheet.closed).toBe(false);
         expect(sheet.note).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs today in the Gym, 9:00 AM to 12:00 PM.");
         expect(sheet.rooms.map((r) => [r.name, r.needs])).toEqual([['Saturday Family Gym', 'Needs 2']]);
         expect(sheet.covers.map((c) => c.text)).toEqual(['Ana Example in Saturday Family Gym, 9:00 AM to 10:00 AM']);
         // A closed day with no program still has nothing to print.
-        expect(roundUp({ data: programCenter({ programDays: [] }), today: SATURDAY }).nothingToPrint).toBe('There is nothing to print or copy today.');
+        expect(roundUp({ data: programCenter({ programDays: [] }), today: SATURDAY }).nothingToPrint).toBe('There is nothing to print, email or text today.');
     });
 
     test('SHOW-124 a special program whose need can\'t be worked out is a setup need fixed on the Calendar, and never a no-lead setup need', () => {

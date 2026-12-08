@@ -1,16 +1,15 @@
 import { addDays, weekdayOf, toMinutes, toTime, specialDaysOn, dayStatus, nextOpenDay, isUsableRatio } from 'c/coverageRules';
 import { heldDay } from 'c/coverageHeld';
-import { word, Word, aWord, plural, count } from 'c/kvellWords';
+import { word, Word, aWord, count } from 'c/kvellWords';
 import { NO_NAME, daySummary, spoken, problemStretches, closedDayText, needUnknownWords, programsRunText, underLine, unworkableText, UNWORKABLE_SHORT } from 'c/kvellGrid';
 import { placesById, placeName, isProgram, inPlaceOrder, coverPlaceId, compareNames } from 'c/coveragePlaces';
 import { weekLabel, longDate, shortDate, monthYear } from 'c/kvellDateTime';
 import { datesText, isNew } from 'c/kvellAcceptPlan';
-import { changedRooms } from 'c/kvellPrintDay';
 
 const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function emptyView() {
-    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: [], summaryText: '', week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
+    return { needs: 0, roomsShort: 0, roomsCount: 0, teachersCount: 0, requestsWaiting: 0, todayNote: '', nextOpenDay: null, nothingToPrint: '', groups: [], updates: [], hasUpdates: false, chosen: null, plan: { choices: [], defaultChoice: 'all', disabled: true }, week: [], weekLabel: '', month: { label: '', weekdays: [], days: [] }, shown: null };
 }
 
 /**
@@ -225,7 +224,7 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         .filter(Boolean)
         .map((g) => {
             // Coverage is counted in rooms (D83), so its count names them: "· 2 rooms" over 3 stretches;
-            // messages by what they wait for: "· 2 to check, 1 failed".
+            // messages by what they wait for: "· 2 to send, 1 failed".
             const count = g.key === 'coverage' ? shortSaid : g.said ?? String(g.rows.length);
             return { ...g, count: `· ${count}`, rows: g.rows.map(asRow), hasRows: g.rows.length > 0, name: g.said ? `${g.title}, ${count}` : `${g.title}, ${count} to look at` };
         });
@@ -235,18 +234,8 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         actions: chosenItem.actions.map((a) => ({ ...a, className: `kv-button kv-focus${a.primary ? '' : ' kv-button_secondary'} full-width` }))
     };
 
-    // Today's plan (U8): the daily plan to print and the day summary (D43) to copy, nothing else.
-    const summaryText = !open
-        ? ''
-        : [
-              longDate(today),
-              ...coverage.filter((i) => i.mark === 'kv-mark-under').map((i) => `${i.title}: ${i.detail}`),
-              ...covering.map((t) => `${teacherName(t.teacherId)} ${w('covering')} ${t.segments.filter((s) => s.coverId).map((s) => `${roomName(s.roomId)}, ${clip(s)}`).join('; ')}`)
-          ].join('\n');
-    const dayPlan = [
-        printAction(data, today, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length),
-        { key: 'copy', label: 'Copy a day summary', note: `Copies ${plural('cover', words)} and ${w(programsOnly ? 'programs' : 'rooms')} ${w('under')}, for a message.`, disabled: !open, title: null }
-    ];
+    // Today's plan (D111): All rooms or Daily summary, to print, email or text, nothing else.
+    const dayPlan = planChoices(data, open, ordered.filter((o) => o.planned.kind !== 'program').length, ordered.filter((o) => o.planned.kind === 'program').length);
 
     return {
         // Today's count beside the screens (U7): the rooms in today's coverage (D83) and each setup need;
@@ -263,16 +252,15 @@ export function roundUp({ data, today, chosen, calendar = false, weeks = 0, mont
         todayNote: todayHeld.status === 'unworkable' ? unworkableText('Today') : !plan ? 'Loading…' : status !== 'open' ? [closedDayText(data, today, today), programsOnly ? programsRunText(data, plan) : ''].filter(Boolean).join(' ') : '',
         // D104: on a closed day, the next day the center opens, to open in Coverage (R34).
         nextOpenDay: status && status !== 'open' ? nextOpenDay(data, today) : null,
-        // D104: a closed day has no plan to print or summary to copy, so Today's plan says so instead of
+        // D104: a closed day has no plan to print, email or text, so Today's plan says so instead of
         // offering choices; with a special program running there is its plan (SHOW-123).
-        nothingToPrint: status === 'closed' ? 'There is nothing to print or copy today.' : '',
+        nothingToPrint: status === 'closed' ? 'There is nothing to print, email or text today.' : '',
         groups,
         updates,
         hasUpdates: updates.length > 0,
         chosen: chosenView,
         plan: dayPlan,
         absenceReason: sickReason(data),
-        summaryText,
         ...(calendar ? calendarOf(data, today, (date) => heldDay(data, date), weeks, months, leadCheck) : { week: [], weekLabel: '', month: emptyView().month, shown: null })
     };
 }
@@ -289,41 +277,42 @@ function sickReason(data) {
 }
 
 /**
- * SETUP-75, SETUP-76: the daily plan's choices on paper. With any room changed today: only those rooms
- * (the default), every room, or the whole day on one page; with none, every room or the one page.
- * Each room still prints on its own page (SETUP-9).
+ * SETUP-75 retired, SETUP-94 (D111): Today's plan is All rooms (every room's page, SETUP-9; the
+ * special programs' after them, SHOW-123) or Daily summary (the day on one page, SETUP-76), All rooms
+ * chosen first; each choice's note says what it holds, the same whether printed, emailed or texted.
+ * On a closed day with only special programs running, All rooms names them instead.
  */
-function printAction(data, today, open, roomCount, programCount = 0) {
+function planChoices(data, open, roomCount, programCount = 0) {
     const words = data.words;
     const w = (k) => word(k, words);
-    const changed = open ? changedRooms(data, today).length : 0;
-    // SHOW-123: special programs print as their own pages, after the rooms; on a closed day only they print.
-    const every = !programCount ? `Every ${w('room')} (${roomCount})` : !roomCount ? `Every ${w('program')} (${programCount})` : `Every ${w('room')} and ${w('program')} (${roomCount + programCount})`;
     const page = !programCount ? w('room') : !roomCount ? w('program') : `${w('room')} or ${w('program')}`;
     const choices = [
-        // With only programs to print (a closed day), every program is the same as the changed ones.
-        changed && roomCount && { value: 'changed', label: `Only ${w('rooms')} with changes or ${plural('cover', words)} (${changed})` },
-        { value: 'all', label: every },
-        { value: 'summary', label: 'A one-page day summary' }
-    ].filter(Boolean);
+        { value: 'all', label: `All ${w(!roomCount && programCount ? 'programs' : 'rooms')}`, note: `One page per ${page}, with no ${w('absence')} ${w('reason')}.` },
+        { value: 'summary', label: 'Daily summary', note: `The day on one page, with no ${w('absence')} ${w('reason')}.` }
+    ];
     return {
-        key: 'print',
-        label: 'Print the daily plan',
-        note: `Prints one page per ${page}, with no ${w('absence')} ${w('reason')}.`,
-        summaryLabel: 'Print the day summary',
-        summaryNote: `Prints the day on one page, with no ${w('absence')} ${w('reason')}.`,
         choices,
-        defaultChoice: choices[0].value,
-        disabled: !open,
-        title: null
+        defaultChoice: 'all',
+        disabled: !open
     };
 }
 
+/** D113: up to this many drafts are each a row on Today, sent from there; more are one row for To send. */
+export const MESSAGES_ON_TODAY = 5;
+
+/** The start of a message's text, on one line, cut at a word: "Hi Ana, your day on Monday changed…". */
+function textStart(body) {
+    const line = String(body ?? '').replace(/\s+/g, ' ').trim();
+    return line.length > 60 ? `${line.slice(0, 61).replace(/\s+\S*$/, '')}…` : line;
+}
+
 /**
- * MSG-10, U3, U8: Today's messages group. The drafts waiting are one row ("2 messages to check", who
- * they are for), opening To send; each message that failed to send is a row of its own (who, for
- * which day, and why), opening To send's Sent and failed with it chosen. Nothing goes from here (D30).
- * With none, the group is one line saying why.
+ * MSG-10, MSG-14, U3, U8, D113: Today's messages group. Up to MESSAGES_ON_TODAY drafts are each a row
+ * (who, for which day, and the start of its text), chosen to review and send it from Today; more are
+ * one row ("8 messages to send", who they are for) whose link "Review and send in To send" opens To
+ * send. Each message that failed to send is a row of its own (who, for which day, and why), opening
+ * To send's Sent and failed with it chosen. Nothing goes until the admin sends it (D30). With none,
+ * the group is one line saying why.
  */
 function messageRows(data, teacherName) {
     const words = data.words;
@@ -331,14 +320,26 @@ function messageRows(data, teacherName) {
     const drafts = all.filter((m) => m.status === 'draft');
     const failed = all.filter((m) => m.status === 'failed').sort((a, b) => String(b.sentAt ?? '').localeCompare(String(a.sentAt ?? '')) || String(a.id).localeCompare(String(b.id)));
     const rows = [];
-    if (drafts.length) {
+    if (drafts.length > MESSAGES_ON_TODAY) {
         const names = [...new Set(drafts.map((m) => teacherName(m.teacherId)))].sort(compareNames);
         rows.push({
-            id: 'messages-check',
-            title: `${count(drafts.length, 'message', words)} to check`,
+            id: 'messages-send',
+            title: `${count(drafts.length, 'message', words)} to send`,
             detail: `For ${names.join(', ')}`,
-            actions: [{ key: 'tosend', label: 'Check in To send', screen: 'tosend' }]
+            actions: [{ key: 'tosend', label: 'Review and send in To send', screen: 'tosend' }]
         });
+    } else {
+        // As To send lists them: by date, then by name.
+        const sorted = [...drafts].sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(teacherName(a.teacherId), teacherName(b.teacherId)));
+        for (const m of sorted) {
+            rows.push({
+                id: `message-${m.id}`,
+                title: teacherName(m.teacherId),
+                detail: `For ${shortDate(m.date)}: ${textStart(m.body) || 'no text yet'}`,
+                messageId: m.id,
+                actions: [{ key: 'review', label: 'Review and send', messageId: m.id }]
+            });
+        }
     }
     for (const m of failed) {
         rows.push({
@@ -349,9 +350,9 @@ function messageRows(data, teacherName) {
         });
     }
     const parts = [];
-    if (drafts.length) parts.push(`${drafts.length} to check`);
+    if (drafts.length) parts.push(`${drafts.length} to send`);
     if (failed.length) parts.push(`${failed.length} failed`);
-    return { rows, count: parts.join(', '), empty: `None to check. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
+    return { rows, count: parts.join(', '), empty: `None to send. Kvell drafts one when a change moves ${aWord('teacher', words)}.` };
 }
 
 /** The month `n` months after the one `date` is in, as "2026-12". */

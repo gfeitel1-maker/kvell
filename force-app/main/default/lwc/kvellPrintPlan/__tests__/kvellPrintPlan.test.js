@@ -134,19 +134,11 @@ describe('printed daily plan', () => {
     });
 });
 
-describe('printing only what changed, or the day on one page', () => {
-    test('SETUP-75 only the rooms with changes or covers, each still on its own page, with how many of how many said under the title', () => {
-        const data = smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] });
-        const el = render(data, MONDAY, 'changed');
-        expect(rooms(el).map((r) => r.dataset.roomId)).toEqual(['r-tod']);
-        expect([text(el, 'h1'), text(el, '.scope')]).toEqual(['Daily plan · Monday, December 7', 'Only rooms with changes or covers: 1 of 2 rooms']);
-        const calm = render(smallCenter({ words: { rooms: 'classes', room: 'class', cover: 'sub' } }), MONDAY, 'changed');
-        expect([rooms(calm).length, text(calm, '.scope'), text(calm, '.note')]).toEqual([0, 'Only classes with changes or subs: 0 of 2 classes', 'No classes with changes or subs today.']);
-        const one = smallCenter({ covers: [{ id: 'c1', teacherId: 't-cara', roomId: 'r-tod', date: MONDAY, start: '09:00', end: '10:00' }] });
-        one.rooms = one.rooms.slice(0, 1);
-        expect(text(render(one, MONDAY, 'changed'), '.scope')).toBe('Only rooms with changes or covers: 1 of 1 room');
-        // Every room, the default, says nothing about scope.
-        expect(render(data).shadowRoot.querySelector('.scope')).toBeNull();
+describe('Daily summary: the day on one page', () => {
+    test('SETUP-9 SETUP-94 All rooms, the default, prints every room, saying nothing about which', () => {
+        const el = render(smallCenter({ absences: [absent('t-ben', '09:00', '11:00')] }));
+        expect([rooms(el).map((r) => r.dataset.roomId), el.shadowRoot.querySelector('.scope')]).toEqual([['r-tod', 'r-pre'], null]);
+        expect(render(smallCenter(), MONDAY, 'all').shadowRoot.querySelectorAll('section.room')).toHaveLength(2);
     });
 
     test('SETUP-76 the day on one page: who is out (never why), the covers, the rooms under and every room in a line', () => {

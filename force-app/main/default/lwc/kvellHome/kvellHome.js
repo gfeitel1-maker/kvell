@@ -1,39 +1,66 @@
 import { LightningElement, api } from 'lwc';
 import { roundUp, emptyView } from 'c/kvellRoundUp';
-import { word } from 'c/kvellWords';
+import { aWord } from 'c/kvellWords';
+import { planText } from 'c/kvellPrintDay';
+
+/** SETUP-94: mail and messages apps cut a link off at about this many characters, so a longer plan is copied instead. */
+export const LINK_LIMIT = 2000;
+
+/** SETUP-95: what a link carries when the plan itself was copied for pasting. */
+export const PASTE_LINE = "Kvell copied today's plan. Paste it here.";
+
+/** Opens the admin's mail or messages app at a link, once the long plan is copied (the tests stand in for it). */
+export const openApp = {
+    go(href) {
+        window.location.assign(href);
+    }
+};
 
 /**
  * The home (D64, D71, D72): where the admin enters to know things and start; the grid is the crown
  * jewel. Beside the app's list of screens, two columns like an inbox: what needs attention today,
- * grouped (coverage, time-off requests, setup), with quiet updates; and the chosen item's actions with
- * today's plan. Nothing is chosen until the admin chooses an item (D102); the chosen item is shaded
- * with a full outline (D73), and choosing it again or Escape puts it back. No time grid here (D71). The
- * round-up itself is worked out in kvellRoundUp.
+ * grouped (coverage, time-off requests, messages, setup), with quiet updates; and the chosen item's
+ * actions with today's plan. Nothing is chosen until the admin chooses an item (D102); the chosen item
+ * is shaded with a full outline (D73), and choosing it again or Escape puts it back. No time grid here
+ * (D71). The round-up itself is worked out in kvellRoundUp.
  *
- * Record absence (find a teacher by name) heads the actions column (U8); messages to check and
- * those that failed to send are a group in the middle like the others (U3, U8); today's plan is only
- * what to print and the summary to copy.
+ * The box for finding a teacher who's out heads the actions column (U8, D110); messages waiting and
+ * those that failed to send are a group in the middle like the others (U3, U8). A message waiting,
+ * chosen, is reviewed and sent here in To send's own card for it (D113, `c-kvell-to-send single`); more
+ * than a few are one row for To send. Today's plan is All rooms or Daily summary, to print, email or
+ * text (D111): Email and Text open the admin's own apps with the plan filled in; Kvell sends nothing.
  *
- * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: Record absence, the
- * rooms under today, the messages, the time-off requests, setup needs and updates, each item with its
- * actions right under it, a thumb's height.
+ * On a phone (`phone`, SHOW-69) it is one column of what needs the admin now: the box for finding a
+ * teacher, the rooms under today, the messages, the time-off requests, setup needs and updates, each
+ * item with its actions right under it, a thumb's height.
  *
- * Inputs: `data` (the rules input with its `range`), `today`, `phone`.
+ * Inputs: `data` (the rules input with its `range`), `today`, `phone`, `saved` (the answer to a change
+ * sent with a token, for the message being sent here).
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
- * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence? }:
+ * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
  * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
- * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Check in To send" opens
- * To send, and a failed message opens there with its `messageId`; a teacher found in Record absence
- * opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }.
+ * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send in To send"
+ * opens To send, and a failed message opens there with its `messageId`; a teacher found in the box
+ * opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }. `save` { change }:
+ * the message card's changes (its text, channel, Send, Don't send), passed on as To send sends them.
  */
 export default class KvellHome extends LightningElement {
     view = emptyView();
     input = { data: undefined, today: undefined, chosen: null };
     @api phone = false;
-    copied = '';
+    @api saved;
+    planStatus = '';
     fallback = '';
+    // D113: To send's cards for messages: the one shown, and any put away while a decision sent from
+    // it waits for its answer (kept out of sight so that answer is heard and said). { key, id, shown }
+    cards = [];
+    cardCount = 0;
+    messageOrder = []; // the message rows as listed when one was opened, to focus the next once it is sent
+    messageStatus = '';
+    focusHeading = null; // a group's heading to focus once drawn (no message left after one was sent)
     printing = false; // the daily plan is drawn, to print once it has rendered
-    printChoice = null; // what to print, as chosen (SETUP-75); null is the default: the changed rooms when there are any
+    planChoice = null; // which plan, as chosen (SETUP-94); null is the default: All rooms
+    planKept = { last: null }; // the plan's text, kept while the records, the day and the choice stay the same
     toPrint = false;
     focusRow = null; // the row to focus once drawn, after Escape puts its item back (D102)
     afterPrint = () => {
@@ -69,53 +96,109 @@ export default class KvellHome extends LightningElement {
         return this.input.data?.teachers ?? [];
     }
 
-    get absenceTitle() {
-        return `Record ${word('absence', this.words)}`;
+    /** D110: the box's name, said to a screen reader and shown in it as what to type. */
+    get findLabel() {
+        return `Find ${aWord('teacher', this.words)} who's out`;
     }
 
-    get absenceHint() {
-        return 'Opens Time off with them chosen, dated today.';
-    }
-
-    /** Not a phone: Record absence sits in the actions column (U8); on a phone it heads the one column. */
+    /** Not a phone: the box for finding a teacher sits in the actions column (U8); on a phone it heads the one column. */
     get wide() {
         return !this.phone;
     }
 
-    /** On a phone each item's actions sit under it, so the chosen item's card is not shown. */
+    /**
+     * On a phone each item's actions sit under it, so the chosen item's card is not shown; a message
+     * chosen shows its own card instead (D113).
+     */
     get chosenShown() {
-        return Boolean(this.view.chosen) && !this.phone;
+        return Boolean(this.view.chosen) && !this.view.chosen.messageId && !this.phone;
     }
 
-    /** Print, with its choices (SETUP-75, SETUP-76), the one chosen checked, its label and hint naming what will print. */
-    get print() {
-        const a = this.view.plan.find((p) => p.key === 'print') ?? { choices: [], label: '', note: '', disabled: true };
-        const summary = this.chosenPrint === 'summary';
-        return {
-            ...a,
-            label: summary ? a.summaryLabel : a.label,
-            note: summary ? a.summaryNote : a.note,
-            choices: a.choices.map((c) => ({ ...c, checked: c.value === this.chosenPrint }))
-        };
+    /** Today's plan (SETUP-94): its two choices, the one chosen checked, and the hint saying what it holds. */
+    get plan() {
+        const p = this.view.plan;
+        const choices = p.choices.map((c) => ({ ...c, checked: c.value === this.chosenPlan }));
+        return { ...p, choices, note: choices.find((c) => c.checked)?.note ?? '' };
     }
 
-    get copy() {
-        return this.view.plan.find((p) => p.key === 'copy') ?? { label: '', note: '', disabled: true };
+    /** Which plan: the choice made, while it is still offered, else All rooms. */
+    get chosenPlan() {
+        const p = this.view.plan;
+        return p.choices.some((c) => c.value === this.planChoice) ? this.planChoice : p.defaultChoice;
     }
 
-    /** What Print prints: the choice made, while it is still offered, else the first offered. */
-    get chosenPrint() {
-        const print = this.view.plan.find((a) => a.key === 'print');
-        if (!print) return 'all';
-        return print.choices.some((c) => c.value === this.printChoice) ? this.printChoice : print.defaultChoice;
+    choosePlan(event) {
+        this.planChoice = event.currentTarget.value;
+        this.planStatus = '';
+        this.fallback = '';
     }
 
-    choosePrint(event) {
-        this.printChoice = event.currentTarget.value;
+    /** The chosen plan as plain text (kvellPrintDay), worked out again only when its records, day or choice change. */
+    get planWords() {
+        const { data, today } = this.input;
+        const which = this.chosenPlan;
+        const kept = this.planKept.last;
+        if (kept && kept.data === data && kept.today === today && kept.which === which) return kept.words;
+        const words = planText(data, today, which);
+        // Kept inside the holder, so keeping it never asks for another render.
+        this.planKept.last = { data, today, which, words };
+        return words;
     }
 
     /**
-     * A teacher found in Record absence (SHOW-69, SHOW-90): Time off's Record absence with them chosen,
+     * SETUP-94: Email and Text as links to the admin's own apps: a mailto: link with the plan's title as
+     * its subject and the plan as its body, and an sms: link with the plan as its body, each encoded.
+     * A link longer than LINK_LIMIT would be cut off, so its body is then PASTE_LINE and pressing it
+     * copies the whole plan first (`long`). While the plan can't be given (a day not loaded) Email and
+     * Text are unusable buttons, as Print is.
+     */
+    get share() {
+        const words = this.view.plan.disabled ? null : this.planWords;
+        if (!words) return { on: false, email: null, text: null, emailLong: false, textLong: false };
+        const email = mailtoLink(words.subject, words.text);
+        const text = smsLink(words.text);
+        const emailLong = email.length > LINK_LIMIT;
+        const textLong = text.length > LINK_LIMIT;
+        return {
+            on: true,
+            email: emailLong ? mailtoLink(words.subject, PASTE_LINE) : email,
+            text: textLong ? smsLink(PASTE_LINE) : text,
+            emailLong,
+            textLong
+        };
+    }
+
+    /**
+     * Email or Text pressed: a plan that fits opens the app as the link says. Too long for a link, the
+     * whole plan is copied first, and only once it is copied does the app open, saying to paste it; when
+     * it can't be copied the app doesn't open: the plan is shown to select and copy, and the status says so.
+     */
+    async sharePlan(event) {
+        const how = event.currentTarget.dataset.action;
+        const share = this.share;
+        this.fallback = '';
+        const long = how === 'email' ? share.emailLong : share.textLong;
+        if (!long) {
+            this.planStatus = '';
+            return;
+        }
+        event.preventDefault();
+        const href = how === 'email' ? share.email : share.text;
+        const where = how === 'email' ? 'the email' : 'the message';
+        const text = this.planWords.text;
+        try {
+            await navigator.clipboard.writeText(text);
+        } catch {
+            this.planStatus = `The plan is too long to fill in, and it couldn't be copied here. Select it below, copy it, and paste it into ${how === 'email' ? 'an email' : 'a message'}.`;
+            this.fallback = text;
+            return;
+        }
+        this.planStatus = `The plan is too long to fill in, so Kvell copied it. Paste it into ${where}.`;
+        openApp.go(href);
+    }
+
+    /**
+     * A teacher found in the box (SHOW-69, SHOW-90, D110): Time off's Record absence with them chosen,
      * dated today, the center's own "Sick" reason handed on when its list has one (never shown here, D25).
      */
     recordAbsence(event) {
@@ -138,12 +221,21 @@ export default class KvellHome extends LightningElement {
         return Boolean(this.input.data && this.input.today);
     }
 
-    /** D102: choosing an item shows its actions; choosing it again puts it back, nothing chosen. */
+    /**
+     * D102: choosing an item shows its actions; choosing it again puts it back, nothing chosen. A
+     * message waiting, chosen, opens its own card to review and send it (D113).
+     */
     choose(event) {
-        this.copied = '';
-        this.fallback = '';
         const id = event.currentTarget.dataset.id;
-        this.change({ chosen: this.view.chosen?.id === id ? null : id });
+        this.chooseItem(this.view.chosen?.id === id ? null : id);
+    }
+
+    chooseItem(id) {
+        this.planStatus = '';
+        this.fallback = '';
+        this.messageStatus = '';
+        this.change({ chosen: id });
+        this.showMessage(this.view.chosen?.messageId ?? null);
     }
 
     /** D102: Escape puts the chosen item back, nothing chosen, and focus returns to its row. */
@@ -151,7 +243,85 @@ export default class KvellHome extends LightningElement {
         if (event.key !== 'Escape' || !this.view.chosen) return;
         const id = this.view.chosen.id;
         this.change({ chosen: null });
+        this.showMessage(null);
         this.focusRow = id;
+    }
+
+    /** D113: the message whose card is shown, or null. */
+    get messageOpen() {
+        return this.cards.find((c) => c.shown)?.id ?? null;
+    }
+
+    /**
+     * D113, MSG-43: show the card for message `id` (or none), putting away the one shown: To send's
+     * card saves or keeps its text and says what it has to (a Send that waited for that text doesn't
+     * go, "Not sent: …"); while a Send or Don't send from it waits for its answer the card stays, out
+     * of sight, and Today says that answer when it comes (`cardAnswered`).
+     */
+    showMessage(id) {
+        const shown = this.cards.find((c) => c.shown);
+        if (shown && shown.id === id) return;
+        if (shown) this.putAwayCard(shown);
+        if (!id) return;
+        this.messageOrder = (this.view.groups.find((g) => g.key === 'messages')?.rows ?? []).map((r) => r.id);
+        this.cardCount += 1;
+        this.cards = [...this.cards, card(`card-${this.cardCount}`, id, true)];
+    }
+
+    putAwayCard(shown) {
+        const el = this.template.querySelector(`[data-card="${shown.key}"]`);
+        const out = el ? el.putAway() : { status: '', waiting: false };
+        if (out.status) this.messageStatus = out.status;
+        this.keepWhileWaiting(shown.key, out.waiting);
+    }
+
+    /** A card is kept, out of sight, only while a decision sent from it waits for its answer. */
+    keepWhileWaiting(key, waiting) {
+        this.cards = waiting ? this.cards.map((c) => (c.key === key ? card(c.key, c.id, false) : c)) : this.cards.filter((c) => c.key !== key);
+    }
+
+    /**
+     * D113: the card shown closed itself (Close, Escape, sent, not to be sent, or gone from the
+     * records): nothing is chosen and what happened is said in the column's status line. Focus goes
+     * back to its row; once it is sent (or not to be sent) to the next message listed, else the
+     * Messages heading.
+     */
+    cardClosed(event) {
+        const key = event.currentTarget.dataset.card;
+        const c = this.cards.find((x) => x.key === key);
+        if (!c) return;
+        const { status = '', reason = 'closed', waiting = false } = event.detail ?? {};
+        this.messageStatus = status;
+        this.keepWhileWaiting(key, waiting);
+        if (!c.shown) return;
+        const rowId = `message-${c.id}`;
+        if (this.view.chosen?.id === rowId) this.change({ chosen: null });
+        if (reason === 'sent' || reason === 'discarded') {
+            const listed = new Set((this.view.groups.find((g) => g.key === 'messages')?.rows ?? []).map((r) => r.id));
+            const after = this.messageOrder.slice(this.messageOrder.indexOf(rowId) + 1).concat(this.messageOrder.slice(0, this.messageOrder.indexOf(rowId)));
+            const next = after.find((id) => listed.has(id) && /^message-(?!failed-)/.test(id));
+            if (next) this.focusRow = next;
+            else this.focusHeading = 'messages';
+            return;
+        }
+        this.focusRow = rowId;
+    }
+
+    /** D113: the answer to a decision sent from a card put away: said in Today's status line, and the card goes once nothing waits. */
+    cardAnswered(event) {
+        const c = this.cards.find((x) => x.key === event.currentTarget.dataset.card);
+        if (!c || c.shown) return;
+        this.messageStatus = event.detail.status;
+        if (!event.detail.waiting) this.keepWhileWaiting(c.key, false);
+    }
+
+    /** The message card's changes go to the frame, as To send's do (D113). */
+    passSave(event) {
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: event.detail.change } }));
+    }
+
+    passNavigate(event) {
+        this.dispatchEvent(new CustomEvent('navigate', { detail: event.detail }));
     }
 
     /** D104: on a closed day, the next day the center opens, said as the link's words promise. */
@@ -164,17 +334,22 @@ export default class KvellHome extends LightningElement {
         this.dispatchEvent(new CustomEvent('openday', { detail: { date: this.view.nextOpenDay } }));
     }
 
-    /** D104: a closed day has nothing to print or copy, so Today's plan says that instead of its choices. */
+    /** D104: a closed day has nothing to print, email or text, so Today's plan says that instead of its choices. */
     get planOffered() {
         return !this.view.nothingToPrint;
     }
 
     /**
      * An action on the chosen item: go to the screen where it is dealt with (a request on the leave
-     * screen, a setup need on Rooms or Teachers), or open the day (with Assign cover for a stretch).
+     * screen, a setup need on Rooms or Teachers), open the day (with Assign cover for a stretch), or,
+     * on a phone, open a message waiting to review and send it here (D113).
      */
     act(event) {
-        const { screen, requestId, roomId, ageGroupId, messageId, start, end } = event.currentTarget.dataset;
+        const { action, screen, requestId, roomId, ageGroupId, messageId, start, end } = event.currentTarget.dataset;
+        if (action === 'review') {
+            this.chooseItem(`message-${messageId}`);
+            return;
+        }
         if (screen) {
             const detail = { screen };
             if (requestId) detail.requestId = requestId;
@@ -198,17 +373,14 @@ export default class KvellHome extends LightningElement {
         window.removeEventListener('afterprint', this.afterPrint);
     }
 
-    /** One of today's plan actions: print the daily plan, or copy the summary. */
-    planAction(event) {
-        if (event.currentTarget.dataset.action === 'print') this.printPlan();
-        else this.copySummary();
-    }
-
     /**
-     * Print the daily plan (D43): draw it (hidden on screen), then open the browser's print once it
-     * has rendered. The home's own columns are hidden on paper; the plan is taken down after printing.
+     * Print the plan chosen (D43, SETUP-9, SETUP-76): draw it (hidden on screen), then open the
+     * browser's print once it has rendered. The home's own columns are hidden on paper; the plan is
+     * taken down after printing.
      */
     printPlan() {
+        this.planStatus = '';
+        this.fallback = '';
         // Already drawn (a browser that never said printing ended): print it again straight away.
         if (this.printing) {
             window.print();
@@ -222,23 +394,33 @@ export default class KvellHome extends LightningElement {
         if (this.focusRow) {
             const id = this.focusRow;
             this.focusRow = null;
-            this.template.querySelector(`.kv-row[data-id="${id}"]`)?.focus();
+            // A wide screen's row is a button; a phone's row is still, so its first action takes focus.
+            (this.template.querySelector(`button.kv-row[data-id="${id}"]`) ?? this.template.querySelector(`[data-item="${id}"] .row-actions button`))?.focus();
+        }
+        if (this.focusHeading) {
+            const key = this.focusHeading;
+            this.focusHeading = null;
+            this.template.querySelector(`[data-heading="${key}"]`)?.focus();
         }
         if (!this.toPrint) return;
         this.toPrint = false;
         window.print();
     }
+}
 
-    /** Copy the day's summary (D43): covers and rooms under, no absence reasons. */
-    async copySummary() {
-        try {
-            await navigator.clipboard.writeText(this.view.summaryText);
-            this.copied = 'Copied.';
-        } catch {
-            this.copied = "Couldn't copy here. The summary is below; select it and copy.";
-            this.fallback = this.view.summaryText;
-        }
-    }
+/** D113: a message's card as Today draws it: shown, or kept out of sight while its answer is waited for. */
+function card(key, id, shown) {
+    return { key, id, shown, panel: shown ? 'message' : 'message-settling', className: shown ? 'card-shown' : 'card-settling' };
+}
+
+/** A mailto: link with no address (the admin chooses who it goes to), its subject and body encoded, lines ending CRLF (RFC 6068). */
+export function mailtoLink(subject, body) {
+    return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(String(body).replace(/\n/g, '\r\n'))}`;
+}
+
+/** An sms: link with no number (the admin chooses who it goes to) and its body encoded; "?&body=" opens on both iPhone and Android. */
+export function smsLink(body) {
+    return `sms:?&body=${encodeURIComponent(body)}`;
 }
 
 /**
@@ -249,7 +431,11 @@ export default class KvellHome extends LightningElement {
  */
 function homeView(view) {
     const link = (a) => !a.primary && Boolean(a.screen || a.key === 'grid');
-    const groups = view.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', phoneActions: phoneActions(r, link) })) }));
+    // In a narrow window the chosen item's actions sit under its row; a message's card is in the actions column instead (D113).
+    const groups = view.groups.map((g) => ({
+        ...g,
+        rows: g.rows.map((r) => ({ ...r, hasMark: g.key === 'coverage', inlineShown: r.isChosen && !r.messageId, phoneActions: phoneActions(r, link) }))
+    }));
     return {
         ...view,
         phoneBlocks: phoneBlocks(groups),

@@ -44,7 +44,7 @@
             </div>
             <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
             <template lwc:else>
-                <c-kvell-home lwc:if={isRoundUp} data={data} today={today} phone={phone} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
+                <c-kvell-home lwc:if={isRoundUp} data={data} today={today} phone={phone} saved={saved} onsave={passSave} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
                 <c-kvell-first-run lwc:if={isFirstRun} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onfinish={finishFirstRun}></c-kvell-first-run>
                 <div lwc:if={isDay} id="coverage-view" class="coverage" role="tabpanel" aria-label={panelLabel}>
                     <!-- What the Rooms view says about covers chosen, with the way on: the message waiting, the next room under (U12). -->
