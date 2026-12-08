@@ -1,8 +1,8 @@
 // Drives a throwaway headless Chrome through every Kvell preview screen and saves full-size screenshots.
 /* global process, Buffer, console */
 // Usage: node shoot.mjs <outDir> [width] [height]
-//   PORT=5310        where the preview is served (the default, from .claude/launch.json)
-//   DEBUG_PORT=9333  the throwaway Chrome's debugging port, so two runs at once don't meet
+// PORT (default 5310) is where the preview is served; CHROME_PORT (default 9333) is Chrome's debugging
+// port, so two builders can shoot at once from their own folders.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { startChrome, sleep } from '../browser.mjs';
 import { join } from 'node:path';
@@ -79,11 +79,11 @@ const STEPS = [
   ['21-print-plan', `window.print=()=>{}; nav('Today'); await wait(600); clickText('c-kvell-home', /^Print$/); await wait(800)`, 'print'],
 ];
 try {
-  browser = await startChrome({ width: W, height: H, port: Number(process.env.DEBUG_PORT || 9333), profile, prelude: PRELUDE });
+  browser = await startChrome({ width: W, height: H, port: Number(process.env.CHROME_PORT || 9333), profile, prelude: PRELUDE });
   ({ send, js } = browser);
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
-  await send('Page.navigate', { url: `http://localhost:${process.env.PORT || '5310'}/?shots=1` });
+  await send('Page.navigate', { url: `http://localhost:${process.env.PORT || 5310}/?shots=1` });
   await sleep(3000);
   for (const [name, step, media] of STEPS.filter(([n])=>!process.env.ONLY||process.env.ONLY.split(',').some(o=>n.startsWith(o)))) {
     try { await js(step); if (media) await send('Emulation.setEmulatedMedia', { media }); await shot(name); if (media) await send('Emulation.setEmulatedMedia', { media: '' }); } catch (e) { console.log('FAILED', name, e.message); }
