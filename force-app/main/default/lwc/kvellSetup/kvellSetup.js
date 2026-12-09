@@ -5,7 +5,7 @@ import { nameOf } from 'c/coveragePlaces';
 import { ALL_CHANNELS, BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { specialDayWords, specialDayDraft, timeProblem, repeats, repeatWords } from 'c/kvellCalendarRules';
 import { isDate, shortDate } from 'c/kvellDateTime';
-import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans } from 'c/kvellAutosave';
+import { start, resume, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVING, SAVED, NOT_SAVED_YET, keptOf, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { edited, hasChanges, keep, kept, letGo, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErrors';
@@ -197,6 +197,7 @@ export default class KvellSetup extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;
         const records = this.source ?? {};
         for (const key of SECTIONS) {

@@ -245,6 +245,13 @@ describe('LEAVE-16 recording an absence: checked in words, saved without a previ
         expect(sent()[0].record).toEqual({ teacherId: 't-dov', date: MONDAY, start: null, end: null, reason: null });
         await answer(el, sent()[0]);
         expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test, Mon, Dec 7, whole day\. /);
+        // SHOW-134: a refused Undo leaves the line; one that goes through takes it away.
+        el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
+        await flush();
+        expect(text($(el, '.note span'))).toMatch(/^Saved: Dov Test/);
+        el.saved = { token: 'undo-2', ok: true, said: 'Undone: added an absence.' };
+        await flush();
+        expect($(el, '.note span')).toBeNull();
     });
 
     test('inactive teachers are not offered for a new absence', async () => {

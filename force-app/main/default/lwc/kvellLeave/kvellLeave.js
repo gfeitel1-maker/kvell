@@ -9,7 +9,7 @@ import { fileBytes, decodeText } from 'c/kvellSheets';
 import { isDate } from 'c/kvellDateTime';
 import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isNew, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
@@ -257,6 +257,7 @@ export default class KvellLeave extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (undid(value) && this.note?.text.startsWith('Saved: ')) this.note = null; // SHOW-134: an Undo makes "Saved: …" stale
         if (!value) return;
         const done = settle(this.actions, value);
         if (done.settled) {
