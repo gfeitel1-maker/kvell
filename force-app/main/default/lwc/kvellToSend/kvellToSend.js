@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
-import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, tellFrame, NOT_SAVED_YET, SAVING } from 'c/kvellAutosave';
+import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, tellFrame, NOT_SAVED_YET, SAVING, SAVED, undid } from 'c/kvellAutosave';
 import { keep, kept, letGo, keptKeys } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
@@ -174,6 +174,7 @@ export default class KvellToSend extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         const before = this.actions;
         this.hear(value);
         // D113: Today's card says each answer to a decision (Send, Mark as sent, Don't send, a
@@ -219,7 +220,7 @@ export default class KvellToSend extends LightningElement {
             return;
         }
         if (p.what === 'save') {
-            this.status = 'Saved.';
+            this.status = SAVED;
             return;
         }
         if (p.what === 'discard') {

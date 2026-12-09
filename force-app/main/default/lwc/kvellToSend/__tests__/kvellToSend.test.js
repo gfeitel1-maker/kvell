@@ -398,6 +398,13 @@ describe('MSG-42 SHOW-134 a Send goes only after its own message\'s text is save
         el.saved = { token: sent()[0].token, ok: true };
         await flush();
         expect(text($('.status'))).toBe('Saved.');
+        // SHOW-134: a refused Undo leaves "Saved."; one that goes through clears it before the records reload.
+        el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
+        await flush();
+        expect(text($('.status'))).toBe('Saved.');
+        el.saved = { token: 'undo-2', ok: true, said: 'Undone: changed a message.' };
+        await flush();
+        expect(text($('.status'))).toBe('');
         el.data = standard();
         await flush();
         expect([text($('.status')), $('textarea[data-field="body"]').value]).toEqual(['', 'Hi t-ana']);
