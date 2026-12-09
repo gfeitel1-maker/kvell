@@ -6,7 +6,7 @@ import { monthDay } from 'c/kvellDateTime';
 import { word, Word, count } from 'c/kvellWords';
 import { BUILT_CHANNELS, CHANNEL_NAMES } from 'c/kvellMessages';
 import { planChange, canMove, currentBlocks, startedBefore, blockWhat, kindLabel, moveForm } from 'c/kvellUsualSchedule';
-import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET } from 'c/kvellAutosave';
+import { SAVING, SAVED, start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, merge, isWaiting, notSaved, heldReason, cancel, follow, handOff, takeOrphans, latestRecords, NOT_SAVED_YET, undid } from 'c/kvellAutosave';
 import { edited, changedFields, hasChanges, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, send as track, settle, waiting, waitingFor, forget, idsOf, madeBy, reasonOf } from 'c/kvellSaveTracker';
 import { summaryWords, firstInError, fieldAria, emailError } from 'c/kvellFieldErrors';
@@ -160,6 +160,7 @@ export default class KvellTeachers extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (undid(value) && this.state.status === SAVED) this.update({ status: '' }); // SHOW-134: an Undo makes "Saved." stale
         if (!value) return;
         if (this.answerTeacher(value) || this.answerBlockSave(value) || this.answerClosed(value)) return;
         this.answerAction(value);

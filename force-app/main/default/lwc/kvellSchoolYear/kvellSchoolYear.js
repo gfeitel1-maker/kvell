@@ -12,7 +12,7 @@ import {
     WEEKDAYS, minutesOf, nameList, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
     placedHours, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
-import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, takeOrphans } from 'c/kvellAutosave';
+import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, merge, aboutFor, idsOf, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
@@ -213,6 +213,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
+        if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;
         const records = this.source ?? {};
         if (this.special) {

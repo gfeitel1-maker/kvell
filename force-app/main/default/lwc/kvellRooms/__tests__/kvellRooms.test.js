@@ -473,6 +473,13 @@ describe('asked for a room or age group', () => {
         el.data = { ...same, rooms: [...same.rooms, { id: 'r-g', name: 'Garden', active: true, childCount: 5, ageGroupIds: ['tod'] }] };
         await answer(el, handler, 1);
         expect([$(el, 'form'), $(el, '.kv-status').textContent]).toEqual([null, 'Saved.']);
+        // The frame's Undo takes it back: "Saved." no longer describes the records, so it goes; a refused Undo leaves it.
+        el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
+        await flush();
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        el.saved = { token: 'undo-2', ok: true, said: 'Undone: added Garden.' };
+        await flush();
+        expect($(el, '.kv-status')?.textContent ?? '').toBe('');
     });
 
     test('ROOMS-3 a new room made but its age-group links refused becomes its Change editor, so it is never made twice', async () => {

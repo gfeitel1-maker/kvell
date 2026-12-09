@@ -83,6 +83,11 @@ export const SAVING = 'Saving…';
 export const SAVED = 'Saved.';
 export const NOT_SAVED_YET = 'Not saved yet';
 
+/** An answer saying the frame's Undo went through: a screen's "Saved." no longer describes the records. */
+export function undid(value) {
+    return Boolean(value?.ok && String(value.token ?? '').startsWith('undo-'));
+}
+
 /** The host's answer for a call whose outcome can't be told ("Kvell can't tell whether …"). */
 const unknownAnswer = (saved) => /can't tell whether/i.test(String(saved?.error ?? ''));
 
