@@ -77,7 +77,8 @@ export default class KvellWriteMessage extends LightningElement {
             return;
         }
         const n = settled.count;
-        const status = `${count(n, 'message', this.words)} to check in Waiting. Nothing is sent until you send ${n === 1 ? 'it' : 'them'}.`;
+        // Said of the ones just made, never as Waiting's total, which may hold others.
+        const status = `Created ${count(n, 'message', this.words)}. ${n === 1 ? 'It waits' : 'They wait'} in Waiting until you send ${n === 1 ? 'it' : 'them'}.`;
         letGo(KEY);
         this.form = this.blank();
         this.status = status;
