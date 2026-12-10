@@ -71,6 +71,13 @@ describe('MSG-44 how Kvell\'s messages start: each kind, its wording, chips and 
         expect(text(el, '[data-list="kinds"] .kv-row .kv-tag')).toBe('Changed');
         expect(text(el, '.kv-panel-kind')).toBe("The center's wording");
         expect(text(el, '.kv-status')).toBe('Saved.');
+        // SHOW-134: a refused Undo leaves "Saved."; one that goes through makes it stale.
+        el.saved = { token: 'undo-1', ok: false, error: 'Someone changed it since.' };
+        await flush();
+        expect(text(el, '.kv-status')).toBe('Saved.');
+        el.saved = { token: 'undo-2', ok: true };
+        await flush();
+        expect(text(el, '.kv-status')).toBe('');
         await type(el, 'subject', '{Day}: a change');
         await host.settle();
         expect(templates(host)).toEqual([expect.objectContaining({ kind: 'change', subject: '{Day}: a change', body: 'Hello {First name},\n\n{What changed}\n\n{Center}' })]);

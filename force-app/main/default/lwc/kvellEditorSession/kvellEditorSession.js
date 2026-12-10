@@ -28,7 +28,7 @@
  *                                   again (`kept`: say so), a save still waiting moves to `away`
  *   close(s)                     -> no editor open; a save still waiting moves to `away`
  *   discard(s)                   -> no editor open, its record gone (removed): nothing it waits
- *                                   for is said
+ *                                   for is said; the screen lets go of the record's kept draft
  *   rekey(s, key, editing, { keepDraft }?)
  *                                -> the open editor now changes another record (a new one, made);
  *                                   the draft kept for the old key goes, unless `keepDraft`

@@ -5,9 +5,10 @@ import {
     FIELDS, KIND_FIELDS, KVELL_WORDING, WORDING_KINDS, wordingFor, ownMessages, ownFields, checkWording, fill, fillLine, standardValues, MAX_OWN_FIELDS
 } from 'c/kvellMessages';
 import { readyMade } from 'c/kvellChangeWords';
-import { SAVING, start, resume, keptOf, typed, finish, answer, answerAway, merge, follow, cancel as cancelEditing, isWaiting, notSaved, heldReason, handOff, takeOrphans } from 'c/kvellAutosave';
-import { keep, kept, letGo, sameValues } from 'c/kvellDraft';
-import { NO_SAVES, idsOf, madeBy, forget, waiting, waitingFor, send, settle } from 'c/kvellSaveTracker';
+import { start, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, leave, open as openEditor, putAway, close, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
+import { letGo, sameValues } from 'c/kvellDraft';
+import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
 import { summaryWords, hasErrors } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 
@@ -48,14 +49,23 @@ export default class KvellMessageWording extends LightningElement {
     records;
     _saved;
     chosen = null; // { kind: 'change' | 'update' | 'back' | 'own', id } (id null: Kvell's wording, or a new message)
-    editing = null; // the open editor (kvellAutosave)
-    away = NO_SAVES; // saves of editors closed while they waited
+    session = NO_SESSION; // the open editor, saves of editors closed while they waited, and the status line (kvellEditorSession)
     removals = NO_SAVES; // removals (and Back to Kvell's wording) sent and not yet answered
     asking = NOT_ASKING; // the removal asking first (kvellAskFirst)
-    status = '';
     focusNext = null;
     opener = null;
     caret = null; // where the cursor last was in the subject or the text: { field, start, end }
+
+    get editing() {
+        return this.session.editing;
+    }
+
+    get status() {
+        return this.session.status;
+    }
+    set status(value) {
+        this.session = say(this.session, value);
+    }
 
     @api
     get data() {
@@ -73,29 +83,24 @@ export default class KvellMessageWording extends LightningElement {
     set saved(value) {
         this._saved = value;
         if (this.answerRemoval(value)) return;
-        const gone = answerAway(this.away, value);
-        if (gone.settled) {
-            this.away = gone.saves;
-            this.status = gone.status;
-            if (gone.kept) keep(gone.settled.key, gone.kept);
-            if (gone.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: gone.change } }));
+        // An Undo makes "Saved." stale; a closed editor's save is said, the open one's settled (SHOW-134).
+        const heard = hear(this.session, value, () => this.storedDraft());
+        this.session = heard.session;
+        const { settled } = heard;
+        if (!settled) return;
+        if (heard.away) {
+            if (heard.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
             return;
         }
-        if (!this.editing) return;
-        const { st, settled } = answer(this.editing, value, this.storedDraft());
-        if (!settled) return;
-        this.editing = st;
-        this.status = st.status;
         if (settled.isNew && settled.ok) {
             // The one made: found by its kind (Kvell's wording) or its name (a ready-made message), so a
             // change typed meanwhile goes to it and never makes a second one.
             const made = madeBy(this.templates, settled.known, (t) => t.kind === settled.kind && (settled.kind !== 'own' || String(t.name ?? '').trim() === settled.name));
             if (made) {
-                letGo(keyOf(this.chosen));
                 const stored = draftOf(made);
                 const typedSince = !sameValues(this.draft, settled.draft);
                 this.chosen = { kind: settled.kind, id: made.id };
-                this.editing = { ...this.editing, ed: { draft: typedSince ? this.draft : stored, baseline: stored } };
+                this.session = rekey(this.session, keyOf(this.chosen), { ...this.editing, ed: { draft: typedSince ? this.draft : stored, baseline: stored } });
                 this.opener = rowOf(this.chosen);
                 if (settled.kind === 'own') this.focusNext = '[data-editor-title]';
             }
@@ -112,11 +117,11 @@ export default class KvellMessageWording extends LightningElement {
             // Put back to Kvell's wording (here, by Undo, or by another admin): the editor shows Kvell's again.
             if (this.chosen.kind !== 'own') {
                 this.chosen = { kind: this.chosen.kind, id: null };
-                this.editing = start(kvellDraft(this.chosen.kind));
+                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(this.chosen.kind)), { keepDraft: true });
                 return;
             }
             this.chosen = null;
-            this.editing = null;
+            this.session = discard(this.session);
             return;
         }
         if (!record && this.chosen.kind !== 'own') {
@@ -124,14 +129,12 @@ export default class KvellMessageWording extends LightningElement {
             const mine = wordingFor(this.records, this.chosen.kind);
             if (mine.own && !isWaiting(this.editing) && !notSaved(this.editing)) {
                 this.chosen = { kind: this.chosen.kind, id: mine.id };
-                this.editing = start(draftOf(this.find(mine.id)));
+                this.session = rekey(this.session, keyOf(this.chosen), start(draftOf(this.find(mine.id))), { keepDraft: true });
             }
             return;
         }
         if (!record) return;
-        const before = this.editing;
-        this.editing = follow(before, draftOf(record), this.editorTitle);
-        if (this.editing !== before) this.status = this.editing.status;
+        this.session = follow(this.session, draftOf(record), this.editorTitle);
     }
 
     /** The open wording as the records hold it now, in the editor's shape (undefined for one not made yet). */
@@ -153,14 +156,14 @@ export default class KvellMessageWording extends LightningElement {
         if (settled.kind === 'own') {
             if (this.chosen?.id === settled.id) {
                 this.chosen = null;
-                this.editing = null;
+                this.session = discard(this.session);
                 this.focusNext = '[data-action="add-own"]';
             }
             this.status = `Removed ${settled.name}.`;
         } else {
             if (this.chosen?.kind === settled.kind) {
                 this.chosen = { kind: settled.kind, id: null };
-                this.editing = start(kvellDraft(settled.kind));
+                this.session = rekey(this.session, keyOf(this.chosen), start(kvellDraft(settled.kind)), { keepDraft: true });
                 this.focusNext = '[data-field="body"]';
             }
             this.status = `Kvell's wording is back for ${KIND_TITLES[settled.kind].toLowerCase()}.`;
@@ -169,13 +172,11 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     connectedCallback() {
-        this.away = merge(this.away, takeOrphans((key) => key.startsWith('wording:')));
+        this.session = arrive(this.session, 'wording:');
     }
 
     disconnectedCallback() {
-        if (notSaved(this.editing)) keep(keyOf(this.chosen), keptOf(this.editing));
-        handOff(merge(this.away, this.editing?.saves));
-        this.away = NO_SAVES;
+        this.session = leave(this.session);
     }
 
     renderedCallback() {
@@ -440,23 +441,12 @@ export default class KvellMessageWording extends LightningElement {
         this.asking = NOT_ASKING;
         this.chosen = chosen;
         this.opener = opener;
-        this.status = '';
         this.caret = null;
         this.focusNext = '[data-editor-title]';
-        const key = keyOf(chosen);
-        const keptEd = kept(key);
-        const mine = forget(this.away, (about) => about.key !== key);
-        if (waiting(mine)) {
-            // Its save still waiting from before: taken back here, so nothing is sent twice.
-            this.away = forget(this.away, { key });
-            letGo(key);
-            const last = waitingFor(mine).at(-1);
-            this.editing = { ...start(draft), ed: { draft: keptEd?.draft ?? last.draft, baseline: last.draft }, saves: mine, again: true, status: SAVING };
-            this.status = SAVING;
-            return;
-        }
-        this.editing = keptEd ? resume(keptEd) : start(draft);
-        if (keptEd) {
+        // Its save still waiting from before is taken back here, so nothing is sent twice.
+        const opened = openEditor(this.session, keyOf(chosen), draft);
+        this.session = opened.session;
+        if (opened.kept) {
             this.autosave({ leaving: true });
             if (heldReason(this.editing) === 'refused') this.status = `${this.editorTitle} wasn't saved. What you typed is still here.`;
             else if (notSaved(this.editing) && hasErrors(this.errors)) this.status = 'Not saved yet: fix what is marked, and it saves.';
@@ -467,15 +457,9 @@ export default class KvellMessageWording extends LightningElement {
     putAway() {
         if (!this.editing) return '';
         this.autosave({ leaving: true });
-        const key = keyOf(this.chosen);
-        if (notSaved(this.editing)) keep(key, keptOf(this.editing));
-        else letGo(key);
-        if (isWaiting(this.editing)) {
-            this.away = merge(this.away, this.editing.saves);
-            this.editing = { ...this.editing, saves: NO_SAVES };
-            return '';
-        }
-        if (!notSaved(this.editing)) return '';
+        const out = putAway(this.session);
+        this.session = out.session;
+        if (!out.kept) return '';
         return this.isNew ? `The new ${readyMade(this.words, false)} isn't added yet; choose ${this.addOwnLabel} to finish it.` : `Your changes to ${this.editorTitle} aren't saved yet; choose it again to finish.`;
     }
 
@@ -483,9 +467,8 @@ export default class KvellMessageWording extends LightningElement {
         const note = this.putAway();
         const opener = this.opener;
         this.chosen = null;
-        this.editing = null;
+        this.session = say(close(this.session), note);
         this.asking = NOT_ASKING;
-        this.status = note;
         this.focusNext = opener;
     }
 
@@ -499,7 +482,7 @@ export default class KvellMessageWording extends LightningElement {
     // ---------- typing and saving ----------
 
     edit(event) {
-        this.editing = typed(this.editing, event.target.dataset.field, event.target.value);
+        this.session = type(this.session, event.target.dataset.field, event.target.value);
     }
 
     finishField(event) {
@@ -521,7 +504,7 @@ export default class KvellMessageWording extends LightningElement {
         const at = this.caret?.field === field ? Math.min(this.caret.start, now.length) : now.length;
         const end = this.caret?.field === field ? Math.min(this.caret.end, now.length) : now.length;
         const value = `${now.slice(0, at)}${token}${now.slice(end)}`;
-        this.editing = typed(this.editing, field, value);
+        this.session = type(this.session, field, value);
         this.caret = { field, start: at + token.length, end: at + token.length };
         this.autosave();
         // Focus back in the box, the cursor after the field put in.
@@ -540,7 +523,7 @@ export default class KvellMessageWording extends LightningElement {
         if (!this.editing || !this.chosen) return;
         const { kind, id } = this.chosen;
         const others = ownMessages(this.records).filter((t) => t.id !== id).map((t) => t.name);
-        const { st, change } = finish(this.editing, {
+        const { session, change } = saveEditor(this.session, {
             check: (d) => {
                 const errors = checkWording(d, { kind, words: this.words, others });
                 if (hasErrors(errors)) return { errors, record: null };
@@ -556,8 +539,7 @@ export default class KvellMessageWording extends LightningElement {
             explicit: kind === 'own' && !id,
             touchedOnly: !byHand && !leaving
         });
-        this.editing = st;
-        if (change || st.held === 'invalid') this.status = st.status;
+        this.session = session;
         if (change) this.dispatchEvent(new CustomEvent('save', { detail: { change } }));
     }
 
@@ -572,13 +554,12 @@ export default class KvellMessageWording extends LightningElement {
     }
 
     cancel() {
-        letGo(keyOf(this.chosen));
         if (this.isNew) {
+            letGo(keyOf(this.chosen));
             this.closeEditor();
             return;
         }
-        this.editing = cancelEditing(this.editing);
-        this.status = '';
+        this.session = cancelEditor(this.session);
     }
 
     get showAdd() {
