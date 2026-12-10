@@ -106,7 +106,7 @@ describe('MSG-49 Create makes one draft per teacher, through the door; nothing i
         const made = host.data().messages;
         expect(made.map((m) => [m.teacherId, m.status, m.kind])).toEqual([['t-ana', 'draft', 'written'], ['t-ben', 'draft', 'written']]);
         expect(host.door.history.map((h) => [h.label, h.area, h.action])).toEqual([['Wrote 2 messages: Staff meeting', 'Messages', 'Added']]);
-        expect(done.mock.calls[0][0].detail).toEqual({ status: '2 messages to check in Waiting. Nothing is sent until you send them.', count: 2 });
+        expect(done.mock.calls[0][0].detail).toEqual({ status: 'Created 2 messages. They wait in Waiting until you send them.', count: 2 });
         // Writing them is not offered to Undo: messages are never deleted.
         el.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'undo' } } }));
         await host.settle();
@@ -132,7 +132,7 @@ describe('MSG-48 MSG-50 in To send: Write a message in the panel; a message abou
         $(writer, '[data-action="create"]').click();
         await host.settle();
         expect($(el, 'c-kvell-write-message')).toBeNull();
-        expect(text(el, '.status')).toBe('1 message to check in Waiting. Nothing is sent until you send it.');
+        expect(text(el, '.status')).toBe('Created 1 message. It waits in Waiting until you send it.');
         expect($$(el, '[data-group]').map((g) => g.dataset.group)).toEqual([MONDAY, '~']);
         expect(text(el, '[data-group="~"] h3')).toBe('Not about one day');
         const row = el.shadowRoot.querySelector('[data-group="~"] .kv-row');
