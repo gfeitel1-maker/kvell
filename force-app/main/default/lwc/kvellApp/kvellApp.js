@@ -84,6 +84,11 @@ export default class KvellApp extends LightningElement {
     clockTimer = null;
     phone = false; // the window is a phone's width (SHOW-68): the menu, and Today's phone view
     menuOpen = false; // the phone's menu sheet is open
+    printing = false; // Coverage's Daily summary is drawn, to print once it has rendered (SETUP-96)
+    toPrint = false;
+    afterPrint = () => {
+        this.printing = false;
+    };
 
     @api history; // the History screen's entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
@@ -108,11 +113,13 @@ export default class KvellApp extends LightningElement {
             if (!event.matches) this.menuOpen = false;
         };
         this.phoneQuery?.addEventListener?.('change', this.onPhone);
+        window.addEventListener('afterprint', this.afterPrint);
     }
 
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         window.removeEventListener('keydown', this.onKey);
+        window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
     }
 
@@ -439,6 +446,51 @@ export default class KvellApp extends LightningElement {
     /** The Week or Month view: the calendar's days (D58), moved here from Calendar. */
     get isCalendarView() {
         return this.isDay && this.coverageView.unit !== 'day';
+    }
+
+    /** Coverage's Rooms or Teachers view: the day views, where Print day is offered (SETUP-96). */
+    get isDayView() {
+        return this.isDay && !this.isCalendarView;
+    }
+
+    /** Print day can't be used until the day shown is loaded and planned; a closed day still prints. */
+    get printDayDisabled() {
+        return String(!this.plan);
+    }
+
+    /** Its name, with why it can't be used when it can't, so a keyboard or screen reader hears it too. */
+    get printDayLabel() {
+        return this.plan ? 'Print day' : `Print day. ${this.printDayTitle}`;
+    }
+
+    /** The summary is drawn only while printing from a day view, so a print left unfinished never reaches another screen. */
+    get printsDay() {
+        return this.printing && this.isDayView;
+    }
+
+    get printDayTitle() {
+        if (!this.plan) return this.isUnworkable ? this.unworkableNote : "This day's records aren't loaded yet.";
+        return `The day on one page, with no ${word('absence', this.words)} reason.`;
+    }
+
+    /** While Print day's summary is drawn, only it prints (the screen's own content is hidden on paper). */
+    get mainClass() {
+        return `main${this.printsDay ? ' main_printing' : ''}`;
+    }
+
+    /**
+     * SETUP-96: Print day draws the Daily summary (SETUP-76) for the day shown, hidden on screen, then
+     * opens the browser's print once it has rendered; it is taken down after printing.
+     */
+    printDay() {
+        if (!this.plan) return;
+        // Already drawn (a browser that never said printing ended): print it again straight away.
+        if (this.printing) {
+            window.print();
+            return;
+        }
+        this.printing = true;
+        this.toPrint = true;
     }
 
     get calendarKind() {
@@ -905,6 +957,12 @@ export default class KvellApp extends LightningElement {
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
+        // A print the browser never said had ended is taken down on leaving the day views (SETUP-96).
+        if (this.printing && !this.isDayView) this.printing = false;
+        if (this.toPrint) {
+            this.toPrint = false;
+            window.print();
+        }
         const to = this.focusNext;
         if (!to) return;
         this.focusNext = null;

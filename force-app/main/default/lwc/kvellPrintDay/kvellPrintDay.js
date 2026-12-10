@@ -40,8 +40,10 @@ function awayFrom(data, today, plan) {
  * SETUP-76: the day on one page, for the front desk or a wall: who is out (names only, never a reason,
  * D25), each cover placed, each room under with its stretches (as the home says them), and every room
  * in display order with what it needs and its day in a few words. null while the day isn't held (ACT-2).
+ * `today` is the day the sheet is for; `now`, when given, is the real today, so another day's sheet
+ * (printed from Coverage, SETUP-96) never says "today".
  */
-export function daySheet(data, today) {
+export function daySheet(data, today, now = today) {
     const { plan } = heldDay(data, today);
     if (!plan) return null;
     const words = data.words;
@@ -62,7 +64,8 @@ export function daySheet(data, today) {
     const rooms = inPlaceOrder(plan.rooms, roomsById)
         .map((planned) => {
             const name = roomName(planned.roomId);
-            if (!planned.hours) return { id: planned.roomId, name, needs: 'Closed today', today: 'Closed today', under: '', problem: false };
+            const closedHere = today === now ? 'Closed today' : 'Closed';
+            if (!planned.hours) return { id: planned.roomId, name, needs: closedHere, today: closedHere, under: '', problem: false };
             const stretches = problemStretches(planned, day);
             const short = stretches.filter((s) => s.short > 0);
             const unknown = stretches.some((s) => s.unknown);
@@ -77,7 +80,7 @@ export function daySheet(data, today) {
     return {
         closed: false,
         // SHOW-123: on a closed day with a special program running, the closed-day sentence and the programs.
-        ...(status === 'programsOnly' ? { note: `${closedDayText(data, today)} ${programsRunText(data, plan)}` } : {}),
+        ...(status === 'programsOnly' ? { note: `${closedDayText(data, today)} ${programsRunText(data, plan, today === now ? 'today' : 'that day')}` } : {}),
         out,
         covers: covers.map((c, i) => ({ key: `c${i}`, text: c.text })),
         under: rooms.filter((r) => r.under).map((r) => ({ key: r.id, text: `${r.name}: ${r.under}` })),
@@ -182,22 +185,26 @@ function stretches(planned, inRoom, w, teacherName, leadCheck) {
  * SETUP-76: the day on one page as it is laid out: titled "Day summary · Monday, December 7" with the
  * center and date, then who is absent, the covers, the rooms under and every room in a line, each
  * headed in the center's words; a closed day or a day not loaded is a `note`.
+ * SETUP-96: `today` is the day printed; `now`, when given, is the real today. Another day's sheet
+ * (printed from Coverage) says its own date where today's says "today".
  */
-export function summarySheet(data, today) {
+export function summarySheet(data, today, now = today) {
     if (!data || !today) return null;
     const words = data.words;
     const w = (k) => word(k, words);
+    const isToday = today === now;
     const date = fullDate(today);
     const center = data.center?.name?.trim() || '';
     const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
-    const day = daySheet(data, today);
-    if (!day) return { ...base, note: "Today's records aren't loaded yet." };
-    if (day.closed) return { ...base, note: closedDayText(data, today, today) };
+    const day = daySheet(data, today, now);
+    if (!day) return { ...base, note: isToday ? "Today's records aren't loaded yet." : `The records for ${longDate(today)} aren't loaded yet.` };
+    if (day.closed) return { ...base, note: closedDayText(data, today, now) };
     return {
         ...base,
         // SHOW-123: on a closed day with a special program running, that said first.
         dayNote: day.note ?? '',
-        outHead: `${Word('absent', words)} today`,
+        outHead: isToday ? `${Word('absent', words)} today` : Word('absent', words),
+        dayHead: isToday ? 'Today' : 'The day',
         out: day.out.length ? day.out.join(', ') : 'Nobody',
         coversHead: Plural('cover', words),
         covers: day.covers,

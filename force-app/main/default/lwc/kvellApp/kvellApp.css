@@ -80,6 +80,14 @@
     padding: var(--kv-space-3) var(--kv-space-4) 0;
 }
 
+/* Previous / Today / Next, with Print day after them on the day views (SETUP-96). */
+.day-end {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3) var(--kv-space-4);
+}
+
 .day-nav {
     display: inline-flex;
     flex-wrap: wrap;
@@ -304,6 +312,18 @@
 
     .side,
     .toolbar {
+        display: none;
+    }
+
+    /* SETUP-96: while Print day's summary is drawn, it alone prints, not the Coverage view under it. */
+    .main_printing > :not(.print-plan) {
+        display: none;
+    }
+}
+
+/* SETUP-96: the Daily summary Print day draws is never shown on screen. */
+@media screen {
+    .print-plan {
         display: none;
     }
 }

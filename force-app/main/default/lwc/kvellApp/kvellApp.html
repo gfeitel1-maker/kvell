@@ -9,7 +9,7 @@
             <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown onchoose={openFound}></c-kvell-search>
             <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         </div>
-        <main class="main">
+        <main class={mainClass}>
             <header class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
@@ -29,10 +29,14 @@
                     <button id="view-week" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.week.selected} aria-controls="coverage-view" tabindex={viewTabs.week.tabIndex} data-view="week" onclick={chooseView}>Week</button>
                     <button id="view-month" role="tab" class="kv-tab kv-focus" aria-selected={viewTabs.month.selected} aria-controls="coverage-view" tabindex={viewTabs.month.tabIndex} data-view="month" onclick={chooseView}>Month</button>
                 </div>
-                <span class="day-nav" role="group" aria-label={navLabel}>
-                    <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
-                    <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
-                    <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
+                <span class="day-end">
+                    <span class="day-nav" role="group" aria-label={navLabel}>
+                        <button class="kv-link kv-link_back kv-focus" data-nav="previous" onclick={previousDay}>{previousLabel}</button>
+                        <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
+                        <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
+                    </span>
+                    <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded, saying why (as Undo). -->
+                    <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="print-day" aria-disabled={printDayDisabled} aria-label={printDayLabel} title={printDayTitle} onclick={printDay}>Print day</button>
                 </span>
             </div>
             <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
@@ -111,6 +115,8 @@
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
+            <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
+            <c-kvell-print-plan lwc:if={printsDay} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
         </main>
         <!-- On a phone, Today's Assign cover opens as a full-screen sheet: the same Assign cover (SHOW-70). -->
         <div lwc:if={coverSheet} class="cover-sheet" role="dialog" aria-modal="true" aria-label={sheetLabel}>
