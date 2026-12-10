@@ -43,19 +43,20 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
-// The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+// The screen, the special-day editor inside it (D109) and the school's calendar dropped in (D112), searched as one page.
+const PARTS = 'c-kvell-special-day-editor, c-kvell-calendar-file-drop';
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll(PARTS)].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
 const $$ = (el, s) => roots(el).flatMap((r) => [...r.querySelectorAll(s)]);
-/** What has focus, inside the special-day editor too. */
+/** What has focus, inside the special-day editor and the calendar dropped in too. */
 const focused = (el) => {
     const at = el.shadowRoot.activeElement;
-    return at?.tagName === 'C-KVELL-SPECIAL-DAY-EDITOR' ? at.shadowRoot.activeElement : at;
+    return ['C-KVELL-SPECIAL-DAY-EDITOR', 'C-KVELL-CALENDAR-FILE-DROP'].includes(at?.tagName) ? at.shadowRoot.activeElement : at;
 };
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
 const text = (el, s) => $(el, s)?.textContent;
 /** What a button's aria-describedby says, as a screen reader reads it. */
-const describedBy = (el, b) => (b.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => el.shadowRoot.querySelector(`[id="${id}"]`)?.textContent ?? '').join(' ');
+const describedBy = (el, b) => (b.getAttribute('aria-describedby') ?? '').split(' ').filter(Boolean).map((id) => b.getRootNode().querySelector(`[id="${id}"]`)?.textContent ?? '').join(' ');
 /**
  * SHOW-134: no Save to press. Asked for by hand (Enter in a box, or the special-day editor's own
  * finish), the change is sent now, as a Save press did.

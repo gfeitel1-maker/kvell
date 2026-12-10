@@ -2,80 +2,9 @@
     <div lwc:if={hasData} class="school-year kv-enter">
         <div class="kv-split">
             <div class="work">
-                <!-- D112: the school's calendar, dropped in. The whole card takes a file; the box shows what it is
-                     (the kinds of file are in the picker and the button's description), small once a calendar is in,
-                     and the list read takes its place. -->
-                <section class={importClass} aria-label="The school's calendar" ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
-                    <span id="drop-about" class="sr">A calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv). Kvell reads it on this computer; it isn't uploaded anywhere.</span>
-                    <input type="file" class="file-input" accept=".ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
-                    <!-- A file held over the list would replace it: the card says so while the file is there. -->
-                    <p lwc:if={replacing} class="replace-over" aria-hidden="true">Drop to replace this list</p>
-                    <div lwc:if={hasFile} class="review">
-                        <div class="review-head">
-                            <h2 class="kv-title review-title" tabindex="-1">{review.title}</h2>
-                            <span class="review-file">
-                                <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="choose-file" aria-describedby="drop-about" onclick={chooseFile}>Choose another file</button>
-                                <button class="kv-button kv-button_text kv-focus" data-action="clear-file" onclick={clearFile}>Clear the list</button>
-                            </span>
-                        </div>
-                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
-                        <p class="kv-label review-intro">Read on this computer, not uploaded. Nothing is added until you add the days.</p>
-                        <ul lwc:if={review.notes.length} class="review-notes">
-                            <template for:each={review.notes} for:item="n">
-                                <li key={n.key} class="kv-label">{n.text}</li>
-                            </template>
-                        </ul>
-                        <div lwc:if={review.hasRows} class="table-wrap">
-                            <table class="kv-table events">
-                                <caption class="sr">Events in the file, with Kvell's guess for each</caption>
-                                <thead>
-                                    <tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Kvell's guess</th></tr>
-                                </thead>
-                                <tbody>
-                                    <template for:each={review.rows} for:item="r">
-                                        <tr key={r.key} class={r.className} data-key={r.key}>
-                                            <td class="when">{r.when}<span lwc:if={r.times} class="kv-label event-days">{r.times}</span></td>
-                                            <td class="event"><span class="event-name">{r.name}</span><span class="kv-label event-days">{r.facts}</span></td>
-                                            <td class="guess">
-                                                <div class="guess-controls">
-                                                    <label class="sr" for={r.kindId}>What {r.name} means</label>
-                                                    <select id={r.kindId} class="kv-select guess-kind" data-key={r.key} aria-describedby={r.saidId} onchange={editKind}>
-                                                        <template for:each={r.kinds} for:item="k">
-                                                            <option key={k.value} value={k.value} selected={k.selected}>{k.label}</option>
-                                                        </template>
-                                                    </select>
-                                                    <c-kvell-time-field lwc:if={r.hasTime} class="guess-time" data-key={r.key} label={r.timeLabel} value={r.time}
-                                                        error={r.problem} onchange={editTime}></c-kvell-time-field>
-                                                </div>
-                                                <span id={r.saidId} class="kv-label said">{r.said}</span>
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="kv-actions">
-                            <template lwc:if={askingAdd}>
-                                <div class="kv-ask confirm" role="group" aria-label={review.addLabel} onkeydown={addKey}>
-                                    <p>{review.askText}</p>
-                                    <button class="kv-button kv-button_small kv-focus" data-action="add-yes" onclick={addDays}>{review.yesLabel}</button>
-                                    <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add-keep" onclick={keepChecking}>Keep checking</button>
-                                </div>
-                            </template>
-                            <template lwc:else>
-                                <button class="kv-button kv-focus" data-action="add-days" aria-disabled={addDisabled} onclick={askAdd}>{review.addLabel}</button>
-                                <span lwc:if={review.needTime} class="kv-label">{review.needTime}</span>
-                            </template>
-                        </div>
-                    </div>
-                    <div lwc:else class="import-body">
-                        <div class={dropClass}>
-                            <p class="drop-words">{dropWords}</p>
-                            <button class={chooseClass} data-action="choose-file" aria-describedby="drop-about" onclick={chooseFile}>Choose a file</button>
-                        </div>
-                        <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
-                    </div>
-                </section>
+                <!-- D112: the school's calendar, dropped in (its own part, c-kvell-calendar-file-drop). -->
+                <c-kvell-calendar-file-drop data={data} from={from} to={to} year={year} saved={saved}
+                    onsave={passSave} onstatus={showStatus} onfocusyear={focusYear}></c-kvell-calendar-file-drop>
 
                 <section class="kv-card kv-surface year" aria-labelledby="year-title">
                     <div class="kv-list-head">

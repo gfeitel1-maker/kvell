@@ -1,0 +1,400 @@
+import { LightningElement, api } from 'lwc';
+import { specialDayDates } from 'c/coverageRules';
+import { readCalendarFile, fileKind } from 'c/kvellCalendarFile';
+import { importPlan, KINDS } from 'c/kvellCalendarPlan';
+import { fileBytes, readSpreadsheet, decodeText, SheetError } from 'c/kvellSheets';
+import { nameList } from 'c/kvellCalendarRules';
+import { handOff } from 'c/kvellAutosave';
+import { keep, kept, letGo } from 'c/kvellDraft';
+import { NO_SAVES, send, settle, waiting } from 'c/kvellSaveTracker';
+
+const CHOOSE_FILE = '[data-action="choose-file"]'; // the box's Choose a file, or the list's Choose another file
+export const FILE_KEY = 'calendar:file'; // a school-calendar file read and not added, held while the admin is away
+const FILE_MAX = 2 * 1024 * 1024; // a school's calendar is a few kilobytes; anything this big is something else
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** "2 rows have no date Kvell could read (rows 4 and 9), and are not listed.": row numbers as in the file. */
+function unreadRowsNote(numbers) {
+    const n = numbers.length;
+    const shown = n > 8 ? [...numbers.slice(0, 7), `${n - 7} more`] : numbers;
+    return `${plural(n, 'row has', 'rows have')} no date Kvell could read (${n === 1 ? 'row' : 'rows'} ${nameList(shown.map(String))}), and ${n === 1 ? 'is' : 'are'} not listed.`;
+}
+
+/**
+ * The Calendar's school calendar, dropped in (D112): a file (.ics, .xlsx or .csv) read here in the
+ * browser and sent nowhere, its events listed with Kvell's guess for each, marked as not checked yet
+ * (D66). Nothing is saved until the admin presses "Add N days to the calendar" and answers yes.
+ *
+ * Inputs: `data` (the Calendar's records), `from` and `to` (the school year shown, "YYYY-MM-DD"),
+ * `year` (by the year its September is in), `saved` { token, ok, error }: the answer to a change
+ * sent with a token; only this part's own tokens are settled here.
+ * Events: `save` { change }: { type: 'saveRecords', fromFile: true, changes, token } (the file's days);
+ * `status` { status, ifShowing }: words for the Calendar's one status line, put there only while it
+ * still says `ifShowing` when that is given; `focusyear`: focus goes to the year's title.
+ * Methods: `stopAsking()` (the year moved: no "Add N days?" stays open); `sent`, the saves sent and
+ * not yet answered (the days being added, which the special-day editor checks against).
+ *
+ * A file read and not added is held while the admin is away (SETUP-43, SHOW-134) and comes back
+ * here; the Calendar says so in its status line when it is shown again.
+ */
+export default class KvellCalendarFileDrop extends LightningElement {
+    @api data;
+    @api from;
+    @api to;
+    @api year;
+    _saved;
+    saves = NO_SAVES; // the file's days sent and not yet answered
+    file = null; // the file dropped in: { name, text } for .ics, { name, sheets } for a spreadsheet
+    reading = 0; // counts files taken, so only the latest one's read is shown
+    fileProblem = '';
+    readingName = ''; // the file being read, named in the drop box until its list is shown
+    edits = {}; // the admin's changes to Kvell's guesses, by row key: { kind, time }
+    askingAdd = false;
+    dragging = false;
+    dragDepth = 0; // drag enters less leaves over the card: Safari gives no reliable relatedTarget on drag events
+    focusAfter = null;
+
+    /** The answer to the file's days: added once the reloaded records hold them (SETUP-48). */
+    @api
+    get saved() {
+        return this._saved;
+    }
+    set saved(value) {
+        this._saved = value;
+        if (!value?.token) return;
+        const records = this.data ?? {};
+        const { saves, settled } = settle(this.saves, value);
+        if (!settled) return;
+        this.saves = saves;
+        if (settled.ok && (settled.matches?.(records) ?? true)) settled.done();
+        else settled.failed?.((!settled.ok && typeof value.error === 'string' && value.error.trim() ? settled.why : '') || "Salesforce didn't confirm it");
+    }
+
+    /** The saves sent and not yet answered: the file's days being added. */
+    @api
+    get sent() {
+        return this.saves;
+    }
+
+    /** The year moved: an "Add N days?" asked for the year before goes. */
+    @api
+    stopAsking() {
+        this.askingAdd = false;
+    }
+
+    /** Back on the Calendar: a file read and not added comes back as it was, with the admin's changes to it. */
+    connectedCallback() {
+        const held = kept(FILE_KEY);
+        if (!held) return;
+        letGo(FILE_KEY);
+        this.file = held.draft.file;
+        this.edits = held.draft.edits ?? {};
+    }
+
+    /** Leaving: the file's days still waiting go to the frame, which answers them; a file read and not added is held. */
+    disconnectedCallback() {
+        handOff(this.saves);
+        this.saves = NO_SAVES;
+        // A school-calendar file read and not yet added is held too, for when the admin comes back
+        // (SETUP-43, SHOW-134); never while its days are being added.
+        if (this.file && !this.addingDays) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
+        else letGo(FILE_KEY);
+    }
+
+    renderedCallback() {
+        if (this.focusAfter) {
+            const target = this.template.querySelector(this.focusAfter);
+            this.focusAfter = null;
+            if (target) target.focus();
+        }
+    }
+
+    /** Words for the Calendar's status line; with `ifShowing`, only while it still says that. */
+    say(status, ifShowing) {
+        this.dispatchEvent(new CustomEvent('status', { detail: { status, ifShowing } }));
+    }
+
+    get center() {
+        return this.data?.center ?? {};
+    }
+
+    get specialDays() {
+        return this.center.specialDays ?? [];
+    }
+
+    chooseFile() {
+        this.template.querySelector('input[type="file"]').click();
+    }
+
+    fileChosen(event) {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (file) this.takeFile(file);
+    }
+
+    /** Each part of the card entered counts once, so moving from one part to another keeps the shade. */
+    dragEnter(event) {
+        event.preventDefault();
+        this.dragDepth++;
+        this.dragging = true;
+    }
+
+    dragOver(event) {
+        event.preventDefault();
+    }
+
+    /** Off the card only once every part entered has been left. */
+    dragLeave() {
+        this.dragDepth = Math.max(0, this.dragDepth - 1);
+        if (!this.dragDepth) this.dragging = false;
+    }
+
+    drop(event) {
+        event.preventDefault();
+        this.dragDepth = 0;
+        this.dragging = false;
+        const file = event.dataTransfer?.files?.[0];
+        if (file) this.takeFile(file);
+    }
+
+    /**
+     * D112: a calendar is in once the school year shown holds a special day for the whole center,
+     * which is what a file's days are. Kvell keeps no mark of where a day came from, so one added
+     * by hand counts too: either way the year has its closures, and the box steps aside for it.
+     */
+    get calendarIn() {
+        return this.specialDays.some((d) => !(d.roomIds ?? []).length && specialDayDates(d, this.from, this.to).length > 0);
+    }
+
+    /** The box: small once a calendar is in, unless a file is being read in it. */
+    get compactDrop() {
+        return this.calendarIn && !this.readingName;
+    }
+
+    get importClass() {
+        return `kv-card kv-surface import${this.compactDrop && !this.file ? ' import_small' : ''}`;
+    }
+
+    /** A file held over the list: it would replace the list, so the card says so while it is there. */
+    get replacing() {
+        return this.dragging && Boolean(this.file);
+    }
+
+    get dropClass() {
+        return `drop${this.compactDrop ? ' drop_small' : ''}${this.dragging ? ' drop_over' : ''}`;
+    }
+
+    get chooseClass() {
+        return `kv-button kv-button_secondary kv-focus${this.compactDrop ? ' kv-button_small' : ''}`;
+    }
+
+    /** What the box is, shown rather than explained (D112): the kinds of file are in the picker and said to screen readers. */
+    get dropWords() {
+        if (this.readingName) return `Reading ${this.readingName}…`;
+        return this.calendarIn ? 'Drop a calendar here' : "Drop the school's calendar here";
+    }
+
+    /** Read the file here in the browser: it is never uploaded or sent anywhere (SETUP-43). */
+    async takeFile(file) {
+        if (this.addingDays) {
+            this.fileProblem = 'Wait until the days being added are saved.';
+            return;
+        }
+        this.askingAdd = false;
+        this.edits = {};
+        // The latest file wins: a list shown gives way to the file being read, in the box's place,
+        // and focus, which may have been on the list, goes to the box's Choose a file.
+        if (this.file) this.focusAfter = CHOOSE_FILE;
+        this.file = null;
+        this.fileProblem = '';
+        // A read that finishes after another file was taken, or the list was cleared, is ignored.
+        const mine = ++this.reading;
+        if (file.size > FILE_MAX) {
+            if (this.readingName) this.say('', `Reading ${this.readingName}…`);
+            this.readingName = '';
+            this.refuse(`${file.name} is too big to be a school calendar. Export just the school year's events.`);
+            return;
+        }
+        const saying = `Reading ${file.name}…`;
+        this.readingName = file.name;
+        this.say(saying);
+        const done = () => {
+            this.readingName = '';
+            this.say('', saying);
+        };
+        let bytes;
+        try {
+            bytes = await fileBytes(file);
+        } catch {
+            if (mine !== this.reading) return;
+            done();
+            this.refuse(`Kvell couldn't open ${file.name}. Try saving it again.`);
+            return;
+        }
+        // A spreadsheet (.xlsx or .csv) becomes rows in kvellSheets, as the import's files do.
+        if (mine !== this.reading) return;
+        const kind = fileKind(file.name, decodeText(bytes.subarray(0, 64)));
+        if (kind === 'csv' || kind === 'excel') {
+            try {
+                const { sheets } = await readSpreadsheet(file.name, bytes);
+                if (mine !== this.reading) return;
+                this.file = { name: file.name, sheets };
+            } catch (e) {
+                if (mine !== this.reading) return;
+                done();
+                this.refuse(e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`);
+                return;
+            }
+        } else {
+            this.file = { name: file.name, text: decodeText(bytes) };
+        }
+        done();
+        const read = this.importView;
+        // Read: the list takes the box's place, and focus goes to its title, which names the file.
+        if (read.problem) {
+            this.file = null;
+            this.refuse(`${file.name}: ${read.problem}`);
+        } else {
+            this.fileProblem = '';
+            this.focusAfter = '.review-title';
+        }
+    }
+
+    /** A file refused: said in place under the box, focus on its Choose a file, ready for another. */
+    refuse(problem) {
+        this.fileProblem = problem;
+        this.focusAfter = CHOOSE_FILE;
+    }
+
+    clearFile() {
+        this.reading++; // a file still being read doesn't come back after Clear
+        this.readingName = '';
+        this.file = null;
+        this.edits = {};
+        this.askingAdd = false;
+        this.fileProblem = '';
+        this.say('The list was cleared; nothing was added.');
+        this.focusAfter = CHOOSE_FILE;
+    }
+
+    /** The file's events read for the school year shown: a row each, with the days Kvell would add (the plan: kvellCalendarPlan). */
+    get importView() {
+        if (!this.file) return { events: [], rows: [], problem: null };
+        const read = readCalendarFile(this.file.name, this.file, { zone: this.center.timeZone, yearStart: this.year });
+        if (read.problem) return { events: [], rows: [], problem: read.problem };
+        const plan = importPlan(read, { data: this.data, from: this.from, to: this.to, edits: this.edits });
+        return { ...plan, events: read.events, problem: null, rows: plan.rows.map((r) => this.importRow(r)) };
+    }
+
+    /** One event's row as the table shows it: its guess to change, and whether it was read or changed. */
+    importRow(r) {
+        return {
+            ...r,
+            kinds: KINDS.map((k) => ({ ...k, selected: k.value === r.kind })),
+            hasTime: r.kind === 'early' || r.kind === 'late',
+            timeLabel: r.kind === 'early' ? 'Closes at' : 'Opens at',
+            kindId: `${r.key}-kind`,
+            said: r.edited ? 'Changed by you' : 'Read from the file, not checked yet',
+            saidId: `${r.key}-said`,
+            className: r.kind === 'none' ? 'row_ignored' : ''
+        };
+    }
+
+    get hasFile() {
+        return Boolean(this.file);
+    }
+
+    get review() {
+        const view = this.importView;
+        const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
+        const needTime = view.rows.filter((r) => r.problem).length;
+        const notes = [...view.unread];
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} outside this school year ${view.outside === 1 ? 'is' : 'are'} not listed. Switch the year to see ${view.outside === 1 ? 'it' : 'them'}.`);
+        if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
+        return {
+            title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,
+            rows: view.rows,
+            hasRows: view.rows.length > 0,
+            notes: notes.map((text, i) => ({ key: `n${i}`, text })),
+            days,
+            addLabel: `Add ${plural(days, 'day', 'days')} to the calendar`,
+            askText: `Add ${plural(days, 'day', 'days')} to the calendar? Each becomes a special day for the whole center.`,
+            yesLabel: `Add ${plural(days, 'day', 'days')}`,
+            nothing: days === 0,
+            // Said beside Add, so an unavailable Add always has its reason in view.
+            needTime: needTime
+                ? `${plural(needTime, 'row needs', 'rows need')} a time before ${needTime === 1 ? 'its' : 'their'} days can be added.`
+                : days === 0 ? 'Nothing to add: every day listed is already on the calendar, or not a closure.' : ''
+        };
+    }
+
+    get addDisabled() {
+        return this.review.nothing || this.addingDays ? 'true' : null;
+    }
+
+    /** The file's days are being added: their save waits for its answer. */
+    get addingDays() {
+        return waiting(this.saves, (about) => Boolean(about.newDays));
+    }
+
+    editKind(event) {
+        const { key } = event.target.dataset;
+        const row = this.importView.rows.find((r) => r.key === key);
+        this.edits = { ...this.edits, [key]: { kind: event.target.value, time: row.time } };
+        this.askingAdd = false;
+    }
+
+    editTime(event) {
+        const { key } = event.target.dataset;
+        const row = this.importView.rows.find((r) => r.key === key);
+        this.edits = { ...this.edits, [key]: { kind: row.kind, time: event.target.value } };
+        this.askingAdd = false;
+    }
+
+    askAdd() {
+        if (this.addDisabled) {
+            this.say(this.addingDays ? 'Still adding…' : 'No days to add: every day listed is already on the calendar, or not a closure.');
+            return;
+        }
+        this.askingAdd = true;
+        this.focusAfter = '[data-action="add-yes"]';
+    }
+
+    keepChecking() {
+        this.askingAdd = false;
+        this.focusAfter = '[data-action="add-days"]';
+    }
+
+    addKey(event) {
+        if (event.key === 'Escape') this.keepChecking();
+    }
+
+    /** The days ready to add, saved together as one change, answered once (SETUP-48). */
+    addDays() {
+        const rows = this.importView.rows;
+        const records = rows.flatMap((r) => r.records);
+        this.askingAdd = false;
+        const holds = (data) => records.every((rec) => (data.center?.specialDays ?? []).some((x) => x.date === rec.date && (x.label ?? '').trim() === rec.label
+            && Boolean(x.closed) === rec.closed && (x.openTime ?? null) === rec.openTime && (x.closeTime ?? null) === rec.closeTime && !(x.roomIds ?? []).length
+            && (x.repeatUntil ?? null) === (rec.repeatUntil ?? null)));
+        const n = rows.reduce((sum, r) => sum + r.adds.length, 0);
+        // D115: a calendar file's days are known to everyone, so adding them drafts no messages.
+        const out = send(this.saves, { type: 'saveRecords', fromFile: true, changes: records.map((record) => ({ type: 'saveRecord', kind: 'specialDay', record })) }, {
+            newDays: records,
+            matches: holds,
+            done: () => {
+                this.file = null;
+                this.edits = {};
+                this.say(`Added ${plural(n, 'day', 'days')} to the calendar.`);
+                this.dispatchEvent(new CustomEvent('focusyear'));
+            },
+            failed: (why) => {
+                this.say(`The days weren't all added: ${why}. The list is still here; any day that was added shows as already on the calendar.`);
+            }
+        }, 'year');
+        this.saves = out.saves;
+        this.say(`Adding ${plural(n, 'day', 'days')}…`);
+        this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
+    }
+}
