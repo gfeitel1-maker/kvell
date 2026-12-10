@@ -534,9 +534,10 @@ export function programPlaceText(data, programId) {
 /**
  * SHOW-121: the special programs running on a closed day, after the closed-day sentence: "Saturday
  * Family Gym runs today in the Gym, 9:00 AM to 12:00 PM." or, for several, "2 special programs run
- * today: A in the Gym, 9:00 AM to 12:00 PM; B in Pre-K 1, 3:30 PM to 6:00 PM."
+ * today: A in the Gym, 9:00 AM to 12:00 PM; B in Pre-K 1, 3:30 PM to 6:00 PM." `day` names the day:
+ * "today" unless given ("that day" for another day's printed summary, SETUP-96).
  */
-export function programsRunText(data, plan) {
+export function programsRunText(data, plan, day = 'today') {
     const programs = (plan?.rooms ?? []).filter((r) => r.kind === 'program');
     const where = (r) => {
         const at = programPlaceText(data, r.programId);
@@ -545,8 +546,8 @@ export function programsRunText(data, plan) {
     const name = (r) => r.name?.trim() || NO_NAME;
     const when = (r) => spoken(r.hours.open, r.hours.close);
     if (!programs.length) return '';
-    if (programs.length === 1) return `${name(programs[0])} runs today${where(programs[0])}, ${when(programs[0])}.`;
-    return `${programs.length} ${word('programs', data.words)} run today: ${programs.map((r) => `${name(r)}${where(r)}, ${when(r)}`).join('; ')}.`;
+    if (programs.length === 1) return `${name(programs[0])} runs ${day}${where(programs[0])}, ${when(programs[0])}.`;
+    return `${programs.length} ${word('programs', data.words)} run ${day}: ${programs.map((r) => `${name(r)}${where(r)}, ${when(r)}`).join('; ')}.`;
 }
 
 /**

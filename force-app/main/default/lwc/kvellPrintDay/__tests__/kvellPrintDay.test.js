@@ -1,6 +1,6 @@
 import { roundUp } from 'c/kvellRoundUp';
 import { daySheet, dailyPlan, summarySheet, planText } from 'c/kvellPrintDay';
-import { smallCenter, leadCenter, MONDAY } from 'kvell-test/testCenters';
+import { smallCenter, leadCenter, programCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 
 // Every name here is invented (preview/testCenters).
 const absent = (teacherId, start, end, extra = {}) => ({ id: `a-${teacherId}-${start}`, teacherId, date: MONDAY, start, end, ...extra });
@@ -140,5 +140,37 @@ describe('SHOW-91 no lead is never shown while the lead check is off (D74)', () 
         expect(on.groups[0].rows.map((r) => r.title)).toContain('No lead at times');
         expect(on.week[0].className).toContain('kv-mark-nolead');
         expect(on.week[0].facts.map((f) => f.text)).toContain('1 with no lead');
+    });
+});
+
+describe('SETUP-97 the Daily summary for a day other than today', () => {
+    test('SETUP-97 a past day reads for that day: "Absent", "The day", a room closed that day "Closed"; never a reason or a request\'s text', () => {
+        const data = smallCenter({
+            absences: [absent('t-ben', '09:00', '11:00', { reason: 'PRIVATE-REASON' })],
+            requests: [{ id: 'q1', teacherId: 't-dov', status: 'new', startDate: MONDAY, text: 'PRIVATE-REQUEST' }]
+        });
+        data.center = { ...data.center, specialDays: [{ id: 's1', date: MONDAY, label: 'Trip', closed: true, roomIds: ['r-pre'] }] };
+        // Printed on Tuesday for Monday.
+        const s = summarySheet(data, MONDAY, TUESDAY);
+        expect([s.title, s.date, s.outHead, s.out, s.dayHead, s.note]).toEqual(['Day summary · Monday, December 7', 'Monday, December 7, 2026', 'Absent', 'Ben Sample', 'The day', '']);
+        expect(s.rooms.map((r) => [r.name, r.needs, r.today])).toEqual([
+            ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample'],
+            ['Pre-K', 'Closed', 'Closed']
+        ]);
+        // No "today" anywhere in its words (the rooms' `today` key aside).
+        expect(JSON.stringify(s)).not.toMatch(/PRIVATE|today(?!")/i);
+        // Today's own summary reads as it always has.
+        const own = summarySheet(data, MONDAY);
+        expect([own.outHead, own.dayHead, own.rooms[1].today]).toEqual(['Absent today', 'Today', 'Closed today']);
+        expect(summarySheet(data, MONDAY, MONDAY)).toEqual(own);
+    });
+
+    test('SETUP-97 a closed day, a closed day with special programs, and a day not loaded, each named by its date', () => {
+        expect(summarySheet(smallCenter(), SATURDAY, MONDAY).note).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays.");
+        expect(summarySheet(programCenter(), SATURDAY, MONDAY).dayNote).toBe("Saturday, December 12 is a closed day. The center doesn't open on Saturdays. Saturday Family Gym runs that day in the Gym, 9:00 AM to 12:00 PM.");
+        expect(summarySheet(programCenter(), SATURDAY).dayNote).toContain('Saturday Family Gym runs today in the Gym');
+        const notHeld = { ...smallCenter(), range: { from: '2026-12-14', to: '2026-12-20' } };
+        expect(summarySheet(notHeld, MONDAY, TUESDAY).note).toBe("The records for Monday, December 7 aren't loaded yet.");
+        expect(summarySheet(notHeld, MONDAY).note).toBe("Today's records aren't loaded yet.");
     });
 });

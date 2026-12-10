@@ -14,12 +14,17 @@ import { dailyPlan, summarySheet } from 'c/kvellPrintDay';
  * What prints (SETUP-9, SETUP-76, D111): `which` is 'all' (every room, the default) or 'summary' (the
  * whole day on one page, `sheet`).
  *
- * Inputs: `data` (the rules input with its optional `range`), `today`, `which`.
+ * Coverage prints the Daily summary for the day it shows (SETUP-96): `date` is that day, and the
+ * summary then says its date where today's says "today".
+ *
+ * Inputs: `data` (the rules input with its optional `range`), `today`, `which`, and `date` (the
+ * Daily summary's day; today when not given).
  */
 export default class KvellPrintPlan extends LightningElement {
     @api data;
     @api today;
     @api which = 'all';
+    @api date;
 
     get isSummary() {
         return this.which === 'summary';
@@ -28,7 +33,7 @@ export default class KvellPrintPlan extends LightningElement {
     /** SETUP-76: the day on one page: who is out, the covers, the rooms under, then every room in a line. */
     get sheet() {
         if (!this.isSummary) return null;
-        const s = summarySheet(this.data, this.today);
+        const s = summarySheet(this.data, this.date || this.today, this.today);
         if (!s || s.note) return s;
         return {
             ...s,

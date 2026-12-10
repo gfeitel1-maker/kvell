@@ -9,7 +9,7 @@
             <c-kvell-search lwc:if={menuOpen} data-search="menu" teachers={teachers} rooms={rooms} words={words} label-shown onchoose={openFound}></c-kvell-search>
             <c-kvell-nav class="nav" items={navItems} onnavigate={chooseScreen}></c-kvell-nav>
         </div>
-        <main class="main">
+        <main class={mainClass}>
             <header class="toolbar">
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
@@ -34,6 +34,8 @@
                     <button class={todayClass} data-nav="today" aria-current={todayCurrent} aria-label="Go to today" onclick={backToToday}>Today</button>
                     <button class="kv-link kv-link_forward kv-focus" data-nav="next" onclick={nextDay}>{nextLabel}</button>
                 </span>
+                <!-- SETUP-96: the Daily summary for the day shown, on the day views; unusable until that day is loaded. -->
+                <button lwc:if={isDayView} class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="print-day" disabled={printDayDisabled} title={printDayTitle} onclick={printDay}>Print day</button>
             </div>
             <p class="kv-card kv-surface kv-status leave-status" role="status">{leaveNote}</p>
             <p class="kv-card kv-surface kv-status leave-status" data-note="frame" role="status">{frameNote}</p>
@@ -111,6 +113,8 @@
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>
+            <!-- SETUP-96: Coverage's Print day draws the Daily summary for the day shown, only for printing. -->
+            <c-kvell-print-plan lwc:if={printing} class="print-plan" data={data} today={today} date={date} which="summary"></c-kvell-print-plan>
         </main>
         <!-- On a phone, Today's Assign cover opens as a full-screen sheet: the same Assign cover (SHOW-70). -->
         <div lwc:if={coverSheet} class="cover-sheet" role="dialog" aria-modal="true" aria-label={sheetLabel}>
