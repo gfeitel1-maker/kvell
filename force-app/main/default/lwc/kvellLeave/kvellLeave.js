@@ -1,56 +1,63 @@
 import { LightningElement, api } from 'lwc';
-import { addDays, planDay, dayStatus, openWeekdays } from 'c/coverageRules';
-import { NO_NAME, daySummary } from 'c/kvellGrid';
-import { compareNames } from 'c/coveragePlaces';
-import { word, Word, aWord, count } from 'c/kvellWords';
-import { readRequest, readableText, requestReason } from 'c/kvellDates';
+import { word, Word } from 'c/kvellWords';
+import { readRequest, readableText } from 'c/kvellDates';
 import { relatedRequest } from 'c/kvellRelated';
 import { fileBytes, decodeText } from 'c/kvellSheets';
-import { isDate } from 'c/kvellDateTime';
 import { isHeld } from 'c/coverageHeld';
-import { acceptPlan, alreadyAbsent, checkDraft, draftOf, draftRecord, isNew, shortDate, timesText, timesPhrase, datesText, timeErrors } from 'c/kvellAcceptPlan';
-import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, NOT_SAVED_YET, SAVING, undid } from 'c/kvellAutosave';
+import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
+import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, cancel as cancelEditor, follow, handOff, takeOrphans, SAVING, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
 import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy } from 'c/kvellSaveTracker';
-import { clearField, firstInError, summaryWords } from 'c/kvellFieldErrors';
+import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
-
-const STATUSES = [
-    { key: 'new', label: 'New' },
-    { key: 'setAside', label: 'Set aside' },
-    { key: 'accepted', label: 'Accepted' },
-    { key: 'replaced', label: 'Replaced' }
-];
-/** Where a request came from, in words; the teacher form in the center's word for teacher (D48). */
-const sourceLabel = (source, words) => ({ email: 'Forwarded by email', paste: 'Pasted', upload: 'From a file', form: `${Word('teacher', words)} form` })[source] ?? 'Pasted';
-const MAX_TEXT = 32000;
-const MAX_FILE_BYTES = 1024 * 1024;
-// Whatever holds the records loads them from a week before a date to 31 days after it
-// (kvellSalesforceApp's BEFORE and AFTER): Earlier and Later ask for the dates just outside those held.
-const HOLD_BEFORE = 7;
-const HOLD_AFTER = 31;
-const UNCHECKED = 'Read from the message, not checked yet';
-const SCATTERED = 'More than one day is mentioned, not all in a row. Only the first is filled in; check the days.';
-// The fields judged together: whole day and both times share the times' error.
-const ERROR_GROUPS = [['wholeDay', 'start', 'end', 'times']];
-// The order the fields come in each form, so Enter moves focus to the first one in error.
-const REQUEST_ORDER = ['teacherId', 'startDate', 'endDate', 'times'];
-const RECORD_ORDER = ['teacherId', 'date', 'times'];
-
-/** A form's refusals ({ field, text }, field null for none) as one error per field, its texts joined; 'note' is about no field. */
-function errorsOf(list) {
-    const errors = {};
-    for (const { field, text } of list) {
-        const key = field ?? 'note';
-        errors[key] = errors[key] ? `${errors[key]} ${text}` : text;
-    }
-    return errors;
-}
-
-/** How a filter's status reads in the count line above the list ("2 new requests", "1 request set aside"; All: "5 requests"). */
-const STATUS_COUNT = { all: ['', ''], new: ['new ', ''], setAside: ['', ' set aside'], accepted: ['accepted ', ''], replaced: ['replaced ', ''] };
-const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New';
+import { STATUSES, ERROR_GROUPS, REQUEST_ORDER, RECORD_ORDER, errorsOf, teacherName, activeTeachers, centerReasons, tabView, chipView, panelClass, firstErrorSelector } from './leaveShared';
+import {
+    UNCHECKED,
+    SCATTERED,
+    EMPTY_ADD,
+    requestKey,
+    reasonNamesOf,
+    readFrom,
+    isUnread,
+    readingDay,
+    requestName,
+    requestRows,
+    withReason,
+    requestsCount,
+    requestsEmpty,
+    notBuilt,
+    requestCheck,
+    relatedAnswer,
+    requestDetail,
+    setAsideChange,
+    addView,
+    fileProblem,
+    textProblem,
+    fileNote
+} from './leaveRequests';
+import {
+    earlierDate,
+    laterDate,
+    emptyForm,
+    recordKey,
+    absenceValues,
+    absenceName,
+    absenceWhat,
+    recordCheck,
+    dayEffect,
+    teacherFilterOptions,
+    absenceRows,
+    absenceHeads,
+    absencesEmpty,
+    rangeText,
+    rangeMoves,
+    removeLabel,
+    recordHead,
+    recordSearchShown,
+    recordFormView,
+    filterNoMatches
+} from './leaveAbsences';
 
 /**
  * Time off (D84): time-off requests and absences (D65, D66, D25, D37). Two sections, each a list on the left with its
@@ -62,6 +69,10 @@ const statusLabel = (key) => STATUSES.find((s) => s.key === key)?.label ?? 'New'
  * - Absences: those in the records held, newest first, with their reason (the only place reasons
  *   appear, D25); a form records one without a preview (D37); one can be removed.
  * Kvell never suggests who should cover (D23).
+ *
+ * This class holds the screen's state and decides what happens; what each part shows and checks
+ * is worked out by plain functions beside it: `leaveRequests.js` (requests and Add request),
+ * `leaveAbsences.js` (absence records and Record absence) and `leaveShared.js` (what both use).
  *
  * Changes save themselves as the admin works (D108, SHOW-134): a request's teacher, days, times and
  * reason, and an absence once recorded, each sent when a field is finished (left, ticked or picked),
@@ -93,7 +104,7 @@ export default class KvellLeave extends LightningElement {
     req = null; // the chosen request's editor (kvellAutosave): its teacher, days, times and reason
     checked = [];
     note = null;
-    add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
+    add = { ...EMPTY_ADD };
     pendingText = null;
     knownIds = [];
     teacherFilter = '';
@@ -331,7 +342,7 @@ export default class KvellLeave extends LightningElement {
         letGo(from);
         const ed = { draft: later.draft, baseline: this.absenceValues(made) };
         const f = later.draft;
-        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(f.wholeDay ? null : f.start, f.wholeDay ? null : f.end)}`;
+        const what = absenceWhat(f, this.teachers);
         const out = finish(resume(ed), {
             check: (draft) => this.recordCheck(draft, made.id),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
@@ -410,7 +421,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     emptyForm() {
-        return { teacherId: '', search: '', date: this._today ?? '', wholeDay: true, start: '', end: '', reason: '' };
+        return emptyForm(this._today);
     }
 
     get hasData() {
@@ -426,15 +437,12 @@ export default class KvellLeave extends LightningElement {
     }
 
     teacherName(id) {
-        return this.teachers.find((t) => t.id === id)?.name?.trim() || NO_NAME;
+        return teacherName(this.teachers, id);
     }
 
     /** Active teachers by name, for choosing one. */
     get activeTeachers() {
-        return this.teachers
-            .filter((t) => t.active !== false)
-            .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
-            .sort((a, b) => compareNames(a.name, b.name));
+        return activeTeachers(this.teachers);
     }
 
     // ---------- the two sections ----------
@@ -454,17 +462,11 @@ export default class KvellLeave extends LightningElement {
     get requestsTab() {
         const waiting = this.requests.filter(isNew).length;
         // Its name says the count in words ("Requests, 3 new"), with no stray space before the comma.
-        return { ...this.tab('requests'), count: waiting ? String(waiting) : '', name: waiting ? `Requests, ${waiting} new` : 'Requests' };
+        return { ...tabView(this.section === 'requests'), count: waiting ? String(waiting) : '', name: waiting ? `Requests, ${waiting} new` : 'Requests' };
     }
 
     get absencesTab() {
-        return { ...this.tab('absences'), label: `${Word('absence', this.words)} records` };
-    }
-
-    tab(key) {
-        const on = this.section === key;
-        // The shared tabs show the chosen one by aria-selected (raised white), never kv-selected, the chosen-item look.
-        return { selected: String(on), tabIndex: on ? '0' : '-1', className: 'kv-tab kv-focus' };
+        return { ...tabView(this.section === 'absences'), label: `${Word('absence', this.words)} records` };
     }
 
     showSection(event) {
@@ -480,12 +482,17 @@ export default class KvellLeave extends LightningElement {
         moveAlong(event);
     }
 
-    // ---------- requests ----------
+    // ---------- requests (their views and checks: leaveRequests.js) ----------
+
+    /** What the requests' views read: { teachers, words, reasonNames, requests, timeZone }. */
+    get requestCtx() {
+        return { teachers: this.teachers, words: this.words, reasonNames: this.reasonNames, requests: this.requests, timeZone: this._data?.center?.timeZone };
+    }
 
     /** LEAVE-72: the reason filter is All and the center's own reasons (D99); with no list there is no filter. */
     get reasonChips() {
         const shown = this.shownReasonFilter;
-        return [{ key: 'all', label: 'All' }, ...this.reasonNames.map((r) => ({ key: r, label: r }))].map((k) => this.chip(k, shown === k.key));
+        return [{ key: 'all', label: 'All' }, ...this.reasonNames.map((r) => ({ key: r, label: r }))].map((k) => chipView(k, shown === k.key));
     }
 
     get hasReasonFilter() {
@@ -503,33 +510,12 @@ export default class KvellLeave extends LightningElement {
 
     /** The center's absence reasons once each, trimmed, in its order: what a request's reason is chosen from (D99). */
     get reasonNames() {
-        return [...new Set(this.reasons.map((r) => r.trim()))];
-    }
-
-    /**
-     * LEAVE-71: a request's reason as Time off shows it: { reason, was }. One of the center's reasons
-     * (named without regard to case) is it. Anything else saved on it (an old Sick, Vacation or Other,
-     * the teacher form's kind, a reason since taken out of the list) shows as the closest of the
-     * center's reasons by its words, or none, with `was` saying what it came as. Nothing is changed in
-     * Salesforce until the admin saves changes or accepts.
-     */
-    reasonOf(request) {
-        return requestReason(request, this.reasonNames);
-    }
-
-    /** A request's reason in a row's tag or a panel's kind line: "No reason yet" when there is none. */
-    reasonTag(request) {
-        return this.reasonOf(request).reason || `No ${word('reason', this.words)} yet`;
+        return reasonNamesOf(this.reasons);
     }
 
     /** Status has All too, so every request can be seen at once (U17); New stays the first shown. */
     get statusChips() {
-        return [{ key: 'all', label: 'All' }, ...STATUSES].map((s) => this.chip(s, this.statusFilter === s.key));
-    }
-
-    /** A filter in its row (a radio group): the shared filter chip (kv-chip), its tick drawn when chosen (D73), and only it is in the Tab order. */
-    chip(item, on) {
-        return { ...item, checked: String(on), tabIndex: on ? '0' : '-1', className: 'kv-chip kv-focus chip' };
+        return [{ key: 'all', label: 'All' }, ...STATUSES].map((s) => chipView(s, this.statusFilter === s.key));
     }
 
     filterReason(event) {
@@ -552,97 +538,40 @@ export default class KvellLeave extends LightningElement {
      * it is saved (a change, Accept), what is saved speaks for it.
      */
     withReading(r) {
-        const unread = r.source === 'email' && r.checked !== true && (r.status === 'new' || r.status === 'setAside');
-        if (!unread || r.teacherId || r.startDate || r.endDate || r.start || r.end || r.reason || r.kind) return r;
+        if (!isUnread(r)) return r;
         const day = this.readingDay(r);
-        const key = `${r.id}\n${day}\n${this.reasonNames.join('\n')}\n${r.text}`;
-        if (!this.readings.has(key)) {
-            // Only an active teacher is matched (LEAVE-1); "to close" ends at the center's closing time (LEAVE-3);
-            // the reason is the closest of the center's own (LEAVE-70).
-            const guess = readRequest(r.text, day, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, openWeekdays(this._data?.center), this.reasonNames);
-            delete guess.scattered; // shown from the text, as for pasted text
-            this.readings.set(key, guess);
-        }
+        const reasonNames = this.reasonNames;
+        const key = `${r.id}\n${day}\n${reasonNames.join('\n')}\n${r.text}`;
+        if (!this.readings.has(key)) this.readings.set(key, readFrom(r.text, day, this._data, reasonNames));
         return { ...r, ...this.readings.get(key) };
     }
 
-    /**
-     * The day a request's words ("tomorrow") count from when its email gives no date: for a forwarded
-     * email the day it arrived, in the center's time zone, so its reading never moves from day to day;
-     * otherwise today.
-     */
     readingDay(r) {
-        if (r?.source !== 'email' || typeof r.added !== 'string') return this._today;
-        if (isDate(r.added)) return r.added;
-        const at = new Date(r.added);
-        if (Number.isNaN(at.getTime())) return this._today;
-        const day = (timeZone) => {
-            const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at).map((p) => [p.type, p.value]));
-            return `${parts.year}-${parts.month}-${parts.day}`;
-        };
-        try {
-            return day(this._data?.center?.timeZone || 'UTC');
-        } catch {
-            return day('UTC'); // a time zone Kvell can't read
-        }
+        return readingDay(r, this._today, this._data?.center?.timeZone);
     }
 
     get chosenRequest() {
         return this.requests.find((r) => r.id === this.chosenId) ?? null;
     }
 
-    /** The requests shown: undated first (they need reading), then by first day. */
     get requestRows() {
-        return this.requests
-            .filter((r) => this.statusFilter === 'all' || (this.statusFilter === 'new' ? isNew(r) : r.status === this.statusFilter))
-            .filter((r) => this.shownReasonFilter === 'all' || this.reasonOf(r).reason === this.shownReasonFilter)
-            .sort((a, b) => (a.startDate ? 1 : 0) - (b.startDate ? 1 : 0) || String(a.startDate ?? '').localeCompare(String(b.startDate ?? '')) || String(a.id).localeCompare(String(b.id)))
-            .map((r) => {
-                // While Add request is open, no request shows as chosen, so the new one isn't read as added to it (U18).
-                const chosen = r.id === this.chosenId && !this.adding;
-                return {
-                    id: r.id,
-                    who: this.whoOf(r),
-                    when: `${datesText(r.startDate, r.endDate)}${r.start || r.end ? `, ${timesText(r.start, r.end)}` : ''}`,
-                    tag: this.reasonTag(r),
-                    source: sourceLabel(r.source, this.words),
-                    pressed: String(chosen),
-                    className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
-                };
-            });
+        return requestRows(this.requestCtx, { statusFilter: this.statusFilter, reasonFilter: this.shownReasonFilter, chosenId: this.chosenId, adding: this.adding });
     }
 
     get hasRequestRows() {
         return this.requestRows.length > 0;
     }
 
-    /** What the list is showing, above it: "2 new requests", "1 request set aside with the reason Sick". */
     get requestsCount() {
-        const n = this.requestRows.length;
-        const [before, after] = STATUS_COUNT[this.statusFilter];
-        return `${n} ${before}${n === 1 ? 'request' : 'requests'}${after}${this.withReason}`;
+        return requestsCount(this.requestRows.length, this.statusFilter, withReason(this.shownReasonFilter, this.words));
     }
 
     get requestsEmpty() {
-        const status = this.statusFilter === 'all' ? '' : statusLabel(this.statusFilter).toLowerCase();
-        return `No ${[status, 'requests'].filter(Boolean).join(' ')}${this.withReason}.`;
+        return requestsEmpty(this.statusFilter, withReason(this.shownReasonFilter, this.words));
     }
 
-    /** " with the reason Sick" while a reason filters the list (the center's names as they are, never lowercased). */
-    get withReason() {
-        const shown = this.shownReasonFilter;
-        return shown === 'all' ? '' : ` with the ${word('reason', this.words)} ${shown}`;
-    }
-
-    /**
-     * What is true about the other ways in (LEAVE-53): forwarding emails to Kvell isn't set up yet (D101)
-     * and the teacher form isn't turned on yet (D100), so for now a message is pasted or its file added.
-     * Once Setup holds Kvell's address it is shown under this note with a Copy button (LEAVE-61).
-     */
     get notBuilt() {
-        const form = `The ${word('teacher', this.words)} form isn't turned on yet.`;
-        if (this.kvellEmail) return `Forward ${aWord('teacher', this.words)}'s email to Kvell's own address, below, and it arrives here as a new request. ${form}`;
-        return `Forwarding emails to Kvell isn't set up yet, and the ${word('teacher', this.words)} form isn't turned on yet. For now, paste a message or add its file in Add request.`;
+        return notBuilt(this.kvellEmail, this.words);
     }
 
     /** The same note inside New request, where the message is pasted or its file added. */
@@ -669,11 +598,6 @@ export default class KvellLeave extends LightningElement {
         return `Time off: requests and ${word('absence', this.words)} records`;
     }
 
-    whoOf(request) {
-        if (request.teacherId) return this.teacherName(request.teacherId);
-        return request.from?.trim() ? `${request.from.trim()} (no ${word('teacher', this.words)} matched)` : `No ${word('teacher', this.words)} matched`;
-    }
-
     /** The chosen request's form as the admin has it (the draft of its editor). */
     get draft() {
         return this.req?.ed.draft ?? null;
@@ -684,12 +608,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     requestKey(id) {
-        return `leave:request:${id}`;
-    }
-
-    /** "Ana Example's request" (or "The request" with no teacher matched), for the status line. */
-    requestName(r) {
-        return r?.teacherId ? `${this.teacherName(r.teacherId)}'s request` : 'The request';
+        return requestKey(id);
     }
 
     /**
@@ -725,7 +644,7 @@ export default class KvellLeave extends LightningElement {
             this.req = start(this.draftOf(r));
             return;
         }
-        this.req = follow(this.req, this.draftOf(r), this.requestName(r));
+        this.req = follow(this.req, this.draftOf(r), requestName(r, this.teachers));
     }
 
     /**
@@ -737,11 +656,11 @@ export default class KvellLeave extends LightningElement {
         if (!this.req?.ed.draft || this.acceptWaiting(this.chosenId)) return;
         const id = this.chosenId;
         const out = finish(this.req, {
-            check: (draft) => this.requestCheck(draft, id),
+            check: (draft) => requestCheck(draft, id, this.words, this.draftSearch),
             change: (record) => ({ type: 'saveRecord', kind: 'request', record }),
             about: { id, prefix: 'request', key: this.requestKey(id) },
             prefix: 'request',
-            name: this.requestName(this.chosenRequest),
+            name: requestName(this.chosenRequest, this.teachers),
             // A change held (refused, or changed elsewhere too) goes again only by a new edit or Try again (SHOW-134).
             leaving,
             byHand: submit
@@ -749,17 +668,6 @@ export default class KvellLeave extends LightningElement {
         this.req = out.st;
         if (out.change) this.send(out.change);
         if (submit) this.focusFirst('request', REQUEST_ORDER, this.req.errors);
-    }
-
-    /** The request as its form has it, or the problems; its status is left as it is (only Accept and Set aside change it). */
-    requestCheck(draft, id) {
-        const list = checkDraft(draft, { forAccept: false, words: this.words });
-        // A name typed that matches no one isn't taken as clearing the teacher.
-        if (!draft.teacherId && this.draftSearch?.trim()) list.unshift({ field: 'teacherId', text: `Choose the ${word('teacher', this.words)} it is from.` });
-        if (list.length) return { errors: errorsOf(list), record: null };
-        const record = draftRecord(id, draft, null);
-        delete record.status;
-        return { errors: {}, record };
     }
 
     /** The request's autosave answered: saved, it counts as checked (D85); again when the admin finished more meanwhile. */
@@ -802,21 +710,12 @@ export default class KvellLeave extends LightningElement {
         return !this.adding && !this.showDetail;
     }
 
-    /**
-     * The panel beside a list (the shared side-panel rule): kv-panel is the sticky panel at wide
-     * widths and, below 1180px, a drawer over the right side shown only while something is open
-     * (kv-panel-open). The "Choose one…" card has no kv-panel-open, so a narrow window hides it.
-     */
-    panelClass(open) {
-        return `kv-card kv-surface kv-panel${open ? ' kv-panel-open' : ''}`;
-    }
-
     get openPanelClass() {
-        return this.panelClass(true);
+        return panelClass(true);
     }
 
     get placeholderClass() {
-        return this.panelClass(false);
+        return panelClass(false);
     }
 
     /**
@@ -856,110 +755,14 @@ export default class KvellLeave extends LightningElement {
 
     get detail() {
         const r = this.chosenRequest;
-        const d = this.draft;
-        const status = STATUSES.some((s) => s.key === r.status) ? r.status : 'new';
-        // The admin's check is saved on the request (Checked__c), so the mark doesn't come back after a reload.
-        // While the admin is changing it (or it saves) the mark is hidden; it goes for good once a change saves.
-        const changing = hasChanges(this.req.ed) || isWaiting(this.req);
-        const guessed = !changing && r.source !== 'form' && status !== 'accepted' && r.checked !== true && !this.checked.includes(r.id);
-        const words = this.words;
-        const editable = status === 'new' || status === 'setAside';
-        const cancelsEarlier = editable && Boolean(r.replacesId) && !d.startDate && !d.endDate;
-        return {
-            who: this.whoOf(r),
-            // The panel's kind line, under its title (U7): what it is, its reason and its status.
-            kindLine: `Request · ${this.reasonTag(r)} · ${statusLabel(status)}`,
-            closeLabel: `Close ${this.whoOf(r)}'s request`,
-            source: sourceLabel(r.source, words),
-            from: r.from?.trim() ? `From ${r.from.trim()}` : '',
-            text: r.text?.trim() || 'There is no message text.',
-            editable,
-            accepted: status === 'accepted',
-            acceptedText:
-                r.replacesId && !r.startDate && !r.endDate
-                    ? 'Accepted: it cancelled the earlier request.'
-                    : `Accepted: ${datesText(r.startDate, r.endDate)}, ${timesPhrase(r.start, r.end)}. Its days are in the ${word('absence', words)} records.`,
-            replaced: status === 'replaced',
-            replacedText: this.replacedText(r),
-            related: editable && !this.plan ? this.relatedView(r, d) : null,
-            plan: this.plan?.id === r.id ? this.plan : null,
-            showActions: editable && this.plan?.id !== r.id,
-            cancelsEarlier,
-            offersAccept: !cancelsEarlier,
-            guessed,
-            unmatched: !d.teacherId && Boolean(r.from?.trim()),
-            unmatchedText: `No active ${word('teacher', words)} has the address ${r.from?.trim()}. Choose who it is from.`,
-            teacherLabel: `${Word('teacher', words)} it is from (required)`,
+        return requestDetail(r, this.draft, this.requestCtx, {
+            req: this.req,
+            plan: this.plan,
+            checked: this.checked,
             teacher: this.comboSource('request'),
-            ...this.reasonView(r, d),
-            fieldsClass: `kv-fieldset kv-box fields${guessed ? ' fields_guessed' : ''}`,
-            setAsideLabel: status === 'setAside' ? 'Move back to new' : 'Set aside',
-            ...this.errorView(this.req.errors, ['teacherId', 'startDate', 'endDate', 'times']),
-            timesWrong: Boolean(this.req.errors?.times),
-            // Changes save themselves (SHOW-134): the status line says so; "Not saved yet" only for what is held.
-            status: this.req.status,
-            ...this.heldView(this.req),
             saving: this.acceptWaiting(r.id),
-            scattered: guessed && this.listsSeparateDays(r.text, this.readingDay(r))
-        };
-    }
-
-    // ---------- duplicates, redos and updates (LEAVE-25 to LEAVE-28) ----------
-
-    /** The day a request was added ("Fri, Dec 4"), in the center's time zone; null when not known. */
-    addedDay(added) {
-        if (typeof added !== 'string' || !added) return null;
-        if (isDate(added)) return shortDate(added);
-        const at = new Date(added);
-        if (Number.isNaN(at.getTime())) return null;
-        const format = (timeZone) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(at);
-        try {
-            return format(this._data?.center?.timeZone || 'UTC');
-        } catch {
-            return format('UTC'); // a time zone Kvell can't read
-        }
-    }
-
-    /** "request from Fri, Dec 4 (Mon, Dec 14 to Wed, Dec 16, accepted)", or "earlier request (…)" with no day added. */
-    earlierText(earlier) {
-        const day = this.addedDay(earlier.added);
-        const status = statusLabel(STATUSES.some((s) => s.key === earlier.status) ? earlier.status : 'new').toLowerCase();
-        return `${day ? `request from ${day}` : 'earlier request'} (${datesText(earlier.startDate, earlier.endDate)}, ${status})`;
-    }
-
-    /**
-     * The note on a request that may repeat or change an earlier one, with the admin's choices;
-     * Kvell never decides alone. A request linked as a change says what it changes. Compared with
-     * the teacher chosen here, so an unmatched request is compared once the admin chooses one.
-     */
-    relatedView(r, d) {
-        const button = (key, label, primary) => ({ key, label, className: `kv-button${primary ? '' : ' kv-button_secondary'} kv-focus kv-button_small` });
-        if (r.replacesId) {
-            const earlier = this.requests.find((x) => x.id === r.replacesId);
-            const what = earlier ? `${this.teacherName(earlier.teacherId)}'s ${this.earlierText(earlier)}` : 'an earlier request that is not in the records held';
-            return { text: `This changes ${what}. Accept shows what will change before anything is saved.`, actions: [button('unlink', "It's a separate request")] };
-        }
-        if (r.separate || !isNew(r)) return null;
-        const found = relatedRequest(r, this.requests, d.teacherId);
-        if (!found) return null;
-        if (found.kind === 'duplicate') {
-            const day = this.addedDay(found.request.added);
-            return {
-                text: `This looks like the same message as ${day ? `the request added ${day}` : 'an earlier request'}.`,
-                actions: [button('duplicate', 'Set aside as a duplicate', true), button('separate', 'Keep both')]
-            };
-        }
-        return {
-            text: `This may change ${this.teacherName(found.request.teacherId)}'s ${this.earlierText(found.request)}.`,
-            actions: [button('link', 'Treat as a change', true), button('separate', "It's a separate request")]
-        };
-    }
-
-    /** A replaced request says so, and which later one replaced it when that is held. */
-    replacedText(r) {
-        const by = this.requests.find((x) => x.replacesId === r.id && x.status === 'accepted');
-        const later = by ? ` (${by.startDate || by.endDate ? datesText(by.startDate, by.endDate) : 'a cancellation'})` : '';
-        return `Replaced by a later request${later}. Nothing more to do here.`;
+            separateDays: () => this.listsSeparateDays(r.text, this.readingDay(r))
+        });
     }
 
     /** The admin's answer to the note: set aside as a duplicate, treat as a change, or keep it separate. */
@@ -969,44 +772,9 @@ export default class KvellLeave extends LightningElement {
             this.setAside(null, true);
             return;
         }
-        if (action === 'link') {
-            const record = { id: this.chosenId, replacesId: relatedRequest(this.chosenRequest, this.requests, this.draft.teacherId).request.id };
-            this.sendAction({ type: 'saveRecord', kind: 'request', record }, {
-                saying: 'Linked as a change to the earlier request. Accept shows what will change before anything is saved.',
-                refusal: 'Not linked'
-            });
-            return;
-        }
-        const record = action === 'unlink' ? { id: this.chosenId, replacesId: null, separate: true } : { id: this.chosenId, separate: true };
-        this.sendAction({ type: 'saveRecord', kind: 'request', record }, {
-            saying: action === 'unlink' ? "Kept as a separate request. Accept records only this request's days." : 'Kept as a request of its own.',
-            refusal: 'Not saved'
-        });
-    }
-
-    /**
-     * The request's reason field (LEAVE-71): the center's reasons, labelled in its word for reason, with
-     * a hint while it shows the closest to what the request came as, and where the list is kept when
-     * there is none.
-     */
-    reasonView(r, d) {
-        const words = this.words;
-        const reason = word('reason', words);
-        const shown = this.reasonOf(r);
-        let reasonWas = '';
-        if (shown.was && d.reason === shown.reason) {
-            reasonWas = shown.reason
-                ? `It came as "${shown.was}". Kvell chose the closest ${reason} on the center's list; check it.`
-                : `It came as "${shown.was}", which isn't on the center's ${reason} list. Choose one.`;
-        }
-        return {
-            reasonLabel: Word('reason', words),
-            reasonOptions: this.reasonNames.map((name) => ({ key: name, label: name, selected: name === d.reason })),
-            noReasonSelected: !d.reason,
-            reasonWas,
-            noReasons: this.reasonNames.length === 0,
-            noReasonsText: `No ${reason} list is set up yet; it is kept in Setup.`
-        };
+        const earlierId = action === 'link' ? relatedRequest(this.chosenRequest, this.requests, this.draft.teacherId).request.id : undefined;
+        const { record, about } = relatedAnswer(action, this.chosenId, earlierId);
+        this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
 
     /** The message lists days that aren't in a row ("Dec 9 and 11"): only the first was filled in. */
@@ -1161,12 +929,9 @@ export default class KvellLeave extends LightningElement {
      */
     setAside(event, duplicate = false) {
         if (this.acceptWaiting(this.chosenId)) return;
-        const status = this.chosenRequest.status === 'setAside' ? 'new' : 'setAside';
+        const { record, about } = setAsideChange(this.chosenId, this.chosenRequest.status, duplicate);
         this.plan = null;
-        this.sendAction({ type: 'saveRecord', kind: 'request', record: { id: this.chosenId, status } }, {
-            saying: status === 'new' ? 'Moved back to new.' : `Set aside${duplicate ? ' as a duplicate' : ''}. Find it under Set aside.`,
-            refusal: status === 'new' ? 'Not moved back to new' : 'Not set aside'
-        });
+        this.sendAction({ type: 'saveRecord', kind: 'request', record }, about);
     }
 
     // ---------- adding a request ----------
@@ -1177,7 +942,7 @@ export default class KvellLeave extends LightningElement {
         this.adding = true;
         this.note = null;
         this.reading++;
-        this.add = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
+        this.add = { ...EMPTY_ADD };
         this.focusIfDrawer('[data-panel="add"]');
     }
 
@@ -1207,13 +972,8 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = '[data-panel="add"] [aria-invalid="true"]';
     }
 
-    /** The add box's and file chooser's error, each tied to its control. */
     get addView() {
-        const { error, errorField } = this.add;
-        const text = error && errorField === 'text' ? error : '';
-        const file = error && errorField === 'file' ? error : '';
-        // Summed up as every editor's errors are (kvellFieldErrors): "One thing to fix before saving."
-        return { hasError: Boolean(error), summary: summaryWords(error ? { [this.add.errorField]: error } : {}), textError: text, textInvalid: String(Boolean(text)), fileError: file, fileInvalid: String(Boolean(file)) };
+        return addView(this.add);
     }
 
     editAddText(event) {
@@ -1225,12 +985,9 @@ export default class KvellLeave extends LightningElement {
     chooseFile(event) {
         const file = event.target.files?.[0];
         if (!file) return;
-        if (!/\.(txt|eml)$/i.test(file.name)) {
-            this.addError('file', 'Choose a .txt or .eml file.');
-            return;
-        }
-        if (file.size > MAX_FILE_BYTES) {
-            this.addError('file', 'That file is larger than 1 MB. Paste the message instead.');
+        const problem = fileProblem(file);
+        if (problem) {
+            this.addError('file', problem);
             return;
         }
         // A read that finishes after Cancel, another file, a new Add request or typing is ignored.
@@ -1249,23 +1006,17 @@ export default class KvellLeave extends LightningElement {
     }
 
     get fileNote() {
-        return this.add.fileName ? `Read from ${this.add.fileName}. You can change the text before adding it.` : '';
+        return fileNote(this.add);
     }
 
     saveRequest() {
         const text = this.add.text.trim();
-        if (!text) {
-            this.addError('text', 'Paste the message, or choose its file.');
+        const problem = textProblem(text);
+        if (problem) {
+            this.addError('text', problem);
             return;
         }
-        if (text.length > MAX_TEXT) {
-            this.addError('text', `The message is longer than ${MAX_TEXT.toLocaleString('en-US')} characters. Paste only the part about the time off.`);
-            return;
-        }
-        // Only an active teacher is matched to the sender (LEAVE-1); "to close" ends at the center's usual closing time (LEAVE-3).
-        const guess = readRequest(text, this._today, this.teachers.filter((t) => t.active !== false), this._data?.center?.closeTime, openWeekdays(this._data?.center), this.reasonNames);
-        delete guess.scattered; // shown from the text, not saved
-        const record = { source: this.add.source, status: 'new', text, ...guess };
+        const record = { source: this.add.source, status: 'new', text, ...readFrom(text, this._today, this._data, this.reasonNames) };
         this.sendAction({ type: 'saveRecord', kind: 'request', record }, { kind: 'add', text: this.add.text, source: this.add.source, fileName: this.add.fileName });
         this.leaveRequest();
         this.req = null;
@@ -1277,52 +1028,23 @@ export default class KvellLeave extends LightningElement {
         this.say('Request added. It opens here when it has saved; check what was read from it.');
     }
 
-    // ---------- absences ----------
+    // ---------- absences (their views and checks: leaveAbsences.js) ----------
 
-    /** The teachers the absences filter offers: those with absences held, and the one chosen even with none. */
-    get teacherFilterOptions() {
-        const ids = new Set((this._data?.absences ?? []).map((a) => a.teacherId));
-        // The teacher chosen stays in the list even with nothing recorded in these dates.
-        if (this.teacherFilter) ids.add(this.teacherFilter);
-        return this.teachers
-            .filter((t) => ids.has(t.id))
-            .map((t) => ({ id: t.id, name: t.name?.trim() || NO_NAME }))
-            .sort((a, b) => compareNames(a.name, b.name));
+    get absences() {
+        return this._data?.absences ?? [];
+    }
+
+    /** The absence open in the editor, as held, or undefined. */
+    get editingAbsence() {
+        return this.absences.find((x) => x.id === this.editingId);
     }
 
     get absenceHeads() {
-        const words = this.words;
-        return {
-            teacher: Word('teacher', words),
-            reason: Word('reason', words),
-            // The list's head (U8): its name and how many it shows; the table's caption for screen readers (U24).
-            title: `${Word('absence', words)} records · ${this.absenceRows.length}`,
-            caption: `${Word('absence', words)} records, latest date first`,
-            filterLabel: `Show ${word('absence', words)} records for`,
-            choose: `Choose ${aWord('absence', words)} to change it, or record one.`
-        };
+        return absenceHeads(this.words, this.absenceRows.length);
     }
 
-    /** Absences held, newest first, with their reason (the only place it shows, D25). */
     get absenceRows() {
-        const inactive = new Set(this.teachers.filter((t) => t.active === false).map((t) => t.id));
-        return (this._data?.absences ?? [])
-            .filter((a) => !this.teacherFilter || a.teacherId === this.teacherFilter)
-            .map((a) => ({ a, name: this.teacherName(a.teacherId) }))
-            .sort((x, y) => String(y.a.date ?? '').localeCompare(String(x.a.date ?? '')) || compareNames(x.name, y.name) || String(x.a.start ?? '').localeCompare(String(y.a.start ?? '')))
-            .map(({ a, name }) => {
-                const when = shortDate(a.date);
-                return {
-                    id: a.id,
-                    date: when,
-                    teacher: inactive.has(a.teacherId) ? `${name} (inactive)` : name,
-                    times: timesText(a.start, a.end),
-                    reason: a.reason?.trim() || '—',
-                    changeLabel: `Change ${name}'s ${word('absence', this.words)} on ${when}`,
-                    editing: String(this.editingId === a.id),
-                    className: this.editingId === a.id ? 'kv-selected' : ''
-                };
-            });
+        return absenceRows(this.absences, this.teachers, { teacherFilter: this.teacherFilter, editingId: this.editingId, words: this.words });
     }
 
     get hasAbsenceRows() {
@@ -1330,25 +1052,15 @@ export default class KvellLeave extends LightningElement {
     }
 
     get absencesEmpty() {
-        return this.teacherFilter ? `No ${word('absence', this.words)} records for this ${word('teacher', this.words)} in these dates.` : `No ${word('absence', this.words)} records in these dates.`;
+        return absencesEmpty(this.teacherFilter, this.words);
     }
 
     get rangeText() {
-        const range = this._data?.range;
-        if (!range?.from || !range?.to) return '';
-        if (this.rangeAsked) return `Loading the ${word('absence', this.words)} records ${this.rangeAsked.earlier ? `before ${shortDate(range.from)}` : `after ${shortDate(range.to)}`}…`;
-        return `Showing what is held from ${shortDate(range.from)} to ${shortDate(range.to)}.`;
+        return rangeText(this._data?.range, this.rangeAsked, this.words);
     }
 
-    /** Earlier and Later move the dates held (every absence can be reached, not only this month's). */
     get rangeMoves() {
-        const range = this._data?.range;
-        if (!isDate(range?.from) || !isDate(range?.to)) return null;
-        const absence = word('absence', this.words);
-        return {
-            earlierLabel: `Show the ${absence} records before ${shortDate(range.from)}`,
-            laterLabel: `Show the ${absence} records after ${shortDate(range.to)}`
-        };
+        return rangeMoves(this._data?.range, this.words);
     }
 
     /** Ask for the dates just before those held: a load around that date ends the day before them. */
@@ -1356,7 +1068,7 @@ export default class KvellLeave extends LightningElement {
         const { from, to } = this._data.range;
         this.rangeAsked = { from, to, earlier: true };
         this.asking = NOT_ASKING;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(from, -(HOLD_AFTER + 1)) } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: earlierDate(this._data.range) } }));
     }
 
     /** Ask for the dates just after those held: a load around that date starts the day after them. */
@@ -1364,7 +1076,7 @@ export default class KvellLeave extends LightningElement {
         const { from, to } = this._data.range;
         this.rangeAsked = { from, to, earlier: false };
         this.asking = NOT_ASKING;
-        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: addDays(to, HOLD_BEFORE + 1) } }));
+        this.dispatchEvent(new CustomEvent('needdata', { detail: { date: laterDate(this._data.range) } }));
     }
 
     /** U9: the absence open in the editor can be removed there, a quiet button that asks first (LEAVE-17). */
@@ -1377,8 +1089,7 @@ export default class KvellLeave extends LightningElement {
     }
 
     get removeLabel() {
-        const a = (this._data?.absences ?? []).find((x) => x.id === this.editingId);
-        return a ? `Remove ${this.teacherName(a.teacherId)}'s ${word('absence', this.words)} on ${shortDate(a.date)}` : '';
+        return removeLabel(this.editingAbsence, this.teachers, this.words);
     }
 
     get removeQuestion() {
@@ -1464,7 +1175,7 @@ export default class KvellLeave extends LightningElement {
 
     /** Choosing a row opens it in the editor beside the list, its teacher, day, times and reason ready to change (U19, U9). */
     changeAbsence(event) {
-        const a = (this._data?.absences ?? []).find((x) => x.id === event.currentTarget.dataset.id);
+        const a = this.absences.find((x) => x.id === event.currentTarget.dataset.id);
         this.leaveRecord();
         this.recording = true;
         this.asking = NOT_ASKING;
@@ -1472,20 +1183,12 @@ export default class KvellLeave extends LightningElement {
         this.focusNext = '[data-panel="record"] h2';
     }
 
-    /** An absence as Record absence's form has it. */
     absenceValues(a) {
-        return {
-            teacherId: a.teacherId ?? '',
-            date: a.date ?? '',
-            wholeDay: !a.start && !a.end,
-            start: a.start ?? '',
-            end: a.end ?? '',
-            reason: this.reasons.includes(a.reason) ? a.reason : ''
-        };
+        return absenceValues(a, this.reasons);
     }
 
     recordKey(id) {
-        return `leave:absence:${id ?? 'new'}`;
+        return recordKey(id);
     }
 
     /**
@@ -1547,35 +1250,21 @@ export default class KvellLeave extends LightningElement {
         return this.rec.ed.draft;
     }
 
-    /** What Record absence's teacher box shows: what is typed, or the teacher chosen (an inactive one said so). */
     get recordSearchShown() {
-        if (this.recordSearch !== null) return this.recordSearch;
-        const id = this.form.teacherId;
-        // An absence held with no teacher shows as such, rather than as an empty box.
-        if (!id) return this.editingId ? this.teacherName(id) : '';
-        const inactive = this.teachers.some((t) => t.id === id && t.active === false);
-        return `${this.teacherName(id)}${inactive ? ' (inactive)' : ''}`;
+        return recordSearchShown(this.recordSearch, this.form.teacherId, this.editingId, this.teachers);
     }
 
     /** The center's absence reasons, as Record absence offers them. */
     get reasons() {
-        return (this._data?.center?.absenceReasons ?? []).filter((r) => typeof r === 'string' && r.trim());
+        return centerReasons(this._data);
     }
 
     get formTimes() {
         return !this.form.wholeDay;
     }
 
-    /**
-     * The editor's head (U7): a new one is "Record absence"; one being changed is named by its
-     * teacher, with what it is and its date on the kind line, as it is saved (not as being typed).
-     */
     get recordHead() {
-        const absence = word('absence', this.words);
-        const a = this.editingId ? (this._data?.absences ?? []).find((x) => x.id === this.editingId) : null;
-        if (!a) return { title: `Record ${absence}`, kindLine: '', closeLabel: `Close Record ${absence}` };
-        const name = this.teacherName(a.teacherId);
-        return { title: name, kindLine: `Change ${absence} · ${shortDate(a.date)}`, closeLabel: `Close ${name}'s ${absence}` };
+        return recordHead(this.editingId ? this.editingAbsence ?? null : null, this.teachers, this.words);
     }
 
     // ---------- the teacher fields: one type-ahead (combobox) for each (U9, U19) ----------
@@ -1598,35 +1287,15 @@ export default class KvellLeave extends LightningElement {
             return { search: this.draftSearch ?? text, chosen: id, text, options: this.activeTeachers };
         }
         const text = this.teacherFilter ? this.teacherName(this.teacherFilter) : '';
-        return { search: this.filterSearch ?? text, chosen: this.teacherFilter, text, options: [{ id: '', name: 'Everyone' }, ...this.teacherFilterOptions] };
+        return { search: this.filterSearch ?? text, chosen: this.teacherFilter, text, options: [{ id: '', name: 'Everyone' }, ...teacherFilterOptions(this.absences, this.teachers, this.teacherFilter)] };
     }
 
     get formView() {
-        const f = this.form;
-        const words = this.words;
-        const reasons = this.reasons;
-        return {
-            teacherLabel: `${Word('teacher', words)} (required)`,
-            listLabel: Word('teacher', words),
-            teacherHint: 'Type part of a name, then choose from the list.',
-            teacher: this.comboSource('record'),
-            noMatchesText: `No active ${word('teacher', words)} is called that.`,
-            reasonLabel: Word('reason', words),
-            reasonOptions: reasons.map((r) => ({ key: r, label: r, selected: r === f.reason })),
-            noReasonSelected: !f.reason,
-            noReasons: reasons.length === 0,
-            noReasonsText: `No ${word('reason', words)} list is set up yet; it is kept in Setup.`,
-            ...this.errorView(this.rec.errors, ['teacherId', 'date', 'times']),
-            timesWrong: Boolean(this.rec.errors?.times),
-            status: this.rec.status,
-            ...this.heldView(this.rec),
-            // A new absence not made yet keeps Save, for a form filled in for the admin (from Today or a teacher's week).
-            showSave: !this.editingId
-        };
+        return recordFormView(this.form, this.rec, { reasons: this.reasons, words: this.words, teacher: this.comboSource('record'), editingId: this.editingId });
     }
 
     get filterView() {
-        return { ...this.comboSource('filter'), noMatchesText: `No ${word('teacher', this.words)} with ${aWord('absence', this.words)} here is called that.` };
+        return { ...this.comboSource('filter'), noMatchesText: filterNoMatches(this.words) };
     }
 
     /** A field of Record absence picked or changed: saved when it can be (SHOW-134). */
@@ -1708,35 +1377,18 @@ export default class KvellLeave extends LightningElement {
         this.asking = NOT_ASKING;
     }
 
-    /** "Ben Sample's absence on Mon, Dec 7", for the status line. */
     absenceName(f) {
-        const absence = word('absence', this.words);
-        const day = isDate(f.date) ? ` on ${shortDate(f.date)}` : '';
-        return f.teacherId ? `${this.teacherName(f.teacherId)}'s ${absence}${day}` : `The ${absence}${day}`;
+        return absenceName(f, this.teachers, this.words);
     }
 
-    /**
-     * Record absence's checks (D37: no preview): an active teacher (an absence being changed may keep
-     * the one it has), a date, times, the day's records held (LEAVE-22) and no clash. Returns the
-     * absence to save, or the problems.
-     */
+    /** Record absence's checks (leaveAbsences' recordCheck); a day not held is asked for. */
     recordCheck(f, editing = this.editingId) {
-        const errors = [];
-        const add = (field, text) => errors.push({ field, text });
-        const keeps = Boolean(editing) && (this._data?.absences ?? []).some((a) => a.id === editing && a.teacherId === f.teacherId);
-        if (!keeps && !this.activeTeachers.some((t) => t.id === f.teacherId)) add('teacherId', `Choose who is ${word('absent', this.words)}.`);
-        if (!isDate(f.date)) add('date', 'Enter the date.');
-        if (!f.wholeDay) timeErrors(f.start, f.end).forEach((text) => add('times', text));
-        const record = { ...(editing ? { id: editing } : {}), teacherId: f.teacherId, date: f.date, start: f.wholeDay ? null : f.start, end: f.wholeDay ? null : f.end, reason: f.reason || null };
-        if (!errors.length && !this.isHeld(f.date)) {
-            // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
-            this.dispatchEvent(new CustomEvent('needdata', { detail: { date: f.date } }));
-            add(null, `Kvell is loading the ${word('absence', this.words)} records for ${shortDate(f.date)} to check it against what is already recorded. It saves once they are here.`);
-        }
-        if (!errors.length && alreadyAbsent(this._data?.absences, record, editing)) {
-            add('date', `${this.teacherName(f.teacherId)} is already ${word('absent', this.words)} at that time on ${shortDate(f.date)}.`);
-        }
-        return errors.length ? { errors: errorsOf(errors), record: null } : { errors: {}, record };
+        return recordCheck(f, editing, {
+            data: this._data,
+            words: this.words,
+            isHeld: (date) => this.isHeld(date),
+            need: (date) => this.dispatchEvent(new CustomEvent('needdata', { detail: { date } }))
+        });
     }
 
     /**
@@ -1752,7 +1404,7 @@ export default class KvellLeave extends LightningElement {
         let st = this.rec;
         const f = st.ed.draft;
         if (submit && !this.editingId && !hasChanges(st.ed)) st = { ...st, ed: { ...st.ed, baseline: {} } };
-        const what = `${this.teacherName(f.teacherId)}, ${shortDate(f.date)}, ${timesPhrase(f.wholeDay ? null : f.start, f.wholeDay ? null : f.end)}`;
+        const what = absenceWhat(f, this.teachers);
         const out = finish(st, {
             check: (draft) => this.recordCheck(draft),
             change: (record) => ({ type: 'saveRecord', kind: 'absence', record }),
@@ -1811,15 +1463,8 @@ export default class KvellLeave extends LightningElement {
         if (settled.again || !settled.id) this.finishRecord();
     }
 
-    /** What a day now looks like, in rooms under (D83), from the records held. */
     dayEffect(date) {
-        const w = (k) => word(k, this.words);
-        const on = shortDate(date);
-        const plan = planDay(this._data, date);
-        if (dayStatus(plan) !== 'open') return `The center is closed on ${on}.`;
-        const n = daySummary(plan).roomsUnder;
-        if (!n) return `Every ${w('room')} is covered on ${on}.`;
-        return `${count(n, 'room', this.words)} ${n === 1 ? 'is' : 'are'} ${w('under')} on ${on}.`;
+        return dayEffect(this._data, date, this.words);
     }
 
     // ---------- shared ----------
@@ -1832,37 +1477,8 @@ export default class KvellLeave extends LightningElement {
 
     /** Focus the first field in error in a form's own order; an error about no field leaves focus where it is. */
     focusFirst(panelKey, order, errors) {
-        if (firstInError(order, errors)) this.focusNext = `[data-panel="${panelKey}"] [aria-invalid="true"], [data-panel="${panelKey}"] [data-invalid="true"]`;
-    }
-
-    /** "Not saved yet", Cancel and (after a refusal) Try again: shown only while changes are held (SHOW-134). */
-    heldView(st) {
-        const held = heldReason(st);
-        return { held: Boolean(held), heldText: NOT_SAVED_YET, refused: held === 'refused' };
-    }
-
-    /**
-     * Each field's error, beside it and describing it ({field}Error, {field}Invalid), and a short
-     * summary to announce, as every editor words it (kvellFieldErrors: "One thing to fix before
-     * saving."), and whatever is about no one field ('note').
-     */
-    errorView(byField, fields) {
-        const errors = Object.entries(byField ?? {}).map(([key, text]) => ({ field: key === 'note' ? null : key, text }));
-        const view = {};
-        for (const field of fields) {
-            const text = errors
-                .filter((e) => e.field === field)
-                .map((e) => e.text)
-                .join(' ');
-            view[`${field}Error`] = text;
-            view[`${field}Invalid`] = String(Boolean(text));
-        }
-        const marked = summaryWords(Object.fromEntries(errors.filter((e) => e.field).map((e) => [e.field, e.text])));
-        const summary = [
-            ...(marked ? [{ key: 'fields', text: marked, fields: 'true' }] : []),
-            ...errors.filter((e) => !e.field).map((e, i) => ({ key: String(i), text: e.text, fields: 'false' }))
-        ];
-        return { ...view, hasErrors: summary.length > 0, errors: summary };
+        const selector = firstErrorSelector(panelKey, order, errors);
+        if (selector) this.focusNext = selector;
     }
 
     /**

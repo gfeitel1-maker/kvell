@@ -324,8 +324,10 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
         const RING = /\b(kv-focus|kv-link|kv-tab|kv-chip|kv-button|kv-row)\b/;
         for (const file of htmlFiles) {
             const html = fs.readFileSync(file, 'utf8');
-            // A class from code may be built in a shared module the component imports (kvellGrid, kvellRoundUp).
-            const own = fs.readFileSync(file.replace(/\.html$/, '.js'), 'utf8');
+            // A class from code may be built in a module beside the component (kvellLeave's leaveRequests)
+            // or in a shared module it imports (kvellGrid, kvellRoundUp).
+            const dir = path.dirname(file);
+            const own = fs.readdirSync(dir).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n');
             const js = [own, ...[...own.matchAll(/from 'c\/(\w+)'/g)].map((m) => path.join(lwc, m[1], `${m[1]}.js`)).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
             const controls = (html.match(/<(button|a\s[^>]*href|input\s[^>]*type="(?:checkbox|radio)"|[a-z]+\s[^>]*tabindex=)[^>]*>/g) ?? [])
                 // Out of the Tab order (tabindex -1, hidden) it never shows the keyboard ring.
