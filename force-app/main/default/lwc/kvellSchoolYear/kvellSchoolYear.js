@@ -1,14 +1,13 @@
 import { LightningElement, api } from 'lwc';
-import { weekdayOf, specialDayDates, programDayDates, programDayOccurs, openWeekdays, isOpenOn } from 'c/coverageRules';
+import { weekdayOf, specialDayDates, openWeekdays, isOpenOn } from 'c/coverageRules';
 import { word, Word, aWord, count } from 'c/kvellWords';
-import { spoken, programLine, closedDayText } from 'c/kvellGrid';
-import { clock, isDate, shortDate, shortDateYear, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
-import { NO_NAME, nameOf, compareNames, sortPlaces } from 'c/coveragePlaces';
+import { closedDayText } from 'c/kvellGrid';
+import { clock, shortDate, fullDate, monthDay, monthYear } from 'c/kvellDateTime';
+import { nameOf } from 'c/coveragePlaces';
 import { holdsAll } from 'c/coverageHeld';
 import { plusDays } from 'c/kvellCalendarFile';
 import {
-    WEEKDAYS, minutesOf, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, repeatFields,
-    placedHours, programProblems, programRecord, placementProblems, specialDayDraft
+    WEEKDAYS, minutesOf, specialDayWords, specialDayLine, repeats, repeatWords, repeatChoice, programProblems, programRecord, placementProblems, specialDayDraft
 } from 'c/kvellCalendarRules';
 import { start, resume, keptOf, madeFrom, typed, finish, answer, answerAway, cancel, follow, notSaved, heldReason, isWaiting, SAVED, SAVING, NOT_SAVED_YET, handOff, takeOrphans, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
@@ -17,34 +16,23 @@ import { NO_ERRORS, hasErrors, summaryWords } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 import { FILE_KEY } from 'c/kvellCalendarFileDrop';
+import {
+    plural, PROGRAM_RELATED, programKey, roomNameIn, programFacts, programDraft, programRows, roomOptions, groupOptions, programDescribed, invalidOf,
+    programSaved, programCovers, removeProgramAsk, programCoversNote, programPlacedRows, lostWords, programsEmpty
+} from './programs';
+import {
+    PLACING_RELATED, placingKey, newPlacing, placedDraft, programsByDate, placedWords, placedDates, coversTakenOff, coversCount, withCovers, coversGone,
+    chosenProgramRows, placingOptions, placingTitle, usualHint, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, placedWhen, coversDropped
+} from './placing';
+
+export { programFacts };
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-/** A room's name as screens show it. */
-function roomNameIn(data, id) {
-    return nameOf((data.rooms ?? []).find((r) => r.id === id));
-}
 
 // ---------- the calendar's own helpers ----------
 
 const pad = (n) => String(n).padStart(2, '0');
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-// Fields judged together: a change to one clears the others' errors too.
-const PROGRAM_RELATED = {
-    where: ['where', 'roomId', 'place'],
-    roomId: ['roomId', 'where'],
-    place: ['place', 'where'],
-    start: ['start', 'end'],
-    end: ['start', 'end'],
-    who: ['who', 'ageGroupId', 'childCount', 'staffNeeded'],
-    ageGroupId: ['ageGroupId', 'who'],
-    childCount: ['childCount', 'who'],
-    staffNeeded: ['staffNeeded', 'who']
-};
-const PLACING_RELATED = { programId: ['programId', 'date', 'start', 'end'], date: ['date', 'repeatUntil'], start: ['start', 'end'], end: ['start', 'end'], repeatUntil: ['repeatUntil', 'date'], repeats: ['repeats', 'repeatUntil', 'date'] };
 const groupOf = (related, field) => [related[field] ?? [field]];
-// A placing's draft also says where it was opened from; those never change, and aren't saved.
-const PLACING_UI = ['fixedProgram', 'fixedDate', 'from'];
 
 /** The school year a date falls in: the year its September is in. */
 function schoolYearOf(date) {
@@ -61,19 +49,6 @@ function markOf(days) {
     return '';
 }
 
-// ---------- special programs (D106): set up once on the Calendar, then placed on days ----------
-
-/**
- * SETUP-82: what a special program is, after its name: "Gym · 9:00 AM to 12:00 PM · needs 2", the
- * day's own hours when given ({ start, end }). The same line Coverage's helpers write (programLine).
- */
-export function programFacts(data, programId, hours) {
-    const p = (data?.programs ?? []).find((x) => x.id === programId);
-    const line = programLine(data, programId, hours);
-    const name = nameOf(p);
-    return line.startsWith(`${name} · `) ? line.slice(name.length + 3) : '';
-}
-
 /**
  * Calendar: where the school year is set up (D91). The year (September to August, with a year
  * switch) as twelve compact months; each day the center opens is a button marked when a special day
@@ -85,6 +60,10 @@ export function programFacts(data, programId, hours) {
  * The school's own calendar can be dropped in as a file (.ics, .xlsx or .csv): its own part,
  * c-kvell-calendar-file-drop, reads it and lists it, sends its days with tokens of its own (which this
  * screen passes on, and leaves for it to settle), and puts its words in this screen's one status line.
+ *
+ * Special programs (D106) are set up here and placed on days: their views and checks are worked out
+ * by plain functions beside it, `programs.js` (the list and a program's editor) and `placing.js`
+ * (placing one on days, and the covers a change takes with it); this screen holds their editors.
  *
  * Inputs: `data` (the rules input, with `range` when the records held are limited), `today`,
  * `words` (the center's words; `data.words` when not given), `saved` { token, ok, error }, the answer
@@ -126,9 +105,9 @@ export default class KvellSchoolYear extends LightningElement {
         if (this.special) this.special = followSpecial(this.special, value);
         this.adoptMade(value);
         const held = this.heldProgram;
-        if (this.programEd && held) this.programEd = this.followed(this.programEd, this.programDraft(held), nameOf(held));
+        if (this.programEd && held) this.programEd = this.followed(this.programEd, programDraft(held), nameOf(held));
         const day = this.placingEd && this.programDays.find((d) => d.id === this.placing.id);
-        if (day) this.placingEd = this.followed(this.placingEd, this.placedDraft(day, this.placing), nameOf(this.placingProgram));
+        if (day) this.placingEd = this.followed(this.placingEd, placedDraft(day, this.placing), nameOf(this.placingProgram));
     }
 
     /**
@@ -147,7 +126,7 @@ export default class KvellSchoolYear extends LightningElement {
             const made = madeFrom(program, data?.programs ?? [], (x) => (x.name ?? '').trim() === program.making.name);
             if (made) {
                 this.programId = made.id;
-                this.programEd = this.adopted(program, made.id, this.programDraft(made));
+                this.programEd = this.adopted(program, made.id, programDraft(made));
                 this.finishProgram(false);
             }
         }
@@ -156,7 +135,7 @@ export default class KvellSchoolYear extends LightningElement {
             const d = placing.ed.draft;
             const made = madeFrom(placing, data?.programDays ?? [], (x) => x.programId === d.programId && x.date === d.date);
             if (made) {
-                this.placingEd = this.adopted(placing, made.id, this.placedDraft(made, { ...d, id: made.id }));
+                this.placingEd = this.adopted(placing, made.id, placedDraft(made, { ...d, id: made.id }));
                 this.finishPlacing(false);
             }
         }
@@ -250,10 +229,10 @@ export default class KvellSchoolYear extends LightningElement {
         if (!draft?.id) return undefined;
         if (which === 'programEd') {
             const held = (records.programs ?? []).find((p) => p.id === draft.id);
-            return held ? this.programDraft(held) : undefined;
+            return held ? programDraft(held) : undefined;
         }
         const day = (records.programDays ?? []).find((d) => d.id === draft.id);
-        return day ? this.placedDraft(day, draft) : undefined;
+        return day ? placedDraft(day, draft) : undefined;
     }
 
     /**
@@ -271,14 +250,14 @@ export default class KvellSchoolYear extends LightningElement {
             stored = made && specialDayDraft(made);
         } else if (settled.key.startsWith('calendar:program:')) {
             made = madeBy(records.programs, settled.known, (x) => (x.name ?? '').trim() === (sent.name ?? '').trim());
-            stored = made && this.programDraft(made);
+            stored = made && programDraft(made);
         } else {
             made = madeBy(records.programDays, settled.known, (x) => x.programId === sent.programId && x.date === sent.date);
-            stored = made && this.placedDraft(made, sent);
+            stored = made && placedDraft(made, sent);
         }
         if (!made) return;
         letGo(settled.key);
-        const key = settled.specialDay ? specialKey(stored) : settled.key.startsWith('calendar:program:') ? `calendar:program:${made.id}` : this.placingKey(stored);
+        const key = settled.specialDay ? specialKey(stored) : settled.key.startsWith('calendar:program:') ? programKey(made.id) : placingKey(stored);
         keep(key, { draft: { ...later.draft, id: made.id, ...(settled.specialDay ? { original: stored.original } : {}) }, baseline: stored });
     }
 
@@ -387,34 +366,14 @@ export default class KvellSchoolYear extends LightningElement {
         return this.source?.programDays ?? [];
     }
 
-    /**
-     * SETUP-88: the special programs placed in the school year shown, by date: each active program's
-     * days, repeats included and days taken off left out (R27), with the hours that day runs.
-     */
+    /** SETUP-88: the special programs placed in the school year shown, by date (placing.js). */
     get programsByDate() {
-        const programs = new Map(this.programs.filter((p) => p.active !== false).map((p) => [p.id, p]));
-        const map = new Map();
-        for (const day of this.programDays) {
-            const program = programs.get(day.programId);
-            if (!program) continue;
-            for (const date of programDayDates(day, this.from, this.to)) {
-                if (!map.has(date)) map.set(date, []);
-                map.get(date).push({ day, program, hours: placedHours(day, program) });
-            }
-        }
-        for (const list of map.values()) list.sort((a, b) => (minutesOf(a.hours.start) ?? 0) - (minutesOf(b.hours.start) ?? 0) || compareNames(nameOf(a.program), nameOf(b.program)));
-        return map;
+        return programsByDate(this.source, this.from, this.to);
     }
 
     /** A day that can be chosen: one the center opens, or one a special program runs on (D106: it can run on a closed day). */
     choosable(d, programDates = this.programsByDate) {
         return Boolean(d) && d >= this.from && d <= this.to && (this.openDays.includes(weekdayOf(d)) || programDates.has(d));
-    }
-
-    /** "Saturday Family Gym, 9:00 AM to 12:00 PM": a program placed on a day, in a few words. */
-    placedWords(p) {
-        const { start, end } = p.hours;
-        return minutesOf(start) !== null && minutesOf(end) !== null ? `${nameOf(p.program)}, ${spoken(start, end)}` : nameOf(p.program);
     }
 
     /** The one day of the year that is a Tab stop: the one moved to, else the chosen day, else today, else the first open day (U18). */
@@ -466,7 +425,7 @@ export default class KvellSchoolYear extends LightningElement {
                 const open = centerOpen || placed.length > 0;
                 const mark = centerOpen ? markOf(days) : '';
                 const isToday = d === this.today;
-                const programWords = placed.map((p) => `${word('program', this.words)}: ${this.placedWords(p)}`).join('; ');
+                const programWords = placed.map((p) => `${word('program', this.words)}: ${placedWords(p)}`).join('; ');
                 const label = `${fullDate(d)}${isToday ? ', today' : ''}: ${centerOpen ? this.dayWords(days) : 'the center is closed on these days'}${programWords ? `; ${programWords}` : ''}`;
                 cells.push({
                     key: d,
@@ -482,7 +441,7 @@ export default class KvellSchoolYear extends LightningElement {
                 });
                 // SETUP-89: a program's days in the month, one line for each day placed (a repeat's days on one line).
                 for (const p of placed) {
-                    const text = this.placedWords(p);
+                    const text = placedWords(p);
                     const run = repeats(p.day) ? programNotes.find((n) => n.repeatOf === p.day.id) : null;
                     if (run) {
                         run.last = d;
@@ -755,7 +714,7 @@ export default class KvellSchoolYear extends LightningElement {
             return;
         }
         this.special = followSpecial(openSpecial(held, this.chosen, this.chosen), this.source);
-        this.status = made.lost ? this.lostWords('special day') : '';
+        this.status = made.lost ? lostWords('special day') : '';
         if (hasChanges(this.special.ed) && heldReason(this.special) !== 'refused') this.finishSpecialNow(false);
     }
 
@@ -940,60 +899,16 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get programsEmpty() {
-        return `No ${word('programs', this.words)} yet. Add one, such as a weekend family gym, then place it on days.`;
+        return programsEmpty(this.words);
     }
 
-    /** How many dates a placed day stands for (a repeat's every week, less the days taken off). */
-    placedCount(day, from = day.date, to = day.repeatUntil && day.repeatUntil > day.date ? day.repeatUntil : day.date) {
-        return isDate(day.date) ? programDayDates(day, from, to).length : 0;
-    }
-
-    /** SETUP-82: the center's special programs, active first, then by name: what each is, and its days this school year. */
+    /** SETUP-82: the center's special programs, active first, then by name (programs.js). */
     get programRows() {
-        return [...this.programs]
-            .sort((a, b) => Number(a.active === false) - Number(b.active === false) || compareNames(nameOf(a), nameOf(b)))
-            .map((p) => {
-                const days = this.programDays.filter((d) => d.programId === p.id);
-                const dates = days.flatMap((d) => programDayDates(d, this.from, this.to)).sort();
-                const next = dates.find((d) => d >= this.today);
-                const placed = dates.length
-                    ? `${plural(dates.length, 'day', 'days')} this school year${next ? (next === this.today ? ', the next is today' : `, next ${shortDate(next)}`) : ''}`
-                    : 'Not placed on any day this school year';
-                const chosen = this.programId === p.id;
-                return {
-                    id: p.id,
-                    name: nameOf(p),
-                    facts: programFacts(this.source, p.id),
-                    placed,
-                    inactive: p.active === false,
-                    pressed: String(chosen),
-                    className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`
-                };
-            });
+        return programRows({ data: this.source, from: this.from, to: this.to, today: this.today, chosenId: this.programId });
     }
 
     get hasPrograms() {
         return this.programs.length > 0;
-    }
-
-    /** A program's draft from its record; a new one has nothing chosen (D102) and is active. */
-    programDraft(p) {
-        if (!p) return { name: '', where: '', roomId: '', place: '', start: '', end: '', who: '', ageGroupId: '', childCount: '', staffNeeded: '', active: true };
-        const has = (v) => v !== null && v !== undefined && v !== '';
-        return {
-            id: p.id,
-            name: p.name ?? '',
-            where: p.roomId ? 'room' : has(p.place) ? 'place' : '',
-            roomId: p.roomId ?? '',
-            place: p.place ?? '',
-            start: p.start ?? '',
-            end: p.end ?? '',
-            who: has(p.staffNeeded) ? 'staff' : p.ageGroupId ? 'group' : '',
-            ageGroupId: p.ageGroupId ?? '',
-            childCount: has(p.childCount) ? String(p.childCount) : '',
-            staffNeeded: has(p.staffNeeded) ? String(p.staffNeeded) : '',
-            active: p.active !== false
-        };
     }
 
     addProgram() {
@@ -1015,7 +930,7 @@ export default class KvellSchoolYear extends LightningElement {
         this.programId = id;
         const held = this.programs.find((p) => p.id === id);
         // Its save still waiting from before it was closed comes back to it: never sent twice (SHOW-134).
-        const taken = takeBack(this.saves, `calendar:program:${id}`, this.programDraft(held));
+        const taken = takeBack(this.saves, programKey(id), programDraft(held));
         if (taken.st) {
             this.saves = taken.saves;
             this.programEd = taken.st;
@@ -1024,23 +939,23 @@ export default class KvellSchoolYear extends LightningElement {
             this.focusAfter = '.kv-panel-title';
             return;
         }
-        const back = kept(`calendar:program:${id}`);
+        const back = kept(programKey(id));
         // A new program pressed before the admin left: the program made since, never a second Add (SHOW-134).
         const made = id === 'new' && madeFrom(back, this.programs, (x) => (x.name ?? '').trim() === back.making.name);
         if (made) {
-            letGo('calendar:program:new');
+            letGo(programKey('new'));
             this.programId = made.id;
-            this.programEd = resume({ draft: { ...back.draft, id: made.id }, baseline: this.programDraft(made) });
+            this.programEd = resume({ draft: { ...back.draft, id: made.id }, baseline: programDraft(made) });
             this.removingProgram = false;
             this.status = '';
             this.focusAfter = '.kv-panel-title';
             this.finishProgram(false);
             return;
         }
-        this.programEd = back ? resume(back) : start(this.programDraft(held));
-        if (back && held) this.programEd = follow(this.programEd, this.programDraft(held), nameOf(held));
+        this.programEd = back ? resume(back) : start(programDraft(held));
+        if (back && held) this.programEd = follow(this.programEd, programDraft(held), nameOf(held));
         this.removingProgram = false;
-        this.status = id === 'new' && back?.making ? this.lostWords(word('program', this.words)) : '';
+        this.status = id === 'new' && back?.making ? lostWords(word('program', this.words)) : '';
         this.focusAfter = '.kv-panel-title';
         if (back && heldReason(this.programEd) !== 'refused') this.finishProgram(false);
     }
@@ -1050,7 +965,7 @@ export default class KvellSchoolYear extends LightningElement {
         if (this.programEd) {
             if (!this.leaving && this.programHeld !== 'refused') this.finishProgram(false);
             const st = this.programEd;
-            const key = `calendar:program:${this.programId}`;
+            const key = programKey(this.programId);
             if (notSaved(st)) keep(key, keptOf(st));
             else letGo(key);
             if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
@@ -1128,14 +1043,11 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** The rooms in use, in display order, and the one held if it is no longer in use. */
     get programRoomOptions() {
-        const rooms = sortPlaces((this.source.rooms ?? []).filter((r) => r.active !== false || r.id === this.program.roomId));
-        return rooms.map((r) => ({ id: r.id, name: r.active === false ? `${roomNameIn(this.source, r.id)} (not in use)` : roomNameIn(this.source, r.id), selected: r.id === this.program.roomId }));
+        return roomOptions(this.source, this.program.roomId);
     }
 
     get programGroupOptions() {
-        return [...(this.source.ageGroups ?? [])]
-            .sort((a, b) => compareNames(a.name ?? '', b.name ?? ''))
-            .map((g) => ({ id: g.id, name: g.name?.trim() || NO_NAME, selected: g.id === this.program.ageGroupId }));
+        return groupOptions(this.source, this.program.ageGroupId);
     }
 
     get noRoomChosen() {
@@ -1147,12 +1059,11 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get programInvalid() {
-        return Object.fromEntries(Object.keys(this.programErrors).map((k) => [k, 'true']));
+        return invalidOf(this.programErrors);
     }
 
     get programDescribed() {
-        const ids = (k, hint) => [hint ? `program-${k}-hint` : null, this.programErrors[k] ? `program-${k}-error` : null].filter(Boolean).join(' ') || null;
-        return { name: ids('name'), place: ids('place'), roomId: ids('roomId'), where: ids('where'), who: ids('who'), ageGroupId: ids('ageGroupId'), childCount: ids('childCount'), staffNeeded: ids('staffNeeded', true), active: 'program-active-hint' };
+        return programDescribed(this.programErrors);
     }
 
     get hasProgramErrors() {
@@ -1202,7 +1113,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** Cancel drops what wasn't saved: a program back as saved, a new one never made closes. */
     cancelProgram() {
         const id = this.programId;
-        letGo(`calendar:program:${id}`);
+        letGo(programKey(id));
         this.programEd = cancel(this.programEd);
         this.status = 'Your changes were dropped; nothing was saved.';
         if (id !== 'new') {
@@ -1236,8 +1147,6 @@ export default class KvellSchoolYear extends LightningElement {
         }
         const before = idsOf(this.programs);
         const id = this.programId;
-        const norm = (v) => (v === '' || v === undefined ? null : v);
-        const num = (v) => (norm(v) === null ? null : Number(v));
         // What was last sent, so the records are checked for it (a change sent later, once this editor has
         // closed, is checked for itself: SHOW-134).
         let sent = null;
@@ -1253,7 +1162,7 @@ export default class KvellSchoolYear extends LightningElement {
             },
             change: (r) => ({ type: 'saveRecord', kind: 'program', record: r }),
             about: {
-                key: `calendar:program:${id}`,
+                key: programKey(id),
                 // A new one: found again once made, never made twice (SHOW-134).
                 isNew: id === 'new',
                 known: before,
@@ -1283,13 +1192,10 @@ export default class KvellSchoolYear extends LightningElement {
             name: (this.program.name ?? '').trim() || this.addProgramLabel,
             prefix: 'program'
         });
-        const same = (x) => (x.name ?? '').trim() === sent.name && (x.active !== false) === sent.active && norm(x.roomId) === sent.roomId
-            && norm(typeof x.place === 'string' ? x.place.trim() : x.place) === sent.place && x.start === sent.start && x.end === sent.end
-            && norm(x.ageGroupId) === sent.ageGroupId && num(x.childCount) === sent.childCount && num(x.staffNeeded) === sent.staffNeeded;
-        const find = (data) => (data.programs ?? []).find((x) => (sent.id ? x.id === sent.id : !before.has(x.id)) && same(x));
+        const find = (data) => programSaved(data, sent, before);
         this.programEd = out.st;
         if (out.change) {
-            letGo(`calendar:program:${id}`);
+            letGo(programKey(id));
             this.status = out.st.status;
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         } else if (hasErrors(out.st.errors)) {
@@ -1300,7 +1206,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** SETUP-85: the covers placed for the program open in the panel (in the records held). */
     get programCovers() {
-        return (this.source?.covers ?? []).filter((c) => c.programId && c.programId === this.programId);
+        return programCovers(this.source, this.programId);
     }
 
     get canRemoveProgram() {
@@ -1312,13 +1218,11 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get programCoversNote() {
-        if (this.isNewProgram || !this.programCovers.length) return '';
-        return `It has ${count(this.programCovers.length, 'cover', this.words)} placed, so it can't be removed. Untick Active to stop it running.`;
+        return this.isNewProgram ? '' : programCoversNote(this.programCovers, this.words);
     }
 
     get removeProgramAsk() {
-        const n = this.programDays.filter((d) => d.programId === this.programId).reduce((sum, d) => sum + this.placedCount(d), 0);
-        return `Remove ${this.programTitle}${n ? ` and the ${plural(n, 'day', 'days')} it is placed on` : ''}? Undo brings ${n ? 'them' : 'it'} back.`;
+        return removeProgramAsk(this.source, this.programId, this.programTitle);
     }
 
     get removeProgramLabel() {
@@ -1348,7 +1252,7 @@ export default class KvellSchoolYear extends LightningElement {
             matches: (data) => !(data.programs ?? []).some((p) => p.id === id),
             done: () => {
                 if (this.programId === id) {
-                    letGo(`calendar:program:${id}`);
+                    letGo(programKey(id));
                     this.placingEd = null;
                     this.programEd = null;
                     this.programId = null;
@@ -1364,15 +1268,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** SETUP-85: the program's placed days, first date first: "Sat, Dec 12, every Saturday until Sat, Dec 19, 2026". */
     get programPlacedRows() {
-        if (this.isNewProgram) return [];
-        const program = this.heldProgram;
-        return this.programDays
-            .filter((d) => d.programId === this.programId && isDate(d.date))
-            .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
-            .map((d) => {
-                const own = d.start || d.end ? `, ${spoken(placedHours(d, program).start, placedHours(d, program).end)}` : '';
-                return { id: d.id, text: `${shortDate(d.date)}${repeats(d) ? `, ${repeatWords(d)}` : ''}${own}` };
-            });
+        return this.isNewProgram ? [] : programPlacedRows(this.source, this.programId, this.heldProgram);
     }
 
     get hasProgramPlaced() {
@@ -1389,70 +1285,13 @@ export default class KvellSchoolYear extends LightningElement {
 
     // ---------- placing a special program on days (SETUP-86, SETUP-87, SETUP-90, SETUP-91) ----------
 
-    /** SETUP-90: the special programs running on the chosen day, each with where, its hours, what it needs and how it repeats. */
+    /** SETUP-90: the special programs running on the chosen day, each with where, its hours, what it needs and how it repeats (placing.js). */
     get chosenPrograms() {
         if (!this.chosen) return [];
-        const short = shortDate(this.chosen);
-        return (this.programsByDate.get(this.chosen) ?? []).map((p) => {
-            const name = nameOf(p.program);
-            const again = repeats(p.day);
-            const facts = programFacts(this.source, p.program.id, p.hours);
-            const weekday = WEEKDAYS[weekdayOf(p.day.date) - 1];
-            // ACT-75: the covers that go with each way of removing it, named in the question.
-            const only = this.coversTakenOff(p.day, [this.chosen]);
-            const every = this.coversTakenOff(p.day, this.placedDates(p.day));
-            const takes = (label, covers) => (covers.length ? `${label} takes its ${this.coversCount(covers)} with it: ${this.coversList(covers)}.` : '');
-            const coversNote = again
-                ? [takes(`Only ${short}`, only), takes(`Every ${weekday}`, every)].filter(Boolean).join(' ')
-                : every.length ? `Its ${this.coversCount(every)} ${every.length === 1 ? 'goes' : 'go'} with it: ${this.coversList(every)}.` : '';
-            return {
-                id: p.day.id,
-                name,
-                facts: again ? `${facts} · ${repeatWords(p.day)}` : facts,
-                repeats: again,
-                asking: this.removingPlaced === p.day.id,
-                showActions: !this.placing && this.removingPlaced !== p.day.id,
-                className: `kv-row kv-row_still${this.placing?.id === p.day.id ? ' kv-selected' : ''}`,
-                onlyLabel: `Only ${short}`,
-                everyLabel: `Every ${weekday}`,
-                onlyAria: `Take ${name} off ${fullDate(this.chosen)} only; the rest of the repeat stays`,
-                everyAria: `Remove ${name} on every ${weekday} it repeats`,
-                confirmLabel: `Yes, remove ${name} from ${fullDate(this.chosen)}`,
-                changeLabel: `Change ${name} on ${fullDate(this.chosen)}`,
-                removeLabel: `Remove ${name} from ${fullDate(this.chosen)}`,
-                coversNote
-            };
+        return chosenProgramRows({
+            data: this.source, words: this.words, chosen: this.chosen, placed: this.programsByDate.get(this.chosen) ?? [],
+            removingPlaced: this.removingPlaced, placingId: this.placing?.id, placingOpen: Boolean(this.placing)
         });
-    }
-
-    /** Every date a placed day runs on: its date, and each week it repeats, days taken off left out (R27). */
-    placedDates(day) {
-        return programDayDates(day, day.date, repeats(day) ? day.repeatUntil : day.date);
-    }
-
-    /**
-     * ACT-75: the covers placed for a program (in the records held) on the dates a removal takes off it,
-     * a date another of its placed days still runs on left out; by date, then teacher.
-     */
-    coversTakenOff(day, dates) {
-        const others = this.programDays.filter((x) => x.id !== day.id && x.programId === day.programId);
-        const off = new Set(dates.filter((date) => !others.some((o) => programDayOccurs(o, date))));
-        const teacher = (id) => (this.source?.teachers ?? []).find((t) => t.id === id)?.name?.trim() || NO_NAME;
-        return (this.source?.covers ?? [])
-            .filter((c) => c.programId === day.programId && off.has(c.date))
-            .map((c) => ({ ...c, who: teacher(c.teacherId) }))
-            .sort((a, b) => String(a.date).localeCompare(String(b.date)) || compareNames(a.who, b.who) || String(a.start).localeCompare(String(b.start)));
-    }
-
-    /** "1 cover", "3 covers", in the center's words. */
-    coversCount(covers) {
-        return count(covers.length, 'cover', this.words);
-    }
-
-    /** Who and which day: "Ana Ruiz, Sat, Dec 19; Ben Sample, Sat, Dec 26", the first three and how many more. */
-    coversList(covers) {
-        const shown = covers.slice(0, 3).map((c) => `${c.who}, ${shortDate(c.date)}`).join('; ');
-        return covers.length > 3 ? `${shown}; and ${covers.length - 3} more` : shown;
     }
 
     /** With special programs listed too, the day's special days get their own heading. */
@@ -1470,34 +1309,25 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** SETUP-86: from a chosen day: the date is that day, and no program is chosen until the admin chooses one (D102). */
     placeProgram() {
-        this.openPlacing({ programId: '', date: this.chosen, fixedProgram: false, fixedDate: true, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'day' });
+        this.openPlacing(newPlacing('day', { date: this.chosen }));
     }
 
     /** SETUP-86: from a program's panel: the program is that one, and the date is the admin's to choose; the program's own change is finished first. */
     placeFromProgram() {
         this.finishProgram(false);
-        this.openPlacing({ programId: this.programId, date: '', fixedProgram: true, fixedDate: false, start: '', end: '', repeats: false, repeatUntil: '', skippedDates: [], from: 'program' });
-    }
-
-    /** A placed day's draft from its record, keeping where the editor was opened from. */
-    placedDraft(day, ui) {
-        return {
-            id: day.id, programId: day.programId, date: day.date, start: day.start || '', end: day.end || '',
-            repeats: repeats(day), repeatUntil: day.repeatUntil || '', skippedDates: day.skippedDates ?? [],
-            ...Object.fromEntries(PLACING_UI.map((k) => [k, ui[k]]))
-        };
+        this.openPlacing(newPlacing('program', { programId: this.programId }));
     }
 
     changePlaced(event) {
         const day = this.programDays.find((d) => d.id === event.currentTarget.dataset.id);
-        this.openPlacing(this.placedDraft(day, { fixedProgram: true, fixedDate: true, from: 'day' }));
+        this.openPlacing(placedDraft(day, { fixedProgram: true, fixedDate: true, from: 'day' }));
     }
 
     /** The placing editor opens; one open gives way without a word, and a draft kept from before comes back (SHOW-134). */
     openPlacing(draft) {
         this.closeSpecialEditor();
         this.closePlacing();
-        const key = this.placingKey(draft);
+        const key = placingKey(draft);
         this.removingPlaced = null;
         this.removing = NOT_ASKING;
         this.focusAfter = '.placing-title';
@@ -1514,7 +1344,7 @@ export default class KvellSchoolYear extends LightningElement {
         const made = !draft.id && madeFrom(back, this.programDays, (x) => x.programId === back.draft.programId && x.date === back.draft.date);
         if (made) {
             letGo(key);
-            this.placingEd = resume({ draft: { ...back.draft, id: made.id }, baseline: this.placedDraft(made, back.draft) });
+            this.placingEd = resume({ draft: { ...back.draft, id: made.id }, baseline: placedDraft(made, back.draft) });
             this.status = '';
             this.finishPlacing(false);
             return;
@@ -1524,21 +1354,12 @@ export default class KvellSchoolYear extends LightningElement {
         if (back && heldReason(this.placingEd) !== 'refused') this.finishPlacing(false);
     }
 
-    /** A new one pressed before the admin left that isn't in the records: check before pressing again. */
-    lostWords(what) {
-        return `The new ${what} isn't in the list. Check the list before you press Add ${what} again.`;
-    }
-
-    placingKey(draft) {
-        return `calendar:placing:${draft.id ?? `new:${draft.from}:${draft.from === 'day' ? draft.date : draft.programId}`}`;
-    }
-
     /** The placing editor goes: its change finished, a draft that can't be saved kept (SHOW-134). */
     closePlacing() {
         if (!this.placingEd) return;
         if (!this.leaving && this.placingHeld !== 'refused') this.finishPlacing(false);
         const st = this.placingEd;
-        const key = this.placingKey(st.ed.draft);
+        const key = placingKey(st.ed.draft);
         if (notSaved(st)) keep(key, keptOf(st));
         else letGo(key);
         if (isWaiting(st)) this.saves = merge(this.saves, st.saves);
@@ -1573,10 +1394,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get placingTitle() {
-        const p = this.placing;
-        const name = nameOf(this.placingProgram);
-        if (p.id) return `Change ${name} on ${shortDate(p.date)}`;
-        return p.fixedProgram ? `Place ${name} on a day` : this.placeProgramLabel;
+        return placingTitle(this.placing, this.placingProgram, this.placeProgramLabel);
     }
 
     get placingProgramLabel() {
@@ -1589,10 +1407,7 @@ export default class KvellSchoolYear extends LightningElement {
 
     /** The active programs, by name; nothing chosen at first (D102). */
     get placingOptions() {
-        return this.programs
-            .filter((p) => p.active !== false)
-            .sort((a, b) => compareNames(nameOf(a), nameOf(b)))
-            .map((p) => ({ id: p.id, name: nameOf(p), selected: p.id === this.placing.programId }));
+        return placingOptions(this.programs, this.placing.programId);
     }
 
     get noPlacingProgram() {
@@ -1630,19 +1445,15 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get noProgramsToPlace() {
-        return this.hasPrograms
-            ? `Every ${word('program', this.words)} is inactive. Tick Active on one under ${Word('programs', this.words)} to place it.`
-            : `No ${word('programs', this.words)} yet. Add one under ${Word('programs', this.words)} first, then place it here.`;
+        return noProgramsToPlace(this.hasPrograms, this.words);
     }
 
     get placingStartHint() {
-        const p = this.placingProgram;
-        return p && minutesOf(p.start) !== null ? `Blank: ${clock(p.start)}, its usual time` : 'Blank: its usual time';
+        return usualHint(this.placingProgram?.start);
     }
 
     get placingEndHint() {
-        const p = this.placingProgram;
-        return p && minutesOf(p.end) !== null ? `Blank: ${clock(p.end)}, its usual time` : 'Blank: its usual time';
+        return usualHint(this.placingProgram?.end);
     }
 
     get placingRepeatLabel() {
@@ -1650,8 +1461,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get placingRepeatNote() {
-        const held = this.programDays.find((d) => d.id === this.placing.id);
-        return held && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(held.date)}.` : '';
+        return placingRepeatNote(this.source, this.placing);
     }
 
     get hasPlaceErrors() {
@@ -1663,7 +1473,7 @@ export default class KvellSchoolYear extends LightningElement {
     }
 
     get placeInvalid() {
-        return Object.fromEntries(Object.keys(this.placeErrors).map((k) => [k, 'true']));
+        return invalidOf(this.placeErrors);
     }
 
     get placeDescribed() {
@@ -1704,7 +1514,7 @@ export default class KvellSchoolYear extends LightningElement {
     /** Cancel drops what wasn't saved: a placed day back as saved, a new placing never made closes. */
     cancelPlacing() {
         const st = this.placingEd;
-        letGo(this.placingKey(st.ed.draft));
+        letGo(placingKey(st.ed.draft));
         this.placingEd = cancel(st);
         this.status = 'Your changes were dropped; nothing was saved.';
         if (st.ed.draft.id) return;
@@ -1749,21 +1559,19 @@ export default class KvellSchoolYear extends LightningElement {
             check: (draft) => {
                 const errors = placementProblems(draft, { data: this.source, words: this.words });
                 if (hasErrors(errors)) return { errors, record: null };
-                const record = draft.id ? { id: draft.id } : { programId: draft.programId, date: draft.date };
-                Object.assign(record, { start: draft.start || null, end: draft.end || null }, repeatFields(draft, held));
+                const record = placingRecord(draft, held);
                 sent = { record, draft };
                 return { errors: NO_ERRORS, record };
             },
             change: (record) => ({ type: 'saveRecord', kind: 'programDay', record }),
             about: {
-                key: this.placingKey(d),
+                key: placingKey(d),
                 isNew: !d.id,
                 known: before,
                 matches: (data) => Boolean(placed(data)),
                 settle: (settled, data) => {
                     const name = nameOf(this.programs.find((p) => p.id === sent.draft.programId));
-                    const until = sent.draft.repeats ? sent.draft.repeatUntil : null;
-                    const when = `${shortDate(sent.draft.date)}${until ? `, every ${WEEKDAYS[weekdayOf(sent.draft.date) - 1]} until ${shortDateYear(until)}` : ''}`;
+                    const when = placedWhen(sent.draft);
                     // A new placing, once made (or made in part), is the one changed from then on: never placed twice.
                     const made = !sent.draft.id && (placed(data) ?? madeBy(data.programDays, before, (x) => x.programId === sent.draft.programId && x.date === sent.draft.date));
                     if (made && this.placingEd && !this.placing.id) {
@@ -1774,28 +1582,22 @@ export default class KvellSchoolYear extends LightningElement {
                         this.status = `${name} wasn't ${sent.draft.id ? 'saved' : 'placed'}. What you typed is still here.`;
                         return;
                     }
-                    this.status = sent.draft.id ? `Saved ${name} on ${when}${withCovers}.` : `Placed ${name} on ${when}.`;
+                    this.status = sent.draft.id ? `Saved ${name} on ${when}${coversWent}.` : `Placed ${name} on ${when}.`;
                 }
             },
             name: nameOf(this.placingProgram),
             prefix: 'placing'
         });
         // ACT-75: a changed day that no longer runs on some dates takes their covers with it (the door removes them); said once saved.
-        let withCovers = '';
-        const placed = (data) => {
-            const until = sent.draft.repeats ? sent.draft.repeatUntil : null;
-            return (data.programDays ?? []).find((x) => (sent.draft.id ? x.id === sent.draft.id : !before.has(x.id)) && x.programId === sent.draft.programId && x.date === sent.draft.date
-                && (x.start || null) === sent.record.start && (x.end || null) === sent.record.end && (x.repeatUntil || null) === until);
-        };
+        let coversWent = '';
+        const placed = (data) => placedSaved(data, sent, before);
         if (out.change && held) {
-            const until = d.repeats ? d.repeatUntil : null;
-            const now = { ...held, date: d.date, repeatUntil: until, skippedDates: sent.record.skippedDates ?? held.skippedDates };
-            const taken = this.coversTakenOff(held, this.placedDates(held).filter((date) => !programDayOccurs(now, date)));
-            withCovers = taken.length ? `; its ${this.coversCount(taken)} on the dates it no longer runs went with it` : '';
+            const taken = coversDropped(this.source, held, d, sent.record);
+            coversWent = taken.length ? `; its ${coversCount(taken, this.words)} on the dates it no longer runs went with it` : '';
         }
         this.placingEd = out.st;
         if (out.change) {
-            letGo(this.placingKey(d));
+            letGo(placingKey(d));
             this.status = out.st.status;
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         } else if (hasErrors(out.st.errors)) {
@@ -1827,17 +1629,15 @@ export default class KvellSchoolYear extends LightningElement {
         const name = nameOf(this.programs.find((p) => p.id === day?.programId));
         const date = this.chosen;
         // ACT-75: the covers on the dates taken off go in the same all-or-nothing save, so Undo brings them all back.
-        const covers = this.coversTakenOff(day, this.placedDates(day));
-        const removed = { type: 'removeRecord', kind: 'programDay', id };
-        const change = covers.length ? { type: 'saveRecords', changes: [removed, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : removed;
-        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
-        const withCovers = covers.length ? `, with its ${this.coversCount(covers)}` : '';
+        const covers = coversTakenOff(this.source, day, placedDates(day));
+        const change = withCovers({ type: 'removeRecord', kind: 'programDay', id }, covers);
+        const said = covers.length ? `, with its ${coversCount(covers, this.words)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
         this.sendChange(change, {
-            matches: (data) => !(data.programDays ?? []).some((x) => x.id === id) && gone(data),
+            matches: (data) => !(data.programDays ?? []).some((x) => x.id === id) && coversGone(data, covers),
             done: () => {
-                this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${withCovers}.` : `Removed ${name} from ${shortDate(date)}${withCovers}.`;
+                this.status = repeats(day) ? `Removed ${name} on every ${WEEKDAYS[weekdayOf(day.date) - 1]}${said}.` : `Removed ${name} from ${shortDate(date)}${said}.`;
             },
             failed: (why) => {
                 this.status = `${name} wasn't removed: ${why}.`;
@@ -1853,17 +1653,15 @@ export default class KvellSchoolYear extends LightningElement {
         const date = this.chosen;
         const skippedDates = [...new Set([...(day.skippedDates ?? []), date])].sort();
         // ACT-75: that day's covers go with it, in the same all-or-nothing save.
-        const covers = this.coversTakenOff(day, [date]);
-        const saved = { type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } };
-        const change = covers.length ? { type: 'saveRecords', changes: [saved, ...covers.map((c) => ({ type: 'removeRecord', kind: 'cover', id: c.id }))] } : saved;
-        const gone = (data) => covers.every((c) => !(data.covers ?? []).some((x) => x.id === c.id));
-        const withCovers = covers.length ? ` with its ${this.coversCount(covers)}` : '';
+        const covers = coversTakenOff(this.source, day, [date]);
+        const change = withCovers({ type: 'saveRecord', kind: 'programDay', record: { id, skippedDates } }, covers);
+        const said = covers.length ? ` with its ${coversCount(covers, this.words)}` : '';
         this.removingPlaced = null;
         this.focusAfter = '.kv-panel-title';
         this.sendChange(change, {
-            matches: (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && gone(data),
+            matches: (data) => (data.programDays ?? []).some((x) => x.id === id && (x.skippedDates ?? []).includes(date)) && coversGone(data, covers),
             done: () => {
-                this.status = `Took ${name} off ${shortDate(date)}${withCovers}; the rest of the repeat stays.`;
+                this.status = `Took ${name} off ${shortDate(date)}${said}; the rest of the repeat stays.`;
             },
             failed: (why) => {
                 this.status = `${name} wasn't taken off ${shortDate(date)}: ${why}.`;
