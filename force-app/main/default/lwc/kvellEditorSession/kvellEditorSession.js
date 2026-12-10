@@ -10,22 +10,28 @@
  * the open editor (null with none); `away` the saves of editors closed while they waited, still
  * answered here; `status` the status line's words.
  *
- *   arrive(s, prefix)            -> the screen is shown: its saves handed to the frame when it last
- *                                   went (keys starting with `prefix`) come back, so an editor opened
- *                                   again takes its save back rather than send it twice
+ *   arrive(s, mine)              -> the screen is shown: its saves handed to the frame when it last
+ *                                   went (keys starting with `mine`, or passing it as a test) come
+ *                                   back, so an editor opened again takes its save back rather than
+ *                                   send it twice
  *   leave(s)                     -> the screen goes: a draft not saved is kept, saves still waiting
  *                                   go to the frame, which answers them
  *   open(s, key, draft, made?)   -> { session, kept, waiting, adopted }: the editor for `key`. Its
  *                                   save still waiting comes back to it (`waiting`); else a kept draft
  *                                   comes back (`kept`); else `draft`, nothing changed. `made(kept)`
  *                                   finds the record a kept new draft made while the admin was away:
- *                                   { key, ed } to open instead (`adopted`), never a second Add.
- *                                   The editor open before must be put away first.
+ *                                   { key, ed } to open instead (`adopted`, with `kept` null), never
+ *                                   a second Add. Put the editor open before away first (its saves
+ *                                   still waiting go to `away` either way).
  *   putAway(s)                   -> { session, kept }: the open editor goes (once the screen has
  *                                   sent what it can): a draft not saved is kept for when it opens
  *                                   again (`kept`: say so), a save still waiting moves to `away`
  *   close(s)                     -> no editor open; a save still waiting moves to `away`
- *   rekey(s, key, editing)       -> the open editor now changes another record (a new one, made)
+ *   discard(s)                   -> no editor open, its record gone (removed): nothing it waits
+ *                                   for is said
+ *   rekey(s, key, editing, { keepDraft }?)
+ *                                -> the open editor now changes another record (a new one, made);
+ *                                   the draft kept for the old key goes, unless `keepDraft`
  *   type(s, field, value, groups?) -> one field typed (kvellAutosave's typed)
  *   save(s, options)             -> { session, change }: kvellAutosave's finish; the status says
  *                                   "Saving…" once sent, and stops saying "Saved." once an edit can't
@@ -37,7 +43,8 @@
  *                                   `stored()` giving its record as the records now hold it
  *   follow(s, stored, who)       -> the records brought the open record: untyped fields follow,
  *                                   a change made elsewhere is said (kvellAutosave's follow)
- *   cancel(s)                    -> back to what is saved, the kept draft let go
+ *   cancel(s)                    -> back to what is saved, the kept draft let go (a new record has
+ *                                   nothing saved to go back to: the screen closes it instead)
  *   say(s, status)               -> the status line says `status`
  *
  * Plain JavaScript with no Salesforce import.
@@ -52,8 +59,9 @@ export function say(s, status) {
     return { ...s, status };
 }
 
-export function arrive(s, prefix) {
-    return { ...s, away: merge(s.away, takeOrphans((key) => key.startsWith(prefix))) };
+export function arrive(s, mine) {
+    const matches = typeof mine === 'function' ? mine : (key) => key.startsWith(mine);
+    return { ...s, away: merge(s.away, takeOrphans(matches)) };
 }
 
 export function leave(s) {
@@ -64,23 +72,25 @@ export function leave(s) {
 
 export function open(s, key, draft, made) {
     const kept = keptDraft(key);
+    // The editor open before, if the screen didn't put it away: its saves waiting are still answered.
+    const away = merge(s.away, s.editing?.saves);
     // Its save still waiting (from before it was closed): the editor takes it back, so it is
     // answered here and nothing is sent twice; a change kept after it goes once it is answered.
-    const mine = forget(s.away, (about) => about.key !== key);
+    const mine = forget(away, (about) => about.key !== key);
     if (waiting(mine)) {
         letGo(key);
         const last = waitingFor(mine).at(-1);
         const ed = { draft: kept?.draft ?? last.draft, baseline: last.draft };
         const editing = { ...start(draft), ed, saves: mine, again: true, status: SAVING };
-        return { session: { key, editing, away: forget(s.away, { key }), status: SAVING }, kept: null, waiting: true, adopted: null };
+        return { session: { key, editing, away: forget(away, { key }), status: SAVING }, kept: null, waiting: true, adopted: null };
     }
     // A new one being made when the admin left, made since: it comes back as that record.
     const adopted = kept?.making && made ? made(kept) : null;
     if (adopted) {
         letGo(key);
-        return { session: { ...s, key: adopted.key, editing: resume(adopted.ed), status: '' }, kept, waiting: false, adopted };
+        return { session: { ...s, key: adopted.key, editing: resume(adopted.ed), away, status: '' }, kept: null, waiting: false, adopted };
     }
-    return { session: { ...s, key, editing: kept ? resume(kept) : start(draft), status: '' }, kept: kept ?? null, waiting: false, adopted: null };
+    return { session: { ...s, key, editing: kept ? resume(kept) : start(draft), away, status: '' }, kept: kept ?? null, waiting: false, adopted: null };
 }
 
 export function putAway(s) {
@@ -98,8 +108,12 @@ export function close(s) {
     return { ...s, key: '', editing: null, away };
 }
 
-export function rekey(s, key, editing) {
-    letGo(s.key);
+export function discard(s) {
+    return { ...s, key: '', editing: null };
+}
+
+export function rekey(s, key, editing, { keepDraft = false } = {}) {
+    if (!keepDraft) letGo(s.key);
     return { ...s, key, editing };
 }
 

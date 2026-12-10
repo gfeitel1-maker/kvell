@@ -1,5 +1,5 @@
 // One editing screen's editor session (SHOW-134). Every name here is invented.
-import { NO_SESSION, arrive, leave, open, putAway, close, rekey, type, save, hear, follow, cancel, say } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, leave, open, putAway, close, discard, rekey, type, save, hear, follow, cancel, say } from 'c/kvellEditorSession';
 import { SAVING, SAVED, forgetOrphans, isWaiting } from 'c/kvellAutosave';
 import { kept, keep, forgetKept } from 'c/kvellDraft';
 
@@ -74,10 +74,61 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
 
     test('leaving the screen keeps what isn\'t saved and hands waiting saves to the frame; coming back takes them back', () => {
         const { session, token } = sent();
-        const gone = leave(type(session, 'name', 'Pre-K 2'));
-        expect(gone.away).toEqual(arrive(NO_SESSION, 'other:').away);
-        const back = arrive(NO_SESSION, 'rooms:');
+        leave(type(session, 'name', 'Pre-K 2'));
+        expect(kept(KEY).draft.name).toBe('Pre-K 2');
+        // Another screen's saves stay with the frame; this one's come back, by prefix or by test.
+        expect(hear(arrive(NO_SESSION, 'other:'), { token, ok: true }).settled).toBeNull();
+        const back = arrive(NO_SESSION, (key) => key === KEY);
         expect(hear(back, { token, ok: true }).away).toBe(true);
+    });
+
+    test('closed while its save waits, then refused: what was typed is kept refused, to open again', () => {
+        const { session, token } = sent();
+        const away = close(putAway(session).session);
+        const heard = hear(away, { token, ok: false, error: 'Salesforce said no.' });
+        expect([heard.away, heard.change, heard.session.status]).toEqual([true, null, "Pre-K wasn't saved. What you typed is kept; open it again to finish."]);
+        expect(kept(KEY)).toMatchObject({ draft: { childCount: '14' }, refused: true });
+        const back = open(heard.session, KEY, ROOM);
+        expect(back.session.editing.held).toBe('refused');
+    });
+
+    test('put away while its save waits: nothing is said as kept, and the save moves to the screen', () => {
+        const { session } = sent();
+        const out = putAway(type(session, 'name', 'Pre-K 2'));
+        expect([out.kept, isWaiting(out.session.editing), isWaiting({ saves: out.session.away })]).toEqual([false, false, true]);
+        expect(kept(KEY).draft.name).toBe('Pre-K 2');
+    });
+
+    test('opening another editor without putting this one away still answers its waiting save', () => {
+        const { session, token } = sent();
+        const other = open(session, 'rooms:room:r2', { id: 'r2', name: 'Toddlers', childCount: '6' }).session;
+        expect(hear(other, { token, ok: true })).toMatchObject({ away: true, session: { status: SAVED } });
+    });
+
+    test('a record removed with its editor open: nothing its editor waits for is said', () => {
+        const { session, token } = sent();
+        const gone = discard(say(session, 'Removed Pre-K.'));
+        const heard = hear(gone, { token, ok: true });
+        expect([gone.editing, heard.settled, heard.session.status]).toEqual([null, null, 'Removed Pre-K.']);
+    });
+
+    test('a kept new draft whose record isn\'t found opens as kept; a refused answer reads the record as it now is', () => {
+        const NEW = 'rooms:room:new';
+        keep(NEW, { draft: { name: 'Garden', childCount: '8' }, baseline: {}, making: { name: 'Garden', known: [] } });
+        const out = open(NO_SESSION, NEW, { name: '', childCount: '' }, () => null);
+        expect([out.adopted, out.kept?.draft.name, out.session.key]).toEqual([null, 'Garden', NEW]);
+        const { session, token } = sent();
+        const stored = jest.fn(() => ({ ...ROOM, name: 'Pre-K North' }));
+        const heard = hear(session, { token, ok: false, error: 'No.' }, stored);
+        expect([stored.mock.calls.length, heard.session.editing.ed.draft.name, heard.session.editing.ed.draft.childCount]).toEqual([1, 'Pre-K North', '14']);
+        expect(hear(NO_SESSION, { token: 'rooms-9', ok: true }, stored).settled).toBeNull();
+        expect(stored.mock.calls.length).toBe(1);
+    });
+
+    test('a field typed here and changed elsewhere is held and said', () => {
+        const s = type(open(NO_SESSION, KEY, ROOM).session, 'childCount', '14');
+        const out = follow(s, { ...ROOM, childCount: '20' }, 'Pre-K');
+        expect([out.editing.held, out.status]).toEqual(['refused', 'Pre-K was changed elsewhere; check before saving.']);
     });
 
     test('the records bring a change made elsewhere: untyped fields follow, and it is said', () => {
@@ -95,5 +146,8 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         keep('rooms:room:new', { draft: ROOM, baseline: {} });
         const moved = rekey({ ...out, key: 'rooms:room:new' }, KEY, out.editing);
         expect([moved.key, kept('rooms:room:new')]).toEqual([KEY, null]);
+        keep('rooms:room:new', { draft: ROOM, baseline: {} });
+        rekey({ ...out, key: 'rooms:room:new' }, KEY, out.editing, { keepDraft: true });
+        expect(kept('rooms:room:new')).not.toBeNull();
     });
 });

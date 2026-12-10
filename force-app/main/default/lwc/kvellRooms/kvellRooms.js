@@ -7,7 +7,7 @@ import { clock } from 'c/kvellDateTime';
 import { sortPlaces } from 'c/coveragePlaces';
 import { checkTimes } from 'c/coverageRules';
 import { SAVING, SAVED, resume, madeFrom, isWaiting, notSaved, heldReason } from 'c/kvellAutosave';
-import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
+import { NO_SESSION, arrive, leave, open as openEditor, putAway, close as closeEditor, discard, rekey, type, save as saveEditor, hear, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
 import { edited, keep, kept, letGo, keptKeys, sameValues } from 'c/kvellDraft';
 import { NO_SAVES, idsOf, madeBy, waiting, send, settle } from 'c/kvellSaveTracker';
 import { firstInError, summaryWords, hasErrors } from 'c/kvellFieldErrors';
@@ -166,7 +166,7 @@ export default class KvellRooms extends LightningElement {
         letGo(keyOf({ kind: 'ageGroup', id: settled.id }));
         if (this.isChosen('ageGroup', settled.id)) {
             this.chosen = null;
-            this.session = closeEditor(this.session);
+            this.session = discard(this.session);
             this.focusNext = '[data-action="add-age-group"]';
         }
         this.status = `Removed ${settled.name}.`;
