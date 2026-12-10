@@ -3,7 +3,7 @@ import KvellApp from 'c/kvellApp';
 import { smallCenter, MONDAY, TUESDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
 
-// Coverage's Print day: the Daily summary for the date shown, not only today (D130).
+// Coverage's Print day: the Daily summary for the date shown, not only today (D131).
 
 const q = (el, s) => el.shadowRoot.querySelector(s);
 const button = (el) => q(el, '[data-action="print-day"]');
