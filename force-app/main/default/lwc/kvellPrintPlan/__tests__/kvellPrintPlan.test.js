@@ -32,7 +32,7 @@ describe('printed daily plan', () => {
         const el = render(data);
         const [tod, pre] = rooms(el);
         expect(rooms(el).map((r) => r.dataset.roomId)).toEqual(['r-tod', 'r-pre']);
-        expect(text(tod, '.center')).toBe('Maple Street Early Learning · Monday, December 7, 2026');
+        expect(text(tod, '.center-name')).toBe('Maple Street Early Learning · Monday, December 7, 2026');
         expect(text(tod, 'h2')).toBe('Toddlers');
         expect(text(tod, '.needs')).toBe('Needs 2, 1 at nap, open 7:00 AM to 6:00 PM');
         expect([...tod.querySelectorAll('thead th')].map((th) => [th.textContent, th.getAttribute('scope')])).toEqual([
@@ -119,7 +119,7 @@ describe('printed daily plan', () => {
     test('SETUP-9 SHOW-107 a closed day, a day not loaded, no rooms, and no data each say so plainly', () => {
         const closed = render({ ...smallCenter(), words: { closedDay: 'snow day' } }, '2026-12-12');
         expect([text(closed, 'h1'), text(closed, '.big'), text(closed, '.note'), rooms(closed).length]).toEqual(['Daily plan · Saturday, December 12', 'Saturday, December 12, 2026', "Today is a snow day. The center doesn't open on Saturdays.", 0]);
-        expect(closed.shadowRoot.querySelector('.page-head .center')).toBeNull();
+        expect(closed.shadowRoot.querySelector('.page-head .center-name')).toBeNull();
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");
         const early = render({ ...smallCenter(), range: { from: '2026-12-01', to: '2026-12-06' } });
@@ -127,7 +127,7 @@ describe('printed daily plan', () => {
         const held = render({ ...smallCenter(), range: { from: MONDAY, to: MONDAY } });
         expect(rooms(held)).toHaveLength(2);
         const none = render({ ...smallCenter(), rooms: undefined, teachers: undefined, center: { name: 'Hill', openWeekdays: [1] } });
-        expect([text(none, '.center'), text(none, '.note')]).toEqual(['Hill', 'No rooms to plan.']);
+        expect([text(none, '.center-name'), text(none, '.note')]).toEqual(['Hill', 'No rooms to plan.']);
         const empty = createElement('c-kvell-print-plan', { is: KvellPrintPlan });
         document.body.appendChild(empty);
         expect(empty.shadowRoot.querySelector('article')).toBeNull();
@@ -150,7 +150,7 @@ describe('Daily summary: the day on one page', () => {
         const el = render(data, MONDAY, 'summary');
         expect(rooms(el)).toHaveLength(0);
         const part = (key) => el.shadowRoot.querySelector(`[data-part="${key}"]`);
-        expect([text(el, 'h1'), text(el, '.center'), text(el, '.big')]).toEqual(['Day summary · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026']);
+        expect([text(el, 'h1'), text(el, '.center-name'), text(el, '.big')]).toEqual(['Day summary · Monday, December 7', 'Maple Street Early Learning', 'Monday, December 7, 2026']);
         expect([text(part('out'), 'h2'), text(part('out'), 'p')]).toEqual(['Absent today', 'Ben Sample']);
         expect([text(part('covers'), 'h2'), [...part('covers').querySelectorAll('li')].map((li) => li.textContent)]).toEqual(['Covers', ['Cara Float in Pre-K, 7:00 AM to 10:00 AM']]);
         expect([text(part('under'), 'h2'), [...part('under').querySelectorAll('li')].map((li) => li.textContent)]).toEqual(['Rooms under', ['Toddlers: 1 of 2 (1 under), 9:00 AM to 11:00 AM']]);
@@ -175,7 +175,7 @@ describe('Daily summary: the day on one page', () => {
             .toEqual(['Away today', 'Nobody', 'Subs', 'No subs placed.', 'Classes short', 'Every class is fully staffed.']);
         expect(text(part('rooms'), 'thead th')).toBe('Class');
         const closed = render({ ...smallCenter(), words }, '2026-12-12', 'summary');
-        expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center')]).toEqual(['Day summary · Saturday, December 12', "Today is a snow day. The center doesn't open on Saturdays.", null]);
+        expect([text(closed, 'h1'), text(closed, '.note'), closed.shadowRoot.querySelector('.page-head .center-name')]).toEqual(['Day summary · Saturday, December 12', "Today is a snow day. The center doesn't open on Saturdays.", null]);
         const notLoaded = render({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } }, MONDAY, 'summary');
         expect(text(notLoaded, '.note')).toBe("Today's records aren't loaded yet.");
         const none = render({ ...smallCenter(), rooms: [] }, MONDAY, 'summary');

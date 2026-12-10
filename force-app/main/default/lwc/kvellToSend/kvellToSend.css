@@ -106,7 +106,7 @@
  * The panel's actions (U9): a footer that sticks to the bottom of the panel's own scroll, so Send is
  * in view however long the texts are. It runs to the card's edges, with a line above it.
  */
-.footer {
+.panel-foot {
     position: sticky;
     bottom: 0;
     z-index: 1;
@@ -119,7 +119,7 @@
     background: var(--kv-white);
 }
 
-.footer > p {
+.panel-foot > p {
     margin: 0;
 }
 

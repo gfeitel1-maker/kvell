@@ -487,3 +487,25 @@ describe('SHOW-93 SHOW-94 focus and the drawer, from the shared file', () => {
         expect(/--kv-scrim: rgba\(43, 42, 39, 0\.32\);/.test(shared)).toBe(true);
     });
 });
+
+describe('SHOW-1 Salesforce\'s own page styles never reach Kvell', () => {
+    // Salesforce's page styles reach Kvell's elements by class name (its components share the page's
+    // styles): ".forceAccess .footer" made To send's "Don't send this message?" white on grey, and
+    // ".forceStyle .viewport .center" moves and clears anything named "center" (found 2026-12-09).
+    const TAKEN = ['footer', 'center'];
+    test('no component uses a class name Salesforce styles on the Kvell page', () => {
+        const htmlFiles = fs
+            .readdirSync(lwc)
+            .flatMap((dir) => fs.readdirSync(path.join(lwc, dir)).filter((f) => f.endsWith('.html')).map((f) => path.join(lwc, dir, f)));
+        const used = [];
+        for (const file of [...htmlFiles, ...cssFiles]) {
+            const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '');
+            for (const name of TAKEN) {
+                const inClass = new RegExp(`class="[^"]*(?<![\\w-])${name}(?![\\w-])`).test(text);
+                const inRule = file.endsWith('.css') && new RegExp(`\\.${name}(?![\\w-])`).test(text);
+                if (inClass || inRule) used.push(`${path.basename(file)}: ${name}`);
+            }
+        }
+        expect(used).toEqual([]);
+    });
+});
