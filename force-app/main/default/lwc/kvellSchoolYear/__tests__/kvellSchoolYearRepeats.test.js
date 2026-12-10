@@ -26,8 +26,9 @@ function render(data = center(), today = MONDAY) {
     return el;
 }
 
-// The screen and the special-day editor inside it (D109), searched as one page.
-const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
+// The screen, the special-day editor inside it (D109) and the school's calendar dropped in (D112), searched as one page.
+const PARTS = 'c-kvell-special-day-editor, c-kvell-calendar-file-drop';
+const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll(PARTS)].map((e) => e.shadowRoot)];
 const $ = (el, s) => roots(el).map((r) => r.querySelector(s)).find(Boolean) ?? null;
 const $$ = (el, s) => roots(el).flatMap((r) => [...r.querySelectorAll(s)]);
 const day = (el, date) => $(el, `.day[data-date="${date}"]`);
