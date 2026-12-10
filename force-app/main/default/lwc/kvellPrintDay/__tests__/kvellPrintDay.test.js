@@ -157,8 +157,13 @@ describe('SETUP-97 the Daily summary for a day other than today', () => {
             ['Toddlers', 'Needs 2, 1 at nap', '1 of 2 (1 under), 9:00 AM to 11:00 AM; absent: Ben Sample'],
             ['Pre-K', 'Closed', 'Closed']
         ]);
-        // No "today" anywhere in its words (the rooms' `today` key aside).
-        expect(JSON.stringify(s)).not.toMatch(/PRIVATE|today(?!")/i);
+        // No "today" anywhere in its words: every value, not the keys (the rooms' `today` key aside).
+        const words = [];
+        JSON.stringify(s, (k, v) => {
+            if (typeof v === 'string') words.push(v);
+            return v;
+        });
+        expect(words.filter((v) => /PRIVATE|today/i.test(v))).toEqual([]);
         // Today's own summary reads as it always has.
         const own = summarySheet(data, MONDAY);
         expect([own.outHead, own.dayHead, own.rooms[1].today]).toEqual(['Absent today', 'Today', 'Closed today']);

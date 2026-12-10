@@ -44,7 +44,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay(data);
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.textContent, b.className, b.disabled, b.title]).toEqual(['Print day', 'kv-button kv-button_secondary kv-button_small kv-focus', false, 'The day on one page, with no absence reason.']);
+        expect([b.textContent, b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['Print day', 'kv-button kv-button_secondary kv-button_small kv-focus', 'false', 'Print day', 'The day on one page, with no absence reason.']);
         expect(q(el, 'c-kvell-print-plan')).toBeNull();
         b.click();
         await flush();
@@ -73,7 +73,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         expect(button(el)).not.toBeNull();
         q(el, '[data-view="teachers"]').click();
         await flush();
-        expect(button(el).disabled).toBe(false);
+        expect(button(el).getAttribute('aria-disabled')).toBe('false');
         button(el).click();
         await flush();
         const sheet = q(el, 'c-kvell-print-plan').shadowRoot;
@@ -89,18 +89,42 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.disabled, b.title]).toEqual([true, "This day's records aren't loaded yet."]);
+        expect([b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['true', "Print day. This day's records aren't loaded yet.", "This day's records aren't loaded yet."]);
         b.click();
         await flush();
         expect([q(el, 'c-kvell-print-plan'), print.mock.calls.length]).toEqual([null, 0]);
 
         const closed = await renderDay(smallCenter());
         for (let i = 0; i < 4; i++) await goTo(closed, 'next'); // Saturday, December 12
-        expect(button(closed).disabled).toBe(false);
+        expect(button(closed).getAttribute('aria-disabled')).toBe('false');
         button(closed).click();
         await flush();
         const sheet = q(closed, 'c-kvell-print-plan').shadowRoot;
         expect([sheet.querySelector('h1').textContent, sheet.querySelector('.note').textContent]).toEqual(['Day summary · Saturday, December 12', "Saturday, December 12 is a closed day. The center doesn't open on Saturdays."]);
         expect(print).toHaveBeenCalledTimes(1);
+    });
+    test("SETUP-96 unusable on a day that can't be worked out, saying why to the keyboard and screen reader too", async () => {
+        const data = smallCenter();
+        const el = await renderDay({ ...data, center: { ...data.center, openTime: 'early' } });
+        const b = button(el);
+        expect(b.getAttribute('aria-disabled')).toBe('true');
+        expect(b.title).toMatch(/^Today can't be worked out: /);
+        expect(b.getAttribute('aria-label')).toBe(`Print day. ${b.title}`);
+        b.click();
+        await flush();
+        expect([q(el, 'c-kvell-print-plan'), print.mock.calls.length]).toEqual([null, 0]);
+    });
+
+    test('SETUP-96 a print the browser never says has ended is taken down on leaving the day views', async () => {
+        const el = await renderDay(smallCenter());
+        button(el).click();
+        await flush();
+        expect(q(el, 'c-kvell-print-plan')).not.toBeNull();
+        q(el, '[data-view="week"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-print-plan'), q(el, 'main').className, button(el)]).toEqual([null, 'main', null]);
+        q(el, '[data-view="rooms"]').click();
+        await flush();
+        expect([q(el, 'c-kvell-print-plan'), q(el, 'main').className]).toEqual([null, 'main']);
     });
 });

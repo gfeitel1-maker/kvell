@@ -455,7 +455,17 @@ export default class KvellApp extends LightningElement {
 
     /** Print day can't be used until the day shown is loaded and planned; a closed day still prints. */
     get printDayDisabled() {
-        return !this.plan;
+        return String(!this.plan);
+    }
+
+    /** Its name, with why it can't be used when it can't, so a keyboard or screen reader hears it too. */
+    get printDayLabel() {
+        return this.plan ? 'Print day' : `Print day. ${this.printDayTitle}`;
+    }
+
+    /** The summary is drawn only while printing from a day view, so a print left unfinished never reaches another screen. */
+    get printsDay() {
+        return this.printing && this.isDayView;
     }
 
     get printDayTitle() {
@@ -465,7 +475,7 @@ export default class KvellApp extends LightningElement {
 
     /** While Print day's summary is drawn, only it prints (the screen's own content is hidden on paper). */
     get mainClass() {
-        return `main${this.printing ? ' main_printing' : ''}`;
+        return `main${this.printsDay ? ' main_printing' : ''}`;
     }
 
     /**
@@ -947,6 +957,8 @@ export default class KvellApp extends LightningElement {
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
+        // A print the browser never said had ended is taken down on leaving the day views (SETUP-96).
+        if (this.printing && !this.isDayView) this.printing = false;
         if (this.toPrint) {
             this.toPrint = false;
             window.print();

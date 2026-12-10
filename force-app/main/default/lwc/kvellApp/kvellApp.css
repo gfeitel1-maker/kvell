@@ -80,9 +80,15 @@
     padding: var(--kv-space-3) var(--kv-space-4) 0;
 }
 
-/* Previous / Today / Next sit at the right, with Print day after them on the day views (SETUP-96). */
+/* Previous / Today / Next, with Print day after them on the day views (SETUP-96). */
+.day-end {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kv-space-3) var(--kv-space-4);
+}
+
 .day-nav {
-    margin-left: auto;
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
