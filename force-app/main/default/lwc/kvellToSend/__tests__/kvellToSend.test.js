@@ -108,7 +108,7 @@ describe('MSG-10 To send lists the drafts by date, and opens one in the panel', 
         // U9: the actions sit in the panel's footer, which sticks to the bottom of the panel's own scroll.
         expect($('[data-panel="footer"] .kv-actions [data-action="send"]')).not.toBeNull();
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellToSend.css'), 'utf8');
-        expect(css).toMatch(/\.footer \{\s*position: sticky;\s*bottom: 0;/);
+        expect(css).toMatch(/\.panel-foot \{\s*position: sticky;\s*bottom: 0;/);
         $('aside').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         await flush();
         expect($('[data-panel="message"]')).toBeNull();

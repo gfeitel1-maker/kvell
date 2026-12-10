@@ -122,7 +122,7 @@
                             </div>
 
                             <!-- The panel's actions stay in a footer at its bottom, in view however long the texts are (U9). -->
-                            <div class="footer" data-panel="footer">
+                            <div class="panel-foot" data-panel="footer">
                                 <div class="kv-actions">
                                     <template lwc:if={panel.isEmail}>
                                         <button class="kv-button kv-focus" data-action="send" aria-label={panel.sendName} disabled={panel.sendDisabled} aria-disabled={panel.chooseFirst} aria-describedby={panel.chooseHintId} onclick={sendOne}>{panel.sendLabel}</button>

@@ -4,7 +4,7 @@
         <p lwc:if={view.dayNote} class="scope" data-note="programs-only">{view.dayNote}</p>
         <template lwc:if={view.note}>
             <header class="page-head">
-                <p lwc:if={view.center} class="center">{view.center}</p>
+                <p lwc:if={view.center} class="center-name">{view.center}</p>
                 <p class="big">{view.date}</p>
             </header>
             <p class="note">{view.note}</p>
@@ -12,7 +12,7 @@
         <template for:each={view.rooms} for:item="room">
             <section key={room.id} class="room" data-room-id={room.id} aria-labelledby={room.headingId}>
                 <header class="page-head">
-                    <p class="center">{view.heading}</p>
+                    <p class="center-name">{view.heading}</p>
                     <h2 id={room.headingId} class="big">{room.name}</h2>
                     <p lwc:if={room.what} class="needs" data-what="program">{room.what}</p>
                     <p class="needs">{room.needs}<template lwc:if={room.hours}>, {room.hours}</template></p>
@@ -36,7 +36,7 @@
     <article lwc:if={sheet} class="print sheet" aria-label="Day summary">
         <h1 class="title">{sheet.title}</h1>
         <header class="page-head">
-            <p lwc:if={sheet.center} class="center">{sheet.center}</p>
+            <p lwc:if={sheet.center} class="center-name">{sheet.center}</p>
             <p class="big">{sheet.date}</p>
         </header>
         <p lwc:if={sheet.note} class="note">{sheet.note}</p>
