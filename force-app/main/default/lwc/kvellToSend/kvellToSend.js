@@ -2,9 +2,10 @@ import { LightningElement, api } from 'lwc';
 import { word, Word, aWord, count } from 'c/kvellWords';
 import { emailProblem } from 'c/kvellMessages';
 import { longDate } from 'c/kvellDateTime';
-import { start, resume, keptOf, typed, finish, answer as answerSave, answerAway, merge, isWaiting, notSaved, heldReason, cancel as cancelEditor, follow, handOff, takeOrphans, tellFrame, NOT_SAVED_YET, SAVING, SAVED, undid } from 'c/kvellAutosave';
-import { keep, kept, letGo, keptKeys } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget } from 'c/kvellSaveTracker';
+import { start, isWaiting, notSaved, heldReason, tellFrame, NOT_SAVED_YET, SAVED } from 'c/kvellAutosave';
+import { NO_SESSION, arrive, leave, open as openEditor, putAway as putTextAway, close as closeEditor, rekey, type, save as saveEditor, hear as hearSave, follow, cancel as cancelEditor, say } from 'c/kvellEditorSession';
+import { letGo, keptKeys } from 'c/kvellDraft';
+import { NO_SAVES, send as sendTracked, settle, waiting } from 'c/kvellSaveTracker';
 import { fieldAria } from 'c/kvellFieldErrors';
 import { escapeKeeps } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
@@ -42,14 +43,25 @@ const NO_DAY = 'Not about one day';
 export default class KvellToSend extends LightningElement {
     @api today;
     section = 'drafts';
+
+    /** The chosen message's text editor (kvellAutosave), or null with none chosen. */
+    get text() {
+        return this.session.editing;
+    }
+
+    get status() {
+        return this.session.status;
+    }
+    set status(value) {
+        this.session = say(this.session, value);
+    }
+
     chosenId = null;
-    text = null; // the chosen message's text editor (kvellAutosave), or null with none chosen
+    session = NO_SESSION; // the chosen message's text editor, text saves of messages left while they waited, and the status line (kvellEditorSession)
     sendAfter = null; // a Send or Mark as sent waiting for this message's own text to save first: { id, ids, said, next }
-    away = NO_SAVES; // text saves of messages left while they waited: still answered here
     pendingChannel = null; // a channel picked in the radio group, saved once focus leaves the group
     asking = null; // 'all' (Send all?) or 'discard' (Don't send?)
     actions = NO_SAVES; // the decisions sent and waiting: { what: 'send' | 'save' | 'discard', ids?, next? }
-    status = '';
     copied = '';
     focusAfter = null;
     kvellTextOpen = false; // Kvell's newer text shown in full, not only its first lines (U9)
@@ -156,12 +168,8 @@ export default class KvellToSend extends LightningElement {
         if (this.chosenId && !this.messages.some((m) => m.id === this.chosenId)) this.close('gone');
         // The text not typed in follows the records (Undo, Kvell's redraft, another admin); typed text stays.
         const m = this.chosen;
-        if (m && this.text) {
-            const before = this.text;
-            this.text = follow(before, { body: m.body }, `The ${word('message', this.words)} to ${this.nameOf(m)}`);
-            // An Undo reaching the box clears "Saved."; a change made elsewhere too is said.
-            if (this.text !== before) this.status = this.text.status;
-        }
+        // An Undo reaching the box clears "Saved."; a change made elsewhere too is said.
+        if (m && this.text) this.session = follow(this.session, { body: m.body }, `The ${word('message', this.words)} to ${this.nameOf(m)}`);
     }
 
     /**
@@ -174,7 +182,6 @@ export default class KvellToSend extends LightningElement {
     }
     set saved(value) {
         this._saved = value;
-        if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         const before = this.actions;
         this.hear(value);
         // D113: Today's card says each answer to a decision (Send, Mark as sent, Don't send, a
@@ -187,25 +194,16 @@ export default class KvellToSend extends LightningElement {
     hear(value) {
         // The text of a message left while it was saving: "Saved.", the change made after it sent
         // now, or the refusal with what was typed kept to open again (SHOW-134).
-        const gone = answerAway(this.away, value);
-        if (gone.settled) {
-            this.away = gone.saves;
-            this.status = gone.status;
-            if (gone.kept) keep(this.textKey(gone.settled.id), gone.kept);
-            if (gone.change) {
-                this.dispatchEvent(new CustomEvent('save', { detail: { change: gone.change } }));
-            }
+        // An Undo makes "Saved." stale (SHOW-134).
+        const heard = hearSave(this.session, value, () => (this.chosen ? { body: this.chosen.body } : undefined));
+        this.session = heard.session;
+        if (heard.away) {
+            if (heard.change) this.dispatchEvent(new CustomEvent('save', { detail: { change: heard.change } }));
             return;
         }
-        if (this.text) {
-            const m = this.chosen;
-            const out = answerSave(this.text, value, m ? { body: m.body } : undefined);
-            if (out.settled) {
-                this.text = out.st;
-                this.status = out.st.status;
-                this.textAnswered(out.settled);
-                return;
-            }
+        if (heard.settled) {
+            this.textAnswered(heard.settled);
+            return;
         }
         const done = settle(this.actions, value);
         if (!done.settled) return;
@@ -558,7 +556,7 @@ export default class KvellToSend extends LightningElement {
         const note = this.leaveText();
         if (note) this.status = note;
         this.chosenId = null;
-        this.text = null;
+        this.session = closeEditor(this.session);
         this.sendAfter = null;
         this.copied = '';
         if (this.asking === 'discard') this.asking = null;
@@ -605,27 +603,19 @@ export default class KvellToSend extends LightningElement {
     openText() {
         const m = this.chosen;
         if (!m) {
-            this.text = null;
+            this.session = { ...this.session, key: '', editing: null };
             return;
         }
         const key = this.textKey(m.id);
         // Its text still saving (left before the answer, or handed to the frame when the screen
         // went): the box takes that save back, so it is answered here and never sent twice (SHOW-134).
-        const mine = forget(this.away, (about) => about.key !== key);
-        if (waiting(mine)) {
-            this.away = forget(this.away, { key });
-            const later = kept(key);
-            letGo(key);
-            const last = waitingFor(mine).at(-1);
-            this.text = { ...start({ body: m.body }), ed: { draft: later?.draft ?? last.draft, baseline: last.draft }, saves: mine, again: true, status: SAVING };
-            this.status = SAVING;
-            return;
-        }
-        const left = kept(key);
+        const status = this.status;
+        const opened = openEditor(this.session, key, { body: m.body });
+        this.session = opened.waiting ? opened.session : say(opened.session, status);
+        if (opened.waiting) return;
         letGo(key);
-        this.text = left ? resume(left) : start({ body: m.body });
         // One kept refused comes back refused: only a new edit or Try again sends it (SHOW-134).
-        if (left) this.finishText();
+        if (opened.kept) this.finishText();
     }
 
     /**
@@ -638,10 +628,7 @@ export default class KvellToSend extends LightningElement {
         if (!this.text || !this.chosenId) return '';
         this.finishText();
         const note = this.dropSendAfter();
-        const key = this.textKey(this.chosenId);
-        if (notSaved(this.text)) keep(key, keptOf(this.text));
-        else letGo(key);
-        if (isWaiting(this.text)) this.away = merge(this.away, this.text.saves);
+        this.session = putTextAway(this.session).session;
         return note;
     }
 
@@ -658,15 +645,14 @@ export default class KvellToSend extends LightningElement {
     disconnectedCallback() {
         // A Send waiting for its text never goes once the screen has gone; the frame says so.
         tellFrame(this.dropSendAfter('left'));
-        if (this.text && this.chosenId && notSaved(this.text)) keep(this.textKey(this.chosenId), keptOf(this.text));
-        // Text saves still waiting go to the frame, which answers them (SHOW-134); a Send never goes with them.
-        handOff(merge(this.away, this.text?.saves));
-        this.away = NO_SAVES;
+        // A text not saved is kept; text saves still waiting go to the frame, which answers them
+        // (SHOW-134); a Send never goes with them.
+        this.session = leave(this.session);
     }
 
     /** Text saves handed to the frame when this screen last went, still waiting: back here, so a message opened again takes its save back. */
     connectedCallback() {
-        this.away = merge(this.away, takeOrphans((key) => key.startsWith('tosend:')));
+        this.session = arrive(this.session, 'tosend:');
     }
 
     /** The text finished (left): saved as the admin's own, so Kvell no longer rewrites it (MSG-5). `byHand`: Try again. */
@@ -675,7 +661,8 @@ export default class KvellToSend extends LightningElement {
         if (!this.text || !m) return;
         // Who edited it, so a later change can name them (MSG-31); unknown outside Salesforce.
         const by = this.source?.me ? { editedBy: this.source.me } : {};
-        const out = finish(this.text, {
+        const before = this.status;
+        const out = saveEditor(this.session, {
             check: (draft) => {
                 const body = String(draft.body ?? '').trim();
                 // MSG-42; MSG-49: a message the admin wrote has no text of Kvell's to go back to.
@@ -689,11 +676,10 @@ export default class KvellToSend extends LightningElement {
             name: `The ${word('message', this.words)} to ${this.nameOf(m)}`,
             byHand
         });
-        this.text = out.st;
-        // A text that can't be saved, or held, no longer says "Saved.".
-        if (!out.change && !isWaiting(out.st) && heldReason(out.st) === 'invalid') this.status = '';
+        // "Saving…" once sent; a text that can't be saved no longer says "Saved.", while what the
+        // line says as a save waits stays.
+        this.session = out.change || !isWaiting(out.session.editing) ? out.session : say(out.session, before);
         if (out.change) {
-            this.status = out.st.status;
             this.dispatchEvent(new CustomEvent('save', { detail: { change: out.change } }));
         }
     }
@@ -863,12 +849,11 @@ export default class KvellToSend extends LightningElement {
 
     /** A save of this screen's waits: a decision, or the text. */
     get busy() {
-        return waiting(this.actions) || isWaiting(this.text) || waiting(this.away);
+        return waiting(this.actions) || isWaiting(this.text) || waiting(this.session.away);
     }
 
     editText(event) {
-        this.text = typed(this.text, 'body', event.target.value);
-        this.status = '';
+        this.session = say(type(this.session, 'body', event.target.value), '');
     }
 
     /** The text left: saved when it can be (SHOW-134). */
@@ -878,8 +863,7 @@ export default class KvellToSend extends LightningElement {
 
     /** Cancel: what can't be saved yet is dropped, and the text is as saved again; nothing is sent. */
     cancelText() {
-        this.text = cancelEditor(this.text);
-        letGo(this.textKey(this.chosenId));
+        this.session = cancelEditor(this.session);
         this.sendAfter = null;
         this.status = 'Your changes to the text were dropped.';
     }
@@ -891,7 +875,7 @@ export default class KvellToSend extends LightningElement {
     /** MSG-5: the day changed since the admin edited; they choose Kvell's new text or keep theirs. */
     useKvellText() {
         const m = this.chosen;
-        this.text = start({ body: m.body });
+        this.session = rekey(this.session, this.session.key, start({ body: m.body }), { keepDraft: true });
         this.save({ id: m.id, body: m.kvellText, edited: false, changedSinceEdit: false, editedBy: null }, 'Saving…');
     }
 
