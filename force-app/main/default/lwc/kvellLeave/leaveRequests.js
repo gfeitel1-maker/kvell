@@ -315,7 +315,7 @@ export function setAsideChange(id, current, duplicate) {
 
 // ---------- adding a request ----------
 
-export const EMPTY_ADD = { text: '', source: 'paste', fileName: '', error: '', errorField: 'text' };
+export const EMPTY_ADD = Object.freeze({ text: '', source: 'paste', fileName: '', error: '', errorField: 'text' });
 
 /** The add box's and file chooser's error, each tied to its control. */
 export function addView(add) {
