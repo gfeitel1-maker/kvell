@@ -94,11 +94,13 @@ export default class KvellCalendarFileDrop extends LightningElement {
 
     /** Leaving: the file's days still waiting go to the frame, which answers them; a file read and not added is held. */
     disconnectedCallback() {
+        // Asked before the saves go to the frame, which empties them here.
+        const adding = this.addingDays;
         handOff(this.saves);
         this.saves = NO_SAVES;
         // A school-calendar file read and not yet added is held too, for when the admin comes back
         // (SETUP-43, SHOW-134); never while its days are being added.
-        if (this.file && !this.addingDays) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
+        if (this.file && !adding) keep(FILE_KEY, { draft: { file: this.file, edits: this.edits }, baseline: {} });
         else letGo(FILE_KEY);
     }
 

@@ -1122,6 +1122,21 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         await flush();
         expect($(again, '.review-title')).toBeNull();
     });
+
+    test('SETUP-48 SHOW-134 a file whose days are being added when the Calendar goes is not held: it doesn\'t come back as a list still to add', async () => {
+        const el = render();
+        const sent = tokenedSaves(el, TOKEN);
+        await drop(el, fakeFile('school.ics', SCHOOL));
+        await click(el, '[data-action="add-days"]');
+        await click(el, '[data-action="add-yes"]');
+        expect(sent()).toHaveLength(1);
+        // The Calendar goes before the answer: the days are on their way, so the list isn't kept.
+        document.body.removeChild(el);
+        const back = render();
+        await flush();
+        expect($(back, '.review-title')).toBeNull();
+        expect(text(back, '.kv-status')).not.toContain('still here');
+    });
 });
 
 describe('SHOW-134 review: the Calendar\'s special-day editor', () => {
