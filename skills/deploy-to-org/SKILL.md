@@ -75,11 +75,13 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
       "Site Guest User"). Scroll to **Permission Set Assignments**, click **Edit Assignments**, move
       **Kvell Time Off Form** to the right-hand list and click **Save**. That list should now show
       only Kvell Time Off Form.
-   3. *Greg: check where new requests go.* Back on the Kvell Time Off site page, the **Guest Record
-      Default Owner** should be your own name. Requests sent by the form belong to that person, so
-      the guest can't read them back.
+   3. *Greg: check the site's owner.* Back on the Kvell Time Off site page, the **Guest Record
+      Default Owner** should be your own name. (A request belongs to its location, which the guest
+      can't open, so the guest can't read one back.)
    4. *Greg: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
-      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). Share it
+      link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
+      locations, each has its own link: that address with `?location=` and the location's Salesforce
+      id after it (FORM-22); without it the form answers that it isn't taking requests. Share it
       with staff only.
    5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
@@ -88,6 +90,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    6. *To turn it off,* edit the site and untick **Active**. Nothing else needs undoing.
    Not yet checked in a real org: the page and site have passed a check-only deploy, but nobody has
    opened the form through an active site, so step 5 is its first real test. Report what it showed.
+
+8. **Adding locations to an org that already has Kvell records** (D119) takes its own steps, once:
+   `add-locations/SKILL.md`. A new org needs nothing but steps 1 to 5.
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.
 

@@ -7,7 +7,7 @@ How Kvell keeps a center's records safe. Each protection is a statement in
 
 A teacher opens a link, with no login, and asks for time off (D65). It is Kvell's only public page,
 so the spec asked for this review and spam protection before it was built. What it does is in
-[protocol/form.md](protocol/form.md) (FORM-1 to FORM-12); who may do what is ACCESS-28 to ACCESS-30
+[protocol/form.md](protocol/form.md) (FORM-1 to FORM-12, FORM-22); who may do what is ACCESS-28 to ACCESS-30
 in [protocol/access.md](protocol/access.md).
 
 ### How it is put together
@@ -25,13 +25,14 @@ in [protocol/access.md](protocol/access.md).
 
 | Threat | Protection | Statement |
 | --- | --- | --- |
-| Someone reads the center's records through the public page: staff names, schedules, absences, reasons. | The page loads nothing. The guest has no access to any object except creating a request. Every Kvell object is private to people outside the org, and Salesforce gives a guest's records to the site's default owner, so the guest can't read even the request it made. The server answers only with an outcome and the fields to fix. | FORM-2, ACCESS-28, ACCESS-30 |
+| Someone reads the center's records through the public page: staff names, schedules, absences, reasons. | The page loads nothing. The guest has no access to any object except creating a request and, because Salesforce requires it of whoever makes a record that belongs to a location, read on the location object with none of its fields readable. Every location is private to people outside the org, and so is everything that belongs to one, so the guest can read no location, nor even the request it made. The server answers only with an outcome and the fields to fix. | FORM-2, ACCESS-28, ACCESS-30, ACCESS-40 |
 | Someone finds out who works at the center by trying addresses. | Every request that goes gets the same "Thanks, your request was sent.", matched or not. The limit per address counts any address the same way, so its message says nothing about who works there. | FORM-5, FORM-9 |
+| Someone learns which locations there are by trying links. | A link that names no location, or one that isn't there, gets the same answer as a form that is turned off. | FORM-22 |
 | Someone changes or deletes requests, or makes an absence directly. | The guest can create a request and nothing else: no edit, no delete, no other object. A request does nothing until an admin accepts it. | FORM-3, ACCESS-28, ACCESS-30 |
-| The Apex is tricked into doing more than saving a request. | It runs with sharing as the guest and checks that the guest may create the request and every field it fills. Only its inner `Guarded` class steps outside the guest's access, for three fixed jobs (count today's form requests, find one active teacher's Id by address, save the checked request), and it returns nothing it read. Field values are bound, never pasted into a query. | ACCESS-29 |
+| The Apex is tricked into doing more than saving a request. | It runs with sharing as the guest and checks that the guest may create the request and every field it fills. Only its inner `Guarded` class steps outside the guest's access, for four fixed jobs (find the location the link names, count today's form requests there, find one active teacher's Id by address there, save the checked request), and it returns nothing it read. Field values are bound, never pasted into a query. | ACCESS-29 |
 | Bad or oversized input: very long text, fake dates, odd times, script in the note. | Every field is checked on the server whatever the page did: lengths, real dates within a week back and a year ahead, at most 60 days at a time, times on 5-minute marks with the end after the start, one of three kinds, control characters removed. Kvell's screens show text as text, never as markup (Lightning escapes it). | FORM-4 |
 | Bots filling the form. | A hidden field a person never sees or reaches with Tab; a form sent less than 3 seconds after it opened. Both are thanked and dropped, so a bot can't tell it failed. | FORM-7, FORM-8 |
-| Spam or a flood filling the admin's list. | At most 3 form requests per address a day and 50 for the whole center a day. Each request lands as New for the admin to set aside, never as an absence. | FORM-9, FORM-10, FORM-3 |
+| Spam or a flood filling the admin's list. | At most 3 form requests per address a day and 50 for each location a day. Each request lands as New for the admin to set aside, never as an absence. | FORM-9, FORM-10, FORM-3 |
 | A request claims to be from a teacher it isn't. | Linking by address is only a convenience for the admin: an address that matches no active teacher, or more than one, saves with no teacher, and Time off shows it as unmatched. Anyone can type a teacher's address, so the admin still checks every request before accepting it, as with a forwarded email. | FORM-6 |
 | The page is framed by another site, or the link is listed by search engines. | The site file sets clickjack protection to same origin only, and the page asks search engines not to list it and sends no referrer. | FORM-11 |
 | The form is put online by mistake. | Kvell ships no site and no guest assignment; the form needs a person to create the site, give the guest the permission set and activate it. Until then the Apex answers that the form isn't taking requests. | FORM-11, ACCESS-29 |
