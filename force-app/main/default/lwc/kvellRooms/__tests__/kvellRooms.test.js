@@ -1698,3 +1698,15 @@ describe('ROOMS-48 review: a room never keeps an age group that is gone', () => 
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-action="add-age-group"]'));
     });
 });
+
+test('SHOW-142 an empty list\'s Add is the main button: age groups first, then rooms', async () => {
+    const main = (el) => ['add-age-group', 'add-room'].map((a) => !$(el, `[data-action="${a}"]`).classList.contains('kv-button_secondary'));
+    const el = render(withExtras({ ageGroups: [], rooms: [] }));
+    expect(main(el)).toEqual([true, false]);
+    el.data = withExtras({ rooms: [] });
+    await flush();
+    expect(main(el)).toEqual([false, true]);
+    el.data = withExtras();
+    await flush();
+    expect(main(el)).toEqual([false, false]);
+});

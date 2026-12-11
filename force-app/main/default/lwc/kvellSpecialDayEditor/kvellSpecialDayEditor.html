@@ -18,8 +18,8 @@
                     <label class="kv-check"><input type="radio" class="kv-focus" name="change" value="hours" checked={hoursOpen} aria-invalid={invalid.change} onchange={chooseClosed} />Opens late or closes early</label>
                 </div>
                 <div lwc:if={hoursOpen} class="kv-pair">
-                    <c-kvell-time-field data-special="openTime" label="Opens at" hint="Leave blank for the usual time." value={d.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishField}></c-kvell-time-field>
-                    <c-kvell-time-field data-special="closeTime" label="Closes at" hint="Leave blank for the usual time." value={d.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishField}></c-kvell-time-field>
+                    <c-kvell-time-field data-special="openTime" label="Opens at" placeholder={usualOpen} value={d.openTime} error={errors.openTime} data-invalid={invalid.openTime} onchange={finishField}></c-kvell-time-field>
+                    <c-kvell-time-field data-special="closeTime" label="Closes at" placeholder={usualClose} value={d.closeTime} error={errors.closeTime} data-invalid={invalid.closeTime} onchange={finishField}></c-kvell-time-field>
                 </div>
             </fieldset>
             <div class="repeat wide">

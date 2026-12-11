@@ -125,6 +125,9 @@ export default class KvellSetup extends LightningElement {
     @api today;
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api access; // who can open this one (kvellWhoOpens)
+    @api centerOnly = false; // only the center's own fields, inside the first setup's card (SETUP-62)
+    emailTyped = false; // the email address is being fixed here, so its box stays
+    pressed = false; // Enter or Try again was pressed, so boxes not reached yet say what they need
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
     locationToken = null; // the one sent, waiting for its answer
@@ -165,7 +168,7 @@ export default class KvellSetup extends LightningElement {
         const center = value?.center ?? {};
         this.unknownWeekdays = openWeekdaysOf(center).length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
         const edits = { ...this.edits };
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const stored = storedOf(key, value);
             if (edits[key]) {
                 const st = follow(edits[key], stored, this.sectionLabel(key));
@@ -175,6 +178,7 @@ export default class KvellSetup extends LightningElement {
             }
             const back = kept(`setup:${key}`);
             if (back) {
+                letGo(`setup:${key}`); // held here now; kept again on leaving, so an older one never comes back
                 edits[key] = follow(resume(back), stored, this.sectionLabel(key));
                 this.resumeLater = [...this.resumeLater, key];
             } else {
@@ -216,7 +220,7 @@ export default class KvellSetup extends LightningElement {
             return;
         }
         const records = this.source ?? {};
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const st = this.edits[key];
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
@@ -285,12 +289,12 @@ export default class KvellSetup extends LightningElement {
     overall(said) {
         if (said !== SAVED) return said;
         if (this.anyWaiting()) return SAVING;
-        if (SECTIONS.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
+        if (this.keys.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
         return SAVED;
     }
 
     anyWaiting() {
-        return SECTIONS.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
+        return this.keys.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
     }
 
     get words() {
@@ -357,6 +361,34 @@ export default class KvellSetup extends LightningElement {
                 unsaved: held ? NOT_SAVED_YET : ''
             };
         });
+    }
+
+    /** The sections this copy holds: only the center inside the first setup, so it never touches Setup's other drafts. */
+    get keys() {
+        return this.centerOnly ? ['center'] : SECTIONS;
+    }
+
+    /** A change here is held, not saved yet (the first setup says so once the admin moves on). */
+    @api
+    isHeld() {
+        return Boolean(heldReason(this.edits.center));
+    }
+
+    /** Inside the first setup the email address shows only while one typed in Setup is held, so it can be fixed. */
+    get showEmail() {
+        return this.showAll || this.emailTyped || this.centerDraft.kvellEmail !== storedOf('center', this.source).kvellEmail;
+    }
+
+    get showAll() {
+        return !this.centerOnly;
+    }
+
+    get frameClass() {
+        return this.centerOnly ? '' : 'setup kv-enter';
+    }
+
+    get formClass() {
+        return this.centerOnly ? 'form form_inside' : 'form kv-card kv-surface';
     }
 
     get isCenter() {
@@ -434,7 +466,7 @@ export default class KvellSetup extends LightningElement {
      */
     disconnectedCallback() {
         let away = this.saves;
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const st = this.edits[key];
             if (notSaved(st)) keep(`setup:${key}`, keptOf(st));
             else letGo(`setup:${key}`);
@@ -444,7 +476,7 @@ export default class KvellSetup extends LightningElement {
             this.keepSpecial(this.special);
             away = merge(away, this.special.saves);
         }
-        keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
+        if (this.showAll) keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
         handOff(away);
         this.saves = NO_SAVES;
     }
@@ -454,10 +486,29 @@ export default class KvellSetup extends LightningElement {
      * section or special day takes its own back and nothing is sent twice (SHOW-134).
      */
     connectedCallback() {
-        this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('setup:') || key.startsWith('specialDay:')));
+        this.takeSaves();
+        // The other copy of these fields (Today's first setup, or Setup) may be closing in this same
+        // step, and hands over what it held only once it has gone: look again then.
+        Promise.resolve().then(() => this.isConnected && this.takeLate());
+    }
+
+    takeLate() {
+        this.takeSaves();
+        for (const key of this.keys) {
+            const st = this.edits[key];
+            const back = kept(`setup:${key}`);
+            if (!st || !back || isWaiting(st) || hasChanges(st.ed)) continue;
+            letGo(`setup:${key}`);
+            this.edits = { ...this.edits, [key]: follow(resume(back), storedOf(key, this.source), this.sectionLabel(key)) };
+            this.resumeLater = [...this.resumeLater, key];
+        }
+    }
+
+    takeSaves() {
+        this.saves = merge(this.saves, takeOrphans((key) => (this.centerOnly ? key === 'setup:center' : key.startsWith('setup:') || key.startsWith('specialDay:'))));
         const edits = { ...this.edits };
         let taken = false;
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const back = takeBack(this.saves, `setup:${key}`, edits[key]?.ed?.baseline ?? storedOf(key, this.source));
             if (!back.st) continue;
             this.saves = back.saves;
@@ -480,6 +531,8 @@ export default class KvellSetup extends LightningElement {
 
     /** Changes held unsent in the open section: "Not saved yet" beside Cancel, and Try again when refused. */
     get sectionUnsaved() {
+        // First setup: still being filled in isn't something to cancel (SETUP-62).
+        if (this.centerOnly && !this.sectionRefused && !hasErrors(this.errors)) return false;
         return Boolean(heldReason(this.edits[this.section]));
     }
 
@@ -502,7 +555,8 @@ export default class KvellSetup extends LightningElement {
         if (key === 'words') this.askingDefaults = false;
         if (key === 'reasons') this.addErrors = {};
         this.status = 'Changes discarded.';
-        this.focusAfter = '[data-heading]';
+        this.focusAfter = this.centerOnly ? '[data-field="name"]' : '[data-heading]';
+        this.pressed = false;
     }
 
     tryAgain() {
@@ -535,6 +589,7 @@ export default class KvellSetup extends LightningElement {
     finishSection(section, focus = false) {
         const st = this.edits[section];
         if (!st) return;
+        if (focus) this.pressed = true;
         const checks = { center: () => this.checkCenter(), words: () => this.checkWords(), reasons: () => this.checkReasons(), channels: () => this.checkChannels() };
         const made = checks[section]();
         // Asked for by hand (Enter, Try again) with nothing changed, what is held is still checked, so its problems are said.
@@ -579,7 +634,14 @@ export default class KvellSetup extends LightningElement {
     /** The open section's errors (and the new reason's, on the reasons). */
     get errors() {
         const own = SECTIONS.includes(this.section) ? this.edits[this.section]?.errors ?? NO_ERRORS : NO_ERRORS;
+        if (this.centerOnly && !this.pressed) return this.reached(own);
         return this.isReasons ? { ...own, ...this.addErrors } : own;
+    }
+
+    /** First setup: a box still blank, as it was, isn't wrong yet; the step says what is missing (SETUP-61). */
+    reached(errors) {
+        const { draft, baseline } = this.edits.center.ed;
+        return Object.fromEntries(Object.entries(errors).filter(([key, text]) => text && (draft[key]?.length || baseline[key]?.length)));
     }
 
     // ---------- the center ----------
@@ -598,6 +660,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     typeCenter(event) {
+        if (event.target.dataset.field === 'kvellEmail') this.emailTyped = true;
         this.typeIn('center', event.target.dataset.field, event.target.value);
     }
 
@@ -620,7 +683,7 @@ export default class KvellSetup extends LightningElement {
     // ---------- adding a location (SETUP-98) ----------
 
     get canAddLocation() {
-        return Boolean(this.centerId);
+        return Boolean(this.centerId) && this.showAll;
     }
 
     get addingLocation() {
@@ -1153,6 +1216,14 @@ export default class KvellSetup extends LightningElement {
                 confirmLabel: again ? `Yes, remove ${label} on all ${days} days` : `Yes, remove ${label}`
             };
         });
+    }
+
+    get addSpecialClass() {
+        return `kv-button${this.hasSpecialDays || this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`; // SHOW-142
+    }
+
+    get addReasonClass() {
+        return `kv-button${this.reasonsDraft.length ? ' kv-button_secondary' : ''} kv-focus`; // SHOW-142
     }
 
     get hasSpecialDays() {

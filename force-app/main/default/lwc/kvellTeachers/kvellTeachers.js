@@ -1150,6 +1150,7 @@ export function buildView(state) {
         listLabel: Word('teachers', words),
         groups,
         hasGroups: groups.length > 0,
+        addClass: `kv-button${teachers.length ? ' kv-button_secondary' : ''} kv-focus`, // SHOW-142
         emptyText: teachers.length ? `No ${word('teachers', words)} match "${query.trim()}".` : `No ${word('teachers', words)} yet.`,
         editor: editorView(state, words, data?.center),
         schedule: draft?.id ? scheduleView(state, words, rooms, roomsById) : null,

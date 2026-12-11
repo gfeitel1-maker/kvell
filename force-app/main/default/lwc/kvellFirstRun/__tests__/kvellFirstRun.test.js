@@ -42,11 +42,11 @@ describe('SETUP-61 the steps of the first setup, and what each still lacks', () 
     test('SETUP-61 the center step says plainly which of its details are missing', async () => {
         const el = render(empty({ name: ' ', openWeekdays: [], specialDays: [] }));
         expect(rows(el)[0]).toEqual(['The center', "Still missing: the center's name, opening and closing times, the days it opens and its time zone.", '', 'step']);
-        expect([$(el, '.about'), $(el, '[data-action="by-hand"]').textContent]).toEqual([null, 'Go to Setup']);
+        expect([$(el, '.about'), $(el, '[data-action="by-hand"]')]).toEqual([null, null]);
         expect($$(el, '.held li')).toHaveLength(0);
         const named = render(empty({ name: 'Maple Street', openTime: '07:00', closeTime: '18:00', openWeekdays: [1] }));
         expect(rows(named)[0][1]).toBe('Still missing: its time zone.');
-        expect($$(named, '.held li').map((li) => li.textContent)).toEqual(['Maple Street', 'Open 7:00 AM to 6:00 PM']);
+        expect($$(named, '.held li')).toHaveLength(0); // its own fields show what it holds
     });
 
     test('SETUP-61 rooms without an age group, age groups without a ratio and teachers without a usual week are named', async () => {
@@ -130,7 +130,7 @@ describe('SETUP-62 each step is filled by hand or from the spreadsheet, and can 
         await flush();
         expect($(el, 'c-kvell-import')).toBeNull();
         expect(el.isStillSaving()).toBe(false);
-        // The teachers step goes to Teachers; the center to Setup, with no spreadsheet offered.
+        // The teachers step goes to Teachers; the center is filled in right here, with no spreadsheet offered.
         $$(el, '.kv-row')[3].click();
         await flush();
         $(el, '[data-action="by-hand"]').click();
@@ -138,8 +138,14 @@ describe('SETUP-62 each step is filled by hand or from the spreadsheet, and can 
         await flush();
         expect($(el, '[data-action="import"]')).toBeNull();
         expect($(el, '.actions .kv-label')).toBeNull();
-        $(el, '[data-action="by-hand"]').click();
-        expect(moves.mock.calls.map((c) => c[0].detail.screen)).toEqual(['rooms', 'teachers', 'setup']);
+        expect(moves.mock.calls.map((c) => c[0].detail.screen)).toEqual(['rooms', 'teachers']);
+        const form = $(el, 'c-kvell-setup');
+        expect([form.centerOnly, form.data, form.saved]).toEqual([true, el.data, { token: 'import-7', ok: true }]);
+        // Saved as it is typed: the change goes to the frame, and the step stays though it is now done.
+        form.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: {}, token: 'setup-9' } } }));
+        expect(saves.mock.calls[1][0].detail.change.token).toBe('setup-9');
+        await flush();
+        expect($(el, '.step-title').textContent).toBe('The center');
     });
 
     test('SETUP-62 records arriving move each step on by themselves', async () => {

@@ -16,7 +16,7 @@
         <section class="part" data-list="own" aria-labelledby="own-title">
             <div class="kv-list-head">
                 <h3 class="kv-title" id="own-title">{ownTitle}</h3>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="add-own" onclick={addOwn}>{addOwnLabel}</button>
+                <button class={addOwnClass} data-action="add-own" onclick={addOwn}>{addOwnLabel}</button>
             </div>
             <p class="kv-label intro">{ownNote}</p>
             <template lwc:if={hasOwn}>

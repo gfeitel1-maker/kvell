@@ -158,9 +158,9 @@ export function placingTitle(placing, program, placeLabel) {
     return placing.fixedProgram ? `Place ${name} on a day` : placeLabel;
 }
 
-/** A start or end left blank takes the program's own time. */
-export function usualHint(time) {
-    return minutesOf(time) !== null ? `Leave blank for ${clock(time)}.` : 'Leave blank for the usual time.';
+/** A start or end left blank takes the program's own time, shown faintly in the box. */
+export function usualTime(time) {
+    return minutesOf(time) !== null ? clock(time) : 'Usual time';
 }
 
 export function placingRepeatNote(data, placing) {

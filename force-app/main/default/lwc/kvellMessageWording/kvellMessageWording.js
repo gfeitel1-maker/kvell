@@ -253,6 +253,10 @@ export default class KvellMessageWording extends LightningElement {
         });
     }
 
+    get addOwnClass() {
+        return `kv-button${this.hasOwn ? ' kv-button_secondary' : ''} kv-focus`; // SHOW-142
+    }
+
     get hasOwn() {
         return this.ownRows.length > 0;
     }

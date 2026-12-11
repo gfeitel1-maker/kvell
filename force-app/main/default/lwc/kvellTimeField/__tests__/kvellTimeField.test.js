@@ -197,3 +197,19 @@ describe('SETUP-77 one time field: typed any way, shown the Kvell way', () => {
         expect(el.shadowRoot.activeElement).toBe(input(el));
     });
 });
+
+describe('SHOW-142 what a blank time stands for', () => {
+    test('SHOW-142 it shows faintly inside the box, is never taken as typed, and the arrow keys start from it', async () => {
+        const el = make({ value: '', placeholder: '9:00 AM' });
+        const heard = jest.fn();
+        el.addEventListener('change', heard);
+        expect([input(el).placeholder, input(el).value, el.value]).toEqual(['9:00 AM', '', '']);
+        await type(el, '');
+        expect([heard.mock.calls.length, el.value]).toEqual([0, '']);
+        input(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+        expect(el.value).toBe('09:05');
+        const nap = make({ value: '', placeholder: 'No nap' });
+        input(nap).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+        expect(nap.value).toBe('07:05');
+    });
+});

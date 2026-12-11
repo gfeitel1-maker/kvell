@@ -432,6 +432,15 @@ export default class KvellRooms extends LightningElement {
         return youngestFirst(this.groupList, this.roomList);
     }
 
+    // SHOW-142: an empty list's Add is the main button.
+    get addAgeGroupClass() {
+        return `kv-button${this.hasAgeGroups ? ' kv-button_secondary' : ''} kv-focus`;
+    }
+
+    get addRoomClass() {
+        return `kv-button${this.hasAgeGroups && !this.roomList.length ? '' : ' kv-button_secondary'} kv-focus`;
+    }
+
     get hasAgeGroups() {
         return this.groupList.length > 0;
     }
@@ -532,16 +541,18 @@ export default class KvellRooms extends LightningElement {
             invalid: this.errors[key] ? 'true' : 'false',
             describedBy: [this.errors[key] ? `error-${key}` : '', hint ? `hint-${key}` : ''].filter(Boolean).join(' ') || null
         });
+        const noNap = d.napStart || d.napEnd ? '' : `No ${word('nap', w)}`;
+        const blankAs = (f, placeholder) => ({ ...f, placeholder });
         if (this.isRoomEditor) {
             return {
                 name: field('name', 'Name', '', true),
                 displayOrder: field('displayOrder', 'Display order', 'Lower numbers come first.'),
                 childCount: field('childCount', 'Child count', `The most children in the ${word('room', w)}.`, true),
-                napStart: field('napStart', `${Word('nap', w)} start`, `Leave blank for no ${word('nap', w)}.`),
-                napEnd: field('napEnd', `${Word('nap', w)} end`),
-                // ROOMS-40: blank is the center's, said with the center's own time.
-                openTime: field('openTime', 'Opens', this.centerTimeHint('openTime')),
-                closeTime: field('closeTime', 'Closes', this.centerTimeHint('closeTime'))
+                napStart: blankAs(field('napStart', `${Word('nap', w)} start`), noNap),
+                napEnd: blankAs(field('napEnd', `${Word('nap', w)} end`), noNap),
+                // ROOMS-40: blank is the center's, its time shown faintly in the box.
+                openTime: blankAs(field('openTime', 'Opens'), this.centerTime('openTime')),
+                closeTime: blankAs(field('closeTime', 'Closes'), this.centerTime('closeTime'))
             };
         }
         // ROOMS-45 (D114): "Room Ratio" and "Nap Ratio", each children per teacher, with no line on
@@ -553,10 +564,10 @@ export default class KvellRooms extends LightningElement {
         };
     }
 
-    /** "Leave blank for the center's 7:00 AM." (ROOMS-40). */
-    centerTimeHint(key) {
+    /** The center's time a blank one stands for (ROOMS-40). */
+    centerTime(key) {
         const time = this.data?.center?.[key];
-        return TIME.test(time ?? '') ? `Leave blank for the center's ${clock(time)}.` : "Leave blank for the center's time.";
+        return TIME.test(time ?? '') ? clock(time) : '';
     }
 
     get draftActive() {
