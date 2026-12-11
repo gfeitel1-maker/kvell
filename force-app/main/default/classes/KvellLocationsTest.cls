@@ -13,8 +13,11 @@ private class KvellLocationsTest {
         return Time.newInstance(h, 0, 0, 0);
     }
 
-    @TestSetup
-    static void twoLocations() {
+    /**
+     * Called by each test, not @TestSetup: in a check-only deploy that adds Center__c, an admin was
+     * refused any change to a record made in @TestSetup, though not to one made in the test itself.
+     */
+    private static void twoLocations() {
         // Maple is made first, so "the first by Id" (Maple) and "the first by name" (Birch) differ.
         fill(KvellTestLocations.add('Maple Example', 'America/Los_Angeles'));
         fill(KvellTestLocations.add('Birch Example', 'America/New_York'));
@@ -112,6 +115,7 @@ private class KvellLocationsTest {
     // DATA-39 DATA-40
     @IsTest
     static void aLoadReadsOneLocationAndNothingOfAnotherButItsName() {
+        twoLocations();
         Map<String, Object> maples;
         Map<String, Object> firsts;
         Map<String, Object> strangers;
@@ -141,6 +145,7 @@ private class KvellLocationsTest {
     // DATA-40
     @IsTest
     static void aRequestChangingOneOfAnotherLocationNeverBringsItIn() {
+        twoLocations();
         Id birchId = birch();
         Kvell_Request__c mine = new Kvell_Request__c(Id = one('Kvell_Request__c', birchId), Replaces__c = one('Kvell_Request__c', maple()));
         update mine;
@@ -154,6 +159,7 @@ private class KvellLocationsTest {
     // DATA-40
     @IsTest
     static void withNoLocationYetALoadIsEmpty() {
+        twoLocations();
         removeEverything();
         Map<String, Object> loaded;
         System.runAs(admin()) {
@@ -169,6 +175,7 @@ private class KvellLocationsTest {
     // HIST-21 HIST-22
     @IsTest
     static void aNewRecordBelongsToTheLocationTheChangeIsAt() {
+        twoLocations();
         Id mapleId = maple();
         Map<String, Object> result;
         System.runAs(admin()) {
@@ -182,6 +189,7 @@ private class KvellLocationsTest {
     // HIST-22
     @IsTest
     static void aChangeThatDoesNotSayWhichLocationIsRefusedNeverGuessed() {
+        twoLocations();
         Map<String, Object> unsaid;
         Map<String, Object> unknown;
         List<Object> steps = new List<Object>{ create('Kvell_Teacher__c', new Map<String, Object>{ 'Name' => 'New Example', 'Role__c' => 'Lead' }) };
@@ -210,6 +218,7 @@ private class KvellLocationsTest {
     // HIST-21 D126
     @IsTest
     static void aChangeThatRemovesAnotherLocationsRecordIsRefusedWhateverItIs() {
+        twoLocations();
         Id there = maple();
         List<Object> steps = new List<Object>();
         for (String o : KINDS) steps.add(step('delete', o, one(o, there), new Map<String, Object>()));
@@ -221,6 +230,7 @@ private class KvellLocationsTest {
     // HIST-21 D126
     @IsTest
     static void aChangeThatChangesAnotherLocationsRecordIsRefusedWhateverItIs() {
+        twoLocations();
         Id there = maple();
         List<Object> steps = new List<Object>();
         for (String o : KINDS) steps.add(step('update', o, one(o, there), new Map<String, Object>()));
@@ -233,6 +243,7 @@ private class KvellLocationsTest {
     // HIST-21 D126
     @IsTest
     static void aChangeThatPointsAtAnotherLocationsRecordIsRefusedWhateverItIs() {
+        twoLocations();
         Id here = birch();
         Id there = maple();
         Id myTeacher = one('Kvell_Teacher__c', here);
@@ -286,6 +297,7 @@ private class KvellLocationsTest {
     // HIST-21
     @IsTest
     static void whatAStepTakesWithItIsHeldToTheLocationToo() {
+        twoLocations();
         // Only a record saved outside Kvell could cross the line; the door still refuses to take it along.
         Id here = birch();
         Id there = maple();
@@ -304,6 +316,7 @@ private class KvellLocationsTest {
     // SETUP-98 HIST-22 HIST-23
     @IsTest
     static void aLocationIsAddedOnItsOwnAndCanNotBeUndone() {
+        twoLocations();
         Map<String, Object> cedar = create('Kvell_Center__c', new Map<String, Object>{
             'Name' => 'Cedar Example', 'Open_Time__c' => '07:00', 'Close_Time__c' => '18:00', 'Open_Weekdays__c' => 'Monday', 'Time_Zone__c' => 'America/Chicago'
         });
@@ -330,6 +343,7 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void undoStaysInItsLocation() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         Id room = one('Kvell_Room__c', mapleId);
@@ -351,6 +365,7 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void undoMakesARemovedRecordAgainInItsLocation() {
+        twoLocations();
         Id mapleId = maple();
         Id day = one('Kvell_Special_Day__c', mapleId);
         System.runAs(admin()) {
@@ -366,6 +381,7 @@ private class KvellLocationsTest {
     // ACCESS-40 ACCESS-20
     @IsTest
     static void anAdminMayChangeAndRemoveWhatAnotherMadeWithNoViewAllOrModifyAll() {
+        twoLocations();
         Id birchId = birch();
         System.runAs(admin()) {
             for (String o : new List<String>{ 'Kvell_Special_Day__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c' }) {
@@ -382,6 +398,7 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void theHistoryAndWhatIsNewAreTheLocationsOwn() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         insert new List<Kvell_Change__c>{
@@ -412,6 +429,7 @@ private class KvellLocationsTest {
     // HIST-23 D48
     @IsTest
     static void aRefusalUsesTheLocationsOwnWordsAndClock() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         update new Kvell_Center__c(Id = mapleId, Words__c = '{"cover":"fill-in","location":"campus"}');
@@ -439,6 +457,7 @@ private class KvellLocationsTest {
     // MSG-51
     @IsTest
     static void messagesGoFromOneLocationAndKeepItsHistory() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         Id mine = one('Kvell_Message__c', mapleId);
@@ -476,6 +495,7 @@ private class KvellLocationsTest {
     // API-26
     @IsTest
     static void theConnectorNamesALocationOrIsToldWhichThereAre() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         String which = 'The locations are: Birch Example, Maple Example. Nothing was done.';
@@ -516,6 +536,7 @@ private class KvellLocationsTest {
     // LEAVE-76 D128
     @IsTest
     static void aForwardedEmailGoesToTheLocationOfTheTeacherItIsFrom() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         insert new List<Kvell_Teacher__c>{
@@ -539,6 +560,7 @@ private class KvellLocationsTest {
     // FORM-22 FORM-6
     @IsTest
     static void theFormsLinkSaysWhichLocationAndABadOneSaysNothing() {
+        twoLocations();
         Id mapleId = maple();
         Id theirAna = one('Kvell_Teacher__c', mapleId);
         System.runAs(admin()) {
@@ -555,6 +577,7 @@ private class KvellLocationsTest {
     // FORM-22 FORM-9 FORM-10
     @IsTest
     static void theFormsDailyLimitsAreEachLocationsOwn() {
+        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         List<Kvell_Request__c> many = new List<Kvell_Request__c>();
