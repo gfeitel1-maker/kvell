@@ -90,14 +90,20 @@ export function runsOn(d, day) {
  * A door over `records` (changed in place, so a test can add to them between calls).
  * `start`: the clock's first time (ms); `me`: the signed-in admin's id; `users`: { id: first name }, every
  * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
- * of those who are Kvell admins no longer.
+ * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
+ * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
+ * (desktop/), and its history.
  */
-export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [] } = {}) {
+export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
-    let time = start;
-    let n = 0;
-    const touchedAt = new Map(); // record id -> { at (ms), by }
-    const history = []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
+    let time = saved?.time ?? start;
+    let n = saved?.n ?? 0;
+    const touchedAt = new Map(saved?.touched ?? []); // record id -> { at (ms), by }
+    const history = saved?.history ?? []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
+    /** The clock moved on by `step` ms, and never behind the real one when there is one. */
+    const tick = (step) => {
+        time = clock ? Math.max(time + step, Math.floor(clock() / 1000) * 1000) : time + step;
+    };
     let words = {};
     let actor = me;
     let here = null; // the location the change under way is at
@@ -142,7 +148,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     // ---------- locations (D119, D126) ----------
 
-    const chosen = new Set(); // `${location} ${person}`: the people chosen (ACCESS-43)
+    const chosen = new Set(saved?.chosen ?? []); // `${location} ${person}`: the people chosen (ACCESS-43)
     const opens = (person, c) => !c.Only_People_Chosen__c || overseers.includes(person) || c.OwnerId === person || chosen.has(`${c.Id} ${person}`);
     const open = () => records.centers.filter((c) => opens(actor, c));
     const NONE = `You don't have access to Kvell. Please ask whoever manages it at your center.`;
@@ -653,6 +659,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         history,
         /** Salesforce's time now, as changesSince({ since: null }) gives it. */
         now,
+        /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
+        state() {
+            return { time, n, touched: [...touchedAt], chosen: [...chosen] };
+        },
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {
             time += ms;
@@ -663,6 +673,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          * location: the one asked for, else the first by name (DATA-39).
          */
         load(from, to, location) {
+            tick(0);
             const at = now();
             const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
             const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
@@ -681,7 +692,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 const entries = history.filter((e) => e.location === location);
                 return { records: entries.map((e) => ({ Id: e.id, Label__c: e.label, Area__c: e.area, Action__c: e.action, From_File__c: e.from, CreatedDate: e.at, CreatedBy: { Name: e.by } })), more: false };
             },
-            look: async (location, since) => ({ now: now(), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
+            look: async (location, since) => ({ now: (tick(0), now()), entries: since ? history.filter((e) => e.location === location && e.at > since) : [] }),
             soFar: async (group) => {
                 const entries = history.filter((e) => e.group === group && e.byId === me && records.centers.some((c) => c.Id === e.location));
                 const location = entries.at(-1)?.location;
@@ -710,7 +721,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             }
             words = parsed?.words && typeof parsed.words === 'object' ? parsed.words : {};
             actor = by;
-            time += 1000;
+            tick(1000);
             try {
                 return atomically(() => {
                     if (parsed.undo) return undo(parsed.undo, parsed.location);
@@ -729,7 +740,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          */
         send(ids, label, { by = me, deliver } = {}) {
             actor = by;
-            time += 1000;
+            tick(1000);
             const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
             if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
             here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);

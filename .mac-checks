@@ -1,3 +1,4 @@
 # Kvell's checks before a merge, run on the Mac by `mac-checks` (D107: no GitHub Actions).
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
+node --no-warnings --test desktop/
