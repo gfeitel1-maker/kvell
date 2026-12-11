@@ -276,10 +276,12 @@ export default class KvellSpecialDayEditor extends LightningElement {
         return this.usualTime('closeTime');
     }
 
-    /** What a blank time stands for: the center's, or the chosen rooms' own; "Usual time" when those differ. */
+    /** What a blank time stands for: the center's, or its rooms' own; "Usual time" when those differ. */
     usualTime(key) {
         const usual = this.data?.center?.[key];
-        const chosen = (this.data?.rooms ?? []).filter((r) => this.d.roomIds.includes(r.id));
+        const rooms = this.data?.rooms ?? [];
+        // With none chosen it is for the whole center: every room in use, with its own hours (R24).
+        const chosen = this.d.roomIds.length ? rooms.filter((r) => this.d.roomIds.includes(r.id)) : rooms.filter((r) => r.active !== false);
         const times = new Set(chosen.length ? chosen.map((r) => r[key] || usual) : [usual]);
         const [time] = times;
         return times.size === 1 && time ? clock(time) : 'Usual time';

@@ -49,7 +49,7 @@
                         </select>
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
                     </div>
-                    <div lwc:if={showAll} class="kv-field wide">
+                    <div lwc:if={showEmail} class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in skills/deploy-to-org, never on this screen). -->
                         <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} maxlength="255" placeholder="Not set up yet." aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />

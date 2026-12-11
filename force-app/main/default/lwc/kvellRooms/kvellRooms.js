@@ -541,14 +541,15 @@ export default class KvellRooms extends LightningElement {
             invalid: this.errors[key] ? 'true' : 'false',
             describedBy: [this.errors[key] ? `error-${key}` : '', hint ? `hint-${key}` : ''].filter(Boolean).join(' ') || null
         });
+        const noNap = d.napStart || d.napEnd ? '' : `No ${word('nap', w)}`;
         const blankAs = (f, placeholder) => ({ ...f, placeholder });
         if (this.isRoomEditor) {
             return {
                 name: field('name', 'Name', '', true),
                 displayOrder: field('displayOrder', 'Display order', 'Lower numbers come first.'),
                 childCount: field('childCount', 'Child count', `The most children in the ${word('room', w)}.`, true),
-                napStart: blankAs(field('napStart', `${Word('nap', w)} start`), `No ${word('nap', w)}`),
-                napEnd: blankAs(field('napEnd', `${Word('nap', w)} end`), `No ${word('nap', w)}`),
+                napStart: blankAs(field('napStart', `${Word('nap', w)} start`), noNap),
+                napEnd: blankAs(field('napEnd', `${Word('nap', w)} end`), noNap),
                 // ROOMS-40: blank is the center's, its time shown faintly in the box.
                 openTime: blankAs(field('openTime', 'Opens'), this.centerTime('openTime')),
                 closeTime: blankAs(field('closeTime', 'Closes'), this.centerTime('closeTime'))

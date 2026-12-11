@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { word, Word, count } from 'c/kvellWords';
 import { clock } from 'c/kvellDateTime';
+import { NOT_SAVED_YET } from 'c/kvellAutosave';
 
 const LISTED = 6; // names listed before "and n more"
 const STEPS = ['center', 'ageGroups', 'rooms', 'teachers', 'done'];
@@ -22,6 +23,7 @@ export default class KvellFirstRun extends LightningElement {
     @api saved;
     @api locations = []; // every location the admin can open; with several, this one is named
     chosen = null; // the step chosen; until then the first one not done
+    centerHeld = false; // the center was left with something typed and not saved
     importing = false; // the spreadsheet import shown in place of the step
     focusAfter = null;
 
@@ -143,14 +145,21 @@ export default class KvellFirstRun extends LightningElement {
                 key,
                 label: labels[key],
                 line: key === 'done' ? (left ? `${left} ${left === 1 ? 'step' : 'steps'} still to do` : 'Ready') : done ? summary[key] : missing[key][0],
-                tag: done ? 'Done' : '',
+                tag: key === 'center' && !chosen && this.centerHeld ? NOT_SAVED_YET : done ? 'Done' : '',
                 className: `kv-row kv-focus${chosen ? ' kv-selected' : ''}`,
                 current: chosen ? 'step' : null
             };
         });
     }
 
+    /** Before a step goes: whether the center is left not saved. */
+    leaveCenter() {
+        const form = this.template.querySelector('c-kvell-setup');
+        if (form) this.centerHeld = form.isHeld();
+    }
+
     chooseStep(event) {
+        this.leaveCenter();
         this.chosen = event.currentTarget.dataset.step;
         this.importing = false;
         this.focusAfter = '.step-title';
@@ -194,6 +203,7 @@ export default class KvellFirstRun extends LightningElement {
     }
 
     goNext(event) {
+        this.leaveCenter();
         this.chosen = event.currentTarget.dataset.step;
         this.focusAfter = '.step-title';
     }

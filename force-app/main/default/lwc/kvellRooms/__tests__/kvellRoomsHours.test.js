@@ -52,13 +52,17 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
         expect([labelOf(timeField(el, 'openTime')), labelOf(timeField(el, 'closeTime'))]).toEqual(['Opens', 'Closes']);
         expect(timeField(el, 'openTime').placeholder).toBe('7:00 AM');
         expect(timeField(el, 'closeTime').placeholder).toBe('6:00 PM');
-        expect([timeField(el, 'napStart').placeholder, timeField(el, 'napEnd').placeholder]).toEqual(['No nap', 'No nap']);
+        expect([timeField(el, 'napStart').placeholder, timeField(el, 'napEnd').placeholder]).toEqual(['', '']); // it naps
         expect($(el, '[data-note="hours"]')).toBeNull();
         // A center with no hours set says so plainly.
         const bare = smallCenter();
         const other = render({ ...bare, center: { ...bare.center, openTime: null }, words: { room: 'classroom', ratio: 'ratio' } });
         await choose(other, 'r-tod');
         expect(timeField(other, 'openTime').placeholder).toBe('');
+        // SHOW-142: "No nap" only while both nap times are blank.
+        const awake = render({ ...bare, rooms: bare.rooms.map((r) => ({ ...r, napStart: null, napEnd: null })) });
+        await choose(awake, 'r-tod');
+        expect([timeField(awake, 'napStart').placeholder, timeField(awake, 'napEnd').placeholder]).toEqual(['No nap', 'No nap']);
     });
 
     test('saving sends the hours typed, and a blank one as blank', async () => {

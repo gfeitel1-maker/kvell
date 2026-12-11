@@ -2063,3 +2063,32 @@ describe('SETUP-62 only the center, inside the first setup', () => {
         expect(heard.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Chicago' } });
     });
 });
+
+test('SHOW-142 Add special day and Add reason are the main button only while their list is empty', async () => {
+    const add = async (data, section, button) => {
+        const el = render(data);
+        await flush();
+        el.shadowRoot.querySelector(`[data-section="${section}"]`).click();
+        await flush();
+        return !el.shadowRoot.querySelector(button).classList.contains('kv-button_secondary');
+    };
+    const none = center({ absenceReasons: [], specialDays: [] });
+    expect([await add(none, 'special', '.add-special'), await add(center(), 'special', '.add-special')]).toEqual([true, false]);
+    expect([await add(none, 'reasons', '[data-action="add-reason"]'), await add(center(), 'reasons', '[data-action="add-reason"]')]).toEqual([true, false]);
+});
+
+test('SHOW-142 a special day\'s blank time shows the rooms\' usual time, or "Usual time" when they differ', async () => {
+    const usual = async (change) => {
+        const data = center();
+        data.rooms = data.rooms.map(change);
+        const el = render(data);
+        await flush();
+        el.shadowRoot.querySelector('[data-section="special"]').click();
+        await flush();
+        el.shadowRoot.querySelector('[data-edit="s-mid"]').click();
+        await flush();
+        return el.shadowRoot.querySelector('c-kvell-special-day-editor').shadowRoot.querySelector('[data-special="closeTime"]').placeholder;
+    };
+    expect(await usual((r) => r)).toBe('6:00 PM');
+    expect(await usual((r, i) => (i ? r : { ...r, closeTime: '17:00' }))).toBe('Usual time');
+});

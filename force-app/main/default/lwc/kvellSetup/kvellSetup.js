@@ -167,7 +167,7 @@ export default class KvellSetup extends LightningElement {
         const center = value?.center ?? {};
         this.unknownWeekdays = openWeekdaysOf(center).length !== (center.openWeekdays ?? WEEKDAYS_DEFAULT).length;
         const edits = { ...this.edits };
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const stored = storedOf(key, value);
             if (edits[key]) {
                 const st = follow(edits[key], stored, this.sectionLabel(key));
@@ -218,7 +218,7 @@ export default class KvellSetup extends LightningElement {
             return;
         }
         const records = this.source ?? {};
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const st = this.edits[key];
             const about = aboutFor(st?.saves, value);
             if (!about) continue;
@@ -287,12 +287,12 @@ export default class KvellSetup extends LightningElement {
     overall(said) {
         if (said !== SAVED) return said;
         if (this.anyWaiting()) return SAVING;
-        if (SECTIONS.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
+        if (this.keys.some((k) => heldReason(this.edits[k]) === 'refused') || heldReason(this.special) === 'refused') return NOT_SAVED_YET;
         return SAVED;
     }
 
     anyWaiting() {
-        return SECTIONS.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
+        return this.keys.some((k) => isWaiting(this.edits[k])) || isWaiting(this.special) || waiting(this.saves);
     }
 
     get words() {
@@ -359,6 +359,22 @@ export default class KvellSetup extends LightningElement {
                 unsaved: held ? NOT_SAVED_YET : ''
             };
         });
+    }
+
+    /** The sections this copy holds: only the center inside the first setup, so it never touches Setup's other drafts. */
+    get keys() {
+        return this.centerOnly ? ['center'] : SECTIONS;
+    }
+
+    /** A change here is held, not saved yet (the first setup says so once the admin moves on). */
+    @api
+    isHeld() {
+        return Boolean(heldReason(this.edits.center));
+    }
+
+    /** Inside the first setup the email address shows only while one typed in Setup is held, so it can be fixed. */
+    get showEmail() {
+        return this.showAll || this.centerDraft.kvellEmail !== storedOf('center', this.source).kvellEmail;
     }
 
     get showAll() {
@@ -448,7 +464,7 @@ export default class KvellSetup extends LightningElement {
      */
     disconnectedCallback() {
         let away = this.saves;
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const st = this.edits[key];
             if (notSaved(st)) keep(`setup:${key}`, keptOf(st));
             else letGo(`setup:${key}`);
@@ -458,7 +474,7 @@ export default class KvellSetup extends LightningElement {
             this.keepSpecial(this.special);
             away = merge(away, this.special.saves);
         }
-        keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
+        if (this.showAll) keep('setup:newReason', { draft: { text: this.newReason }, baseline: { text: '' } });
         handOff(away);
         this.saves = NO_SAVES;
     }
@@ -468,10 +484,28 @@ export default class KvellSetup extends LightningElement {
      * section or special day takes its own back and nothing is sent twice (SHOW-134).
      */
     connectedCallback() {
-        this.saves = merge(this.saves, takeOrphans((key) => key.startsWith('setup:') || key.startsWith('specialDay:')));
+        this.takeSaves();
+        // The other copy of these fields (Today's first setup, or Setup) may be closing in this same
+        // step, and hands over what it held only once it has gone: look again then.
+        Promise.resolve().then(() => this.isConnected && this.takeLate());
+    }
+
+    takeLate() {
+        this.takeSaves();
+        for (const key of this.keys) {
+            const st = this.edits[key];
+            const back = kept(`setup:${key}`);
+            if (!st || !back || isWaiting(st) || hasChanges(st.ed)) continue;
+            this.edits = { ...this.edits, [key]: follow(resume(back), storedOf(key, this.source), this.sectionLabel(key)) };
+            this.resumeLater = [...this.resumeLater, key];
+        }
+    }
+
+    takeSaves() {
+        this.saves = merge(this.saves, takeOrphans((key) => (this.centerOnly ? key === 'setup:center' : key.startsWith('setup:') || key.startsWith('specialDay:'))));
         const edits = { ...this.edits };
         let taken = false;
-        for (const key of SECTIONS) {
+        for (const key of this.keys) {
             const back = takeBack(this.saves, `setup:${key}`, edits[key]?.ed?.baseline ?? storedOf(key, this.source));
             if (!back.st) continue;
             this.saves = back.saves;
