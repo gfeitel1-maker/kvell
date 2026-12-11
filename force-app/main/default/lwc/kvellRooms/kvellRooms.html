@@ -4,7 +4,7 @@
             <section class="kv-card kv-surface list" data-list="ageGroups" aria-labelledby="groups-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="groups-title" aria-label={ageGroupsName}>{ageGroupsTitle} · {ageGroupsCount}</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
+                    <button class={addAgeGroupClass} data-action="add-age-group" onclick={addAgeGroup}>{addAgeGroupLabel}</button>
                 </div>
                 <template lwc:if={hasAgeGroups}>
                     <template for:each={ageGroups} for:item="group">
@@ -20,7 +20,7 @@
             <section class="kv-card kv-surface list" data-list="rooms" aria-labelledby="rooms-title">
                 <div class="kv-list-head">
                     <h2 class="kv-title" id="rooms-title" aria-label={roomsName}>{roomsTitle} · {roomsCount}</h2>
-                    <button class="kv-button kv-button_secondary kv-focus" data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
+                    <button class={addRoomClass} data-action="add-room" onclick={addRoom}>{addRoomLabel}</button>
                 </div>
                 <div class="find">
                     <label class="kv-field">
@@ -86,15 +86,15 @@
                         </div>
                     </div>
                     <div class="kv-pair">
-                        <c-kvell-time-field data-field="openTime" label={fields.openTime.label} hint={fields.openTime.hint} value={fields.openTime.value}
+                        <c-kvell-time-field data-field="openTime" label={fields.openTime.label} placeholder={fields.openTime.placeholder} value={fields.openTime.value}
                             error={fields.openTime.error} data-invalid={fields.openTime.invalid} onchange={finishField}></c-kvell-time-field>
-                        <c-kvell-time-field data-field="closeTime" label={fields.closeTime.label} hint={fields.closeTime.hint} value={fields.closeTime.value}
+                        <c-kvell-time-field data-field="closeTime" label={fields.closeTime.label} placeholder={fields.closeTime.placeholder} value={fields.closeTime.value}
                             error={fields.closeTime.error} data-invalid={fields.closeTime.invalid} onchange={finishField}></c-kvell-time-field>
                     </div>
                     <div class="kv-pair">
-                        <c-kvell-time-field data-field="napStart" label={fields.napStart.label} hint={fields.napStart.hint} value={fields.napStart.value}
+                        <c-kvell-time-field data-field="napStart" label={fields.napStart.label} placeholder={fields.napStart.placeholder} value={fields.napStart.value}
                             error={fields.napStart.error} data-invalid={fields.napStart.invalid} onchange={finishField}></c-kvell-time-field>
-                        <c-kvell-time-field data-field="napEnd" label={fields.napEnd.label} hint={fields.napEnd.hint} value={fields.napEnd.value}
+                        <c-kvell-time-field data-field="napEnd" label={fields.napEnd.label} placeholder={fields.napEnd.placeholder} value={fields.napEnd.value}
                             error={fields.napEnd.error} data-invalid={fields.napEnd.invalid} onchange={finishField}></c-kvell-time-field>
                     </div>
                     <fieldset class="kv-fieldset">

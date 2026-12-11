@@ -2,7 +2,7 @@ import { LightningElement, api } from 'lwc';
 import { Word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
-import { shortDate } from 'c/kvellDateTime';
+import { clock, shortDate } from 'c/kvellDateTime';
 import { NOT_SAVED_YET, SAVING, start, resume, finish, answer, follow, isWaiting, madeFrom } from 'c/kvellAutosave';
 import { kept, letGo } from 'c/kvellDraft';
 import { idsOf, madeBy, aboutFor, waitingFor, forget, waiting } from 'c/kvellSaveTracker';
@@ -266,6 +266,23 @@ export default class KvellSpecialDayEditor extends LightningElement {
 
     get hoursOpen() {
         return !this.d.closed;
+    }
+
+    get usualOpen() {
+        return this.usualTime('openTime');
+    }
+
+    get usualClose() {
+        return this.usualTime('closeTime');
+    }
+
+    /** What a blank time stands for: the center's, or the chosen rooms' own; "Usual time" when those differ. */
+    usualTime(key) {
+        const usual = this.data?.center?.[key];
+        const chosen = (this.data?.rooms ?? []).filter((r) => this.d.roomIds.includes(r.id));
+        const times = new Set(chosen.length ? chosen.map((r) => r[key] || usual) : [usual]);
+        const [time] = times;
+        return times.size === 1 && time ? clock(time) : 'Usual time';
     }
 
     get closedChoice() {

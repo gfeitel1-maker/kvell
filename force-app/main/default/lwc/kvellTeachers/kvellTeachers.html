@@ -3,7 +3,7 @@
         <section class="list kv-card kv-surface" aria-label={view.listLabel}>
             <div class="kv-list-head">
                 <h2 class="kv-title" aria-label={view.listName}>{view.listTitle} · {view.listCount}</h2>
-                <button class="kv-button kv-button_secondary kv-focus" data-action="add" onclick={addTeacher}>{view.addLabel}</button>
+                <button class={view.addClass} data-action="add" onclick={addTeacher}>{view.addLabel}</button>
             </div>
             <div class="find">
                 <label class="kv-field">

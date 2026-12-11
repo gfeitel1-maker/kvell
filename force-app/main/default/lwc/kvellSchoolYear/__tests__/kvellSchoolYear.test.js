@@ -367,8 +367,8 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await click(el, '[data-save="special"]');
         const close = () => $(el, '[data-special="closeTime"]');
         expect(shownError(close())).toBe("This can't be later than the usual 6:00 PM.");
-        // Its hint, then its error, describe the box (inside Kvell's time field, SETUP-77).
-        expect(descriptionOf(close())).toEqual([close().hint, "This can't be later than the usual 6:00 PM."]);
+        // Its error describes the box (inside Kvell's time field, SETUP-77).
+        expect(descriptionOf(close())).toEqual(["This can't be later than the usual 6:00 PM."]);
         await type($(el, '[data-special="closeTime"]'), '12:02');
         await click(el, '[data-save="special"]');
         expect(shownError(close())).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');

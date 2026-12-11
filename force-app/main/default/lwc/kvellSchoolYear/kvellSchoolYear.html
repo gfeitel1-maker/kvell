@@ -44,7 +44,7 @@
                 <section class="kv-card kv-surface programs" aria-labelledby="programs-title">
                     <div class="kv-list-head">
                         <h2 id="programs-title" class="kv-title">{programsTitle}</h2>
-                        <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
+                        <button class={addProgramClass} data-action="add-program" onclick={addProgram}>{addProgramLabel}</button>
                     </div>
                     <div lwc:if={hasPrograms} class="program-list">
                         <template for:each={programRows} for:item="p">
@@ -291,8 +291,8 @@
                         <c-kvell-date-field lwc:if={placingDateField} data-place="date" label="Date (required)" required value={placing.date} today={today} error={placeErrors.date} data-invalid={placeInvalid.date} onchange={editPlacing}></c-kvell-date-field>
                         <p lwc:elseif={placeErrors.date} class="kv-error focus-error" tabindex="-1" data-invalid="true">{placeErrors.date}</p>
                         <div class="kv-pair">
-                            <c-kvell-time-field data-place="start" label="Starts at" hint={placingStartHint} value={placing.start} error={placeErrors.start} data-invalid={placeInvalid.start} onchange={editPlacing}></c-kvell-time-field>
-                            <c-kvell-time-field data-place="end" label="Ends at" hint={placingEndHint} value={placing.end} error={placeErrors.end} data-invalid={placeInvalid.end} onchange={editPlacing}></c-kvell-time-field>
+                            <c-kvell-time-field data-place="start" label="Starts at" placeholder={placingStartUsual} value={placing.start} error={placeErrors.start} data-invalid={placeInvalid.start} onchange={editPlacing}></c-kvell-time-field>
+                            <c-kvell-time-field data-place="end" label="Ends at" placeholder={placingEndUsual} value={placing.end} error={placeErrors.end} data-invalid={placeInvalid.end} onchange={editPlacing}></c-kvell-time-field>
                         </div>
                         <div class="repeat">
                             <label class="kv-check"><input type="checkbox" class="kv-focus" data-place="repeats" checked={placing.repeats} onchange={togglePlacingRepeat} />{placingRepeatLabel}</label>

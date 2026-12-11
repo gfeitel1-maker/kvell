@@ -168,8 +168,9 @@ export default class KvellFirstRun extends LightningElement {
             key,
             title: label,
             number: `Step ${index + 1} of ${STEPS.length}`,
-            missing: (missing[key] ?? []).map((text, i) => ({ key: `${key}-${i}`, text })),
-            held: listed(held[key] ?? []),
+            missing: (key === 'center' ? [] : missing[key] ?? []).map((text, i) => ({ key: `${key}-${i}`, text })),
+            held: listed(key === 'center' ? [] : held[key] ?? []), // the center's own fields show what it has and lacks
+            isCenter: key === 'center',
             next: next ? `Next: ${this.steps[index + 1].label}` : '',
             nextStep: next ?? ''
         };
@@ -178,7 +179,6 @@ export default class KvellFirstRun extends LightningElement {
             ageGroups: `How many children one ${w('teacher')} may have in each ${w('ageGroup')}.`
         };
         const byHand = {
-            center: { screen: 'setup', label: 'Go to Setup' },
             ageGroups: { screen: 'rooms', label: `Go to ${Word('rooms', this.words)}` },
             rooms: { screen: 'rooms', label: `Go to ${Word('rooms', this.words)}` },
             teachers: { screen: 'teachers', label: `Go to ${Word('teachers', this.words)}` }
@@ -223,6 +223,12 @@ export default class KvellFirstRun extends LightningElement {
     /** An import made from here is the center being set up: it drafts no messages to teachers (IMPORT-32). */
     get settingUp() {
         return true;
+    }
+
+    /** Saved as it is typed: the step stays open until the admin moves on. */
+    saveCenter(event) {
+        this.chosen = 'center';
+        this.passSave(event);
     }
 
     passSave(event) {

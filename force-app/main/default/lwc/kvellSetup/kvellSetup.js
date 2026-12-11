@@ -125,6 +125,8 @@ export default class KvellSetup extends LightningElement {
     @api today;
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
     @api access; // who can open this one (kvellWhoOpens)
+    @api centerOnly = false; // only the center's own fields, inside the first setup's card (SETUP-62)
+    pressed = false; // Enter or Try again was pressed, so boxes not reached yet say what they need
     newLocation = null; // Add a location: the name being typed, or null while it isn't open
     locationError = '';
     locationToken = null; // the one sent, waiting for its answer
@@ -359,6 +361,18 @@ export default class KvellSetup extends LightningElement {
         });
     }
 
+    get showAll() {
+        return !this.centerOnly;
+    }
+
+    get frameClass() {
+        return this.centerOnly ? '' : 'setup kv-enter';
+    }
+
+    get formClass() {
+        return this.centerOnly ? 'form form_inside' : 'form kv-card kv-surface';
+    }
+
     get isCenter() {
         return this.section === 'center';
     }
@@ -480,6 +494,8 @@ export default class KvellSetup extends LightningElement {
 
     /** Changes held unsent in the open section: "Not saved yet" beside Cancel, and Try again when refused. */
     get sectionUnsaved() {
+        // First setup: still being filled in isn't something to cancel (SETUP-62).
+        if (this.centerOnly && !this.sectionRefused && !hasErrors(this.errors)) return false;
         return Boolean(heldReason(this.edits[this.section]));
     }
 
@@ -502,7 +518,8 @@ export default class KvellSetup extends LightningElement {
         if (key === 'words') this.askingDefaults = false;
         if (key === 'reasons') this.addErrors = {};
         this.status = 'Changes discarded.';
-        this.focusAfter = '[data-heading]';
+        this.focusAfter = this.centerOnly ? '[data-field="name"]' : '[data-heading]';
+        this.pressed = false;
     }
 
     tryAgain() {
@@ -535,6 +552,7 @@ export default class KvellSetup extends LightningElement {
     finishSection(section, focus = false) {
         const st = this.edits[section];
         if (!st) return;
+        if (focus) this.pressed = true;
         const checks = { center: () => this.checkCenter(), words: () => this.checkWords(), reasons: () => this.checkReasons(), channels: () => this.checkChannels() };
         const made = checks[section]();
         // Asked for by hand (Enter, Try again) with nothing changed, what is held is still checked, so its problems are said.
@@ -579,7 +597,14 @@ export default class KvellSetup extends LightningElement {
     /** The open section's errors (and the new reason's, on the reasons). */
     get errors() {
         const own = SECTIONS.includes(this.section) ? this.edits[this.section]?.errors ?? NO_ERRORS : NO_ERRORS;
+        if (this.centerOnly && !this.pressed) return this.reached(own);
         return this.isReasons ? { ...own, ...this.addErrors } : own;
+    }
+
+    /** First setup: a box still blank, as it was, isn't wrong yet; the step says what is missing (SETUP-61). */
+    reached(errors) {
+        const { draft, baseline } = this.edits.center.ed;
+        return Object.fromEntries(Object.entries(errors).filter(([key, text]) => text && (draft[key]?.length || baseline[key]?.length)));
     }
 
     // ---------- the center ----------
@@ -620,7 +645,7 @@ export default class KvellSetup extends LightningElement {
     // ---------- adding a location (SETUP-98) ----------
 
     get canAddLocation() {
-        return Boolean(this.centerId);
+        return Boolean(this.centerId) && this.showAll;
     }
 
     get addingLocation() {
@@ -1153,6 +1178,14 @@ export default class KvellSetup extends LightningElement {
                 confirmLabel: again ? `Yes, remove ${label} on all ${days} days` : `Yes, remove ${label}`
             };
         });
+    }
+
+    get addSpecialClass() {
+        return `kv-button${this.hasSpecialDays || this.editing ? ' kv-button_secondary' : ''} kv-focus add-special`; // SHOW-142
+    }
+
+    get addReasonClass() {
+        return `kv-button${this.reasonsDraft.length ? ' kv-button_secondary' : ''} kv-focus`; // SHOW-142
     }
 
     get hasSpecialDays() {

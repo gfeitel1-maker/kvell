@@ -21,7 +21,7 @@ import {
 } from './programs';
 import {
     PLACING_RELATED, placingKey, newPlacing, placedDraft, programsByDate, placedWords, placedDates, coversTakenOff, coversCount, withCovers, coversGone,
-    chosenProgramRows, placingOptions, placingTitle, usualHint, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, placedWhen, coversDropped
+    chosenProgramRows, placingOptions, placingTitle, usualTime, placingRepeatNote, noProgramsToPlace, placingRecord, placedSaved, placedWhen, coversDropped
 } from './placing';
 
 export { programFacts };
@@ -907,6 +907,10 @@ export default class KvellSchoolYear extends LightningElement {
         return programRows({ data: this.source, from: this.from, to: this.to, today: this.today, chosenId: this.programId });
     }
 
+    get addProgramClass() {
+        return `kv-button${this.hasPrograms ? ' kv-button_secondary' : ''} kv-button_small kv-focus`; // SHOW-142
+    }
+
     get hasPrograms() {
         return this.programs.length > 0;
     }
@@ -1448,12 +1452,12 @@ export default class KvellSchoolYear extends LightningElement {
         return noProgramsToPlace(this.hasPrograms, this.words);
     }
 
-    get placingStartHint() {
-        return usualHint(this.placingProgram?.start);
+    get placingStartUsual() {
+        return usualTime(this.placingProgram?.start);
     }
 
-    get placingEndHint() {
-        return usualHint(this.placingProgram?.end);
+    get placingEndUsual() {
+        return usualTime(this.placingProgram?.end);
     }
 
     get placingRepeatLabel() {

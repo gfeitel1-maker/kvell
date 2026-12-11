@@ -348,7 +348,7 @@ describe('SETUP-86 placing a special program on days', () => {
         await click(el, '[data-action="place-it"]');
         const first = { programId: 'p-club', date: '2026-12-10', start: null, end: null };
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'programDay', record: first }]);
-        expect($(el, 'c-kvell-time-field[data-place="start"]').hint).toBe('Leave blank for 3:30 PM.');
+        expect($(el, 'c-kvell-time-field[data-place="start"]').placeholder).toBe('3:30 PM');
         await type($(el, 'c-kvell-time-field[data-place="end"]'), '17:00');
         expect(text(el, '.placing .repeat .kv-check')).toBe('Repeats every Thursday');
         await tick($(el, '[data-place="repeats"]'));

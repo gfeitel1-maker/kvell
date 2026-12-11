@@ -8,7 +8,7 @@ import { fieldIds, shownError, describedBy, takeValue, typing, commit, focusInpu
  * admin leaves it or presses Enter. The arrow keys move it by 5 minutes. Its label, hint and error
  * sit inside it, so they describe the box for screen readers (a label outside a shadow root can't).
  *
- * Inputs: `label`, `value` ("HH:MM" or ''), `hint`, `error` (the screen's own error, shown first),
+ * Inputs: `label`, `value` ("HH:MM" or ''), `hint`, `placeholder` (what a blank one stands for), `error` (the screen's own error, shown first),
  * `required`, `disabled`, `invalid` (marked wrong, its words elsewhere), `sharedError` (the words of
  * an error shown under the other box of a pair, read with this one too but not shown twice). It fires `change` (not bubbling) when the value changes, so a screen's
  * handler reads `event.target.value` and `event.target.dataset` as from a native box. Text it can't
@@ -21,6 +21,8 @@ export default class KvellTimeField extends LightningElement {
 
     @api label = '';
     @api hint = '';
+    /** What a blank box stands for, shown faintly inside it ("7:00 AM"). */
+    @api placeholder = '';
     @api error = '';
     @api required = false;
     @api disabled = false;
@@ -101,7 +103,7 @@ export default class KvellTimeField extends LightningElement {
             if (this.editing) this.commit();
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             event.preventDefault();
-            const now = readTime(this.text) || this._value || '07:00';
+            const now = readTime(this.text) || this._value || readTime(this.placeholder) || '07:00';
             const [h, m] = now.split(':').map(Number);
             // To the next 5-minute mark up or down (7:32 goes to 7:35 or 7:30), round the clock.
             const total = h * 60 + m;

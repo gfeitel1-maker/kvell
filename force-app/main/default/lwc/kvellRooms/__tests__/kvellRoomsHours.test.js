@@ -2,7 +2,7 @@ import { createElement } from 'lwc';
 import KvellRooms from 'c/kvellRooms';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { flush, clearPage } from 'kvell-test/testSupport';
-import { typeInto, shownError, shownHint, labelOf, descriptionOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
+import { typeInto, shownError, labelOf, ariaInvalidOf } from 'kvell-test/fieldDriver';
 
 // A room's own hours (R24) in the room editor and the rooms list. Every name is invented.
 function render(data = smallCenter()) {
@@ -50,15 +50,15 @@ describe('ROOMS-40 a room\'s own opening and closing time', () => {
         // Kvell's own time field, one box with its hint read with it (U5, SETUP-77).
         expect($(el, '[data-field="openTime"]').tagName).toBe('C-KVELL-TIME-FIELD');
         expect([labelOf(timeField(el, 'openTime')), labelOf(timeField(el, 'closeTime'))]).toEqual(['Opens', 'Closes']);
-        expect(shownHint(timeField(el, 'openTime'))).toBe("Leave blank for the center's 7:00 AM.");
-        expect(shownHint(timeField(el, 'closeTime'))).toBe("Leave blank for the center's 6:00 PM.");
-        expect(descriptionOf(timeField(el, 'openTime'))).toEqual(["Leave blank for the center's 7:00 AM."]);
+        expect(timeField(el, 'openTime').placeholder).toBe('7:00 AM');
+        expect(timeField(el, 'closeTime').placeholder).toBe('6:00 PM');
+        expect([timeField(el, 'napStart').placeholder, timeField(el, 'napEnd').placeholder]).toEqual(['No nap', 'No nap']);
         expect($(el, '[data-note="hours"]')).toBeNull();
         // A center with no hours set says so plainly.
         const bare = smallCenter();
         const other = render({ ...bare, center: { ...bare.center, openTime: null }, words: { room: 'classroom', ratio: 'ratio' } });
         await choose(other, 'r-tod');
-        expect(shownHint(timeField(other, 'openTime'))).toBe("Leave blank for the center's time.");
+        expect(timeField(other, 'openTime').placeholder).toBe('');
     });
 
     test('saving sends the hours typed, and a blank one as blank', async () => {

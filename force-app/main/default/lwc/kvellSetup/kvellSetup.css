@@ -280,3 +280,8 @@
     display: grid;
     gap: var(--kv-space-3);
 }
+
+/* Inside the first setup's card: no card in a card. */
+.form.form_inside {
+    padding: 0;
+}

@@ -195,7 +195,7 @@ function earlierToday(center) {
     const made = [
         absence && { change: { type: 'saveRecord', kind: 'absence', record: { ...absence, id: undefined } }, at: at('07:12') },
         cover && { change: { type: 'addCover', cover }, at: at('07:41') },
-        { change: { type: 'saveRecord', kind: 'room', record: { id: center.rooms[0].id, childCount: center.rooms[0].childCount } }, at: at('08:05') }
+        center.rooms[0] && { change: { type: 'saveRecord', kind: 'room', record: { id: center.rooms[0].id, childCount: center.rooms[0].childCount } }, at: at('08:05') }
     ].filter(Boolean);
     return made.map((m, i) => ({ id: `h-early-${i}`, byId: 'preview-jordan', by: 'Jordan', day: DEMO_DATE, at: m.at, undone: false, ...describeChange(m.change, center), records: [] })).reverse();
 }

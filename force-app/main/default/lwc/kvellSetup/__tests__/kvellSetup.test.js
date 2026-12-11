@@ -953,7 +953,7 @@ describe('setup', () => {
         await open(el, 'special');
         await click(el, '.add-special');
         await tick($(el, '.editor input[value="hours"]'), true);
-        expect(described(special(el, 'openTime'))).toEqual(['Leave blank for the usual time.']);
+        expect([described(special(el, 'openTime')), special(el, 'openTime').placeholder]).toEqual([[], '7:00 AM']);
         await click(el, '[data-save="special"]');
         // The answer is about the whole group of radios: the group carries the error, and every radio is marked.
         const hours = $(el, '.editor input[value="hours"]');
@@ -965,7 +965,7 @@ describe('setup', () => {
         await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Odd');
         await type(special(el, 'openTime'), '06:00');
-        expect(described(special(el, 'openTime'))).toEqual(['Leave blank for the usual time.', "This can't be earlier than the usual 7:00 AM."]);
+        expect(described(special(el, 'openTime'))).toEqual(["This can't be earlier than the usual 7:00 AM."]);
         // An error about no one field: focus lands on the message itself.
         const blank = render({ rooms: [] });
         await open(blank, 'words');
@@ -2030,3 +2030,36 @@ describe('SHOW-134 round 4: a new special day made after all is adopted, never a
     });
 });
 
+
+describe('SETUP-62 only the center, inside the first setup', () => {
+    function inside(record) {
+        const el = createElement('c-kvell-setup', { is: KvellSetup });
+        Object.assign(el, { centerOnly: true, today: MONDAY, data: { ...center(), center: { id: 'ctr', name: 'New Center', openWeekdays: [1, 2, 3, 4, 5], specialDays: [], ...record } } });
+        document.body.appendChild(el);
+        return el;
+    }
+    const $in = (el, s) => el.shadowRoot.querySelector(s);
+
+    test('SETUP-62 its name, hours, days and time zone, and nothing else of Setup', () => {
+        const el = inside();
+        expect(['nav', '[data-heading]', '[data-field="kvellEmail"]', '[data-action="open-location"]', 'c-kvell-import'].map((s) => $in(el, s))).toEqual([null, null, null, null, null]);
+        expect(['name', 'openTime', 'closeTime', 'timeZone'].every((k) => $in(el, `[data-field="${k}"]`))).toBe(true);
+    });
+
+    test('SETUP-62 a box still blank isn\'t wrong until Enter; the last one filled saves the center', async () => {
+        const el = inside();
+        const heard = jest.fn();
+        el.addEventListener('save', heard);
+        await type(field(el, 'openTime'), '07:00');
+        expect([...el.shadowRoot.querySelectorAll('.kv-error')].map((e) => e.textContent)).toEqual([]);
+        expect($in(el, '[data-action="cancel-section"]')).toBeNull();
+        expect([$in(el, '[data-field="closeTime"]').error ?? '', heard.mock.calls.length]).toEqual(['', 0]);
+        $in(el, '[data-field="name"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await flush();
+        expect($in(el, '#timeZone-error, [id^="timeZone-error"]').textContent).toBe("Choose the center's time zone.");
+        await type(field(el, 'closeTime'), '18:00');
+        await choose(field(el, 'timeZone'), 'America/Chicago');
+        expect(heard).toHaveBeenCalledTimes(1);
+        expect(heard.mock.calls[0][0].detail.change).toMatchObject({ type: 'saveRecord', kind: 'center', record: { id: 'ctr', name: 'New Center', openTime: '07:00', closeTime: '18:00', openWeekdays: [1, 2, 3, 4, 5], timeZone: 'America/Chicago' } });
+    });
+});
