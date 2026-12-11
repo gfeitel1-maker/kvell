@@ -480,6 +480,11 @@ export default class KvellTeacherWeek extends LightningElement {
     }
 
     openAssign() {
+        // Already open: the button goes to it, and keeps what was filled in.
+        if (this.assigning) {
+            this.template.querySelector('[data-assign-field="date"]').focus();
+            return;
+        }
         this.menu = null;
         this.asking = false;
         this.removing = NOT_ASKING;
@@ -520,7 +525,8 @@ export default class KvellTeacherWeek extends LightningElement {
     assignErrors() {
         const { date, placeId, start, end } = this.assigning;
         const errors = {};
-        if (!placeId || !this.placesOn(date).some((p) => p.id === placeId)) errors.placeId = `Choose ${aWord('room', this.input.data?.words)}.`;
+        if (!this.coverDays.some((c) => c.date === date)) errors.date = 'Choose a day.';
+        else if (!placeId || !this.placesOn(date).some((p) => p.id === placeId)) errors.placeId = `Choose ${aWord('room', this.input.data?.words)}.`;
         const refused = checkTimes(start, end);
         if (refused) errors.times = timeWords(refused);
         return errors;
@@ -536,7 +542,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const option = (value, label, chosen) => ({ key: value || 'none', value, label, selected: value === chosen });
         let facts = [];
         let warnings = [];
-        if (!coverRefusal(data, form.date, form.placeId, form.start, form.end)) {
+        if (this.coverDays.some((c) => c.date === form.date) && !coverRefusal(data, form.date, form.placeId, form.start, form.end)) {
             const mine = coverOptions(data, form.date, form.placeId, form.start, form.end).filter((o) => o.teacherId === this.input.teacherId);
             const [{ options: [o] } = { options: [] }] = groupCoverOptions(mine);
             if (o) {
@@ -556,6 +562,8 @@ export default class KvellTeacherWeek extends LightningElement {
             places: [option('', `Choose ${aWord('room', words)}`, form.placeId), ...this.placesOn(form.date).map((p) => option(p.id, p.name, form.placeId))],
             placeLabel: Word('room', words),
             values: form,
+            dateError: error('date'),
+            dateInvalid: String(Boolean(error('date'))),
             placeError: error('placeId'),
             placeInvalid: String(Boolean(error('placeId'))),
             timesError: error('times'),
@@ -563,7 +571,7 @@ export default class KvellTeacherWeek extends LightningElement {
             facts: facts.map((text, i) => ({ key: `f${i}`, text })),
             warnings: warnings.map((text, i) => ({ key: `w${i}`, text })),
             saveLabel: `Assign ${word('cover', words)}`,
-            busy: waiting(this.saves, { what: 'cover' })
+            busy: String(waiting(this.saves, { what: 'cover' }))
         };
     }
 

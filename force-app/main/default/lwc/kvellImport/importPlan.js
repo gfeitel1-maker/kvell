@@ -903,6 +903,10 @@ export function phaseChanges(phase, plan, data) {
         }
     }
     if (phase === 'blocks') {
+        // A teacher's blocks go together, in one save (`together`): new ones saved without the old ones
+        // ended would double-book them, and the file read again would find nothing to fix (IMPORT-11).
+        const teachers = new Map();
+        const push = (id, change) => teachers.set(id, [...(teachers.get(id) ?? []), { ...change, together: id }]);
         for (const s of plan.steps.blocks) {
             const teacherId = refId(plan, data, 'teachers', s.block.teacher);
             const roomId = refId(plan, data, 'rooms', s.block.room);
@@ -910,15 +914,28 @@ export function phaseChanges(phase, plan, data) {
                 skipped.push(s.row);
                 continue;
             }
-            changes.push({ type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null } });
+            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null } });
         }
-        // The file's blocks first, then Kvell's old ones ended, so a refusal part way never leaves a day empty (as TEACH-9).
+        // Each teacher's blocks from the file first, then their old ones ended, so a refusal never leaves a day empty (as TEACH-9).
         for (const s of plan.steps.ends) {
-            if (s.block.effectiveFrom && s.block.effectiveFrom >= plan.today) changes.push({ type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row, from: s.from });
-            else changes.push({ type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { id: s.block.id, effectiveUntil: dayBefore(plan.today) } });
+            if (s.block.effectiveFrom && s.block.effectiveFrom >= plan.today) push(s.block.teacherId, { type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row, from: s.from });
+            else push(s.block.teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { id: s.block.id, effectiveUntil: dayBefore(plan.today) } });
         }
+        changes.push(...[...teachers.values()].flat());
     }
     return { changes, skipped };
+}
+
+/** How many of a phase's changes, from `first`, go in its next save: at most `most`, those that go together never parted (more than `most` of them go alone). */
+export function partSize(changes, first, most) {
+    let end = first;
+    while (end < changes.length) {
+        let next = end + 1;
+        while (next < changes.length && changes[next].together !== undefined && changes[next].together === changes[end].together) next++;
+        if (next - first > most && end > first) break;
+        end = next;
+    }
+    return end - first;
 }
 
 /**

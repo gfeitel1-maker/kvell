@@ -3,7 +3,7 @@ import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 
 import { word, Word } from 'c/kvellWords';
 import { hold, kept, letGo } from 'c/kvellDraft';
 import { failedWords, outcomeUnknown } from 'c/kvellSaveTracker';
-import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
+import { planImport, templateSheets, phaseChanges, phaseOutcome, partSize, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each save's own token, so only the answer to it settles it
 // The most records one save holds: Salesforce takes about 150 saves of a record in one go, and a room
@@ -356,9 +356,9 @@ export default class KvellImport extends LightningElement {
     sendPart() {
         const { changes, gone } = this.phase;
         const token = `import-${++tokens}`;
-        const part = changes.slice(gone, gone + MOST_AT_ONCE);
+        const part = changes.slice(gone, gone + partSize(changes, gone, MOST_AT_ONCE));
         this.phase = { ...this.phase, token, gone: gone + part.length };
-        const sending = part.map(({ row, ...change }) => change); // eslint-disable-line no-unused-vars
+        const sending = part.map(({ row, together, ...change }) => change); // eslint-disable-line no-unused-vars
         this.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecords', changes: sending, token, ...(this.quiet ? { firstSetup: true } : {}) } } }));
     }
 

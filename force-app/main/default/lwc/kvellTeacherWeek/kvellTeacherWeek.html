@@ -85,11 +85,13 @@
                 <div class="move-fields">
                     <label class="kv-field">
                         <span>Day</span>
-                        <select class="kv-select" data-assign-field="date" data-value={assignView.values.date} onchange={editAssign}>
+                        <select class="kv-select" data-assign-field="date" data-value={assignView.values.date} aria-invalid={assignView.dateInvalid}
+                            aria-describedby="assign-date-error" onchange={editAssign}>
                             <template for:each={assignView.days} for:item="d">
                                 <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
                             </template>
                         </select>
+                        <span lwc:if={assignView.dateError} id="assign-date-error" class="kv-error">{assignView.dateError}</span>
                     </label>
                     <label class="kv-field">
                         <span>{assignView.placeLabel}</span>
@@ -122,7 +124,7 @@
                     </template>
                 </div>
                 <div class="kv-actions">
-                    <button class="kv-button kv-focus" data-action="assign-save" disabled={assignView.busy} onclick={assign}>{assignView.saveLabel}</button>
+                    <button class="kv-button kv-focus" data-action="assign-save" aria-disabled={assignView.busy} onclick={assign}>{assignView.saveLabel}</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="assign-cancel" onclick={closeAssign}>Cancel</button>
                 </div>
             </div>

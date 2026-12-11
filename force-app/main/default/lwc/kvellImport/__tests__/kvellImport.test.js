@@ -261,6 +261,44 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         expect(host.door.history[1].records[0].from).toBe('Teachers in big.xlsx, row 42');
     });
 
+    test('IMPORT-11 IMPORT-12 a teacher\'s new blocks and old ones are never parted, so an import stopped part way double-books nobody and the same file finishes it', async () => {
+        // Ten teachers with a Monday to Friday week; the file gives each a different one.
+        const held = smallCenter();
+        held.teachers = Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, name: `Pat Number${i}`, role: 'assistant', active: true }));
+        held.usualBlocks = held.teachers.flatMap((t) => [1, 2, 3, 4, 5].map((weekday) => ({ id: `${t.id}-${weekday}`, teacherId: t.id, kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '15:00' })));
+        const file = () => writeWorkbook([{ name: 'Usual week', columns: WEEK, rows: held.teachers.map((t) => [t.name, 'Mon-Fri', 'Room', 'Toddlers', { time: '09:00' }, { time: '17:00' }]) }]);
+        const weekOf = (data, id) => data.usualBlocks.filter((b) => b.teacherId === id && !b.effectiveUntil).length;
+        const start = async (el) => {
+            await choose(el, [['week.xlsx', file()]]);
+            for (const radio of $$(el, 'input[type="radio"][value="replace"]')) {
+                radio.checked = true;
+                radio.dispatchEvent(new CustomEvent('change'));
+                await settle();
+            }
+            $(el, '[data-action="save"]').click();
+            await settle();
+        };
+        const { el, sent } = render(held);
+        const host = testHost(el, held, { late: true });
+        await start(el);
+        host.refuseNext('Salesforce is busy.'); // the first part has saved; the second is refused
+        await host.answer();
+        await host.answer();
+        expect(sent.map((c) => c.changes.length)).toEqual([40, 40]);
+        expect(sent[0].changes.some((c) => 'together' in c)).toBe(false);
+        expect(host.data().teachers.map((t) => weekOf(host.data(), t.id))).toEqual(Array(10).fill(5));
+        const starting = (at) => host.data().usualBlocks.filter((b) => !b.effectiveUntil && b.start === at).length;
+        expect([starting('09:00'), starting('07:00')]).toEqual([20, 30]);
+        // The same file again asks about the six teachers left, and finishes them.
+        $(el, '[data-action="again"]').click();
+        await settle();
+        await start(el);
+        await host.answer();
+        await host.answer();
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect([starting('09:00'), starting('07:00')]).toEqual([50, 0]);
+    });
+
     test('IMPORT-12 a refusal of a later part stops the import there, saying the rows saved and the rows not', async () => {
         const { el, sent } = render();
         const host = testHost(el, smallCenter(), { late: true });

@@ -23,7 +23,9 @@ To use Kvell rather than change it (read the day, assign a cover), use `skills/o
    command** (`--target-org <alias>`), wherever another skill here says `kvell`.
 4. Somebody may have changed Kvell in Salesforce itself. On a branch of its own, with nothing
    uncommitted, run `sf project retrieve start --target-org <alias> --source-dir force-app`, then
-   `git diff`. Show the person, in plain words, anything there that your copy doesn't have, and ask
+   `git status --short` (new files) and `git diff` (changed ones). It brings back only what belongs to
+   something in the copy, not something wholly new made in Salesforce, such as a flow: ask whether
+   they made any. Show the person, in plain words, anything there that your copy doesn't have, and ask
    whether to keep it. Deploying without asking would undo it. Commit what they keep; take back the rest.
 
 ## 2. Understand it

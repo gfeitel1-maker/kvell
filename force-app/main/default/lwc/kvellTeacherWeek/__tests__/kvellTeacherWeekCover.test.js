@@ -85,8 +85,7 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         expect(texts(el, '[data-fact], [data-warning]')).toEqual([]);
         await fill(el, { placeId: 'r-pre', start: '10:00', end: '11:00' });
         expect(texts(el, '[data-fact]')).toEqual(['In Toddlers, 10:00 AM to 11:00 AM']);
-        expect(texts(el, '[data-warning]')).toEqual(['Toddlers would be 1 under, 10:00 AM to 11:00 AM', 'Toddlers would have no lead, 10:00 AM to 11:00 AM'].slice(0, $$(el, '[data-warning]').length));
-        expect($$(el, '[data-warning]').length).toBeGreaterThan(0);
+        expect(texts(el, '[data-warning]')).toEqual(['Toddlers would be 1 under, 10:00 AM to 11:00 AM']);
         await fill(el, { date: TUESDAY });
         expect(texts(el, '[data-warning]')).toEqual(['Absent then, so this won\'t count']);
         expect($(el, '.kv-ask').textContent).not.toMatch(/Sick|Ben|Cara|Dov/);
@@ -100,7 +99,9 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         action(el, 'assign-save').click();
         await settle();
         expect(host.sent).toEqual([{ type: 'addCover', cover: { teacherId: 't-cara', date: TUESDAY, start: '10:00', end: '11:00', roomId: 'r-pre' }, token: expect.stringMatching(/^teacher-week-/) }]);
-        expect(action(el, 'assign-save').disabled).toBe(true);
+        expect(action(el, 'assign-save').getAttribute('aria-disabled')).toBe('true');
+        action(el, 'assign-save').click();
+        expect(host.sent).toHaveLength(1);
         expect($(el, '.status').textContent).toBe('Saving…');
         await host.answer();
         expect($(el, '.status').textContent).toBe('Cara Float is now covering Pre-K on Tuesday, December 8, 10:00 AM to 11:00 AM.');
@@ -121,7 +122,25 @@ describe('TEACH-21 Assign as cover from a teacher\'s week', () => {
         await flush();
         expect($(el, '.status').textContent).toBe('Cover for Cara Float in Pre-K on Monday, December 7 wasn\'t saved: Someone changed this.');
         expect(field(el, 'placeId').value).toBe('r-pre');
-        expect(action(el, 'assign-save').disabled).toBe(false);
+        expect(action(el, 'assign-save').getAttribute('aria-disabled')).toBe('false');
+        // Pressed again with the form open, the button only goes to it.
+        action(el, 'assign').click();
+        await flush();
+        expect(field(el, 'start').value).toBe('10:00');
+    });
+
+    test('TEACH-21 a day that closes while the form is open is said by the Day', async () => {
+        const el = render(smallCenter(), 't-cara');
+        await open(el);
+        await fill(el, { placeId: 'r-pre', start: '10:00', end: '11:00' });
+        const data = smallCenter();
+        data.center.specialDays = [{ id: 's1', date: MONDAY, label: 'Snow day', closed: true, roomIds: [] }];
+        el.data = data;
+        await flush();
+        action(el, 'assign-save').click();
+        await flush();
+        expect(texts(el, '.kv-error')).toEqual(['Choose a day.']);
+        expect(el.shadowRoot.activeElement).toBe(field(el, 'date'));
     });
 
     test('TEACH-21 a special program running that day can be covered too, as one', async () => {
