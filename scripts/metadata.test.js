@@ -375,14 +375,14 @@ describe('Salesforce files', () => {
         expect(answers).not.toMatch(/without sharing|Database\./);
     });
 
-    test('HIST-21 where a record belongs, and whether there is any location, is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids or yes or no, and removing an empty location (ACCESS-48)', () => {
+    test('HIST-21 where a record belongs, and whether there is any location, is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids or yes or no, and removing a location (ACCESS-48)', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellLocations.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellLocations/);
         expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
         const [inside, beyond] = apex.split('without sharing class Everywhere');
         expect(inside).not.toMatch(/SYSTEM_MODE/);
-        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([10, false]);
-        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'void remove(Id location) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([13, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Boolean any() {', 'Set<Id> openTo(Set<Id> people) {', 'Set<Id> limited(List<Kvell_Center__c> locations) {', 'void remove(Id location) {', 'Boolean empty(Id location, Integer most) {', 'Boolean changedSince(Id location, Datetime since, String o) {', 'Set<Id> requestsAt(Id location) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('FILE-1 FILE-3 a Kvell file holds every field the loader reads, in user mode, and its class only reads', () => {

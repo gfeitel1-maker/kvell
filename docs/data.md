@@ -51,7 +51,7 @@ that row as a location is saved (ACCESS-44): a sharing rule may not travel in an
 - `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
   a record belongs to. `KvellDoor.stay` is the one check that a change keeps to its location.
 - A location removed would take everything in it, its history too. Kvell removes only an
-  empty one, through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
+  empty one, or one opened from a Kvell file and not changed since (FILE-10), through its door (ACCESS-48), and Salesforce refuses while it has teachers, rooms or
   time-off requests (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
 - To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`; to make

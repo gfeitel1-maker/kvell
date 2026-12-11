@@ -1,14 +1,14 @@
 import { LightningElement, api } from 'lwc';
-import { word } from 'c/kvellWords';
+import { word, count } from 'c/kvellWords';
 import { NOT_ASKING, ask, escapeKeeps } from 'c/kvellAskFirst';
 
 let tokens = 0; // each removal's own token, so only the answer to it settles it
 
 /**
- * Remove this location (SETUP-103): offered only while the location shown is empty and there is
- * another to go to, and asked first. On Setup's center section and the first setup.
+ * Remove this location (SETUP-103): offered only while the location shown is empty, or was opened
+ * from a Kvell file and not changed since (FILE-10), and there is another to go to, and asked first. On Setup's center section and the first setup.
  *
- * Inputs: `data`, `locations` (every one the admin can open), `saved` { token, ok, error }.
+ * Inputs: `data`, `locations` (every one the admin can open; `removable`: opened from a file), `saved` { token, ok, error }.
  * Events: `removelocation` { token }, which whatever holds the records hears wherever this is shown.
  */
 export default class KvellRemoveLocation extends LightningElement {
@@ -32,7 +32,12 @@ export default class KvellRemoveLocation extends LightningElement {
 
     get offered() {
         const { center, rooms, teachers, requests } = this.data ?? {};
-        return Boolean(center?.id) && (this.locations ?? []).length > 1 && !rooms?.length && !teachers?.length && !requests?.length;
+        return Boolean(center?.id) && (this.locations ?? []).length > 1 && (this.copy || (!rooms?.length && !teachers?.length && !requests?.length));
+    }
+
+    /** Opened here from a Kvell file, and not changed since (FILE-10): removed with everything in it. */
+    get copy() {
+        return Boolean((this.locations ?? []).find((l) => l.id === this.data?.center?.id)?.removable);
     }
 
     get label() {
@@ -56,8 +61,11 @@ export default class KvellRemoveLocation extends LightningElement {
     }
 
     start() {
-        const { id, name } = this.data.center;
-        this.asking = ask(id, `Remove ${name}, everything set up there and its history? This can't be undone.`);
+        const { rooms = [], teachers = [], center, words } = this.data;
+        const { id, name } = center;
+        this.asking = ask(id, this.copy
+            ? `Remove ${name} and everything in it, with its ${count(rooms.length, 'room', words)} and ${count(teachers.length, 'teacher', words)}? It was opened from a Kvell file, and the file isn't removed. This can't be undone.`
+            : `Remove ${name}, everything set up there and its history? This can't be undone.`);
         this.focusAfter = '[data-action="keep-location"]';
     }
 

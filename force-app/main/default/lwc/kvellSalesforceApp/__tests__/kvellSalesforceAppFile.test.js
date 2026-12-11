@@ -69,6 +69,22 @@ describe('the Kvell file in Salesforce', () => {
         expect(app(el).fileWork.error).toBe('There is already a location called Maple Example.');
     });
 
+    test('FILE-10 one opened from a file is removed, over as many calls as it takes, and another shown', async () => {
+        const el = await opened();
+        await ask(el, { do: 'save', id: 'd'.repeat(32) });
+        await ask(el, { do: 'open', file: app(el).fileWork.file, name: 'Moved Example' });
+        await ask(el, { do: 'go', location: app(el).fileWork.location });
+        const tries = jest.fn();
+        applyChange.mockImplementation(async ({ change }) => {
+            tries(JSON.parse(change).steps[0].op);
+            return tries.mock.calls.length < 3 ? { ok: true, ids: {}, more: true } : door.apply(change);
+        });
+        app(el).dispatchEvent(new CustomEvent('removelocation', { detail: { token: 'x' } }));
+        await settle();
+        expect(tries.mock.calls.map((c) => c[0])).toEqual(['removeLocation', 'removeLocation', 'removeLocation']);
+        expect([door.records.centers.map((c) => c.Name).includes('Moved Example'), app(el).data.center.name]).toEqual([false, 'Birch Example']);
+    });
+
     test('FILE-9 pressed twice while something is still saving, it is asked once', async () => {
         const el = await opened();
         await ask(el, { do: 'save', id: 'd'.repeat(32) });

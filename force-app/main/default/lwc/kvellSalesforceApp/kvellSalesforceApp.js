@@ -290,8 +290,12 @@ export default class KvellSalesforceApp extends LightningElement {
         this.adding = Promise.all([this.queue, this.adding]).then(async () => {
             if (here !== this.here) return;
             this.begin();
-            const answer = await this.door(removeLocationChange(this.data, this.seen), here);
-            if (here !== this.here) return;
+            let answer;
+            do {
+                // One opened from a file goes over several calls: there may be a lot in it (FILE-10).
+                answer = await this.door(removeLocationChange(this.data, this.seen), here);
+                if (here !== this.here) return;
+            } while (answer?.ok && answer.more);
             this.saving--;
             gone = Boolean(answer?.ok);
             if (gone) return;
@@ -304,6 +308,7 @@ export default class KvellSalesforceApp extends LightningElement {
         await this.adding;
         if (!gone || here !== this.here) return;
         this.locations = this.locations.filter((l) => l.id !== here.id);
+        if (this.fileWork?.location === here.id) this.fileWork = null;
         await this.goTo(this.locations[0]?.id, `${name} was removed.`);
     }
 

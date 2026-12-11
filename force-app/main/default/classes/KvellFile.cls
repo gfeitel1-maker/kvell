@@ -76,11 +76,13 @@ public with sharing class KvellFile {
         Id me = UserInfo.getUserId();
         if (!KvellDoor.isFile(fileGroup)) return null;
         List<Kvell_Change__c> latest = [
-            SELECT Center__c FROM Kvell_Change__c WHERE Group__c = :fileGroup AND CreatedById = :me
+            SELECT Center__c, CreatedDate FROM Kvell_Change__c WHERE Group__c = :fileGroup AND CreatedById = :me
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1
         ];
         if (latest.isEmpty() || !KvellDoor.onlyFrom(latest[0].Center__c, fileGroup)) return null;
         Id location = latest[0].Center__c;
+        // Changed in Salesforce's own pages since it stopped: going on would hide that (FILE-10). A request that came in doesn't stop it.
+        if (String.isBlank(afterId) && KvellLocations.changedSince(location, latest[0].CreatedDate, new Set<String>{ 'Kvell_Request__c' })) return null;
         Id after = String.isBlank(afterId) ? Id.valueOf(Kvell_Change__c.SObjectType.getDescribe().getKeyPrefix() + '000000000000') : Id.valueOf(afterId);
         Map<String, Object> refs = new Map<String, Object>();
         Integer count = 0;

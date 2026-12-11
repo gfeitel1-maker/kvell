@@ -40,6 +40,14 @@ describe('SETUP-103 Remove this location', () => {
         expect(sent).toEqual([]);
     });
 
+    test('FILE-10 one opened from a file is offered though it is full, saying what goes with it', async () => {
+        const full = { ...empty, rooms: [{ id: 'r' }], teachers: [{ id: 't' }, { id: 'u' }] };
+        const el = render({ data: full, locations: [{ ...locations[0], removable: true }, locations[1]] });
+        $(el, '[data-action="remove-location"]').click();
+        await flush();
+        expect($(el, '.kv-ask p').textContent).toBe("Remove Cedar Example and everything in it, with its 1 room and 2 teachers? It was opened from a Kvell file, and the file isn't removed. This can't be undone.");
+    });
+
     test('SETUP-103 pressed twice it is sent once; only its own answer settles it', async () => {
         const el = render();
         $(el, '[data-action="remove-location"]').click();

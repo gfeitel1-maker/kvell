@@ -120,8 +120,8 @@ person saves it and opens it, in Kvell, on their own computer. Never open, print
 commit one, or ask for one in the chat. To help with a problem, go by what Kvell says on the screen.
 
 To back up: in Kvell, **Setup**, **Back up or move**, **Save a Kvell file**. One for each location.
-Don't open one in the same Kvell only to look: it adds a second location, and one with teachers can't
-be removed.
+Opened in the same Kvell only to look, it adds a second location: change nothing in it, then remove it
+there (**Setup**, **The center**, **Remove this location**). Once changed, it can't be removed.
 
 To move:
 1. Say what will move and what won't. Won't: sign-ins and who may open each location; the email

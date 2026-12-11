@@ -94,9 +94,10 @@ public with sharing class KvellDoor {
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
         else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
+        if (isFile((String) change.get('group'))) onlyOpening(steps);
         if (first.get('op') == 'removeLocation') {
-            removeLocation(first, steps.size(), seen);
-            return new Map<String, Object>{ 'ids' => new Map<String, Object>() }; // its history went with it
+            Boolean gone = removeLocation(first, steps.size(), seen);
+            return new Map<String, Object>{ 'ids' => new Map<String, Object>(), 'more' => !gone }; // its history went with it
         }
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
@@ -182,8 +183,11 @@ public with sharing class KvellDoor {
         return entry('Kvell_Center__c', id, 'whoOpens', name(step, 'It'), (Map<String, Object>) done.get('before'), (Map<String, Object>) done.get('after'));
     }
 
-    /** ACCESS-48: an empty location removed, on its own, never the only one the admin can open. */
-    private static void removeLocation(Map<String, Object> step, Integer steps, Datetime seen) {
+    /**
+     * ACCESS-48: an empty location, or one this admin opened from a Kvell file and nobody has changed
+     * since, removed, on its own, never the only one the admin can open. False: ask again, there is more to remove.
+     */
+    private static Boolean removeLocation(Map<String, Object> step, Integer steps, Datetime seen) {
         Id id = idOf(step);
         if (steps > 1 || id != here) throw new RefusalException('A ' + word('location', 'location') + ' is removed on its own. Nothing was saved.');
         if (KvellLocations.all().size() < 2) {
@@ -197,7 +201,7 @@ public with sharing class KvellDoor {
             SELECT Id, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name FROM Kvell_Change__c
             WHERE Center__c = :id AND CreatedDate > :seen WITH USER_MODE ORDER BY CreatedDate DESC LIMIT 1
         ]) throw new ChangedSinceException(changedText(since, name(step, 'It'), 'Nothing was saved.'));
-        KvellLocations.remove(id);
+        return KvellLocations.remove(id, untouchedFromFile(id));
     }
 
     /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
@@ -458,7 +462,7 @@ public with sharing class KvellDoor {
 
     /** A group that names a Kvell file being opened. */
     public static Boolean isFile(String groupId) {
-        return groupId != null && groupId.startsWith('file:');
+        return groupId != null && groupId.startsWithIgnoreCase('file:');
     }
 
     /** Nothing has been done at this location but the signed-in admin opening this file. */
@@ -466,6 +470,46 @@ public with sharing class KvellDoor {
         Id me = UserInfo.getUserId();
         return [SELECT COUNT() FROM Kvell_Change__c WHERE Center__c = :location AND Group__c = :groupId WITH USER_MODE] > 0
             && [SELECT COUNT() FROM Kvell_Change__c WHERE Center__c = :location AND (Group__c != :groupId OR CreatedById != :me) WITH USER_MODE] == 0;
+    }
+
+    /** FILE-10: the signed-in admin opened this location from a Kvell file, and nothing has been done there since, nor any request come in. */
+    public static Boolean untouchedFromFile(Id location) {
+        Id me = UserInfo.getUserId();
+        List<Kvell_Change__c> last = [SELECT Group__c, CreatedDate FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
+        if (last.isEmpty() || !isFile(last[0].Group__c) || !onlyFrom(location, last[0].Group__c)) return false;
+        // Not everything is in the history: not a change made in Salesforce's own pages, nor a request that came in.
+        return !KvellLocations.changedSince(location, last[0].CreatedDate, new Set<String>()) && requestsFromFile(location);
+    }
+
+    @TestVisible
+    private static Integer ENTRIES_AT_ONCE = 20; // each may name 200 records
+
+    /** Every time-off request at this location came out of the file, not in while it was being opened. */
+    private static Boolean requestsFromFile(Id location) {
+        Set<Id> left = KvellLocations.requestsAt(location);
+        Id after = null;
+        while (!left.isEmpty()) {
+            List<Kvell_Change__c> entries = after == null
+                ? [SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY Id LIMIT :ENTRIES_AT_ONCE]
+                : [SELECT Id, Records__c FROM Kvell_Change__c WHERE Center__c = :location AND Id > :after WITH USER_MODE ORDER BY Id LIMIT :ENTRIES_AT_ONCE];
+            if (entries.isEmpty()) return false;
+            for (Kvell_Change__c e : entries) {
+                after = e.Id;
+                if (e.Records__c == null || !e.Records__c.contains('Kvell_Request__c')) continue;
+                for (Object r : (List<Object>) JSON.deserializeUntyped(e.Records__c)) left.remove(KvellLocations.idOf(((Map<String, Object>) r).get('id')));
+            }
+        }
+        return true;
+    }
+
+    /** FILE-10: a change that says it opens a Kvell file does nothing else, so no other change passes for the file's. */
+    private static void onlyOpening(List<Object> steps) {
+        for (Object raw : steps) {
+            Map<String, Object> step = (Map<String, Object>) raw;
+            if (step.get('op') != 'fill' && !(step.get('op') == 'create' && step.get('o') == 'Kvell_Center__c')) {
+                throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+            }
+        }
     }
 
     /**
