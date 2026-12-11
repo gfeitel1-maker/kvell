@@ -19,15 +19,18 @@ step 5.
      `node-<version>-darwin-arm64.tar.gz`, then unpack it). A Node installed by Homebrew can't build
      programs ("Single executable application is disabled"), so it won't do.
    Check each with `shasum -a 256 <file>` against the same name in `SHASUMS256.txt` from that folder.
-   A file that doesn't match is deleted, never used.
-3. **Build.** `skills/vendors/this-computer/build-windows-program/build.sh <official node> <node.exe> <output folder>`.
-   It builds the screens and server (`npm run desktop:build`) and writes `<output folder>/Kvell.exe`.
-   `file Kvell.exe` should say `PE32+ executable (console) x86-64, for MS Windows`.
-4. **Check on this computer.** Build the same for this computer: in step 3's `sea.json`, the
-   official node as `executable` and another `output`; on a Mac, then `codesign --sign - --force <it>`. Run it with
+   A file that doesn't match is deleted, never used. This catches a broken download, not a forged
+   one; `SHASUMS256.txt.sig` checks that too, where `gpg` and Node's release keys are installed.
+3. **Build.** `skills/vendors/this-computer/build-windows-program/build.sh <official node> <node.exe> <folder>/Kvell.exe`.
+   It builds the screens and server (`npm run desktop:build`) and writes the program.
+   `file Kvell.exe` should mention `PE32+ executable` and `MS Windows`.
+4. **Check on this computer.** Build the same for this computer, giving the official node as the
+   node to pack too: `build.sh <official node> <official node> <folder>/kvell-here`; on a Mac, then
+   `codesign --sign - --force <folder>/kvell-here`. Run it with
    `KVELL_DATA=<an empty folder> KVELL_NO_BROWSER=1`, open the address in `<folder>/running.json`,
    and see the first setup. Run it again: it says Kvell is already open, and starts nothing.
 5. **On Windows.** Copy Kvell.exe there and double-click it. Windows may say it protected the
    computer: "More info", then "Run anyway". A black window says Kvell is open, and the browser opens
-   at Kvell. Closing that window stops Kvell. The file is in `%LOCALAPPDATA%\Kvell`.
+   at Kvell. Closing that window stops Kvell, after saving. The file is in `%LOCALAPPDATA%\Kvell`.
+   Kvell.exe can't check which version of Node it packs: step 2 is what makes sure.
 6. **Give it to the center** as the one file. Never with a `kvell.db` from anywhere else.

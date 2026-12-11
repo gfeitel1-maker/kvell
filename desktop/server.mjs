@@ -177,7 +177,7 @@ async function main() {
     const running = await already(folder);
     if (running) {
         if (!process.env.KVELL_NO_BROWSER) openBrowser(running);
-        console.log('Kvell is already open. Its page was opened in your browser again.');
+        console.log(process.env.KVELL_NO_BROWSER ? `Kvell is already open, at ${running.split('#')[0]}.` : 'Kvell is already open. Its page was opened in your browser again.');
         return;
     }
     let kvell;
@@ -186,13 +186,18 @@ async function main() {
     } catch (e) {
         console.log(e.code === 'EADDRINUSE' ? `Kvell couldn't start: something else on this computer is using port ${PORT}.` : `Kvell couldn't start: ${e.message}`);
         process.exitCode = 1;
+        // Opened by a double-click, the window would close before this could be read.
+        if (process.stdin.isTTY) {
+            console.log('Press Enter to close.');
+            process.stdin.once('data', () => process.exit(1));
+        }
         return;
     }
     console.log(`Kvell is open in your browser. Keep this window open while you use Kvell; close it to stop.\nYour Kvell is kept in ${folder}`);
     if (!process.env.KVELL_NO_BROWSER) openBrowser(kvell.url);
     const stop = () => kvell.stop().then(() => process.exit(0));
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
+    // Ctrl+C, a stop, or the window closed (SIGHUP, also on Windows): the file is closed cleanly.
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
 }
 
 const ranDirectly = (() => {

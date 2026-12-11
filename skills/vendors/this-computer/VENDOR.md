@@ -19,7 +19,8 @@ program; the center's file stays in its folder (below) until that is deleted too
 ## Signing in, and who sees what
 
 No sign-in: whoever is signed in to the computer is the one admin. Only that computer can reach
-Kvell, and only through the page Kvell opens (DESK-1). Several people, and several locations kept
+Kvell, and only through the page Kvell opens (DESK-1), or a program run by the same person, which
+can read the key Kvell keeps in its folder. Several people, and several locations kept
 apart for different people, are not possible here yet.
 
 ## Where the records are kept
@@ -36,7 +37,7 @@ requests don't come in, and there is no form online.
 ## Backups, and leaving
 
 Nothing is kept anywhere else. Setup's "Back up or move" saves and opens a Kvell file as everywhere
-(FILE-1 to FILE-10); copying `kvell.db` while Kvell is closed is a backup too.
+(FILE-1 to FILE-10); that is the backup to keep. Copying the folder while Kvell is closed is one too.
 
 ## What doesn't work here
 
