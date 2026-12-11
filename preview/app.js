@@ -54,6 +54,7 @@ listen();
 
 /** Hands the frame its records, and answers its events. */
 function listen() {
+    keepDraftsApart(center.location()); // before any screen can show another's
     app.location = center.location();
     app.locations = center.locations();
     app.data = center.data();
@@ -98,15 +99,17 @@ function listen() {
 
 /** Another location (SHOW-137): its screens go first, sending what they hold, then a frame of its own stands in. */
 function showLocation(id) {
+    if (app.leaving) return;
     app.leaving = true;
     setTimeout(() => {
-        keepDraftsApart(center.location(), id);
         center.open(id);
         const next = createElement('c-kvell-app', { is: KvellApp });
         next.arrived = true;
         app.replaceWith(next);
         app = next;
         listen();
+        const { name } = center.locations().find((l) => l.id === id);
+        setTimeout(() => (next.notice = { text: `Now showing ${name}.`, more: true })); // SHOW-139
     });
 }
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is

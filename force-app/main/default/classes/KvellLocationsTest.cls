@@ -14,8 +14,9 @@ private class KvellLocationsTest {
     }
 
     /**
-     * Called by each test, not @TestSetup: in a check-only deploy that adds Center__c, an admin was
-     * refused any change to a record made in @TestSetup, though not to one made in the test itself.
+     * Called by each test, not @TestSetup: in a check-only deploy that adds Center__c as a lookup, an
+     * admin was refused any change to a room made in @TestSetup, though not to one made in the test
+     * itself. Cause unknown; skills/deploy-to-org/add-locations says when to try @TestSetup again.
      */
     private static void twoLocations() {
         // Maple is made first, so "the first by Id" (Maple) and "the first by name" (Birch) differ.
@@ -362,6 +363,116 @@ private class KvellLocationsTest {
         for (Kvell_Change__c e : [SELECT Center__c FROM Kvell_Change__c]) Assert.areEqual(mapleId, e.Center__c);
     }
 
+    /** A history entry of the admin's at Birch, as if a change had touched these records: what Undo would act on. */
+    private static Map<String, Object> undoing(User who, List<Object> records) {
+        Map<String, Object> answer;
+        Id here = birch();
+        System.runAs(who) {
+            Kvell_Change__c entry = new Kvell_Change__c(Center__c = here, Label__c = 'A change', Area__c = 'Rooms', Action__c = 'Changed', Records__c = JSON.serialize(records));
+            insert entry;
+            answer = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry.Id, 'location' => here }));
+        }
+        return answer;
+    }
+
+    // HIST-21 HIST-23
+    @IsTest
+    static void undoOfAnEntryNamingAnotherLocationsRecordNeverReachesIt() {
+        twoLocations();
+        // Made after the entry would be, so reaching it would say who changed it, and when.
+        Id theirs = one('Kvell_Room__c', maple());
+        User dana = admin();
+        Map<String, Object> answer;
+        Id here = birch();
+        System.runAs(dana) {
+            Kvell_Change__c entry = new Kvell_Change__c(Center__c = here, Label__c = 'A change', Area__c = 'Rooms', Action__c = 'Changed', Records__c = JSON.serialize(new List<Object>{
+                new Map<String, Object>{ 'o' => 'Kvell_Room__c', 'id' => theirs, 'op' => 'update', 'name' => 'It', 'before' => new Map<String, Object>{ 'Child_Count__c' => 1 }, 'after' => new Map<String, Object>{ 'Child_Count__c' => 8 } }
+            }));
+            insert entry;
+            Test.setCreatedDate(entry.Id, Datetime.now().addDays(-1));
+            answer = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry.Id, 'location' => here }));
+        }
+        Assert.areEqual('That belongs to another location. Nothing was undone.', answer.get('message'), String.valueOf(answer));
+        Assert.areEqual(8, [SELECT Child_Count__c FROM Kvell_Room__c WHERE Id = :theirs].Child_Count__c);
+    }
+
+    // HIST-21 HIST-23
+    @IsTest
+    static void undoThatWouldTakeAwayAnotherLocationsRecordIsRefused() {
+        twoLocations();
+        // Only a record saved outside Kvell could hold another location's; the entry itself doesn't name it.
+        Id gym = one('Kvell_Program__c', birch());
+        Id theirs = one('Kvell_Room__c', maple());
+        update new Kvell_Program__c(Id = gym, Place__c = null, Room__c = theirs);
+        Map<String, Object> answer = undoing(admin(), new List<Object>{
+            new Map<String, Object>{ 'o' => 'Kvell_Program__c', 'id' => gym, 'op' => 'update', 'name' => 'Gym', 'before' => new Map<String, Object>{ 'Place__c' => 'Gym', 'Room__c' => null }, 'after' => new Map<String, Object>{ 'Place__c' => null } }
+        });
+        Assert.areEqual('That belongs to another location. Nothing was undone.', answer.get('message'), String.valueOf(answer));
+        Assert.areEqual(theirs, [SELECT Room__c FROM Kvell_Program__c WHERE Id = :gym].Room__c);
+    }
+
+    // HIST-21
+    @IsTest
+    static void whereARecordBelongsIsToldThoughTheAdminCanNotSeeIt() {
+        twoLocations();
+        Id there = maple();
+        // Someone who can read nothing of Kvell's: every lookup must still say where the record belongs.
+        User nobody = admin();
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :nobody.Id AND PermissionSet.Name = 'Kvell_Admin'];
+        }
+        Set<Id> theirs = new Set<Id>{ there };
+        for (String o : KINDS) theirs.add(one(o, there));
+        Map<Id, Id> found;
+        System.runAs(nobody) {
+            found = KvellLocations.of(theirs);
+        }
+        for (Id id : theirs) Assert.areEqual(there, found.get(id), String.valueOf(id.getSObjectType()));
+    }
+
+    // HIST-21
+    @IsTest
+    static void anIdThatIsNowhereIsRefusedInTheSameWordsAndOneRemovedIsSaidToBe() {
+        twoLocations();
+        Id here = birch();
+        Id mine = one('Kvell_Absence__c', here);
+        delete new Kvell_Absence__c(Id = mine);
+        String prefix = Kvell_Room__c.SObjectType.getDescribe().getKeyPrefix();
+        Map<String, Object> nowhere;
+        Map<String, Object> removed;
+        System.runAs(admin()) {
+            nowhere = send(here, new List<Object>{ step('update', 'Kvell_Room__c', Id.valueOf(prefix + '000000000001'), new Map<String, Object>{ 'Child_Count__c' => 9 }) });
+            removed = send(here, new List<Object>{ step('delete', 'Kvell_Absence__c', mine, new Map<String, Object>()) });
+        }
+        Assert.areEqual(ELSEWHERE, nowhere.get('message'));
+        Assert.isTrue(((String) removed.get('message')).contains('removed by someone else'), String.valueOf(removed));
+    }
+
+    // DATA-41
+    @IsTest
+    static void aLocationWithTeachersOrRoomsCanNotBeDeleted() {
+        twoLocations();
+        Id birchId = birch();
+        String why = 'This location has teachers or rooms, so it can\'t be deleted: its history would go with it.';
+        Assert.isTrue(Database.delete(birchId, false).getErrors()[0].getMessage().contains(why));
+        delete [SELECT Id FROM Kvell_Cover__c];
+        delete [SELECT Id FROM Kvell_Usual_Block__c];
+        delete [SELECT Id FROM Kvell_Teacher__c WHERE Center__c = :birchId];
+        Assert.isTrue(Database.delete(birchId, false).getErrors()[0].getMessage().contains(why), 'rooms alone');
+        removeEverything();
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c], 'with none, it can be');
+    }
+
+    // ACCESS-41 HIST-10. That nobody else can is the object's own sharing, checked in scripts/metadata.test.js: a
+    // deploy that changes sharing runs these tests before the change takes hold.
+    @IsTest
+    static void aSupportCodesDetailIsReadByThePersonItWasFor() {
+        System.runAs(admin()) {
+            String code = KvellAnswers.supportCode('Changed Ana Example', new NullPointerException());
+            Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Support_Log__c WHERE Code__c = :code WITH USER_MODE]);
+        }
+    }
+
     // HIST-23
     @IsTest
     static void undoMakesARemovedRecordAgainInItsLocation() {
@@ -533,12 +644,34 @@ private class KvellLocationsTest {
         return [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Email' ORDER BY CreatedDate DESC, Id DESC LIMIT 1].Center__c;
     }
 
+    private static void notTaken(User forwarder, String text) {
+        Assert.areEqual(KvellRequestEmail.WHICH_LOCATION, refusalTo(forwarder, text), text);
+    }
+
+    private static String refusalTo(User forwarder, String text) {
+        Messaging.InboundEmail e = new Messaging.InboundEmail();
+        e.fromAddress = 'kvell.locations@example.invalid';
+        e.plainTextBody = text;
+        Messaging.InboundEmailResult result;
+        System.runAs(forwarder) {
+            result = new KvellRequestEmail().handleInboundEmail(e, new Messaging.InboundEnvelope());
+        }
+        Assert.isFalse(result.success, text);
+        return result.message;
+    }
+
+    // LEAVE-76
+    @IsTest
+    static void aForwardedEmailBeforeThereIsACenterSaysSo() {
+        Assert.areEqual(KvellRequestEmail.NO_CENTER, refusalTo(admin(), 'Ana is out'));
+        Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c]);
+    }
+
     // LEAVE-76 D128
     @IsTest
     static void aForwardedEmailGoesToTheLocationOfTheTeacherItIsFrom() {
         twoLocations();
         Id mapleId = maple();
-        Id birchId = birch();
         insert new List<Kvell_Teacher__c>{
             new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid'),
             new Kvell_Teacher__c(Center__c = mapleId, Name = 'Old Sample', Role__c = 'Float', Active__c = false, Email__c = 'old@example.invalid')
@@ -546,10 +679,11 @@ private class KvellLocationsTest {
         User forwarder = admin();
         Assert.areEqual(mapleId, requestFrom(forwarder, 'From: Max <MAX@example.invalid>\nOut sick'), 'by the address it is from');
         Assert.areEqual(mapleId, requestFrom(forwarder, 'max sample is out tomorrow'), 'by a name');
-        Assert.areEqual(birchId, requestFrom(forwarder, 'Maxine Sampleson is out'), 'never part of a name');
-        Assert.areEqual(birchId, requestFrom(forwarder, 'From: old@example.invalid\nOut sick'), 'nor a teacher who has left');
-        Assert.areEqual(birchId, requestFrom(forwarder, 'From: ana@example.invalid\nOut sick'), 'a teacher at both: the first by name');
-        Assert.areEqual(birchId, requestFrom(forwarder, 'Someone is out'), 'nobody: the first by name');
+        notTaken(forwarder, 'Maxine Sampleson is out'); // never part of a name
+        notTaken(forwarder, 'From: old@example.invalid\nOut sick'); // nor a teacher who has left
+        notTaken(forwarder, 'From: ana@example.invalid\nOut sick'); // a teacher at both
+        notTaken(forwarder, 'Someone is out'); // nobody
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Email']);
         for (Kvell_Request__c r : [SELECT Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Email']) Assert.isNull(r.Teacher__c, 'still guesses no teacher (D66)');
     }
 
@@ -564,7 +698,6 @@ private class KvellLocationsTest {
         Id mapleId = maple();
         Id theirAna = one('Kvell_Teacher__c', mapleId);
         System.runAs(admin()) {
-            Assert.areEqual('closed', ask(null), 'several, and the link names none');
             Assert.areEqual('closed', ask('nonsense'));
             Assert.areEqual('closed', ask(theirAna), 'an Id, but not a location\'s');
             Assert.areEqual('sent', ask(mapleId));
@@ -572,6 +705,22 @@ private class KvellLocationsTest {
         Kvell_Request__c r = [SELECT Center__c, Teacher__c FROM Kvell_Request__c WHERE Source__c = 'Form'];
         Assert.areEqual(mapleId, r.Center__c);
         Assert.areEqual(theirAna, r.Teacher__c, 'matched inside the location, though the address is in both');
+    }
+
+    // FORM-22
+    @IsTest
+    static void aLinkGivenOutBeforeThereWereSeveralStillReachesTheFirst() {
+        twoLocations();
+        // Birch is the later Id but the earlier made, so it is when each was made that counts.
+        Test.setCreatedDate(birch(), Datetime.now().addDays(-9));
+        System.runAs(admin()) {
+            Assert.areEqual('sent', ask(null));
+            Assert.areEqual('sent', ask(''));
+        }
+        for (Kvell_Request__c r : [SELECT Center__c FROM Kvell_Request__c WHERE Source__c = 'Form']) Assert.areEqual(birch(), r.Center__c);
+        Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Request__c WHERE Source__c = 'Form']);
+        removeEverything();
+        Assert.areEqual('closed', ask(null), 'no center yet');
     }
 
     // FORM-22 FORM-9 FORM-10

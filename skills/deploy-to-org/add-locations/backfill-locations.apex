@@ -8,6 +8,7 @@ if (centers.size() != 1) {
 } else {
     Integer filled = 0;
     Integer left = 0;
+    Integer deleted = 0;
     List<String> problems = new List<String>();
     for (String o : new List<String>{
         'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c',
@@ -23,9 +24,11 @@ if (centers.size() != 1) {
             if (results[i].isSuccess()) filled++;
             else problems.add('Not filled ' + o + ' ' + blank[i].Id + ': ' + results[i].getErrors()[0].getMessage());
         }
+        deleted += Database.countQuery('SELECT COUNT() FROM ' + o + ' WHERE Center__c = null AND IsDeleted = true ALL ROWS');
         left += Database.countQuery('SELECT COUNT() FROM ' + o + ' WHERE Center__c = null');
     }
     System.debug(LoggingLevel.WARN, 'Given to ' + centers[0].Name + ': ' + filled);
     System.debug(LoggingLevel.WARN, 'Still without a location: ' + left);
+    System.debug(LoggingLevel.WARN, 'In the recycle bin without a location: ' + deleted);
     for (String line : problems) System.debug(LoggingLevel.WARN, line);
 }

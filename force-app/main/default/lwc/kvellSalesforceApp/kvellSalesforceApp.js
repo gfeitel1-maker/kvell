@@ -10,6 +10,7 @@ import { noticeOf } from 'c/kvellChangeWords';
 import { saveSequence } from 'c/kvellSave';
 import { showLocation } from 'c/kvellAutosave';
 import { newLocationChange } from 'c/kvellLocations';
+import { word } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/coverageRules';
 
@@ -56,15 +57,21 @@ export default class KvellSalesforceApp extends LightningElement {
     locations = []; // every location the admin can open: [{ id, name }], by name
     leaving = false; // on the way to another location: the screens have gone, their saves are finishing
     visit = { key: 1, moved: false }; // one for each location shown, so the frame starts afresh at each
+    lost = null; // the `here` that can't be opened any more, while its screens go
+    unsaid = []; // what was refused on the way to another location, said there
+    adding = Promise.resolve(); // the last location asked for, answered
+    gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
     saver = this.newSaver(this.here);
 
     newSaver(here) {
         return saveSequence({
             apply: (change) => this.door(change, here),
             send: (ids, label) => this.send(ids, label),
-            reload: (date, again) => {
-                if (here !== this.here) throw new Error('another location is shown now');
-                return this.reload(date, again);
+            reload: async (date, again) => {
+                const read = here === this.here ? await this.reload(date, again) : null;
+                // Never another location's records as this one's, not even when this one went meanwhile.
+                if (here !== this.here || here === this.lost) throw new Error(`that ${word('location', this.data?.words)} isn't shown any more`);
+                return read;
             },
             held: () => ({ data: this.data, seen: this.seen }),
             since: (seen) => this.changesSince(seen, here),
@@ -73,6 +80,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     connectedCallback() {
+        this.gone = false;
         this.openOnToday();
         this.timer = setInterval(() => this.lookForChanges(), LOOK_EVERY);
         this.onFocus = () => this.lookForChanges();
@@ -81,6 +89,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     disconnectedCallback() {
+        this.gone = true;
         clearInterval(this.timer);
         window.removeEventListener('focus', this.onFocus);
         document.removeEventListener('visibilitychange', this.onFocus);
@@ -129,30 +138,47 @@ export default class KvellSalesforceApp extends LightningElement {
     /**
      * SHOW-137: another location chosen. The screens go first, as when another screen is chosen, so
      * every change they hold is sent or kept; once every save is answered, the other is shown with
-     * nothing carried over. A save refused on the way is said there, its draft kept for next time.
+     * nothing carried over. Every save refused on the way is said there, its draft kept for next
+     * time; so is `why`, when the admin didn't choose it.
      */
-    async goTo(id) {
-        if (!id || this.leaving || id === this.here.id) return;
-        const from = this.locations.find((l) => l.id === this.here.id)?.name;
+    async goTo(id, why = '') {
+        if (!id || this.leaving || this.gone || id === this.here.id) return;
+        const from = this.nameOf(this.here.id);
         this.leaving = true;
         this.error = undefined;
+        this.unsaid = [];
         let last;
+        let added;
         do {
             await drawn();
             last = this.queue;
+            added = this.adding;
             await last;
+            await added;
             await drawn();
-        } while (last !== this.queue);
-        this.open(id, this.error ? `${from ? `${from}: ` : ''}${this.error}` : '');
+        } while (last !== this.queue || added !== this.adding);
+        const refused = [...new Set(this.unsaid)].join(' ');
+        this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '));
+    }
+
+    nameOf(id) {
+        return this.locations.find((l) => l.id === id)?.name;
+    }
+
+    /** A refusal: shown at once, and on the way to another location said there too, since what shows here is going. */
+    refused(words) {
+        this.error = words;
+        if (this.leaving) this.unsaid = [...this.unsaid, words];
     }
 
     /** The location shown from now on, loaded from scratch. */
     open(id, said = '') {
-        showLocation(this.here.id ?? null, id);
         this.here = { id };
         this.location = id;
         this.visit = { key: this.visit.key + 1, moved: true };
         this.leaving = false;
+        this.lost = null;
+        this.unsaid = [];
         this.latest++; // a load under way for the last location is ignored
         this.loading = null;
         this.newest = null;
@@ -178,17 +204,27 @@ export default class KvellSalesforceApp extends LightningElement {
         const { name, token } = event.detail;
         const { here } = this;
         let made = null;
-        this.queue = this.queue.then(async () => {
+        this.adding = Promise.all([this.queue, this.adding]).then(async () => {
+            if (here !== this.here) return;
             this.begin();
             const answer = await this.door(newLocationChange(name, this.data, this.seen), here);
+            if (here !== this.here) return; // another location is shown now: nothing of its is this one's to change
             this.saving--;
             made = answer?.ok ? Object.values(answer.ids ?? {})[0] : null;
             if (made) return;
-            this.error = answer?.unknown ? unknownWords() : answer?.message || messageOf(null);
-            this.saved = { token, ok: false, error: this.error, said: null };
+            const unknown = Boolean(answer?.unknown);
+            const words = unknown ? unknownWords() : answer?.message || messageOf(null);
+            // It may be there all the same: the locations are read again, so adding it twice is refused.
+            if (unknown) {
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (here !== this.here) return;
+            }
+            this.refused(words);
+            this.saved = { token, ok: false, error: words, said: null };
         });
-        await this.queue;
-        if (made) await this.goTo(made);
+        await this.adding;
+        if (made && here === this.here) await this.goTo(made);
     }
 
     load(date) {
@@ -218,15 +254,28 @@ export default class KvellSalesforceApp extends LightningElement {
             const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id });
             if (ticket !== this.latest) return;
             const arrived = answer?.location ?? undefined;
+            const last = this.nameOf(here.id);
             this.locations = answer?.locations ?? [];
-            if (this.data && here.id && arrived && arrived !== here.id) {
-                this.open(arrived); // the one shown can't be opened any more: the one answered, from scratch
+            const data = toCenterData(answer?.records ?? {});
+            const another = here.id && arrived && arrived !== here.id;
+            // Said of one that was shown or chosen; one only remembered from before just isn't opened (SHOW-138).
+            const why = another && (this.data || this.visit.moved) ? `${last ?? `That ${word('location', data.words)}`} can't be opened any more.` : '';
+            if (another && this.data) {
+                // Its screens go first, as for any switch; not waited for, since a save they hand over may wait for this read.
+                this.lost = here;
+                this.goTo(arrived, why);
                 return;
             }
             here.id = arrived;
             this.location = arrived;
-            if (this.locations.length > 1) remember(arrived);
-            const data = toCenterData(answer?.records ?? {});
+            if (!this.gone) {
+                showLocation(arrived); // its own drafts, before any screen can show them (SHOW-137)
+                if (this.locations.length > 1) remember(arrived);
+            }
+            if (this.visit.moved && !this.visit.said) {
+                this.visit = { ...this.visit, said: true };
+                this.notice = { text: [why, `Now showing ${this.nameOf(arrived) ?? data.center.name}.`].filter(Boolean).join(' '), more: true };
+            }
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
@@ -331,7 +380,9 @@ export default class KvellSalesforceApp extends LightningElement {
         // a change Kvell doesn't know, one asked about first, or one that failed before it began.
         if (!result || result.asked) {
             if (result?.asked) this.saving--; // its turn began
-            if (change.token) this.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
+            const words = result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.";
+            if (this.leaving) this.refused(words);
+            if (change.token) this.saved = { token: change.token, ok: false, error: words, said: null };
             return;
         }
         if (result.nothing) {
@@ -343,8 +394,13 @@ export default class KvellSalesforceApp extends LightningElement {
         // A change whose outcome can't be told says so, in words of its own (SHOW-134, MSG-42).
         const unknown = !result.ok && (result.unknown || result.answer?.unknown);
         const failed = result.ok ? null : unknown ? unknownWords(change) : result.message || messageOf(null);
-        if (failed && change.type !== 'undo') this.error = failed;
-        if (result.draftProblem) this.error = this.error ? `${this.error} ${result.draftProblem}` : result.draftProblem;
+        // An undo refused is said beside Undo, unless that frame is going.
+        if (failed && (change.type !== 'undo' || this.leaving)) this.refused(failed);
+        if (result.draftProblem) {
+            const { error } = this;
+            this.refused(result.draftProblem);
+            if (error) this.error = `${error} ${result.draftProblem}`;
+        }
         this.saving--;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
     }

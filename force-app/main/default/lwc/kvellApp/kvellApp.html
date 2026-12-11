@@ -14,7 +14,7 @@
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
                 </button>
-                <select lwc:if={hasLocations} class="kv-select location" data-action="location" aria-label={locationWord} disabled={leaving} onchange={chooseLocation}>
+                <select lwc:if={hasLocations} class="kv-select location" data-action="location" aria-label={locationWord} disabled={leaving} onkeydown={locationKey} onpointerdown={locationPointer} onchange={chooseLocation} onblur={leaveLocation}>
                     <template for:each={locationChoices} for:item="l">
                         <option key={l.id} value={l.id} selected={l.selected}>{l.name}</option>
                     </template>

@@ -142,15 +142,16 @@ public with sharing class KvellDoor {
      * HIST-21: every record `named` touches or points at (steps from a screen, or history records:
      * any Id anywhere in them) must belong to this location, or the whole change is refused. Every
      * change passes through here twice, before its steps run and with what they touched, and so does
-     * Undo: the one place this is checked. A record that isn't there is left to its step's own words.
+     * Undo: the one place this is checked. One at a location the admin can't open, or nowhere at all,
+     * is refused in the same words, so nothing is given away; one removed since is left to its step's own.
      */
     private static void stay(Object named, String nothing) {
         Set<Id> ids = new Set<Id>();
         gather(named, ids);
         ids.removeAll(atHome);
         Map<Id, Id> found = KvellLocations.of(ids);
-        for (Id id : found.keySet()) {
-            if (found.get(id) != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. ' + nothing);
+        for (Id id : ids) {
+            if (here == null || found.get(id) != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. ' + nothing);
         }
         atHome.addAll(found.keySet());
     }

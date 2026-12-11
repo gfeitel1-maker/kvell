@@ -2,8 +2,8 @@
  * Locations (D119, D126): a location is a Kvell_Center__c record, and every other record belongs to
  * one, either itself (Center__c) or through the teacher, room or special day it hangs off. This is
  * the one place that says which locations the signed-in admin can open, which one to use, and which
- * location a record belongs to. Everything is read as that admin (user mode, with sharing), so
- * whoever can't open a location never meets it here.
+ * location a record belongs to. Locations are read as that admin (user mode, with sharing), so
+ * whoever can't open one never meets it here; only where a record belongs is told whoever asks.
  */
 public with sharing class KvellLocations {
     /** How each kind of record says its location. Support logs have none. */
@@ -65,25 +65,51 @@ public with sharing class KvellLocations {
         }
     }
 
-    /** The location each record belongs to; one that isn't there (or the admin can't see) is left out. */
+    /**
+     * The location each record belongs to, whoever asks (HIST-21): a record at a location the admin
+     * can't open is found too, so a change naming it is refused like any other, and so is one removed
+     * (still in the recycle bin), so the admin is told it was removed. One that isn't there is left out.
+     */
     public static Map<Id, Id> of(Set<Id> ids) {
-        Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
-        for (Id id : ids) {
-            String o = String.valueOf(id.getSObjectType());
-            if (!byKind.containsKey(o)) byKind.put(o, new Set<Id>());
-            byKind.get(o).add(id);
+        return new Everywhere().of(ids);
+    }
+
+    /** DATA-41: a location with teachers or rooms isn't deleted, since everything in it, its history too, would go. */
+    public static void keep(List<Kvell_Center__c> going) {
+        Set<Id> inUse = new Everywhere().inUse(going);
+        for (Kvell_Center__c c : going) {
+            if (inUse.contains(c.Id)) c.addError('This location has teachers or rooms, so it can\'t be deleted: its history would go with it.');
         }
-        Map<Id, Id> found = new Map<Id, Id>();
-        for (String o : byKind.keySet()) {
-            String path = PATHS.get(o);
-            String parent = path.contains('.') ? path.substringBefore('.') : null;
-            for (SObject r : Database.queryWithBinds(
-                'SELECT Id' + (path == 'Id' ? '' : ', ' + path) + ' FROM ' + o + ' WHERE Id IN :ids',
-                new Map<String, Object>{ 'ids' => byKind.get(o) }, AccessLevel.USER_MODE
-            )) {
-                found.put(r.Id, parent == null ? (Id) r.get(path) : (Id) r.getSObject(parent).get('Center__c'));
+    }
+
+    /** The only code here that looks past what the signed-in person can open: it answers ids, never shown to anyone. */
+    private without sharing class Everywhere {
+        Map<Id, Id> of(Set<Id> ids) {
+            Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
+            for (Id id : ids) {
+                String o = String.valueOf(id.getSObjectType());
+                if (!byKind.containsKey(o)) byKind.put(o, new Set<Id>());
+                byKind.get(o).add(id);
             }
+            Map<Id, Id> found = new Map<Id, Id>();
+            for (String o : byKind.keySet()) {
+                String path = PATHS.get(o);
+                String parent = path.contains('.') ? path.substringBefore('.') : null;
+                for (SObject r : Database.queryWithBinds(
+                    'SELECT Id' + (path == 'Id' ? '' : ', ' + path) + ' FROM ' + o + ' WHERE Id IN :ids ALL ROWS',
+                    new Map<String, Object>{ 'ids' => byKind.get(o) }, AccessLevel.SYSTEM_MODE
+                )) {
+                    found.put(r.Id, parent == null ? (Id) r.get(path) : (Id) r.getSObject(parent)?.get('Center__c'));
+                }
+            }
+            return found;
         }
-        return found;
+
+        Set<Id> inUse(List<Kvell_Center__c> locations) {
+            Set<Id> found = new Set<Id>();
+            for (AggregateResult r : [SELECT Center__c c FROM Kvell_Teacher__c WHERE Center__c IN :locations WITH SYSTEM_MODE GROUP BY Center__c]) found.add((Id) r.get('c'));
+            for (AggregateResult r : [SELECT Center__c c FROM Kvell_Room__c WHERE Center__c IN :locations WITH SYSTEM_MODE GROUP BY Center__c]) found.add((Id) r.get('c'));
+            return found;
+        }
     }
 }

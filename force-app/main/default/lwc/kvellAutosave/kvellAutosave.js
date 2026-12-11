@@ -313,11 +313,12 @@ export function latestRecords() {
 }
 
 /**
- * Another location shown (SHOW-137), every save of the last one answered: its kept drafts are set
- * aside, and nothing the frame held for it stands any more. Words its screens left are still said.
+ * A location's records are about to show (SHOW-137), whatever was shown last, even by a Kvell since
+ * closed: when that was another, its kept drafts are set aside, and nothing the frame held for it
+ * stands any more. Words its screens left are still said.
  */
-export function showLocation(from, to) {
-    showDraftsOf(from, to);
+export function showLocation(id) {
+    if (!showDraftsOf(id)) return;
     orphans = NO_SAVES;
     latest = undefined;
 }

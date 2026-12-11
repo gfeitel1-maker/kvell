@@ -45,8 +45,8 @@ public with sharing class KvellTimeOffForm {
     /**
      * Sends one request. outcome is "sent" (also for a dropped bot, so a bot learns nothing),
      * "check" (fix the fields in errors), "tooMany" (this email's limit today), "full" (the
-     * location's limit today) or "closed" (the form isn't turned on for this site, or the link doesn't say
-     * which location it is for: the same answer, so it never says which there are, FORM-22).
+     * location's limit today) or "closed" (the form isn't turned on for this site, or the link names
+     * a location that isn't there: the same answer, so it never says which there are, FORM-22).
      */
     @AuraEnabled(cacheable=false)
     public static Answer send(String email, String kind, String firstDay, String lastDay, Boolean wholeDay,
@@ -145,11 +145,11 @@ public with sharing class KvellTimeOffForm {
      * or an Id that never leaves this class's caller, so nothing read reaches the page.
      */
     private without sharing class Guarded {
-        /** FORM-22: the location the link names; with none named, the only one; null otherwise. */
+        /** FORM-22: the location the link names, or null; with none named, the first there was, so links given out before others were added still work. */
         Id location(String named) {
             if (String.isBlank(named)) {
-                List<Kvell_Center__c> all = [SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE LIMIT 2];
-                return all.size() == 1 ? all[0].Id : null;
+                List<Kvell_Center__c> first = [SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE ORDER BY CreatedDate, Id LIMIT 1];
+                return first.isEmpty() ? null : first[0].Id;
             }
             Id wanted = KvellLocations.idOf(named.trim());
             List<Kvell_Center__c> found = [SELECT Id FROM Kvell_Center__c WHERE Id = :wanted WITH SYSTEM_MODE];

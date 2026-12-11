@@ -8,8 +8,8 @@
  * lines ("From:", "Date:") as they came, and the Time off screen reads the teacher, days and times
  * from that text when it is shown, marked unchecked, as it does for pasted text (LEAVE-50).
  *
- * A request belongs to one location (D126): the only one, else the one whose active teacher the email
- * is from or names, else the first by name (LEAVE-76); a teacher at two is a separate person in each (D128).
+ * A request belongs to one location (D126): the only one, else the one location whose active teacher
+ * the email is from or names; none, or more than one, is refused (LEAVE-76), never guessed.
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
  * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin.
@@ -36,6 +36,13 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String NOT_SAVED = 'Kvell could not save this email as a request. Nothing was saved. '
         + 'Ask whoever set up Kvell to check that its email address runs as a user with Kvell Admin.';
 
+    @TestVisible
+    private static final String NO_CENTER = 'Kvell did not take this email: there is no center in Kvell for it yet. Nothing was saved. '
+        + 'Set the center up in Kvell, then forward the email again.';
+    @TestVisible
+    private static final String WHICH_LOCATION = 'Kvell did not take this email: it could not tell which location it is for. Nothing was saved. '
+        + 'Forward it with the teacher\'s own "From:" line or full name in it, or paste it on Kvell\'s Time off screen at the right location.';
+
     public Messaging.InboundEmailResult handleInboundEmail(Messaging.InboundEmail email, Messaging.InboundEnvelope envelope) {
         Messaging.InboundEmailResult result = new Messaging.InboundEmailResult();
         String sender = email == null ? null : email.fromAddress;
@@ -48,9 +55,15 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                Database.insert(new Kvell_Request__c(
-                    Center__c = locationFor(text), Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
-                ), AccessLevel.USER_MODE);
+                List<Kvell_Center__c> all = KvellLocations.all();
+                Id here = locationFor(all, text);
+                if (here == null) {
+                    refusal = all.isEmpty() ? NO_CENTER : WHICH_LOCATION;
+                } else {
+                    Database.insert(new Kvell_Request__c(
+                        Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
+                    ), AccessLevel.USER_MODE);
+                }
             } catch (Exception e) {
                 refusal = NOT_SAVED;
             }
@@ -63,11 +76,10 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
 
     /**
      * The location the email is for, among those the user this runs as can open; null when there is
-     * none yet, so nothing is saved. Which location an admin forwards for isn't known yet: who may
+     * none yet, or no telling which, so nothing is saved. Which location an admin forwards for isn't known yet: who may
      * open which location comes next, and belongs here.
      */
-    private static Id locationFor(String text) {
-        List<Kvell_Center__c> all = KvellLocations.all();
+    private static Id locationFor(List<Kvell_Center__c> all, String text) {
         if (all.size() < 2) return KvellLocations.only(all)?.Id;
         // Its own "From:" lines first, as the Time off screen reads them, then a teacher's whole name anywhere.
         Set<String> addresses = new Set<String>();
@@ -83,8 +95,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
             if (named(text, t.Name)) byName.add(t.Center__c);
         }
         Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
-        for (Kvell_Center__c c : all) if (matched.contains(c.Id)) return c.Id;
-        return all[0].Id;
+        return matched.size() == 1 ? new List<Id>(matched)[0] : null;
     }
 
     /** A whole name in the text ("Ana Li", never inside "Dana Lin"). */

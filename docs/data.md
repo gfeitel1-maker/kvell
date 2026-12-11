@@ -37,7 +37,8 @@ was, and every admin opens every location.
 
 - `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
   a record belongs to. `KvellDoor.stay` is the one check that a change keeps to its location.
-- A location removed would take everything in it. No permission set can, and Kvell never offers it.
+- A location removed would take everything in it, its history too. No permission set can, Kvell never
+  offers it, and Salesforce refuses while it has teachers or rooms (DATA-41, the `KvellCenter` trigger).
 - A save holds its location's record for a moment, as any detail does its master.
 - To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`.
 
@@ -59,7 +60,8 @@ was, and every admin opens every location.
 - **Teachers, rooms and the center can't be deleted by the admin permission set.** They are
   deactivated instead, so a teacher's past usual weeks, absences and covers survive. Age groups
   can be deleted by any admin, whoever made them (D114, ACCESS-3), through the door as above.
-- **A cover can be moved to another teacher** without deleting it.
+- **A cover is never moved to another teacher**, so none leaves its location (DATA-40): it is removed
+  and added again (HIST-19).
 - **A special program's days are a lookup, not master-detail** (D106): a program a day or a cover
   names can't be deleted from under it. Kvell's door removes a program's days with it (each in the
   history, so Undo brings them back) and refuses to remove a program a cover staffs (ACT-68). Like

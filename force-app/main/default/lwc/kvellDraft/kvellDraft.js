@@ -107,22 +107,26 @@ let keptDrafts = new Map();
 /**
  * Another location shown (D119, SHOW-137): its own kept drafts stand in for the last one's, which
  * wait for that location to be shown again, so nothing typed at one ever shows at another and
- * nothing is lost. draftsAt() names whose drafts stand now ('' until the location first changes).
+ * nothing is lost. draftsAt() names the location whose drafts stand now: null before there is one,
+ * whose drafts go with the first there is (a center being set up).
  */
-let at = '';
-const names = new Map(); // a location's id -> what draftsAt() calls it
-const draftsOf = new Map(); // ... -> its kept drafts
+let at = null;
+const draftsOf = new Map(); // a location's id -> its kept drafts
 
 export function draftsAt() {
     return at;
 }
 
-export function showDraftsOf(from, to) {
-    if (!names.has(from)) names.set(from, at);
-    if (!names.has(to)) names.set(to, String(to));
-    draftsOf.set(at, keptDrafts);
-    at = names.get(to);
-    keptDrafts = draftsOf.get(at) ?? new Map();
+/** The location shown from now on; true when that is another than the last. */
+export function showDraftsOf(id) {
+    if (!id || id === at) return false;
+    const another = at !== null;
+    if (another) {
+        draftsOf.set(at, keptDrafts);
+        keptDrafts = draftsOf.get(id) ?? new Map();
+    }
+    at = id;
+    return another;
 }
 
 export function keep(key, ed) {
@@ -146,7 +150,6 @@ export function keptKeys(prefix = '') {
 /** Every kept draft gone (a test's fresh start). */
 export function forgetKept() {
     keptDrafts = new Map();
-    at = '';
-    names.clear();
+    at = null;
     draftsOf.clear();
 }

@@ -97,13 +97,23 @@ describe('SHOW-134 drafts kept while the admin is away', () => {
 describe('SHOW-137 drafts wait at their own location', () => {
     test('another\'s never show, and its own are there when it is shown again', () => {
         const typed = edit(edited(ROOM), 'name', 'Birch name');
+        showDraftsOf('birch');
         keep('rooms:new', typed);
-        showDraftsOf('birch', 'maple');
+        expect(showDraftsOf('birch')).toBe(false);
+        expect(showDraftsOf('maple')).toBe(true);
         expect([kept('rooms:new'), keptKeys(), draftsAt()]).toEqual([null, [], 'maple']);
         keep('rooms:new', edit(edited(ROOM), 'name', 'Maple name'));
-        showDraftsOf('maple', 'birch');
-        expect([kept('rooms:new'), draftsAt()]).toEqual([typed, '']);
-        showDraftsOf('birch', 'maple');
+        showDraftsOf('birch');
+        expect([kept('rooms:new'), draftsAt()]).toEqual([typed, 'birch']);
+        showDraftsOf('maple');
         expect(kept('rooms:new').draft.name).toBe('Maple name');
+    });
+
+    test('what is typed before there is a location goes with the first there is', () => {
+        const typed = edit(edited(ROOM), 'name', 'Birch name');
+        keep('rooms:new', typed);
+        showDraftsOf(undefined);
+        expect(showDraftsOf('birch')).toBe(false);
+        expect([kept('rooms:new'), draftsAt()]).toEqual([typed, 'birch']);
     });
 });

@@ -113,6 +113,7 @@ export default class KvellApp extends LightningElement {
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
     undoToken = null; // the Undo waiting for its answer
     _notice;
+    stepping = false; // the keyboard is stepping through the locations (SHOW-139)
 
     connectedCallback() {
         if (this.arrived) this.focusNext = 'title';
@@ -210,9 +211,30 @@ export default class KvellApp extends LightningElement {
         return Word('location', this.words);
     }
 
+    /** SHOW-139: the keyboard steps through the locations; the one it stops on is chosen with Enter, or on leaving the field. */
+    locationKey(event) {
+        if (event.key === 'Enter' && this.stepping) {
+            event.preventDefault();
+            this.leaveLocation(event);
+        } else if (event.key === 'Escape') {
+            this.stepping = false;
+            event.target.value = this.location;
+        } else if (event.key !== 'Tab') this.stepping = true;
+    }
+
+    locationPointer() {
+        this.stepping = false;
+    }
+
+    leaveLocation(event) {
+        this.stepping = false;
+        this.chooseLocation(event);
+    }
+
     /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
     chooseLocation(event) {
         const id = event.target.value;
+        if (this.stepping || id === this.location) return;
         const label = this.locations.find((l) => l.id === id)?.name ?? '';
         if (this.mustStay(`location:${id}`, label)) {
             event.target.value = this.location;
@@ -239,14 +261,14 @@ export default class KvellApp extends LightningElement {
         this.show(target);
     }
 
-    /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen. */
+    /** Changes made elsewhere that just arrived (D93): said in the frame until the next screen; with `more`, after what it says already. */
     @api
     get notice() {
         return this._notice;
     }
     set notice(value) {
         this._notice = value;
-        if (value?.text) this.frameNote = value.text;
+        if (value?.text) this.frameNote = value.more && this.frameNote ? `${this.frameNote} ${value.text}` : value.text;
     }
 
     /** Undo can't be used: nothing of this tab's to take back, or one Undo is still waiting. */
@@ -1003,7 +1025,7 @@ export default class KvellApp extends LightningElement {
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
         // Not on the way to another location: the frame there says them.
         const notes = this.leaving ? [] : takeFrameNotes();
-        if (notes.length) this.frameNote = notes.join(' ');
+        if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;

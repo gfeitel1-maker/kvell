@@ -59,10 +59,10 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('detail objects are controlled by their parent; others are not', () => {
+    test('ACCESS-41 detail objects are controlled by their parent; others are not, and the support log is its own writer\'s', () => {
         for (const o of objects) {
             const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
-            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'ReadWrite']);
+            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : o.api === 'Kvell_Support_Log__c' ? 'Private' : 'ReadWrite']);
         }
     });
 
@@ -75,6 +75,8 @@ describe('Salesforce files', () => {
             expect([o.api, ...['type', 'referenceTo', 'reparentableMasterDetail', 'writeRequiresMasterRead'].map((t) => text(f, t))])
                 .toEqual([o.api, 'MasterDetail', 'Kvell_Center__c', 'false', String(o.api === 'Kvell_Change__c')]);
         }
+        // No record is ever moved to another parent, so none can leave its location.
+        for (const o of objects) for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'MasterDetail')) expect([o.api, f.file, text(f.doc, 'reparentableMasterDetail')]).toEqual([o.api, f.file, 'false']);
         // Up through its parents, every object but the support log reaches the location, by one way only.
         for (const o of objects) {
             let at = o;
@@ -368,6 +370,16 @@ describe('Salesforce files', () => {
         const answerSaves = [...answers.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*)$/gm)];
         expect(answerSaves.map((m) => m[0].trim())).toEqual(['insert as user new Kvell_Support_Log__c(']);
         expect(answers).not.toMatch(/without sharing|Database\./);
+    });
+
+    test('HIST-21 where a record belongs is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellLocations.cls'), 'utf8');
+        expect(apex).toMatch(/public with sharing class KvellLocations/);
+        expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
+        const [inside, beyond] = apex.split('without sharing class Everywhere');
+        expect(inside).not.toMatch(/SYSTEM_MODE/);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([3, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('DATA-5 the loader only reads', () => {

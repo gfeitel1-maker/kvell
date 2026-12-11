@@ -81,7 +81,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    4. *Greg: turn it on.* On the site page click **Edit**, tick **Active** and click **Save**. The
       link teachers use is the **Default Web Address** shown there (it ends in `/timeoff`). With several
       locations, each has its own link: that address with `?location=` and the location's Salesforce
-      id after it (FORM-22); without it the form answers that it isn't taking requests. Share it
+      id after it (FORM-22); without it the form is for the first location. Share it
       with staff only.
    5. *Try it.* Open the link in a private browser window. The page should show "Ask for time off"
       and nothing about the center. Send a request with an invented address such as
