@@ -54,13 +54,17 @@ private class KvellAccessTest {
 
     /** Dana is chosen at Maple and Blake at Birch, by the overseer; Salesforce must be keeping locations private. */
     private static void walls() {
+        isPrivate();
+        choose('Dana', maple());
+        choose('Blake', birch());
+    }
+
+    private static void isPrivate() {
         User stranger = who('Sam');
         System.runAs(stranger) {
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE],
                 'Salesforce doesn\'t keep locations private here yet: deploy skills/deploy-to-org/private-locations, step 2, first');
         }
-        choose('Dana', maple());
-        choose('Blake', birch());
     }
 
     private static void choose(String first, Id location) {
@@ -267,6 +271,7 @@ private class KvellAccessTest {
     // ACCESS-44
     @IsTest
     static void theFirstLocationThereIsStartsEveryAdmins() {
+        isPrivate();
         for (String o : new List<String>{ 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Request__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Center__c' }) delete Database.query('SELECT Id FROM ' + o);
         insert new List<Kvell_Center__c>{ bare('One'), bare('Two') };
         Assert.isFalse([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Name = 'One'].Only_People_Chosen__c);

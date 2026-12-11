@@ -1,6 +1,6 @@
 ---
 name: private-locations
-description: Make the locations in a Salesforce org that already has Kvell private (ACCESS-42), once, without locking anybody out. Use for the first deploy that makes Kvell_Center__c Private, or when a deploy's tests fail saying Salesforce doesn't keep locations private yet, or with "trivial share level".
+description: Make the locations in a Salesforce org that already has Kvell private (ACCESS-42), once, without locking anybody out. Use for the first deploy that makes Kvell_Center__c Private, or when a deploy's tests fail saying Salesforce doesn't keep locations private yet.
 ---
 
 # Make locations private in an org that already has Kvell
@@ -9,9 +9,9 @@ description: Make the locations in a Salesforce org that already has Kvell priva
 are private from the start and Kvell shares the first as it is made, so `deploy-to-org` steps 1 to 5 are all.
 
 Where Kvell is already, it takes two deploys. Salesforce runs a deploy's tests before its sharing
-changes take hold, and Kvell's tests need them: one deploy of everything is refused, harmlessly, with
-"trivial share level Edit, for organization with default level Edit". A dry run of everything is refused
-the same way until step 2 has really been deployed.
+changes take hold, and Kvell's tests need them: one deploy of everything is refused, harmlessly, by
+KvellAccessTest saying "Salesforce doesn't keep locations private here yet". A dry run of everything is
+refused the same way until step 2 has really been deployed.
 
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`), run from the repository. Only
 whoever coordinates the deploy runs these. Between step 2 and step 5 nobody should use Kvell: after
@@ -41,18 +41,19 @@ the Kvell already there would offer its first setup.
    ```
 
    The first lets whoever runs the second see every location, and the new box. Done means the output says
-   `Shared now:` with the number of locations. "trivial share level" means Salesforce is still making
-   locations private: wait a few minutes and run it again. Running it again is always harmless.
-4. **Check that nobody is locked out, before going on.** Three questions:
+   `Shared now:` with the number of locations. If Salesforce refuses, it may still be making locations
+   private: wait a few minutes and run it again. Running it again is always harmless.
+4. **Check that nobody is locked out, before going on.** Four questions:
 
    ```sh
+   sf data query --target-org kvell --query "SELECT InternalSharingModel FROM EntityDefinition WHERE QualifiedApiName = 'Kvell_Center__c'"
    sf data query --target-org kvell --query "SELECT Id FROM Group WHERE Type = 'Organization'"
    sf data query --target-org kvell --query "SELECT ParentId, AccessLevel, UserOrGroupId FROM Kvell_Center__Share WHERE RowCause = 'Every_Kvell_Admin__c'"
    sf data query --target-org kvell --query "SELECT Id, Name FROM Kvell_Center__c WHERE Only_People_Chosen__c = false"
    ```
 
-   Every location the third lists must be a `ParentId` in the second, with AccessLevel `Edit` and a
-   `UserOrGroupId` that is the Id the first gives (All Internal Users; compare the Ids, since Salesforce may
+   The first must say `Private`. Every location the fourth lists must be a `ParentId` in the third, with AccessLevel `Edit` and a
+   `UserOrGroupId` that is the Id the second gives (All Internal Users; compare the Ids, since Salesforce may
    leave that group's name blank). If one is missing, do step 3 again. If that doesn't put it right, stop
    and go back: a person opens Setup, **Sharing Settings**, **Edit**, sets Kvell Center to **Public
    Read/Write** and presses **Save**, which puts it as it was; then switch forwarded mail back on.
