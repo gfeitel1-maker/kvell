@@ -294,11 +294,13 @@ private class KvellAccessTest {
         }
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Center__c = :cedarId], 'a refusal puts everything back');
         delete asked;
+        Test.startTest(); // its own count of queries
         System.runAs(who('Blake')) {
             Assert.isFalse(Schema.SObjectType.Kvell_Center__c.isDeletable(), 'only through the door');
             Map<String, Object> result = change(cedarId, new List<Object>{ removal });
             Assert.areEqual(true, result.get('ok'), String.valueOf(result));
         }
+        Test.stopTest();
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :cedarId]);
         Assert.areEqual(elsewhere, [SELECT COUNT() FROM Kvell_Age_Group__c], 'nothing anywhere else went');
         Assert.isFalse([SELECT Id FROM Kvell_Center__c WHERE Id = :birchId].isEmpty());
