@@ -873,7 +873,8 @@ export function buildWeek({ data, today, teacherId, offset }) {
     });
 
     const marks = hourMarks(range);
-    const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr))`;
+    // The headings and the days are two grids: the same least width keeps them in line when they scroll.
+    const columnsTemplate = `grid-template-columns:64px repeat(${columns.length}, minmax(120px, 1fr));min-width:${64 + columns.length * 120}px`;
     const role = ROLES.includes(teacher.role) ? Word(teacher.role, words) : teacher.role ? String(teacher.role) : 'No role';
     const facts = [role];
     // "qualified as lead" only when the role isn't lead, as the Teachers list says it (TEACH-1, U17).

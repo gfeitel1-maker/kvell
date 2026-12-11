@@ -34,7 +34,7 @@ describe('one teacher\'s week', () => {
         expect($$(el, '.line_half').length).toBe(11);
         // The shared time-grid frame and stretches with words on the shared backing (D68).
         expect([$(el, '.scroller').classList.contains('kv-grid'), $(el, '.seg-label').classList.contains('kv-on-mark')]).toEqual([true, true]);
-        expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));height:990px');
+        expect($(el, '.body').getAttribute('style')).toBe('grid-template-columns:64px repeat(5, minmax(120px, 1fr));min-width:664px;height:990px');
         const today = $(el, '.day-head[data-date="2026-12-09"]');
         // Today has one look on every week: the shared pill, in words (not a blue day name).
         // A day heading is a link, with the shared kv-link look, as on one room's week (U13).
