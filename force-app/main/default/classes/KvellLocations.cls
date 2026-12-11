@@ -156,8 +156,8 @@ public with sharing class KvellLocations {
     }
 
     /** FILE-10: this location, or anything in it, has been added or changed since, by whatever way. */
-    public static Boolean changedSince(Id location, Datetime when) {
-        return new Everywhere().changedSince(location, when);
+    public static Boolean changedSince(Id location, Datetime since) {
+        return new Everywhere().changedSince(location, since);
     }
 
     /** The time-off requests at this location. */

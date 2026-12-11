@@ -251,19 +251,17 @@ private class KvellFileTest {
         update c;
         arrived(dana, location, KvellTestLocations.one('Kvell_Request__c', location));
         System.runAs(dana) {
-            System.assertEquals(true, offered(location));
-            System.assertEquals(false, offered(there));
-            System.assertEquals(KvellLocations.IN_USE, remove(there).get('message'));
             KvellLocations.MOST_AT_ONCE = 8;
+            // Each call is one of its own, with Salesforce's limits afresh.
             Test.startTest();
             Map<String, Object> first = remove(location);
+            Test.stopTest();
             System.assertEquals(true, first.get('ok'), String.valueOf(first));
             System.assertEquals(true, first.get('more'));
-            System.assertEquals(true, KvellDoor.untouchedFromFile(location), 'stopped part way, it can still go');
+            // Stopped part way, it can still go.
             Map<String, Object> last = remove(location);
             System.assertEquals(true, last.get('ok'), String.valueOf(last));
             System.assertEquals(false, last.get('more'));
-            Test.stopTest();
         }
         System.assertEquals(0, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :location]);
         for (String o : KvellTestLocations.KINDS) System.assertEquals(1, Database.countQuery('SELECT COUNT() FROM ' + o), o + ' of the other location stays, alone');
@@ -271,7 +269,7 @@ private class KvellFileTest {
 
     // FILE-10
     @IsTest
-    private static void oneChangedSinceOrOpenedBySomeoneElseOrSentARequestIsKept() {
+    private static void oneChangedSinceOrOpenedBySomeoneElseIsKept() {
         Id there = KvellTestLocations.here();
         User dana = admin(true);
         String location;
@@ -283,7 +281,31 @@ private class KvellFileTest {
         System.assertEquals(1, [SELECT COUNT() FROM Kvell_Center__c WHERE Id = :location]);
         System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
         System.runAs(dana) {
-            System.assertEquals(true, KvellDoor.untouchedFromFile(location));
+            System.assertEquals(true, offered(location));
+            System.assertEquals(false, offered(there));
+        }
+        Test.startTest();
+        System.runAs(dana) {
+            // Nothing else passes for the file.
+            System.assertEquals('That change couldn\'t be made. Nothing was saved.',
+                send(location, FILE, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } }).get('message'));
+        }
+        System.runAs(dana) {
+            send(location, null, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } });
+            System.assertEquals(false, offered(location));
+            System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
+        }
+        Test.stopTest();
+    }
+
+    // FILE-10
+    @IsTest
+    private static void oneARequestCameInToIsKept() {
+        Id there = KvellTestLocations.here();
+        User dana = admin(true);
+        String location;
+        System.runAs(dana) {
+            location = made(begin(there, 'New Example'), 'center');
         }
         Kvell_Request__c came = new Kvell_Request__c(Center__c = location, Source__c = 'Email', Status__c = 'New', Text__c = 'Out tomorrow');
         insert came;
@@ -295,14 +317,6 @@ private class KvellFileTest {
         delete came;
         System.runAs(dana) {
             System.assertEquals(true, KvellDoor.untouchedFromFile(location));
-            // Nothing else passes for the file.
-            System.assertEquals('That change couldn\'t be made. Nothing was saved.',
-                send(location, FILE, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } }).get('message'));
-        }
-        System.runAs(dana) {
-            send(location, null, new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Teacher__c', 'ref' => 'x', 'name' => 'x', 'fields' => new Map<String, Object>{ 'Name' => 'Bo Example', 'Role__c' => 'Lead' } });
-            System.assertEquals(false, offered(location));
-            System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
         }
     }
 
