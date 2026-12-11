@@ -49,8 +49,8 @@ describe('SETUP-41 the checks the Calendar shares with Setup (SETUP-6, SETUP-13)
     const check = (d, others = []) => specialDayProblems(d, { data, words: { rooms: 'classes' }, others });
     const pre = { id: 'a', label: 'Trip', closed: true, roomIds: ['r-pre'] };
 
-    test('SETUP-41 a date before those held, or on a weekday the center never opens, is refused', () => {
-        expect(check(day1({ date: '2026-11-02', closed: true })).date).toBe('Kvell holds special days from Mon, Nov 30, 2026 on: choose that date or a later one.');
+    test('SETUP-41 a date on a weekday the center never opens is refused; one before the dates held is fine (SETUP-13)', () => {
+        expect(check(day1({ date: '2026-11-02', closed: true })).date).toBeUndefined();
         expect(check(day1({ date: '2026-12-12', closed: true })).date).toBe('The center is closed on Saturdays already: a special day must change something.');
         expect(check(day1({ date: 'soon', closed: true })).date).toBe('Choose a date.');
         expect(check(day1({ closed: true, label: 'x'.repeat(81) })).label).toBe('Use 80 characters or fewer.');
@@ -136,7 +136,7 @@ describe('SETUP-83 SETUP-87 a special program and placing it on days', () => {
         expect(programProblems({ ...ok, name: 'x'.repeat(81) }, { data }).name).toBe('Use 80 characters or fewer.');
     });
 
-    test('SETUP-87 a program and a date are needed; hours on marks and in order (blank ones its usual); a last day after the first; never twice on one date; never before the dates held', () => {
+    test('SETUP-87 a program and a date are needed; hours on marks and in order (blank ones its usual); a last day after the first; never twice on one date; before the dates held is fine', () => {
         const data = programsCenter();
         const ok = { programId: 'p-gym', date: '2027-01-09', start: '', end: '', repeats: false, repeatUntil: '' };
         expect(placementProblems(ok, { data })).toEqual({});
@@ -153,7 +153,7 @@ describe('SETUP-83 SETUP-87 a special program and placing it on days', () => {
         const off = programsCenter({ programDays: [{ ...GYM_DAYS, skippedDates: ['2026-12-19'] }] });
         expect(placementProblems({ ...ok, date: '2026-12-19' }, { data: off })).toEqual({});
         expect(placementProblems({ ...ok, id: 'pd-gym', date: SATURDAY, repeats: true, repeatUntil: '2027-01-30' }, { data })).toEqual({});
-        expect(placementProblems(ok, { data: { ...data, range: { from: '2027-02-01', to: '2027-06-30' } } })).toEqual({ date: 'Kvell holds days from Mon, Feb 1, 2027 on: choose that date or a later one.' });
+        expect(placementProblems(ok, { data: { ...data, range: { from: '2027-02-01', to: '2027-06-30' } } })).toEqual({});
         expect(placedHours({ start: '10:00', end: null }, GYM)).toEqual({ start: '10:00', end: '12:00' });
     });
 });

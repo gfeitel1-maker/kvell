@@ -59,14 +59,15 @@ private class KvellProgramsTest {
 
     // DATA-29 DATA-5
     @IsTest
-    static void theLoaderReadsEveryProgramAndTheDaysPlacedFromTheFirstDateOnIncludingRepeatsFromBefore() {
+    static void theLoaderReadsEveryProgramAndEveryDayPlacedWhateverItsDate() {
         Kvell_Program__c club = new Kvell_Program__c(
             Name = 'After-School Club', Active__c = false, Room__c = [SELECT Id FROM Kvell_Room__c].Id, Staff_Needed__c = 1,
             Start_Time__c = Time.newInstance(15, 30, 0, 0), End_Time__c = Time.newInstance(18, 0, 0, 0)
         );
         insert club;
-        // One day long before the range, never repeating into it: not read.
-        insert new Kvell_Program_Day__c(Program__c = club.Id, Date__c = SATURDAY.addDays(-60));
+        // One day long before the range: read too, so the Calendar shows the whole school year.
+        Kvell_Program_Day__c earlier = new Kvell_Program_Day__c(Program__c = club.Id, Date__c = SATURDAY.addDays(-60));
+        insert earlier;
         Kvell_Program_Day__c later = new Kvell_Program_Day__c(Program__c = club.Id, Date__c = SATURDAY.addDays(100), Start_Time__c = Time.newInstance(16, 0, 0, 0));
         insert later;
         Map<String, List<SObject>> records;
@@ -75,7 +76,8 @@ private class KvellProgramsTest {
         }
         Assert.areEqual(2, records.get('programs').size());
         Set<Id> days = new Map<Id, SObject>(records.get('programDays')).keySet();
-        Assert.areEqual(2, days.size(), 'the repeat reaching into the range and the day after it');
+        Assert.areEqual(3, days.size(), 'the repeat, the day before the range and the day after it');
+        Assert.isTrue(days.contains(earlier.Id));
         Assert.isTrue(days.contains(later.Id));
         Kvell_Program__c read = (Kvell_Program__c) records.get('programs')[0];
         Assert.areEqual('Gym', read.Place__c);

@@ -64,8 +64,8 @@ function markOf(days) {
  * by plain functions beside it, `programs.js` (the list and a program's editor) and `placing.js`
  * (placing one on days, and the covers a change takes with it); this screen holds their editors.
  *
- * The year needs no dates loaded of its own (SETUP-49): special days and programs' days are always
- * held whole, and today's records, which the frame keeps held, name covers and draft messages.
+ * The year needs no dates loaded of its own (SETUP-49): special days and programs' days are all
+ * loaded, whatever their dates, and today's records, which the frame keeps held, name covers and draft messages.
  *
  * Inputs: `data` (the rules input, with `range` when the records held are limited), `today`,
  * `words` (the center's words; `data.words` when not given), `saved` { token, ok, error }, the answer

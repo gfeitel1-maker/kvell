@@ -908,10 +908,10 @@ describe('SETUP-47 which days are added', () => {
         expect(rows(el).map((r) => r.facts)).toEqual(['1 day · already on the calendar', '1 day · already on the calendar', '1 day', '1 day · already added from this file']);
     });
 
-    test('SETUP-47 days before the dates Kvell holds are left out and said', async () => {
+    test('SETUP-13 SETUP-47 days before the dates Kvell holds are added like any other', async () => {
         const el = render(center({}, { range: { from: '2026-11-01', to: '2027-12-31' } }));
         await drop(el, fakeFile('school.ics', SCHOOL));
-        expect(rows(el)[0].facts).toBe('1 day · 1 before the dates Kvell holds, left out');
+        expect(rows(el)[0].facts).toBe('1 day');
     });
 
     test('SETUP-47 events outside the school year are counted and said, and listed when the year is switched to theirs', async () => {
@@ -1043,6 +1043,12 @@ describe('SETUP-49 the school year\'s records', () => {
         await click(el, '[data-nav="next"]');
         await click(el, '[data-nav="previous"]');
         expect(asked).not.toHaveBeenCalled();
+        // A day earlier in the year than the records held shows all the same (SETUP-13).
+        const labor = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
+        labor.center.specialDays = [{ id: 's-labor', date: '2026-09-07', label: 'Labor Day', closed: true, roomIds: [] }];
+        el.data = labor;
+        await flush();
+        expect($(el, 'button.day[data-date="2026-09-07"]').getAttribute('aria-label')).toContain('Labor Day');
     });
 });
 

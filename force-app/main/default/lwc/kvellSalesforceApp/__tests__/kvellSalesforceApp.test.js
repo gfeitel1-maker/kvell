@@ -74,7 +74,7 @@ describe('Kvell in Salesforce', () => {
             programDays: [{ Id: 'pd1', Program__c: 'p1', Date__c: '2026-12-12' }],
             covers: [{ Id: 'cv1', Teacher__c: 't1', Program__c: 'p1', Date__c: '2026-12-12', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z' }]
         };
-        // As Salesforce answers: covers only for the dates asked for; the program's days always, until removed.
+        // As Salesforce answers: covers only for the dates asked for; the program's days whatever their dates, until removed.
         let removed = false;
         loadCenter.mockImplementation(({ fromDate, toDate }) => Promise.resolve(loaded({
             ...gym,

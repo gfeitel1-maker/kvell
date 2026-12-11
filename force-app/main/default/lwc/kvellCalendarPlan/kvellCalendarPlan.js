@@ -10,7 +10,7 @@
 import { toMinutes, weekdayOf, openWeekdays, specialDaysOn } from 'c/coverageRules';
 import { eventDates, guessEvent, plusDays } from 'c/kvellCalendarFile';
 import { LABEL_MAX, minutesOf, timeProblem, usualHours } from 'c/kvellCalendarRules';
-import { clock, isDate, shortDate } from 'c/kvellDateTime';
+import { clock, shortDate } from 'c/kvellDateTime';
 
 /** What an event can mean, as the admin chooses it on its row. */
 export const KINDS = Object.freeze([
@@ -48,12 +48,9 @@ export function importTimeProblem(kind, time, data) {
 /**
  * SETUP-47: whether a day from the file would be added: 'already' when a special day for the whole
  * center already closes it, has the same name, or already changes the hours as much; 'twice' when an
- * earlier event in this file adds it (`planned`: date to the kinds added); 'before' when it is
- * before the dates Kvell holds (SETUP-13); else 'add'.
+ * earlier event in this file adds it (`planned`: date to the kinds added); else 'add'.
  */
 export function dayOutcome(date, { kind, time, name }, data, planned) {
-    const from = data?.range?.from;
-    if (isDate(from) && date < from) return 'before';
     const whole = specialDaysOn(data?.center?.specialDays, date).filter((d) => !(d.roomIds ?? []).length);
     const same = (d) => (d.label ?? '').trim().toLowerCase() === (name ?? '').trim().toLowerCase();
     const t = minutesOf(time);
@@ -68,8 +65,8 @@ export function dayOutcome(date, { kind, time, name }, data, planned) {
 /**
  * SETUP-73: the special days an event's days become. An event repeating every week becomes one
  * repeat for each weekday it falls on, from its first day added to its last, any week between
- * left out (already on the calendar, added earlier from the file, before the dates held, or
- * skipped by the file) kept as a day taken off; anything else is a special day for each day.
+ * left out (already on the calendar, added earlier from the file, or skipped by the
+ * file) kept as a day taken off; anything else is a special day for each day.
  */
 export function eventRecords(e, dates, record) {
     const weekly = e.rule && !e.rule.unread && e.rule.freq === 'WEEKLY' && e.rule.interval === 1 && e.start === e.end;
@@ -102,7 +99,7 @@ function eventRow(key, e, dates, { data, edit, planned }) {
     const openDays = openWeekdays(data?.center);
     const open = dates.filter((d) => openDays.includes(weekdayOf(d)));
     const problem = importTimeProblem(kind, time, data);
-    const counts = { add: [], already: 0, twice: 0, before: 0 };
+    const counts = { add: [], already: 0, twice: 0 };
     const record = { label: e.name?.trim().slice(0, LABEL_MAX) || 'From the school calendar', closed: kind === 'closed', openTime: kind === 'late' ? time : null, closeTime: kind === 'early' ? time : null, roomIds: [] };
     if (kind !== 'none' && !problem) {
         for (const d of open) {
@@ -117,7 +114,6 @@ function eventRow(key, e, dates, { data, edit, planned }) {
     const facts = [`${plural(open.length, 'day', 'days')}${shut ? ` (and ${shut} the center is closed anyway)` : ''}`];
     if (counts.already) facts.push(`${counts.already === open.length ? 'already' : `${counts.already} already`} on the calendar`);
     if (counts.twice) facts.push(`${counts.twice === open.length ? 'already' : `${counts.twice} already`} added from this file`);
-    if (counts.before) facts.push(`${counts.before} before the dates Kvell holds, left out`);
     const records = eventRecords(e, counts.add, record);
     const weekly = records.filter((x) => x.repeatUntil).length;
     if (weekly) facts.push(weekly === 1 ? 'added as one weekly repeat' : `added as ${weekly} weekly repeats`);

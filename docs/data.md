@@ -74,8 +74,8 @@ The change history and the support log are `Kvell_Change__c` and `Kvell_Support_
 Three steps, each in one place:
 
 1. **`KvellController.loadCenter(fromDate, toDate)`** (Apex) queries, nothing else: the setup
-   records whole, and the dated records in range (up to two months), except special days, which
-   come from the first date onward, however far ahead (SETUP-13). It runs as the signed-in
+   records whole, and the dated records in range (up to two months), except special days and
+   programs' days, which all come, whatever their dates (SETUP-13). It runs as the signed-in
    admin, with sharing and field access applied (user mode). It reads Salesforce's time first and
    answers `{ now, me, records }`, so a change made from the records carries when they were read
    (HIST-3).
