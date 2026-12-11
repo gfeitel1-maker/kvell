@@ -45,7 +45,7 @@ function asset(name) {
 
 /** The admin on this computer: whoever is signed in to it. */
 function person() {
-    const name = (os.userInfo().username || 'admin').replace(/[^\p{L}\p{N}._-]/gu, '');
+    const name = os.userInfo().username.replace(/[^\p{L}\p{N}._-]/gu, '') || 'admin';
     return { id: `here-${name.toLowerCase()}`, name: name.charAt(0).toUpperCase() + name.slice(1) };
 }
 
@@ -111,10 +111,10 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
         let size = 0;
         req.on('data', (chunk) => {
             size += chunk.length;
-            if (size > LIMIT) req.destroy();
-            else chunks.push(chunk);
+            if (size <= LIMIT) chunks.push(chunk);
         });
         req.on('end', async () => {
+            if (size > LIMIT) return send(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
             let params;
             try {
                 // Joined before reading, so a letter split between two pieces stays whole.

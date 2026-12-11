@@ -39,7 +39,7 @@ test('DESK-1 Kvell answers only on this computer, only to the page it opened wit
     const kvell = await start(folder());
     try {
         assert.match(kvell.url, /^http:\/\/127\.0\.0\.1:\d+\/#key=[0-9a-f]{48}$/);
-        const load = { fromDate: null, toDate: null, locationId: null };
+        const load = { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null };
         assert.equal((await call(kvell, 'KvellController.loadCenter', load)).body.ok, true);
         assert.equal((await call(kvell, 'KvellController.loadCenter', load, '')).status, 403);
         assert.equal((await call(kvell, 'KvellController.loadCenter', load, 'f'.repeat(48))).status, 403);
@@ -146,6 +146,19 @@ test('DESK-3 time goes on from the clock, never back before what was saved', asy
     try {
         await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor');
         assert.ok(Date.parse(kvell.door().history.at(-1).at) > Date.parse(saved));
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test('DESK-2 a call too large to take is answered in plain words, and nothing is saved', async () => {
+    const kvell = await start(folder());
+    try {
+        await addCenter(kvell);
+        const huge = { change: { label: 'x', seen: kvell.door().now(), steps: [], padding: 'x'.repeat(51 * 1024 * 1024) } };
+        const res = await call(kvell, 'KvellController.applyChange', huge);
+        assert.deepEqual([res.status, res.body.error.message], [413, 'That is more than Kvell can take in one go. Nothing was saved.']);
+        assert.equal(kvell.door().history.length, 1);
     } finally {
         await kvell.stop();
     }

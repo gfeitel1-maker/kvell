@@ -37,11 +37,21 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         expect(loaded).toMatchObject({ now: expect.any(String), location: here, records: expect.objectContaining({ teachers: expect.any(Array) }) });
         expect(await rename(door, host, 'Ana Renamed')).toMatchObject({ ok: true, entryId: expect.any(String) });
         expect(await host.call('KvellController.applyChange', { change: { label: 'x', seen: 'not a time', steps: [] } })).toMatchObject({ ok: false, kind: 'refused' });
+        // Dates as Salesforce takes them: both, in order, at most two months apart.
+        for (const [fromDate, toDate] of [[null, null], ['2026-12-08', '2026-12-07'], ['2026-12-01', '2027-02-02'], ['12/07', '12/08'], ['2026-02-28', '2026-02-30']]) {
+            await expect(host.call('KvellController.loadCenter', { fromDate, toDate, locationId: here })).rejects.toMatchObject({ body: { message: 'Choose a date range of up to two months.' } });
+        }
+        expect((await host.call('KvellController.loadCenter', { fromDate: '2026-12-01', toDate: '2027-02-01', locationId: here })).location).toBe(here);
     });
 
     test('DESK-6 changes since a time: none without one, newest first, at most 50, from the whole second', async () => {
         const { door, host, here } = setUp();
         expect(await host.call('KvellController.changesSince', { since: null, locationId: here })).toEqual({ now: door.now(), me: 'u1', entries: [] });
+        // On a computer with a clock: the time now, not the time of the last change.
+        let clock = Date.UTC(2026, 11, 11, 15);
+        const timed = memoryDoor(recordsOf(smallCenter()), { me: 'u1', clock: () => clock, start: clock });
+        clock += 3600000;
+        expect((await kvellHost(timed, { me: 'u1' }).call('KvellController.changesSince', { since: null, locationId: null })).now).toBe('2026-12-11T16:00:00.000Z');
         const since = door.now();
         for (let i = 0; i < 52; i++) await rename(door, host, `Ana ${i}`);
         const { entries, me } = await host.call('KvellController.changesSince', { since: new Date(Date.parse(since) + 400).toISOString(), locationId: here });
@@ -104,6 +114,8 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         const sent = await host.call('KvellController.sendMessages', { messageIds: [mail, copy], label: 'Sent 2 messages' });
         expect(sent.map((m) => [m.Id, m.Status__c])).toEqual([[mail, 'Failed'], [copy, 'Sent']]);
         expect(sent[0].Result__c).toBe(NO_EMAIL);
+        // Asked again: only the failed one is tried, and only it comes back, as Salesforce answers.
+        expect((await host.call('KvellController.sendMessages', { messageIds: [mail, copy], label: 'Sent 1 message' })).map((m) => m.Id)).toEqual([mail]);
         await expect(host.call('KvellController.sendMessages', { messageIds: [], label: 'x' })).rejects.toMatchObject({ body: { message: 'Choose a message to send.' } });
         await expect(host.call('KvellController.sendMessages', { messageIds: ['gone'], label: 'x' })).rejects.toMatchObject({ body: { message: expect.stringMatching(/^Nothing was sent/) } });
     });

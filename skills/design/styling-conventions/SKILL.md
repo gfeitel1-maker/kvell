@@ -53,7 +53,7 @@ The blue-50/100/200, deep and well values are mixed with `color-mix()` from the 
 |---|---|---|
 | `--kv-radius` | 12px | Cards, the tabs' track, the scroll cue's corner (D46). |
 | `--kv-radius-small` | 8px | Buttons, inputs, tabs, nav items, setup sections, inner boxes, combobox options, calendar day tiles. |
-| `--kv-radius-mark` | 4px | Small marks: a day in the Calendar's months, a link's focus rounding. The grid's stretches still write 4px raw (see "Not to copy"). |
+| `--kv-radius-mark` | 4px | Small marks: the grid's stretches, a day in the Calendar's months, a link's focus rounding. |
 | (raw) 999px | | Pills: `kv-today`, `kv-tag`, `kv-count`, the now-time pill. |
 | `--kv-shadow-lift` | two layers, ink 10% and 16% | The one lifted plane: hover lift on `kv-card` and `kv-button`, the chosen tab, and on the grid an under stretch on hover, the chosen stretch, a tiny stretch's label shown. |
 | `--kv-shadow-overlay` | two layers, ink 8% and 28% | The drawer (`kv-panel-open` below 1180px) and `kv-popover`. Use it for anything floating. |
@@ -380,7 +380,7 @@ The component CSS must not set `position` or `display` on the `kv-panel` element
 
 **Empty states.** A list: `kv-empty`. A whole panel with nothing chosen: `<p class="kv-card kv-surface kv-empty">` (beside the list only, since the drawer hides it). A group with nothing in it: its title and a `kv-label` on one line (home `.group-head_empty`).
 
-**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). (The frame's loading line still has a local copy; see "Not to copy".)
+**Whole-screen messages** (closed today, no rooms yet, loading, unknown teacher). One `kv-card kv-surface kv-notice` paragraph, with `role="status"` when it changes. Loading text names the operation and ends in "…". The home and a teacher's week use it (the week's `.missing` only lays out its words and the way back). The frame's loading line is one too, placed by its own `.loading`.
 
 **The home** (D71, D72). A two-column grid (the list, then a `--kv-panel-width` sticky actions column) of `kv-card kv-surface group`s, each headed by a `kv-list-head` (a group with nothing in it adds the local `group-head_empty`), with `kv-row`s carrying a 28px `.mark` in the coverage marks. Today's plan's choice (All rooms, Daily summary) is a `kv-fieldset` of `kv-check` radios, its legend `sr`, over Print, Email and Text: small secondary buttons, Email and Text being `<a>` (mailto:, sms:) with the button's classes. The box for finding a teacher is a card holding only `c-kvell-search` (D110). A message chosen on Today shows To send's own card (`c-kvell-to-send single`) at the head of the actions column (D113).
 
@@ -463,9 +463,8 @@ SHOW-80 (one pattern for one job, D96). Its `PENDING` lists name the other scree
 - The link to the rooms under (`kvellDailyView .skip`, a `kv-link` above the grid) is shown to everyone, not only to keyboard users (SHOW-87).
 
 ## Not to copy (drift being fixed)
-Delete each line here once it is fixed.
-- The frame's loading line copied locally (`kvellApp .loading`): use `kv-notice`.
-- The grid's raw 4px corners.
+Nothing at the moment. When a screen is found doing a shared job its own way, add a line here, and
+delete it once fixed.
 
 ## Before you add a style
 1. **Name the job** in one sentence ("a quiet action in a row", "a count beside a tab name").

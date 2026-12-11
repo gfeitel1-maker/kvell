@@ -60,7 +60,7 @@
             <div lwc:if={showHomeToSend} class="home-ways">
                 <button class="kv-link kv-link_forward kv-focus" data-action="to-send" onclick={openToSend}>{toSendLabel}</button>
             </div>
-            <p lwc:if={isWaiting} class="loading kv-card kv-surface" role="status">Loading…</p>
+            <p lwc:if={isWaiting} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
             <template lwc:else>
                 <c-kvell-home lwc:if={isRoundUp} data={data} today={today} phone={phone} saved={saved} onsave={passSave} onopenday={openDay} onnavigate={navigate}></c-kvell-home>
                 <c-kvell-first-run lwc:if={isFirstRun} data={data} file-work={fileWork} onkvellfile={passFile} locations={locations} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onfinish={finishFirstRun}></c-kvell-first-run>
@@ -79,8 +79,8 @@
                         </div>
                     </div>
                     <c-kvell-calendar lwc:if={isCalendarView} data={data} today={today} date={date} kind={calendarKind} onopenday={openDay} onneeddata={passNeedData}></c-kvell-calendar>
-                    <p lwc:elseif={isLoading} class="loading kv-card kv-surface" role="status">Loading…</p>
-                    <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface" role="status">{unworkableNote}</p>
+                    <p lwc:elseif={isLoading} class="loading kv-card kv-surface kv-notice" role="status">Loading…</p>
+                    <p lwc:elseif={isUnworkable} class="loading kv-card kv-surface kv-notice" role="status">{unworkableNote}</p>
                     <c-kvell-teacher-day lwc:elseif={isTeachersView} plan={plan} teachers={teachers} rooms={places} words={words} now={nowClock} closed-text={closedNote} next-open-day={nextOpen} onopenteacher={openTeacher} onopennextday={openNextOpenDay}></c-kvell-teacher-day>
                     <div lwc:else class="body">
                         <c-kvell-daily-view
