@@ -84,6 +84,11 @@
                 </template>
             </template>
 
+            <template lwc:if={isWhoOpens}>
+                <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>{sectionTitle}</h2></div>
+                <c-kvell-who-opens access={access} words={words} saved={saved} onneedaccess={passNeedAccess} onsave={passImportSave}></c-kvell-who-opens>
+            </template>
+
             <template lwc:if={isWords}>
                 <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>Words</h2></div>
                 <p class="kv-label intro">Kvell's words on every screen. Type the center's own word in a box to use it instead, or leave the box blank to keep Kvell's word, named under it. A word the center has changed is tagged Changed.</p>

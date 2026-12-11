@@ -51,3 +51,23 @@ in [protocol/access.md](protocol/access.md).
   tests use a user holding only the form's grants. They prove the object and field access; that a
   guest can't read requests rests on Salesforce's guest rules and the objects' outside sharing,
   which `scripts/metadata.test.js` checks.
+
+## Who may open a location
+
+One Salesforce may hold several locations, each with its own staff (D119, D126). Salesforce keeps them
+apart (`docs/data.md`, Locations), so a wall doesn't rest on Kvell's own code asking.
+
+| Threat | Protection | Statement |
+| --- | --- | --- |
+| An admin of one location reads or changes another's records, in Kvell or past it (a report, a list, Salesforce's own pages). | Locations are private, and every record is controlled by its location. Kvell's Apex reads and saves as the admin; the door also refuses any record of another location. | ACCESS-42, HIST-21 |
+| An admin lets themselves, or a friend, in. | Only a Kvell overseer's change is taken, checked on the server; the field and the owner can't be set through the door, and Kvell Admin can't edit the field. | ACCESS-43 |
+| Someone learns which locations there are, or who could be let in. | One they can't open is answered exactly as one that isn't there; having none to open says only that. Who could be chosen is told to overseers alone. | ACCESS-42, ACCESS-46, ACCESS-47 |
+| A forwarded email lands in another location because the address runs as someone who opens them all. | The location is chosen from those the forwarder can open. | LEAVE-76 |
+| A location, and its history, is deleted. | Kvell's door refuses it for everyone. An overseer could from Salesforce's own pages, since Salesforce gives Delete with Modify All; it is refused while the location has teachers or rooms. | ACCESS-45, DATA-41 |
+
+What this doesn't cover: a Salesforce administrator (or anyone with View All Data) sees everything, as
+in any Salesforce; a location's owner can share it from Salesforce's own pages; and if the org uses roles,
+people above an owner see the owner's locations ("Grant Access Using Hierarchies", which a custom object
+has ticked unless someone unticks it). "Who can open this location" lists whoever that lets in. An
+ordinary location is shared with everyone inside the org, by Kvell's own Apex; without Kvell Admin that
+opens nothing.

@@ -3,7 +3,8 @@
  * one, either itself (Center__c) or through the teacher, room or special day it hangs off. This is
  * the one place that says which locations the signed-in admin can open, which one to use, and which
  * location a record belongs to. Locations are read as that admin (user mode, with sharing), so
- * whoever can't open one never meets it here; only where a record belongs is told whoever asks.
+ * whoever can't open one never meets it here (ACCESS-42); only where a record belongs, and whether
+ * there is any location at all, is told whoever asks.
  */
 public with sharing class KvellLocations {
     /** How each kind of record says its location. Support logs have none. */
@@ -17,6 +18,9 @@ public with sharing class KvellLocations {
         'Kvell_Cover__c' => 'Teacher__r.Center__c', 'Kvell_Message__c' => 'Teacher__r.Center__c',
         'Kvell_Special_Day_Room__c' => 'Special_Day__r.Center__c'
     };
+    /** What someone is told when there are locations but none they can open (ACCESS-47). */
+    public static final String NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
+
     private static final Pattern AN_ID = Pattern.compile('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?');
 
     /** Every location the signed-in admin can open, by name. */
@@ -40,6 +44,38 @@ public with sharing class KvellLocations {
     /** The only location; null when there are several or none, so nothing is ever guessed. */
     public static Kvell_Center__c only(List<Kvell_Center__c> all) {
         return all.size() == 1 ? all[0] : null;
+    }
+
+    /** ACCESS-47: there is a location, though the signed-in admin can open none: never taken for "none yet". */
+    public static Boolean noneToOpen(List<Kvell_Center__c> all) {
+        return all.isEmpty() && any();
+    }
+
+    /** There is a location at all, whoever asks. */
+    public static Boolean any() {
+        return new Everywhere().any();
+    }
+
+    /** The locations every one of these people can open and save at (a request is saved at one), whoever asks (LEAVE-76). */
+    public static Set<Id> openTo(Set<Id> people) {
+        return new Everywhere().openTo(people);
+    }
+
+    /** Which of these are kept to the people chosen (SETUP-100). */
+    public static Set<Id> limited(List<Kvell_Center__c> locations) {
+        return new Everywhere().limited(locations);
+    }
+
+    /**
+     * ACCESS-44: a location added while another exists is kept to the people chosen, so nobody gets it
+     * by accident; the first one is every Kvell admin's. Whoever adds it owns it, so always opens it.
+     */
+    public static void begin(List<Kvell_Center__c> coming) {
+        Boolean first = !any();
+        for (Kvell_Center__c c : coming) {
+            if (!first) c.Only_People_Chosen__c = true;
+            first = false;
+        }
     }
 
     /** A location's time zone, or the signed-in person's when it has none Salesforce knows. */
@@ -103,6 +139,26 @@ public with sharing class KvellLocations {
                 }
             }
             return found;
+        }
+
+        Boolean any() {
+            return ![SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE LIMIT 1].isEmpty();
+        }
+
+        Set<Id> openTo(Set<Id> people) {
+            Set<Id> open = new Map<Id, Kvell_Center__c>([SELECT Id FROM Kvell_Center__c WITH SYSTEM_MODE LIMIT 200]).keySet().clone();
+            for (Id person : people) {
+                Set<Id> theirs = new Set<Id>();
+                for (UserRecordAccess r : [
+                    SELECT RecordId FROM UserRecordAccess WHERE UserId = :person AND RecordId IN :open AND HasEditAccess = true WITH SYSTEM_MODE
+                ]) theirs.add(r.RecordId);
+                open.retainAll(theirs);
+            }
+            return people.isEmpty() ? new Set<Id>() : open;
+        }
+
+        Set<Id> limited(List<Kvell_Center__c> locations) {
+            return new Map<Id, Kvell_Center__c>([SELECT Id FROM Kvell_Center__c WHERE Id IN :locations AND Only_People_Chosen__c = true WITH SYSTEM_MODE]).keySet();
         }
 
         Set<Id> inUse(List<Kvell_Center__c> locations) {

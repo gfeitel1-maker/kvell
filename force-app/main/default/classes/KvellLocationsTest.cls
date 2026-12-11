@@ -9,43 +9,11 @@ private class KvellLocationsTest {
     private static final Date MONDAY = Date.newInstance(2026, 12, 7);
     private static final String ELSEWHERE = 'That belongs to another location. Nothing was saved.';
 
-    private static Time at(Integer h) {
-        return Time.newInstance(h, 0, 0, 0);
-    }
-
-    /**
-     * Called by each test, not @TestSetup: in a check-only deploy that adds Center__c as a lookup, an
-     * admin was refused any change to a room made in @TestSetup, though not to one made in the test
-     * itself. Cause unknown; skills/deploy-to-org/add-locations says when to try @TestSetup again.
-     */
+    @TestSetup
     private static void twoLocations() {
         // Maple is made first, so "the first by Id" (Maple) and "the first by name" (Birch) differ.
-        fill(KvellTestLocations.add('Maple Example', 'America/Los_Angeles'));
-        fill(KvellTestLocations.add('Birch Example', 'America/New_York'));
-    }
-
-    /** One of every kind of record, at this location. */
-    private static void fill(Id center) {
-        Kvell_Age_Group__c group1 = new Kvell_Age_Group__c(Center__c = center, Name = 'Toddlers', Children_Per_Teacher__c = 4);
-        insert group1;
-        Kvell_Room__c room = new Kvell_Room__c(Center__c = center, Name = 'Toddlers 1', Active__c = true, Child_Count__c = 8);
-        insert room;
-        insert new Kvell_Room_Age_Group__c(Room__c = room.Id, Age_Group__c = group1.Id, Unique_Key__c = room.Id + ':' + group1.Id);
-        Kvell_Teacher__c ana = new Kvell_Teacher__c(Center__c = center, Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid');
-        insert ana;
-        insert new Kvell_Usual_Block__c(Teacher__c = ana.Id, Kind__c = 'Room', Room__c = room.Id, Weekday__c = 'Monday', Start_Time__c = at(8), End_Time__c = at(12));
-        insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY.addDays(1));
-        insert new Kvell_Cover__c(Teacher__c = ana.Id, Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(13), End_Time__c = at(14));
-        insert new Kvell_Override__c(Room__c = room.Id, Date__c = MONDAY, Start_Time__c = at(15), End_Time__c = at(16));
-        Kvell_Special_Day__c trip = new Kvell_Special_Day__c(Center__c = center, Name = 'Trip', Date__c = MONDAY, Closed__c = true);
-        insert trip;
-        insert new Kvell_Special_Day_Room__c(Special_Day__c = trip.Id, Room__c = room.Id, Unique_Key__c = trip.Id + ':' + room.Id);
-        Kvell_Program__c gym = new Kvell_Program__c(Center__c = center, Name = 'Gym', Active__c = true, Place__c = 'Gym', Start_Time__c = at(9), End_Time__c = at(12), Staff_Needed__c = 1);
-        insert gym;
-        insert new Kvell_Program_Day__c(Center__c = center, Program__c = gym.Id, Date__c = MONDAY);
-        insert new Kvell_Request__c(Center__c = center, Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out tomorrow');
-        insert new Kvell_Message__c(Teacher__c = ana.Id, Date__c = MONDAY, Status__c = 'Draft', Channel__c = 'Copy', Body__c = 'Hello', Kind__c = 'New');
-        insert new Kvell_Message_Template__c(Center__c = center, Name = 'Staff meeting', Kind__c = 'Own', Body__c = 'Meeting today');
+        KvellTestLocations.fill(KvellTestLocations.add('Maple Example', 'America/Los_Angeles'));
+        KvellTestLocations.fill(KvellTestLocations.add('Birch Example', 'America/New_York'));
     }
 
     private static Id location(String name) {
@@ -58,14 +26,6 @@ private class KvellLocationsTest {
 
     private static Id maple() {
         return location('Maple Example');
-    }
-
-    /** The location's one record of a kind: its own, or through `parent` (Teacher__r, Room__r, Special_Day__r). */
-    private static Id one(String o, Id center) {
-        String path = new Set<String>{ 'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Message__c' }.contains(o) ? 'Teacher__r.Center__c'
-            : new Set<String>{ 'Kvell_Override__c', 'Kvell_Room_Age_Group__c' }.contains(o) ? 'Room__r.Center__c'
-            : o == 'Kvell_Special_Day_Room__c' ? 'Special_Day__r.Center__c' : 'Center__c';
-        return Database.query('SELECT Id FROM ' + o + ' WHERE ' + path + ' = :center LIMIT 1').Id;
     }
 
     private static void removeEverything() {
@@ -116,7 +76,6 @@ private class KvellLocationsTest {
     // DATA-39 DATA-40
     @IsTest
     static void aLoadReadsOneLocationAndNothingOfAnotherButItsName() {
-        twoLocations();
         Map<String, Object> maples;
         Map<String, Object> firsts;
         Map<String, Object> strangers;
@@ -146,9 +105,8 @@ private class KvellLocationsTest {
     // DATA-40
     @IsTest
     static void aRequestChangingOneOfAnotherLocationNeverBringsItIn() {
-        twoLocations();
         Id birchId = birch();
-        Kvell_Request__c mine = new Kvell_Request__c(Id = one('Kvell_Request__c', birchId), Replaces__c = one('Kvell_Request__c', maple()));
+        Kvell_Request__c mine = new Kvell_Request__c(Id = KvellTestLocations.one('Kvell_Request__c', birchId), Replaces__c = KvellTestLocations.one('Kvell_Request__c', maple()));
         update mine;
         Map<String, List<SObject>> records;
         System.runAs(admin()) {
@@ -160,7 +118,6 @@ private class KvellLocationsTest {
     // DATA-40
     @IsTest
     static void withNoLocationYetALoadIsEmpty() {
-        twoLocations();
         removeEverything();
         Map<String, Object> loaded;
         System.runAs(admin()) {
@@ -176,7 +133,6 @@ private class KvellLocationsTest {
     // HIST-21 HIST-22
     @IsTest
     static void aNewRecordBelongsToTheLocationTheChangeIsAt() {
-        twoLocations();
         Id mapleId = maple();
         Map<String, Object> result;
         System.runAs(admin()) {
@@ -190,7 +146,6 @@ private class KvellLocationsTest {
     // HIST-22
     @IsTest
     static void aChangeThatDoesNotSayWhichLocationIsRefusedNeverGuessed() {
-        twoLocations();
         Map<String, Object> unsaid;
         Map<String, Object> unknown;
         List<Object> steps = new List<Object>{ create('Kvell_Teacher__c', new Map<String, Object>{ 'Name' => 'New Example', 'Role__c' => 'Lead' }) };
@@ -211,18 +166,12 @@ private class KvellLocationsTest {
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Name = 'New Example']);
     }
 
-    private static final List<String> KINDS = new List<String>{
-        'Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c',
-        'Kvell_Request__c', 'Kvell_Usual_Block__c', 'Kvell_Absence__c', 'Kvell_Cover__c', 'Kvell_Message__c', 'Kvell_Override__c', 'Kvell_Room_Age_Group__c', 'Kvell_Special_Day_Room__c'
-    };
-
     // HIST-21 D126
     @IsTest
     static void aChangeThatRemovesAnotherLocationsRecordIsRefusedWhateverItIs() {
-        twoLocations();
         Id there = maple();
         List<Object> steps = new List<Object>();
-        for (String o : KINDS) steps.add(step('delete', o, one(o, there), new Map<String, Object>()));
+        for (String o : KvellTestLocations.KINDS) steps.add(step('delete', o, KvellTestLocations.one(o, there), new Map<String, Object>()));
         Test.startTest();
         refused(birch(), steps);
         Test.stopTest();
@@ -231,10 +180,9 @@ private class KvellLocationsTest {
     // HIST-21 D126
     @IsTest
     static void aChangeThatChangesAnotherLocationsRecordIsRefusedWhateverItIs() {
-        twoLocations();
         Id there = maple();
         List<Object> steps = new List<Object>();
-        for (String o : KINDS) steps.add(step('update', o, one(o, there), new Map<String, Object>()));
+        for (String o : KvellTestLocations.KINDS) steps.add(step('update', o, KvellTestLocations.one(o, there), new Map<String, Object>()));
         steps.add(step('update', 'Kvell_Center__c', there, new Map<String, Object>{ 'Name' => 'Taken over' }));
         Test.startTest();
         refused(birch(), steps);
@@ -244,15 +192,14 @@ private class KvellLocationsTest {
     // HIST-21 D126
     @IsTest
     static void aChangeThatPointsAtAnotherLocationsRecordIsRefusedWhateverItIs() {
-        twoLocations();
         Id here = birch();
         Id there = maple();
-        Id myTeacher = one('Kvell_Teacher__c', here);
-        Id myRoom = one('Kvell_Room__c', here);
-        Id theirTeacher = one('Kvell_Teacher__c', there);
-        Id theirRoom = one('Kvell_Room__c', there);
-        Id theirGroup = one('Kvell_Age_Group__c', there);
-        Id theirProgram = one('Kvell_Program__c', there);
+        Id myTeacher = KvellTestLocations.one('Kvell_Teacher__c', here);
+        Id myRoom = KvellTestLocations.one('Kvell_Room__c', here);
+        Id theirTeacher = KvellTestLocations.one('Kvell_Teacher__c', there);
+        Id theirRoom = KvellTestLocations.one('Kvell_Room__c', there);
+        Id theirGroup = KvellTestLocations.one('Kvell_Age_Group__c', there);
+        Id theirProgram = KvellTestLocations.one('Kvell_Program__c', there);
         Test.startTest();
         Map<String, Object> cover = new Map<String, Object>{ 'op' => 'cover', 'date' => '2026-12-08', 'start' => '09:00', 'end' => '10:00' };
         Map<String, Object> theirs = cover.clone();
@@ -265,25 +212,25 @@ private class KvellLocationsTest {
             theirs, inTheirs, atTheirs,
             new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups', 'parent' => myRoom, 'wanted' => new List<Object>{ theirGroup } },
             new Map<String, Object>{ 'op' => 'links', 'kind' => 'roomAgeGroups', 'parent' => theirRoom, 'wanted' => new List<Object>() },
-            new Map<String, Object>{ 'op' => 'links', 'kind' => 'specialDayRooms', 'parent' => one('Kvell_Special_Day__c', here), 'wanted' => new List<Object>{ theirRoom } },
+            new Map<String, Object>{ 'op' => 'links', 'kind' => 'specialDayRooms', 'parent' => KvellTestLocations.one('Kvell_Special_Day__c', here), 'wanted' => new List<Object>{ theirRoom } },
             create('Kvell_Usual_Block__c', new Map<String, Object>{ 'Teacher__c' => myTeacher, 'Room__c' => theirRoom, 'Kind__c' => 'Room', 'Weekday__c' => 'Monday', 'Start_Time__c' => '09:00', 'End_Time__c' => '10:00' }),
             create('Kvell_Usual_Block__c', new Map<String, Object>{ 'Teacher__c' => theirTeacher, 'Kind__c' => 'Break', 'Weekday__c' => 'Monday', 'Start_Time__c' => '09:00', 'End_Time__c' => '10:00' }),
             create('Kvell_Override__c', new Map<String, Object>{ 'Room__c' => theirRoom, 'Date__c' => '2026-12-08', 'Start_Time__c' => '09:00', 'End_Time__c' => '10:00' }),
-            create('Kvell_Absence__c', new Map<String, Object>{ 'Teacher__c' => myTeacher, 'Date__c' => '2026-12-09', 'Request__c' => one('Kvell_Request__c', there) }),
+            create('Kvell_Absence__c', new Map<String, Object>{ 'Teacher__c' => myTeacher, 'Date__c' => '2026-12-09', 'Request__c' => KvellTestLocations.one('Kvell_Request__c', there) }),
             create('Kvell_Message__c', new Map<String, Object>{ 'Teacher__c' => theirTeacher, 'Status__c' => 'Draft' }),
             create('Kvell_Request__c', new Map<String, Object>{ 'Teacher__c' => theirTeacher, 'Status__c' => 'New' }),
             create('Kvell_Program__c', new Map<String, Object>{ 'Name' => 'Art', 'Room__c' => theirRoom, 'Start_Time__c' => '09:00', 'End_Time__c' => '10:00', 'Staff_Needed__c' => 1 }),
             create('Kvell_Program_Day__c', new Map<String, Object>{ 'Program__c' => theirProgram, 'Date__c' => '2026-12-09' }),
             create('Kvell_Room__c', new Map<String, Object>{ 'Name' => 'Moved', 'Child_Count__c' => 4, 'Center__c' => there }),
-            step('update', 'Kvell_Request__c', one('Kvell_Request__c', here), new Map<String, Object>{ 'Replaces__c' => one('Kvell_Request__c', there) }),
-            step('update', 'Kvell_Program__c', one('Kvell_Program__c', here), new Map<String, Object>{ 'Age_Group__c' => theirGroup }),
+            step('update', 'Kvell_Request__c', KvellTestLocations.one('Kvell_Request__c', here), new Map<String, Object>{ 'Replaces__c' => KvellTestLocations.one('Kvell_Request__c', there) }),
+            step('update', 'Kvell_Program__c', KvellTestLocations.one('Kvell_Program__c', here), new Map<String, Object>{ 'Age_Group__c' => theirGroup }),
             step('update', 'Kvell_Room__c', myRoom, new Map<String, Object>{ 'Center__c' => there })
         });
     }
 
     /** Each step, on its own and after one that would save, is refused with nothing saved. */
     private static void refused(Id here, List<Object> steps) {
-        Id myRoom = one('Kvell_Room__c', here);
+        Id myRoom = KvellTestLocations.one('Kvell_Room__c', here);
         System.runAs(admin()) {
             for (Object s : steps) {
                 Map<String, Object> result = send(here, new List<Object>{ step('update', 'Kvell_Room__c', myRoom, new Map<String, Object>{ 'Child_Count__c' => 99 }), s });
@@ -298,12 +245,11 @@ private class KvellLocationsTest {
     // HIST-21
     @IsTest
     static void whatAStepTakesWithItIsHeldToTheLocationToo() {
-        twoLocations();
         // Only a record saved outside Kvell could cross the line; the door still refuses to take it along.
         Id here = birch();
         Id there = maple();
-        Id theirDay = one('Kvell_Program_Day__c', there);
-        Id gym = one('Kvell_Program__c', here);
+        Id theirDay = KvellTestLocations.one('Kvell_Program_Day__c', there);
+        Id gym = KvellTestLocations.one('Kvell_Program__c', here);
         update new Kvell_Program_Day__c(Id = theirDay, Program__c = gym);
         Map<String, Object> result;
         System.runAs(admin()) {
@@ -314,10 +260,9 @@ private class KvellLocationsTest {
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Id = :theirDay]);
     }
 
-    // SETUP-98 HIST-22 HIST-23
+    // SETUP-98 HIST-22 HIST-23 ACCESS-44
     @IsTest
     static void aLocationIsAddedOnItsOwnAndCanNotBeUndone() {
-        twoLocations();
         Map<String, Object> cedar = create('Kvell_Center__c', new Map<String, Object>{
             'Name' => 'Cedar Example', 'Open_Time__c' => '07:00', 'Close_Time__c' => '18:00', 'Open_Weekdays__c' => 'Monday', 'Time_Zone__c' => 'America/Chicago'
         });
@@ -326,17 +271,21 @@ private class KvellLocationsTest {
         Map<String, Object> undone;
         Map<String, Object> late;
         Map<String, Object> mixed;
+        Map<String, Object> second;
         System.runAs(admin()) {
-            late = send(here, new List<Object>{ step('update', 'Kvell_Room__c', one('Kvell_Room__c', here), new Map<String, Object>{ 'Child_Count__c' => 9 }), cedar });
-            mixed = send(null, new List<Object>{ cedar, step('update', 'Kvell_Room__c', one('Kvell_Room__c', here), new Map<String, Object>{ 'Child_Count__c' => 9 }) });
+            late = send(here, new List<Object>{ step('update', 'Kvell_Room__c', KvellTestLocations.one('Kvell_Room__c', here), new Map<String, Object>{ 'Child_Count__c' => 9 }), cedar });
+            mixed = send(here, new List<Object>{ cedar, step('update', 'Kvell_Room__c', KvellTestLocations.one('Kvell_Room__c', here), new Map<String, Object>{ 'Child_Count__c' => 9 }) });
             Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Center__c]);
+            second = send(null, new List<Object>{ cedar });
             added = send(here, new List<Object>{ cedar });
             undone = KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => added.get('entryId'), 'location' => ((Map<String, Object>) added.get('ids')).get('r0') }));
         }
         Assert.areEqual('A new location is added on its own. Nothing was saved.', late.get('message'));
         Assert.areEqual(ELSEWHERE, mixed.get('message'));
+        Assert.areEqual('Kvell couldn\'t tell which location that change is for. Reload the page and try again. Nothing was saved.', second.get('message'), 'a first setup left open makes no second');
         Assert.areEqual(true, added.get('ok'), String.valueOf(added));
         Id cedarId = location('Cedar Example');
+        Assert.isTrue([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :cedarId].Only_People_Chosen__c, 'kept to the people chosen');
         Assert.areEqual(cedarId, [SELECT Center__c FROM Kvell_Change__c WHERE Id = :(String) added.get('entryId')].Center__c);
         Assert.areEqual('Kvell doesn\'t remove locations, so that can\'t be undone.', undone.get('message'));
     }
@@ -344,10 +293,9 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void undoStaysInItsLocation() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
-        Id room = one('Kvell_Room__c', mapleId);
+        Id room = KvellTestLocations.one('Kvell_Room__c', mapleId);
         Map<String, Object> wrong;
         Map<String, Object> right;
         System.runAs(admin()) {
@@ -378,9 +326,8 @@ private class KvellLocationsTest {
     // HIST-21 HIST-23
     @IsTest
     static void undoOfAnEntryNamingAnotherLocationsRecordNeverReachesIt() {
-        twoLocations();
         // Made after the entry would be, so reaching it would say who changed it, and when.
-        Id theirs = one('Kvell_Room__c', maple());
+        Id theirs = KvellTestLocations.one('Kvell_Room__c', maple());
         User dana = admin();
         Map<String, Object> answer;
         Id here = birch();
@@ -399,10 +346,9 @@ private class KvellLocationsTest {
     // HIST-21 HIST-23
     @IsTest
     static void undoThatWouldTakeAwayAnotherLocationsRecordIsRefused() {
-        twoLocations();
         // Only a record saved outside Kvell could hold another location's; the entry itself doesn't name it.
-        Id gym = one('Kvell_Program__c', birch());
-        Id theirs = one('Kvell_Room__c', maple());
+        Id gym = KvellTestLocations.one('Kvell_Program__c', birch());
+        Id theirs = KvellTestLocations.one('Kvell_Room__c', maple());
         update new Kvell_Program__c(Id = gym, Place__c = null, Room__c = theirs);
         Map<String, Object> answer = undoing(admin(), new List<Object>{
             new Map<String, Object>{ 'o' => 'Kvell_Program__c', 'id' => gym, 'op' => 'update', 'name' => 'Gym', 'before' => new Map<String, Object>{ 'Place__c' => 'Gym', 'Room__c' => null }, 'after' => new Map<String, Object>{ 'Place__c' => null } }
@@ -414,7 +360,6 @@ private class KvellLocationsTest {
     // HIST-21
     @IsTest
     static void whereARecordBelongsIsToldThoughTheAdminCanNotSeeIt() {
-        twoLocations();
         Id there = maple();
         // Someone who can read nothing of Kvell's: every lookup must still say where the record belongs.
         User nobody = admin();
@@ -422,7 +367,7 @@ private class KvellLocationsTest {
             delete [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId = :nobody.Id AND PermissionSet.Name = 'Kvell_Admin'];
         }
         Set<Id> theirs = new Set<Id>{ there };
-        for (String o : KINDS) theirs.add(one(o, there));
+        for (String o : KvellTestLocations.KINDS) theirs.add(KvellTestLocations.one(o, there));
         Map<Id, Id> found;
         System.runAs(nobody) {
             found = KvellLocations.of(theirs);
@@ -433,9 +378,8 @@ private class KvellLocationsTest {
     // HIST-21
     @IsTest
     static void anIdThatIsNowhereIsRefusedInTheSameWordsAndOneRemovedIsSaidToBe() {
-        twoLocations();
         Id here = birch();
-        Id mine = one('Kvell_Absence__c', here);
+        Id mine = KvellTestLocations.one('Kvell_Absence__c', here);
         delete new Kvell_Absence__c(Id = mine);
         String prefix = Kvell_Room__c.SObjectType.getDescribe().getKeyPrefix();
         Map<String, Object> nowhere;
@@ -451,7 +395,6 @@ private class KvellLocationsTest {
     // DATA-41
     @IsTest
     static void aLocationWithTeachersOrRoomsCanNotBeDeleted() {
-        twoLocations();
         Id birchId = birch();
         String why = 'This location has teachers or rooms, so it can\'t be deleted: its history would go with it.';
         Assert.isTrue(Database.delete(birchId, false).getErrors()[0].getMessage().contains(why));
@@ -476,9 +419,8 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void undoMakesARemovedRecordAgainInItsLocation() {
-        twoLocations();
         Id mapleId = maple();
-        Id day = one('Kvell_Special_Day__c', mapleId);
+        Id day = KvellTestLocations.one('Kvell_Special_Day__c', mapleId);
         System.runAs(admin()) {
             Map<String, Object> result = send(mapleId, new List<Object>{ step('delete', 'Kvell_Special_Day__c', day, new Map<String, Object>()) });
             Assert.areEqual(true, result.get('ok'), String.valueOf(result));
@@ -492,11 +434,10 @@ private class KvellLocationsTest {
     // ACCESS-40 ACCESS-20
     @IsTest
     static void anAdminMayChangeAndRemoveWhatAnotherMadeWithNoViewAllOrModifyAll() {
-        twoLocations();
         Id birchId = birch();
         System.runAs(admin()) {
             for (String o : new List<String>{ 'Kvell_Special_Day__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c' }) {
-                Map<String, Object> result = send(birchId, new List<Object>{ step('delete', o, one(o, birchId), new Map<String, Object>()) });
+                Map<String, Object> result = send(birchId, new List<Object>{ step('delete', o, KvellTestLocations.one(o, birchId), new Map<String, Object>()) });
                 Assert.areEqual(true, result.get('ok'), o + ' ' + result);
             }
             Assert.isFalse(Schema.SObjectType.Kvell_Change__c.isUpdateable());
@@ -509,7 +450,6 @@ private class KvellLocationsTest {
     // HIST-23
     @IsTest
     static void theHistoryAndWhatIsNewAreTheLocationsOwn() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         insert new List<Kvell_Change__c>{
@@ -540,14 +480,13 @@ private class KvellLocationsTest {
     // HIST-23 D48
     @IsTest
     static void aRefusalUsesTheLocationsOwnWordsAndClock() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         update new Kvell_Center__c(Id = mapleId, Words__c = '{"cover":"fill-in","location":"campus"}');
         Map<String, Object> maples;
         Map<String, Object> birches;
         Map<String, Object> crossing;
-        Map<String, Object> stale = step('update', 'Kvell_Room__c', one('Kvell_Room__c', mapleId), new Map<String, Object>{ 'Child_Count__c' => 9 });
+        Map<String, Object> stale = step('update', 'Kvell_Room__c', KvellTestLocations.one('Kvell_Room__c', mapleId), new Map<String, Object>{ 'Child_Count__c' => 9 });
         Map<String, Object> late = change(mapleId, new List<Object>{ stale });
         late.put('seen', '2020-01-06T15:00:00.000Z');
         Map<String, Object> changed;
@@ -555,24 +494,23 @@ private class KvellLocationsTest {
             Map<String, Object> asRecord = create('Kvell_Cover__c', new Map<String, Object>());
             maples = send(mapleId, new List<Object>{ asRecord });
             birches = send(birchId, new List<Object>{ asRecord });
-            crossing = send(mapleId, new List<Object>{ step('delete', 'Kvell_Cover__c', one('Kvell_Cover__c', birchId), new Map<String, Object>()) });
+            crossing = send(mapleId, new List<Object>{ step('delete', 'Kvell_Cover__c', KvellTestLocations.one('Kvell_Cover__c', birchId), new Map<String, Object>()) });
             changed = KvellController.applyChange(JSON.serialize(late));
         }
         Assert.isTrue(((String) maples.get('message')).startsWith('Kvell adds a fill-in only'), String.valueOf(maples));
         Assert.isTrue(((String) birches.get('message')).startsWith('Kvell adds a cover only'), String.valueOf(birches));
         Assert.areEqual('That belongs to another campus. Nothing was saved.', crossing.get('message'));
-        String clock = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :one('Kvell_Room__c', mapleId)].LastModifiedDate.format('h:mm a', 'America/Los_Angeles');
+        String clock = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :KvellTestLocations.one('Kvell_Room__c', mapleId)].LastModifiedDate.format('h:mm a', 'America/Los_Angeles');
         Assert.isTrue(((String) changed.get('message')).contains(clock), changed + ' ' + clock);
     }
 
     // MSG-51
     @IsTest
     static void messagesGoFromOneLocationAndKeepItsHistory() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
-        Id mine = one('Kvell_Message__c', mapleId);
-        Id theirs = one('Kvell_Message__c', birchId);
+        Id mine = KvellTestLocations.one('Kvell_Message__c', mapleId);
+        Id theirs = KvellTestLocations.one('Kvell_Message__c', birchId);
         System.runAs(admin()) {
             try {
                 KvellController.sendMessages(new List<Id>{ mine, theirs }, 'Sent 2 messages');
@@ -606,11 +544,10 @@ private class KvellLocationsTest {
     // API-26
     @IsTest
     static void theConnectorNamesALocationOrIsToldWhichThereAre() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         String which = 'The locations are: Birch Example, Maple Example. Nothing was done.';
-        Map<String, Object> absence = create('Kvell_Absence__c', new Map<String, Object>{ 'Teacher__c' => one('Kvell_Teacher__c', mapleId), 'Date__c' => '2026-12-10' });
+        Map<String, Object> absence = create('Kvell_Absence__c', new Map<String, Object>{ 'Teacher__c' => KvellTestLocations.one('Kvell_Teacher__c', mapleId), 'Date__c' => '2026-12-10' });
         System.runAs(admin()) {
             Assert.areEqual('Kvell holds more than one location, so say which one. ' + which, read(new Map<String, String>()).get('message'));
             Assert.areEqual('No location is called "Oak" in Kvell. ' + which, read(new Map<String, String>{ 'location' => 'Oak' }).get('message'));
@@ -619,12 +556,12 @@ private class KvellLocationsTest {
             Assert.areEqual('Kvell holds more than one location, so say which one. ' + which,
                 act(new Map<String, Object>{ 'action' => 'change', 'change' => change(null, new List<Object>{ absence }) }).get('message'));
             Assert.areEqual('Kvell holds more than one location, so say which one. ' + which,
-                act(new Map<String, Object>{ 'action' => 'send', 'ids' => new List<Object>{ one('Kvell_Message__c', mapleId) } }).get('message'));
+                act(new Map<String, Object>{ 'action' => 'send', 'ids' => new List<Object>{ KvellTestLocations.one('Kvell_Message__c', mapleId) } }).get('message'));
             Assert.areEqual(ELSEWHERE, act(new Map<String, Object>{ 'action' => 'change', 'location' => 'Birch Example', 'change' => change(null, new List<Object>{ absence }) }).get('message'));
-            Assert.areEqual('refused', act(new Map<String, Object>{ 'action' => 'send', 'location' => birchId, 'ids' => new List<Object>{ one('Kvell_Message__c', mapleId) } }).get('kind'));
+            Assert.areEqual('refused', act(new Map<String, Object>{ 'action' => 'send', 'location' => birchId, 'ids' => new List<Object>{ KvellTestLocations.one('Kvell_Message__c', mapleId) } }).get('kind'));
             Assert.areEqual(2, [SELECT COUNT() FROM Kvell_Absence__c]);
             Assert.areEqual(true, act(new Map<String, Object>{ 'action' => 'change', 'location' => 'Maple Example', 'change' => change(null, new List<Object>{ absence }) }).get('ok'));
-            Assert.areEqual('ask', act(new Map<String, Object>{ 'action' => 'send', 'location' => 'Maple Example', 'ids' => new List<Object>{ one('Kvell_Message__c', mapleId) } }).get('kind'));
+            Assert.areEqual('ask', act(new Map<String, Object>{ 'action' => 'send', 'location' => 'Maple Example', 'ids' => new List<Object>{ KvellTestLocations.one('Kvell_Message__c', mapleId) } }).get('kind'));
         }
         update new Kvell_Center__c(Id = mapleId, Name = 'Birch Example');
         System.runAs(admin()) {
@@ -663,6 +600,7 @@ private class KvellLocationsTest {
     // LEAVE-76
     @IsTest
     static void aForwardedEmailBeforeThereIsACenterSaysSo() {
+        removeEverything();
         Assert.areEqual(KvellRequestEmail.NO_CENTER, refusalTo(admin(), 'Ana is out'));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Request__c]);
     }
@@ -670,7 +608,6 @@ private class KvellLocationsTest {
     // LEAVE-76 D128
     @IsTest
     static void aForwardedEmailGoesToTheLocationOfTheTeacherItIsFrom() {
-        twoLocations();
         Id mapleId = maple();
         insert new List<Kvell_Teacher__c>{
             new Kvell_Teacher__c(Center__c = mapleId, Name = 'Max Sample', Role__c = 'Float', Active__c = true, Email__c = 'max@example.invalid'),
@@ -694,9 +631,8 @@ private class KvellLocationsTest {
     // FORM-22 FORM-6
     @IsTest
     static void theFormsLinkSaysWhichLocationAndABadOneSaysNothing() {
-        twoLocations();
         Id mapleId = maple();
-        Id theirAna = one('Kvell_Teacher__c', mapleId);
+        Id theirAna = KvellTestLocations.one('Kvell_Teacher__c', mapleId);
         System.runAs(admin()) {
             Assert.areEqual('closed', ask('nonsense'));
             Assert.areEqual('closed', ask(theirAna), 'an Id, but not a location\'s');
@@ -710,7 +646,6 @@ private class KvellLocationsTest {
     // FORM-22
     @IsTest
     static void aLinkGivenOutBeforeThereWereSeveralStillReachesTheFirst() {
-        twoLocations();
         // Birch is the later Id but the earlier made, so it is when each was made that counts.
         Test.setCreatedDate(birch(), Datetime.now().addDays(-9));
         System.runAs(admin()) {
@@ -726,7 +661,6 @@ private class KvellLocationsTest {
     // FORM-22 FORM-9 FORM-10
     @IsTest
     static void theFormsDailyLimitsAreEachLocationsOwn() {
-        twoLocations();
         Id mapleId = maple();
         Id birchId = birch();
         List<Kvell_Request__c> many = new List<Kvell_Request__c>();

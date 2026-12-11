@@ -1,0 +1,36 @@
+@import 'c/kvellStyles';
+
+/* Who can open a location (SETUP-100): two choices, then the people, one to a line. */
+.status:empty {
+    display: none;
+}
+
+.problem,
+.who {
+    margin: 0 0 var(--kv-space-3);
+}
+
+.asking {
+    margin-top: var(--kv-space-3);
+}
+
+.who {
+    font-size: var(--kv-text-sm);
+}
+
+.people {
+    display: grid;
+    gap: var(--kv-space-2);
+    margin: var(--kv-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--kv-text-sm);
+}
+
+.people li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--kv-space-2);
+    overflow-wrap: anywhere;
+}

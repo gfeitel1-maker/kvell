@@ -8,18 +8,18 @@
  * lines ("From:", "Date:") as they came, and the Time off screen reads the teacher, days and times
  * from that text when it is shown, marked unchecked, as it does for pasted text (LEAVE-50).
  *
- * A request belongs to one location (D126): the only one, else the one location whose active teacher
- * the email is from or names; none, or more than one, is refused (LEAVE-76), never guessed.
+ * A request belongs to one location (D126), among those the person forwarding it can open, whatever
+ * the user this runs as can: the only one, else the one whose active teacher the email is from or
+ * names; none, or more than one, is refused (LEAVE-76), never guessed.
  *
  * The email service runs as the user its address names ("Context User" in Setup); the request is
- * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin.
+ * saved as that user (user mode, ACCESS-5), so that user must hold Kvell Admin and be able to open
+ * every location (Kvell Overseer).
  */
 public with sharing class KvellRequestEmail implements Messaging.InboundEmailHandler {
     /** The most text a request keeps, as Add request allows (LEAVE-13). */
     @TestVisible
     private static final Integer MAX_TEXT = 32000;
-    /** The permission set whose active holders may forward to Kvell (ACCESS-1, ACCESS-25). */
-    private static final String ADMIN_SET = 'Kvell_Admin';
     private static final Pattern ADDRESS = Pattern.compile('[^\\s<>()\\[\\],;:"]+@[^\\s<>()\\[\\],;:"]+');
 
     @TestVisible
@@ -34,7 +34,7 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         + 'Forward just the one email, or paste the part that matters on Kvell\'s Time off screen.';
     @TestVisible
     private static final String NOT_SAVED = 'Kvell could not save this email as a request. Nothing was saved. '
-        + 'Ask whoever set up Kvell to check that its email address runs as a user with Kvell Admin.';
+        + 'Ask whoever set up Kvell to check that its email address runs as a user with Kvell Admin, and with Kvell Overseer when there is more than one location.';
 
     @TestVisible
     private static final String NO_CENTER = 'Kvell did not take this email: there is no center in Kvell for it yet. Nothing was saved. '
@@ -43,10 +43,15 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final String WHICH_LOCATION = 'Kvell did not take this email: it could not tell which location it is for. Nothing was saved. '
         + 'Forward it with the teacher\'s own "From:" line or full name in it, or paste it on Kvell\'s Time off screen at the right location.';
 
+    @TestVisible
+    private static final String NONE_OPEN = 'Kvell did not take this email: there is nothing in Kvell you can open. Nothing was saved. '
+        + 'Ask whoever looks after Kvell to let you in.';
+
     public Messaging.InboundEmailResult handleInboundEmail(Messaging.InboundEmail email, Messaging.InboundEnvelope envelope) {
         Messaging.InboundEmailResult result = new Messaging.InboundEmailResult();
         String sender = email == null ? null : email.fromAddress;
-        String refusal = !isAdmin(sender) ? NOT_ALLOWED : null;
+        Set<Id> forwarders = admins(sender);
+        String refusal = forwarders.isEmpty() ? NOT_ALLOWED : null;
         String text = refusal == null ? requestText(email) : null;
         if (refusal == null && String.isBlank(text)) {
             refusal = NO_TEXT;
@@ -55,10 +60,10 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
         }
         if (refusal == null) {
             try {
-                List<Kvell_Center__c> all = KvellLocations.all();
-                Id here = locationFor(all, text);
+                Set<Id> theirs = KvellLocations.openTo(forwarders);
+                Id here = new AsForwarder().locationFor(theirs, text);
                 if (here == null) {
-                    refusal = all.isEmpty() ? NO_CENTER : WHICH_LOCATION;
+                    refusal = !theirs.isEmpty() ? WHICH_LOCATION : KvellLocations.any() ? NONE_OPEN : NO_CENTER;
                 } else {
                     Database.insert(new Kvell_Request__c(
                         Center__c = here, Source__c = 'Email', Status__c = 'New', Text__c = text, From__c = sender.trim().left(255)
@@ -75,27 +80,30 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
-     * The location the email is for, among those the user this runs as can open; null when there is
-     * none yet, or no telling which, so nothing is saved. Which location an admin forwards for isn't known yet: who may
-     * open which location comes next, and belongs here.
+     * The location the email is for, among those the person forwarding it can open; null when they can
+     * open none, or there is no telling which, so nothing is saved. Without sharing, because the
+     * choice is the forwarder's, never the user's this runs as: that user's own access only decides,
+     * after, whether the request can be saved.
      */
-    private static Id locationFor(List<Kvell_Center__c> all, String text) {
-        if (all.size() < 2) return KvellLocations.only(all)?.Id;
-        // Its own "From:" lines first, as the Time off screen reads them, then a teacher's whole name anywhere.
-        Set<String> addresses = new Set<String>();
-        for (String line : text.split('\n')) {
-            if (!line.trim().toLowerCase().startsWith('from:')) continue;
-            Matcher m = ADDRESS.matcher(line);
-            while (m.find()) addresses.add(m.group());
+    private without sharing class AsForwarder {
+        Id locationFor(Set<Id> theirs, String text) {
+            if (theirs.size() < 2) return theirs.isEmpty() ? null : new List<Id>(theirs)[0];
+            // Its own "From:" lines first, as the Time off screen reads them, then a teacher's whole name anywhere.
+            Set<String> addresses = new Set<String>();
+            for (String line : text.split('\n')) {
+                if (!line.trim().toLowerCase().startsWith('from:')) continue;
+                Matcher m = ADDRESS.matcher(line);
+                while (m.find()) addresses.add(m.group());
+            }
+            Set<Id> byAddress = new Set<Id>();
+            Set<Id> byName = new Set<Id>();
+            for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true AND Center__c IN :theirs WITH SYSTEM_MODE]) {
+                for (String a : addresses) if (a.equalsIgnoreCase(t.Email__c)) byAddress.add(t.Center__c);
+                if (named(text, t.Name)) byName.add(t.Center__c);
+            }
+            Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
+            return matched.size() == 1 ? new List<Id>(matched)[0] : null;
         }
-        Set<Id> byAddress = new Set<Id>();
-        Set<Id> byName = new Set<Id>();
-        for (Kvell_Teacher__c t : [SELECT Name, Email__c, Center__c FROM Kvell_Teacher__c WHERE Active__c = true WITH USER_MODE]) {
-            for (String a : addresses) if (a.equalsIgnoreCase(t.Email__c)) byAddress.add(t.Center__c);
-            if (named(text, t.Name)) byName.add(t.Center__c);
-        }
-        Set<Id> matched = byAddress.isEmpty() ? byName : byAddress;
-        return matched.size() == 1 ? new List<Id>(matched)[0] : null;
     }
 
     /** A whole name in the text ("Ana Li", never inside "Dana Lin"). */
@@ -104,21 +112,18 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     }
 
     /**
-     * The sender is an active Salesforce user holding Kvell Admin, by the address on their user
-     * (compared without case). Read in system mode: who holds the set is a check, never shown, and
-     * the user the address runs as need not be able to read other users' assignments.
+     * The active Salesforce users holding Kvell Admin whose address sent it (compared without case):
+     * none, and it isn't taken. Read in system mode: who holds the set (ACCESS-1, ACCESS-25) is a check,
+     * never shown, and the user the address runs as need not be able to read other users' assignments.
      */
     @TestVisible
-    private static Boolean isAdmin(String address) {
-        if (String.isBlank(address)) {
-            return false;
-        }
+    private static Set<Id> admins(String address) {
+        Set<Id> found = new Set<Id>();
+        if (String.isBlank(address)) return found;
         String wanted = address.trim();
-        return [
-            SELECT COUNT() FROM PermissionSetAssignment
-            WHERE PermissionSet.Name = :ADMIN_SET AND Assignee.IsActive = true AND Assignee.Email = :wanted
-            WITH SYSTEM_MODE
-        ] > 0;
+        Set<Id> holders = KvellAccess.holders(KvellAccess.ADMIN_SET);
+        for (User u : [SELECT Id FROM User WHERE Id IN :holders AND Email = :wanted WITH SYSTEM_MODE]) found.add(u.Id);
+        return found;
     }
 
     /**

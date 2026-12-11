@@ -185,6 +185,12 @@ export function describeChange(change, data) {
         const n = change.ids?.length ?? 0;
         return { label: `Sent ${count(n, 'message', words)}`, area: 'Messages', action: 'Sent' };
     }
+    if (change?.type === 'whoOpens') {
+        // ACCESS-43: who may open the location, in its history.
+        const place = data?.center?.name?.trim() || `the ${word('location', words)}`;
+        const label = change.add ? `Let ${change.add.name} open ${place}` : change.remove ? `Stopped letting ${change.remove.name} open ${place}` : change.everyone ? `Let every Kvell admin open ${place}` : `Let only the people chosen open ${place}`;
+        return { label, area: 'Setup', action: 'Changed' };
+    }
     const parts = partsOf(change);
     if (!parts.length) return { label: 'A change', area: 'Setup', action: 'Changed' };
     if (change.written) {

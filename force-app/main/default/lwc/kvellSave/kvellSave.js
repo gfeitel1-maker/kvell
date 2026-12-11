@@ -37,7 +37,7 @@ import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 export { BEFORE, AFTER, windowAround, centeredOn };
 export const NOTHING_TO_UNDO = 'Nothing to undo since you opened Kvell.';
 
-const CHANGES = ['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'undo'];
+const CHANGES = ['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
 
 let groups = 0; // each action's own group id, so its history entries read together
 
@@ -114,7 +114,8 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
             else if (!answer) answer = await door.apply({ ...described, group: group(), seen: await seenFor(seen, held), words, steps }, options);
             // Sent messages are never offered to Undo; nor are messages the admin wrote (MSG-49): messages are
             // never deleted (ACCESS-9), so one not wanted is taken back with Don't send.
-            if (change.type === 'sendMessages' || change.written) described = null;
+            // Nor is who may open a location (ACCESS-43): Setup changes it back.
+            if (change.type === 'sendMessages' || change.type === 'whoOpens' || change.written) described = null;
         }
         answer = answer ?? {};
         if (answer.kind === 'ask') return { asked: answer };

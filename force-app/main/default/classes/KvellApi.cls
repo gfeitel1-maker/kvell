@@ -106,6 +106,7 @@ global with sharing class KvellApi {
         }
         Kvell_Center__c exact = KvellLocations.named(all, asked);
         Kvell_Center__c one = exact != null ? exact : String.isBlank(asked) ? KvellLocations.only(all) : found.size() == 1 ? found[0] : null;
+        if (KvellLocations.noneToOpen(all)) throw refusal(KvellLocations.NONE_TO_OPEN + ' Nothing was done.'); // ACCESS-47
         if (one == null && (String.isNotBlank(asked) || !all.isEmpty())) {
             String noun = word('location', 'location');
             String nouns = plural('location');

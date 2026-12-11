@@ -405,6 +405,10 @@ export function toDoorSteps(change, data) {
         if (programId) return [{ op: 'cover', ref: 'cover', teacherId, programId, date, start, end }];
         return [{ op: 'cover', ref: 'cover', teacherId, roomId, date, start, end }];
     }
+    if (change?.type === 'whoOpens') {
+        const what = change.add ? { add: change.add.id } : change.remove ? { remove: change.remove.id } : { everyone: change.everyone };
+        return [{ op: 'whoOpens', o: apiNameOf('center'), id: data?.center?.id, name: recordName({ kind: 'center' }, data), ...what }];
+    }
     const steps = [];
     partsOf(change).forEach((part, i) => {
         const name = recordName(part, data);

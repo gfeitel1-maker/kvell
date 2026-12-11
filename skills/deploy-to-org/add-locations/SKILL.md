@@ -70,15 +70,11 @@ the records keeping their location. What can't be undone is a record deleted, so
 5. **Check.** Open Kvell: the center, its rooms and teachers look as before, and Setup's center section
    ends with "Add a location". Run the Apex tests on their own, as `deploy-to-org` step 3 says. Switch
    forwarded mail and the form back on (0.2, ticking **Active**), then delete `<export>`.
-6. **Once, to simplify the tests.** In check-only deploys with the fields as lookups, an admin was
-   refused changes to records made in `@TestSetup`; the cause is unknown, so `KvellLocationsTest`
-   makes its records in each test. With the real fields in place, on a branch, mark its
-   `twoLocations()` `@TestSetup` and take out the calls, and run the check-only deploy of
-   `deploy-to-org` step 2. If it passes, keep that and delete this step and the comment; if not, say
-   so in both.
 
 What to expect after:
 - Undo can't take back a change made before step 2: filling a record in counts as a later change to it.
 - The teacher's form, if it is on, still works: with one location its link needs nothing more.
 
-Not yet checked: steps 0 to 6 haven't been run in any org.
+Run once, on the kvell org, and it worked: the real deploy turned the nine lookups into master-detail and
+set the sharing in one go, with nothing to do by hand. 148 records were filled in, and one record in the
+recycle bin without a location didn't get in the way.

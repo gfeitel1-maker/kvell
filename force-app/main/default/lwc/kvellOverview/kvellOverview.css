@@ -1,0 +1,61 @@
+@import 'c/kvellStyles';
+
+/* Every location, one line each (SHOW-140): its name, then today's counts in columns. */
+.overview {
+    margin: var(--kv-space-4);
+    overflow: hidden;
+}
+
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rows > li:first-child > .row {
+    border-top: 0;
+}
+
+.row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr));
+    gap: var(--kv-space-1) var(--kv-space-3);
+}
+
+.name {
+    overflow-wrap: anywhere;
+}
+
+/* A count of nothing is quiet; one of something is in ink. */
+.count,
+.note {
+    font-size: var(--kv-text-sm);
+    color: var(--kv-muted);
+}
+
+.note {
+    grid-column: 2 / -1;
+}
+
+.some {
+    font-weight: 600;
+    color: var(--kv-ink);
+}
+
+/* Narrow, or a phone: the name on its own line, the counts in two columns under it. */
+@media (max-width: 900px) {
+    .row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .name,
+    .note {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 599.98px) {
+    .overview {
+        margin: var(--kv-space-3);
+    }
+}

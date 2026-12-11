@@ -5,6 +5,10 @@
         <visible>true</visible>
     </applicationVisibilities>
     <classAccesses>
+        <apexClass>KvellAccess</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
         <apexClass>KvellApi</apexClass>
         <enabled>true</enabled>
     </classAccesses>
@@ -56,6 +60,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Center__c.Kvell_Email__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Kvell_Center__c.Only_People_Chosen__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

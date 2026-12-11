@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>Kvell_Overseer</name>
+    </customPermissions>
+    <description>For whoever looks after every location, on top of Kvell Admin: opens every location and says who may open each (ACCESS-43). Salesforce won't let anyone change every location without also letting them delete one; Kvell itself never deletes a location.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Kvell_Center__c.Only_People_Chosen__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Kvell Overseer</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>true</modifyAllRecords>
+        <object>Kvell_Center__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>
