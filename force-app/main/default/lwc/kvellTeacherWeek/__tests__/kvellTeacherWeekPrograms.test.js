@@ -65,6 +65,10 @@ describe('special programs on a teacher\'s days', () => {
         document.body.appendChild(el);
         await flush();
         expect(el.shadowRoot.querySelector(`.column[data-date="${SATURDAY}"] .note`).textContent).toBe('Closed day');
+        // Six days in a narrow window scroll sideways with each heading over its own day (TEACH-13): both keep one width.
+        for (const part of ['.head', '.body']) {
+            expect(el.shadowRoot.querySelector(part).getAttribute('style')).toContain('grid-template-columns:64px repeat(6, minmax(120px, 1fr));min-width:784px');
+        }
         // Dropping a usual block there is refused as a closed day (TEACH-41).
         const block = data().usualBlocks.find((b) => b.teacherId === 't-ana');
         const refused = KvellTeacherWeek.prototype.dropRefusal.call({ view: week, input: { data: data(), today: MONDAY } }, block, { date: SATURDAY, weekday: 6, start: '09:00', end: '10:00' }, false);
