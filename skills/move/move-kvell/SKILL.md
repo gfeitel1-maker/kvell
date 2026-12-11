@@ -5,9 +5,10 @@ description: Back up a center's Kvell, or move it and its data to another Salesf
 
 # Back up a center's Kvell, or move it to another vendor
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 For any AI tool with a shell, working for a center on its own copy of Kvell. Say what happens in the
-words of the people planning the day. The rules for every section are in
-[skills/README.md](../../README.md), and this section's in [its README](../README.md): read both first.
+words of the people planning the day.
 
 What moves is three things, kept apart: what Kvell does (the protocol, `docs/protocol`), the
 center's own changes (`OUR-CHANGES.md` and the `OURS` statements), and its data (a **Kvell file**,
@@ -24,6 +25,8 @@ Opened in the same Kvell only to look, it adds a second location: change nothing
 there (**Setup**, **The center**, **Remove this location**). Once changed, it can't be removed.
 
 ## Move
+
+**Where another skill here says `kvell` in a command, use the center's own alias** (`sf org list`).
 
 1. Say what will move and what won't. Won't: sign-ins and who may open each location; the email
    address Kvell receives time-off requests at, and the time-off form's link (both are set up

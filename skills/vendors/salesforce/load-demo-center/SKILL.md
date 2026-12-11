@@ -5,6 +5,8 @@ description: Load one of Kvell's made-up example centers (the demo center of 30 
 
 # Load an example center into an org
 
+First read [the rules for every skill](../../../README.md#rules-for-every-section) and [this section's](../../README.md#rules).
+
 Plain steps for any agent with a shell, Node and the Salesforce CLI (`sf`). The org is the one with
 CLI alias `kvell`; Kvell must already be deployed there, and the logged-in user given Kvell Admin
 (`skills/vendors/salesforce/deploy-to-org`, steps 3 and 4). Every name in the
@@ -27,7 +29,8 @@ example center is invented (`preview/centers/`, DATA-20); never load real staff 
    Every center but `demo` is built around that day: its absences land on it, and the dates that
    depend on it (the messy center's teacher starting next week, the large center's Fridays and
    Wednesdays) are counted from its week.
-3. **Load.** From the repo folder: `node --no-warnings scripts/load-demo.mjs [center] [YYYY-MM-DD]`,
+3. **Load.** It always loads into the org whose alias is `kvell`, whatever was named in step 1: check
+   with `sf org display --target-org kvell` that this is the one. From the repo folder: `node --no-warnings scripts/load-demo.mjs [center] [YYYY-MM-DD]`,
    for example `node --no-warnings scripts/load-demo.mjs small 2027-01-04`. With no center it loads
    `demo`. Done means a line starting `Loaded N of N records.` (1279 for `demo`). For `empty` it
    only checks the org has no Kvell records and says `Nothing to load`.

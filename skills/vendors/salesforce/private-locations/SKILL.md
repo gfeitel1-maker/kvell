@@ -5,6 +5,8 @@ description: Make the locations in a Salesforce org that already has Kvell priva
 
 # Make locations private in an org that already has Kvell
 
+First read [the rules for every skill](../../../README.md#rules-for-every-section) and [this section's](../../README.md#rules).
+
 **An org with no Kvell needs none of this**, a center's live ("production") one included: its locations
 are private from the start and Kvell shares the first as it is made, so `deploy-to-org` steps 1 to 5 are all.
 

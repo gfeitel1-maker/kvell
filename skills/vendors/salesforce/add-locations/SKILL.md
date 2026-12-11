@@ -5,6 +5,8 @@ description: Move a Salesforce org that already has Kvell records to separate lo
 
 # Add locations to an org that already has Kvell records
 
+First read [the rules for every skill](../../../README.md#rules-for-every-section) and [this section's](../../README.md#rules).
+
 Salesforce won't add a master-detail field to an object that already has records, but it will turn a
 lookup into one once every record has it filled. So: add the nine fields as lookups, fill them in,
 then deploy Kvell as it is. An org with no Kvell records needs none of this.

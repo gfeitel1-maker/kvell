@@ -22,7 +22,7 @@ import { planDay } from '../../../force-app/main/default/lwc/coverageRules/cover
 import { exampleCenter } from '../../../preview/centers/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = process.argv[2] || join(here, '..', '..', '.shots', 'morning');
+const out = process.argv[2] || join(here, '..', '..', '..', '.shots', 'morning');
 const W = Number(process.argv[3] || 1440), H = Number(process.argv[4] || 900);
 const PORT = process.env.PORT || '5310';
 const DEBUG = process.env.DEBUG_PORT || '9335';

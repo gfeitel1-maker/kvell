@@ -10,8 +10,8 @@ sends mail. One folder each, starting with a `VENDOR.md` that answers the same q
 |---|---|
 | [salesforce](salesforce/VENDOR.md) | Full |
 
-**Full** means a center can run its day there, with every statement in Kvell's protocol proven.
-**Part** means it runs there, and the shelf says what doesn't yet. A vendor with no shelf isn't guessed at: say Kvell
+**Full** means a center can run its day there, with everything the protocol says is in force.
+**Part** means less than that. The shelf says what doesn't work, or hasn't been tried. A vendor with no shelf isn't guessed at: say Kvell
 doesn't run there yet, and that [move-kvell](../move/move-kvell/SKILL.md), "Another backend", is how it would.
 
 ## Rules
@@ -19,7 +19,8 @@ doesn't run there yet, and that [move-kvell](../move/move-kvell/SKILL.md), "Anot
 As well as [the rules for every section](../README.md#rules-for-every-section):
 
 1. Read the vendor's `VENDOR.md` before touching anything there.
-2. Name the center's own account or org in every command. Never use a tool's default.
+2. Name the center's own account or org in every command. Never use a tool's default. Skills on
+   the Salesforce shelf say `kvell`, the builders' own org: use the center's alias in its place.
 3. What isn't known is written "not known yet", never guessed.
 4. Nothing a person can't undo without their yes, and a rehearsal first wherever the vendor has one.
 5. Adding a vendor: copy the template to `<vendor>/VENDOR.md`, answer every question, add a row above.

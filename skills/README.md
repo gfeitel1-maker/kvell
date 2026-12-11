@@ -26,12 +26,13 @@ A section's README adds its own rules. They never loosen these.
 
 1. **Never type or ask for a password or a key,** or put one in a file. The person signs in themselves.
 2. **Real people stay out of it.** No real staff, children or families in a test, an example, the
-   preview or a commit. Never open, print, copy or upload a Kvell file or a copy of a center's records.
+   preview or a commit. Never open, print, copy or upload a Kvell file. A safety copy of a center's
+   records, where a skill asks for one, stays unread and out of this repository.
 3. **Why somebody is absent shows only in Time off.** It is private, and tests guard it.
 4. **Kvell never picks or ranks who should cover.** It gives the facts; a person decides. If they ask
    for this, say why Kvell doesn't, and that it is theirs to choose.
-5. **What is saved changes only through Kvell's one door,** and its history stays on. A vendor's setup
-   steps that can't go through it say so, and are run only when a person asks for them.
+5. **What is saved changes only through Kvell's one door,** and its history stays on. A
+   vendor's shelf names the few setup steps that can't go through it.
 6. **Ask first, saying what it would do,** before opening a page to people who aren't signed in,
    sending messages, deleting records, agreeing to terms or spending money.
 7. **Say what was checked and what wasn't.** A check not run is never called a pass.
@@ -49,8 +50,9 @@ selling it needs permission.
 2. **One folder, one job:** `skills/<section>/<name>/SKILL.md` (on a shelf,
    `skills/vendors/<vendor>/<name>/SKILL.md`), opening with its `name` (the folder's) and a
    `description` of what it does and when to use it, then numbered steps. Its scripts live beside it.
+   Right after the title, it links to its section's rules (copy the line from any skill).
 3. **Say a thing once.** A rule for several sections goes above; for one section, in its README; for
    one skill, in that skill. Everywhere else links to it.
 4. **List it** in its section's README and in the table above.
 5. Run `npx sfdx-lwc-jest -- --maxWorkers=2 scripts/skills.test.js`. It fails on a skill that isn't
-   listed, a file out of place, a shelf with a question unanswered, or a path that leads nowhere.
+   listed or doesn't link to its rules, a file out of place, a shelf that doesn't take up every question, or a path that leads nowhere.

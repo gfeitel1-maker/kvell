@@ -56,23 +56,31 @@ test.each(all)('%s: opens with its name and when to use it, and is listed twice'
     expect(front?.[1]).toBe(name);
     expect(front[2].length).toBeLessThanOrEqual(1024);
     expect(front[2]).toMatch(/\bUse (when|whenever|before|to|on|for)\b/);
+    // Whoever opens one skill cold is sent to the rules first.
+    const up = '../'.repeat(rest.length);
+    expect(text).toContain(`](${up}../README.md#rules-for-every-section) and [this section's](${up}README.md#rules)`);
     expect(text.split('\n').length).toBeLessThan(500);
     expect(read(section, 'README.md')).toContain(`](${rest.join('/')}/SKILL.md)`);
     const row = read('README.md').split('\n').find((l) => l.startsWith(`| [${section}](`));
     expect(row).toContain(`\`${name}\``);
 });
 
-test('no two skills share a name', () => {
+test('no two skills share a name, and none is inside another or listed but gone', () => {
     const names = all.map((s) => path.basename(s));
+    expect(walk(skills).filter((f) => path.basename(f) === 'SKILL.md').map((f) => path.relative(skills, path.dirname(f))).sort()).toEqual([...all].sort());
+    const mapped = read('README.md').split('\n').filter((l) => /^\| \[/.test(l)).flatMap((l) => [...l.matchAll(/`([\w-]+)`/g)].map((m) => m[1]));
+    expect(mapped.sort()).toEqual([...names].sort());
     expect([...new Set(names)]).toEqual(names);
 });
 
 test.each(vendors)("%s: its shelf says its level and answers the template's questions", (v) => {
     const text = read('vendors', v, 'VENDOR.md');
-    const level = /^\*\*Level:\*\* (Full|Part)\b/m.exec(text)?.[1];
+    const level = /^\*\*Level:\*\* (Full|Part)\.$/m.exec(text)?.[1];
     expect(level).toBeDefined();
     expect(headings(text)).toEqual(headings(read('vendors', 'VENDOR-TEMPLATE.md')));
-    for (const body of text.split(/^## .+$/m).slice(1)) expect(body.trim()).not.toBe('');
+    const bodies = (t) => t.split(/^## .+$/m).slice(1).map((b) => b.trim());
+    const asked = bodies(read('vendors', 'VENDOR-TEMPLATE.md'));
+    bodies(text).forEach((body, i) => expect(['', asked[i]]).not.toContain(body));
     expect(read('vendors', 'README.md')).toContain(`| [${v}](${v}/VENDOR.md) | ${level} |`);
 });
 

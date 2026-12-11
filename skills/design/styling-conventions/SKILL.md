@@ -5,6 +5,8 @@ description: The concrete catalogue of Kvell's styling, as the code has it today
 
 # Kvell styling conventions
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 The rules come in this order of authority:
 1. Greg's decisions in `wiki/decisions.md`. For looks these are D15, D18, D20, D45-D47, D55-D56, D59, D61-D63, D67-D73, D79-D81, D89-D90 and D96.
 2. `force-app/main/default/lwc/kvellStyles/kvellStyles.css`, the one shared style file.

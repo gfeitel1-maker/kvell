@@ -220,7 +220,7 @@ describe('SHOW-80 one pattern for one job, from the shared file', () => {
     const declared = new Set([...shared.matchAll(/^\s*(--kv-[a-z0-9-]+):/gm)].map((m) => m[1]));
 
     test('every token used is defined, and every token defined is used', () => {
-        const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'styling-conventions', 'SKILL.md'), 'utf8');
+        const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'design', 'styling-conventions', 'SKILL.md'), 'utf8');
         // Set from code for one element (a widened column's width), not a token of the system.
         const setInCode = new Set(sourceFiles.flatMap((f) => [...fs.readFileSync(f, 'utf8').matchAll(/(--kv-[a-z0-9-]+):/g)].map((m) => m[1])).filter((t) => !declared.has(t)));
         const used = (text) => [...text.matchAll(/var\((--kv-[a-z0-9-]+)/g)].map((m) => m[1]);

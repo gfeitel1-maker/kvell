@@ -5,6 +5,8 @@ description: Operate Kvell (an early childhood center's teacher coverage planner
 
 # Operate Kvell through its connector
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 You act as the signed-in admin, with exactly their access, through the Salesforce CLI's own login
 (alias `kvell` unless the person names another; set `KVELL_ORG` to change it). You never hold a
 token. Kvell's protocol for this is `docs/protocol/api.md`.

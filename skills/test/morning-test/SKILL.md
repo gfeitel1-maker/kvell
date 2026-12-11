@@ -5,6 +5,8 @@ description: The real-morning test (D94). A timed, counted walkthrough of a 6:40
 
 # The real-morning test
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 The question it answers: when a teacher calls in sick at 6:40 AM on a weekday, how much work does
 Kvell make the admin do before the day is safe, and where does the admin get stuck? It has two parts:
 

@@ -5,6 +5,8 @@ description: Deploy Kvell to a Salesforce org and run its Apex tests. Use when a
 
 # Deploy Kvell to an org
 
+First read [the rules for every skill](../../../README.md#rules-for-every-section) and [this section's](../../README.md#rules).
+
 Plain steps for any agent with a shell and the Salesforce CLI (`sf`). Kvell's own org has the CLI
 alias `kvell`. Always name the org; the CLI's default org may belong to another project.
 
@@ -12,7 +14,7 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    person logs in in the browser; never type their password. Check with
    `sf org display --target-org kvell`.
 2. **Dry run first.** (An org that already has Kvell, its locations not private yet, takes
-   `../private-locations/SKILL.md` instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
+   [private-locations](../private-locations/SKILL.md) instead of steps 2 and 3, once; one with no Kvell needs nothing but these.)
    `sf project deploy start --target-org kvell --dry-run --test-level RunLocalTests --wait 20`.
    It changes nothing. Fix every component failure it lists, then repeat.
 3. **Deploy.** The same command without `--dry-run`. Then run the Apex tests on their own:
@@ -100,9 +102,9 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    1 to 5 are all.
    - Its locations aren't private yet (`sf data query --target-org kvell --query "SELECT
      InternalSharingModel FROM EntityDefinition WHERE QualifiedApiName = 'Kvell_Center__c'"` says anything
-     but `Private`): `../private-locations/SKILL.md`, instead of steps 2 and 3.
+     but `Private`): [private-locations](../private-locations/SKILL.md), instead of steps 2 and 3.
    - Its records don't belong to a location yet (D119; a deploy says "Cannot add master-detail relationship
-     due to existing data rows"): `../private-locations/SKILL.md` steps 1 to 4, then `../add-locations/SKILL.md`,
+     due to existing data rows"): [private-locations](../private-locations/SKILL.md) steps 1 to 4, then [add-locations](../add-locations/SKILL.md),
      whose step 4 is that skill's step 5, then its steps 6 and 7. The two have never been run together.
 
 Files the CLI must skip (Jest tests, editor settings) are listed in `.forceignore`.

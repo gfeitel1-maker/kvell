@@ -5,6 +5,8 @@ description: Add or change a statement in Kvell's protocol (what happens, who is
 
 # Add a protocol statement
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 Plain steps for any agent. The protocol is explained in `docs/protocol/README.md`.
 
 1. **Find its protocol.** ACCESS (who is allowed where), ACT (what an admin can do and what

@@ -5,6 +5,8 @@ description: Kvell's visual design rules, with steps to follow and a checklist. 
 
 # Designing and reviewing a Kvell screen
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 Kvell is a work tool. An early childhood admin team keeps it open all day to see which rooms are covered and to fix the ones that aren't. Every visual choice serves one question: can the admin see what needs them and act on it without hunting? Familiar beats clever. The grid is the crown jewel (D71) and the place to make one deliberate move. Everything else stays calm and consistent.
 
 Settled decisions come before this skill. Read `wiki/decisions.md` first. The rules that bind every screen:

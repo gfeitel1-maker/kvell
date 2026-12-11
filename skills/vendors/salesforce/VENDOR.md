@@ -5,13 +5,14 @@
 ## What it is
 
 The first place Kvell runs: Lightning screens and Apex (`force-app/`). A center needs a Salesforce org of
-its own and an admin for it. Kvell adds no charge; what Salesforce costs the center is not known here.
+its own and an admin for it. Kvell adds no charge; what Salesforce costs a center, and its
+terms, are between the center and Salesforce: not known yet here. (From this repository, 2026-12-11.)
 
 ## Putting Kvell there
 
 [deploy-to-org](deploy-to-org/SKILL.md), rehearsed with its dry run. An org with no Kvell yet needs
-nothing else; an older one may first need [private-locations](private-locations/SKILL.md) or
-[add-locations](add-locations/SKILL.md), once each. [load-demo-center](load-demo-center/SKILL.md) gives an
+nothing else. An older one may first need [private-locations](private-locations/SKILL.md) or
+[add-locations](add-locations/SKILL.md), once: deploy-to-org's step 8 says which, and in what order. [load-demo-center](load-demo-center/SKILL.md) gives an
 empty org something to show. To take a change back, deploy the version before it; a field already
 added stays.
 
@@ -23,7 +24,11 @@ location. Locations are private, and shared by Kvell (`docs/protocol/access.md`,
 ## Where the records are kept
 
 In the center's org, as the objects in `docs/data.md`. Kvell's door is `KvellDoor` (Apex). Salesforce's
-own administrators can see everything in it.
+own administrators, anyone given View All Data, and perhaps people above a location's owner can see
+records too (`docs/SECURITY.md`).
+
+These write past the door, and leave no history: deploy-to-org step 5 (link keys), load-demo-center,
+private-locations step 3 and add-locations step 2. Sending messages keeps its own history.
 
 ## Email and the time-off form
 
@@ -34,9 +39,11 @@ a public page that ships turned off (step 7).
 ## Backups, and leaving
 
 Kvell saves and opens a Kvell file there ([move-kvell](../../move/move-kvell/SKILL.md)). Salesforce's
-own **Data Export** is a second copy, and the only one that can't be opened in another Kvell.
+own **Data Export** is another copy, but Kvell can't open it. How long Salesforce keeps what is deleted
+or lost, beyond the recycle bin's 15 days: not known yet.
 
 ## What doesn't work here
 
-Nothing in the protocol is left out. Not tried in a real org yet: the time-off form through an active
-site, and any example center but `demo` through the loader.
+Whatever the protocol marks "planned". Not tried yet: a production org; installing Kvell as an
+unmanaged package; the time-off form through an active site; any example center but `demo` through the
+loader.

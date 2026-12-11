@@ -5,6 +5,8 @@ description: Understand a center's own copy of Kvell and change it safely. Use w
 
 # Understand and change a center's own Kvell
 
+First read [the rules for every skill](../../README.md#rules-for-every-section) and [this section's](../README.md#rules).
+
 For any AI tool with a shell, working for a center on its own copy of Kvell. The person may not be
 a programmer: say what a change means for the people planning the day, and leave the code out of it
 unless they ask.
@@ -111,8 +113,3 @@ On another vendor, its shelf in `skills/vendors/` says how.
    keep up. Say so in `OUR-CHANGES.md`.
 5. Check and deploy as above. Every `OURS` test must still pass: that is what says their changes
    came through.
-
-## Never
-
-The rules for every section are in [skills/README.md](../../README.md), and this section's in
-[its README](../README.md). Read both before changing anything.
