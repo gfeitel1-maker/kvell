@@ -750,7 +750,7 @@ input[type='radio'] {
     /* A clear 2px gap where each stretch starts, so neighbouring stretches part (D56). */
     border-top: 2px solid transparent;
     background-clip: padding-box;
-    border-radius: 4px;
+    border-radius: var(--kv-radius-mark);
     padding: 2px var(--kv-space-2);
     overflow: hidden;
     font: inherit;

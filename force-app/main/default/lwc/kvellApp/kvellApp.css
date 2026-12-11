@@ -239,10 +239,10 @@
     min-height: 0;
 }
 
+/* Loading, or a frame that can't work: the shared whole-screen message (kv-notice), placed in the frame. */
 .loading {
     flex: 1;
     margin: var(--kv-space-4);
-    padding: var(--kv-space-5);
 }
 
 /* Below 1180px an editor opens as a drawer over the right side (the panel's width): the note stays clear of it. */

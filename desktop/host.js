@@ -75,10 +75,16 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
     }
 
     const methods = {
-        'KvellController.loadCenter': ({ fromDate, toDate, locationId }) => door.load(fromDate ?? null, toDate ?? null, locationId || null),
+        'KvellController.loadCenter': ({ fromDate, toDate, locationId }) => {
+            const days = (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000;
+            if (![fromDate, toDate].every((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) || !(days >= 0 && days <= 62)) {
+                throw refusal('Choose a date range of up to two months.');
+            }
+            return door.load(fromDate, toDate, locationId || null);
+        },
         'KvellController.applyChange': ({ change }) => door.apply(change),
-        'KvellController.changesSince': ({ since, locationId }) => {
-            const now = door.now();
+        'KvellController.changesSince': async ({ since, locationId }) => {
+            const { now } = await door.file.look(null, null); // the clock read now, as Salesforce's
             if (!since) return { now, me, entries: [] };
             const after = Date.parse(since);
             if (Number.isNaN(after)) throw refusal("Kvell couldn't read that time.");
@@ -105,9 +111,10 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
             if (!Array.isArray(messageIds) || !messageIds.length) throw refusal('Choose a message to send.');
             const gone = messageIds.some((id) => !door.records.messages.some((m) => m.Id === id));
             if (gone) throw refusal('Nothing was sent: some of those messages are no longer available. Please reload the page.');
+            const sendable = new Set(door.records.messages.filter((m) => messageIds.includes(m.Id) && ['Draft', 'Failed'].includes(m.Status__c)).map((m) => m.Id));
             const answer = door.send(messageIds, label, { deliver });
             if (!answer.ok) throw refusal(answer.message);
-            return door.records.messages.filter((m) => messageIds.includes(m.Id));
+            return door.records.messages.filter((m) => sendable.has(m.Id)); // only those it tried, as Salesforce answers
         },
         'KvellAccess.whoCanOpen': ({ locationId }) => {
             try {
