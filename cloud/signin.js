@@ -15,7 +15,9 @@ const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').rep
 const json = (text) => JSON.parse(new TextDecoder().decode(fromBase64url(text)));
 
 async function keysOf(team, fetchFn, now, fresh) {
-    if (fresh || certs.from !== team || now - certs.at > 3600000) {
+    // Asked again for a key it doesn't know at most every 5 minutes, so notes naming made-up keys can't
+    // send Kvell to Access over and over.
+    if ((fresh && now - certs.at > 300000) || certs.from !== team || now - certs.at > 3600000) {
         const answer = await fetchFn(`${team}/cdn-cgi/access/certs`);
         if (!answer.ok) return [];
         certs = { from: team, at: now, keys: (await answer.json()).keys ?? [] };

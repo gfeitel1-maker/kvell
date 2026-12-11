@@ -5,7 +5,7 @@
  */
 import { whoIs } from './signin.js';
 
-const LIMIT = 50 * 1024 * 1024; // a Kvell file's largest part comes in one call
+const LIMIT = 10 * 1024 * 1024; // a Kvell file's largest part comes in one call; the place has 128 MB to read it in
 const HEADERS = {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
@@ -51,6 +51,6 @@ export const front = {
         const body = await request.arrayBuffer();
         if (body.byteLength > LIMIT) return reply(413, 'application/json', JSON.stringify({ ok: false, error: { message: 'That is more than Kvell can take in one go. Nothing was saved.' } }));
         const place = env.KVELL.get(env.KVELL.idFromName('kvell'));
-        return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': JSON.stringify(person) }, body });
+        return place.fetch(`https://kvell/${call[1]}`, { method: 'POST', headers: { 'X-Kvell-Person': encodeURIComponent(JSON.stringify(person)) }, body });
     }
 };

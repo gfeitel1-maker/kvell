@@ -10,7 +10,10 @@
     // The free plan keeps a Durable Object's records in SQLite.
     "migrations": [{ "tag": "v1", "new_sqlite_classes": ["KvellPlace"] }],
     "observability": { "enabled": true },
-    // Set by the center after Cloudflare Access is on: its team address and this Kvell's audience tag,
-    // and the emails of the admins who oversee every location (none: every admin).
-    "vars": { "ACCESS_TEAM_DOMAIN": "", "ACCESS_AUD": "", "KVELL_OVERSEERS": "" }
+    // No address for each upload: only the one Access stands in front of.
+    "preview_urls": false,
+    // Set by the center in Cloudflare's dashboard, never here, and kept when Kvell is put there again:
+    // ACCESS_TEAM_DOMAIN and ACCESS_AUD (its Access team address and this Kvell's audience tag), and
+    // KVELL_OVERSEERS (the emails of the admins who oversee every location, or "everyone").
+    "keep_vars": true
 }

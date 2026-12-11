@@ -26,9 +26,11 @@ keeps too: save a Kvell file first.
 
 Cloudflare Access signs each admin in, with the ways the center turns on there (a one-time code by
 email is the simplest); Kvell checks Access's signed note on every request and answers nobody else
-(CLOUD-1). Each admin is known by their email; their first name is the part before the first dot.
-The overseers are the emails in the `KVELL_OVERSEERS` setting, or every admin when it is empty
-(CLOUD-4). Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
+(CLOUD-1). Each admin is known by their email; their first name is its first part, up to a dot,
+dash, underscore or plus. The overseers are the emails in the `KVELL_OVERSEERS` setting, or every
+admin when it says `everyone`; when it is empty, nobody (CLOUD-4). The settings are kept in
+Cloudflare's dashboard, and putting Kvell there again keeps them (`keep_vars`). Kvell also answers at
+its `workers.dev` address, where it checks Access's note just the same. Locations kept to the people chosen work as in Salesforce (ACCESS-42 to ACCESS-48), among
 the admins who have signed in at least once. Someone taken out of Access can't get in, but stays in
 Kvell's list of people.
 
@@ -36,7 +38,8 @@ Kvell's list of people.
 
 One Durable Object, `KvellPlace`, on the center's account, with its own SQLite storage, kept as on one
 computer (`desktop/kept.js`). Every call from every admin is answered there, one at a time, through the
-one door (`preview/memoryDoor.js`), and kept before it answers (CLOUD-2, CLOUD-3). Cloudflare can
+one door (`preview/memoryDoor.js`), and kept before it answers (CLOUD-2, CLOUD-3). One call takes at most 10 MB (a Kvell file's largest kind of
+record comes in one); a history entry or state too large for one Cloudflare value (2 MB) is kept in pieces. Cloudflare can
 reach it, as it can anything on its servers; so can anyone the center lets into its Cloudflare account.
 
 ## Email and the time-off form

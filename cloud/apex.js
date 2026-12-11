@@ -13,13 +13,18 @@ export async function call(name, params) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Kvell': '1' },
             body: JSON.stringify(params ?? {}),
-            redirect: 'error' // a sign-in that ended sends the call to Access's sign-in page
+            redirect: 'manual' // a sign-in that ended sends the call to Access's sign-in page
         });
     } catch {
         throw Object.assign(new Error('offline'), { body: { message: "Kvell didn't answer. Check the internet connection, then reload the page." } });
     }
-    if (response.status === 403) throw Object.assign(new Error('closed'), { body: { message: SIGNED_OUT } });
-    const answer = await response.json();
+    if (response.status === 403 || response.type === 'opaqueredirect') throw Object.assign(new Error('closed'), { body: { message: SIGNED_OUT } });
+    let answer;
+    try {
+        answer = await response.json();
+    } catch {
+        throw Object.assign(new Error('unreadable'), { body: { message: 'Something went wrong. Please reload the page and try again.' } });
+    }
     if (answer.ok) return answer.value;
     throw Object.assign(new Error(answer.error.message), { body: { message: answer.error.message } });
 }

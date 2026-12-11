@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { front, personOf } from './front.js';
 import { Place, deliverCloud, NO_EMAIL } from './place.js';
+import { PIECE, keptIn } from '../desktop/kept.js';
+import fs from 'node:fs';
 import { whoIs, forgetKeys } from './signin.js';
 
 const PAGE = '<html><head><!--KVELL--></head><body></body></html>';
@@ -14,13 +16,13 @@ const SAM = 'sam.sample@example.org';
 
 /** Cloudflare's Durable Object storage, as the place uses it, over SQLite in memory. `failing()` makes writes fail. */
 function storage(db = new DatabaseSync(':memory:')) {
-    let fail = false;
+    let fail = false; // false, 'writes' or 'all'
     return {
         db,
-        failing: (on = true) => (fail = on),
+        failing: (how = 'writes') => (fail = how),
         sql: {
             exec(query, ...values) {
-                if (fail && /^(INSERT|DELETE|UPDATE)/.test(query)) throw new Error('storage is full');
+                if ((fail === 'writes' && /^(INSERT|DELETE|UPDATE)/.test(query)) || fail === 'all') throw new Error('storage is full');
                 const statement = db.prepare(query);
                 const rows = statement.columns().length ? statement.all(...values) : (statement.run(...values), []);
                 return { toArray: () => rows };
@@ -40,7 +42,7 @@ function storage(db = new DatabaseSync(':memory:')) {
 }
 
 /** A Kvell: the front, one place behind it, and who is signed in for each request. */
-function kvell({ store = storage(), env = {}, clock } = {}) {
+function kvell({ store = storage(), env = { KVELL_OVERSEERS: 'everyone' }, clock } = {}) {
     let place = new Place({ storage: store }, env, { clock });
     const whole = {
         ...env,
@@ -116,6 +118,9 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     const other = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign']);
     assert.equal(await ask(await note(good, { key: other.privateKey })), null); // not the team's key
     assert.equal(await ask(await note(good, { kid: 'unknown' })), null);
+    assert.equal(await ask(await note({ ...good, nbf: now / 1000 + 600 })), null); // not yet
+    const none = `${b64(JSON.stringify({ alg: 'none', kid: 'k1' }))}.${b64(JSON.stringify(good))}.`;
+    assert.equal(await ask(none), null);
     const [h, p] = (await note(good)).split('.');
     assert.equal(await ask(`${h}.${p}.`), null);
     // Not set up: nobody is let in.
@@ -125,6 +130,10 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     assert.deepEqual(await ask(null, { KVELL_LOCAL_PERSON: DANA }, 'http://127.0.0.1:8787/'), { email: DANA });
     assert.deepEqual(await ask(null, { KVELL_LOCAL_PERSON: DANA }, 'http://localhost:8787/'), { email: DANA });
     assert.equal(await ask(null, { KVELL_LOCAL_PERSON: DANA }), null);
+    // Every request goes through the front first, even for the screens' files, and there is no other address.
+    const config = JSON.parse(fs.readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
+    assert.equal(config.assets.run_worker_first, true);
+    assert.equal(config.preview_urls, false);
 });
 
 test('CLOUD-2 a change is kept before Kvell says it is saved; one not kept is said so and undone', async () => {
@@ -141,10 +150,33 @@ test('CLOUD-2 a change is kept before Kvell says it is saved; one not kept is sa
     assert.deepEqual(lost.body.value, { ok: false, kind: 'refused', message: "That wasn't saved: Kvell couldn't write it down. Nothing was changed." });
     k.store.failing(false);
     assert.equal(k.place().door.records.teachers.length, 0);
+    // Nothing can be read for a while: said so, and read again on the next call once it can.
+    k.store.failing('all');
+    assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value?.ok ?? false, false);
+    assert.equal((await k.call(DANA, 'KvellController.changesSince', { since: null })).body.error.message, "Kvell couldn't read what it keeps. Please try again in a minute.");
+    k.store.failing(false);
     assert.equal((await addTeacher(k, DANA, 'Ana Example')).body.value.ok, true);
     // Too much at once is refused before anything is read.
     const big = await k.request('/apex/KvellController.applyChange', { as: DANA, method: 'POST', body: 'x'.repeat(50 * 1024 * 1024 + 1), headers: { 'X-Kvell': '1' } });
     assert.equal(big.status, 413);
+    // A change too large for one of Cloudflare's values (2 MB) is kept in pieces, and read back whole,
+    // letters made of two halves included.
+    const long = `x${'🌳'.repeat(PIECE)}`; // two halves each, one letter out of step, so a piece's end falls inside one
+    const at = await seen(k, DANA);
+    const huge = await k.call(DANA, 'KvellController.applyChange', change(at, 'Added a long note', 'Teachers', [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Long Example', Role__c: 'Lead', Notes__c: long } }]));
+    assert.equal(huge.body.value.ok, true);
+    assert.ok(k.store.db.prepare('SELECT COUNT(*) AS n FROM pieces').get().n >= 2);
+    assert.ok(k.store.db.prepare('SELECT MAX(LENGTH(CAST(data AS BLOB))) AS n FROM pieces').get().n < 2 * 1024 * 1024);
+    k.restart();
+    assert.equal((await k.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.records.teachers.find((t) => t.Name === 'Long Example').Notes__c, long);
+    assert.equal(k.place().door.history.at(-1).records.length > 0, true);
+    // Wherever a piece ends, no letter is split.
+    const db = new DatabaseSync(':memory:');
+    const kept = keptIn({ all: (q, ...v) => db.prepare(q).all(...v), run: (q, ...v) => db.prepare(q).run(...v), transaction: (fn) => fn() });
+    for (const start of ['', 'x']) {
+        kept.remember('note', `${start}${'🌳'.repeat(PIECE)}`);
+        assert.equal(kept.recall('note'), `${start}${'🌳'.repeat(PIECE)}`);
+    }
 });
 
 test('CLOUD-3 several admins share one Kvell: each change is theirs, and no change overwrites another', async () => {
@@ -170,20 +202,32 @@ test('CLOUD-3 several admins share one Kvell: each change is theirs, and no chan
     const stale = await k.call(SAM, 'KvellController.applyChange', { change: { label: 'Renamed Ana', area: 'Teachers', action: 'Changed', seen: samSeen, steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: anaId, fields: { Name: 'Ana Renamed' } }] } });
     assert.equal(stale.body.value.ok, false);
     assert.equal(stale.body.value.kind, 'changed');
+    // Two admins at the same moment: each answered as themselves, both kept.
+    const [kim, lee] = await Promise.all([addTeacher(k, 'kim@example.org', 'Kai Example'), addTeacher(k, 'lee@example.org', 'Lou Sample')]);
+    assert.equal(kim.body.value.ok && lee.body.value.ok, true);
+    const both = await k.call(DANA, 'KvellController.loadHistory', { day: '2026-12-11', area: null, locationId: null });
+    assert.deepEqual(both.body.value.entries.slice(0, 2).map((e) => [e.label, e.by]).sort(), [['Added Kai Example', 'Kim'], ['Added Lou Sample', 'Lee']]);
+    // A name in any alphabet.
+    assert.equal((await addTeacher(k, 'zoë.example@example.org', 'Zia Example')).body.value.ok, true);
     // Started again, the place still knows who everyone is.
     k.restart();
     const again = await k.call(DANA, 'KvellController.loadHistory', { day: '2026-12-11', area: null, locationId: null });
-    assert.deepEqual(again.body.value.entries.map((e) => e.by), ['Sam', 'Dana', 'Dana']);
+    assert.deepEqual(again.body.value.entries.slice(-3).map((e) => e.by), ['Sam', 'Dana', 'Dana']);
+    assert.equal(again.body.value.entries[0].by, 'Zoë');
     assert.deepEqual((await personOf('kim@example.org')).name, 'Kim');
     assert.notEqual((await personOf(DANA)).id, (await personOf(SAM)).id);
 });
 
-test('CLOUD-4 the overseers are the admins the center names; when it names none, every admin', async () => {
+test('CLOUD-4 the overseers are the admins the center names, or everyone; when it names nobody, nobody', async () => {
     const named = kvell({ env: { KVELL_OVERSEERS: ` ${DANA.toUpperCase()} , ` } });
     await addCenter(named, DANA);
     const location = (await named.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
     assert.equal((await named.call(DANA, 'KvellAccess.whoCanOpen', { locationId: location })).body.value.canChange, true);
     assert.equal((await named.call(SAM, 'KvellAccess.whoCanOpen', { locationId: location })).body.value.canChange, false);
+    const nobody = kvell({ env: {} });
+    await addCenter(nobody, DANA);
+    const there = (await nobody.call(DANA, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;
+    assert.equal((await nobody.call(DANA, 'KvellAccess.whoCanOpen', { locationId: there })).body.value.canChange, false);
     const everyone = kvell();
     await addCenter(everyone, DANA);
     const at = (await everyone.call(SAM, 'KvellController.loadCenter', { fromDate: '2026-12-07', toDate: '2026-12-11', locationId: null })).body.value.location;

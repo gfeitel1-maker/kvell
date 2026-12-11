@@ -18,10 +18,13 @@ export function deliverCloud(message) {
     return { status: 'Failed', result: NO_EMAIL };
 }
 
-/** CLOUD-4: the overseers the center named (KVELL_OVERSEERS, emails); when it named none, every admin. */
+/**
+ * CLOUD-4: the overseers the center named (KVELL_OVERSEERS: emails, or "everyone"); when it named
+ * nobody, or the setting was lost, nobody oversees, so a lost setting never lets everyone in everywhere.
+ */
 function overseerTest(env) {
     const named = String(env.KVELL_OVERSEERS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-    return (email) => !named.length || named.includes(email);
+    return (email) => named.includes('everyone') || named.includes(email);
 }
 
 const answered = (body) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
@@ -39,7 +42,6 @@ export class Place {
         this.overseer = overseerTest(env);
         this.clock = clock;
         this.door = null;
-        this.lost = false;
     }
 
     /** The door, from what is kept, when this place has none in memory (first call, or after a failed write). */
@@ -64,8 +66,11 @@ export class Place {
     }
 
     async answer(name, params, person) {
-        if (this.lost) throw Object.assign(new Error('lost'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
-        this.open();
+        try {
+            this.open(); // tried again on every call until it reads
+        } catch {
+            throw Object.assign(new Error('unread'), { body: { message: "Kvell couldn't read what it keeps. Please try again in a minute." } });
+        }
         this.know(person);
         // One call at a time: nothing below waits on anything outside this place, so no other call starts
         // between choosing who is asking and writing what they changed.
@@ -81,7 +86,7 @@ export class Place {
                 try {
                     this.open();
                 } catch {
-                    this.lost = true;
+                    // Read again on the next call.
                 }
                 if (name === 'KvellController.applyChange') return { ok: false, kind: 'refused', message: NOT_SAVED };
                 throw Object.assign(new Error(NOT_SAVED), { body: { message: NOT_SAVED } });
@@ -91,7 +96,7 @@ export class Place {
     }
 
     async fetch(request) {
-        const person = JSON.parse(request.headers.get('X-Kvell-Person'));
+        const person = JSON.parse(decodeURIComponent(request.headers.get('X-Kvell-Person')));
         const name = new URL(request.url).pathname.slice(1);
         let params;
         try {
