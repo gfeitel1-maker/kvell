@@ -9,20 +9,21 @@
  * whoIs(request, env, { fetch, now }) -> { email } or null
  */
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
-let certs = { from: null, at: 0, keys: [] }; // the team's keys, kept an hour
+let certs = { from: null, at: 0, keys: [], next: 0 }; // the team's keys, kept an hour
 
 const fromBase64url = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(text.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
 const json = (text) => JSON.parse(new TextDecoder().decode(fromBase64url(text)));
 
 async function keysOf(team, fetchFn, now, fresh) {
-    // Asked again for a key it doesn't know at most every 5 minutes, so notes naming made-up keys can't
-    // send Kvell to Access over and over.
-    if ((fresh && now - certs.at > 300000) || certs.from !== team || now - certs.at > 3600000) {
+    const stale = fresh || certs.from !== team || now - certs.at > 3600000;
+    // Asked at most every 5 minutes, so notes naming made-up keys, or Access being down, can't send
+    // Kvell to Access on every request.
+    if (stale && now >= certs.next) {
+        certs.next = now + 300000;
         const answer = await fetchFn(`${team}/cdn-cgi/access/certs`);
-        if (!answer.ok) return [];
-        certs = { from: team, at: now, keys: (await answer.json()).keys ?? [] };
+        if (answer.ok) certs = { from: team, at: now, keys: (await answer.json()).keys ?? [], next: now + 300000 };
     }
-    return certs.keys;
+    return certs.from === team ? certs.keys : [];
 }
 
 export async function whoIs(request, env, { fetch: fetchFn = fetch, now = Date.now() } = {}) {
@@ -57,5 +58,5 @@ export async function whoIs(request, env, { fetch: fetchFn = fetch, now = Date.n
 
 /** Forgets the team's keys, for the tests. */
 export function forgetKeys() {
-    certs = { from: null, at: 0, keys: [] };
+    certs = { from: null, at: 0, keys: [], next: 0 };
 }

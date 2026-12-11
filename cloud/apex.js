@@ -18,7 +18,7 @@ export async function call(name, params) {
     } catch {
         throw Object.assign(new Error('offline'), { body: { message: "Kvell didn't answer. Check the internet connection, then reload the page." } });
     }
-    if (response.status === 403 || response.type === 'opaqueredirect') throw Object.assign(new Error('closed'), { body: { message: SIGNED_OUT } });
+    if (response.status === 401 || response.status === 403 || response.type === 'opaqueredirect') throw Object.assign(new Error('closed'), { body: { message: SIGNED_OUT } });
     let answer;
     try {
         answer = await response.json();

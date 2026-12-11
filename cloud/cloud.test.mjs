@@ -123,6 +123,17 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     assert.equal(await ask(none), null);
     const [h, p] = (await note(good)).split('.');
     assert.equal(await ask(`${h}.${p}.`), null);
+    // Access's keys unreachable: nobody in, and asked again only after 5 minutes.
+    forgetKeys();
+    let asked = 0;
+    const down = async () => (asked++, new Response('', { status: 503 }));
+    const viaDown = async (at) => whoIs(new Request('https://kvell.example.workers.dev/', { headers: { 'Cf-Access-Jwt-Assertion': await note(good) } }), env, { fetch: down, now: at });
+    assert.equal(await viaDown(now), null);
+    assert.equal(await viaDown(now + 1000), null);
+    assert.equal(asked, 1);
+    await viaDown(now + 301000);
+    assert.equal(asked, 2);
+    forgetKeys();
     // Not set up: nobody is let in.
     assert.equal(await ask(await note(good), { ACCESS_AUD: '' }), null);
     assert.equal(await ask(await note(good), { ACCESS_TEAM_DOMAIN: 'https://evil.example' }), null);
@@ -134,6 +145,8 @@ test('CLOUD-1 only someone the center\'s Cloudflare Access signed in is answered
     const config = JSON.parse(fs.readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
     assert.equal(config.assets.run_worker_first, true);
     assert.equal(config.preview_urls, false);
+    assert.equal(config.keep_vars, true); // the center's settings survive a new upload
+    assert.equal(config.vars, undefined);
 });
 
 test('CLOUD-2 a change is kept before Kvell says it is saved; one not kept is said so and undone', async () => {
