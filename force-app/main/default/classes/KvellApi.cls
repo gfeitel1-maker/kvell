@@ -37,13 +37,13 @@ global with sharing class KvellApi {
 
     // ---------- the two doors ----------
 
-    /** Reads: /kvell/v1/center?from=&to= and /kvell/v1/history?day=&area=. */
+    /** Reads: /kvell/v1/center?from=&to=&location= and /kvell/v1/history?day=&area=&location=. */
     @HttpGet
     global static void read() {
         respond(handleGet(RestContext.request));
     }
 
-    /** Changes: { action: 'change', change, confirm? } or { action: 'send', ids, confirm? }. */
+    /** Changes: { action: 'change', location?, change, confirm? } or { action: 'send', location?, ids, confirm? }. */
     @HttpPost
     global static void act() {
         respond(handlePost(RestContext.request));
@@ -54,8 +54,8 @@ global with sharing class KvellApi {
         String what = resourceOf(req);
         try {
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
-            if (what == 'center') return center(req.params.get('from'), req.params.get('to'));
-            if (what == 'history') return history(req.params.get('day'), req.params.get('area'));
+            if (what == 'center') return center(req.params.get('from'), req.params.get('to'), req.params.get('location'));
+            if (what == 'history') return history(req.params.get('day'), req.params.get('area'), req.params.get('location'));
             return refused('Kvell\'s connector has nothing called "' + what + '" to read.');
         } catch (AuraHandledException e) {
             return refused(e.getMessage());
@@ -87,6 +87,37 @@ global with sharing class KvellApi {
         }
     }
 
+    // ---------- which location ----------
+
+    /**
+     * API-26 (D119): the location named, by its name as Kvell has it (letter case and spaces aside) or
+     * its Id; none named is fine when there is only one. With several and none named, or a name that
+     * matches none or more than one, it is refused in words that list them: never guessed.
+     */
+    private static Id locationOf(Object given) {
+        KvellAnswers.at(null);
+        List<Kvell_Center__c> all = KvellLocations.all();
+        String asked = given == null ? '' : String.valueOf(given).normalizeSpace();
+        List<String> names = new List<String>();
+        List<Kvell_Center__c> found = new List<Kvell_Center__c>();
+        for (Kvell_Center__c c : all) {
+            names.add(c.Name);
+            if (c.Name.normalizeSpace().equalsIgnoreCase(asked)) found.add(c);
+        }
+        Kvell_Center__c exact = KvellLocations.named(all, asked);
+        Kvell_Center__c one = exact != null ? exact : String.isBlank(asked) ? KvellLocations.only(all) : found.size() == 1 ? found[0] : null;
+        if (one == null && (String.isNotBlank(asked) || !all.isEmpty())) {
+            String noun = word('location', 'location');
+            String nouns = plural('location');
+            String which = 'The ' + nouns + ' are: ' + String.join(names, ', ') + '. Nothing was done.';
+            if (String.isBlank(asked)) throw refusal('Kvell holds more than one ' + noun + ', so say which one. ' + which);
+            if (found.size() > 1) throw refusal('More than one ' + noun + ' is called "' + asked + '", so Kvell can\'t tell which. Change one of their names on Kvell\'s own screen first. Nothing was done.');
+            throw refusal('No ' + noun + ' is called "' + asked + '" in Kvell. ' + (all.isEmpty() ? 'There are none yet. Nothing was done.' : which));
+        }
+        KvellAnswers.at(one?.Id);
+        return one?.Id;
+    }
+
     // ---------- reads ----------
 
     /**
@@ -94,18 +125,18 @@ global with sharing class KvellApi {
      * first and answers it with the records (HIST-3), so a change made from it carries when it was read. An absence's
      * reason and a request's own words never leave Salesforce this way (API-6, D25).
      */
-    private static Map<String, Object> center(String fromText, String toText) {
+    private static Map<String, Object> center(String fromText, String toText, String location) {
         Date fromDate = dateOf(fromText);
         Date toDate = dateOf(toText);
-        Map<String, Object> loaded = KvellController.loadCenter(fromDate, toDate);
+        Map<String, Object> loaded = KvellController.loadCenter(fromDate, toDate, locationOf(location));
         Map<String, List<SObject>> records = (Map<String, List<SObject>>) loaded.get('records');
         for (SObject a : records.get('absences')) a.put('Reason__c', null);
         for (SObject r : records.get('requests')) r.put('Text__c', null);
-        return new Map<String, Object>{ 'ok' => true, 'now' => loaded.get('now'), 'me' => loaded.get('me'), 'records' => records };
+        return new Map<String, Object>{ 'ok' => true, 'now' => loaded.get('now'), 'me' => loaded.get('me'), 'location' => loaded.get('location'), 'records' => records };
     }
 
-    private static Map<String, Object> history(String day, String area) {
-        Map<String, Object> found = KvellController.loadHistory(day, area);
+    private static Map<String, Object> history(String day, String area, String location) {
+        Map<String, Object> found = KvellController.loadHistory(day, area, locationOf(location));
         found.put('ok', true);
         return found;
     }
@@ -133,11 +164,13 @@ global with sharing class KvellApi {
         Map<String, Object> change = (Map<String, Object>) body.get('change');
         if (change.get('undo') != null) return refused('Undo isn\'t offered through the connector. Use Undo on Kvell\'s own screen.');
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
+        Id here = locationOf(body.get('location') != null ? body.get('location') : change.get('location'));
+        change.put('location', here);
         String notAllowed = notAllowed(steps);
         if (notAllowed != null) return refused(notAllowed);
         if (steps.size() > MANY && !draftsOnly(steps)) {
             String label = String.isBlank((String) change.get('label')) ? 'Make this change' : (String) change.get('label');
-            Map<String, Object> asked = askFirst(
+            Map<String, Object> asked = askFirst(here,
                 'change|' + JSON.serialize(steps), body.get('confirm'),
                 'Kvell asks first: this saves ' + steps.size() + ' records (' + label + '). Go ahead?', stepLines(steps)
             );
@@ -218,9 +251,10 @@ global with sharing class KvellApi {
         }
         if (ids.isEmpty()) return refused('Choose a ' + word('message', 'message') + ' to send.');
         if (!Schema.SObjectType.Kvell_Message__c.isUpdateable()) return refused(KvellAnswers.NO_ACCESS);
+        Id here = locationOf(body.get('location'));
         List<Kvell_Message__c> found = [
             SELECT Id, Status__c, Channel__c, Date__c, Teacher__r.Name, LastModifiedDate
-            FROM Kvell_Message__c WHERE Id IN :ids WITH USER_MODE ORDER BY Date__c, Teacher__r.Name, Id
+            FROM Kvell_Message__c WHERE Id IN :ids AND Teacher__r.Center__c = :here WITH USER_MODE ORDER BY Date__c, Teacher__r.Name, Id
         ];
         if (found.size() != new Set<Id>(ids).size()) {
             return refused('Some of those ' + word('messages', 'messages') + ' aren\'t in Kvell any more, so nothing was sent. Read the ' + word('messages', 'messages') + ' to send again.');
@@ -237,7 +271,7 @@ global with sharing class KvellApi {
         }
         Integer n = found.size();
         String noun = n == 1 ? word('message', 'message') : word('messages', 'messages');
-        Map<String, Object> asked = askFirst(
+        Map<String, Object> asked = askFirst(here,
             'send|' + String.join(marks, ','), body.get('confirm'),
             'Kvell asks first: send ' + n + ' ' + noun + '? Sent ' + word('messages', 'messages') + ' can\'t be taken back.', lines
         );
@@ -261,12 +295,12 @@ global with sharing class KvellApi {
      * since: no newer history entry) within the last 5 minutes; otherwise what it would do and a new
      * code. A code is good once: what it allows writes a history entry, which changes the next code.
      */
-    private static Map<String, Object> askFirst(String fingerprint, Object given, String question, List<String> lines) {
+    private static Map<String, Object> askFirst(Id here, String fingerprint, Object given, String question, List<String> lines) {
         Long minute = minuteInTest != null ? minuteInTest : Datetime.now().getTime() / 60000;
         // The code is keyed to the signed-in session, which the assistant never holds.
         String key = Test.isRunningTest() ? keyInTest : UserInfo.getSessionId();
         if (String.isBlank(key)) throw refusal('Kvell can\'t ask first over this connection, so nothing was done.');
-        List<Kvell_Change__c> newest = [SELECT Id FROM Kvell_Change__c WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
+        List<Kvell_Change__c> newest = [SELECT Id FROM Kvell_Change__c WHERE Center__c = :here WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
         String seed = UserInfo.getUserId() + '|' + (newest.isEmpty() ? '' : String.valueOf(newest[0].Id)) + '|' + fingerprint;
         String typed = given == null ? '' : String.valueOf(given).toUpperCase().replaceAll('[^0-9A-Z]', '');
         if (String.isNotBlank(typed)) {

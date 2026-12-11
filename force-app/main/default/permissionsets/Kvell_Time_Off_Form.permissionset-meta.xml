@@ -4,7 +4,7 @@
         <apexClass>KvellTimeOffForm</apexClass>
         <enabled>true</enabled>
     </classAccesses>
-    <description>Only for the guest user of the site that shows the teacher's time-off form (D65, ACCESS-28): create a time-off request and nothing else. Never assign it to a person.</description>
+    <description>Only for the guest user of the teacher form's site (D65, ACCESS-28): create a time-off request and nothing else. Never for a person. Salesforce requires reading locations for that; none is shared with a guest.</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>Kvell_Request__c.End_Date__c</field>
@@ -42,6 +42,15 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>Kvell Time Off Form</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Kvell_Center__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate>
         <allowDelete>false</allowDelete>

@@ -472,9 +472,10 @@ const DATE = { type: 'string', description: 'A date like 2026-12-08, or today or
 const TIME = (what) => ({ type: 'string', description: `${what}, on a 24-hour clock like 09:30, on five-minute marks.` });
 const TEACHER = { type: 'string', description: 'The teacher\'s full name exactly as Kvell has it.' };
 const PLACE = { type: 'string', description: 'The room\'s or special program\'s name exactly as Kvell has it.' };
+const LOCATION = { type: 'string', description: 'Which location, by its name exactly as Kvell has it. Only when Kvell holds more than one; leave it out to be told which there are. Never guess it.' };
 const FIRST_DAY = { type: 'string', description: 'The request\'s first day, like 2026-12-08.' };
 
-export const TOOLS = [
+const ACTIONS = [
     {
         name: 'read_day', title: 'Read a day', params: { date: DATE }, required: [], run: readDay,
         description: 'The center\'s day: opening hours, the special programs running (on a closed day too), rooms and programs needing a look (stretches short, a cover that fills nothing, no lead), who is covering where, who is absent and when, setup needs, and how many messages and time off requests wait. It is the plan Kvell\'s coverage rules work out from the records now. It is not a suggestion of who should cover, and it never shows an absence reason.'
@@ -534,6 +535,9 @@ export const TOOLS = [
     }
 ];
 
+/** Every tool also takes the location it is for (API-27). */
+export const TOOLS = ACTIONS.map((t) => ({ ...t, params: { ...t.params, location: LOCATION } }));
+
 /**
  * One tool called with its inputs: unknown names and inputs refused (API-5, API-18), Kvell's own
  * refusals passed on word for word (API-11), and Salesforce not answering said as such (API-12).
@@ -550,7 +554,12 @@ export async function callTool(session, name, args = {}, ctx = {}) {
     if (notText.length) return { text: `${list(notText)} must be written as text. Nothing was done.`, error: true };
     try {
         // API-25: one tool call at a time, from its reads to its last change.
-        return await (session?.exclusive ? session.exclusive(() => tool.run(session, args, ctx)) : tool.run(session, args, ctx));
+        const { location, ...inputs } = args ?? {};
+        const run = () => {
+            session?.at?.(location);
+            return tool.run(session, inputs, ctx);
+        };
+        return await (session?.exclusive ? session.exclusive(run) : run());
     } catch (e) {
         if (e instanceof Refusal) return { text: tool.change && !/Nothing was/.test(e.message) ? `${e.message} Nothing was saved.` : e.message, error: true };
         if (e instanceof KvellAnswer) return { text: e.message, error: true };

@@ -3,16 +3,27 @@
     <p lwc:if={canTryAgain} class="again">
         <button class="kv-button kv-focus" onclick={tryAgain}>Try again</button>
     </p>
+    <template for:each={visits} for:item="v">
     <c-kvell-app
+        key={v.key}
+        data-visit={v.key}
+        arrived={v.moved}
+        location={location}
+        locations={locations}
+        leaving={leaving}
         data={data}
         today={today}
         saved={saved}
         undoable={undoable}
         notice={notice}
+        announced={announced}
         history={history}
         onneeddata={handleNeedData}
         onneedhistory={handleNeedHistory}
         onshown={handleShown}
         onsave={handleSave}
+        onswitchlocation={handleSwitchLocation}
+        onaddlocation={handleAddLocation}
     ></c-kvell-app>
+    </template>
 </template>

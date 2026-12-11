@@ -20,6 +20,8 @@ const LOAD_ORDER = [
     ['specialDays', 'specialDay'], ['specialDayRooms', 'specialDayRoom'], ['messageTemplates', 'messageTemplate']
 ];
 
+const AT_A_LOCATION = ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays', 'messageTemplates'];
+
 /** The import refuses more than 200 records in one file. */
 export const RECORDS_PER_FILE = 200;
 
@@ -93,7 +95,9 @@ export function demoTreeFiles(data, { date = DEMO_DATE, centerName = data.center
     const files = [];
     for (const [list, kind] of LOAD_ORDER) {
         const sobject = apiNameOf(kind);
-        const tree = records[list].map(({ Id, ...fields }) => ({ attributes: { type: sobject, referenceId: refOf(Id) }, ...fields }));
+        // DATA-40: the record names its location itself, unless it hangs off a record that does.
+        const at = AT_A_LOCATION.includes(list) && records.centers.length ? { Center__c: '@center' } : {};
+        const tree = records[list].map(({ Id, ...fields }) => ({ attributes: { type: sobject, referenceId: refOf(Id) }, ...fields, ...at }));
         for (let i = 0; i < tree.length; i += RECORDS_PER_FILE) {
             files.push({ sobject, name: `${sobject}-${files.length + 1}.json`, records: tree.slice(i, i + RECORDS_PER_FILE) });
         }

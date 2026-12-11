@@ -4,6 +4,7 @@ import { writeWorkbook, utf8Encode } from 'c/kvellSheets';
 import { smallCenter, MONDAY } from 'kvell-test/testCenters';
 import { settle, clearPage } from 'kvell-test/testSupport';
 import { testHost } from 'kvell-test/testHost';
+import { forgetKept, showDraftsOf } from 'c/kvellDraft';
 
 const AGE = [{ header: 'Age group' }, { header: 'Children per teacher' }];
 const ROOMS = [{ header: 'Room' }, { header: 'Age groups' }, { header: 'Children' }];
@@ -51,6 +52,7 @@ function answer(el, value) {
 afterEach(() => {
     clearPage();
     forgetHeldImports();
+    forgetKept();
     jest.restoreAllMocks();
 });
 
@@ -307,5 +309,30 @@ describe('IMPORT-14 a file read and not saved', () => {
         await settle();
         expect(text(el)).toContain('Row 2: Robins is already in Kvell as the file has it.');
         expect(el.isStillSaving()).toBe(false);
+    });
+});
+
+describe('IMPORT-14 SHOW-137 a file read while a center is being set up', () => {
+    test('is still there once the center has its name, and never shows at another location', async () => {
+        const el = createElement('c-kvell-import', { is: KvellImport });
+        Object.assign(el, { data: smallCenter(), today: MONDAY, firstSetup: true });
+        document.body.appendChild(el);
+        await choose(el, [['rooms.csv', utf8Encode('Room,Children\nRobins,12\n')]]);
+        document.body.removeChild(el);
+        const again = async () => {
+            const next = createElement('c-kvell-import', { is: KvellImport });
+            Object.assign(next, { data: smallCenter(), today: MONDAY, firstSetup: true });
+            document.body.appendChild(next);
+            await settle();
+            const said = $(next, '.kv-status').textContent;
+            document.body.removeChild(next);
+            return said;
+        };
+        showDraftsOf('birch'); // named: the center's record is there now
+        expect(await again()).toContain('The list from rooms.csv is still here');
+        showDraftsOf('maple');
+        expect(await again()).not.toContain('rooms.csv');
+        showDraftsOf('birch');
+        expect(await again()).toContain('The list from rooms.csv is still here');
     });
 });

@@ -90,13 +90,35 @@ export default class KvellApp extends LightningElement {
         this.printing = false;
     };
 
+    @api location; // the id of the location shown (D119)
+    @api locations = []; // every location the admin can open: [{ id, name }]; its name and the switch show only with several
+    @api arrived = false; // shown by switching: focus starts on the title
+    _leaving = false;
+
+    /** On the way to another location: the screens go, sending or keeping what they hold (SHOW-137). */
+    @api
+    get leaving() {
+        return this._leaving;
+    }
+    set leaving(value) {
+        this._leaving = Boolean(value);
+        if (!this._leaving) return;
+        this.menuOpen = false;
+        this.locationsOpen = false;
+        this.cover = quiet(this.cover);
+        this.update({ request: null });
+    }
+
     @api history; // the History screen's entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
     undoToken = null; // the Undo waiting for its answer
     _notice;
+    @api announced = ''; // the location now shown, for screen readers: its name is on screen already (SHOW-139)
+    locationsOpen = false; // the list of locations is open
 
     connectedCallback() {
+        if (this.arrived) this.focusNext = 'title';
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
@@ -106,6 +128,12 @@ export default class KvellApp extends LightningElement {
             this.searchKey(event);
         };
         window.addEventListener('keydown', this.onKey);
+        // A click anywhere else closes the list of locations.
+        this.onClick = () => {
+            if (!this.clickedLocations) this.locationsOpen = false;
+            this.clickedLocations = false;
+        };
+        window.addEventListener('click', this.onClick);
         this.phoneQuery = window.matchMedia?.(PHONE);
         this.phone = Boolean(this.phoneQuery?.matches);
         this.onPhone = (event) => {
@@ -119,6 +147,7 @@ export default class KvellApp extends LightningElement {
     disconnectedCallback() {
         clearInterval(this.clockTimer);
         window.removeEventListener('keydown', this.onKey);
+        window.removeEventListener('click', this.onClick);
         window.removeEventListener('afterprint', this.afterPrint);
         this.phoneQuery?.removeEventListener?.('change', this.onPhone);
     }
@@ -175,6 +204,73 @@ export default class KvellApp extends LightningElement {
         if (event.key !== 'Escape' || !this.menuOpen) return;
         event.stopPropagation();
         this.closeMenu();
+    }
+
+    // ---------- locations (SHOW-136, SHOW-137) ----------
+
+    get hasLocations() {
+        return (this.locations ?? []).length > 1;
+    }
+
+    get locationName() {
+        return this.locations.find((l) => l.id === this.location)?.name ?? Word('location', this.words);
+    }
+
+    get locationLabel() {
+        return `${Word('location', this.words)}: ${this.locationName}`;
+    }
+
+    get locationsExpanded() {
+        return String(this.locationsOpen);
+    }
+
+    get locationChoices() {
+        return this.locations.map((l) => {
+            const here = l.id === this.location;
+            return { ...l, current: here ? 'true' : null, className: `location-choice kv-focus${here ? ' kv-selected' : ''}` };
+        });
+    }
+
+    toggleLocations() {
+        this.locationsOpen = !this.locationsOpen;
+    }
+
+    /** A click on the list or its button isn't one elsewhere. */
+    noteLocationClick() {
+        this.clickedLocations = true;
+    }
+
+    locationKey(event) {
+        if (event.key !== 'Escape' || !this.locationsOpen) return;
+        event.stopPropagation();
+        this.closeLocations();
+    }
+
+    /** Focus gone elsewhere (a Tab); to nowhere is a press Safari gives no focus, which the click answers. */
+    leaveLocations(event) {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) this.locationsOpen = false;
+    }
+
+    closeLocations() {
+        this.locationsOpen = false;
+        this.focusNext = 'location';
+    }
+
+    /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
+    chooseLocation(event) {
+        const { id } = event.currentTarget.dataset;
+        const label = this.locations.find((l) => l.id === id)?.name ?? '';
+        if (id === this.location || this.mustStay(`location:${id}`, label)) {
+            this.closeLocations();
+            return;
+        }
+        this.locationsOpen = false;
+        this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
+    }
+
+    /** Setup's Add a location, passed on as asked (SETUP-98). */
+    passAddLocation(event) {
+        this.dispatchEvent(new CustomEvent('addlocation', { detail: event.detail }));
     }
 
     /**
@@ -399,7 +495,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get isWaiting() {
-        return !this.state.data;
+        return !this.state.data || this.leaving;
     }
 
     get isHome() {
@@ -952,8 +1048,9 @@ export default class KvellApp extends LightningElement {
 
     renderedCallback() {
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
-        const notes = takeFrameNotes();
-        if (notes.length) this.frameNote = notes.join(' ');
+        // Not on the way to another location: the frame there says them.
+        const notes = this.leaving ? [] : takeFrameNotes();
+        if (notes.length) this.frameNote = [this.frameNote, ...notes].filter(Boolean).join(' ');
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;
         this.template.querySelector('.side').inert = this.coverSheet;
@@ -970,6 +1067,7 @@ export default class KvellApp extends LightningElement {
         else if (to === 'tab') this.template.querySelector('.kv-tab[aria-selected="true"]').focus();
         else if (to === 'menu') this.template.querySelector('[data-menu-title]').focus();
         else if (to === 'search') this.template.querySelector('[data-search="menu"]').focusInput();
+        else if (to === 'location') this.template.querySelector('[data-action="location"]')?.focus();
         else if (to === 'menu-button') this.template.querySelector('.menu-button').focus();
         else if (to.stretch) {
             const home = this.template.querySelector('c-kvell-home');

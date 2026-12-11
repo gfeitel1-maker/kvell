@@ -58,6 +58,9 @@ Names are the center's exactly ("Ana Example", "Infants 3"). Dates are `2026-12-
     is just a name.
 11. **Use the center's words.** No record IDs or field names. Absence reasons and the words of a
     time off request never come through the connector; they stay on Kvell's Time off screen.
+12. **Never guess the location.** When Kvell holds more than one, every tool needs `location`, its
+    name as Kvell has it; without it the answer lists them and nothing is done. Ask the person
+    which. Each location's teachers are its own, even two of the same name.
 
 ## What the connector won't do
 

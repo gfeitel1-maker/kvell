@@ -10,6 +10,11 @@ private class KvellRequestEmailTest {
         + 'From: Ana Example <ana@center.example.invalid>\nDate: Mon, Dec 7, 2026 at 6:10 AM\nSubject: Out today\n'
         + 'To: <office@center.example.invalid>\n\nI am sick and will be out today and tomorrow.';
 
+    @TestSetup
+    static void makeCenter() {
+        KvellTestLocations.here();
+    }
+
     /** A user with the given address; with Kvell Admin when kvell is true. Made before any Kvell record (MIXED_DML_OPERATION). */
     private static User user(String address, Boolean kvell) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];

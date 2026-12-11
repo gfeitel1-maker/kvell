@@ -6,8 +6,8 @@
  * A site's guest user can't be made in a test, so the "guest" here is a user on the Minimum Access
  * profile holding only a permission set built from the same grants as the shipped Kvell Time Off
  * Form set (scripts/metadata.test.js checks the two lists match). What a test user can't show is
- * guest sharing: guests see no Kvell record because requests are private to outsiders and a guest's
- * records belong to the site's default owner (docs/SECURITY.md).
+ * guest sharing: guests see no Kvell record because a location, and so everything that belongs to it,
+ * is private to outsiders (docs/SECURITY.md).
  */
 @IsTest
 private class KvellTimeOffFormTest {
@@ -28,6 +28,8 @@ private class KvellTimeOffFormTest {
         System.runAs(new User(Id = UserInfo.getUserId())) {
             PermissionSet form = new PermissionSet(Name = 'Kvell_Form_Test_' + Crypto.getRandomInteger().toString().replace('-', 'n'), Label = 'Kvell form test');
             insert form;
+            // Salesforce makes reading a kind of record depend on reading the kind it belongs to (a request, its location).
+            insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Center__c', PermissionsRead = true);
             insert new ObjectPermissions(ParentId = form.Id, SobjectType = 'Kvell_Request__c', PermissionsRead = true, PermissionsCreate = true);
             List<FieldPermissions> fields = new List<FieldPermissions>();
             for (String f : formFields) {
@@ -69,7 +71,7 @@ private class KvellTimeOffFormTest {
             String startTime, String endTime, String note, String extra, Integer elapsedMs) {
         KvellTimeOffForm.Answer answer;
         System.runAs(u) {
-            answer = KvellTimeOffForm.send(email, kind, firstDay, lastDay, wholeDay, startTime, endTime, note, extra, elapsedMs);
+            answer = KvellTimeOffForm.send(email, kind, firstDay, lastDay, wholeDay, startTime, endTime, note, extra, elapsedMs, null);
         }
         return answer;
     }
@@ -84,10 +86,10 @@ private class KvellTimeOffFormTest {
     @TestSetup
     static void makeTeachers() {
         insert new List<Kvell_Teacher__c>{
-            new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid'),
-            new Kvell_Teacher__c(Name = 'Old Example', Role__c = 'Lead', Active__c = false, Email__c = 'old@example.invalid'),
-            new Kvell_Teacher__c(Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid'),
-            new Kvell_Teacher__c(Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid')
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true, Email__c = 'ana@example.invalid'),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Old Example', Role__c = 'Lead', Active__c = false, Email__c = 'old@example.invalid'),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin One', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid'),
+            new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Twin Two', Role__c = 'Assistant', Active__c = true, Email__c = 'shared@example.invalid')
         };
     }
 
@@ -207,9 +209,9 @@ private class KvellTimeOffFormTest {
     static void theCenterTakesFiftyFormRequestsADay() {
         List<Kvell_Request__c> earlier = new List<Kvell_Request__c>();
         for (Integer i = 0; i < 50; i++) {
-            earlier.add(new Kvell_Request__c(Source__c = 'Form', Status__c = 'New', From__c = 'sender' + i + '@example.invalid'));
+            earlier.add(new Kvell_Request__c(Center__c = KvellTestLocations.here(), Source__c = 'Form', Status__c = 'New', From__c = 'sender' + i + '@example.invalid'));
         }
-        earlier.add(new Kvell_Request__c(Source__c = 'Paste', Status__c = 'New', From__c = 'pasted@example.invalid'));
+        earlier.add(new Kvell_Request__c(Center__c = KvellTestLocations.here(), Source__c = 'Paste', Status__c = 'New', From__c = 'pasted@example.invalid'));
         insert earlier;
         Assert.areEqual('full', sendAs(guest(), 'ana@example.invalid').outcome);
         Assert.areEqual(51, saved().size());
@@ -237,7 +239,7 @@ private class KvellTimeOffFormTest {
         User u = guest();
         sendAs(u, 'ana@example.invalid');
         List<String> objects = new List<String>{
-            'Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Center__c', 'Kvell_Absence__c', 'Kvell_Cover__c',
+            'Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Age_Group__c', 'Kvell_Absence__c', 'Kvell_Cover__c',
             'Kvell_Usual_Block__c', 'Kvell_Message__c', 'Kvell_Special_Day__c', 'Kvell_Daily_Count__c', 'Kvell_Room_Age_Group__c',
             'Kvell_Special_Day_Room__c'
         };
@@ -252,6 +254,10 @@ private class KvellTimeOffFormTest {
                 Assert.isTrue(refused, 'the guest must not read ' + api);
                 Assert.isFalse(Schema.getGlobalDescribe().get(api).getDescribe().isAccessible(), api);
             }
+            // The kind of record a location is can be read, as Salesforce requires; which location there is can't (its
+            // sharing to outsiders is private, scripts/metadata.test.js), nor its words, channels or Kvell's address.
+            Assert.isFalse(Schema.SObjectType.Kvell_Center__c.isCreateable() || Schema.SObjectType.Kvell_Center__c.isUpdateable() || Schema.SObjectType.Kvell_Center__c.isDeletable());
+            Assert.isFalse(Schema.SObjectType.Kvell_Center__c.fields.Words__c.isAccessible() || Schema.SObjectType.Kvell_Center__c.fields.Kvell_Email__c.isAccessible());
             Schema.DescribeSObjectResult requests = Kvell_Request__c.SObjectType.getDescribe();
             Assert.isTrue(requests.isCreateable());
             Assert.isFalse(requests.isUpdateable(), 'the guest can\'t change a request');

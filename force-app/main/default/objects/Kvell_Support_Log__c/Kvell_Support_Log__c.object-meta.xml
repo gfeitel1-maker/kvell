@@ -19,6 +19,6 @@
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Kvell Support Logs</pluralLabel>
-    <sharingModel>ReadWrite</sharingModel>
+    <sharingModel>Private</sharingModel>
     <visibility>Public</visibility>
 </CustomObject>

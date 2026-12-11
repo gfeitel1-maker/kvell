@@ -73,7 +73,7 @@
  *
  * Plain JavaScript with no Salesforce import.
  */
-import { edited, edit, hasChanges, refused, putBack, sameValues, kept as keptDraft, keep, letGo, follow as followDraft } from 'c/kvellDraft';
+import { edited, edit, hasChanges, refused, putBack, sameValues, kept as keptDraft, keep, letGo, showDraftsOf, follow as followDraft } from 'c/kvellDraft';
 import { NO_SAVES, send, settle, waiting, waitingFor, merge, forget, madeBy } from 'c/kvellSaveTracker';
 import { NO_ERRORS, clearField, hasErrors } from 'c/kvellFieldErrors';
 
@@ -310,6 +310,17 @@ export function noteRecords(data) {
 
 export function latestRecords() {
     return latest;
+}
+
+/**
+ * A location's records are about to show (SHOW-137), whatever was shown last, even by a Kvell since
+ * closed: when that was another, its kept drafts are set aside, and nothing the frame held for it
+ * stands any more. Words its screens left are still said.
+ */
+export function showLocation(id) {
+    if (!showDraftsOf(id)) return;
+    orphans = NO_SAVES;
+    latest = undefined;
 }
 
 // ---------- words a screen leaves for the frame as it goes ----------

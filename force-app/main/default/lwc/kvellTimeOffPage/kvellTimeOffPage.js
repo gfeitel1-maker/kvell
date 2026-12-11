@@ -1,4 +1,4 @@
-import { LightningElement } from 'lwc';
+import { LightningElement, api } from 'lwc';
 import sendForm from '@salesforce/apex/KvellTimeOffForm.send';
 
 /**
@@ -6,5 +6,6 @@ import sendForm from '@salesforce/apex/KvellTimeOffForm.send';
  * the form itself, with Kvell's Apex as the way it sends. Nothing is loaded (FORM-2).
  */
 export default class KvellTimeOffPage extends LightningElement {
-    sendRequest = (request) => sendForm(request);
+    @api location; // which location's form this is, from the link; Kvell's Apex checks it (FORM-22)
+    sendRequest = (request) => sendForm({ ...request, location: this.location || undefined });
 }

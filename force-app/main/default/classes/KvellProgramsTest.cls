@@ -31,14 +31,14 @@ private class KvellProgramsTest {
             Name = 'Test Center (synthetic)', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York'
         );
-        insert new Kvell_Room__c(Name = 'Pre-K 1', Active__c = true, Child_Count__c = 10);
-        insert new Kvell_Teacher__c(Name = 'Avery Example', Role__c = 'Float', Active__c = true);
-        Kvell_Program__c gym = new Kvell_Program__c(
+        insert new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Pre-K 1', Active__c = true, Child_Count__c = 10);
+        insert new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Avery Example', Role__c = 'Float', Active__c = true);
+        Kvell_Program__c gym = new Kvell_Program__c(Center__c = KvellTestLocations.here(),
             Name = 'Saturday Family Gym', Active__c = true, Place__c = 'Gym', Staff_Needed__c = 2,
             Start_Time__c = Time.newInstance(9, 0, 0, 0), End_Time__c = Time.newInstance(12, 0, 0, 0)
         );
         insert gym;
-        insert new Kvell_Program_Day__c(Program__c = gym.Id, Date__c = SATURDAY.addDays(-14), Repeat_Until__c = SATURDAY.addDays(7));
+        insert new Kvell_Program_Day__c(Center__c = KvellTestLocations.here(), Program__c = gym.Id, Date__c = SATURDAY.addDays(-14), Repeat_Until__c = SATURDAY.addDays(7));
     }
 
     private static Kvell_Program__c gym() {
@@ -60,19 +60,19 @@ private class KvellProgramsTest {
     // DATA-29 DATA-5
     @IsTest
     static void theLoaderReadsEveryProgramAndEveryDayPlacedWhateverItsDate() {
-        Kvell_Program__c club = new Kvell_Program__c(
+        Kvell_Program__c club = new Kvell_Program__c(Center__c = KvellTestLocations.here(),
             Name = 'After-School Club', Active__c = false, Room__c = [SELECT Id FROM Kvell_Room__c].Id, Staff_Needed__c = 1,
             Start_Time__c = Time.newInstance(15, 30, 0, 0), End_Time__c = Time.newInstance(18, 0, 0, 0)
         );
         insert club;
         // One day long before the range: read too, so the Calendar shows the whole school year.
-        Kvell_Program_Day__c earlier = new Kvell_Program_Day__c(Program__c = club.Id, Date__c = SATURDAY.addDays(-60));
+        Kvell_Program_Day__c earlier = new Kvell_Program_Day__c(Center__c = KvellTestLocations.here(), Program__c = club.Id, Date__c = SATURDAY.addDays(-60));
         insert earlier;
-        Kvell_Program_Day__c later = new Kvell_Program_Day__c(Program__c = club.Id, Date__c = SATURDAY.addDays(100), Start_Time__c = Time.newInstance(16, 0, 0, 0));
+        Kvell_Program_Day__c later = new Kvell_Program_Day__c(Center__c = KvellTestLocations.here(), Program__c = club.Id, Date__c = SATURDAY.addDays(100), Start_Time__c = Time.newInstance(16, 0, 0, 0));
         insert later;
         Map<String, List<SObject>> records;
         System.runAs(admin('Dana')) {
-            records = (Map<String, List<SObject>>) KvellController.loadCenter(SATURDAY, SATURDAY.addDays(6)).get('records');
+            records = (Map<String, List<SObject>>) KvellController.loadCenter(SATURDAY, SATURDAY.addDays(6), null).get('records');
         }
         Assert.areEqual(2, records.get('programs').size());
         Set<Id> days = new Map<Id, SObject>(records.get('programDays')).keySet();
@@ -256,7 +256,7 @@ private class KvellProgramsTest {
     static void aPlacedDayRemovedTakesItsCoversFoundInSalesforceLeavingADateAnotherDayRunsOnAndUndoBringsThemBack() {
         Kvell_Program_Day__c day = [SELECT Id FROM Kvell_Program_Day__c];
         // Another placed day runs on December 19 too, so that date's cover stays.
-        insert new Kvell_Program_Day__c(Program__c = gym().Id, Date__c = SATURDAY.addDays(7));
+        insert new Kvell_Program_Day__c(Center__c = KvellTestLocations.here(), Program__c = gym().Id, Date__c = SATURDAY.addDays(7));
         insert new List<Kvell_Cover__c>{ gymCover(SATURDAY.addDays(-7)), gymCover(SATURDAY.addDays(7)), gymCover(SATURDAY.addDays(28)) };
         Map<String, Object> removed;
         Map<String, Object> back;
@@ -298,7 +298,7 @@ private class KvellProgramsTest {
 
     @IsTest
     static void aPlacedDayRunsOnItsDateAndWeeklyUntilItsLastDateExceptTheDaysTakenOff() {
-        Kvell_Program_Day__c d = new Kvell_Program_Day__c(Date__c = SATURDAY, Repeat_Until__c = SATURDAY.addDays(14), Skipped_Dates__c = String.valueOf(SATURDAY.addDays(7)).left(10));
+        Kvell_Program_Day__c d = new Kvell_Program_Day__c(Center__c = KvellTestLocations.here(), Date__c = SATURDAY, Repeat_Until__c = SATURDAY.addDays(14), Skipped_Dates__c = String.valueOf(SATURDAY.addDays(7)).left(10));
         Assert.isTrue(KvellDoor.runsOn(d, SATURDAY));
         Assert.isFalse(KvellDoor.runsOn(d, SATURDAY.addDays(7)));
         Assert.isTrue(KvellDoor.runsOn(d, SATURDAY.addDays(14)));

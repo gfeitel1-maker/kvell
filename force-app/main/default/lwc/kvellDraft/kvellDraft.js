@@ -102,11 +102,41 @@ export function droppedWords({ name, isNew, kind }) {
 
 // ---------- drafts kept while the admin is away ----------
 
-const keptDrafts = new Map();
+let keptDrafts = new Map();
+
+/**
+ * Another location shown (D119, SHOW-137): its own kept drafts stand in for the last one's, which
+ * wait for that location to be shown again, so nothing typed at one ever shows at another and
+ * nothing is lost. draftsAt() names the location whose drafts stand now: null before there is one,
+ * whose drafts go with the first there is (a center being set up).
+ */
+let at = null;
+const draftsOf = new Map(); // a location's id -> its kept drafts
+
+export function draftsAt() {
+    return at;
+}
+
+/** The location shown from now on; true when that is another than the last. */
+export function showDraftsOf(id) {
+    if (!id || id === at) return false;
+    const another = at !== null;
+    if (another) {
+        draftsOf.set(at, keptDrafts);
+        keptDrafts = draftsOf.get(id) ?? new Map();
+    }
+    at = id;
+    return another;
+}
 
 export function keep(key, ed) {
     if (hasChanges(ed)) keptDrafts.set(key, ed);
     else keptDrafts.delete(key);
+}
+
+/** Something else a screen holds for this location while it is away (an import's review, IMPORT-14): given back by kept. */
+export function hold(key, value) {
+    keptDrafts.set(key, value);
 }
 
 export function kept(key) {
@@ -124,5 +154,7 @@ export function keptKeys(prefix = '') {
 
 /** Every kept draft gone (a test's fresh start). */
 export function forgetKept() {
-    keptDrafts.clear();
+    keptDrafts = new Map();
+    at = null;
+    draftsOf.clear();
 }

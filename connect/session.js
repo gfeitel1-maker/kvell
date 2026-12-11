@@ -39,6 +39,8 @@ export class KvellSession {
         this.data = null;
         this.seen = null;
         this.me = null;
+        this.named = null; // the location the tool call under way names, or null (API-26)
+        this.here = null; // its id, once read
         this.turns = Promise.resolve(); // reads, changes and tool calls, one at a time, in the order asked for
         this.turn = new AsyncLocalStorage(); // set inside the tool call holding the session (exclusive)
         this.saver = saveSequence(
@@ -55,7 +57,25 @@ export class KvellSession {
     }
 
     async post(body, confirm) {
-        return (await this.api.post('act', confirm ? { ...body, confirm } : body)) ?? {};
+        const at = this.named ? { ...body, location: this.here ?? this.named } : body;
+        return (await this.api.post('act', confirm ? { ...at, confirm } : at)) ?? {};
+    }
+
+    /**
+     * API-26: the location a tool call is for, by name; none named is Kvell's to allow (one location)
+     * or refuse (several). Another than the last: nothing read there stands any more.
+     */
+    at(location) {
+        const named = String(location ?? '').trim() || null;
+        if (named === this.named) return;
+        this.named = named;
+        this.here = null;
+        this.data = null;
+        this.seen = null;
+    }
+
+    get atNamed() {
+        return this.named ? { location: this.named } : {};
     }
 
     /** Today at the center, on its own clock. */
@@ -101,11 +121,12 @@ export class KvellSession {
     async read(date) {
         const at = date ?? (this.data ? this.today() : todayIn(undefined, this.now()));
         const { from, to } = windowAround(at);
-        const answer = await this.api.get('center', { from, to });
+        const answer = await this.api.get('center', { from, to, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
         this.data = { ...toCenterData(answer.records ?? {}), range: { from, to } };
         this.seen = answer.now ?? null;
         this.me = answer.me ?? null;
+        this.here = answer.location ?? null;
         return this.data;
     }
 
@@ -160,7 +181,7 @@ export class KvellSession {
         if (last > addDays(first, 1)) return null;
         const entries = [];
         for (const day of first === last ? [first] : [first, last]) {
-            const answer = await this.api.get('history', { day });
+            const answer = await this.api.get('history', { day, ...this.atNamed });
             if (!answer?.ok || answer.more) return null;
             const at = (e) => Date.parse(String(e.at ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
             // An entry whose time can't be read is kept, so it counts as not this session's own.
@@ -171,7 +192,7 @@ export class KvellSession {
 
     /** One day's history, newest first, as the History screen reads it. */
     async history(day) {
-        const answer = await this.api.get('history', { day });
+        const answer = await this.api.get('history', { day, ...this.atNamed });
         if (!answer?.ok) throw new KvellAnswer(answer);
         return answer;
     }

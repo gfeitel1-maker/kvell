@@ -7,8 +7,16 @@ import table from './doorCases.json';
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+/** The table's records at their own location, with the other location's beside them. */
+function twoLocations() {
+    const records = clone(table.records);
+    for (const list of ['ageGroups', 'rooms', 'teachers', 'programs', 'programDays', 'specialDays']) for (const r of records[list]) r.Center__c = 'c1';
+    for (const [list, more] of Object.entries(clone(table.also))) records[list] = [...(records[list] ?? []), ...more];
+    return records;
+}
+
 function play(c) {
-    const door = memoryDoor(clone(table.records), { me: 'u1', users: table.users });
+    const door = memoryDoor(c.also ? twoLocations() : clone(table.records), { me: 'u1', users: table.users });
     const startSeen = door.now();
     const made = [];
     for (const e of c.earlier ?? []) {
@@ -22,7 +30,7 @@ function play(c) {
     return { door, answer: door.apply(change) };
 }
 
-describe('ACT-7 ACT-68 ACT-75 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
+describe('ACT-7 ACT-68 ACT-75 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-16 HIST-19 HIST-21 HIST-22 the in-memory door answers as Kvell\'s door does (scripts/doorCases.json)', () => {
     test.each(table.cases.map((c) => [c.name, c]))('%s', (name, c) => {
         const { door, answer } = play(c);
         expect(answer).toMatchObject(c.answer);
@@ -32,6 +40,10 @@ describe('ACT-7 ACT-68 ACT-75 ROOMS-47 HIST-2 HIST-3 HIST-4 HIST-5 HIST-8 HIST-1
                 if (id === '$only') expect(door.records[list]).toEqual([expect.objectContaining(fields)]);
                 else expect(door.records[list].find((r) => r.Id === id)).toMatchObject(fields);
             }
+        }
+        if (c.madeAt) {
+            expect(door.history.at(-1).location).toBe(c.madeAt);
+            expect(door.records.ageGroups.at(-1).Center__c).toBe(c.madeAt);
         }
         // A refusal leaves no history entry (HIST-6).
         if (!answer.ok) expect(door.history.filter((e) => !e.undoes)).toHaveLength((c.earlier ?? []).length);

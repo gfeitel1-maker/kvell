@@ -51,6 +51,73 @@
     font-weight: 600;
 }
 
+/* With several locations, the one shown, and the way to another (SHOW-136). */
+.location {
+    position: relative;
+    max-width: 260px;
+}
+
+/* Quiet: where you are, not something to do. */
+.location-button {
+    display: flex;
+    border-color: var(--kv-line);
+    color: var(--kv-ink);
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kv-space-2);
+    max-width: 100%;
+}
+
+.location-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.location-mark {
+    flex: none;
+    width: 16px;
+    height: 16px;
+}
+
+.location-list {
+    position: absolute;
+    top: calc(100% + var(--kv-space-1));
+    left: 0;
+    z-index: 2;
+    box-sizing: border-box;
+    min-width: 100%;
+    width: max-content;
+    max-width: min(320px, 80vw);
+    max-height: min(360px, 60vh);
+    margin: 0;
+    padding: var(--kv-space-1);
+    overflow: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+}
+
+.location-choice {
+    width: 100%;
+    padding: var(--kv-space-2);
+    border: 0;
+    border-radius: var(--kv-radius-small);
+    background-color: transparent;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.location-choice:hover {
+    background-color: var(--kv-grey);
+}
+
+.location-choice.kv-selected {
+    background-color: var(--kv-blue-tint);
+}
+
 /* The search at the top: a fixed width at the right of the title row, just before Undo. */
 .search {
     width: 280px;
@@ -276,6 +343,27 @@
         order: 5;
         flex-basis: 100%;
         font-size: var(--kv-text-sm);
+    }
+
+    /* The location has its own line under the title, so a long name never pushes Undo off. */
+    .location {
+        order: 4;
+        flex-basis: 100%;
+        max-width: none;
+    }
+
+    .location-button {
+        width: 100%;
+    }
+
+    .location-list {
+        width: 100%;
+        max-width: none;
+    }
+
+    .location-button,
+    .location-choice {
+        min-height: 44px;
     }
 
     .toolbar .search {

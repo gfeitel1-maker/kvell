@@ -32,6 +32,8 @@ const objects = fs.readdirSync(objectsDir).map((api) => {
 });
 const permissionSet = parse(path.join(root, 'permissionsets/Kvell_Admin.permissionset-meta.xml'));
 // The history and the support log are written once and never changed (ACCESS-20, ACCESS-21).
+// D119: the objects that name their location themselves; every other hangs off one of them. The support log has none.
+const AT_A_LOCATION = ['Kvell_Age_Group__c', 'Kvell_Change__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Request__c', 'Kvell_Room__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c'];
 const READ_AND_CREATE_ONLY = ['Kvell_Change__c', 'Kvell_Support_Log__c'];
 
 describe('Salesforce files', () => {
@@ -57,10 +59,32 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('detail objects are controlled by their parent; others are not', () => {
+    test('ACCESS-41 detail objects are controlled by their parent; others are not, and the support log is its own writer\'s', () => {
         for (const o of objects) {
             const isDetail = o.fields.some((f) => text(f.doc, 'type') === 'MasterDetail');
-            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : 'ReadWrite']);
+            expect([o.api, text(o.doc, 'sharingModel')]).toEqual([o.api, isDetail ? 'ControlledByParent' : o.api === 'Kvell_Support_Log__c' ? 'Private' : 'ReadWrite']);
+        }
+    });
+
+    test('DATA-40 ACCESS-40 every record belongs to one location, which it never leaves, and the location says who may open it; the support log names none', () => {
+        const parentsOf = (o) => o.fields.filter((f) => text(f.doc, 'type') === 'MasterDetail').map((f) => text(f.doc, 'referenceTo'));
+        const named = objects.filter((o) => o.fields.some((f) => f.file === 'Center__c.field-meta.xml'));
+        expect(named.map((o) => o.api).sort()).toEqual([...AT_A_LOCATION].sort());
+        for (const o of named) {
+            const f = o.fields.find((x) => x.file === 'Center__c.field-meta.xml').doc;
+            expect([o.api, ...['type', 'referenceTo', 'reparentableMasterDetail', 'writeRequiresMasterRead'].map((t) => text(f, t))])
+                .toEqual([o.api, 'MasterDetail', 'Kvell_Center__c', 'false', String(o.api === 'Kvell_Change__c')]);
+        }
+        // No record is ever moved to another parent, so none can leave its location.
+        for (const o of objects) for (const f of o.fields.filter((x) => text(x.doc, 'type') === 'MasterDetail')) expect([o.api, f.file, text(f.doc, 'reparentableMasterDetail')]).toEqual([o.api, f.file, 'false']);
+        // Up through its parents, every object but the support log reaches the location, by one way only.
+        for (const o of objects) {
+            let at = o;
+            while (at && at.api !== 'Kvell_Center__c') {
+                const parents = parentsOf(at);
+                expect([at.api, parents.length]).toEqual([at.api, at.api === 'Kvell_Support_Log__c' ? 0 : 1]);
+                at = objects.find((x) => x.api === parents[0]);
+            }
         }
     });
 
@@ -179,18 +203,27 @@ describe('Salesforce files', () => {
         const banned = /salary|wage|pay|hours|weekly|ssn|birth|address|emergency|payroll|review/i;
         for (const o of objects) for (const f of o.fields) expect([f.file, banned.test(f.file)]).toEqual([f.file, false]);
     });
-    test('ACCESS-5 DATA-5 the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
+    test('ACCESS-5 DATA-5 DATA-39 the Apex loader only queries fields its objects have, in user mode, with sharing', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
         expect(apex).toMatch(/public with sharing class KvellController/);
         const queries = [...apex.matchAll(/SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(queries.length).toBe(24); // 17 in the loader (the center's message wording among them, DATA-38) (special programs and their days among them, DATA-29) (overrides among them; daily counts no longer, R26) (requests twice: those in view, then the earlier ones they change), sendMessages' messages, teachers and center, changesSince's entries, and loadHistory's center, entries and the entries' undos
+        // 17 in the loader (requests twice: those in view, then the earlier ones they change), sendMessages'
+        // messages and teachers, changesSince's entries, and loadHistory's entries and their undos.
+        expect(queries.length).toBe(22);
+        // DATA-39: every one of the loader's is of the one location asked for, itself or through its parent.
+        const loading = [...apex.slice(apex.indexOf('records(Date fromDate'), apex.indexOf('applyChange(')).matchAll(/SELECT [\s\S]+?FROM (\w+)([\s\S]*?)\]/g)];
+        for (const [, objectApi, rest] of loading.filter(([, api]) => api.startsWith('Kvell_'))) {
+            const path = objectApi === 'Kvell_Center__c' ? 'Id = :here' : objectApi === 'Kvell_Special_Day_Room__c' ? 'Special_Day__c IN' : 'Center__c = :here';
+            expect([objectApi, rest.includes(path)]).toEqual([objectApi, true]);
+        }
+        expect(loading.length).toBe(17);
         for (const [, fieldList, objectApi, rest] of queries) {
             expect([objectApi, /WITH USER_MODE/.test(rest)]).toEqual([objectApi, true]);
             const o = objects.find((x) => x.api === objectApi);
             expect([objectApi, Boolean(o)]).toEqual([objectApi, true]);
             // A lookup's own name may be read through it (who sent a message: Sent_By__r.Name; who edited it: Edited_By__r.FirstName).
             const lookups = o.fields.filter((f) => text(f.doc, 'type') === 'Lookup').flatMap((f) => ['Name', 'FirstName'].map((n) => f.file.replace('__c.field-meta.xml', `__r.${n}`)));
-            const known = new Set(['Id', 'Name', 'CreatedDate', 'CreatedById', 'CreatedBy.FirstName', 'CreatedBy.Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups]);
+            const known = new Set(['Id', 'Name', 'CreatedDate', 'CreatedById', 'CreatedBy.FirstName', 'CreatedBy.Name', ...o.fields.map((f) => f.file.replace('.field-meta.xml', '')), ...lookups, ...(AT_A_LOCATION.includes(objectApi) ? [] : ['Teacher__r.Center__c', 'Teacher__r.Center__r.Name'])]);
             for (const field of fieldList.split(',').map((f) => f.trim())) {
                 expect([objectApi, field, known.has(field)]).toEqual([objectApi, field, true]);
             }
@@ -205,7 +238,7 @@ describe('Salesforce files', () => {
 
     test('DATA-1 DATA-5 every field kvellRecords reads from the loader\'s answer is one the loader queries', () => {
         const apex = fs.readFileSync(path.join(root, 'classes/KvellController.cls'), 'utf8');
-        const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
+        const body = /Map<String, List<SObject>> records\(Date fromDate, Date toDate, Id here\) \{([\s\S]+?)\n {4}\}/.exec(apex)[1];
         // Each list the loader answers with, and each query that fills it, separately: a query in the
         // answer itself, or one put into a list it answers with (the earlier requests added to requests).
         // A lookup's own name, Sent_By__r.Name, counts as Sent_By__r.
@@ -231,14 +264,12 @@ describe('Salesforce files', () => {
         }
     });
 
-    test('ACCESS-3 ACCESS-9 ACCESS-37 a special day, a special program and its days, and an age group can be removed by any admin, whoever made them (two admins, D93, D114); no other object grants that', () => {
+    test('ACCESS-3 ACCESS-9 ACCESS-37 ACCESS-40 a special day, a special program and its days, and an age group can be removed by any admin, whoever made them (two admins, D93, D114), with no View All or Modify All on anything', () => {
         const perms = [...permissionSet.getElementsByTagName('objectPermissions')];
-        const centers = ['Kvell_Age_Group__c', 'Kvell_Message_Template__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Special_Day__c'];
-        const modifyAll = perms.filter((p) => text(p, 'modifyAllRecords') === 'true').map((p) => text(p, 'object'));
-        expect(modifyAll.sort()).toEqual(centers);
-        // Salesforce grants Modify All only with View All; these are open to every admin anyway.
-        expect(perms.filter((p) => text(p, 'viewAllRecords') === 'true').map((p) => text(p, 'object')).sort()).toEqual(centers);
-        for (const api of ['Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Message_Template__c']) {
+        // They belong to their location, not to whoever made them, so nothing needs View All or Modify
+        // All, which would see past the wall between locations.
+        for (const p of perms) expect([text(p, 'object'), text(p, 'viewAllRecords'), text(p, 'modifyAllRecords')]).toEqual([text(p, 'object'), 'false', 'false']);
+        for (const api of ['Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Age_Group__c', 'Kvell_Message_Template__c']) {
             const p = perms.find((x) => text(x, 'object') === api);
             const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete'].map((g) => text(p, g));
             expect([api, grants]).toEqual([api, ['true', 'true', 'true', 'true']]);
@@ -250,11 +281,11 @@ describe('Salesforce files', () => {
 
     test('DATA-38 ACCESS-39 the center\'s message wording is one object for both kinds, the center\'s (any admin changes or removes it), written only through the door; a message may be about no day', () => {
         const o = objects.find((x) => x.api === 'Kvell_Message_Template__c');
-        expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body__c', 'Fields__c', 'Kind__c', 'Subject__c']);
+        expect(o.fields.map((f) => f.file.replace('.field-meta.xml', '')).sort()).toEqual(['Body__c', 'Center__c', 'Fields__c', 'Kind__c', 'Subject__c']);
         const kind = o.fields.find((f) => f.file === 'Kind__c.field-meta.xml').doc;
         expect([...kind.getElementsByTagName('value')].map((v) => text(v, 'fullName'))).toEqual(['Change', 'Update', 'Back', 'Own']);
         expect(text(kind, 'restricted')).toBe('true');
-        expect([text(o.doc, 'sharingModel'), text(o.doc, 'externalSharingModel')]).toEqual(['ReadWrite', 'Private']);
+        expect([text(o.doc, 'sharingModel'), text(o.doc, 'externalSharingModel')]).toEqual(['ControlledByParent', 'ControlledByParent']);
         expect(text(o.fields.find((f) => f.file === 'Body__c.field-meta.xml').doc, 'type')).toBe('LongTextArea');
         const door = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
         expect(/OBJECTS = new Set<String>\{([^}]+)\}/.exec(door)[1]).toContain('Kvell_Message_Template__c');
@@ -269,8 +300,8 @@ describe('Salesforce files', () => {
         const fieldsOf = (api) => objects.find((o) => o.api === api).fields.map((f) => f.file.replace('.field-meta.xml', '')).sort();
         const rulesOf = (api) => objects.find((o) => o.api === api).rules.map((r) => r.file.replace('.validationRule-meta.xml', '')).sort();
         const field = (api, name) => objects.find((o) => o.api === api).fields.find((f) => f.file === `${name}.field-meta.xml`).doc;
-        expect(fieldsOf('Kvell_Program__c')).toEqual(['Active__c', 'Age_Group__c', 'Child_Count__c', 'End_Time__c', 'Place__c', 'Room__c', 'Staff_Needed__c', 'Start_Time__c']);
-        expect(fieldsOf('Kvell_Program_Day__c')).toEqual(['Date__c', 'End_Time__c', 'Program__c', 'Repeat_Until__c', 'Skipped_Dates__c', 'Start_Time__c']);
+        expect(fieldsOf('Kvell_Program__c')).toEqual(['Active__c', 'Age_Group__c', 'Center__c', 'Child_Count__c', 'End_Time__c', 'Place__c', 'Room__c', 'Staff_Needed__c', 'Start_Time__c']);
+        expect(fieldsOf('Kvell_Program_Day__c')).toEqual(['Center__c', 'Date__c', 'End_Time__c', 'Program__c', 'Repeat_Until__c', 'Skipped_Dates__c', 'Start_Time__c']);
         expect(rulesOf('Kvell_Program__c')).toEqual(['End_After_Start', 'Need_One_Way', 'On_Five_Minutes', 'Room_Or_Place']);
         expect(rulesOf('Kvell_Program_Day__c')).toEqual(['End_After_Start', 'On_Five_Minutes', 'Repeat_After_Date']);
         expect(text(field('Kvell_Program__c', 'Active__c'), 'defaultValue')).toBe('true');
@@ -335,10 +366,20 @@ describe('Salesforce files', () => {
         const answers = fs.readFileSync(path.join(root, 'classes/KvellAnswers.cls'), 'utf8');
         expect(answers).toMatch(/public with sharing class KvellAnswers/);
         const answerQueries = [...answers.matchAll(/\[\s*SELECT ([\s\S]+?)\s+FROM (\w+)([\s\S]*?)\]/g)];
-        expect(answerQueries.map(([, , objectApi, rest]) => [objectApi, /WITH USER_MODE/.test(rest)])).toEqual([['Kvell_Support_Log__c', true], ['Kvell_Center__c', true]]);
+        expect(answerQueries.map(([, , objectApi, rest]) => [objectApi, /WITH USER_MODE/.test(rest)])).toEqual([['Kvell_Support_Log__c', true], ['Kvell_Center__c', true], ['Kvell_Center__c', true]]);
         const answerSaves = [...answers.matchAll(/^\s*(?:if \([^)]*\)\s*)?(insert|update|upsert|delete|merge)\b(.*)$/gm)];
         expect(answerSaves.map((m) => m[0].trim())).toEqual(['insert as user new Kvell_Support_Log__c(']);
         expect(answers).not.toMatch(/without sharing|Database\./);
+    });
+
+    test('HIST-21 where a record belongs is told even of one the admin can\'t see: one class without sharing, in system mode, answering ids', () => {
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellLocations.cls'), 'utf8');
+        expect(apex).toMatch(/public with sharing class KvellLocations/);
+        expect(apex.match(/without sharing class (\w+)/g)).toEqual(['without sharing class Everywhere']);
+        const [inside, beyond] = apex.split('without sharing class Everywhere');
+        expect(inside).not.toMatch(/SYSTEM_MODE/);
+        expect([beyond.match(/SYSTEM_MODE/g).length, /USER_MODE/.test(beyond)]).toEqual([3, false]);
+        expect(beyond.match(/^ {8}\S.*\{$/gm).map((l) => l.trim())).toEqual(['Map<Id, Id> of(Set<Id> ids) {', 'Set<Id> inUse(List<Kvell_Center__c> locations) {']);
     });
 
     test('DATA-5 the loader only reads', () => {
@@ -411,9 +452,11 @@ describe('Salesforce files', () => {
 
     test('ACCESS-28 the form\'s guest set grants only creating a request: its fields, its page and its Apex, nothing else', () => {
         const objectPerms = [...formSet.getElementsByTagName('objectPermissions')];
-        expect(objectPerms.map((p) => text(p, 'object'))).toEqual(['Kvell_Request__c']);
-        const grants = ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'viewAllRecords', 'modifyAllRecords'].map((g) => text(objectPerms[0], g));
-        expect(grants).toEqual(['true', 'true', 'false', 'false', 'false', 'false']);
+        // Reading locations is what Salesforce requires of whoever makes what belongs to one; none is
+        // shared with a guest (ACCESS-30), and the set grants no field of one.
+        expect(objectPerms.map((p) => text(p, 'object'))).toEqual(['Kvell_Center__c', 'Kvell_Request__c']);
+        const grants = objectPerms.map((o) => ['allowRead', 'allowCreate', 'allowEdit', 'allowDelete', 'viewAllRecords', 'modifyAllRecords'].map((g) => text(o, g)));
+        expect(grants).toEqual([['true', 'false', 'false', 'false', 'false', 'false'], ['true', 'true', 'false', 'false', 'false', 'false']]);
         const fields = [...formSet.getElementsByTagName('fieldPermissions')].map((p) => text(p, 'field'));
         expect(fields.sort()).toEqual(FORM_FIELDS.map((f) => `Kvell_Request__c.${f}`));
         expect([...formSet.getElementsByTagName('classAccesses')].map((c) => text(c, 'apexClass'))).toEqual(['KvellTimeOffForm']);
@@ -433,7 +476,7 @@ describe('Salesforce files', () => {
         const outside = formApex.slice(0, formApex.indexOf('without sharing class Guarded'));
         expect(outside).not.toMatch(/\[\s*SELECT|\b(insert|update|upsert|delete|merge)\s+\w+;|Database\.(insert|update|upsert|delete|query)/i);
         expect(outside).toMatch(/Security\.stripInaccessible\(AccessType\.CREATABLE/);
-        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true]);
+        expect([...guarded.matchAll(/\[\s*SELECT ([\s\S]+?)\]/g)].map((m) => /WITH SYSTEM_MODE/.test(m[1]))).toEqual([true, true, true, true, true]);
         expect(guarded.match(/Database\.\w+/g)).toEqual(['Database.insert']);
         expect(formApex.match(/@AuraEnabled\(cacheable=false\)\s+public static (\w+) (\w+)/).slice(1)).toEqual(['Answer', 'send']);
         expect(formApex.match(/@AuraEnabled public [^;]+;/g)).toEqual(['@AuraEnabled public String outcome;', '@AuraEnabled public Map<String, String> errors = new Map<String, String>();']);

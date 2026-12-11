@@ -33,11 +33,11 @@ const TEMPLATE_KINDS = { Change: 'change', Update: 'update', Back: 'back', Own: 
  * Returns { center, ageGroups, rooms, teachers, usualBlocks, absences, covers, overrides, programs,
  * programDays, messageTemplates, words }.
  * Daily child counts are never read (R26, D92): Salesforce keeps any there are, unused (DATA-26).
- * With more than one center record, the first by id is used (docs/data.md).
+ * The records are one location's (DATA-39), so there is at most one center record.
  */
 export function toCenterData(raw = {}) {
     const list = (key) => raw[key] ?? [];
-    const center = [...list('centers')].sort((a, b) => (a.Id < b.Id ? -1 : a.Id > b.Id ? 1 : 0))[0] ?? {};
+    const center = list('centers')[0] ?? {};
     const linked = (links, parentField, childField, parentId) =>
         links.filter((l) => l[parentField] === parentId).map((l) => l[childField]);
     return {

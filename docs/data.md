@@ -5,24 +5,42 @@ Kvell's records, as built in `force-app/main/default/objects/`. The spec's data 
 
 | Object | Holds | Parent |
 |---|---|---|
-| `Kvell_Center__c` | Hours, open weekdays, words (JSON), absence reasons (one per line), default channel | none |
-| `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | none |
-| `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | none |
+| `Kvell_Center__c` | A location (D119): hours, open weekdays, words (JSON), absence reasons (one per line), default channel | none |
+| `Kvell_Age_Group__c` | Children per teacher, nap children per teacher | Location |
+| `Kvell_Room__c` | Display order, active, child count (upper limit), nap start and end | Location |
 | `Kvell_Room_Age_Group__c` | One age group of a room (several allowed, strictest wins) | Room |
 | `Kvell_Daily_Count__c` | A room's count for one date, and its source | Room |
-| `Kvell_Teacher__c` | Role, active, email, mobile, preferred channel | none |
+| `Kvell_Teacher__c` | Role, active, email, mobile, preferred channel | Location |
 | `Kvell_Usual_Block__c` | Kind, room, weekday, start, end, effective from and until | Teacher |
 | `Kvell_Absence__c` | Date, start and end (both blank = whole day), reason | Teacher |
 | `Kvell_Cover__c` | Room or special program (exactly one), date, start, end | Teacher |
-| `Kvell_Special_Day__c` | Date, closed all day, opens, closes | none |
+| `Kvell_Special_Day__c` | Date, closed all day, opens, closes | Location |
 | `Kvell_Special_Day_Room__c` | A room the special day applies to (none = whole center) | Special day |
-| `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | none |
-| `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Program (lookup, restrict delete) |
+| `Kvell_Program__c` | A special program (D106): active, room or place, usual start and end, age group with child count or staff needed | Location |
+| `Kvell_Program_Day__c` | A special program placed on a date, repeating weekly until a last date, days taken off, its own times (blank: the usual) | Location, and Program (lookup, restrict delete) |
 
 | `Kvell_Message__c` | A message to a teacher: date (blank for one the admin wrote about no day, MSG-49), kind (New, Update, or Written by the admin), subject, text, Kvell's text, channel, status, who sent it | Teacher |
-| `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | none |
+| `Kvell_Message_Template__c` | The center's message wording (D116): kind (Change, Update, Back: the wording of Kvell's own drafts; Own: a ready-made message), name, subject, text with fill-in fields in braces, a ready-made message's own fill-in fields (one per line) | Location |
 
-The change history and the support log are `Kvell_Change__c` and `Kvell_Support_Log__c` (R16, HIST).
+The change history and the support log are `Kvell_Change__c` and `Kvell_Support_Log__c` (R16, HIST);
+time-off requests are `Kvell_Request__c`. A change and a request belong to a location; the support
+log to none.
+
+## Locations (D119, D126, D128)
+
+A location is a `Kvell_Center__c` record. Nine objects name theirs in `Center__c`, a master-detail
+that can't be moved to another parent; every other record hangs off a teacher, room or special day
+that does, so each reaches exactly one location (DATA-40). It is master-detail so that a record's
+sharing is its location's: who may open which location is the next step, and will be settled by
+making `Kvell_Center__c` itself private, with nothing else to change. Until then its sharing is as it
+was, and every admin opens every location.
+
+- `KvellLocations` (Apex) is the one place that knows which locations an admin can open and which one
+  a record belongs to. `KvellDoor.stay` is the one check that a change keeps to its location.
+- A location removed would take everything in it, its history too. No permission set can, Kvell never
+  offers it, and Salesforce refuses while it has teachers or rooms (DATA-41, the `KvellCenter` trigger).
+- A save holds its location's record for a moment, as any detail does its master.
+- To add locations to an org that has records already: `skills/deploy-to-org/add-locations/`.
 
 ## Choices made while building (for review)
 
@@ -42,7 +60,8 @@ The change history and the support log are `Kvell_Change__c` and `Kvell_Support_
 - **Teachers, rooms and the center can't be deleted by the admin permission set.** They are
   deactivated instead, so a teacher's past usual weeks, absences and covers survive. Age groups
   can be deleted by any admin, whoever made them (D114, ACCESS-3), through the door as above.
-- **A cover can be moved to another teacher** without deleting it.
+- **A cover is never moved to another teacher**, so none leaves its location (DATA-40): it is removed
+  and added again (HIST-19).
 - **A special program's days are a lookup, not master-detail** (D106): a program a day or a cover
   names can't be deleted from under it. Kvell's door removes a program's days with it (each in the
   history, so Undo brings them back) and refuses to remove a program a cover staffs (ACT-68). Like
@@ -60,9 +79,8 @@ The change history and the support log are `Kvell_Change__c` and `Kvell_Support_
   deleted, so writing them isn't offered to Undo; Don't send takes one back.
 - **Required:** the center's time zone, open weekdays and hours; each room's child count.
 - **Not prevented at the data level yet:** two daily counts for one room and date, the same age
-  group linked to a room twice, or more than one center record. The screens will prevent these.
-  If they happen anyway, the rules use the first by id and show the repeat as a problem (R12);
-  with more than one center record, the first by id is used.
+  group linked to a room twice. The screens will prevent these.
+  If they happen anyway, the rules use the first by id and show the repeat as a problem (R12).
 - **Absence reason is text**, chosen in Kvell from the center's list, so a center can change its
   list without a Salesforce change.
 - **Nothing to deploy to yet (D19).** `scripts/metadata.test.js` checks what can be checked
@@ -73,11 +91,12 @@ The change history and the support log are `Kvell_Change__c` and `Kvell_Support_
 
 Three steps, each in one place:
 
-1. **`KvellController.loadCenter(fromDate, toDate)`** (Apex) queries, nothing else: the setup
+1. **`KvellController.loadCenter(fromDate, toDate, locationId)`** (Apex) queries, nothing else, one
+   location's records (DATA-39): the setup
    records whole, and the dated records in range (up to two months), except special days and
    programs' days, which all come, whatever their dates (SETUP-13). It runs as the signed-in
    admin, with sharing and field access applied (user mode). It reads Salesforce's time first and
-   answers `{ now, me, records }`, so a change made from the records carries when they were read
+   answers `{ now, me, location, locations, records }`, so a change made from the records carries when they were read
    (HIST-3).
 2. **`kvellRecords.toCenterData(records)`** (JavaScript) is the only code that knows object and
    field names, picklist values and how Salesforce sends times. It passes odd values through

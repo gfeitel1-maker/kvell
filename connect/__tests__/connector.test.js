@@ -103,8 +103,8 @@ describe('API-5 names and inputs are Kvell\'s exactly, never guessed', () => {
         org.records.teachers.push({ Id: 't-ana2', Name: 'Ana Example', Active__c: true });
         expect((await call('read_teacher_week', { teacher: 'Ana Example' })).text).toBe('More than one teacher is called "Ana Example" in Kvell, so Kvell can\'t tell which. Change one of their names on Kvell\'s own screen first.');
         expect((await call('make_coffee', {})).text).toMatch(/^Kvell has no tool called "make_coffee". Its tools are: read_day, /);
-        expect((await call('read_day', { day: 'today', room: 'x' })).text).toBe('read_day doesn\'t take "day" and "room". It takes: date. Nothing was done.');
-        expect((await call('read_messages_to_send', { x: '1' })).text).toBe('read_messages_to_send doesn\'t take "x". It takes: nothing. Nothing was done.');
+        expect((await call('read_day', { day: 'today', room: 'x' })).text).toBe('read_day doesn\'t take "day" and "room". It takes: date, location. Nothing was done.');
+        expect((await call('read_messages_to_send', { x: '1' })).text).toBe('read_messages_to_send doesn\'t take "x". It takes: location. Nothing was done.');
         expect((await call('assign_cover', { teacher: 'Ana Example' })).text).toBe('assign_cover needs room, date, start and end. Nothing was done.');
         expect((await call('read_day', { date: 5 })).text).toBe('date must be written as text. Nothing was done.');
         expect((await call('read_day', { date: 'next week' })).text).toBe('"next week" isn\'t a date Kvell can read. Give it like 2026-12-08, or say today or tomorrow.');

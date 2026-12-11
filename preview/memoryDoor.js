@@ -15,7 +15,10 @@
  * - a placed day that stops running on a date takes that date's covers (ACT-75);
  * - a special day removed takes its rooms; links become exactly those wanted (HIST-5);
  * - an age group removed takes its room links and is cleared from programs naming it (ROOMS-47);
- * - Undo by the admin who made the change only, once, never over a newer change (HIST-8).
+ * - Undo by the admin who made the change only, once, never over a newer change (HIST-8);
+ * - a change happens at one location: the one it names, or the only one. What it makes belongs there,
+ *   and one touching or naming another location's record is refused (HIST-21, HIST-22). With one
+ *   center (or none) the records needn't say which they belong to: there is only the one.
  * Not modelled: field types and validation rules, sharing and field access, support codes, and the
  * loader's date limits other than absences, covers and marked-fine rooms in range.
  *
@@ -30,6 +33,8 @@ const LISTS = {
     Kvell_Message_Template__c: 'messageTemplates'
 };
 const DATED = ['absences', 'covers', 'overrides']; // read only in the dates asked for
+// The records that say their location themselves; every other hangs off a teacher, a room or a special day (docs/data.md).
+const OWN = new Set(['ageGroups', 'rooms', 'teachers', 'specialDays', 'programs', 'programDays', 'messageTemplates', 'requests']);
 const CREATED = ['Kvell_Request__c', 'Kvell_Override__c']; // read with who made them and when
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -90,6 +95,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const history = []; // newest last: { id, label, area, action, group, records, byId, by, at, undoes }
     let words = {};
     let actor = me;
+    let here = null; // the location the change under way is at
 
     const now = () => new Date(time).toISOString();
     const listOf = (o) => records[LISTS[o]];
@@ -100,7 +106,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     const lowerFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : 'a change');
 
     function zone() {
-        const center = [...records.centers].sort((a, b) => (a.Id < b.Id ? -1 : 1))[0];
+        const center = records.centers.find((c) => c.Id === here);
         try {
             new Intl.DateTimeFormat('en-US', { timeZone: center?.Time_Zone__c });
             return center?.Time_Zone__c || 'UTC';
@@ -128,6 +134,43 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function changedText(r, label, nothing = 'Nothing was saved.') {
         return `${who(r)} changed ${label} ${when(modified(r))}${nothing === 'Nothing was undone.' ? ' after your change. ' : ' since you opened it. '}${nothing}`;
     }
+
+    // ---------- locations (D119, D126) ----------
+
+    const byName = () => [...records.centers].sort((a, b) => (a.Name ?? '').localeCompare(b.Name ?? '') || (a.Id < b.Id ? -1 : 1));
+    /** The location a record of `list` belongs to, or undefined when it doesn't say. */
+    function locationOf(list, r) {
+        if (list === 'centers') return r.Id;
+        if (OWN.has(list)) return r.Center__c;
+        const [parents, id] = r.Special_Day__c ? ['specialDays', r.Special_Day__c] : r.Teacher__c ? ['teachers', r.Teacher__c] : ['rooms', r.Room__c];
+        return records[parents].find((x) => x.Id === id)?.Center__c;
+    }
+
+    function arrive(named, nothing) {
+        const found = named ? records.centers.find((c) => c.Id === named) : records.centers.length === 1 ? records.centers[0] : null;
+        if (!found && named) throw refused(`That ${word('location', 'location')} isn't in Kvell any more, or isn't one you can open. Reload the page. ${nothing}`);
+        if (!found && !records.centers.length) throw refused(`Set up the center first, in Setup: its name, hours and time zone. ${nothing}`);
+        if (!found) throw refused(`Kvell couldn't tell which ${word('location', 'location')} that change is for. Reload the page and try again. ${nothing}`);
+        here = found.Id;
+    }
+
+    /** HIST-21: every record `named` touches or points at (any id anywhere in it) must belong here. */
+    function stay(named, nothing = 'Nothing was saved.') {
+        if (records.centers.length < 2) return;
+        const said = new Set();
+        const gather = (v) => {
+            if (typeof v === 'string') said.add(v);
+            else if (v && typeof v === 'object') Object.values(v).forEach(gather);
+        };
+        gather(named);
+        for (const list of Object.values(LISTS)) {
+            for (const r of records[list]) {
+                if (said.has(r.Id) && locationOf(list, r) !== here) throw refused(`That belongs to another ${word('location', 'location')}. ${nothing}`);
+            }
+        }
+    }
+
+    const ownsField = (o) => OWN.has(LISTS[o]) && records.centers.length > 1;
 
     function stamp(r) {
         touchedAt.set(r.Id, { at: time, by: actor });
@@ -185,6 +228,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function run(change, seen) {
         const steps = Array.isArray(change.steps) ? change.steps : [];
         if (!steps.length) throw refused('There was nothing to save.');
+        here = null;
+        // A change that begins by adding a location happens at the new one (create).
+        if (steps[0].op !== 'create' || steps[0].o !== 'Kvell_Center__c') arrive(change.location, 'Nothing was saved.');
+        stay(steps);
         const touched = [];
         const made = {};
         const takenOff = new Set();
@@ -198,6 +245,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             else if (step.op === 'links') touched.push(...links(step, seen, made));
             else throw refused('Kvell doesn\'t know how to make that change.');
         }
+        stay(touched); // what the steps took with them, too
         const entryId = log(change.label, change.area, change.action, change.group, touched, null);
         return { ok: true, entryId, ids: made };
     }
@@ -266,9 +314,16 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
     function create(step, made) {
         const o = objectOf(step);
         notACover(o);
+        if (o === 'Kvell_Center__c' && here) throw refused(`A new ${word('location', 'location')} is added on its own. Nothing was saved.`);
         const fields = {};
         for (const [field, value] of Object.entries(step.fields ?? {})) if (field !== 'Id') fields[field] = resolve(value, made);
+        if (ownsField(o)) fields.Center__c = here;
+        // The first of several: what was there before belonged to the only one there was.
+        if (o === 'Kvell_Center__c' && records.centers.length === 1) {
+            for (const list of OWN) records[list] = records[list].map((r) => ({ Center__c: records.centers[0].Id, ...r }));
+        }
         const r = insert(o, fields);
+        if (o === 'Kvell_Center__c') here = r.Id;
         if (step.ref) made[step.ref] = r.Id;
         return entry(o, r.Id, 'create', step.name || o, null, fields);
     }
@@ -282,7 +337,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const before = {};
         const after = {};
         for (const [field, value] of Object.entries(step.fields ?? {})) {
-            if (field === 'Id') continue;
+            if (field === 'Id' || field === 'Center__c') continue;
             before[field] = current[field] ?? null;
             after[field] = resolve(value, made);
         }
@@ -397,13 +452,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     // ---------- undo (R15, HIST-8) ----------
 
-    function undo(doneId) {
+    function undo(doneId, location) {
+        arrive(location, 'Nothing was undone.');
         const done = history.find((e) => e.id === doneId);
         if (!done) throw refused('That change isn\'t in the history any more, so it can\'t be undone.');
+        if (done.location !== here) throw refused(`That belongs to another ${word('location', 'location')}. Nothing was undone.`);
         if (done.byId !== actor) throw refused('Only the admin who made a change can undo it.');
         if (done.action === 'Sent') throw refused(`Sent ${word('messages', 'messages')} can't be taken back.`);
         if (done.undoes) throw refused('That was already an undo.');
         if (history.some((e) => e.undoes === done.id)) throw refused('That change was already undone.');
+        if (done.records.some((r) => r.o === 'Kvell_Center__c' && r.op === 'create')) throw refused(`Kvell doesn't remove ${word('locations', 'locations')}, so that can't be undone.`);
+        stay(done.records, 'Nothing was undone.');
         const since = Date.parse(done.at);
         const remade = {};
         const touched = [];
@@ -442,7 +501,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
 
     function log(label, area, action, group, touched, undoes) {
         const id = `e${++n}`;
-        history.push({ id, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes });
+        history.push({ id, location: here, label: label || 'A change', area: area || 'Setup', action: action || 'Changed', group: group ?? null, records: clone(touched), byId: actor, by: users[actor] ?? null, at: now(), undoes });
         return id;
     }
 
@@ -476,13 +535,17 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         },
         /**
          * HIST-3, as KvellController.loadCenter answers: Salesforce's time first, then the records
-         * (absences, covers and marked-fine rooms only in the dates asked for, when given).
+         * (absences, covers and marked-fine rooms only in the dates asked for, when given), of one
+         * location: the one asked for, else the first by name (DATA-39).
          */
-        load(from, to) {
+        load(from, to, location) {
             const at = now();
+            const locations = byName().map((c) => ({ id: c.Id, name: c.Name }));
+            const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
             const out = clone(records);
+            if (locations.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
             if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);
-            return { now: at, me, records: out };
+            return { now: at, me, location: mine, locations, records: out };
         },
         /** One change through the door, as KvellDoor.apply answers it; `by` plays another admin. */
         apply(change, { by = me } = {}) {
@@ -499,7 +562,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
             time += 1000;
             try {
                 return atomically(() => {
-                    if (parsed.undo) return undo(parsed.undo);
+                    if (parsed.undo) return undo(parsed.undo, parsed.location);
                     const seen = Date.parse(parsed.seen ?? '');
                     if (Number.isNaN(seen)) throw refused('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
                     return run(parsed, Math.floor(seen / 1000) * 1000);
@@ -516,6 +579,9 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         send(ids, label, { by = me, deliver } = {}) {
             actor = by;
             time += 1000;
+            const from = new Set(ids.map((id) => find('Kvell_Message__c', id)).filter(Boolean).map((m) => locationOf('messages', m)));
+            if (from.size > 1) return { ok: false, kind: 'refused', message: `Those ${word('messages', 'messages')} are from more than one ${word('location', 'location')}, so nothing was sent.` };
+            here = [...from][0] ?? (records.centers.length === 1 ? records.centers[0].Id : null);
             try {
                 const results = [];
                 for (const id of ids) {

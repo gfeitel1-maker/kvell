@@ -12,6 +12,7 @@ import { NO_ERRORS, hasErrors, summaryWords, emailError } from 'c/kvellFieldErro
 import { NOT_ASKING, ask, isAsked, escapeKeeps } from 'c/kvellAskFirst';
 import { checkSpecialDay, openSpecial, finishSpecial, answerSpecial, confirmSpecial, followSpecial, sentDays, specialKey, clearsFor, takeBack, madeSpecial } from 'c/kvellSpecialDayEditor';
 
+let locationTokens = 0; // each location added's own token, so only the answer to it says whether it was
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WORD_MAX = 40; // a word longer than this breaks headings and buttons
 const REASON_MAX = 80; // an absence's Reason__c holds 80 characters
@@ -21,6 +22,7 @@ const NOT_SAVED = 'Not saved yet. If Salesforce said no, its message is above; y
 // the list of screens, the Time off screen and the home to take them; offered before then, renaming
 // one would change nothing.
 const UNUSED_WORDS = ['timeOff', 'request', 'requests'];
+const LOCATION_WORDS = ['location', 'locations'];
 const SHOWN_WORDS = Object.keys(DEFAULT_WORDS).filter((k) => !UNUSED_WORDS.includes(k));
 
 // What some of Kvell's words mean, so the admin knows what they are renaming.
@@ -38,6 +40,8 @@ const WORD_HINTS = {
     closedDay: 'a day the center is closed',
     message: 'what Kvell drafts for a teacher about a change',
     messages: 'more than one',
+    location: 'a site with its own rooms and teachers',
+    locations: 'more than one',
     problem: 'something to look at'
 };
 
@@ -120,6 +124,11 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
  */
 export default class KvellSetup extends LightningElement {
     @api today;
+    @api locations = []; // every location the admin can open: [{ id, name }]
+    newLocation = null; // Add a location: the name being typed, or null while it isn't open
+    locationError = '';
+    locationToken = null; // the one sent, waiting for its answer
+    locationSent = ''; // ... and its name
     section = 'center';
     edits = {}; // each section's editor (kvellAutosave): center, words, reasons, channels
     newReason = '';
@@ -199,6 +208,13 @@ export default class KvellSetup extends LightningElement {
         this._saved = value;
         if (undid(value) && this.status === SAVED) this.status = ''; // SHOW-134: an Undo makes "Saved." stale
         if (!value?.token) return;
+        if (value.token === this.locationToken) {
+            this.locationToken = null;
+            this.status = /can't tell whether/i.test(String(value.error ?? ''))
+                ? `Kvell can't tell whether ${this.locationSent} was added. Look for it in the list at the top of the page; if it isn't there, try again.`
+                : `${this.locationSent} wasn't added.`;
+            return;
+        }
         const records = this.source ?? {};
         for (const key of SECTIONS) {
             const st = this.edits[key];
@@ -535,6 +551,7 @@ export default class KvellSetup extends LightningElement {
     /** Enter in a box finishes the section's change at once, focus going to anything left to fix. */
     sectionKey(event) {
         const target = event.target;
+        if (target?.classList?.contains('new-location')) return;
         if (event.key !== 'Enter' || !SECTIONS.includes(this.section) || target?.classList?.contains('new-reason') || target?.tagName === 'BUTTON') return;
         event.preventDefault();
         this.finishSection(this.section, true);
@@ -581,6 +598,83 @@ export default class KvellSetup extends LightningElement {
         this.finishSection('center');
     }
 
+    // ---------- adding a location (SETUP-98) ----------
+
+    get canAddLocation() {
+        return Boolean(this.centerId);
+    }
+
+    get addingLocation() {
+        return this.newLocation !== null;
+    }
+
+    get addLocationLabel() {
+        return `Add ${aWord('location', this.words)}`;
+    }
+
+    get newLocationLabel() {
+        return `Name of the new ${word('location', this.words)} (required)`;
+    }
+
+    get locationInvalid() {
+        return this.locationError ? 'true' : null;
+    }
+
+    get locationDescribed() {
+        return this.locationError ? 'location-error' : null;
+    }
+
+    openLocation() {
+        this.newLocation = '';
+        this.focusAfter = '.new-location';
+    }
+
+    closeLocation() {
+        this.newLocation = null;
+        this.locationError = '';
+        this.focusAfter = '[data-action="open-location"]';
+    }
+
+    typeLocation(event) {
+        this.newLocation = event.target.value;
+        this.locationError = '';
+    }
+
+    locationKey(event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            this.addLocation();
+        } else if (event.key === 'Escape') {
+            event.stopPropagation();
+            this.closeLocation();
+        }
+    }
+
+    /** Another location than the one shown has this name already. */
+    isLocation(name) {
+        return (this.locations ?? []).some((l) => l.id !== this.centerId && sameName(l.name, name));
+    }
+
+    alreadyCalled(name) {
+        return `There is already ${aWord('location', this.words)} called ${name}.`;
+    }
+
+    /** Added by its name alone: whatever holds the records makes it and shows it. */
+    addLocation() {
+        if (this.locationToken) return;
+        const name = this.newLocation.trim();
+        const taken = this.isLocation(name) || sameName(this.source?.center?.name, name);
+        if (!name || taken) {
+            this.locationError = name ? this.alreadyCalled(name) : `Give the ${word('location', this.words)} a name.`;
+            this.focusAfter = '.new-location';
+            return;
+        }
+        this.locationToken = `location-${++locationTokens}`;
+        this.locationSent = name;
+        this.status = SAVING;
+        this.dispatchEvent(new CustomEvent('addlocation', { detail: { name, token: this.locationToken } }));
+    }
+
     checkCenter() {
         const d = this.centerDraft;
         const errors = {};
@@ -588,6 +682,8 @@ export default class KvellSetup extends LightningElement {
         const typedZone = d.timeZone.trim();
         const timeZone = canonicalTimeZone(typedZone);
         if (!name) errors.name = 'Give the center a name.';
+        // Two of one name couldn't be told apart; one named so already never blocks the section.
+        else if (!sameName(this.source?.center?.name, name) && this.isLocation(name)) errors.name = this.alreadyCalled(name);
         const openProblem = timeProblem(d.openTime);
         const closeProblem = timeProblem(d.closeTime);
         if (openProblem) errors.openTime = openProblem;
@@ -652,7 +748,9 @@ export default class KvellSetup extends LightningElement {
     }
 
     get wordRows() {
-        return SHOWN_WORDS.map((key) => {
+        // A center with one location never meets the word for it (SHOW-136).
+        const several = (this.locations ?? []).length > 1;
+        return SHOWN_WORDS.filter((key) => several || !LOCATION_WORDS.includes(key)).map((key) => {
             const value = this.wordsDraft[key] ?? '';
             // Marked when the center's word is in use, so the admin sees at a glance what differs from Kvell's.
             const changed = Boolean(value.trim()) && value.trim() !== DEFAULT_WORDS[key];
@@ -1297,6 +1395,11 @@ export default class KvellSetup extends LightningElement {
         this.focusAfter = null;
         if (target) target.focus();
     }
+}
+
+/** Two names an admin couldn't tell apart. */
+function sameName(a, b) {
+    return (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 }
 
 /** A special day's draft as the record it sends (label trimmed), for finding the one it made. */

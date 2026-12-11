@@ -62,14 +62,25 @@ export function fakeOrg(records = centerRecords()) {
     const org = { door, records: door.records, calls: [], history: null, next: [] };
     const strip = (r) => ({ ...r, absences: r.absences.map((a) => ({ ...a, Reason__c: null })), requests: r.requests.map((q) => ({ ...q, Text__c: null })) });
     const clone = (x) => JSON.parse(JSON.stringify(x));
+    // As KvellApi.locationOf: the one named, or the only one; otherwise refused, listing them (API-26).
+    const which = (named) => {
+        const all = door.load().locations;
+        const asked = String(named ?? '').trim().replace(/\s+/g, ' ');
+        const found = asked ? all.filter((l) => l.id === asked || l.name.toLowerCase() === asked.toLowerCase()) : all;
+        if (found.length === 1) return { id: found[0].id };
+        const list = `The locations are: ${all.map((l) => l.name).join(', ')}. Nothing was done.`;
+        return { refused: { ok: false, kind: 'refused', message: asked ? `No location is called "${asked}" in Kvell. ${list}` : `Kvell holds more than one location, so say which one. ${list}` } };
+    };
     org.api = {
         async get(resource, params) {
             org.calls.push({ get: resource, params });
+            const here = which(params?.location);
+            if (here.refused) return here.refused;
             if (resource === 'center') {
-                const read = door.load(params?.from, params?.to);
-                return { ok: true, now: read.now, me: read.me, records: strip(read.records) };
+                const read = door.load(params?.from, params?.to, here.id);
+                return { ok: true, now: read.now, me: read.me, location: read.location, records: strip(read.records) };
             }
-            const entries = org.history ?? [...door.history].reverse().map(({ id, label, area, action, at, byId, by }) => ({ id, label, area, action, at, byId, by }));
+            const entries = org.history ?? [...door.history].filter((e) => !here.id || e.location === here.id).reverse().map(({ id, label, area, action, at, byId, by }) => ({ id, label, area, action, at, byId, by }));
             return { ok: true, entries, more: false, me: 'u1' };
         },
         async post(resource, body) {
@@ -78,6 +89,8 @@ export function fakeOrg(records = centerRecords()) {
                 const next = org.next.shift(); // null: the door answers as usual
                 if (next !== null) return next;
             }
+            const here = which(body.location);
+            if (here.refused) return here.refused;
             if (body.action === 'send') {
                 if (body.confirm !== CODE) return { ok: false, kind: 'ask', message: `Kvell asks first: send ${body.ids.length} messages? Sent messages can't be taken back.`, would: body.ids.map((id) => `to ${id}`), confirm: CODE, minutes: 5 };
                 const { ok, results } = door.send(body.ids, `Sent ${body.ids.length} messages`, { deliver: () => ({ status: 'Sent', result: 'Sent by email.' }) });
@@ -87,9 +100,10 @@ export function fakeOrg(records = centerRecords()) {
             if (steps.length > 5 && !steps.every((s) => s.o === 'Kvell_Message__c') && body.confirm !== CODE) {
                 return { ok: false, kind: 'ask', message: `Kvell asks first: this saves ${steps.length} records (${body.change.label}). Go ahead?`, would: ['5 absences recorded', '1 request changed'], confirm: CODE, minutes: 5 };
             }
-            return door.apply(body.change);
+            return door.apply({ ...body.change, location: here.id });
         }
     };
     org.posts = () => org.calls.filter((c) => c.post).map((c) => c.body);
+    org.door = door;
     return org;
 }

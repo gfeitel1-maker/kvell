@@ -315,11 +315,15 @@ describe('setup', () => {
         const el = render(data);
         const sent = tokenedSaves(el, TOKEN);
         await open(el, 'words');
+        // With one location, the word for it isn't shown: a screen uses it only with several (SHOW-136).
+        expect($$(el, '.words input').map((i) => i.dataset.key).slice(-2)).toEqual(['message', 'messages']);
+        el.locations = [{ id: 'ctr', name: 'Example Center' }, { id: 'ctr2', name: 'Another Example' }];
+        await flush();
         const inputs = $$(el, '.words input');
         const shown = Object.keys(DEFAULT_WORDS).filter((k) => !['timeOff', 'request', 'requests'].includes(k));
         expect(Object.keys(DEFAULT_WORDS)).toEqual(expect.arrayContaining(['reasons', 'timeOff', 'request', 'requests']));
         expect(shown).toContain('reasons');
-        expect(shown.slice(-2)).toEqual(['message', 'messages']);
+        expect(shown.slice(-4)).toEqual(['message', 'messages', 'location', 'locations']);
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
         // No placeholder that could pass for a typed word (U17): Kvell's word is named under every box.
         expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));

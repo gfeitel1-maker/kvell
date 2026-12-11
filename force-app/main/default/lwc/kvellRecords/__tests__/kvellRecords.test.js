@@ -130,14 +130,12 @@ describe('Salesforce records to rules input', () => {
         expect(wallClock(-60000)).toBe(-60000);
     });
 
-    test('DATA-4 nothing loaded, or several centers: the rules still get a usable shape', () => {
+    test('DATA-4 nothing loaded: the rules still get a usable shape', () => {
         const empty = toCenterData();
         expect(empty.rooms).toEqual([]);
         expect(empty.center.openWeekdays).toBeUndefined();
         expect(empty.words).toEqual({});
         expect(planDay(empty, MONDAY).rooms).toEqual([]);
-        const two = toCenterData({ centers: [{ Id: 'c2', Open_Time__c: '08:00:00.000Z' }, { Id: 'c1', Open_Time__c: '07:00:00.000Z' }, { Id: 'c3' }] });
-        expect(two.center.openTime).toBe('07:00');
     });
 });
 

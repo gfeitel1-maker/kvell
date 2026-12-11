@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
 import { word, Word, aWord } from 'c/kvellWords';
+import { hold, kept, letGo } from 'c/kvellDraft';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each phase's own token, so only the answer to it settles it
@@ -9,14 +10,15 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /**
  * A file read and not saved yet, held while the admin is away (D108, IMPORT-14): when the import
- * goes (another screen, another Setup section) its review is kept here, for the tab, and comes back
- * when the import shows again in the same place (Setup, or the first setup). Never dropped silently.
+ * goes (another screen, another Setup section) its review is kept with the location's drafts, for the
+ * tab, and comes back when the import shows again in the same place (Setup, or the first setup), also
+ * once a center being set up has its name. Never dropped silently.
  */
-const heldReviews = new Map();
+const PLACES = { firstSetup: 'import:firstSetup', setup: 'import:setup' };
 
 /** Every held review gone (a test's fresh start). */
 export function forgetHeldImports() {
-    heldReviews.clear();
+    Object.values(PLACES).forEach(letGo);
 }
 
 /**
@@ -64,9 +66,9 @@ export default class KvellImport extends LightningElement {
     }
 
     connectedCallback() {
-        const held = heldReviews.get(this.place);
+        const held = kept(this.place);
         if (!held) return;
-        heldReviews.delete(this.place);
+        letGo(this.place);
         this.files = held.files;
         this.answers = held.answers;
         this.expanded = held.expanded;
@@ -77,12 +79,12 @@ export default class KvellImport extends LightningElement {
 
     disconnectedCallback() {
         // A review not saved is held for when the import shows again; one saving or done is not.
-        if (this.stage === 'review') heldReviews.set(this.place, { files: this.files, answers: this.answers, expanded: this.expanded });
+        if (this.stage === 'review') hold(this.place, { files: this.files, answers: this.answers, expanded: this.expanded });
     }
 
     /** Where this import is shown: its review comes back there. */
     get place() {
-        return this.firstSetup ? 'firstSetup' : 'setup';
+        return this.firstSetup ? PLACES.firstSetup : PLACES.setup;
     }
 
     /** The answer to a phase's token: the records hold what that phase saved, so the next phase goes, or the import stops and says why. */

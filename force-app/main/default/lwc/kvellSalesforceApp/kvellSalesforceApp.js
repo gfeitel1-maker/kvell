@@ -8,10 +8,14 @@ import USER_ID from '@salesforce/user/Id';
 import { toCenterData } from 'c/kvellRecords';
 import { noticeOf } from 'c/kvellChangeWords';
 import { saveSequence } from 'c/kvellSave';
+import { showLocation } from 'c/kvellAutosave';
+import { newLocationChange } from 'c/kvellLocations';
+import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/coverageRules';
 
 const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while the tab is in view (HIST-11)
+const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /**
  * Kvell in Salesforce: loads the center's records, turns them into the rules input, and hands
@@ -25,6 +29,10 @@ const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while 
  * and Undo's own changes) is kvellSave's; this component is its Salesforce adapter, and keeps the
  * LWC wiring, the loads screens ask for, the look for changes made elsewhere every 20 seconds while
  * the tab is in view, and the History screen.
+ *
+ * It shows one location at a time (D119). `here` is that location, a new one each time another is
+ * shown: every load, look and save belongs to the `here` it began with, and an answer to one that
+ * isn't `here` any more is dropped, so nothing of one location ever shows at or saves to another.
  */
 export default class KvellSalesforceApp extends LightningElement {
     data;
@@ -44,16 +52,37 @@ export default class KvellSalesforceApp extends LightningElement {
     history = null; // the History screen's records: { day, area, entries, more, me, loading, error }
     saving = 0; // changes under way; nothing is looked for meanwhile
     timer = null;
-    saver = saveSequence({
-        apply: (change) => this.door(change),
-        send: (ids, label) => this.send(ids, label),
-        reload: (date, again) => this.reload(date, again),
-        held: () => ({ data: this.data, seen: this.seen }),
-        since: (seen) => this.changesSince(seen),
-        today: () => this.today
-    });
+    here = { id: recall() ?? undefined }; // the location shown: { id } (undefined until a load says)
+    location; // its id, for the frame
+    locations = []; // every location the admin can open: [{ id, name }], by name
+    leaving = false; // on the way to another location: the screens have gone, their saves are finishing
+    visit = { key: 1, moved: false }; // one for each location shown, so the frame starts afresh at each
+    lost = null; // the `here` that can't be opened any more, while its screens go
+    announced = ''; // the location now shown, once its records are there, for screen readers
+    unsure = false; // whether a location was added can't be told: the locations are read again before another is
+    unsaid = []; // what was refused on the way to another location, said there
+    adding = Promise.resolve(); // the last location asked for, answered
+    gone = false; // Kvell was closed: another may be showing now, so this one changes nothing they share
+    saver = this.newSaver(this.here);
+
+    newSaver(here) {
+        return saveSequence({
+            apply: (change) => this.door(change, here),
+            send: (ids, label) => this.send(ids, label),
+            reload: async (date, again) => {
+                const read = here === this.here ? await this.reload(date, again) : null;
+                // Never another location's records as this one's, not even when this one went meanwhile.
+                if (here !== this.here || here === this.lost) throw new Error(`that ${word('location', this.data?.words)} isn't shown any more`);
+                return read;
+            },
+            held: () => ({ data: this.data, seen: this.seen }),
+            since: (seen) => this.changesSince(seen, here),
+            today: () => this.today
+        });
+    }
 
     connectedCallback() {
+        this.gone = false;
         this.openOnToday();
         this.timer = setInterval(() => this.lookForChanges(), LOOK_EVERY);
         this.onFocus = () => this.lookForChanges();
@@ -62,6 +91,7 @@ export default class KvellSalesforceApp extends LightningElement {
     }
 
     disconnectedCallback() {
+        this.gone = true;
         clearInterval(this.timer);
         window.removeEventListener('focus', this.onFocus);
         document.removeEventListener('visibilitychange', this.onFocus);
@@ -92,6 +122,135 @@ export default class KvellSalesforceApp extends LightningElement {
         this.openOnToday();
     }
 
+    // ---------- locations (D119) ----------
+
+    get visits() {
+        return [this.visit];
+    }
+
+    /** An event from a frame since replaced (another location is shown now): dropped. */
+    isStale(event) {
+        return event.currentTarget?.dataset?.visit !== undefined && Number(event.currentTarget.dataset.visit) !== this.visit.key;
+    }
+
+    handleSwitchLocation(event) {
+        if (!this.isStale(event)) this.goTo(event.detail.id);
+    }
+
+    /**
+     * SHOW-137: another location chosen. The screens go first, as when another screen is chosen, so
+     * every change they hold is sent or kept; once every save is answered, the other is shown with
+     * nothing carried over. Every save refused on the way is said there, its draft kept for next
+     * time; so is `why`, when the admin didn't choose it.
+     */
+    async goTo(id, why = '') {
+        if (!id || this.leaving || this.gone || id === this.here.id) return;
+        const from = this.nameOf(this.here.id);
+        this.leaving = true;
+        this.error = undefined;
+        this.unsaid = [];
+        let last;
+        let added;
+        do {
+            await drawn();
+            last = this.queue;
+            added = this.adding;
+            await last;
+            await added;
+            await drawn();
+        } while (last !== this.queue || added !== this.adding);
+        const refused = [...new Set(this.unsaid)].join(' ');
+        this.open(id, [why, refused && `${from ? `${from}: ` : ''}${refused}`].filter(Boolean).join(' '));
+    }
+
+    nameOf(id) {
+        return this.locations.find((l) => l.id === id)?.name;
+    }
+
+    /** A refusal: shown at once, and on the way to another location said there too, since what shows here is going. */
+    refused(words) {
+        this.error = words;
+        if (this.leaving) this.unsaid = [...this.unsaid, words];
+    }
+
+    /** The location shown from now on, loaded from scratch. */
+    open(id, said = '') {
+        this.here = { id };
+        this.location = id;
+        this.visit = { key: this.visit.key + 1, moved: true };
+        this.leaving = false;
+        this.lost = null;
+        this.unsaid = [];
+        this.latest++; // a load under way for the last location is ignored
+        this.loading = null;
+        this.newest = null;
+        this.failed = null;
+        this.saver = this.newSaver(this.here);
+        this.queue = Promise.resolve();
+        this.saving = 0;
+        this.data = undefined;
+        this.saved = undefined;
+        this.seen = null;
+        this.since = null;
+        this.known = new Set();
+        this.undoable = null;
+        this.history = null;
+        this.error = undefined;
+        this.notice = said ? { text: said } : null;
+        this.announced = '';
+        return this.openOnToday();
+    }
+
+    /** SETUP-98: a location added from Setup, once the changes before it are saved, then shown. */
+    async handleAddLocation(event) {
+        if (this.isStale(event) || this.leaving) return;
+        const { name, token } = event.detail;
+        const { here } = this;
+        let made = null;
+        this.adding = Promise.all([this.queue, this.adding]).then(async () => {
+            if (here !== this.here) return;
+            this.begin();
+            if (this.unsure) {
+                // SETUP-98: it may be there, so the next waits until the locations have been read again.
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (here !== this.here) return;
+                const there = this.locations.some((l) => l.name.trim().toLowerCase() === name.toLowerCase());
+                if (this.failed || there) {
+                    this.saving--;
+                    const loc = this.data?.words;
+                    this.notAdded(token, this.failed
+                        ? `Kvell couldn't read the ${word('locations', loc)} again, so nothing was added. Try again.`
+                        : `There is already ${aWord('location', loc)} called ${name}.`);
+                    return;
+                }
+                this.unsure = false;
+            }
+            const answer = await this.door(newLocationChange(name, this.data, this.seen), here);
+            if (here !== this.here) return; // another location is shown now: nothing of its is this one's to change
+            this.saving--;
+            made = answer?.ok ? Object.values(answer.ids ?? {})[0] : null;
+            if (made) return;
+            const unknown = Boolean(answer?.unknown);
+            const words = unknown ? unknownWords() : answer?.message || messageOf(null);
+            // It may be there all the same: the locations are read again, so adding it twice is refused.
+            if (unknown) {
+                this.unsure = true;
+                await this.load(this.centeredOn());
+                await this.settled();
+                if (here !== this.here) return;
+            }
+            this.notAdded(token, words);
+        });
+        await this.adding;
+        if (made && here === this.here) await this.goTo(made);
+    }
+
+    notAdded(token, words) {
+        this.refused(words);
+        this.saved = { token, ok: false, error: words, said: null };
+    }
+
     load(date) {
         this.newest = this.read(date);
         return this.newest;
@@ -113,11 +272,35 @@ export default class KvellSalesforceApp extends LightningElement {
     async read(date) {
         const { from, to } = windowAround(date);
         const ticket = ++this.latest;
+        const { here } = this;
         this.loading = { from, to };
         try {
-            const answer = await loadCenter({ fromDate: from, toDate: to });
+            const answer = await loadCenter({ fromDate: from, toDate: to, locationId: here.id });
             if (ticket !== this.latest) return;
+            const arrived = answer?.location ?? undefined;
+            const last = this.nameOf(here.id);
+            this.locations = answer?.locations ?? [];
             const data = toCenterData(answer?.records ?? {});
+            const another = here.id && arrived && arrived !== here.id;
+            // Said of one that was shown or chosen; one only remembered from before just isn't opened (SHOW-138).
+            const why = another && (this.data || this.visit.moved) ? `${last ?? `That ${word('location', data.words)}`} can't be opened any more.` : '';
+            if (another && this.data) {
+                // Its screens go first, as for any switch; not waited for, since a save they hand over may wait for this read.
+                this.lost = here;
+                this.goTo(arrived, why);
+                return;
+            }
+            here.id = arrived;
+            this.location = arrived;
+            if (!this.gone) {
+                showLocation(arrived); // its own drafts, before any screen can show them (SHOW-137)
+                if (this.locations.length > 1) remember(arrived);
+            }
+            if (this.visit.moved && !this.visit.said) {
+                this.visit = { ...this.visit, said: true };
+                if (why) this.notice = { text: why };
+                this.announced = `Now showing ${this.nameOf(arrived) ?? data.center.name}.`;
+            }
             this.error = undefined;
             this.today = this.centerToday(data.center.timeZone);
             // `me`: the signed-in admin, so a screen can tell their own edit from another admin's (MSG-31).
@@ -150,6 +333,7 @@ export default class KvellSalesforceApp extends LightningElement {
      * with it) is held or loading.
      */
     handleNeedData(event) {
+        if (this.isStale(event)) return;
         this.refreshToday();
         const { date, from = date, to = date } = event.detail;
         const held = this.loading ?? this.data?.range;
@@ -190,16 +374,21 @@ export default class KvellSalesforceApp extends LightningElement {
      * change made elsewhere meanwhile is refused rather than written over (D93).
      */
     handleSave(event) {
+        if (this.isStale(event)) return undefined;
         const { change } = event.detail;
+        const { here } = this;
         let begun = false;
         const begin = () => {
             begun = true;
-            this.begin();
+            if (here === this.here) this.begin();
+        };
+        const said = (result) => {
+            if (here === this.here) this.saidAfter(change, result);
         };
         this.queue = this.saver.save(change, { begin, seen: this.seen }).then(
-            (result) => this.saidAfter(change, result),
+            (result) => said(result),
             // Whatever went wrong is said and answered, and the tab goes on looking for changes.
-            (e) => this.saidAfter(change, begun ? { ok: false, unknown: outcomeUnknown(e), message: messageOf(e), entryIds: [] } : null)
+            (e) => said(begun ? { ok: false, unknown: outcomeUnknown(e), message: messageOf(e), entryIds: [] } : null)
         );
         return this.queue;
     }
@@ -216,7 +405,9 @@ export default class KvellSalesforceApp extends LightningElement {
         // a change Kvell doesn't know, one asked about first, or one that failed before it began.
         if (!result || result.asked) {
             if (result?.asked) this.saving--; // its turn began
-            if (change.token) this.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
+            const words = result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.";
+            if (this.leaving) this.refused(words);
+            if (change.token) this.saved = { token: change.token, ok: false, error: words, said: null };
             return;
         }
         if (result.nothing) {
@@ -228,8 +419,13 @@ export default class KvellSalesforceApp extends LightningElement {
         // A change whose outcome can't be told says so, in words of its own (SHOW-134, MSG-42).
         const unknown = !result.ok && (result.unknown || result.answer?.unknown);
         const failed = result.ok ? null : unknown ? unknownWords(change) : result.message || messageOf(null);
-        if (failed && change.type !== 'undo') this.error = failed;
-        if (result.draftProblem) this.error = this.error ? `${this.error} ${result.draftProblem}` : result.draftProblem;
+        // An undo refused is said beside Undo, unless that frame is going.
+        if (failed && (change.type !== 'undo' || this.leaving)) this.refused(failed);
+        if (result.draftProblem) {
+            const { error } = this;
+            this.refused(result.draftProblem);
+            if (error) this.error = `${error} ${result.draftProblem}`;
+        }
         this.saving--;
         if (change.token) this.saved = { token: change.token, ok: !failed, error: failed, said: result.said };
     }
@@ -238,9 +434,9 @@ export default class KvellSalesforceApp extends LightningElement {
      * The Aura adapter for kvellSave: one change through Kvell's door; its answer is { ok, entryId, ids,
      * said?, touched? } or { ok: false, kind, message }. What Salesforce threw is said in its own words.
      */
-    async door(change) {
+    async door(change, here) {
         try {
-            return await applyChange({ change: JSON.stringify(change) });
+            return await applyChange({ change: JSON.stringify({ ...change, location: here.id }) });
         } catch (e) {
             // The call itself failed (Salesforce's own time limit, the network): whether it saved
             // can't be told, which is said as such, not as a refusal (SHOW-134).
@@ -252,8 +448,8 @@ export default class KvellSalesforceApp extends LightningElement {
      * The history entries saved since `seen` (HIST-11's own ask), for the save sequence to tell
      * whether they were all this tab's; null when there may be more than the 50 it answers with.
      */
-    async changesSince(seen) {
-        const answer = await changesSince({ since: seen });
+    async changesSince(seen, here) {
+        const answer = await changesSince({ since: seen, locationId: here.id });
         const entries = answer?.entries ?? [];
         return entries.length >= 50 ? null : entries;
     }
@@ -296,8 +492,10 @@ export default class KvellSalesforceApp extends LightningElement {
     async lookForChanges() {
         if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking) return;
         this.looking = true;
+        const { here } = this;
         try {
-            const answer = await changesSince({ since: this.since });
+            const answer = await changesSince({ since: this.since, locationId: here.id });
+            if (here !== this.here) return; // another location is shown now
             if (this.saving) return; // a save started meanwhile; its own reload brings the records
             const elsewhere = (answer?.entries ?? []).filter((e) => !this.known.has(e.id));
             for (const e of elsewhere) this.known.add(e.id);
@@ -305,6 +503,7 @@ export default class KvellSalesforceApp extends LightningElement {
             if (!elsewhere.length) return;
             await this.load(this.centeredOn());
             await this.settled();
+            if (here !== this.here) return;
             this.notice = { text: noticeOf(elsewhere, answer.me, this.data?.words) };
         } catch {
             // Looked for again in 20 seconds; a screen's own save says any real problem.
@@ -315,20 +514,44 @@ export default class KvellSalesforceApp extends LightningElement {
 
     /** The History screen asks for a day's entries, of one area or all (R16). */
     async handleNeedHistory(event) {
+        if (this.isStale(event)) return;
         const { day, area = null } = event.detail;
+        const { here } = this;
         this.history = { day, area, entries: this.history?.day === day && this.history?.area === area ? this.history.entries : [], more: false, loading: true };
         try {
-            const answer = await loadHistory({ day, area });
-            if (this.history.day !== day || this.history.area !== area) return; // another day was asked for meanwhile
+            const answer = await loadHistory({ day, area, locationId: here.id });
+            if (here !== this.here || this.history.day !== day || this.history.area !== area) return; // another day was asked for meanwhile
             this.history = { day, area, entries: answer.entries ?? [], more: Boolean(answer.more), me: answer.me, loading: false };
         } catch (e) {
-            if (this.history.day === day && this.history.area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
+            if (here === this.here && this.history.day === day && this.history.area === area) this.history = { day, area, entries: [], more: false, loading: false, error: messageOf(e) };
         }
     }
 
     /** The date a window of records (the one held, unless another is given) is centred on, so a reload keeps the same window. */
     centeredOn(range = this.data.range) {
         return centeredOn(range);
+    }
+}
+
+/** Once the screens have been drawn again (and a screen that went has handed its saves over). */
+function drawn() {
+    return new Promise((resolve) => setTimeout(resolve));
+}
+
+/** SHOW-138: the location this browser last showed. A browser that keeps nothing just opens the first. */
+function recall() {
+    try {
+        return window.localStorage.getItem(LAST_LOCATION);
+    } catch {
+        return null;
+    }
+}
+
+function remember(id) {
+    try {
+        window.localStorage.setItem(LAST_LOCATION, id);
+    } catch {
+        // Kept for this tab only.
     }
 }
 

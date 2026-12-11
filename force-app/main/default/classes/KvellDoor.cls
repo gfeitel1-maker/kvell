@@ -6,6 +6,10 @@
  * never overwritten: the change is refused, naming who and when, with nothing saved (D93). Undo
  * applies the opposite of an entry through the same door (R15).
  *
+ * A change happens at one location (D119, D126): the one it carries (`location`), or the only one
+ * there is. What it makes is stamped with that location and its history entry belongs to it; a step
+ * that touches or names a record of another location refuses the whole change (stay, HIST-21).
+ *
  * Every answer is a map the screen reads: { ok: true, entryId, ids, said? } or { ok: false, kind,
  * message }, where kind is 'refused' (plain words, nothing saved), 'changed' (someone saved since,
  * nothing saved) or 'problem' (something Kvell can't explain, logged under a support code that the
@@ -31,7 +35,8 @@ public with sharing class KvellDoor {
     @TestVisible
     private static Boolean failInTest = false; // lets a test meet a problem Kvell can't explain
 
-    private static String timeZoneId;
+    private static Id here; // the location this change is at
+    private static Set<Id> atHome = new Set<Id>(); // records already found to be there
 
     /** One change from a screen, as JSON: { label, area, action, group, seen, words, steps } or { undo, words }. */
     public static Map<String, Object> apply(String changeJson) {
@@ -46,10 +51,13 @@ public with sharing class KvellDoor {
         String label = String.isBlank((String) change.get('label')) ? 'A change' : (String) change.get('label');
         // Every change is kept in the history, so someone who can't write it can't change anything (ACCESS-5).
         if (!Schema.SObjectType.Kvell_Change__c.isCreateable()) return answer('refused', KvellAnswers.NO_ACCESS);
+        here = null;
+        atHome.clear();
         Savepoint sp = Database.setSavepoint();
         try {
+            KvellAnswers.at(null);
             if (Test.isRunningTest() && failInTest) throw new NullPointerException();
-            Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo')) : run(change, label);
+            Map<String, Object> result = change.get('undo') != null ? undo((String) change.get('undo'), (String) change.get('location')) : run(change, label);
             result.put('ok', true);
             return result;
         } catch (RefusalException e) {
@@ -81,6 +89,10 @@ public with sharing class KvellDoor {
         takenOff.clear();
         List<Object> steps = change.get('steps') instanceof List<Object> ? (List<Object>) change.get('steps') : new List<Object>();
         if (steps.isEmpty()) throw new RefusalException('There was nothing to save.');
+        Map<String, Object> first = (Map<String, Object>) steps[0];
+        // A change that begins by adding a location happens at the new one (create).
+        if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
+        stay(steps, 'Nothing was saved.');
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
         for (Object raw : steps) {
@@ -96,10 +108,65 @@ public with sharing class KvellDoor {
             else if (op == 'links') touched.addAll(links(step, seen, made));
             else throw new RefusalException('Kvell doesn\'t know how to make that change.');
         }
-        Id entryId = log(label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null);
+        stay(touched, 'Nothing was saved.'); // what the steps took with them, too
+        Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null);
         Map<String, Object> ids = new Map<String, Object>();
         for (String ref : made.keySet()) ids.put(ref, made.get(ref));
         return new Map<String, Object>{ 'entryId' => entryId, 'ids' => ids };
+    }
+
+    // ---------- one location (D126, HIST-21) ----------
+
+    /**
+     * The location a change is at: the one it names, which the admin must be able to open, else the
+     * only one. With several and none named (a tab left open since before there were several) it is
+     * refused, never guessed.
+     */
+    private static void arrive(String named, String nothing) {
+        List<Kvell_Center__c> all = KvellLocations.all();
+        Kvell_Center__c found = String.isBlank(named) ? KvellLocations.only(all) : KvellLocations.named(all, named);
+        if (found == null && all.isEmpty()) {
+            throw new RefusalException('Set up the center first, in Setup: its name, hours and time zone. ' + nothing);
+        }
+        if (found == null && String.isBlank(named)) {
+            throw new RefusalException('Kvell couldn\'t tell which ' + word('location', 'location') + ' that change is for. Reload the page and try again. ' + nothing);
+        }
+        if (found == null) {
+            throw new RefusalException('That ' + word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page. ' + nothing);
+        }
+        here = found.Id;
+        KvellAnswers.at(here);
+    }
+
+    /**
+     * HIST-21: every record `named` touches or points at (steps from a screen, or history records:
+     * any Id anywhere in them) must belong to this location, or the whole change is refused. Every
+     * change passes through here twice, before its steps run and with what they touched, and so does
+     * Undo: the one place this is checked. One at a location the admin can't open, or nowhere at all,
+     * is refused in the same words, so nothing is given away; one removed since is left to its step's own.
+     */
+    private static void stay(Object named, String nothing) {
+        Set<Id> ids = new Set<Id>();
+        gather(named, ids);
+        ids.removeAll(atHome);
+        Map<Id, Id> found = KvellLocations.of(ids);
+        for (Id id : ids) {
+            if (here == null || found.get(id) != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. ' + nothing);
+        }
+        atHome.addAll(found.keySet());
+    }
+
+    private static void gather(Object value, Set<Id> ids) {
+        if (value instanceof List<Object>) {
+            for (Object v : (List<Object>) value) gather(v, ids);
+        } else if (value instanceof List<Map<String, Object>>) {
+            for (Map<String, Object> v : (List<Map<String, Object>>) value) gather(v, ids);
+        } else if (value instanceof Map<String, Object>) {
+            for (Object v : ((Map<String, Object>) value).values()) gather(v, ids);
+        } else if (value instanceof String || value instanceof Id) {
+            Id id = KvellLocations.idOf(value);
+            if (id != null) ids.add(id);
+        }
     }
 
     private static Datetime parseSeen(Object value) {
@@ -265,7 +332,7 @@ public with sharing class KvellDoor {
         String program = String.valueOf(programId);
         for (Kvell_Change__c e : [
             SELECT Records__c, CreatedDate, CreatedById, CreatedBy.FirstName, CreatedBy.Name
-            FROM Kvell_Change__c WHERE CreatedDate > :seen AND Area__c = 'Setup' WITH USER_MODE ORDER BY CreatedDate LIMIT 200
+            FROM Kvell_Change__c WHERE Center__c = :here AND CreatedDate > :seen AND Area__c = 'Setup' WITH USER_MODE ORDER BY CreatedDate LIMIT 200
         ]) {
             for (Object raw : (List<Object>) JSON.deserializeUntyped(String.isBlank(e.Records__c) ? '[]' : e.Records__c)) {
                 Map<String, Object> r = (Map<String, Object>) raw;
@@ -290,6 +357,7 @@ public with sharing class KvellDoor {
     private static Map<String, Object> create(Map<String, Object> step, Map<String, Id> made) {
         String o = objectOf(step);
         notACover(o);
+        if (o == 'Kvell_Center__c' && here != null) throw new RefusalException('A new ' + word('location', 'location') + ' is added on its own. Nothing was saved.');
         Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
         SObject record = Schema.getGlobalDescribe().get(o).newSObject();
         Map<String, Object> after = new Map<String, Object>();
@@ -300,7 +368,15 @@ public with sharing class KvellDoor {
             record.put(field, typed(describe(fieldMap, o, field), value));
             after.put(field, plain(record.get(field)));
         }
+        if (KvellLocations.ownsField(o)) {
+            record.put('Center__c', here);
+            after.put('Center__c', here);
+        }
         insert as user record;
+        if (o == 'Kvell_Center__c') {
+            here = record.Id;
+            KvellAnswers.at(here);
+        }
         if (step.get('ref') != null) made.put((String) step.get('ref'), record.Id);
         return entry(o, record.Id, 'create', name(step, o), null, after);
     }
@@ -314,7 +390,7 @@ public with sharing class KvellDoor {
         Map<String, Object> given = step.get('fields') instanceof Map<String, Object> ? (Map<String, Object>) step.get('fields') : new Map<String, Object>();
         List<String> names = new List<String>();
         for (String field : given.keySet()) {
-            if (field == 'Id') continue;
+            if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
             describe(fieldMap, o, field);
             names.add(field);
         }
@@ -585,11 +661,13 @@ public with sharing class KvellDoor {
      * what it removed is made again (in the opposite order). A record someone changed after it is
      * never written over: the undo is refused, naming who and when, with nothing undone.
      */
-    private static Map<String, Object> undo(String doneId) {
+    private static Map<String, Object> undo(String doneId, String location) {
+        arrive(location, 'Nothing was undone.');
         List<Kvell_Change__c> found = [
-            SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c
+            SELECT Id, Label__c, Area__c, Action__c, Records__c, Group__c, CreatedById, CreatedDate, Undoes__c, Center__c
             FROM Kvell_Change__c WHERE Id = :doneId WITH USER_MODE
         ];
+        stay(doneId, 'Nothing was undone.');
         if (found.isEmpty()) throw new RefusalException('That change isn\'t in the history any more, so it can\'t be undone.');
         Kvell_Change__c done = found[0];
         if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
@@ -599,6 +677,7 @@ public with sharing class KvellDoor {
             throw new RefusalException('That change was already undone.');
         }
         List<Object> records = (List<Object>) JSON.deserializeUntyped(String.isBlank(done.Records__c) ? '[]' : done.Records__c);
+        stay(records, 'Nothing was undone.');
         Datetime since = done.CreatedDate;
         Map<String, Id> remade = new Map<String, Id>(); // an id removed by the change -> the record made again for it
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
@@ -606,6 +685,9 @@ public with sharing class KvellDoor {
             Map<String, Object> r = (Map<String, Object>) records[i];
             String o = (String) r.get('o');
             if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t know how to undo that change.');
+            if (o == 'Kvell_Center__c' && r.get('op') == 'create') {
+                throw new RefusalException('Kvell doesn\'t remove ' + word('locations', 'locations') + ', so that can\'t be undone.');
+            }
             Id id = (Id) r.get('id');
             String label = (String) r.get('name');
             String op = (String) r.get('op');
@@ -644,13 +726,15 @@ public with sharing class KvellDoor {
                     Boolean dayRoom = o == 'Kvell_Special_Day_Room__c';
                     record.put('Unique_Key__c', record.get(dayRoom ? 'Special_Day__c' : 'Room__c') + ':' + record.get(dayRoom ? 'Room__c' : 'Age_Group__c'));
                 }
+                if (KvellLocations.ownsField(o)) record.put('Center__c', here);
                 for (String field : before.keySet()) if (record.isSet(field)) made.put(field, plain(record.get(field)));
                 insert as user record;
                 remade.put(id, record.Id);
                 touched.add(entry(o, record.Id, 'create', label, null, made));
             }
         }
-        Id entryId = log(('Undid: ' + lowerFirst(done.Label__c)), done.Area__c, 'Undone', done.Group__c, touched, done.Id);
+        stay(touched, 'Nothing was undone.');
+        Id entryId = log(here, ('Undid: ' + lowerFirst(done.Label__c)), done.Area__c, 'Undone', done.Group__c, touched, done.Id);
         return new Map<String, Object>{ 'entryId' => entryId, 'said' => 'Undone: ' + lowerFirst(done.Label__c) + '.', 'touched' => touched };
     }
 
@@ -663,13 +747,14 @@ public with sharing class KvellDoor {
     // ---------- history (R16) ----------
 
     /**
-     * Writes one history entry for a change, in the same save as the change: never edited or deleted
+     * Writes one history entry for a change at a location, in the same save as the change: never edited or deleted
      * afterwards (ACCESS-20). Also used by sending messages, which can't be undone.
      */
-    public static Id log(String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes) {
+    public static Id log(Id location, String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes) {
         String records = JSON.serialize(touched);
         if (records.length() > RECORDS_LENGTH) throw new RefusalException('That change is too big to keep in the history in one go. Make it in smaller parts.');
         Kvell_Change__c entry = new Kvell_Change__c(
+            Center__c = location,
             Label__c = (String.isBlank(label) ? 'A change' : label).abbreviate(255),
             Area__c = AREAS.contains(area) ? area : 'Setup',
             Action__c = ACTIONS.contains(action) ? action : 'Changed',
@@ -760,12 +845,8 @@ public with sharing class KvellDoor {
     }
 
     private static String centerTimeZone() {
-        if (timeZoneId == null) {
-            List<Kvell_Center__c> centers = [SELECT Time_Zone__c FROM Kvell_Center__c WITH USER_MODE ORDER BY Id LIMIT 1];
-            String zone = centers.isEmpty() ? null : centers[0].Time_Zone__c;
-            timeZoneId = String.isBlank(zone) || TimeZone.getTimeZone(zone).getID() == 'GMT' && zone != 'GMT' ? UserInfo.getTimeZone().getID() : zone;
-        }
-        return timeZoneId;
+        List<Kvell_Center__c> all = KvellLocations.all();
+        return KvellLocations.zoneOf(here == null ? KvellLocations.only(all) : KvellLocations.named(all, here));
     }
 
     private static String word(String key, String fallback) {

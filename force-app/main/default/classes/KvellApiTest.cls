@@ -33,12 +33,12 @@ private class KvellApiTest {
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York',
             Words__c = '{"absence":"time away","absences":"times away"}'
         );
-        insert new Kvell_Room__c(Name = 'Infants 3', Active__c = true, Child_Count__c = 6);
-        Kvell_Teacher__c ana = new Kvell_Teacher__c(Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
-        Kvell_Teacher__c avery = new Kvell_Teacher__c(Name = 'Avery Example', Role__c = 'Float', Active__c = true);
+        insert new Kvell_Room__c(Center__c = KvellTestLocations.here(), Name = 'Infants 3', Active__c = true, Child_Count__c = 6);
+        Kvell_Teacher__c ana = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Ana Example', Role__c = 'Lead', Active__c = true);
+        Kvell_Teacher__c avery = new Kvell_Teacher__c(Center__c = KvellTestLocations.here(), Name = 'Avery Example', Role__c = 'Float', Active__c = true);
         insert new List<Kvell_Teacher__c>{ ana, avery };
         insert new Kvell_Absence__c(Teacher__c = ana.Id, Date__c = MONDAY, Reason__c = 'Private reason 7731');
-        insert new Kvell_Request__c(Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Kind__c = 'Sick', Text__c = 'Private words 4410', Start_Date__c = MONDAY);
+        insert new Kvell_Request__c(Center__c = KvellTestLocations.here(), Teacher__c = ana.Id, Source__c = 'Paste', Status__c = 'New', Kind__c = 'Sick', Text__c = 'Private words 4410', Start_Date__c = MONDAY);
         insert new List<Kvell_Message__c>{
             new Kvell_Message__c(Teacher__c = ana.Id, Date__c = MONDAY, Status__c = 'Draft', Channel__c = 'Copy', Body__c = 'Hi Ana', Kind__c = 'New'),
             new Kvell_Message__c(Teacher__c = avery.Id, Date__c = MONDAY, Status__c = 'Draft', Channel__c = 'Copy', Body__c = 'Hi Avery', Kind__c = 'New')

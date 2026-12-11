@@ -7,6 +7,9 @@ const { EXAMPLE_CENTERS, DEFAULT_CENTER, centerKey, exampleCenter } = require('.
 const { FIRST_NAMES, SURNAMES, personName } = require('../preview/centers/people');
 const { FIRST, LAST, DEMO_DATE, demoCenter } = require('../preview/syntheticCenter');
 const { demoTreeFiles, refOf } = require('../preview/demoRecords');
+const { exampleLocations } = require('../preview/centers/locations');
+const { recordsOfLocations } = require('../preview/previewCenter');
+const { memoryDoor } = require('../preview/memoryDoor');
 const { asLoaded, withRefIds } = require('../preview/testRecords');
 const { toCenterData } = require('../force-app/main/default/lwc/kvellRecords/kvellRecords');
 const { planDay, coverOptions, addDays } = require('../force-app/main/default/lwc/coverageRules/coverageRules');
@@ -280,5 +283,30 @@ describe('the large center at scale', () => {
         expect(timings.month).toBeLessThan(15000);
         expect(timings.coverOptions).toBeLessThan(3000);
         console.log(`large center timings (ms): ${Object.entries(timings).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ')}`);
+    });
+});
+
+describe('DATA-40 D126 three example locations, nothing shared between them', () => {
+    const day = '2026-12-07';
+    const locations = exampleLocations(day);
+
+    test('of different shapes, and every record\'s id used at one alone', () => {
+        expect(locations.map((l) => l.data.center.name)).toEqual(['Birch Example', 'Maple Example', 'Willow Example']);
+        const shape = (f) => new Set(locations.map(({ data }) => JSON.stringify(f(data)))).size;
+        expect([shape((d) => [d.center.openTime, d.center.closeTime]), shape((d) => d.ageGroups.map((g) => g.childrenPerTeacher)), shape((d) => d.teachers.length)]).toEqual([3, 3, 3]);
+        expect(locations[2].data.teachers).toEqual([]);
+        const records = recordsOfLocations(locations);
+        for (const list of Object.values(records)) expect(new Set(list.map((r) => r.Id)).size).toBe(list.length);
+    });
+
+    test('each read back plans its own day, as it would alone', () => {
+        const door = memoryDoor(recordsOfLocations(locations));
+        for (const { id, data } of locations) {
+            const read = door.load('2026-12-01', '2026-12-31', id);
+            expect(read.location).toBe(id);
+            const found = toCenterData(read.records);
+            expect(underOn(found, day)).toEqual(underOn(data, day));
+            expect(found.teachers.length).toBe(data.teachers.length);
+        }
     });
 });
