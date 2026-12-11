@@ -1,5 +1,5 @@
 // Local preview: Kvell's screens with an example center (preview/centers, D95), no Salesforce.
-// ?center=small (or split, large, messy, empty) picks one; the demo center is the default; empty
+// ?center=small (or split, large, messy, empty, or locations: three in one, D119) picks one; the demo center is the default; empty
 // opens on the first setup (SETUP-60), and the example files in preview/examples load it. It plays
 // the part kvellSalesforceApp plays there: holds the records and answers kvellApp's events. The
 // records sit in the in-memory door (memoryDoor.js) as Salesforce would hold them, and every change
@@ -15,18 +15,23 @@ import KvellTimeOffForm from 'c/kvellTimeOffForm';
 import { toDoorSteps } from 'c/kvellRecords';
 import { describeChange, noticeOf } from 'c/kvellChangeWords';
 import { DEMO_DATE } from './syntheticCenter';
+import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
+import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { previewCenter } from './previewCenter';
+import { newLocationChange } from 'c/kvellLocations';
 
 const ME = 'preview-you';
 const JORDAN = 'preview-jordan';
+const several = new URLSearchParams(window.location.search).get('center') === LOCATIONS_KEY;
 const key = centerKey(new URLSearchParams(window.location.search).get('center'));
 showPicker(key);
 const started = performance.now();
-const data = exampleCenter(key);
+const places = several ? exampleLocations(DEMO_DATE) : null;
+const data = several ? places[0].data : exampleCenter(key);
 const alone = new URLSearchParams(location.search).get('screen') === 'year';
 const earlier = earlierToday(data); // newest first: made before the page opened
-const app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
+let app = alone ? createElement('c-kvell-school-year', { is: KvellSchoolYear }) : createElement('c-kvell-app', { is: KvellApp });
 if (alone) {
     // A few special days already on the calendar, so the year shows its marks (invented).
     data.center.specialDays = [
@@ -40,41 +45,70 @@ if (alone) {
         document.getElementById('status').textContent = `Would open ${e.detail.screen} (the Calendar is shown on its own here).`;
     });
 }
-const center = previewCenter(data, { me: ME, users: { [ME]: 'You (preview)', [JORDAN]: 'Jordan' }, today: DEMO_DATE });
+const center = previewCenter(places ?? data, { me: ME, users: { [ME]: 'You (preview)', [JORDAN]: 'Jordan' }, today: DEMO_DATE });
 const { door, saver } = center;
-app.data = center.data();
-app.today = DEMO_DATE;
 const status = document.getElementById('status');
-const history = () => [...center.history(), ...earlier];
-app.addEventListener('needdata', (e) => {
-    // The synthetic center's usual weeks cover every date already.
-    status.textContent = `Showing ${e.detail.date}.`;
-});
-app.addEventListener('needhistory', (e) => {
-    const { day, area } = e.detail;
-    const entries = history().filter((h) => h.day === day && (!area || h.area === area));
-    app.history = { day, area, entries: entries.slice(0, 200), more: entries.length > 200, me: ME, loading: false };
-});
-app.addEventListener('save', async (e) => {
-    const { change } = e.detail;
-    const result = await saver.save(change);
-    // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
-    if (!result || result.asked) {
-        if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
-        return;
-    }
+const firstLocation = center.location();
+const history = () => [...center.history(), ...(center.location() === firstLocation ? earlier : [])];
+listen();
+
+/** Hands the frame its records, and answers its events. */
+function listen() {
+    app.location = center.location();
+    app.locations = center.locations();
     app.data = center.data();
-    app.undoable = saver.undoable();
-    // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens.
-    const said = change.type === 'undo'
-        ? (result.ok ? `${result.said} (until reload)` : `Not undone: ${result.message}`)
-        : (result.ok ? 'Saved (until reload).' : `Not saved: ${result.message}`);
-    status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
-    // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
-    // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
-    if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${result.message}`, result.draftProblem].filter(Boolean).join(' ') };
-    if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : result.message, said: result.said ?? null };
-});
+    app.today = DEMO_DATE;
+    app.addEventListener('switchlocation', (e) => showLocation(e.detail.id));
+    app.addEventListener('addlocation', (e) => {
+        const { name, token } = e.detail;
+        const answer = door.apply({ ...newLocationChange(name, center.data(), door.now()), location: center.location() });
+        if (answer.ok) showLocation(Object.values(answer.ids)[0]);
+        else app.saved = { token, ok: false, error: answer.message, said: null };
+    });
+    app.addEventListener('needdata', (e) => {
+        // The synthetic center's usual weeks cover every date already.
+        status.textContent = `Showing ${e.detail.date}.`;
+    });
+    app.addEventListener('needhistory', (e) => {
+        const { day, area } = e.detail;
+        const entries = history().filter((h) => h.day === day && (!area || h.area === area));
+        app.history = { day, area, entries: entries.slice(0, 200), more: entries.length > 200, me: ME, loading: false };
+    });
+    app.addEventListener('save', async (e) => {
+        const { change } = e.detail;
+        const result = await saver.save(change);
+        // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
+        if (!result || result.asked) {
+            if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
+            return;
+        }
+        app.data = center.data();
+        app.undoable = saver.undoable();
+        // Refused or saved, said in the banner as Kvell in Salesforce says it above the screens.
+        const said = change.type === 'undo'
+            ? (result.ok ? `${result.said} (until reload)` : `Not undone: ${result.message}`)
+            : (result.ok ? 'Saved (until reload).' : `Not saved: ${result.message}`);
+        status.textContent = [said, result.draftProblem].filter(Boolean).join(' ');
+        // A refusal's own words are said in the frame too, where the Salesforce frame's alert says
+        // them, since the screens only say that it wasn't saved (SHOW-134). An Undo says its own.
+        if (change.type !== 'undo' && (!result.ok || result.draftProblem)) app.notice = { text: [result.ok ? '' : `Not saved: ${result.message}`, result.draftProblem].filter(Boolean).join(' ') };
+        if (change.token) app.saved = { token: change.token, ok: result.ok, error: result.ok ? null : result.message, said: result.said ?? null };
+    });
+}
+
+/** Another location (SHOW-137): its screens go first, sending what they hold, then a frame of its own stands in. */
+function showLocation(id) {
+    app.leaving = true;
+    setTimeout(() => {
+        keepDraftsApart(center.location(), id);
+        center.open(id);
+        const next = createElement('c-kvell-app', { is: KvellApp });
+        next.arrived = true;
+        app.replaceWith(next);
+        app = next;
+        listen();
+    });
+}
 // ?form=1 shows the teacher's time-off form as a teacher sees it from the link (FORM-1). Nothing is
 // sent; busy@example.invalid plays an address that has reached today's limit (FORM-9).
 if (new URLSearchParams(location.search).has('form')) {
@@ -95,7 +129,7 @@ if (new URLSearchParams(location.search).has('form')) {
 /** The banner's line about the center, and a picker that reloads the preview with another one. */
 function showPicker(chosen) {
     const header = document.querySelector('header');
-    header.querySelector('p').textContent = `${EXAMPLE_CENTERS[chosen].about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
+    header.querySelector('p').textContent = `${several ? 'Three locations: a small center, one of split shifts, and one just added.' : EXAMPLE_CENTERS[chosen].about} Invented, no Salesforce, no real people. Opens on Monday 7 December 2026; changes last until reload.`;
     const style = document.createElement('style');
     style.textContent = `.picker { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 .picker select { font: inherit; padding: 4px 8px; border: 1px solid #dcd9d2; border-radius: 8px; background: #ffffff; color: #2b2a27; }
@@ -105,7 +139,8 @@ function showPicker(chosen) {
     label.className = 'picker';
     label.append('Example center');
     const select = document.createElement('select');
-    for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen));
+    for (const [k, c] of Object.entries(EXAMPLE_CENTERS)) select.append(new Option(c.label, k, false, k === chosen && !several));
+    select.append(new Option('Three locations', LOCATIONS_KEY, false, several));
     select.addEventListener('change', () => {
         const url = new URL(window.location.href);
         url.searchParams.set('center', select.value);

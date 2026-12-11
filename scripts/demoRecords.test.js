@@ -77,3 +77,12 @@ describe('demo records', () => {
         expect([...new Set(files.map((f) => f.sobject))].sort()).toEqual([...KVELL_OBJECTS].sort());
     });
 });
+
+describe('DATA-40 a loaded center\'s records name its location', () => {
+    test('the center first, then everything that names its location, by reference to it', () => {
+        const files = demoTreeFiles(demoCenter());
+        expect([files[0].sobject, files[0].records[0].attributes.referenceId]).toEqual(['Kvell_Center__c', 'center']);
+        const named = new Set(['Kvell_Age_Group__c', 'Kvell_Room__c', 'Kvell_Teacher__c', 'Kvell_Special_Day__c', 'Kvell_Program__c', 'Kvell_Program_Day__c', 'Kvell_Message_Template__c']);
+        for (const f of files) for (const r of f.records) expect([f.sobject, r.Center__c]).toEqual([f.sobject, named.has(f.sobject) ? '@center' : undefined]);
+    });
+});

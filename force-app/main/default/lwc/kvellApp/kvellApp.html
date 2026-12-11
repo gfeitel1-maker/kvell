@@ -14,6 +14,11 @@
                 <button class="kv-button kv-button_secondary kv-focus menu-button" data-action="menu" aria-haspopup="dialog" aria-expanded={menuExpanded} onclick={openMenu}>
                     <svg class="menu-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"></path></svg>Menu
                 </button>
+                <select lwc:if={hasLocations} class="kv-select location" data-action="location" aria-label={locationWord} disabled={leaving} onchange={chooseLocation}>
+                    <template for:each={locationChoices} for:item="l">
+                        <option key={l.id} value={l.id} selected={l.selected}>{l.name}</option>
+                    </template>
+                </select>
                 <h1 class="title kv-focus" tabindex="-1">{title}</h1>
                 <span lwc:if={dateLabel} class="date" aria-live="polite">{dateLabel}</span>
                 <!-- Search at the top, on every screen (D94, SHOW-65); Ctrl/Cmd+K comes here (SHOW-67). -->
@@ -111,7 +116,7 @@
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>
                 <c-kvell-to-send lwc:if={isToSend} data={data} today={today} saved={saved} message-id={target.messageId} write={target.write} onsave={passSave} onnavigate={navigate}></c-kvell-to-send>
                 <c-kvell-history lwc:if={isHistory} data={data} today={today} history={history} onneedhistory={passNeedHistory}></c-kvell-history>
-                <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
+                <c-kvell-setup lwc:if={isSetup} data={data} today={today} saved={saved} locations={locations} onsave={passSave} onaddlocation={passAddLocation} onnavigate={navigate} onopenday={openDay}></c-kvell-setup>
                 <c-kvell-room-week lwc:if={isRoom} data={data} today={today} room-id={target.roomId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-room-week>
                 <c-kvell-teacher-week lwc:if={isTeacher} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-teacher-week>
             </template>

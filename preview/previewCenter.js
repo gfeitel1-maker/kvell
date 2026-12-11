@@ -4,7 +4,8 @@
  * sequence (kvellSave) with the door as its adapter, so a change in the preview saves, is refused,
  * drafts messages, is kept in the history and is undone as in Salesforce. Nothing leaves the page.
  *
- * previewCenter(data, { me, users, today, start }) -> { door, saver, data(), read(), history() }
+ * previewCenter(data, { me, users, today, at }) -> { door, saver, data(), read(), history(),
+ * location(), locations(), open(id) }
  */
 import { toCenterData } from 'c/kvellRecords';
 import { saveSequence } from 'c/kvellSave';
@@ -23,13 +24,18 @@ export function sendInPreview(message, teacher) {
 }
 
 export function previewCenter(start, { me, users = {}, today, at = Date.now() }) {
-    const door = memoryDoor(recordsOf(start), { start: at, me, users });
+    // Several locations (D119) come as a list, one center's data each; nothing else changes.
+    const door = memoryDoor(Array.isArray(start) ? recordsOfLocations(start) : recordsOf(start), { start: at, me, users });
+    let here = null; // the location shown
+    let locations = [];
     let data = null;
     let seen = null;
 
     /** The records read again from the door, as Kvell in Salesforce reads them (HIST-3). */
     function read() {
-        const answer = door.load();
+        const answer = door.load(null, null, here);
+        here = answer.location;
+        locations = answer.locations;
         data = { ...toCenterData(answer.records), me };
         seen = answer.now;
         return data;
@@ -39,17 +45,36 @@ export function previewCenter(start, { me, users = {}, today, at = Date.now() })
     function history() {
         const undone = new Set(door.history.map((h) => h.undoes).filter(Boolean));
         return door.history
+            .filter((h) => h.location === here)
             .map((h) => ({ id: h.id, byId: h.byId, by: h.byId === me ? 'You' : h.by, at: h.at, day: today, label: h.label, area: h.area, action: h.action, undone: undone.has(h.id) }))
             .reverse();
     }
 
-    const saver = saveSequence({
-        apply: (change) => door.apply(change),
+    const newSaver = () => saveSequence({
+        apply: (change) => door.apply(locations.length > 1 ? { ...change, location: here } : change),
         send: (ids, label) => door.send(ids, label, { deliver: sendInPreview }),
         reload: () => read(),
         held: () => ({ data, seen }),
         today: () => today
     });
+    /** Another location shown (SHOW-137): its records, its history and an Undo of its own. */
+    function open(id) {
+        here = id;
+        saver = newSaver();
+        return read();
+    }
+
+    let saver = newSaver();
     read();
-    return { door, saver, read, history, data: () => data };
+    return { door, read, history, open, data: () => data, location: () => here, locations: () => locations, saver: { save: (change) => saver.save(change), undoable: () => saver.undoable() } };
+}
+
+/** Several locations' records in one Salesforce: each record of `locations` ([{ id, data }]) says which it belongs to. */
+export function recordsOfLocations(locations) {
+    const all = {};
+    for (const { id, data } of locations) {
+        const records = recordsOf({ ...data, center: { ...data.center, id } });
+        for (const [list, rows] of Object.entries(records)) (all[list] ??= []).push(...rows.map((r) => ({ ...r, ...(list === 'centers' ? {} : { Center__c: id }) })));
+    }
+    return all;
 }

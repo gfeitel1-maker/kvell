@@ -35,7 +35,10 @@ export const DEFAULT_WORDS = Object.freeze({
     program: 'special program',
     programs: 'special programs',
     message: 'message',
-    messages: 'messages'
+    messages: 'messages',
+    // D119: one of several sites, each with its own rooms, teachers and ratios.
+    location: 'location',
+    locations: 'locations'
 });
 
 // Each term with a plural of its own among Kvell's words: singular key to plural key.
@@ -47,7 +50,8 @@ const PLURAL_KEYS = Object.freeze({
     reason: 'reasons',
     request: 'requests',
     program: 'programs',
-    message: 'messages'
+    message: 'messages',
+    location: 'locations'
 });
 const SINGULAR_KEYS = Object.freeze(Object.fromEntries(Object.entries(PLURAL_KEYS).map(([one, many]) => [many, one])));
 

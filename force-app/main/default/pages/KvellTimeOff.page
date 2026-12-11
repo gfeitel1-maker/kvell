@@ -19,7 +19,7 @@
             <noscript>This form needs JavaScript. Please turn it on, or contact your center's office.</noscript>
             <script>
                 $Lightning.use('c:kvellTimeOffFormApp', function () {
-                    $Lightning.createComponent('c:kvellTimeOffPage', {}, 'kvell-time-off');
+                    $Lightning.createComponent('c:kvellTimeOffPage', { location: '{!JSENCODE($CurrentPage.parameters.location)}' }, 'kvell-time-off');
                 });
             </script>
         </body>

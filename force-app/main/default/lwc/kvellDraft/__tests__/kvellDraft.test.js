@@ -1,7 +1,7 @@
 // The edited draft every editing screen keeps (D108). Every name here is invented.
 import {
     edited, hasChanges, changedFields, edit, sent, refused, putBack, follow, droppedWords, sameValues,
-    keep, kept, letGo, keptKeys, forgetKept
+    keep, kept, letGo, keptKeys, forgetKept, showDraftsOf, draftsAt
 } from 'c/kvellDraft';
 
 const ROOM = { id: 'r1', name: 'Pre-K', childCount: '12', active: true, ageGroupIds: ['g1', 'g2'] };
@@ -91,5 +91,19 @@ describe('SHOW-134 drafts kept while the admin is away', () => {
         expect(kept('rooms:room:r1')).toBeNull();
         letGo('teachers:t1');
         expect(keptKeys()).toEqual([]);
+    });
+});
+
+describe('SHOW-137 drafts wait at their own location', () => {
+    test('another\'s never show, and its own are there when it is shown again', () => {
+        const typed = edit(edited(ROOM), 'name', 'Birch name');
+        keep('rooms:new', typed);
+        showDraftsOf('birch', 'maple');
+        expect([kept('rooms:new'), keptKeys(), draftsAt()]).toEqual([null, [], 'maple']);
+        keep('rooms:new', edit(edited(ROOM), 'name', 'Maple name'));
+        showDraftsOf('maple', 'birch');
+        expect([kept('rooms:new'), draftsAt()]).toEqual([typed, '']);
+        showDraftsOf('birch', 'maple');
+        expect(kept('rooms:new').draft.name).toBe('Maple name');
     });
 });

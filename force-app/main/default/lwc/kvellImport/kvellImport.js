@@ -1,6 +1,7 @@
 import { LightningElement, api } from 'lwc';
 import { readSpreadsheet, fileBytes, writeWorkbook, toBase64, SheetError } from 'c/kvellSheets';
 import { word, Word, aWord } from 'c/kvellWords';
+import { draftsAt } from 'c/kvellDraft';
 import { planImport, templateSheets, phaseChanges, phaseOutcome, phaseLabel, sortedSections, PHASES } from './importPlan';
 
 let tokens = 0; // each phase's own token, so only the answer to it settles it
@@ -82,7 +83,7 @@ export default class KvellImport extends LightningElement {
 
     /** Where this import is shown: its review comes back there. */
     get place() {
-        return this.firstSetup ? 'firstSetup' : 'setup';
+        return `${draftsAt()}:${this.firstSetup ? 'firstSetup' : 'setup'}`;
     }
 
     /** The answer to a phase's token: the records hold what that phase saved, so the next phase goes, or the import stops and says why. */

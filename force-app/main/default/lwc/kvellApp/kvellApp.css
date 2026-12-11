@@ -51,6 +51,13 @@
     font-weight: 600;
 }
 
+/* With several locations, the one shown, and the way to another (SHOW-136). */
+.location {
+    width: auto;
+    max-width: 260px;
+    text-overflow: ellipsis;
+}
+
 /* The search at the top: a fixed width at the right of the title row, just before Undo. */
 .search {
     width: 280px;
@@ -276,6 +283,14 @@
         order: 5;
         flex-basis: 100%;
         font-size: var(--kv-text-sm);
+    }
+
+    /* The location has its own line under the title, so a long name never pushes Undo off. */
+    .location {
+        order: 4;
+        flex-basis: 100%;
+        max-width: none;
+        min-height: 44px;
     }
 
     .toolbar .search {

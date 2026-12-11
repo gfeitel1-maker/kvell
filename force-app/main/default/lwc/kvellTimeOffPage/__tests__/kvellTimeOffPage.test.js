@@ -22,3 +22,19 @@ describe('FORM-2 the public page holds only the form, sending through Kvell\'s A
         expect(sendForm).toHaveBeenCalledWith(request);
     });
 });
+
+describe('FORM-22 the link\'s location goes with the request', () => {
+    test('as the link gave it, for Kvell\'s Apex to check; none when the link names none', async () => {
+        sendForm.mockResolvedValue({ outcome: 'sent', errors: {} });
+        const el = createElement('c-kvell-time-off-page', { is: KvellTimeOffPage });
+        el.location = 'c2';
+        document.body.appendChild(el);
+        const form = el.shadowRoot.querySelector('c-kvell-time-off-form');
+        await form.sendRequest({ email: 'pat@example.invalid' });
+        expect(sendForm.mock.calls.at(-1)[0]).toEqual({ email: 'pat@example.invalid', location: 'c2' });
+        el.location = '';
+        await form.sendRequest({ email: 'pat@example.invalid' });
+        expect(sendForm.mock.calls.at(-1)[0].location).toBeUndefined();
+        expect(el.shadowRoot.children).toHaveLength(1);
+    });
+});

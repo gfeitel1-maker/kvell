@@ -90,6 +90,24 @@ export default class KvellApp extends LightningElement {
         this.printing = false;
     };
 
+    @api location; // the id of the location shown (D119)
+    @api locations = []; // every location the admin can open: [{ id, name }]; its name and the switch show only with several
+    @api arrived = false; // shown by switching: focus starts on the title
+    _leaving = false;
+
+    /** On the way to another location: the screens go, sending or keeping what they hold (SHOW-137). */
+    @api
+    get leaving() {
+        return this._leaving;
+    }
+    set leaving(value) {
+        this._leaving = Boolean(value);
+        if (!this._leaving) return;
+        this.menuOpen = false;
+        this.cover = quiet(this.cover);
+        this.update({ request: null });
+    }
+
     @api history; // the History screen's entries, from whatever holds the records (R16)
     @api undoable; // what Undo would take back next: { label }, or null (R15)
     frameNote = ''; // what Undo did, or whose changes just arrived (HIST-9, HIST-11)
@@ -97,6 +115,7 @@ export default class KvellApp extends LightningElement {
     _notice;
 
     connectedCallback() {
+        if (this.arrived) this.focusNext = 'title';
         this.clockTimer = setInterval(() => {
             const minute = Math.floor(Date.now() / 60000);
             if (minute !== this.minute && this.isDay && this.state.date === this.state.today) this.minute = minute;
@@ -175,6 +194,36 @@ export default class KvellApp extends LightningElement {
         if (event.key !== 'Escape' || !this.menuOpen) return;
         event.stopPropagation();
         this.closeMenu();
+    }
+
+    // ---------- locations (SHOW-136, SHOW-137) ----------
+
+    get hasLocations() {
+        return (this.locations ?? []).length > 1;
+    }
+
+    get locationChoices() {
+        return this.locations.map((l) => ({ ...l, selected: l.id === this.location }));
+    }
+
+    get locationWord() {
+        return Word('location', this.words);
+    }
+
+    /** Another location chosen: whatever holds the records shows it. Only an import still saving says so and stays (SHOW-35). */
+    chooseLocation(event) {
+        const id = event.target.value;
+        const label = this.locations.find((l) => l.id === id)?.name ?? '';
+        if (this.mustStay(`location:${id}`, label)) {
+            event.target.value = this.location;
+            return;
+        }
+        this.dispatchEvent(new CustomEvent('switchlocation', { detail: { id } }));
+    }
+
+    /** Setup's Add a location, passed on as asked (SETUP-98). */
+    passAddLocation(event) {
+        this.dispatchEvent(new CustomEvent('addlocation', { detail: event.detail }));
     }
 
     /**
@@ -399,7 +448,7 @@ export default class KvellApp extends LightningElement {
     }
 
     get isWaiting() {
-        return !this.state.data;
+        return !this.state.data || this.leaving;
     }
 
     get isHome() {
@@ -952,7 +1001,8 @@ export default class KvellApp extends LightningElement {
 
     renderedCallback() {
         // Words a screen left as it went (a Send it didn't make): said in the frame (SHOW-134).
-        const notes = takeFrameNotes();
+        // Not on the way to another location: the frame there says them.
+        const notes = this.leaving ? [] : takeFrameNotes();
         if (notes.length) this.frameNote = notes.join(' ');
         // While a sheet is open, everything behind it is out of reach of the keyboard and screen readers.
         this.template.querySelector('.main').inert = this.menuOpen || this.coverSheet;

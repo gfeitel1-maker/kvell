@@ -66,6 +66,22 @@
                         <span class="kv-label">{notSavedYet}</span>
                     </template>
                 </div>
+                <template lwc:if={canAddLocation}>
+                    <div lwc:if={addingLocation} class="fields">
+                        <div class="kv-field wide">
+                            <label for="new-location">{newLocationLabel}</label>
+                            <input id="new-location" class="kv-input new-location" value={newLocation} maxlength="80" aria-required="true" aria-invalid={locationInvalid} aria-describedby={locationDescribed} oninput={typeLocation} onkeydown={locationKey} />
+                            <span lwc:if={locationError} id="location-error" class="kv-error">{locationError}</span>
+                        </div>
+                    </div>
+                    <div class="kv-actions">
+                        <template lwc:if={addingLocation}>
+                            <button class="kv-button kv-focus" data-action="add-location" onclick={addLocation}>{addLocationLabel}</button>
+                            <button class="kv-button kv-button_secondary kv-focus" data-action="cancel-location" onclick={closeLocation}>Cancel</button>
+                        </template>
+                        <button lwc:else class="kv-button kv-button_secondary kv-focus" data-action="open-location" onclick={openLocation}>{addLocationLabel}</button>
+                    </div>
+                </template>
             </template>
 
             <template lwc:if={isWords}>
