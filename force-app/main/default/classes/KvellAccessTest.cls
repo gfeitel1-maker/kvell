@@ -281,6 +281,27 @@ private class KvellAccessTest {
         }
     }
 
+    // ACCESS-44
+    @IsTest
+    static void aLocationRestoredFromTheRecycleBinIsSharedAgainOnlyIfItIsEveryAdmins() {
+        isPrivate();
+        Kvell_Center__c open = bare('Open Example');
+        Kvell_Center__c limited = bare('Limited Example');
+        insert new List<Kvell_Center__c>{ open, limited };
+        update new Kvell_Center__c(Id = open.Id, Only_People_Chosen__c = false);
+        Assert.areEqual(1, everyoneShares(open.Id));
+        // Salesforce brings back what was shared as it was deleted; Kvell's own share is there even when that wasn't.
+        delete [SELECT Id FROM Kvell_Center__Share WHERE ParentId = :open.Id AND RowCause = 'Every_Kvell_Admin__c'];
+        Assert.areEqual(0, everyoneShares(open.Id));
+        delete new List<Kvell_Center__c>{ open, limited };
+        undelete new List<Kvell_Center__c>{ open, limited };
+        Assert.areEqual(1, everyoneShares(open.Id));
+        Assert.areEqual(0, everyoneShares(limited.Id));
+        System.runAs(who('Sam')) {
+            Assert.areEqual('Open Example', [SELECT Name FROM Kvell_Center__c WITH USER_MODE].Name);
+        }
+    }
+
     private static Kvell_Center__c bare(String name) {
         return new Kvell_Center__c(Name = name, Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0), Open_Weekdays__c = 'Monday', Time_Zone__c = 'America/New_York');
     }
@@ -495,7 +516,7 @@ private class KvellAccessTest {
         for (Map<String, Object> p : listed(who('Oakley'), mapleId).values()) Assert.areEqual(true, p.get('opens'), String.valueOf(p));
     }
 
-    // ACCESS-43
+    // ACCESS-43 HIST-24
     @IsTest
     static void theOwnerCanBePutOutAndItPassesToTheOverseerWhoDidIt() {
         walls();
@@ -506,6 +527,7 @@ private class KvellAccessTest {
         Map<String, Object> done = sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => sam });
         Assert.areEqual(true, done.get('ok'), String.valueOf(done));
         Assert.areEqual(who('Oakley').Id, [SELECT OwnerId FROM Kvell_Center__c WHERE Id = :mapleId].OwnerId);
+        Assert.areEqual('A change, and took over as its owner', [SELECT Label__c FROM Kvell_Change__c WHERE Id = :(Id) done.get('entryId')].Label__c);
         System.runAs(who('Sam')) {
             Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE]);
         }
@@ -515,7 +537,8 @@ private class KvellAccessTest {
         Assert.areEqual(null, listed(who('Oakley'), mapleId).get('Sam').get('how'));
         // Putting out anyone else leaves the owner.
         choose('Sam', mapleId);
-        sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => sam });
+        done = sent(who('Oakley'), mapleId, new Map<String, Object>{ 'remove' => sam });
+        Assert.areEqual('A change', [SELECT Label__c FROM Kvell_Change__c WHERE Id = :(Id) done.get('entryId')].Label__c);
         Assert.areEqual(who('Oakley').Id, [SELECT OwnerId FROM Kvell_Center__c WHERE Id = :mapleId].OwnerId);
     }
 

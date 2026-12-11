@@ -113,17 +113,12 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
 
     /**
      * The active Salesforce users holding Kvell Admin whose address sent it (compared without case):
-     * none, and it isn't taken. Read in system mode: who holds the set (ACCESS-1, ACCESS-25) is a check,
-     * never shown, and the user the address runs as need not be able to read other users' assignments.
+     * none, and it isn't taken. KvellAccess answers, without sharing: who holds the set (ACCESS-1, ACCESS-25)
+     * is a check, never shown, and the user the address runs as need not be able to see other users.
      */
     @TestVisible
     private static Set<Id> admins(String address) {
-        Set<Id> found = new Set<Id>();
-        if (String.isBlank(address)) return found;
-        String wanted = address.trim();
-        Set<Id> holders = KvellAccess.holders(KvellAccess.ADMIN_SET);
-        for (User u : [SELECT Id FROM User WHERE Id IN :holders AND Email = :wanted WITH SYSTEM_MODE]) found.add(u.Id);
-        return found;
+        return String.isBlank(address) ? new Set<Id>() : KvellAccess.holders(KvellAccess.ADMIN_SET, address.trim());
     }
 
     /**

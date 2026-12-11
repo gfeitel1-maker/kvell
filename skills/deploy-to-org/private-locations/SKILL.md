@@ -32,7 +32,8 @@ the Kvell already there would offer its first setup.
 
    It holds no Apex, so Salesforce runs no tests for it, in production either; don't add
    `--test-level NoTestRun`, which production refuses. Every location stays open to every Kvell admin as
-   far as Kvell goes: the new box on it is unticked.
+   far as Kvell goes: the new box on it is unticked. Salesforce may take about 30 seconds after the deploy says it
+   succeeded to make locations private; go straight on to step 3 all the same.
 3. **Share the locations already there, straight away.** As a Salesforce administrator:
 
    ```sh
@@ -52,7 +53,7 @@ the Kvell already there would offer its first setup.
    sf data query --target-org kvell --query "SELECT Id, Name FROM Kvell_Center__c WHERE Only_People_Chosen__c = false"
    ```
 
-   The first must say `Private`. Every location the fourth lists must be a `ParentId` in the third, with AccessLevel `Edit` and a
+   The first must say `Private`; if it says `ReadWrite`, Salesforce hasn't finished yet (step 2): ask it again. Every location the fourth lists must be a `ParentId` in the third, with AccessLevel `Edit` and a
    `UserOrGroupId` that is the Id the second gives (All Internal Users; compare the Ids, since Salesforce may
    leave that group's name blank). If one is missing, do step 3 again. If that doesn't put it right, stop
    and go back: a person opens Setup, **Sharing Settings**, **Edit**, sets Kvell Center to **Public
@@ -69,8 +70,9 @@ the Kvell already there would offer its first setup.
    Kvell Admin and not Kvell Overseer opens Kvell: their locations are there. With several locations,
    Setup lists "Who can open this location".
 
-What has been checked, all of it check-only: step 2's deploy; and everything else, the script in step 3
-too, as tests against a copy of Kvell whose locations were new and so private from the start, which is
-also what an org with no Kvell meets. Not checked: any of it for real; how long Salesforce takes in step
-2; that the script may run in step 3 as anyone but a Salesforce administrator; a production org; and
-installing Kvell as an unmanaged package.
+What has been checked, for real, in the `kvell` org: step 2's deploy succeeded, and Salesforce made the
+center private about 30 seconds after it, so step 4's first question answered `ReadWrite` until then;
+step 3's script ran before that had finished, and its share was still there after; step 5's deploy passed
+all 155 tests, and the separate run 165 of 165. Not checked yet: a production org; installing Kvell as an
+unmanaged package; a person opening the screens; and that the script may run in step 3 as anyone but a
+Salesforce administrator.

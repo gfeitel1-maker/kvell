@@ -150,6 +150,12 @@ public without sharing class KvellAccess {
         return people;
     }
 
+    /** Those of them whose email address this is (compared without case), whoever asks: for code alone, never a screen. */
+    public static Set<Id> holders(String setName, String email) {
+        Set<Id> people = holders(setName);
+        return new Map<Id, User>([SELECT Id FROM User WHERE Id IN :people AND Email = :email WITH SYSTEM_MODE]).keySet();
+    }
+
     /** What Salesforce itself says, whatever the reason (a share made in Salesforce, a role, a wider permission). */
     private static Boolean canOpen(Id person, Id location) {
         List<UserRecordAccess> found = [SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :person AND RecordId = :location WITH SYSTEM_MODE];

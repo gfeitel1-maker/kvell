@@ -310,6 +310,7 @@ export default class KvellSalesforceApp extends LightningElement {
                 this.letOut(last, { from, to });
                 return;
             }
+            const back = Boolean(this.shut); // let back in (ACCESS-47)
             this.shut = '';
             this.nowhere = false;
             this.locations = answer?.locations ?? [];
@@ -342,6 +343,8 @@ export default class KvellSalesforceApp extends LightningElement {
             this.seen = answer?.now ?? null;
             this.since = this.seen;
             this.failed = null;
+            // All locations, on screen meanwhile, held nothing or what couldn't be read (SHOW-141).
+            if (back && this.reading) this.readAll();
         } catch (e) {
             if (ticket === this.latest) {
                 this.error = messageOf(e);

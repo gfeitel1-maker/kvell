@@ -450,7 +450,7 @@ describe('Salesforce files', () => {
     test('ACCESS-42 ACCESS-44 a location not kept to the people chosen is shared by Kvell\'s own trigger, with everyone inside the org and nobody outside, and a share that fails is never passed over', () => {
         expect(fs.existsSync(path.join(root, 'sharingRules'))).toBe(false); // an unmanaged package may not carry one
         const trigger = fs.readFileSync(path.join(root, 'triggers/KvellCenter.trigger'), 'utf8');
-        expect(trigger).toMatch(/on Kvell_Center__c \(before insert, after insert, after update, before delete\)/);
+        expect(trigger).toMatch(/on Kvell_Center__c \(before insert, after insert, after update, before delete, after undelete\)/);
         const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
         const share = apex.slice(apex.indexOf('static void share('), apex.indexOf('/** Text as a person'));
         expect(share).toContain("[SELECT Id FROM Group WHERE Type = 'Organization' WITH SYSTEM_MODE]");
@@ -541,6 +541,14 @@ describe('Salesforce files', () => {
         expect(site).toMatch(/<active>false<\/active>/);
         expect(site).toMatch(/<indexPage>KvellTimeOff<\/indexPage>/);
         expect(site).toMatch(/<clickjackProtectionLevel>SameOriginOnly<\/clickjackProtectionLevel>/);
+    });
+
+    test('ACCESS-25 who sent a forwarded email is looked up without sharing, so an admin is known even where Users are private, and no screen can ask', () => {
+        expect(fs.readFileSync(path.join(root, 'classes/KvellRequestEmail.cls'), 'utf8')).not.toMatch(/\bFROM (User|PermissionSetAssignment)\b/i);
+        const apex = fs.readFileSync(path.join(root, 'classes/KvellAccess.cls'), 'utf8');
+        expect(apex).toMatch(/public without sharing class KvellAccess/);
+        expect([...apex.matchAll(/@AuraEnabled[^\n]*\s+public static \S+(?: \S+)? (\w+)\(/g)].map((m) => m[1])).toEqual(['whoCanOpen']);
+        expect(apex).not.toMatch(/@(RestResource|Http|InvocableMethod|RemoteAction)|\b(global|webservice)\b/i);
     });
 
     test('ACCESS-26 Kvell\'s email service runs its handler, takes no attachments, and drops mail whose sender can\'t be proved', () => {

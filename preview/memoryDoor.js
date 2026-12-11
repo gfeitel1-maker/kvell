@@ -288,6 +288,7 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const touched = [];
         const made = {};
         const takenOff = new Set();
+        let { label } = change;
         for (const step of steps) {
             if (step.op === 'cover') touched.push(cover(step, seen, made));
             else if (step.op === 'create') touched.push(create(step, made));
@@ -296,11 +297,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
                 touched.push(update(step, seen, made));
             } else if (step.op === 'delete') touched.push(...del(step, seen, takenOff));
             else if (step.op === 'links') touched.push(...links(step, seen, made));
-            else if (step.op === 'whoOpens') touched.push(whoOpens(step, seen));
+            else if (step.op === 'whoOpens') {
+                touched.push(whoOpens(step, seen));
+                if (touched.at(-1).after.owner) label += ', and took over as its owner';
+            }
             else throw refused('Kvell doesn\'t know how to make that change.');
         }
         stay(touched); // what the steps took with them, too
-        const entryId = log(change.label, change.area, change.action, change.group, touched, null);
+        const entryId = log(label, change.area, change.action, change.group, touched, null);
         return { ok: true, entryId, ids: made };
     }
 
