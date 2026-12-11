@@ -269,11 +269,14 @@ private class KvellAccessTest {
             insert bare('Sam Example');
             Assert.areEqual(KvellAnswers.NO_ACCESS, refusal(change(cedarId, new List<Object>{ removal })), 'theirs only to read');
         }
-        insert new Kvell_Change__c(Center__c = cedarId, Label__c = 'Added Toddlers', Area__c = 'Setup', Action__c = 'Added');
+        Kvell_Change__c since = new Kvell_Change__c(Center__c = cedarId, Label__c = 'Added Toddlers', Area__c = 'Setup', Action__c = 'Added');
+        insert since;
+        Test.setCreatedDate(since.Id, Datetime.now().addMinutes(5)); // after `seen`, as Cedar's own record isn't
         System.runAs(who('Blake')) {
-            Map<String, Object> late = change(cedarId, new List<Object>{ removal }, Datetime.now().addMinutes(-5));
+            Map<String, Object> late = change(cedarId, new List<Object>{ removal });
             Assert.areEqual('changed', late.get('kind'), String.valueOf(late));
         }
+        delete since;
         Integer elsewhere = [SELECT COUNT() FROM Kvell_Age_Group__c WHERE Center__c != :cedarId];
         System.runAs(who('Dana')) {
             Assert.areEqual(GONE + ' Nothing was saved.', refusal(change(cedarId, new List<Object>{ removal })), 'not theirs to open');

@@ -216,3 +216,12 @@ test('SETUP-60 with several locations, what is missing is the one shown\'s, by n
     expect(lead(empty())).toBe("New Center has no rooms or teachers yet, so Kvell can't plan a day there. These steps load it, by hand or from a spreadsheet. Leave whenever you like: each step shows what Kvell already holds when you come back.");
     expect(lead({ ...smallCenter(), center: CENTER })).toMatch(/^New Center now has rooms and teachers\. /);
 });
+
+test('SETUP-103 the first setup offers to remove the location, but never while an import is open, which may be saving into it', async () => {
+    const locations = [{ id: 'a', name: 'New Center' }, { id: 'b', name: 'Maple Example' }];
+    const el = mount('c-kvell-first-run', KvellFirstRun, { data: empty({ ...CENTER, id: 'a' }), today: MONDAY, locations });
+    expect($(el, 'c-kvell-remove-location')).not.toBeNull();
+    $(el, '[data-action="import"]').click();
+    await flush();
+    expect($(el, 'c-kvell-remove-location')).toBeNull();
+});
