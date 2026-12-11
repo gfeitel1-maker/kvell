@@ -17,7 +17,6 @@
 
             <template lwc:if={isCenter}>
                 <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>The center</h2></div>
-                <p class="kv-label intro">The center's name, usual hours, the days it opens, and its time zone (Kvell works out "today" from it).</p>
                 <div class="fields">
                     <div class="kv-field wide">
                         <label for="center-name">Name (required)</label>
@@ -34,7 +33,7 @@
                                 <label key={day.key} class="kv-check"><input type="checkbox" class="kv-focus" data-day={day.key} checked={day.checked} aria-invalid={day.invalid} aria-describedby={day.describedBy} onchange={toggleWeekday} />{day.name}</label>
                             </template>
                         </div>
-                        <p lwc:if={unknownWeekdays} class="kv-label unknown-days">An unknown day in the records is removed when the center next saves.</p>
+                        <p lwc:if={unknownWeekdays} class="kv-label unknown-days">An open day wasn't recognized and will be removed when you save.</p>
                     </fieldset>
                     <div class="kv-field wide">
                         <label for="timeZone-field">Time zone (required)</label>
@@ -48,14 +47,13 @@
                                 </template>
                             </optgroup>
                         </select>
-                        <span id="timeZone-hint" class="kv-label">Where the center is. Kvell works out "today" from it.</span>
                         <span lwc:if={errors.timeZone} id="timeZone-error" class="kv-error">{errors.timeZone}</span>
                     </div>
                     <div class="kv-field wide">
                         <label for="center-kvellEmail">Kvell's email address</label>
                         <!-- D101: a placeholder until whoever sets up Kvell makes the address (the steps are in skills/deploy-to-org, never on this screen). -->
                         <input id="center-kvellEmail" class="kv-input" type="email" data-field="kvellEmail" value={centerDraft.kvellEmail} maxlength="255" placeholder="Not set up yet." aria-invalid={invalid.kvellEmail} aria-describedby={described.kvellEmail} oninput={typeCenter} onchange={finishCenter} />
-                        <span id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
+                        <span lwc:if={kvellEmailHint} id="kvellEmail-hint" class="kv-label">{kvellEmailHint}</span>
                         <span lwc:if={errors.kvellEmail} id="kvellEmail-error" class="kv-error">{errors.kvellEmail}</span>
                     </div>
                 </div>
@@ -92,13 +90,13 @@
 
             <template lwc:if={isWords}>
                 <div class="kv-list-head"><h2 class="kv-title" tabindex="-1" data-heading>Words</h2></div>
-                <p class="kv-label intro">Kvell's words on every screen. Type the center's own word in a box to use it instead, or leave the box blank to keep Kvell's word, named under it. A word the center has changed is tagged Changed.</p>
+                <p class="kv-label intro">Use your center's own words.</p>
                 <div class="fields words">
                     <template for:each={wordRows} for:item="row">
                         <div key={row.key} class="kv-field word">
                             <label for={row.inputId}>{row.label}</label>
                             <input id={row.inputId} class="kv-input" data-key={row.key} value={row.value} maxlength="60" aria-invalid={row.invalid} aria-describedby={row.describedBy} oninput={typeWord} onchange={finishWord} />
-                            <span id={row.hintId} class="kv-label">{row.hint}</span>
+                            <span lwc:if={row.hint} id={row.hintId} class="kv-label">{row.hint}</span>
                             <span lwc:if={row.changed} id={row.changedId} class="kv-tag changed">Changed<span class="sr"> from Kvell's word</span></span>
                             <span lwc:if={row.error} id={row.errorId} class="kv-error">{row.error}</span>
                         </div>
@@ -144,7 +142,7 @@
                         </li>
                     </template>
                 </ol>
-                <p lwc:else class="kv-empty">None yet. Add the first below.</p>
+                <p lwc:else class="kv-empty">{reasonsEmpty}</p>
                 <div class="add-row">
                     <div class="kv-field add-field">
                         <label for="new-reason-field">{newReasonLabel}</label>
@@ -180,7 +178,7 @@
                     <span lwc:if={errors.channels} id="channels-error" class="kv-error">{errors.channels}</span>
                 </fieldset>
                 <div class="kv-field">
-                    <label for="defaultChannel-field">The default way (required)</label>
+                    <label for="defaultChannel-field">{defaultChannelLabel}</label>
                     <select id="defaultChannel-field" class="kv-select" data-field="defaultChannel" aria-required="true" aria-invalid={invalid.defaultChannel} aria-describedby={described.defaultChannel} onchange={chooseDefaultChannel} onblur={leaveDefaultChannel}>
                         <template for:each={defaultChannelChoices} for:item="c">
                             <option key={c.value} value={c.value} selected={c.selected}>{c.label}</option>
@@ -204,8 +202,8 @@
                     <h2 class="kv-title">Special days</h2>
                     <button class="kv-button kv-button_secondary kv-focus add-special" onclick={addSpecial}>Add special day</button>
                 </div>
-                <p class="kv-label intro">Close a whole day, or open late or close early, for the whole center or chosen {roomsWord}.</p>
-                <button class="kv-link kv-link_forward kv-focus to-calendar" data-action="calendar" onclick={openCalendar}>Set up the school year on the Calendar, or drop in the school's calendar</button>
+                <p class="kv-label intro">Days you close, open late or close early.</p>
+                <button class="kv-link kv-link_forward kv-focus to-calendar" data-action="calendar" onclick={openCalendar}>Set up the school year on the Calendar</button>
 
                 <!-- D109: the one special-day editor, the same as the Calendar's. -->
                 <c-kvell-special-day-editor lwc:if={editing} draft={specialDraft} errors={specialErrors} held={specialHeld} data={data} words={words} today={today}

@@ -4,5 +4,5 @@
     <active>true</active>
     <errorConditionFormula>(NOT(ISBLANK(Staff_Needed__c)) &amp;&amp; NOT(ISBLANK(Age_Group__c))) || (NOT(ISBLANK(Age_Group__c)) &amp;&amp; (ISBLANK(Child_Count__c) || Child_Count__c &lt; 1))</errorConditionFormula>
     <errorDisplayField>Staff_Needed__c</errorDisplayField>
-    <errorMessage>Give either how many staff it needs, or the age group it is for with how many children (1 or more), not both.</errorMessage>
+    <errorMessage>Enter a number of staff, or an age group and its number of children, not both.</errorMessage>
 </ValidationRule>

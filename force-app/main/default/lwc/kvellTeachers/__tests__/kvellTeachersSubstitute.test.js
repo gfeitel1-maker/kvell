@@ -26,7 +26,7 @@ describe('TEACH-50 a substitute role beside lead, assistant and float', () => {
         expect(namesIn(el, 'inactive')).toEqual(['Old Spare']);
         const head = $(el, '[data-group="substitutes"]');
         expect(head.getAttribute('aria-label')).toBe('Substitutes');
-        expect(head.querySelector('.hint').textContent).toBe('Called in to cover, so no usual schedule is needed.');
+        expect(head.querySelector('p')).toBeNull(); // the heading says it
         expect($(el, '.kv-row[data-id="t-sam"] .facts').textContent).toBe('No room · Substitute');
     });
 

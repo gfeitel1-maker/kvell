@@ -44,7 +44,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay(data);
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.textContent, b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['Print day', 'kv-button kv-button_secondary kv-button_small kv-focus', 'false', 'Print day', 'The day on one page, with no absence reason.']);
+        expect([b.textContent, b.className, b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['Print day', 'kv-button kv-button_secondary kv-button_small kv-focus', 'false', 'Print day', 'The day on one page.']);
         expect(q(el, 'c-kvell-print-plan')).toBeNull();
         b.click();
         await flush();
@@ -89,7 +89,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay({ ...smallCenter(), range: { from: TUESDAY, to: TUESDAY } });
         await goTo(el, 'previous');
         const b = button(el);
-        expect([b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['true', "Print day. This day's records aren't loaded yet.", "This day's records aren't loaded yet."]);
+        expect([b.getAttribute('aria-disabled'), b.getAttribute('aria-label'), b.title]).toEqual(['true', 'Print day. This day is still loading.', 'This day is still loading.']);
         b.click();
         await flush();
         expect([q(el, 'c-kvell-print-plan'), print.mock.calls.length]).toEqual([null, 0]);
@@ -108,7 +108,7 @@ describe('SETUP-96 Print day on Coverage', () => {
         const el = await renderDay({ ...data, center: { ...data.center, openTime: 'early' } });
         const b = button(el);
         expect(b.getAttribute('aria-disabled')).toBe('true');
-        expect(b.title).toMatch(/^Today can't be worked out: /);
+        expect(b.title).toMatch(/^Today can't be planned yet\. /);
         expect(b.getAttribute('aria-label')).toBe(`Print day. ${b.title}`);
         b.click();
         await flush();

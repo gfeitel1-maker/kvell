@@ -3,7 +3,7 @@
          (the kinds of file are in the picker and the button's description), small once a calendar is in,
          and the list read takes its place. -->
     <section class={importClass} aria-label="The school's calendar" ondragenter={dragEnter} ondragover={dragOver} ondragleave={dragLeave} ondrop={drop}>
-        <span id="drop-about" class="sr">A calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv). Kvell reads it on this computer; it isn't uploaded anywhere.</span>
+        <span id="drop-about" class="sr">A calendar file (.ics) or a spreadsheet (.xlsx or .csv).</span>
         <input type="file" class="file-input" accept=".ics,.xlsx,.xlsm,.csv,.tsv,text/calendar,text/csv" tabindex="-1" aria-hidden="true" onchange={fileChosen} />
         <!-- A file held over the list would replace it: the card says so while the file is there. -->
         <p lwc:if={replacing} class="replace-over" aria-hidden="true">Drop to replace this list</p>
@@ -16,7 +16,6 @@
                 </span>
             </div>
             <p lwc:if={fileProblem} class="kv-warning file-problem" role="alert">{fileProblem}</p>
-            <p class="kv-label review-intro">Read on this computer, not uploaded. Nothing is added until you add the days.</p>
             <ul lwc:if={review.notes.length} class="review-notes">
                 <template for:each={review.notes} for:item="n">
                     <li key={n.key} class="kv-label">{n.text}</li>
@@ -24,9 +23,9 @@
             </ul>
             <div lwc:if={review.hasRows} class="table-wrap">
                 <table class="kv-table events">
-                    <caption class="sr">Events in the file, with Kvell's guess for each</caption>
+                    <caption class="sr">Events in the file, and what to treat each as</caption>
                     <thead>
-                        <tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Kvell's guess</th></tr>
+                        <tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Treat as</th></tr>
                     </thead>
                     <tbody>
                         <template for:each={review.rows} for:item="r">

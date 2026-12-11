@@ -9,7 +9,7 @@ describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word
     test.each([
         ['badCount', "the child count can't be worked out", 'the child count needs fixing'],
         ['badStaffCount', "the staff it needs can't be worked out", 'the number of staff it needs must be a whole number'],
-        ['unclearNeed', "the staff it needs can't be worked out", 'give it either how many staff it needs or an age group with how many children'],
+        ['unclearNeed', "the staff it needs can't be worked out", 'enter a number of staff, or an age group and its number of children'],
         ['invalidRatio', "the ratio can't be worked out", 'the ratio needs fixing'],
         ['noAgeGroup', 'it has no age group', 'it has no age group; choose its age group'],
         ['missingAgeGroup', "its age group isn't on the list", "its age group isn't on the list; choose another"],
@@ -21,7 +21,7 @@ describe('R6 R12 R28 why a need is unknown: the plan says, the screens only word
     test('every reason the rules give has its words, in the center\'s words', () => {
         for (const reason of NEED_UNKNOWN_REASONS) expect(needUnknownWords({ needUnknown: reason }, {}).fix).not.toBe('check its setup');
         expect(needUnknownWords({ needUnknown: 'missingAgeGroup' }, { ageGroup: 'class' }).why).toBe("its class isn't on the list");
-        expect(needUnknownWords({ needUnknown: 'unclearNeed' }, { ageGroup: 'age band' }).fix).toBe('give it either how many staff it needs or an age band with how many children');
+        expect(needUnknownWords({ needUnknown: 'unclearNeed' }, { ageGroup: 'age band' }).fix).toBe('enter a number of staff, or an age band and its number of children');
         expect(needUnknownWords({ needUnknown: 'invalidRatio' }, { ratio: 'rule' }).fix).toBe('the rule needs fixing');
     });
 });
@@ -103,7 +103,7 @@ describe('ACT-18 what is said once a cover is removed', () => {
         expect(coverRemovedText(pending, { ok: false, error: ' insufficient access rights on object id. ' }))
             .toBe("Cover for Avery Elmstead in Infants 3 wasn't removed: insufficient access rights on object id.");
         expect(coverRemovedText(pending, { ok: false, error: null }, { cover: 'sub' }))
-            .toBe("Sub for Avery Elmstead in Infants 3 wasn't removed: it could not be removed.");
+            .toBe("Sub for Avery Elmstead in Infants 3 wasn't removed: please try again.");
     });
 });
 

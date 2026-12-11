@@ -95,7 +95,7 @@ describe('Kvell in Salesforce', () => {
         await settle();
         inYear('[data-remove-placed="pd1"]').click();
         await settle();
-        expect(inYear('.covers-note').textContent).toBe('Its 1 cover goes with it: Ana Example, Sat, Dec 12.');
+        expect(inYear('.covers-note').textContent).toBe('1 cover will be removed too: Ana Example, Sat, Dec 12.');
         inYear('[data-confirm-placed="pd1"]').click();
         await settle();
         await settle();
@@ -209,13 +209,13 @@ describe('Kvell in Salesforce', () => {
         applyChange.mockRejectedValueOnce(undefined);
         save(el, cover);
         await settle();
-        expect(alertText(el)).toBe("Kvell can't tell whether that saved; check it, then Try again.");
+        expect(alertText(el)).toBe("That may not have saved. Please check before trying again.");
     });
 
     test('HIST-10 a problem Kvell can\'t explain is said with its support code, word for word', async () => {
         const el = render();
         await flush();
-        const said = 'Something went wrong, and nothing was saved. Try again; if it happens again, tell whoever supports Kvell at your center. For support: K7Q-4MX.';
+        const said = 'Something went wrong, and nothing was saved. Please try again. For support: K7Q-4MX.';
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'problem', message: said });
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', childCount: 10 }, token: 'p1' });
         await settle();
@@ -231,11 +231,11 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         applyChange.mockImplementationOnce(() => Promise.reject({ body: { message: 'Read timed out' } }));
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'slow-1' });
         await settle();
-        expect(app(el).saved).toMatchObject({ token: 'slow-1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." });
+        expect(app(el).saved).toMatchObject({ token: 'slow-1', ok: false, error: "That may not have saved. Please check before trying again." });
         sendMessages.mockImplementationOnce(() => Promise.reject({ body: { message: 'Read timed out' } }));
         save(el, { type: 'sendMessages', ids: ['m1'], token: 'send-1' });
         await settle();
-        expect(app(el).saved).toMatchObject({ token: 'send-1', ok: false, error: "Kvell can't tell whether it was sent; check Sent before sending it again." });
+        expect(app(el).saved).toMatchObject({ token: 'send-1', ok: false, error: "That may not have been sent. Please check Sent before sending again." });
         // A governor limit rolls everything back: a clear refusal, in Salesforce's words.
         applyChange.mockImplementationOnce(() => Promise.reject({ body: { message: 'System.LimitException: Apex CPU time limit exceeded' } }));
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'limit-1' });
@@ -253,11 +253,11 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         await flush();
         save(el, { type: 'nonsense', token: 'odd-1' });
         await settle();
-        expect(app(el).saved).toEqual({ token: 'odd-1', ok: false, error: "Kvell couldn't save that change. Nothing was saved.", said: null });
-        applyChange.mockImplementationOnce(() => Promise.resolve({ ok: false, kind: 'ask', message: 'Kvell asks first: this saves 6 records.' }));
+        expect(app(el).saved).toEqual({ token: 'odd-1', ok: false, error: "That change wasn't saved.", said: null });
+        applyChange.mockImplementationOnce(() => Promise.resolve({ ok: false, kind: 'ask', message: 'This saves 6 records.' }));
         save(el, { type: 'saveRecord', kind: 'room', record: { id: 'r1', name: 'Toddlers', childCount: 8, active: true, ageGroupIds: [] }, token: 'ask-1' });
         await settle();
-        expect(app(el).saved).toMatchObject({ token: 'ask-1', ok: false, error: 'Kvell asks first: this saves 6 records.' });
+        expect(app(el).saved).toMatchObject({ token: 'ask-1', ok: false, error: 'This saves 6 records.' });
     });
 
     test('the data says which dates it holds; a load already under way is not started twice', async () => {
@@ -303,7 +303,7 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         loadCenter.mockResolvedValue(loaded({ ...RECORDS, centers: [{ ...RECORDS.centers[0], Time_Zone__c: 'Eastern' }] }));
         const el = render();
         await flush();
-        expect(alertText(el)).toContain('time zone "Eastern"');
+        expect(alertText(el)).toBe("The center's time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.");
         expect(app(el).today).toBe('2026-12-08');
     });
 
@@ -409,12 +409,12 @@ describe('Kvell in Salesforce, the awkward moments', () => {
         loadCenter.mockRejectedValueOnce(new Error('Offline'));
         const el = render();
         await flush();
-        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'Kvell couldn\'t tell when your records were read. Reload the page and try again.' });
+        applyChange.mockResolvedValueOnce({ ok: false, kind: 'refused', message: 'That didn\'t go through. Please reload the page and try again.' });
         save(el, { type: 'removeRecord', kind: 'absence', id: 'a1' });
         await settle();
         expect(doorCalls()[0].seen).toBeNull();
         expect(loadCenter).toHaveBeenLastCalledWith({ fromDate: '2026-12-01', toDate: '2027-01-08' });
-        expect(alertText(el)).toBe('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+        expect(alertText(el)).toBe('That didn\'t go through. Please reload the page and try again.');
     });
 
     describe('HIST-2 TEACH-9 TEACH-11 a usual schedule changed in one action is one change, all or nothing, with one reload', () => {
@@ -491,8 +491,8 @@ describe('Kvell in Salesforce, the awkward moments', () => {
             save(el, { type: 'saveRecords', changes: [absence('2026-12-09'), request], token: 'accept-1' });
             await settle();
             // No network: whether it saved can't be told, said as such (SHOW-134).
-            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again.", said: null });
-            expect(alertText(el)).toBe("Kvell can't tell whether that saved; check it, then Try again.");
+            expect(app(el).saved).toEqual({ token: 'accept-1', ok: false, error: "That may not have saved. Please check before trying again.", said: null });
+            expect(alertText(el)).toBe("That may not have saved. Please check before trying again.");
         });
 
         test("ACT-13 a load asked for during a save's reload is waited for: the answer and the next change come only once records read after the save are held", async () => {
@@ -707,8 +707,24 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
         await flush();
         save(el, { type: 'addCover', cover: COVER, token: 'k2' });
         await settle();
-        expect(el.shadowRoot.querySelector('.error').textContent).toBe("The change is saved, but a message to a teacher couldn't be drafted: Insufficient access.");
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("A message couldn't be drafted: Insufficient access.");
         expect(app(el).saved).toEqual({ token: 'k2', ok: true, error: null, said: null });
+    });
+
+    test("SHOW-134 a draft nobody can tell was saved is never called a failure", async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
+        applyChange
+            .mockImplementationOnce(() => {
+                held = covered;
+                return Promise.resolve({ ok: true, entryId: 'e1', ids: {} });
+            })
+            .mockRejectedValueOnce({ body: { message: 'Read timed out' }, status: 0 });
+        const el = render();
+        await flush();
+        save(el, { type: 'addCover', cover: COVER, token: 'k4' });
+        await settle();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe('A message may not have been drafted. Please check To send.');
     });
 
     test('a refused change and its own drafting problem are both said', async () => {
@@ -725,7 +741,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
             .mockRejectedValueOnce({ body: { message: 'No drafts' } });
         save(el, { type: 'saveRecord', kind: 'cover', record: { id: 'v1', ...COVER }, token: 'k3' });
         await settle();
-        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one. The change is saved, but a message to a teacher couldn't be drafted: No drafts.");
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one. A message couldn't be drafted: No drafts.");
     });
 
     test("HIST-14 Send asks Kvell's Apex to send those messages with the words its history keeps, then loads again and answers the token; a refusal is said", async () => {
@@ -777,7 +793,7 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
         save(el, { type: 'undo', token: 'undo-3' });
         await settle();
         expect(applyChange).toHaveBeenCalledTimes(calls);
-        expect(app(el).saved).toEqual({ token: 'undo-3', ok: false, error: 'Nothing to undo since you opened Kvell.', said: null });
+        expect(app(el).saved).toEqual({ token: 'undo-3', ok: false, error: 'Nothing to undo.', said: null });
     });
 
     test('an undo refused because someone changed it since is said, and the next Undo goes to the change before; a problem keeps it', async () => {
@@ -790,7 +806,7 @@ describe('R15 HIST-7 HIST-8 HIST-9 Undo in Salesforce', () => {
         applyChange.mockRejectedValueOnce(new Error('Failed to fetch'));
         save(el, { type: 'undo', token: 'u1' });
         await settle();
-        expect(app(el).saved).toMatchObject({ token: 'u1', ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." });
+        expect(app(el).saved).toMatchObject({ token: 'u1', ok: false, error: "That may not have saved. Please check before trying again." });
         expect(doorCalls().at(-1).undo).toBe('e2');
         const said = 'Jordan changed Toddlers 1 at 9:20 AM after your change. Nothing was undone.';
         applyChange.mockResolvedValueOnce({ ok: false, kind: 'changed', message: said });
@@ -845,7 +861,7 @@ describe('HIST-11 D93 changes made elsewhere', () => {
         await settle();
         expect(changesSince).toHaveBeenCalledWith({ since: '2026-12-08T03:00:20.000Z' });
         expect(loadCenter).toHaveBeenCalledTimes(2);
-        expect(app(el).notice).toEqual({ text: "Jordan's changes are in: 2 covers added." });
+        expect(app(el).notice).toEqual({ text: 'Updated by Jordan: 2 covers added.' });
         // Told once: the same entries again (the same second) are not said again.
         changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:01:00.000Z', me: 'u1', entries: elsewhere });
         look();
@@ -871,7 +887,7 @@ describe('HIST-11 D93 changes made elsewhere', () => {
         changesSince.mockResolvedValueOnce({ now: '2026-12-08T03:01:00.000Z', me: 'u1', entries: [{ id: 'z1', area: 'Absences', action: 'Added', by: 'Dana', byId: 'u1' }] });
         look();
         await settle();
-        expect(app(el).notice).toEqual({ text: 'Your changes from another window are in: 1 absence recorded.' });
+        expect(app(el).notice).toEqual({ text: 'Updated from your other window: 1 absence recorded.' });
     });
 
     test('not asked while the tab is hidden, while a change is saving, or once Kvell is closed', async () => {

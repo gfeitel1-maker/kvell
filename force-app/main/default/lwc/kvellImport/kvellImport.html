@@ -3,8 +3,7 @@
         <p class="kv-status kv-label" role="status">{status}</p>
 
         <template lwc:if={isChoosing}>
-            <p class="intro">{intro}</p>
-            <p class="kv-label">{sheetsHint}</p>
+            <p class="intro">Fill in the template, then choose it here. You can review everything before it saves.</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="choose" aria-disabled={readingNow} onclick={chooseFile}>Choose a file</button>
                 <button class="kv-button kv-button_secondary kv-focus" data-action="template" onclick={downloadTemplate}>Download the template</button>
@@ -17,7 +16,7 @@
         </template>
 
         <template lwc:if={isReview}>
-            <h3 class="kv-title review-title" tabindex="-1">What Kvell will do with {fileNames}</h3>
+            <h3 class="kv-title review-title" tabindex="-1">Review {fileNames}</h3>
             <p lwc:if={nothingFound} class="kv-warning">{nothingFoundText}</p>
             <p lwc:else class="summary">{summary}</p>
             <template for:each={ignored} for:item="x">
@@ -71,7 +70,7 @@
                         <button lwc:if={s.adds.more} class="kv-button kv-button_text kv-focus" data-list={s.adds.key} onclick={showAll}>{s.adds.more}</button>
                     </template>
                     <template lwc:if={s.same.has}>
-                        <h5 class="part">Already the same, or left out</h5>
+                        <h5 class="part">No change</h5>
                         <ul class="lines kv-muted">
                             <template for:each={s.same.items} for:item="x"><li key={x.key}>{x.text}</li></template>
                         </ul>
@@ -80,7 +79,7 @@
                 </section>
             </template>
 
-            <p class="kv-label">Nothing is removed: {removedNote}</p>
+            <p class="kv-label">Only what's listed here will change.</p>
             <p class="kv-label messages-note">{messagesNote}</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-focus" data-action="save" aria-disabled={saveDisabled} aria-describedby="save-hint" onclick={save}>Save the import</button>
@@ -110,7 +109,7 @@
                     </ul>
                 </section>
             </template>
-            <p class="intro">{reportAgain}</p>
+            <p lwc:if={reportAgain} class="intro">{reportAgain}</p>
             <p class="kv-label messages-note">{messagesNote}</p>
             <div class="kv-actions actions">
                 <button class="kv-button kv-button_secondary kv-focus" data-action="again" onclick={startOver}>Import another file</button>

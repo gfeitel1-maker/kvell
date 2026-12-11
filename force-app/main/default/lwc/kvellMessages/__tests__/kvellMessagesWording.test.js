@@ -75,7 +75,7 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
     });
 
     test('a wording that is empty or uses a field the kind doesn\'t know is refused in words', () => {
-        expect(checkWording({ subject: '', body: '  ' }, { kind: 'change' }).body).toMatch(/can't be empty/);
+        expect(checkWording({ subject: '', body: '  ' }, { kind: 'change' }).body).toBe("The text can't be empty.");
         expect(checkWording({ subject: '{Mood}', body: 'Hi {Meeting time}' }, { kind: 'change' })).toEqual({
             subject: "{Mood} isn't a fill-in field. Use the fill-in fields above the box.",
             body: "{Meeting time} isn't a fill-in field. Use the fill-in fields above the box."
@@ -86,9 +86,9 @@ describe('MSG-44 Kvell\'s drafts start from the center\'s wording, its fill-in f
 
     test('a subject may use only first name, day and center: the fields that fill several lines are refused there; a filled subject is one line, cut to 255', () => {
         expect(checkWording({ subject: 'Your day: {What changed}', body: 'Hi' }, { kind: 'update' }).subject).toBe(
-            "{What changed} can't go in a subject: it fills several lines. Use it in the text, and {First name}, {Day} or {Center} here."
+            "{What changed} is too long for a subject. Please use it in the text."
         );
-        expect(checkWording({ subject: '{Where they are}', body: 'Hi' }, { kind: 'change' }).subject).toMatch(/^\{Where they are\} can't go in a subject/);
+        expect(checkWording({ subject: '{Where they are}', body: 'Hi' }, { kind: 'change' }).subject).toBe('{Where they are} is too long for a subject. Please use it in the text.');
         expect(oneLine('a\n b  c')).toBe('a b c');
         expect(oneLine('x'.repeat(300))).toHaveLength(255);
         // Defensive: a wording saved before this check still never makes a draft Salesforce refuses.
@@ -117,8 +117,8 @@ describe('MSG-46 MSG-47 a ready-made message: a name not another\'s, its own fie
         expect(fieldsProblem('x'.repeat(41))).toBe('Keep each fill-in field to 40 characters.');
         expect(fieldsProblem('{Time}')).toBe("Write a field's name without { and }: Time.");
         expect(fieldsProblem('day')).toBe('day is already a fill-in field.');
-        expect(fieldsProblem('Where they are')).toBe("Where they are is Kvell's own field for its messages about a change. Choose another name.");
-        expect(fieldsProblem('what  changed')).toBe("what changed is Kvell's own field for its messages about a change. Choose another name.");
+        expect(fieldsProblem('Where they are')).toBe("Where they are is already in use. Choose another name.");
+        expect(fieldsProblem('what  changed')).toBe("what changed is already in use. Choose another name.");
         expect(fieldsProblem('Meeting time')).toBe('');
     });
 });
@@ -155,7 +155,7 @@ describe('MSG-48 MSG-49 writing a message to any teachers: one draft each, nothi
 
     test('nothing is written without a teacher, a text, the day it says, or a box filled; each is said', () => {
         expect(checkWriting({ subject: '{Day}', body: ' ', teacherIds: [], date: '', values: {} })).toEqual({
-            teachers: 'Choose at least one teacher.', body: 'Write the message.', day: 'Choose the day: the text says {Day}.'
+            teachers: 'Choose at least one teacher.', body: 'Write the message.', day: 'Choose the day.'
         });
         expect(checkWriting({ subject: 'S', body: 'At {Meeting time}', teacherIds: ['t-ana'], values: { 'Meeting time': ' ' } })).toEqual({ 'field:Meeting time': 'Fill in Meeting time.' });
         expect(checkWriting({ subject: 'S', body: 'Hi {First name}', teacherIds: ['t-ana'] })).toEqual({});
@@ -163,16 +163,16 @@ describe('MSG-48 MSG-49 writing a message to any teachers: one draft each, nothi
         expect(checkWriting({ subject: '  ', body: 'Hi', teacherIds: ['t-ana'] })).toEqual({ subject: 'Write a subject.' });
         // Kvell's own fields for its drafts about a change are refused in a written message, not left as written.
         expect(checkWriting({ subject: 'S', body: 'Hi {where they are} {What changed}', teacherIds: ['t-ana'] })).toEqual({
-            body: "{where they are} and {What changed} are filled only in Kvell's own messages about a change. Take them out, or use another name."
+            body: "{where they are} and {What changed} can't be used here. Please remove them."
         });
     });
 
     test('filled for each teacher, a subject or text longer than Salesforce keeps is refused, naming the teacher', () => {
         const data = center();
         const out = writeMessages({ data, subject: 'At {Place}', body: 'Hi {First name}\n{Place}', teacherIds: ['t-ana', 't-ben'], values: { Place: 'x'.repeat(260) } });
-        expect(checkWritten(out, data)).toEqual({ subject: "Ana Example's subject would be 263 characters; Salesforce keeps 255. Shorten the subject or what fills it." });
+        expect(checkWritten(out, data)).toEqual({ subject: "The subject is too long for Ana Example. Please shorten it." });
         const long = writeMessages({ data, subject: 'S', body: '{Place}', teacherIds: ['t-ben'], values: { Place: 'y'.repeat(32769) } });
-        expect(checkWritten(long, data).body).toBe("Ben Sample's message would be 32769 characters; Salesforce keeps 32768. Shorten the text or what fills it.");
+        expect(checkWritten(long, data).body).toBe("The message is too long for Ben Sample. Please shorten it.");
         expect(checkWritten(writeMessages({ data, subject: 'S', body: 'B', teacherIds: ['t-ana'] }), data)).toEqual({});
         // A filled subject is one line.
         expect(writeMessages({ data, subject: 'A {Place}', body: 'B', teacherIds: ['t-ana'], values: { Place: 'two\nlines' } })[0].subject).toBe('A two lines');

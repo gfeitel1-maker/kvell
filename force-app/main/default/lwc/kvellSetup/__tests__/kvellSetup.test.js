@@ -56,7 +56,7 @@ async function answer(el, data, { ok = true, which = -1 } = {}) {
 
 // Each change carries its own token; what was asked for is the rest of it.
 const TOKEN = /^(setup|special)-\d+$/;
-const NOT_YET = 'Not saved yet. If Salesforce said no, its message is above; your changes are still here to try again.';
+const NOT_YET = 'Not saved yet';
 // The screen and the special-day editor inside it (D109), searched as one page.
 const roots = (el) => [el.shadowRoot, ...[...el.shadowRoot.querySelectorAll('c-kvell-special-day-editor')].map((e) => e.shadowRoot)];
 const $ = (el, selector) => roots(el).map((r) => r.querySelector(selector)).find(Boolean) ?? null;
@@ -163,7 +163,7 @@ describe('setup', () => {
         // No days set reads as Monday to Friday, as the rules read it (R2).
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, true, true, true, true, false, false]);
         await open(el, 'reasons');
-        expect($(el, '.kv-empty').textContent).toBe('None yet. Add the first below.');
+        expect($(el, '.kv-empty').textContent).toBe('No reasons yet.');
         await open(el, 'special');
         expect($(el, '.kv-empty').textContent).toBe('No special days yet.');
         const nothing = createElement('c-kvell-setup', { is: KvellSetup });
@@ -225,7 +225,7 @@ describe('setup', () => {
             'Enter a time.',
             'Use a time on a 5-minute mark, such as 7:30 or 7:35.',
             'Choose at least one day the center is open.',
-            '"Mars/Olympus" isn\'t a time zone Kvell recognises. Choose the center\'s time zone from the list.'
+            'Choose a time zone from the list.'
         ]);
         expect($(el, '[role="alert"]').textContent).toBe('5 things to fix before saving.');
         expect(focused(el)).toBe(field(el, 'name'));
@@ -252,12 +252,12 @@ describe('setup', () => {
         const el = render(center({ timeZone: 'EST' }));
         const sent = tokenedSaves(el, TOKEN);
         await click(el, '[data-save="center"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', '"EST" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose a time zone from the list.']);
         // A fixed offset has a slash but no daylight saving either.
         const offset = render(center({ timeZone: 'Etc/GMT+5' }));
         const offsetSent = tokenedSaves(offset, TOKEN);
         await click(offset, '[data-save="center"]');
-        expect(errors(offset)).toEqual(['One thing to fix before saving.', '"Etc/GMT+5" is a short form, which can get daylight saving wrong. Choose the center\'s time zone from the list.']);
+        expect(errors(offset)).toEqual(['One thing to fix before saving.', 'Choose a time zone from the list.']);
         expect([sent(), offsetSent()]).toEqual([[], []]);
         // Etc/UTC and "utc" are UTC: the list shows UTC, and a change saves its full name.
         for (const held of ['Etc/UTC', 'utc']) {
@@ -277,7 +277,7 @@ describe('setup', () => {
         const el = render(center({ openWeekdays: [1, 'Funday', 3] }));
         const sent = tokenedSaves(el, TOKEN);
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, false, true, false, false, false, false]);
-        expect($(el, '.unknown-days').textContent).toBe('An unknown day in the records is removed when the center next saves.');
+        expect($(el, '.unknown-days').textContent).toBe('An open day wasn\'t recognized and will be removed when you save.');
         await type(field(el, 'name'), 'Renamed');
         await leave(field(el, 'name'));
         expect(sent()[0].record.openWeekdays).toEqual([1, 3]);
@@ -307,7 +307,7 @@ describe('setup', () => {
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { name: 'Hill House', openTime: '08:00', closeTime: '17:00', openWeekdays: [1, 3], timeZone: 'America/Denver' } }]);
     });
 
-    test('SETUP-3 every one of Kvell\'s words, the center\'s own in an input, blank meaning Kvell\'s, named under the box; only changed words are saved', async () => {
+    test('SETUP-3 every one of Kvell\'s words, the center\'s own in an input, blank meaning Kvell\'s, its label; only changed words are saved', async () => {
         const data = center();
         // Every word a screen uses, "message" among them since messages were built (D86); time off,
         // request and requests wait until the screens that name them take them (U15).
@@ -325,10 +325,10 @@ describe('setup', () => {
         expect(shown).toContain('reasons');
         expect(shown.slice(-4)).toEqual(['message', 'messages', 'location', 'locations']);
         expect(inputs.map((i) => i.dataset.key)).toEqual(shown);
-        // No placeholder that could pass for a typed word (U17): Kvell's word is named under every box.
+        // No placeholder that could pass for a typed word (U17): Kvell's word is its label, and only a word that needs it has a hint under it.
         expect(inputs.map((i) => i.placeholder)).toEqual(shown.map(() => ''));
-        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label').textContent).slice(0, 3))
-            .toEqual(["Kvell's word: room", "Kvell's word: rooms (more than one)", "Kvell's word: age group"]);
+        expect(inputs.map((i) => i.closest('.word').querySelector('span.kv-label')?.textContent ?? null).slice(0, 3)).toEqual([null, 'More than one', null]);
+        expect(inputs.slice(0, 3).map((i) => Boolean(i.getAttribute('aria-describedby')?.includes('-hint')))).toEqual([false, true, false]);
         expect(inputs.slice(0, 2).map((i) => [i.closest('.kv-field').querySelector('label').textContent, i.value])).toEqual([['Room', 'classroom'], ['Rooms', 'classrooms']]);
         await type($(el, '[data-key="teacher"]'), ' educator ');
         await type($(el, '[data-key="lead"]'), 'lead');
@@ -345,7 +345,7 @@ describe('setup', () => {
         await click(el, '[data-action="default-words"]');
         // It asks first, and nothing changes until the admin says to put them back.
         expect([$(el, '.confirm p').textContent, $(el, '[data-key="rooms"]').value, focused(el).dataset.action])
-            .toEqual(["Put the center's 1 word back to Kvell's? Undo brings it back.", 'classrooms', 'defaults-yes']);
+            .toEqual(["Replace your word with Kvell's?", 'classrooms', 'defaults-yes']);
         expect(sent()).toEqual([]);
         await click(el, '[data-action="defaults-yes"]');
         expect([$(el, '.confirm'), $(el, '[data-key="rooms"]').value, $(el, '[data-action="default-words"]')]).toEqual([null, '', null]);
@@ -503,11 +503,11 @@ describe('setup', () => {
         await open(el, 'reasons');
         await type($(el, '.new-reason'), 'Sick');
         await click(el, '[data-action="add-reason"]');
-        expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first (under The center)."]);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first."]);
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'class');
         await leave($(el, '[data-key="room"]'));
-        expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first (under The center)."]);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', "Save the center's details first."]);
         expect(sent()).toEqual([]);
     });
 
@@ -666,17 +666,17 @@ describe('setup', () => {
             '3 things to fix before saving.',
             'Choose a date.',
             'Use 80 characters or fewer.',
-            'Choose closed all day, or an opening or closing time: a special day must change something.'
+            'Choose closed all day, or an opening or closing time.'
         ]);
         await type(special(el, 'date'), '2027-02-01');
         await type(special(el, 'label'), 'Odd day');
         const tries = [
             [['09:02', ''], ['Use a time on a 5-minute mark, such as 7:30 or 7:35.']],
             [['12:00', '10:00'], ['Closing must be after opening.']],
-            [['06:00', ''], ['The center usually opens at 7:00 AM. A special day can open later, not earlier.']],
-            [['', '19:00'], ['The center usually closes at 6:00 PM. A special day can close earlier, not later.']],
+            [['06:00', ''], ["This can't be earlier than the usual 7:00 AM."]],
+            [['', '19:00'], ["This can't be later than the usual 6:00 PM."]],
             [['18:00', ''], ['That leaves no open hours. To close for the day, choose "Closed all day".']],
-            [['07:00', '18:00'], ['Those are the usual hours: a special day must change something.']],
+            [['07:00', '18:00'], ['Those are already the usual hours.']],
             [['', '07:00'], ['That leaves no open hours. To close for the day, choose "Closed all day".']]
         ];
         // Each pair given at once, as one change, so the step between them isn't saved.
@@ -706,16 +706,16 @@ describe('setup', () => {
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Weekend');
         await type(special(el, 'date'), '2027-01-09');
-        expect(errors(el).slice(1)).toEqual(['The center is closed on Saturdays already: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['The center is already closed on Saturdays.']);
         await click(el, '[data-save="special"]');
         expect(focused(el)).toBe(special(el, 'date'));
         // Closed for the whole center by Thanksgiving already.
         await tick($(el, '.editor [data-id="r-pre"]'), true);
         await type(special(el, 'date'), '2026-11-26');
-        expect(errors(el).slice(1)).toEqual(['Thanksgiving already closes the center that day: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['Thanksgiving already closes the center that day.']);
         // Painting closes both rooms that day: Pre-K alone is already closed, the whole center isn't.
         await type(special(el, 'date'), '2027-01-11');
-        expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day.']);
         expect(sent()).toEqual([]);
         await tick($(el, '.editor [data-id="r-pre"]'), false);
         expect(sent()).toEqual([]);
@@ -734,7 +734,7 @@ describe('setup', () => {
         await click(second, '.add-special');
         await type(special(second, 'label'), 'Saturday trip');
         await type(special(second, 'date'), '2027-01-09');
-        expect(errors(second).slice(1)).toEqual(['Another special day already closes the center that day: a special day must change something.']);
+        expect(errors(second).slice(1)).toEqual(['Another special day already closes the center that day.']);
     });
 
     test('SETUP-6 a center with no usual hours set allows any special hours of the day', async () => {
@@ -762,7 +762,7 @@ describe('setup', () => {
         await tick($(el, '.editor input[value="hours"]'), true);
         await type(special(el, 'openTime'), '00:00');
         await click(el, '[data-save="special"]');
-        expect(errors(el).slice(1)).toEqual(['Those are the usual hours: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['Those are already the usual hours.']);
         await type(special(el, 'closeTime'), '23:55');
         await click(el, '[data-save="special"]');
         expect(sent()[0].record).toMatchObject({ openTime: '00:00', closeTime: '23:55' });
@@ -792,7 +792,7 @@ describe('setup', () => {
         el.data = center({ name: 'Reloaded name', absenceReasons: ['Reloaded', 'Vacation', 'Training'] });
         await flush();
         expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['', 'Vacation', 'Training']);
-        expect($(el, '[role="status"]').textContent).toBe(`${'Absence reasons'} was changed elsewhere; check before saving.`);
+        expect($(el, '[role="status"]').textContent).toBe(`${'The list of reasons'} was changed elsewhere. Please check it before saving.`);
         await open(el, 'center');
         expect(field(el, 'name').value).toBe(' ');
         await open(el, 'words');
@@ -846,7 +846,7 @@ describe('setup', () => {
         await leave(field(el, 'name'));
         // As in Salesforce: a refusal is shown by the frame, the records reload unchanged, then the save is answered.
         await answer(el, unchanged(), { ok: false });
-        expect(status()).toBe("The center wasn't saved. What you typed is still here.");
+        expect(status()).toBe("The center wasn't saved.");
         expect(field(el, 'name').value).toBe('Maple Street');
         expect(unsaved()).toEqual(['center']);
         expect($(el, '.kv-actions').textContent).toBe('Try againCancelNot saved yet');
@@ -889,7 +889,7 @@ describe('setup', () => {
         await type(field(el, 'name'), 'First');
         await leave(field(el, 'name'));
         await answer(el, center());
-        expect([$(el, '[role="status"]').textContent, $(el, '[data-section="center"] .unsaved').textContent]).toEqual(["The center wasn't saved. What you typed is still here.", 'Not saved yet']);
+        expect([$(el, '[role="status"]').textContent, $(el, '[data-section="center"] .unsaved').textContent]).toEqual(["The center wasn't saved.", 'Not saved yet']);
         expect(field(el, 'name').value).toBe('First');
         await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
@@ -904,7 +904,7 @@ describe('setup', () => {
         expect($(el, '[data-section="reasons"] .section-name').textContent).toBe('Time off causes');
         await open(el, 'reasons');
         expect($(el, '.form h2').textContent).toBe('Time off causes');
-        expect($(el, '.intro').textContent).toBe("The choices offered for each time off. Renaming one doesn't change time off records already made.");
+        expect($(el, '.intro').textContent).toBe("Time offs already recorded won't change.");
         expect($(el, '.new-reason').closest('.kv-field').querySelector('label').textContent).toBe('New cause');
         expect($(el, '[data-action="add-reason"]').textContent).toBe('Add cause');
         await open(el, 'special');
@@ -913,7 +913,7 @@ describe('setup', () => {
         await click(el, '.add-special');
         expect($(el, '.editor input[value="closed"]').parentElement.textContent).toBe('Closed all day');
         expect($(el, '.editor fieldset:last-child legend').textContent).toBe('Classes');
-        expect($(el, '.editor fieldset:last-child p').textContent).toBe('Tick the classes it applies to. None ticked means the whole center.');
+        expect($(el, '.editor fieldset:last-child p').textContent).toBe('Leave all unticked for the whole center.');
     });
 
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
@@ -922,7 +922,7 @@ describe('setup', () => {
             .map((id) => $(el, `[id="${id}"]`).textContent));
         const zoneLabel = $$(el, 'label[for]').find((l) => l.htmlFor === field(el, 'timeZone').id);
         expect([zoneLabel.textContent, zoneLabel.htmlFor === field(el, 'timeZone').id]).toEqual(['Time zone (required)', true]);
-        expect(described(field(el, 'timeZone'))).toEqual(['Where the center is. Kvell works out "today" from it.']);
+        expect(described(field(el, 'timeZone'))).toEqual([]);
         expect(field(el, 'name').getAttribute('aria-describedby')).toBeNull();
         await type(field(el, 'name'), '');
         for (const d of $$(el, '[data-day]')) await tick(d, false);
@@ -936,13 +936,13 @@ describe('setup', () => {
         await click(el, '[data-save="center"]');
         expect(focused(el)).toBe(first);
         await open(el, 'words');
-        expect(described($(el, '[data-key="float"]'))).toEqual(["Kvell's word: float (a teacher who moves between rooms)"]);
-        expect(described($(el, '[data-key="room"]'))).toEqual(["Kvell's word: room"]);
+        expect(described($(el, '[data-key="float"]'))).toEqual(['A teacher who moves between rooms']);
+        expect(described($(el, '[data-key="room"]'))).toEqual([]);
         await type($(el, '[data-key="room"]'), 'r'.repeat(41));
         await type($(el, '[data-key="float"]'), 'f'.repeat(41));
         await leave($(el, '[data-key="float"]'));
-        expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: room", 'Use 40 characters or fewer.']);
-        expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", "Kvell's word: float (a teacher who moves between rooms)", 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="room"]'))).toEqual(["Changed from Kvell's word", 'Use 40 characters or fewer.']);
+        expect(described($(el, '[data-key="float"]'))).toEqual(["Changed from Kvell's word", 'A teacher who moves between rooms', 'Use 40 characters or fewer.']);
         await open(el, 'reasons');
         await type($$(el, '.reason-input')[0], '');
         await leave($$(el, '.reason-input')[0]);
@@ -953,26 +953,26 @@ describe('setup', () => {
         await open(el, 'special');
         await click(el, '.add-special');
         await tick($(el, '.editor input[value="hours"]'), true);
-        expect(described(special(el, 'openTime'))).toEqual(['Blank: the usual time']);
+        expect(described(special(el, 'openTime'))).toEqual(['Leave blank for the usual time.']);
         await click(el, '[data-save="special"]');
         // The answer is about the whole group of radios: the group carries the error, and every radio is marked.
         const hours = $(el, '.editor input[value="hours"]');
         const closed = $(el, '.editor input[value="closed"]');
-        expect(described(hours.closest('fieldset'))).toEqual(['Choose closed all day, or an opening or closing time: a special day must change something.']);
+        expect(described(hours.closest('fieldset'))).toEqual(['Choose closed all day, or an opening or closing time.']);
         expect([closed.getAttribute('aria-invalid'), hours.getAttribute('aria-invalid')]).toEqual(['true', 'true']);
         expect([closed.getAttribute('aria-describedby'), hours.getAttribute('aria-describedby')]).toEqual([null, null]);
         expect(described(special(el, 'date'))).toEqual(['Choose a date.']);
         await type(special(el, 'date'), '2027-01-04');
         await type(special(el, 'label'), 'Odd');
         await type(special(el, 'openTime'), '06:00');
-        expect(described(special(el, 'openTime'))).toEqual(['Blank: the usual time', 'The center usually opens at 7:00 AM. A special day can open later, not earlier.']);
+        expect(described(special(el, 'openTime'))).toEqual(['Leave blank for the usual time.', "This can't be earlier than the usual 7:00 AM."]);
         // An error about no one field: focus lands on the message itself.
         const blank = render({ rooms: [] });
         await open(blank, 'words');
         await type($(blank, '[data-key="room"]'), 'class');
         await click(blank, '[data-save="words"]');
         expect(blank.shadowRoot.activeElement).toBe($(blank, '.focus-error'));
-        expect(blank.shadowRoot.activeElement.textContent).toBe("Save the center's details first (under The center).");
+        expect(blank.shadowRoot.activeElement.textContent).toBe("Save the center's details first.");
     });
 
     test('SETUP-11 a field\'s error goes as soon as that field changes; the other errors stay until the change is finished', async () => {
@@ -1010,7 +1010,7 @@ describe('setup', () => {
         expect(errors(el)).toEqual([
             '2 things to fix before saving.',
             'Give it a name, such as Staff training.',
-            'Choose closed all day, or an opening or closing time: a special day must change something.'
+            'Choose closed all day, or an opening or closing time.'
         ]);
         await type(special(el, 'closeTime'), '13:00');
         expect(errors(el)).toEqual(['One thing to fix before saving.', 'Give it a name, such as Staff training.']);
@@ -1099,10 +1099,10 @@ describe('setup, saving once and what the rules would refuse', () => {
         await tick($(el, '.editor [data-id="r-tod"]'), true);
         await tick($(el, '.editor [data-id="r-pre"]'), true);
         await click(el, '[data-save="special"]');
-        expect(errors(el).slice(1)).toEqual(['Painting and Floors already close those rooms that day: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['Painting and Floors already close those rooms that day.']);
         await tick($(el, '.editor [data-id="r-pre"]'), false);
         await click(el, '[data-save="special"]');
-        expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day: a special day must change something.']);
+        expect(errors(el).slice(1)).toEqual(['Painting already closes those rooms that day.']);
         // The next day only Toddlers is closed, so closing both still changes something.
         await type(special(el, 'date'), '2027-01-12');
         await tick($(el, '.editor [data-id="r-pre"]'), true);
@@ -1129,14 +1129,14 @@ describe('setup, saving once and what the rules would refuse', () => {
         await type(special(el, 'date'), '2026-12-18');
         await type(special(el, 'label'), 'Early close again');
         await tick($(el, '.editor input[value="hours"]'), true);
-        const whole = "Early close already shortens the center's hours that day at least as much: a special day must change something.";
+        const whole = "Early close already shortens the center's hours that day at least as much.";
         expect(await hours('', '13:00')).toEqual([whole]);
         expect(await hours('', '15:00')).toEqual([whole]);
         // Said with what the day changes (SETUP-11): on its group, its radio buttons all marked.
         expect($$(el, '.editor input[name="change"]').map((r) => r.getAttribute('aria-invalid'))).toEqual(['true', 'true']);
         // Pre-K: Staff training (its own) and Early close (the whole center) both close it by 1:00 PM.
         await tick($(el, '.editor [data-id="r-pre"]'), true);
-        expect(await hours('', '13:00')).toEqual(['Staff training and Early close already shorten the hours of those rooms that day at least as much: a special day must change something.']);
+        expect(await hours('', '13:00')).toEqual(['Staff training and Early close already shorten the hours of those rooms that day at least as much.']);
         // Toddlers alone is shortened by Early close too.
         await tick($(el, '.editor [data-id="r-pre"]'), false);
         await tick($(el, '.editor [data-id="r-tod"]'), true);
@@ -1160,7 +1160,7 @@ describe('setup, saving once and what the rules would refuse', () => {
             await click(second, '[data-save="special"]');
             return errors(second).slice(1);
         };
-        expect(await tryHours('08:00', '15:00')).toEqual(['Painting and Short already close or shorten the hours of those rooms that day at least as much: a special day must change something.']);
+        expect(await tryHours('08:00', '15:00')).toEqual(['Painting and Short already close or shorten the hours of those rooms that day at least as much.']);
         expect(await tryHours('08:30', '')).toEqual([]);
         expect(sentSecond()).toHaveLength(1);
     });
@@ -1181,7 +1181,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(1);
         // Refused, the answer is said in the editor it came back to, what was typed kept; its press sends it again.
         await answer(el, center(), { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved. What you typed is still here.");
+        expect($(el, '[role="status"]').textContent).toBe("Snow wasn't saved.");
         expect(special(el, 'label').value).toBe('Snow');
         await click(el, '[data-save="special"]');
         expect(sent()).toHaveLength(2);
@@ -1209,7 +1209,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(2);
         await click(el, '[data-action="close-special"]');
         await answer(el, made, { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Ice wasn't saved. What you typed is kept; open it again to finish.");
+        expect($(el, '[role="status"]').textContent).toBe("Ice wasn't saved. Open it again to finish.");
         await click(el, '.add-special');
         expect(special(el, 'label').value).toBe('Ice');
         // Back still refused: nothing is sent until it is edited or its press, Add special day.
@@ -1231,7 +1231,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         expect(sent()).toHaveLength(1);
         // Refused: the records come back without it; what was typed stays, and Try again sends it, still new.
         await answer(el, { rooms: [] }, { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("The center wasn't saved. What you typed is still here.");
+        expect($(el, '[role="status"]').textContent).toBe("The center wasn't saved.");
         expect(sent()).toHaveLength(1);
         await click(el, '[data-action="try-again"]');
         expect(sent()).toHaveLength(2);
@@ -1276,7 +1276,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         const part = center();
         part.center.specialDays.push({ id: 's-trip', date: '2027-01-04', label: 'Trip', closed: true, roomIds: [] });
         await answer(el, part, { ok: false });
-        expect($(el, '[role="status"]').textContent).toBe("Trip wasn't saved. What you typed is still here.");
+        expect($(el, '[role="status"]').textContent).toBe("Trip wasn't saved.");
         expect($(el, '.editor h3').textContent).toBe('Change Trip');
         expect($(el, 'tr[data-id="s-trip"]').className).toBe('kv-selected');
         await click(el, '[data-action="try-again"]');
@@ -1315,7 +1315,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await click(el, '[data-edit="s-new"]');
         await type(special(el, 'closeTime'), '12:00');
         await answer(el, center(), { ok: false });
-        expect(status()).toBe("Staff training wasn't saved. What you typed is still here.");
+        expect(status()).toBe("Staff training wasn't saved.");
         // A words save answered yes while the refused day is still held: still not saved.
         await open(el, 'words');
         await type($(el, '[data-key="room"]'), 'classroom');
@@ -1381,7 +1381,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         later.center.specialDays.push({ id: 's-snow', date: '2027-01-04', label: 'Snow', closed: true, roomIds: [] });
         el.data = later;
         await flush();
-        expect(status()).toBe('Your changes were dropped; nothing was saved.');
+        expect(status()).toBe('Changes discarded.');
         // The same for a changed day refused, then removed.
         await click(el, '[data-edit="s-mid"]');
         await type(special(el, 'label'), 'Later start');
@@ -1413,7 +1413,7 @@ describe('setup, saving once and what the rules would refuse', () => {
         await click(el, '.add-special');
         await type(special(el, 'label'), 'Snow');
         await type(special(el, 'date'), '2027-02-15');
-        expect(errors(el)).toContain('Winter break already closes the center that day: a special day must change something.');
+        expect(errors(el)).toContain('Winter break already closes the center that day.');
         await type(special(el, 'date'), '2027-03-01');
         await click(el, '[data-save="special"]');
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'specialDay', record: { date: '2027-03-01', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [] } }]);
@@ -1533,20 +1533,20 @@ describe('setup after the round 1 review', () => {
         const changed = (key) => $(el, `[data-key="${key}"]`).closest('.word').querySelector('.changed');
         // A neutral tag, read with the box (U17).
         expect([changed('room').textContent, changed('room').className]).toEqual(["Changed from Kvell's word", 'kv-tag changed']);
-        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(`${changed('room').id} ${changed('room').closest('.word').querySelector('span.kv-label').id}`);
+        expect($(el, '[data-key="room"]').getAttribute('aria-describedby')).toBe(changed('room').id);
         // Kvell's own word typed back, or a blank, is not a change.
         expect([changed('nap'), changed('teacher')]).toEqual([null, null]);
         // SHOW-2: a plural box left blank says the plural the screens will use, made from the renamed
         // singular; it stays blank and unmarked, so nothing more is saved.
         const hint = (key) => $(el, `[data-key="${key}"]`).closest('.word').querySelector('span.kv-label').textContent;
-        expect(hint('rooms')).toBe('Kvell\'s word: rooms (more than one). Left blank, the screens say "classrooms", from your "classroom"');
+        expect(hint('rooms')).toBe('More than one. Shown as "classrooms"');
         expect([changed('rooms'), $(el, '[data-key="rooms"]').value]).toEqual([null, '']);
-        expect(hint('teachers')).toBe("Kvell's word: teachers (more than one)");
+        expect(hint('teachers')).toBe('More than one');
         await type($(el, '[data-key="room"]'), 'class');
-        expect(hint('rooms')).toBe('Kvell\'s word: rooms (more than one). Left blank, the screens say "classes", from your "class"');
+        expect(hint('rooms')).toBe('More than one. Shown as "classes"');
         await type($(el, '[data-key="room"]'), 'classroom');
         await type($(el, '[data-key="rooms"]'), 'classrooms');
-        expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", "Kvell's word: rooms (more than one)"]);
+        expect($(el, '[data-key="rooms"]').getAttribute('aria-describedby').split(' ').map((id) => $(el, `[id="${id}"]`).textContent)).toEqual(["Changed from Kvell's word", 'More than one']);
         const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'kvellSetup.css'), 'utf8');
         expect(css).toMatch(/\.words \{[^}]*align-items: start;/);
         expect(css).toMatch(/\.word \{[^}]*align-content: start;/);
@@ -1564,7 +1564,7 @@ describe('setup after the round 1 review', () => {
             .toEqual(['kv-button kv-button_text kv-focus', true, null, 'false']);
         await click(el, '[data-action="default-words"]');
         expect([$(el, '.confirm p').textContent, $(el, '[data-action="default-words"]').getAttribute('aria-expanded')])
-            .toEqual(["Put all 2 of the center's words back to Kvell's? Undo brings them back.", 'true']);
+            .toEqual(["Replace your 2 words with Kvell's?", 'true']);
         await click(el, '[data-action="default-words"]');
         await click(el, '[data-action="defaults-keep"]');
         expect([$(el, '.confirm'), $(el, '[data-key="room"]').value, focused(el).dataset.action]).toEqual([null, 'classroom', 'default-words']);
@@ -1603,7 +1603,7 @@ describe('setup after the round 2 review', () => {
         expect(actions()).toBe('CancelNot saved yet');
         await click(el, '[data-action="cancel-section"]');
         expect($$(el, '.reason-input').map((i) => i.value)).toEqual(['Sick', 'Vacation', 'Training']);
-        expect([actions(), $(el, '.status').textContent, focused(el).dataset.heading]).toEqual(['', 'Your changes were dropped; nothing was saved.', '']);
+        expect([actions(), $(el, '.status').textContent, focused(el).dataset.heading]).toEqual(['', 'Changes discarded.', '']);
         expect($(el, '[data-section="reasons"] .unsaved')).toBeNull();
         // The center and the words: the same.
         await open(el, 'center');
@@ -1657,7 +1657,7 @@ describe('setup after the round 2 review', () => {
         expect(boxes().map((b) => [b.dataset.channel, b.checked, b.disabled])).toEqual([
             ['email', true, false], ['copy', false, false], ['outlook', false, true], ['vonage', false, true], ['teams', false, true]
         ]);
-        expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet. It can be connected when the center has it in Salesforce.');
+        expect(boxes()[2].closest('.channel').querySelector('.kv-label').textContent).toBe('Not set up yet');
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => [o.value, o.textContent, o.selected])).toEqual([['email', 'Email', true]]);
         await tick(boxes()[1], true);
         expect(sent()).toEqual([{ type: 'saveRecord', kind: 'center', record: { id: 'ctr', channels: ['email', 'copy'], defaultChannel: 'email' } }]);
@@ -1680,7 +1680,7 @@ describe('setup after the round 2 review', () => {
         await host.answer();
         await tick(boxes()[1], false);
         expect($$(el, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose a way above first']);
-        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages. Copy needs nothing set up.']);
+        expect(errors(el)).toEqual(['One thing to fix before saving.', 'Choose at least one way to send messages.']);
         expect($(el, 'fieldset.channels').getAttribute('aria-describedby')).toMatch(/^channels-error/);
         await click(el, '[data-action="cancel-section"]');
         expect(boxes().map((b) => b.checked)).toEqual([false, true, false, false, false]);
@@ -1690,14 +1690,14 @@ describe('setup after the round 2 review', () => {
         await open(unset, 'channels');
         expect($$(unset, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose one', 'Email', 'Copy']);
         await click(unset, '[data-save="channels"]');
-        expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose the default from the ways ticked above.']);
+        expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose one of the ways ticked above.']);
         expect(unsetSent()).toEqual([]);
         const none = render({ rooms: [] });
         const noneSent = tokenedSaves(none, TOKEN);
         await open(none, 'channels');
         await tick(none.shadowRoot.querySelector('[data-channel="copy"]'), true);
         expect(noneSent()).toEqual([]);
-        expect(none.shadowRoot.querySelector('.focus-error').textContent).toBe("Save the center's details first (under The center).");
+        expect(none.shadowRoot.querySelector('.focus-error').textContent).toBe("Save the center's details first.");
     });
 });
 
@@ -1722,7 +1722,7 @@ describe('SETUP-50 Special days point at the Calendar', () => {
         await open(el, 'special');
         const link = $(el, '[data-action="calendar"]');
         expect(link.className).toBe('kv-link kv-link_forward kv-focus to-calendar');
-        expect(link.textContent).toBe("Set up the school year on the Calendar, or drop in the school's calendar");
+        expect(link.textContent).toBe("Set up the school year on the Calendar");
         link.click();
         expect(go.mock.calls[0][0].detail).toEqual({ screen: 'calendar' });
     });
@@ -1795,7 +1795,7 @@ describe('SHOW-134 review: nothing queued is lost, nothing old written back, new
         await type(field(el, 'name'), 'Mine');
         el.data = center({ name: 'Theirs' });
         await flush();
-        expect($(el, '[role="status"]').textContent).toBe('The center was changed elsewhere; check before saving.');
+        expect($(el, '[role="status"]').textContent).toBe('The center was changed elsewhere. Please check it before saving.');
         await leave(field(el, 'name'));
         expect(sent()).toHaveLength(0);
         await click(el, '[data-action="try-again"]');
@@ -2014,7 +2014,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted, never a
         const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
         el.data = center();
-        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
+        el.saved = { token: tokensOf.get(el).at(-1), ok: false, error: "That may not have saved. Please check before trying again." };
         await flush();
         expect($(el, '[data-action="add-special-day"]')).not.toBeNull();
         await tick($(el, '.editor [data-id="r-tod"]'), true);

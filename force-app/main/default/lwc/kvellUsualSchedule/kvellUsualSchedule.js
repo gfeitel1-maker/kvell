@@ -178,8 +178,8 @@ function planCopyFirstDay(data, today, teacherId) {
     if (!from.length) why = `Add a block to ${DAY_NAMES[source]} first.`;
     else if (broken) why = `${DAY_NAMES[source]} has a block that needs fixing first: ${broken}`;
     else if (skipped) why = roomsById.has(skipped.roomId)
-        ? `${DAY_NAMES[source]} has a block in ${nameOf(roomsById.get(skipped.roomId))}, which is inactive: change it first.`
-        : `${DAY_NAMES[source]} has a block whose ${word('room', words)} isn't on the list: change it first.`;
+        ? `${nameOf(roomsById.get(skipped.roomId))} is inactive. Please change ${DAY_NAMES[source]}'s block first.`
+        : `${DAY_NAMES[source]} has a block with a missing ${word('room', words)}. Please change it first.`;
     if (why) return { ok: false, why, errors: {}, source, targets };
     const created = [];
     const retired = [];
@@ -217,7 +217,7 @@ function moveRefusal(data, b, to, copy, today) {
     const end = toMinutes(to.end);
     const { openTime, closeTime } = data?.center ?? {};
     if (!checkTimes(openTime, closeTime) && (start < toMinutes(openTime) || end > toMinutes(closeTime))) {
-        return { field: 'times', text: `That reaches outside the center's hours, ${spoken(openTime, closeTime)}. Change on the ${word('usualSchedule', words)} can set times outside them.` };
+        return { field: 'times', text: `That's outside the center's hours, ${spoken(openTime, closeTime)}.` };
     }
     const clash = currentBlocks(data, b.teacherId, today)
         .filter((o) => (copy || o.id !== b.id) && weekdayNumber(o.weekday) === day && !checkTimes(o.start, o.end) && AWAY.includes(o.kind) === AWAY.includes(b.kind))

@@ -424,7 +424,7 @@ private class KvellControllerTest {
         // Salesforce never really sends from a test. If the org's email deliverability is off, the
         // send is refused, and the message must say so rather than claim it went.
         Kvell_Message__c emailed = now.get(byEmail.Id);
-        Assert.isTrue(emailed.Status__c == 'Sent' || emailed.Result__c.startsWith('Salesforce couldn\'t send email from this org'),
+        Assert.isTrue(emailed.Status__c == 'Sent' || emailed.Result__c.startsWith('This email couldn\'t be sent: '),
             'sent by email, or failed saying why: ' + emailed.Status__c + ' ' + emailed.Result__c);
         Assert.areEqual(kvellAdmin.Id, emailed.Sent_By__c);
         Assert.isNotNull(emailed.Sent_At__c);
@@ -451,7 +451,7 @@ private class KvellControllerTest {
         Assert.isNull(refused3, 'Refused: ' + refused3);
         Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
         Assert.areEqual('Failed', now.Status__c);
-        Assert.areEqual('No email address for this teacher. Add one on Teachers, or copy the message.', now.Result__c);
+        Assert.areEqual('This teacher has no email address.', now.Result__c);
         Assert.areEqual(0, Limits.getEmailInvocations(), 'no email was attempted');
     }
 
@@ -471,7 +471,7 @@ private class KvellControllerTest {
         Assert.isNull(refused4, 'Refused: ' + refused4);
         Kvell_Message__c now = [SELECT Status__c, Result__c FROM Kvell_Message__c WHERE Id = :m.Id];
         Assert.areEqual('Failed', now.Status__c);
-        Assert.isTrue(now.Result__c.startsWith('Salesforce\'s daily email limit for this org is used up'), now.Result__c);
+        Assert.isTrue(now.Result__c.startsWith('Nothing was sent: today\'s Salesforce email limit has been reached.'), now.Result__c);
         Assert.areEqual(0, Limits.getEmailInvocations(), 'nothing was sent');
     }
 

@@ -191,39 +191,39 @@ describe('IMPORT-1 Kvell reads an Excel workbook in the browser, with no outside
 
 describe('IMPORT-2 a file Kvell can\'t read is refused in words that say what to do', () => {
     test.each([
-        ['an older .xls file', 'Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'older Excel file (.xls)'],
-        ['a PDF', 'Rooms.pdf', utf8Encode('%PDF-1.4'), 'Kvell reads Excel workbooks (.xlsx) and .csv files'],
-        ['a Numbers file', 'Rooms.numbers', new Uint8Array([0x50, 0x4b, 3, 4]), 'In the app that made this file, export or save it as .xlsx or .csv'],
-        ['an OpenDocument sheet', 'Rooms.ods', new Uint8Array([0x50, 0x4b, 3, 4]), 'In the app that made this file, export or save it as .xlsx or .csv'],
+        ['an older .xls file', 'Old.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0]), 'This is an older Excel file. Save it as .xlsx and try again.'],
+        ['a PDF', 'Rooms.pdf', utf8Encode('%PDF-1.4'), 'Save this file as .xlsx or .csv and try again.'],
+        ['a Numbers file', 'Rooms.numbers', new Uint8Array([0x50, 0x4b, 3, 4]), 'Save this file as .xlsx or .csv and try again.'],
+        ['an OpenDocument sheet', 'Rooms.ods', new Uint8Array([0x50, 0x4b, 3, 4]), 'Save this file as .xlsx or .csv and try again.'],
         // A password-protected .xlsx: Excel's older container (as .xls) holding an "EncryptedPackage" part.
-        ['a password-protected .xlsx', 'Locked.xlsx', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, ...Array.from('EncryptionInfo').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0, ...Array.from('EncryptedPackage').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0]), 'protected with a password'],
-        ['a broken zip', 'Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), "couldn't read this file as an Excel workbook"],
+        ['a password-protected .xlsx', 'Locked.xlsx', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, ...Array.from('EncryptionInfo').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0, ...Array.from('EncryptedPackage').flatMap((c) => [c.charCodeAt(0), 0]), 0, 0]), 'This workbook has a password. Save a copy without one and try again.'],
+        ['a broken zip', 'Broken.xlsx', new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), "This workbook couldn't be read. Try saving it again in Excel as .xlsx."],
         ['a file over 5 MB', 'Huge.csv', new Uint8Array(5 * 1024 * 1024 + 1), 'larger than 5 MB']
     ])('IMPORT-2 %s', async (label, name, bytes, words) => {
         await expect(readSpreadsheet(name, bytes, { inflate })).rejects.toThrow(words);
     });
 
     test('IMPORT-2 a password-protected, oddly compressed or cut-short workbook is refused', async () => {
-        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { flags: 1 }), { inflate })).rejects.toThrow('protected with a password');
-        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { method: 12 }), { inflate })).rejects.toThrow("couldn't read");
-        await expect(readXlsx(zip({ '_rels/.rels': '<Relationships/>' }), { inflate })).rejects.toThrow("couldn't read");
+        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { flags: 1 }), { inflate })).rejects.toThrow('This workbook has a password. Save a copy without one and try again.');
+        await expect(readXlsx(zip({ 'xl/workbook.xml': '<workbook/>' }, { method: 12 }), { inflate })).rejects.toThrow("This workbook couldn't be read.");
+        await expect(readXlsx(zip({ '_rels/.rels': '<Relationships/>' }), { inflate })).rejects.toThrow("This workbook couldn't be read.");
         const good = zip({ 'xl/workbook.xml': '<workbook/>' });
         const cut = good.slice();
         cut.set([0, 0, 0, 0], 0); // the local header gone
-        await expect(readXlsx(cut, { inflate })).rejects.toThrow("couldn't read");
+        await expect(readXlsx(cut, { inflate })).rejects.toThrow("This workbook couldn't be read.");
         const short = good.slice();
         new DataView(short.buffer).setUint32(short.length - 6, 9999, true); // the directory pointing past the end
-        await expect(readXlsx(short, { inflate })).rejects.toThrow("couldn't read");
+        await expect(readXlsx(short, { inflate })).rejects.toThrow("This workbook couldn't be read.");
         const big = good.slice();
         const at = big.length - 22 - 46 - 3 - 46 - 'xl/workbook.xml'.length;
         new DataView(big.buffer).setUint32(at + 20, 99999, true); // a size longer than the file
-        await expect(readXlsx(big, { inflate })).rejects.toThrow("couldn't read");
+        await expect(readXlsx(big, { inflate })).rejects.toThrow("This workbook couldn't be read.");
     });
 
     test('IMPORT-2 a sheet with more than 5000 rows is refused as not a center\'s list', async () => {
         const book = excelWorkbook({ sheets: [{ name: 'Big', xml: sheetXml('<row r="5001"><c r="A5001"><v>1</v></c></row>') }] });
         await expect(readXlsx(book, { inflate })).rejects.toThrow('more than 5000 rows');
-        await expect(async () => readCsv('a\n'.repeat(5002))).rejects.toThrow('The file has more than 5000 rows, far more than Kvell expects. Check that this is the right file.');
+        await expect(async () => readCsv('a\n'.repeat(5002))).rejects.toThrow("The file has more than 5000 rows. Check that it's the right file.");
     });
 });
 

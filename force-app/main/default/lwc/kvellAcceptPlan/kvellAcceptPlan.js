@@ -1,7 +1,7 @@
 import { addDays, checkTimes, isOpenOn } from 'c/coverageRules';
 import { isHeld } from 'c/coverageHeld';
 import { NO_NAME, spoken } from 'c/kvellGrid';
-import { word } from 'c/kvellWords';
+import { word, aWord } from 'c/kvellWords';
 import { requestReason } from 'c/kvellDates';
 import { isDate, shortDate as dateShown, timeWords } from 'c/kvellDateTime';
 
@@ -151,21 +151,20 @@ export function draftRecord(id, draft, status) {
  * from the first day to the last are needed (one load holds them when the last is at most 31 days
  * after the first), and Accept is refused in words until then.
  */
-function unheldProblem(unheld, startDate, last, words) {
+function unheldProblem(unheld, startDate, last) {
     if (!unheld.length) return { errors: [], need: null };
-    const absence = word('absence', words);
     const reach = addDays(startDate, HOLD_AFTER);
     if (last > reach) {
         return {
             errors: [
-                `Kvell can't hold all of these days at once to check them against the ${absence} records (it can hold ${shortDate(startDate)} to ${shortDate(reach)}). Shorten this request to those dates and accept it, then add the rest as a request of its own.`
+                `This is too many days to accept at once. Shorten it to ${shortDate(startDate)} to ${shortDate(reach)}, then add the rest as another request.`
             ],
             need: null
         };
     }
     const span = datesText(unheld[0], unheld.at(-1) === unheld[0] ? null : unheld.at(-1));
     return {
-        errors: [`Kvell is loading the ${absence} records for ${span} to check them against what is already recorded. Press Accept again in a moment.`],
+        errors: [`Still loading ${span}. Please try again in a moment.`],
         need: { date: startDate, to: last }
     };
 }
@@ -191,7 +190,6 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const errors = cancel ? [] : checkDraft(draft, { forAccept: true, words });
     const id = request?.id ?? null;
     const record = draftRecord(id, draft, 'accepted');
-    const absence = word('absence', words);
     const held = (date) => isHeld(data?.range, date);
     const days = [];
     const partly = [];
@@ -203,7 +201,7 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const earlier = earlierId ? requests.find((r) => r.id === earlierId) ?? null : null;
     // A general problem is about the request's days as a whole, not one field: it shows in the summary.
     const general = (text) => errors.push({ field: null, text });
-    if (earlierId && !earlier) general("Kvell can't find the earlier request this changes in the records held. Choose It's a separate request to accept this one on its own.");
+    if (earlierId && !earlier) general("The earlier request can't be found. To accept this one on its own, choose It's a separate request.");
     const teacher = (data?.teachers ?? []).find((t) => t.id === record.teacherId);
     if (!cancel && !errors.length && teacher?.active === false) {
         errors.push({ field: 'teacherId', text: `${nameOf(data, record.teacherId)} is no longer an active ${word('teacher', words)}. Choose who it is from.` });
@@ -237,13 +235,13 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
             else if (clashes.length) partly.push({ date, held: clashes[0] });
             else days.push(date);
         }
-        const outside = unheldProblem([...new Set(unheld)].sort(), first, end, words);
+        const outside = unheldProblem([...new Set(unheld)].sort(), first, end);
         outside.errors.forEach(general);
         need = outside.need;
         // Names the row it clashes with, as the absence records list it, where Change and Remove are (U9).
         for (const p of partly) {
             general(
-                `${shortDate(p.date)}: part of this is already recorded (${nameOf(data, p.held.teacherId)}, ${timesPhrase(p.held.start, p.held.end)}). Change or remove that row in the ${absence} records first, or change the times here.`
+                `${shortDate(p.date)}: ${nameOf(data, p.held.teacherId)} already has ${aWord('absence', words)} recorded (${timesPhrase(p.held.start, p.held.end)}). Please change that one, or the times here.`
             );
         }
         // Every open day already recorded (an Accept whose request alone failed, say): only the request is marked accepted.
@@ -267,15 +265,12 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
     const removedDays = removed.map((a) => (a.start || a.end ? `${shortDate(a.date)} (${timesText(a.start, a.end)})` : shortDate(a.date))).join('; ');
     const removedCount = `${removed.length} ${removed.length === 1 ? 'day' : 'days'}`;
     let done = `Accepted. ${recorded}${skipped.length ? `; ${skipped.join(', ')}` : ''}.`;
-    if (earlier && cancel) done = `Cancelled ${name}'s earlier request. ${removed.length ? `Removed ${removedCount} (${removedDays})` : 'Nothing recorded for it needed removing'}.`;
-    else if (earlier) done = `${done.slice(0, -1)}${removed.length ? `; removed ${removedCount} from the earlier request` : ''}. The earlier request is marked replaced.`;
+    if (earlier && cancel) done = `Canceled ${name}'s earlier request.${removed.length ? ` Removed ${removedCount} (${removedDays}).` : ''}`;
+    else if (earlier) done = `${done.slice(0, -1)}${removed.length ? `; removed ${removedCount} from the earlier request` : ''}.`;
     const lines = earlier
         ? [
-              ...(cancel ? [] : [days.length ? `Record ${count}: ${datesText(days[0], days.at(-1))}${skipped.length ? ` (${skipped.join(', ')})` : ''}.` : 'Nothing new to record.']),
-              removed.length
-                  ? `Remove the ${absence} records from the earlier request that ${cancel ? 'it no longer needs' : 'the new dates no longer cover'}: ${removedDays}.`
-                  : 'Nothing recorded from the earlier request needs removing.',
-              `Mark the earlier request (${datesText(earlier.startDate, earlier.endDate)}) as replaced.`
+              ...(days.length ? [`Add ${count}: ${datesText(days[0], days.at(-1))}${skipped.length ? ` (${skipped.join(', ')})` : ''}.`] : []),
+              ...(removed.length ? [`Remove ${removedCount}: ${removedDays}.`] : [])
           ].map((text, i) => ({ key: String(i), text }))
         : [];
     return {
@@ -287,8 +282,8 @@ export function acceptPlan(data, request, draft, { cancel = false, requests = da
         earlier,
         record,
         lines,
-        heading: cancel ? `Cancelling ${name}'s earlier request will:` : `Accepting this changes ${name}'s earlier request. It will:`,
-        yesLabel: cancel ? 'Yes, cancel it' : 'Accept and update',
+        heading: cancel ? `Cancel ${name}'s earlier request?` : `Accept this change to ${name}'s request?`,
+        yesLabel: cancel ? 'Yes, cancel it' : 'Accept',
         done,
         saying: days.length ? `Saving ${count} for ${name}…` : 'Saving…',
         date: days[0] ?? null

@@ -10,7 +10,7 @@
 @IsTest
 private class KvellAccessTest {
     private static final Date MONDAY = KvellTestLocations.MONDAY;
-    private static final String GONE = 'That location isn\'t in Kvell any more, or isn\'t one you can open. Reload the page.';
+    private static final String GONE = 'That location isn\'t available. Please reload the page.';
 
     private static User person(String name, List<String> sets) {
         Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -190,7 +190,7 @@ private class KvellAccessTest {
                     KvellController.sendMessages(ids, 'Sent');
                     Assert.fail('sent');
                 } catch (AuraHandledException e) {
-                    Assert.areEqual('Some of those messages aren\'t in Kvell any more, or aren\'t ones you can open, so nothing was sent. Reload the page.', e.getMessage());
+                    Assert.areEqual('Nothing was sent: some of those messages are no longer available. Please reload the page.', e.getMessage());
                 }
             }
             try {
@@ -285,12 +285,12 @@ private class KvellAccessTest {
             Assert.areEqual('That belongs to another location. Nothing was saved.', refusal(change(birchId, new List<Object>{ removal })));
             Assert.areEqual('A location is removed on its own. Nothing was saved.', refusal(change(cedarId, new List<Object>{ removal, removal })));
             Assert.isTrue(refusal(change(birchId, new List<Object>{ new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => birchId, 'name' => 'Birch Example' } }))
-                .startsWith('This location has teachers, rooms or time-off requests'));
+                .startsWith('This location still has teachers, rooms or time-off requests'));
         }
         Kvell_Request__c asked = new Kvell_Request__c(Center__c = cedarId, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out tomorrow');
         insert asked;
         System.runAs(who('Blake')) {
-            Assert.isTrue(refusal(change(cedarId, new List<Object>{ removal })).startsWith('This location has teachers, rooms or time-off requests'), 'a request alone');
+            Assert.isTrue(refusal(change(cedarId, new List<Object>{ removal })).startsWith('This location still has teachers, rooms or time-off requests'), 'a request alone');
         }
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Center__c = :cedarId], 'a refusal puts everything back');
         delete asked;
@@ -313,7 +313,7 @@ private class KvellAccessTest {
         Id birchId = birch();
         System.runAs(who('Blake')) {
             Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Center__c WITH USER_MODE]);
-            Assert.areEqual('This is the only location you can open, so it isn\'t removed. Nothing was saved.', refusal(change(birchId, new List<Object>{
+            Assert.areEqual('You can\'t remove your only location.', refusal(change(birchId, new List<Object>{
                 new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => birchId, 'name' => 'Birch Example' }
             })));
         }
@@ -431,7 +431,7 @@ private class KvellAccessTest {
             update new User(Id = sam.Id, IsActive = false);
         }
         Integer before = shares(mapleId);
-        String no = 'That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.';
+        String no = 'That person isn\'t a Kvell admin. Nothing was saved.';
         Id everyone = [SELECT Id FROM Group WHERE Type = 'Organization' LIMIT 1].Id;
         for (Object wrong : new List<Object>{ who('Nobody').Id, sam.Id, everyone, mapleId, 'not an id', '005000000000000AAA' }) {
             Assert.areEqual(no, refusal(sent(who('Oakley'), mapleId, new Map<String, Object>{ 'add' => wrong })), String.valueOf(wrong));
@@ -471,7 +471,7 @@ private class KvellAccessTest {
         Assert.areEqual(false, ((Map<String, Object>) touched.get('before')).get('everyone'));
         Assert.areEqual(true, ((Map<String, Object>) touched.get('after')).get('everyone'));
         System.runAs(who('Oakley')) {
-            Assert.areEqual('Who can open this location is changed in Setup, so that can\'t be undone.',
+            Assert.areEqual('That can\'t be undone here. You can change it in Setup.',
                 refusal(KvellController.applyChange(JSON.serialize(new Map<String, Object>{ 'undo' => entry.Id, 'location' => mapleId }))));
         }
         Assert.isFalse([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :mapleId].Only_People_Chosen__c);
@@ -743,7 +743,7 @@ private class KvellAccessTest {
             RestRequest act = new RestRequest();
             act.requestURI = '/services/apexrest/kvell/v1/act';
             act.requestBody = Blob.valueOf(JSON.serialize(new Map<String, Object>{ 'action' => 'change', 'change' => new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'whoOpens', 'o' => 'Kvell_Center__c', 'id' => birchId, 'everyone' => true } } } }));
-            Assert.areEqual('Kvell\'s connector doesn\'t make that kind of change. Make it on Kvell\'s own screen.', KvellApi.handlePost(act).get('message'));
+            Assert.areEqual('Please make that change in Kvell itself.', KvellApi.handlePost(act).get('message'));
         }
     }
 

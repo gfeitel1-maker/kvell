@@ -24,12 +24,12 @@ const MAX_FILE = 5 * 1024 * 1024; // a center's workbook is far smaller; anythin
 const MAX_PART = 40 * 1024 * 1024; // one part unzipped: stops a file built to swell when unzipped
 const MAX_ROWS = 5000;
 
-const NOT_READABLE = "Kvell couldn't read this file as an Excel workbook. Open it in Excel, choose Save As, Excel Workbook (.xlsx), and choose that file.";
-const OLD_EXCEL = 'This is an older Excel file (.xls). Open it in Excel, choose Save As, Excel Workbook (.xlsx), and choose that file.';
-const LOCKED = 'This workbook is protected with a password. Save a copy without the password and choose that.';
-const NO_UNZIP = "This browser can't open .xlsx files. Save each sheet as a .csv file in Excel and choose those.";
-const OTHER_APP = 'Kvell reads Excel workbooks (.xlsx) and .csv files. In the app that made this file, export or save it as .xlsx or .csv, and choose that.';
-const TOO_MANY_ROWS = `has more than ${MAX_ROWS} rows, far more than Kvell expects. Check that this is the right file.`;
+const NOT_READABLE = "This workbook couldn't be read. Try saving it again in Excel as .xlsx.";
+const OLD_EXCEL = 'This is an older Excel file. Save it as .xlsx and try again.';
+const LOCKED = 'This workbook has a password. Save a copy without one and try again.';
+const NO_UNZIP = "This browser can't open .xlsx files. Save each sheet as .csv instead.";
+const OTHER_APP = 'Save this file as .xlsx or .csv and try again.';
+const TOO_MANY_ROWS = `has more than ${MAX_ROWS} rows. Check that it's the right file.`;
 
 // ---------- text ----------
 
@@ -484,7 +484,7 @@ export function readCsv(source) {
  * file is one sheet, named after the file. Anything else is refused with what to do instead.
  */
 export async function readSpreadsheet(fileName, bytes, options = {}) {
-    if (bytes.length > MAX_FILE) throw new SheetError('This file is larger than 5 MB, far more than Kvell expects. Check that it is the right file.');
+    if (bytes.length > MAX_FILE) throw new SheetError("This file is larger than 5 MB. Check that it's the right one.");
     const name = fileName.trim();
     if (/\.(numbers|ods)$/i.test(name)) throw new SheetError(OTHER_APP);
     if (bytes[0] === 0x50 && bytes[1] === 0x4b) return { fileName: name, sheets: await readXlsx(bytes, options) };
@@ -492,7 +492,7 @@ export async function readSpreadsheet(fileName, bytes, options = {}) {
     // protected one holds an "EncryptedPackage" part.
     if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) throw new SheetError(holdsName(bytes, 'EncryptedPackage') ? LOCKED : OLD_EXCEL);
     if (/\.(csv|tsv|txt)$/i.test(name)) return { fileName: name, sheets: [{ name: name.replace(/\.[^.]+$/, ''), rows: readCsv(decodeText(bytes)) }] };
-    throw new SheetError('Kvell reads Excel workbooks (.xlsx) and .csv files. Save the file as one of those and choose it.');
+    throw new SheetError(OTHER_APP);
 }
 
 /** Whether a part named `name` (written in UTF-16, as an older Office container names its parts) is in the bytes. */

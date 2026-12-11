@@ -351,7 +351,7 @@ describe("one room's week", () => {
 
     test('ROOMS-11 a room that doesn\'t exist says so; All rooms goes back', () => {
         const el = render(smallCenter(), { roomId: 'nope' });
-        expect($(el, '.message').textContent).toBe("This room doesn't exist. It may have been removed, or the link is out of date.");
+        expect($(el, '.message').textContent).toBe("This room isn't on the list.");
         expect($(el, '.scroller, .facts, [data-nav]')).toBeNull();
         const handler = listen(el, 'navigate');
         $(el, '[data-action="back"]').click();
@@ -363,7 +363,7 @@ describe("one room's week", () => {
         const data = smallCenter();
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, active: false } : r));
         const el = render(data, { roomId: 'r-pre' });
-        expect($(el, '.message').textContent).toBe("This room is inactive, so it isn't planned. Make it active on the Rooms screen to see its week.");
+        expect($(el, '.message').textContent).toBe("This room is inactive.");
         expect($(el, '.scroller')).toBeNull();
         expect($(el, '.facts')).not.toBeNull();
     });
@@ -414,9 +414,9 @@ describe("one room's week", () => {
         expect(segs(el, '2026-12-09')[0].getAttribute('title')).toBe('Wednesday, December 9 is a day off.');
         expect(el.shadowRoot.textContent).not.toContain('Closed');
         const missing = render(data, { roomId: 'x' });
-        expect($(missing, '.message').textContent).toContain('This class doesn');
+        expect($(missing, '.message').textContent).toBe("This class isn't on the list.");
         data.rooms[0].active = false;
-        expect($(render(data), '.message').textContent).toContain('on the Classes screen');
+        expect($(render(data), '.message').textContent).toBe('This class is inactive.');
     });
 
     test('ROOMS-13 keyboard and screen reader: real buttons with names, today marked as the current date, steady stretches read in each day\'s list, closed ones left to the heading', () => {
@@ -442,7 +442,7 @@ describe("one room's week", () => {
     });
 
     test('ROOMS-11 data with no rooms, or a center with no special days, still reads plainly', () => {
-        expect($(render({}), '.message').textContent).toContain("This room doesn't exist.");
+        expect($(render({}), '.message').textContent).toBe("This room isn't on the list.");
         const data = smallCenter();
         data.center = { openTime: '07:00', closeTime: '18:00' };
         expect(all(render(data), 'ul.column').map((l) => l.getAttribute('aria-label'))).toEqual(

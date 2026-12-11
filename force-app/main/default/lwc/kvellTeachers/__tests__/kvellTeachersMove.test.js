@@ -160,7 +160,7 @@ describe('Move… and Copy… on the usual schedule', () => {
         await type(el, 'start', '06:00');
         $(el, '[data-action="save-block"]').click();
         await flush();
-        expect(timesError(el)).toBe("That reaches outside the center's hours, 7:00 AM to 6:00 PM. Change on the usual schedule can set times outside them.");
+        expect(timesError(el)).toBe("That's outside the center's hours, 7:00 AM to 6:00 PM.");
         await type(el, 'start', '14:00');
         await type(el, 'end', '14:15');
         $(el, '[data-action="save-block"]').click();
@@ -228,7 +228,7 @@ describe('dragging a block to another day on the usual schedule', () => {
         const saves = listen(el, 'save');
         await drag(el, 'm1', 150, { drop: false });
         expect([day(el, 2).className, day(el, 2).querySelector('.drop-note').textContent]).toEqual([
-            'day day_drop kv-selected', 'Drop to move Toddlers, 8:00 AM to 12:00 PM, to Tuesday. Hold Ctrl (Cmd on a Mac) to copy it instead.'
+            'day day_drop kv-selected', 'Move to Tuesday'
         ]);
         expect(row(el, 'm1').className).toContain('block_dragging');
         // Moving within Tuesday changes nothing on screen.
@@ -259,7 +259,7 @@ describe('dragging a block to another day on the usual schedule', () => {
         const el = await render();
         const saves = listen(el, 'save');
         await drag(el, 'm2', 250, { ctrl: true, drop: false });
-        expect(day(el, 3).querySelector('.drop-note').textContent).toBe('Drop to copy Break, 10:00 AM to 10:15 AM, to Wednesday.');
+        expect(day(el, 3).querySelector('.drop-note').textContent).toBe('Copy to Wednesday');
         pointer(row(el, 'm2'), 'pointerup', { y: 250, ctrl: true });
         await flush();
         expect(changes(saves)[0].record).toEqual({ teacherId: 't-ana', kind: 'break', roomId: null, weekday: 3, start: '10:00', end: '10:15', effectiveFrom: MONDAY });
@@ -331,7 +331,7 @@ describe('dragging a block to another day on the usual schedule', () => {
         // Dragged again while its move still saves: planned against a block that move is about to
         // change, so it waits, said in words (round 3).
         await drag(el, 'm1', 150);
-        expect(status(el)).toBe('A change to this usual schedule is still saving. Try again once it says Saved.');
+        expect(status(el)).toBe('Still saving. Please try again in a moment.');
         expect(saves).toHaveBeenCalledTimes(2);
         el.saved = { token: changes(saves)[0].token, ok: true };
         el.saved = { token: changes(saves)[1].token, ok: true };
@@ -340,7 +340,7 @@ describe('dragging a block to another day on the usual schedule', () => {
         await flush();
         await type(el, 'start', '17:00');
         await drag(el, 'm1', 150);
-        expect([status(el), $(el, '[data-form]')]).toEqual(["Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on. Your change to the block on Wednesday isn't saved yet; choose its Change to finish it.", null]);
+        expect([status(el), $(el, '[data-form]')]).toEqual(["Moving Toddlers to Tuesday, 8:00 AM to 12:00 PM, from today on. Your change to the block on Wednesday isn't saved yet.", null]);
         await startMove(el, 'm2', 'move-block');
         await type(el, 'start', '10:30');
         await drag(el, 'm2', 150);

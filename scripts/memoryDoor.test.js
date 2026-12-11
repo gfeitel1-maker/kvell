@@ -65,8 +65,8 @@ describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
         const door = memoryDoor(clone(table.records), { users: { u1: 'Dana' } });
         const answer = door.apply(JSON.stringify({ label: 'Changed Twos 2', area: 'Rooms', action: 'Changed', group: 'g1', seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Room__c', id: 'r2', fields: { Child_Count__c: 14 } }] }));
         expect(door.history).toEqual([expect.objectContaining({ id: answer.entryId, label: 'Changed Twos 2', area: 'Rooms', byId: 'u1', by: 'Dana', at: '2026-12-07T14:00:01.000Z', records: [expect.objectContaining({ op: 'update', before: { Child_Count__c: 12 }, after: { Child_Count__c: 14 } })] })]);
-        expect(door.apply('{not json')).toEqual({ ok: false, kind: 'refused', message: 'Kvell couldn\'t read that change. Reload the page and try again.' });
-        expect(door.apply({ seen: door.now(), steps: [{ op: 'rename' }] })).toMatchObject({ kind: 'refused', message: 'Kvell doesn\'t know how to make that change.' });
+        expect(door.apply('{not json')).toEqual({ ok: false, kind: 'refused', message: 'That didn\'t go through. Please reload the page and try again.' });
+        expect(door.apply({ seen: door.now(), steps: [{ op: 'rename' }] })).toMatchObject({ kind: 'refused', message: 'That change couldn\'t be made. Nothing was saved.' });
         expect(door.apply({ seen: door.now(), steps: [] })).toMatchObject({ kind: 'refused', message: 'There was nothing to save.' });
     });
 
@@ -83,7 +83,7 @@ describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
         const answer = door.send(['m1', 'm2', 'm3', 'm4'], 'Sent 4 messages');
         expect(answer.results.map((r) => [r.teacher, r.status, r.result])).toEqual([
             ['Ana Example', 'Sent', 'Sent by email.'],
-            ['Cara Float', 'Failed', 'No email address for this teacher. Add one on Teachers, or copy the message.'],
+            ['Cara Float', 'Failed', 'This teacher has no email address.'],
             ['Cara Float', 'Sent', 'Copied and sent by the admin.']
         ]);
         expect(door.records.messages[0]).toMatchObject({ Status__c: 'Sent', Sent_At__c: '2026-12-07T14:00:01.000Z', Sent_By__r: { Name: 'Dana' } });
@@ -98,7 +98,7 @@ describe('HIST-3 HIST-6 MSG-12 the in-memory door, beyond the table', () => {
         const undone = door.apply({ undo: done.entryId });
         expect(undone).toMatchObject({ ok: true, touched: [expect.objectContaining({ op: 'update', after: { Child_Count__c: 12 } })] });
         expect(door.apply({ undo: done.entryId })).toMatchObject({ message: 'That change was already undone.' });
-        expect(door.apply({ undo: undone.entryId })).toMatchObject({ message: 'That was already an undo.' });
+        expect(door.apply({ undo: undone.entryId })).toMatchObject({ message: 'An undo can\'t be undone.' });
         expect(door.apply({ undo: 'e99' })).toMatchObject({ message: 'That change isn\'t in the history any more, so it can\'t be undone.' });
     });
 

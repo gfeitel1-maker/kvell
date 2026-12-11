@@ -23,7 +23,7 @@ import { previewCenter } from './previewCenter';
 import { MONDAY } from './testCenters';
 import { settle } from './testSupport';
 
-const FAILED = "Kvell couldn't save that change. Nothing was saved.";
+const FAILED = "That change wasn't saved.";
 
 export function testHost(el, start, { today = MONDAY, me = 'u1', users = {}, late = false, at = Date.UTC(2026, 11, 7, 14, 0) } = {}) {
     const center = previewCenter(start, { me, users, today, at });

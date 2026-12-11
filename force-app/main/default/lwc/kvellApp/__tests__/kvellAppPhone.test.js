@@ -59,10 +59,10 @@ describe('search at the top', () => {
         const search = () => q(el, 'c-kvell-search.search');
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'room', id: 'r-tod' } }));
         await flush();
-        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Setup', 'The import is still saving. Wait for it to finish, or choose Toddlers again to leave and stop it part way.']);
+        expect([q(el, '.title').textContent, q(el, '.leave-status').textContent]).toEqual(['Setup', 'The import is still saving. Choosing Toddlers again will stop it partway.']);
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
         await flush();
-        expect(q(el, '.leave-status').textContent).toBe('The import is still saving. Wait for it to finish, or choose Ana Example again to leave and stop it part way.');
+        expect(q(el, '.leave-status').textContent).toBe('The import is still saving. Choosing Ana Example again will stop it partway.');
         search().dispatchEvent(new CustomEvent('choose', { detail: { kind: 'teacher', id: 't-ana' } }));
         await flush();
         expect(q(el, '.title').textContent).toBe('Ana Example');
@@ -228,7 +228,7 @@ describe('Today\'s Assign cover on a phone', () => {
         el.data = busy({ covers: [{ id: 'c1', ...change.cover }], messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] });
         el.saved = { token: change.token, ok: true, error: null };
         await flush();
-        expect(q(el, '[data-note="cover"]').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is waiting in To send.');
+        expect(q(el, '[data-note="cover"]').textContent).toBe('Cara Float is now covering Toddlers, 9:00 AM to 11:00 AM. A message to Cara Float is ready to send.');
         q(el, '.home-ways .kv-link').click();
         await flush();
         expect([q(el, '.title').textContent, q(el, '[data-note="cover"]').textContent]).toEqual(['To send', '']);

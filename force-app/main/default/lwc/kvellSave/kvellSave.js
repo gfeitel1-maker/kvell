@@ -30,12 +30,13 @@
 import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
 import { describeChange } from 'c/kvellChangeWords';
 import { draftsFor } from 'c/kvellMessages';
-import { word } from 'c/kvellWords';
+import { aWord, word } from 'c/kvellWords';
+import { outcomeUnknown } from 'c/kvellSaveTracker';
 import { BEFORE, AFTER, windowAround, centeredOn } from 'c/coverageHeld';
 
 // Which dates are read around a date is coverageHeld's one definition, handed on here for the save's callers.
 export { BEFORE, AFTER, windowAround, centeredOn };
-export const NOTHING_TO_UNDO = 'Nothing to undo since you opened Kvell.';
+export const NOTHING_TO_UNDO = 'Nothing to undo.';
 
 const CHANGES = ['addCover', 'saveRecord', 'saveRecords', 'removeRecord', 'sendMessages', 'whoOpens', 'undo'];
 
@@ -108,7 +109,7 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 if (change.type !== 'sendMessages') steps = toDoorSteps(change, before);
             } catch (e) {
                 // A change that can't be put together is said, and nothing goes to the door.
-                answer = { ok: false, message: e?.message || 'Kvell couldn\'t put that change together. Nothing was saved.' };
+                answer = { ok: false, message: e?.message || 'That change couldn\'t be made. Nothing was saved.' };
             }
             if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
             else if (!answer) answer = await door.apply({ ...described, group: group(), seen: await seenFor(seen, held), words, steps }, options);
@@ -136,11 +137,13 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         } catch (e) {
             // Saved (or sent) all the same: said as done, with a note that the records couldn't be
             // read again, never as refused (SHOW-134, MSG-42). No messages can be drafted without them.
-            const why = String(e?.message ?? e ?? '').trim() || 'no answer';
+            // A support code in the failed read's own words is always passed on.
+            const code = /For support: [\w-]+/.exec(String(e?.message ?? e ?? ''))?.[0];
+            const support = code ? ` ${code}.` : '';
             const sentThem = change.type === 'sendMessages';
             const problem = !ok ? '' : sentThem
-                ? `The ${word('messages', words)} went, but Kvell couldn't read the records again (${why}), so To send may be behind. Reload the page to see them.`
-                : `The change is saved, but Kvell couldn't read the records again (${why}), so the screens may be behind and no ${word('messages', words)} were drafted for it. Reload the page to see it.`;
+                ? `The ${word('messages', words)} were sent. Please reload the page to see the latest.${support}`
+                : `Your change is saved, but no ${word('messages', words)} were drafted. Please reload the page to see the latest.${support}`;
             return result(answer, ok, { drafts: [], problem, entryId: null });
         }
         // D115: days added from a calendar file draft no messages, nor does undoing them.
@@ -177,9 +180,13 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
         const answer = (await door.apply({ ...describeChange(asChange, after), group: group(), seen: door.held().seen, words: words ?? {}, steps: toDoorSteps(asChange, after) }, {})) ?? {};
         if (answer.ok && answer.entryId) own.add(answer.entryId);
+        // Said after a refusal too, so never that the change saved.
+        const lead = aWord('message', words).replace(/^./, (c) => c.toUpperCase());
         const problem = answer.ok
             ? ''
-            : `The change is saved, but a ${word('message', words)} to a ${word('teacher', words)} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
+            : answer.unknown || outcomeUnknown(answer.message)
+                ? `${lead} may not have been drafted. Please check To send.`
+                : `${lead} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
         await reload(undefined, after);
         return { drafts: answer.ok ? drafts : [], problem, entryId: answer.ok ? answer.entryId ?? null : null };
     }

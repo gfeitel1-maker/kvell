@@ -204,7 +204,7 @@ describe('SETUP-40 the school year', () => {
         expect(css).toMatch(/\.year-notes-narrow \{\s*display: none;\s*\}\s*@media \(max-width: 1179\.98px\) \{\s*\.year-notes-narrow \{\s*display: grid;/);
         // A year with none says so.
         const empty = render(center({ specialDays: [] }));
-        expect([$(empty, 'aside .year-notes'), text(empty, 'aside .year-notes-none')]).toEqual([null, 'No special days in this school year yet.']);
+        expect([$(empty, 'aside .year-notes'), text(empty, 'aside .year-notes-none')]).toEqual([null, 'No special days yet.']);
     });
 
     test('SETUP-40 a day the center never opens is a quiet number that can\'t be chosen', () => {
@@ -265,7 +265,7 @@ describe('SETUP-40 the school year', () => {
 describe('SETUP-41 a day\'s details in the side panel', () => {
     test('SETUP-41 choosing a day opens its details beside the year, with the day chosen and focus on the title', async () => {
         const el = render();
-        expect(text(el, 'aside .year-notes-hint')).toMatch(/Choose a day/);
+        expect(text(el, 'aside .year-notes-hint')).toBe('Choose a day to see or change it.');
         await click(el, '.day[data-date="2026-11-26"]');
         expect($(el, 'aside').className).toBe('side kv-panel kv-panel-open');
         expect($(el, 'aside').getAttribute('aria-label')).toBe('Thursday, November 26, 2026: details');
@@ -333,7 +333,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await click(el, '[data-action="add-special"]');
         await click(el, '[data-save="special"]');
         const errors = () => $$(el, '.kv-error').map((e) => e.textContent);
-        expect(errors()).toEqual(['2 things to fix before saving.', 'Thanksgiving already closes the center that day: a special day must change something.', 'Give it a name, such as Staff training.']);
+        expect(errors()).toEqual(['2 things to fix before saving.', 'Thanksgiving already closes the center that day.', 'Give it a name, such as Staff training.']);
         expect(focused(el)).toBe($(el, '.focus-error'));
         // Same words as Setup's own check.
         expect(specialDayProblems({ date: '2026-11-26', label: 'X', closed: true, roomIds: [] }, { data, words: {}, others: data.center.specialDays.filter((d) => d.date === '2026-11-26') }).date).toBe(errors()[1]);
@@ -362,13 +362,13 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         $$(el, 'input[name="change"]')[1].dispatchEvent(new CustomEvent('change'));
         await flush();
         await click(el, '[data-save="special"]');
-        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Choose closed all day, or an opening or closing time: a special day must change something.');
+        expect($$(el, '.kv-error').map((e) => e.textContent)).toContain('Choose closed all day, or an opening or closing time.');
         await type($(el, '[data-special="closeTime"]'), '19:00');
         await click(el, '[data-save="special"]');
         const close = () => $(el, '[data-special="closeTime"]');
-        expect(shownError(close())).toBe('The center usually closes at 6:00 PM. A special day can close earlier, not later.');
+        expect(shownError(close())).toBe("This can't be later than the usual 6:00 PM.");
         // Its hint, then its error, describe the box (inside Kvell's time field, SETUP-77).
-        expect(descriptionOf(close())).toEqual([close().hint, 'The center usually closes at 6:00 PM. A special day can close earlier, not later.']);
+        expect(descriptionOf(close())).toEqual([close().hint, "This can't be later than the usual 6:00 PM."]);
         await type($(el, '[data-special="closeTime"]'), '12:02');
         await click(el, '[data-save="special"]');
         expect(shownError(close())).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
@@ -414,7 +414,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await click(el, `.day[data-date="${MONDAY}"]`);
         await click(el, '[data-action="add-special"]');
         expect($$(el, '.editor legend')[1].textContent).toBe('Groups');
-        expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Tick the groups it applies to. None ticked means the whole center.');
+        expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Leave all unticked for the whole center.');
         expect($$(el, '.editor .kv-check')[0].textContent).toBe('Closed all day');
         expect(specialDayWords({ closed: false }, {})).toBe('Changes nothing');
     });
@@ -469,13 +469,13 @@ describe('SETUP-42 saving from the Calendar', () => {
         const sent = tokenedSaves(el, TOKEN);
         await addSnow(el);
         await answer(el, center(), false, 'Insufficient access.');
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved.");
         expect($(el, '[data-special="label"]').value).toBe('Snow');
         expect(text(el, '.editor .not-saved')).toBe('Not saved yet');
         await click(el, '[data-action="add-special-day"]');
         expect(sent()).toHaveLength(2);
         await answer(el, center(), true);
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is still here.");
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved.");
         expect($(el, '.editor')).not.toBeNull();
     });
 
@@ -611,7 +611,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         await drop(el, fakeFile('year.xlsx', book));
         expect(text(el, '.file-problem')).toBeUndefined();
         expect(rows(el).map((r) => [r.name, r.kind])).toEqual([['Labor Day', 'closed'], ['Early release at noon', 'early']]);
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 4), and is not listed.']);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no readable date (row 4).']);
     });
 
     test('SETUP-43 of two files dropped quickly, the later one is listed even if the first finishes last; a file dropped on a list replaces it', async () => {
@@ -642,22 +642,22 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
     test('SETUP-43 an older Excel file (.xls) or a damaged workbook is refused in words saying what to do', async () => {
         const el = render();
         await drop(el, fakeFile('year.xls', new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0])));
-        expect(text(el, '.file-problem')).toBe('year.xls: This is an older Excel file (.xls). Open it in Excel, choose Save As, Excel Workbook (.xlsx), and choose that file.');
+        expect(text(el, '.file-problem')).toBe('year.xls: This is an older Excel file. Save it as .xlsx and try again.');
         await drop(el, fakeFile('year.xlsx', 'PK'));
-        expect(text(el, '.file-problem')).toMatch(/^year\.xlsx: Kvell couldn't read this file as an Excel workbook/);
+        expect(text(el, '.file-problem')).toMatch(/^year\.xlsx: This workbook couldn't be read\./);
         expect($(el, '.review')).toBeNull();
     });
 
     test('SETUP-43 another kind of file, one that isn\'t a calendar, one too big, or one that won\'t open is refused in words', async () => {
         const el = render();
         await drop(el, fakeFile('notes.pdf', '%PDF'));
-        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Kvell reads calendar files \(\.ics/);
+        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Choose a calendar file \(\.ics/);
         await drop(el, fakeFile('cal.ics', 'not a calendar'));
-        expect(text(el, '.file-problem')).toMatch(/isn't a calendar Kvell can read/);
+        expect(text(el, '.file-problem')).toMatch(/: This calendar couldn't be read\. Try exporting it again as \.ics\.$/);
         await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
-        expect(text(el, '.file-problem')).toBe("big.ics is too big to be a school calendar. Export just the school year's events.");
+        expect(text(el, '.file-problem')).toBe("big.ics is too big. Try exporting just this school year.");
         await drop(el, { name: 'broken.ics', size: 0 }); // not a file the browser can read
-        expect(text(el, '.file-problem')).toBe("Kvell couldn't open broken.ics. Try saving it again.");
+        expect(text(el, '.file-problem')).toBe("broken.ics couldn't be read. Try saving it again.");
         expect($(el, '.review')).toBeNull();
     });
 
@@ -705,7 +705,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         const choose = $(el, '[data-action="choose-file"]');
         expect(choose.textContent).toBe('Choose a file');
         expect(choose.className).toBe('kv-button kv-button_secondary kv-focus');
-        expect(describedBy(el, choose)).toBe("A calendar file (.ics, as Google Calendar or Outlook export it) or a spreadsheet (.xlsx or .csv). Kvell reads it on this computer; it isn't uploaded anywhere.");
+        expect(describedBy(el, choose)).toBe("A calendar file (.ics) or a spreadsheet (.xlsx or .csv).");
         // No explainer on the screen: the box is its one line and its button.
         expect($$(el, '.import p').map((p) => p.textContent)).toEqual(["Drop the school's calendar here"]);
         expect($(el, '.drop').querySelectorAll('button')).toHaveLength(1);
@@ -758,7 +758,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         expect(focused(el)).toBe($(el, '.review-title'));
         expect(text(el, '.kv-status')).toBe('');
         // One short line (D112): each row already says it was read from the file and not checked yet.
-        expect(text(el, '.review-intro')).toBe('Read on this computer, not uploaded. Nothing is added until you add the days.');
+        expect($(el, '.review-intro')).toBeNull();
     });
 
     test('SETUP-43 the list read has its file\'s name and Choose another file; a file dropped on it or chosen replaces it', async () => {
@@ -815,7 +815,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
         expect(text(el, '.kv-status')).toBe('');
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
-        expect(text(el, '.file-problem')).toBe("big.ics is too big to be a school calendar. Export just the school year's events.");
+        expect(text(el, '.file-problem')).toBe("big.ics is too big. Try exporting just this school year.");
     });
 
     test('SETUP-43 a file refused is said in place, in the box, with the box ready for another', async () => {
@@ -825,7 +825,7 @@ describe('SETUP-43 D112 the drop box shows what it is, and steps aside once a ca
         expect($(el, '.review')).toBeNull();
         expect(text(el, '.drop-words')).toBe('Drop a calendar here');
         expect($(el, '.import-body .file-problem').getAttribute('role')).toBe('alert');
-        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Kvell reads calendar files/);
+        expect(text(el, '.file-problem')).toMatch(/^notes\.pdf: Choose a calendar file/);
         await drop(el, fakeFile('school.ics', SCHOOL));
         expect($(el, '.file-problem')).toBeNull();
     });
@@ -846,7 +846,7 @@ describe('SETUP-46 the guesses, marked as not checked', () => {
             ['Staff meeting', 'none', null],
             ['No school', 'closed', null]
         ]);
-        expect(r.every((x) => x.said === 'Read from the file, not checked yet')).toBe(true);
+        expect(r.every((x) => x.said === 'Not checked yet')).toBe(true);
         expect($(el, '.guess-kind').getAttribute('aria-describedby')).toMatch(/^ev-0-said/);
         expect($(el, 'tr[data-key="ev-1"]').className).toBe('row_ignored');
         expect(text(el, 'tr[data-key="ev-4"] .when')).toBe('Fri, Oct 2312:00 PM');
@@ -874,7 +874,7 @@ describe('SETUP-47 which days are added', () => {
         const r = rows(el);
         expect(r[0].facts).toBe('1 day · already on the calendar'); // the same name
         expect(r[2].facts).toBe('3 days · 1 already on the calendar'); // Thanksgiving closes the 26th
-        expect(r[3].facts).toBe('10 days (and 2 the center is closed anyway)');
+        expect(r[3].facts).toBe('10 days, plus 2 already closed');
         expect(r[7].facts).toBe('1 day · already added from this file');
         expect(text(el, '[data-action="add-days"]')).toBe('Add 13 days to the calendar');
     });
@@ -883,7 +883,7 @@ describe('SETUP-47 which days are added', () => {
         const el = render();
         await drop(el, fakeFile('school.ics', SCHOOL));
         expect(rows(el)[5].problem).toBe('Choose the time it closes.');
-        expect(text(el, '.kv-actions .kv-label')).toBe('1 row needs a time before its days can be added.');
+        expect(text(el, '.kv-actions .kv-label')).toBe('1 row needs a time.');
         const time = () => $(el, 'tr[data-key="ev-5"] .guess-time');
         await type(time(), '12:03');
         expect(rows(el)[5].problem).toBe('Use a time on a 5-minute mark, such as 7:30 or 7:35.');
@@ -919,23 +919,23 @@ describe('SETUP-47 which days are added', () => {
         await drop(el, fakeFile('school.ics', SCHOOL));
         const notes = () => $$(el, '.review-notes li').map((li) => li.textContent);
         expect(notes()).toEqual([
-            '1 event outside this school year is not listed. Switch the year to see it.',
-            "Staff meeting repeats every month in a way Kvell doesn't read: only its first day is listed. Add the rest by hand."
+            '1 event in another school year.',
+            'Only the first day of Staff meeting is listed. Add the rest by hand.'
         ]);
         await click(el, '[data-nav="previous"]');
         expect(rows(el).map((r) => r.name)).toEqual(["Last year's picnic"]);
-        expect(notes()[0]).toBe('8 events outside this school year are not listed. Switch the year to see them.');
+        expect(notes()[0]).toBe('8 events in other school years.');
     });
 
     test('SETUP-45 CSV rows with no date Kvell can read are counted and said, by their rows in the file', async () => {
         const el = render();
         await drop(el, fakeFile('x.csv', 'Date,Name\nTBD,Field day\nsoon,Other\n9/7/2026,Labor Day\n,'));
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['2 rows have no date Kvell could read (rows 2 and 3), and are not listed.']);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['2 rows have no readable date (rows 2 and 3).']);
         await drop(el, fakeFile('x.csv', 'Date,Name\n\nTBD,Field day\n9/7/2026,Labor Day'));
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no date Kvell could read (row 3), and is not listed.']);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['1 row has no readable date (row 3).']);
         const many = ['Date,Name', ...Array.from({ length: 10 }, (_, i) => `TBD,Event ${i}`), '9/7/2026,Labor Day'].join('\n');
         await drop(el, fakeFile('x.csv', many));
-        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['10 rows have no date Kvell could read (rows 2, 3, 4, 5, 6, 7, 8 and 3 more), and are not listed.']);
+        expect($$(el, '.review-notes li').map((li) => li.textContent)).toEqual(['10 rows have no readable date (rows 2, 3, 4, 5, 6, 7, 8 and 3 more).']);
         await drop(el, fakeFile('x.csv', 'Date,Name\n9/7/2030,Far'));
         expect(text(el, '.review-title')).toBe('From x.csv: 0 events in this school year');
         expect($(el, '.events')).toBeNull();
@@ -950,7 +950,7 @@ describe('SETUP-48 adding the days, asked first', () => {
         const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('school.ics', SCHOOL));
         await click(el, '[data-action="add-days"]');
-        expect(text(el, '.confirm p')).toBe('Add 14 days to the calendar? Each becomes a special day for the whole center.');
+        expect(text(el, '.confirm p')).toBe('Add 14 days for the whole center?');
         expect(focused(el)).toBe($(el, '[data-action="add-yes"]'));
         await click(el, '[data-action="add-keep"]');
         expect(focused(el)).toBe($(el, '[data-action="add-days"]'));
@@ -984,11 +984,11 @@ describe('SETUP-48 adding the days, asked first', () => {
         await click(el, '[data-action="add-days"]');
         expect(text(el, '.kv-status')).toBe('Still adding…');
         await drop(el, fakeFile('other.csv', 'Date,Name\n9/7/2026,X'));
-        expect(text(el, '.file-problem')).toBe('Wait until the days being added are saved.');
+        expect(text(el, '.file-problem')).toBe('Still saving. Please try again in a moment.');
         const half = center();
         half.center.specialDays.push({ ...changes[0].record, id: 'n1' });
         await answer(el, half, false, 'One was refused.');
-        expect(text(el, '.kv-status')).toBe("The days weren't all added: One was refused. The list is still here; any day that was added shows as already on the calendar.");
+        expect(text(el, '.kv-status')).toBe("Not every day was added: One was refused.");
         expect(rows(el)[0].facts).toBe('2 days · 1 already on the calendar');
         await click(el, '[data-action="add-days"]');
         await click(el, '[data-action="add-yes"]');
@@ -1005,16 +1005,16 @@ describe('SETUP-48 adding the days, asked first', () => {
         const sent = tokenedSaves(el, TOKEN);
         await drop(el, fakeFile('x.csv', 'Date,Name\n9/17/2026,Picture day'));
         expect(text(el, '[data-action="add-days"]')).toBe('Add 0 days to the calendar');
-        expect(text(el, '.kv-actions .kv-label')).toBe('Nothing to add: every day listed is already on the calendar, or not a closure.');
+        expect(text(el, '.kv-actions .kv-label')).toBe('Nothing new to add.');
         expect($(el, '[data-action="add-days"]').getAttribute('aria-disabled')).toBe('true');
         await click(el, '[data-action="add-days"]');
-        expect(text(el, '.kv-status')).toBe('No days to add: every day listed is already on the calendar, or not a closure.');
+        expect(text(el, '.kv-status')).toBe('Nothing new to add.');
         expect($(el, '.confirm')).toBeNull();
         await type($(el, '.guess-kind'), 'closed', 'change');
         expect(text(el, '[data-action="add-days"]')).toBe('Add 1 day to the calendar');
         await click(el, '[data-action="clear-file"]');
         expect($(el, '.review')).toBeNull();
-        expect(text(el, '.kv-status')).toBe('The list was cleared; nothing was added.');
+        expect(text(el, '.kv-status')).toBe('List cleared.');
         expect(focused(el)).toBe($(el, '[data-action="choose-file"]'));
         expect(sent()).toEqual([]);
     });
@@ -1087,7 +1087,7 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         await click(el, '[data-action="close-special"]');
         expect($(el, '.editor')).toBeNull();
         await answer(el, center(), false, 'No.');
-        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. What you typed is kept; open it again to finish.");
+        expect(text(el, '.kv-status')).toBe("Snow wasn't saved. Open it again to finish.");
         await click(el, '[data-action="add-special"]');
         expect($(el, '[data-special="label"]').value).toBe('Snow');
         // Back still refused: nothing is sent until it is edited or Try again is pressed.
@@ -1107,7 +1107,7 @@ describe('SHOW-134 the Calendar holds a file read and not added', () => {
         await flush();
         expect(text(back, '.review-title')).toBe('From school.ics: 8 events in this school year');
         expect(rows(back)[0]).toMatchObject({ kind: 'none', said: 'Changed by you' });
-        expect(text(back, '.kv-status')).toBe('The list from school.ics is still here; nothing from it is added yet.');
+        expect(text(back, '.kv-status')).toBe("school.ics hasn't been added yet.");
         await click(back, '[data-action="clear-file"]');
         document.body.removeChild(back);
         const again = render();
@@ -1298,7 +1298,7 @@ describe('SHOW-134 round 4: a new special day made after all is adopted on the C
         const el = render();
         const sent = tokenedSaves(el, TOKEN);
         await pressSnow(el);
-        await answer(el, center(), false, "Kvell can't tell whether that saved; check it, then Try again.");
+        await answer(el, center(), false, "That may not have saved. Please check before trying again.");
         expect($(el, '[data-action="add-special-day"]')).not.toBeNull();
         el.data = snowMade();
         await flush();

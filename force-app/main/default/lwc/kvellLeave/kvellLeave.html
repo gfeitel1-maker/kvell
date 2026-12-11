@@ -83,14 +83,12 @@
                         </div>
                         <span id="add-file-error" class="kv-error">{addView.fileError}</span>
                     </div>
-                    <p lwc:if={fileNote} class="kv-label">{fileNote}</p>
                     <p lwc:if={addView.hasError} class="kv-error" role="alert">{addView.summary}</p>
-                    <p class="kv-label">Kvell reads the sender, days, times and {reasonWord} from it. You check them before accepting.</p>
                     <!-- U20: the panel is "New request" and its button says what it does; Close (or Escape) puts it away, with no Cancel. -->
                     <div class="kv-actions">
                         <button class="kv-button kv-focus" data-action="save-request" onclick={saveRequest}>Read the message</button>
                     </div>
-                    <p class="kv-label" data-note="not-built">{notBuiltHere}</p>
+                    <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
                     <div lwc:if={kvellEmail} class="forward" data-note="address">
                         <span class="address">{kvellEmail}</span>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
@@ -183,7 +181,7 @@
                     <!-- What a change will do, shown before anything is saved; nothing happens without the yes (LEAVE-27). -->
                     <div lwc:if={detail.plan} class="kv-ask kv-focus" data-plan="what-will-happen" role="group" aria-label="What will happen" tabindex="-1">
                         <p>{detail.plan.heading}</p>
-                        <ul class="plan-lines">
+                        <ul lwc:if={detail.planHasLines} class="plan-lines">
                             <template for:each={detail.plan.lines} for:item="line">
                                 <li key={line.key}>{line.text}</li>
                             </template>
@@ -198,16 +196,14 @@
                         <button lwc:if={detail.cancelsEarlier} class="kv-button kv-focus" data-action="cancel-earlier" disabled={detail.saving} onclick={cancelEarlier}>Cancel the earlier request</button>
                         <button class="kv-button kv-button_secondary kv-focus" data-action="set-aside" disabled={detail.saving} onclick={setAside}>{detail.setAsideLabel}</button>
                     </div>
-                    <p lwc:if={detail.editable} class="kv-label">Accept records the {absenceWord} for each open day.</p>
-                    <p lwc:if={detail.guessed} class="kv-label" data-note="accept-checks">Accepting also marks what was read from the message as checked.</p>
                 </div>
             </div>
 
             <!-- "Choose one…": beside the list only; a narrow window hides it (no kv-panel-open). -->
             <div lwc:if={showPick} class={placeholderClass} data-panel="pick">
                 <div class="panel">
-                    <p class="kv-label">Choose a request to read it and accept it or set it aside, or add one.</p>
-                    <p class="kv-label" data-note="not-built">{notBuilt}</p>
+                    <p class="kv-label">Choose a request.</p>
+                    <p lwc:if={kvellEmail} class="kv-label" data-note="forward-to">Forward time-off emails to</p>
                     <div lwc:if={kvellEmail} class="forward" data-note="address">
                         <span class="address">{kvellEmail}</span>
                         <button class="kv-button kv-button_secondary kv-button_small kv-focus" data-action="copy-address" onclick={copyAddress}>Copy the address</button>
@@ -276,7 +272,7 @@
                     </div>
                     <!-- One type-ahead field for the teacher (U19): type part of a name, choose from the matches. -->
                     <c-kvell-teacher-picker data-field="teacherId" data-combo="record" data-chosen={form.teacherId} data-invalid={formView.teacherIdInvalid}
-                        label={formView.teacherLabel} list-label={formView.listLabel} hint={formView.teacherHint} required search={formView.teacher.search}
+                        label={formView.teacherLabel} list-label={formView.listLabel} required search={formView.teacher.search}
                         chosen={formView.teacher.chosen} chosen-text={formView.teacher.text} options={formView.teacher.options} error={formView.teacherIdError}
                         no-matches-text={formView.noMatchesText} ontype={typeTeacher} onpick={pickTeacher} onleave={closeTeachers}></c-kvell-teacher-picker>
                     <c-kvell-date-field data-field="date" label="Date (required)" required value={form.date} today={today}

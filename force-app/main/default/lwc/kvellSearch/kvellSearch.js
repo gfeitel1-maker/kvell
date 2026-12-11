@@ -134,14 +134,14 @@ export default class KvellSearch extends LightningElement {
         return `No ${what} matches "${this.query.trim()}".`;
     }
 
-    /** "and 4 more teachers: keep typing", when there are more than the list shows. */
+    /** "4 more teachers", when there are more than the list shows. */
     get moreText() {
         if (!this.listOpen) return '';
         const { rooms, teachers } = this.found.more;
         const parts = [];
         if (rooms) parts.push(`${rooms} more ${word(rooms === 1 ? 'room' : 'rooms', this.words)}`);
         if (teachers) parts.push(`${teachers} more ${word(teachers === 1 ? 'teacher' : 'teachers', this.words)}`);
-        return parts.length ? `And ${parts.join(' and ')}: type more of the name.` : '';
+        return parts.join(' and ');
     }
 
     /** What a screen reader is told as the list changes: how many match, or that none does. */

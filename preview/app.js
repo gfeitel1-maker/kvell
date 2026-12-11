@@ -95,7 +95,7 @@ function listen() {
         const result = await saver.save(change);
         // Every change sent with a token is answered, so no screen waits for ever (SHOW-134).
         if (!result || result.asked) {
-            if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.", said: null };
+            if (change.token) app.saved = { token: change.token, ok: false, error: result?.asked?.message || "That change wasn't saved.", said: null };
             return;
         }
         app.data = center.data();

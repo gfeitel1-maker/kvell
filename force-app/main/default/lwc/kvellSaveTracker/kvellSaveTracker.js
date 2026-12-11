@@ -23,7 +23,10 @@
  *   aboutFor(saves, answer)             -> the `about` of the save `answer` answers, before settling
  *                                          it, or null
  *   reasonOf(error)                     -> Salesforce's words without their closing stop
- *   notSavedWords(name, error)          -> "Pre-K wasn't saved: <Salesforce's words>."
+ *   outcomeUnknown(error)               -> the answer says nobody can tell whether it was done
+ *   failedWords(lead, error)            -> "<lead>: <Salesforce's words>."; an unknown outcome's own
+ *                                          words alone, which a lead ("wasn't saved") would contradict
+ *   notSavedWords(name, error)          -> "Pre-K wasn't saved: <Salesforce's words>.", the same way
  *   idsOf(list)                         -> the ids there before a save, for madeBy
  *   madeBy(list, known, match)          -> the record a save created: not in `known`, matching
  *
@@ -85,12 +88,22 @@ export function aboutFor(saves, answer) {
 /** Salesforce's own words for a refusal, without their closing full stop. */
 export function reasonOf(error) {
     const words = typeof error === 'string' ? error.trim().replace(/[.!]+$/, '') : '';
-    return words || 'it could not be saved';
+    return words || 'please try again';
+}
+
+/** The frame's words for a change nobody can tell was done ("That may not have saved. …"). */
+export function outcomeUnknown(error) {
+    return /^That may not have (saved|been sent)/.test(String(error ?? ''));
+}
+
+/** "<lead>: <why>."; an unknown outcome is said alone, never as not done (SHOW-134). */
+export function failedWords(lead, error) {
+    return outcomeUnknown(error) ? `${reasonOf(error)}.` : `${lead}: ${reasonOf(error)}.`;
 }
 
 /** "Pre-K wasn't saved: <why>." */
 export function notSavedWords(name, error) {
-    return `${name} wasn't saved: ${reasonOf(error)}.`;
+    return failedWords(`${name} wasn't saved`, error);
 }
 
 export function idsOf(list) {

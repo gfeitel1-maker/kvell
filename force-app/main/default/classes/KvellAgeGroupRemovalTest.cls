@@ -248,7 +248,7 @@ private class KvellAgeGroupRemovalTest {
         Database.SaveResult both = Database.update(gym, false);
         Assert.isFalse(both.isSuccess());
         Assert.areEqual(
-            'Give either how many staff it needs, or the age group it is for with how many children (1 or more), not both.',
+            'Enter a number of staff, or an age group and its number of children, not both.',
             both.getErrors()[0].getMessage()
         );
         Kvell_Program__c neither = new Kvell_Program__c(Id = gym.Id, Age_Group__c = null);

@@ -19,10 +19,10 @@ public with sharing class KvellLocations {
         'Kvell_Special_Day_Room__c' => 'Special_Day__r.Center__c'
     };
     /** What someone is told when there are locations but none they can open (ACCESS-47). */
-    public static final String NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
+    public static final String NONE_TO_OPEN = 'You don\'t have access to Kvell. Please ask whoever manages it at your center.';
 
     /** Why a location isn't removed (DATA-41). */
-    public static final String IN_USE = 'This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.';
+    public static final String IN_USE = 'This location still has teachers, rooms or time-off requests, so it can\'t be removed.';
 
     private static final Pattern AN_ID = Pattern.compile('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?');
 

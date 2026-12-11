@@ -207,7 +207,7 @@ public with sharing class KvellController {
         List<Kvell_Center__c> all = KvellLocations.all();
         Kvell_Center__c location = String.isBlank(locationId) ? KvellLocations.toOpen(all, null) : KvellLocations.named(all, locationId);
         if (location == null && String.isNotBlank(locationId)) {
-            throw refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page.');
+            throw refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t available. Please reload the page.');
         }
         Id here = location?.Id;
         TimeZone zone = TimeZone.getTimeZone(KvellLocations.zoneOf(location));
@@ -260,7 +260,7 @@ public with sharing class KvellController {
     private static Boolean dailyLimitReachedInTest = false; // lets a test meet the daily email limit without sending 5,000 emails
 
     private static final String DAILY_LIMIT =
-        'Salesforce\'s daily email limit for this org is used up, so nothing was sent. Try again tomorrow, or copy the message and send it yourself.';
+        'Nothing was sent: today\'s Salesforce email limit has been reached. Try again tomorrow, or copy the message.';
 
     /**
      * Sends messages the admin reviewed (R18, R19; never on its own, D30). Email goes by Salesforce
@@ -283,7 +283,7 @@ public with sharing class KvellController {
         ];
         // MSG-52: one gone, or at a location the admin can't open, is never left out unsaid.
         if (messages.size() != new Set<Id>(messageIds).size()) {
-            throw refusal('Some of those ' + KvellAnswers.word('messages', 'messages') + ' aren\'t in Kvell any more, or aren\'t ones you can open, so nothing was sent. Reload the page.');
+            throw refusal('Nothing was sent: some of those ' + KvellAnswers.word('messages', 'messages') + ' are no longer available. Please reload the page.');
         }
         Set<Id> teacherIds = new Set<Id>();
         Id here = messages.isEmpty() ? null : messages[0].Teacher__r.Center__c;
@@ -314,11 +314,11 @@ public with sharing class KvellController {
             }
             Kvell_Teacher__c teacher = teachers.get(m.Teacher__c);
             if (teacher == null || String.isBlank(teacher.Email__c)) {
-                failed(m, 'No email address for this teacher. Add one on Teachers, or copy the message.');
+                failed(m, 'This teacher has no email address.');
                 continue;
             }
             if (String.isBlank(m.Body__c)) {
-                failed(m, 'The message is empty. Write something, or let Kvell write it again.');
+                failed(m, 'This message is empty.');
                 continue;
             }
             Messaging.SingleEmailMessage email = new Messaging.SingleEmailMessage();
@@ -347,8 +347,8 @@ public with sharing class KvellController {
                     }
                 } catch (EmailException e) {
                     // Email turned off for the org (Setup, Deliverability), or not allowed for this user.
-                    for (Kvell_Message__c m : emailed) failed(m, 'Salesforce couldn\'t send email from this org: ' + e.getMessage()
-                        + ' Ask your Salesforce administrator to check email deliverability, or copy the message.');
+                    for (Kvell_Message__c m : emailed) failed(m, 'This email couldn\'t be sent: ' + e.getMessage()
+                        + ' Please ask your Salesforce administrator, or copy the message.');
                 }
             }
         }

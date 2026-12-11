@@ -86,7 +86,7 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
         const { session, token } = sent();
         const away = close(putAway(session).session);
         const heard = hear(away, { token, ok: false, error: 'Salesforce said no.' });
-        expect([heard.away, heard.change, heard.session.status]).toEqual([true, null, "Pre-K wasn't saved. What you typed is kept; open it again to finish."]);
+        expect([heard.away, heard.change, heard.session.status]).toEqual([true, null, "Pre-K wasn't saved. Open it again to finish."]);
         expect(kept(KEY)).toMatchObject({ draft: { childCount: '14' }, refused: true });
         const back = open(heard.session, KEY, ROOM);
         expect(back.session.editing.held).toBe('refused');
@@ -128,7 +128,7 @@ describe('SHOW-134 an editing screen\'s editor session', () => {
     test('a field typed here and changed elsewhere is held and said', () => {
         const s = type(open(NO_SESSION, KEY, ROOM).session, 'childCount', '14');
         const out = follow(s, { ...ROOM, childCount: '20' }, 'Pre-K');
-        expect([out.editing.held, out.status]).toEqual(['refused', 'Pre-K was changed elsewhere; check before saving.']);
+        expect([out.editing.held, out.status]).toEqual(['refused', 'Pre-K was changed elsewhere. Please check it before saving.']);
     });
 
     test('the records bring a change made elsewhere: untyped fields follow, and it is said', () => {

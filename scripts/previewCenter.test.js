@@ -87,7 +87,7 @@ describe('preview saves', () => {
         expect(sent.ok).toBe(true);
         expect(center.data().messages.map((m) => [m.id, m.status, m.result, m.sentBy])).toEqual([
             ['m1', 'sent', 'Preview only: nothing was really sent.', 'You (preview)'],
-            ['m2', 'failed', 'No email address for this teacher. Add one on Teachers, or copy the message.', 'You (preview)'],
+            ['m2', 'failed', 'This teacher has no email address.', 'You (preview)'],
             ['m3', 'sent', 'Copied and sent by the admin.', 'You (preview)']
         ]);
         expect(center.history()[0]).toMatchObject({ label: 'Sent 3 messages', action: 'Sent', by: 'You' });
@@ -113,7 +113,7 @@ describe('R15 R16 HIST-6 HIST-9 history and Undo in the preview', () => {
         expect(back.absences.map((a) => [a.teacherId, a.reason])).toEqual([['t-ben', 'Private']]);
         expect(back.teachers.map((t) => t.name)).not.toContain('Eve New');
         expect(center.history().map((h) => [h.action, h.undone])).toEqual([['Undone', false], ['Changed', true]]);
-        expect(await center.saver.save({ type: 'undo' })).toMatchObject({ ok: false, message: 'Nothing to undo since you opened Kvell.' });
+        expect(await center.saver.save({ type: 'undo' })).toMatchObject({ ok: false, message: 'Nothing to undo.' });
     });
 });
 
@@ -141,7 +141,7 @@ describe('special programs in the preview (D106)', () => {
 
         const covered = open(programCenter({ covers: [{ id: 'c1', teacherId: 't-cara', programId: 'p-club', date: MONDAY, start: '15:30', end: '18:00' }] }));
         const refused = await covered.saver.save({ type: 'removeRecord', kind: 'program', id: 'p-club', token: 't1' });
-        expect(refused).toMatchObject({ ok: false, kind: 'refused', message: 'After-School Club has covers on its days, so it can\'t be removed. Make it inactive instead, or remove its covers first.' });
+        expect(refused).toMatchObject({ ok: false, kind: 'refused', message: 'After-School Club still has covers. Remove them first, or make it inactive.' });
         expect(covered.data().programs).toHaveLength(2);
     });
 });

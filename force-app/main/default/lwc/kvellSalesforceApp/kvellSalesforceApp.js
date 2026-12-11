@@ -20,7 +20,7 @@ const LOOK_EVERY = 20000; // how often to look for changes made elsewhere while 
 const READ_ALL_EVERY = 120000; // how long after All locations was read it is read again while on screen (SHOW-141)
 const READ_ONE_WITHIN = 30000; // one that takes longer can't be read, so the rest are
 // ACCESS-47, as KvellLocations.NONE_TO_OPEN.
-const NONE_TO_OPEN = 'There is nothing in Kvell you can open. Ask whoever looks after Kvell to let you in.';
+const NONE_TO_OPEN = "You don't have access to Kvell. Please ask whoever manages it at your center.";
 const LAST_LOCATION = 'kvell.location'; // where this browser remembers the location last shown (SHOW-138)
 
 /**
@@ -245,10 +245,9 @@ export default class KvellSalesforceApp extends LightningElement {
                 const there = this.locations.some((l) => l.name.trim().toLowerCase() === name.toLowerCase());
                 if (this.failed || there) {
                     this.saving--;
-                    const loc = this.data?.words;
                     this.notAdded(token, this.failed
-                        ? `Kvell couldn't read the ${word('locations', loc)} again, so nothing was added. Try again.`
-                        : `There is already ${aWord('location', loc)} called ${name}.`);
+                        ? 'Nothing was added. Please try again.'
+                        : `There is already ${aWord('location', this.data?.words)} called ${name}.`);
                     return;
                 }
                 this.unsure = false;
@@ -348,7 +347,7 @@ export default class KvellSalesforceApp extends LightningElement {
             const data = toCenterData(answer?.records ?? {});
             const another = here.id && arrived && arrived !== here.id;
             // Said of one that was shown or chosen; one only remembered from before just isn't opened (SHOW-138).
-            const why = another && (this.data || this.visit.moved) ? `${last ?? `That ${word('location', data.words)}`} can't be opened any more.` : '';
+            const why = another && (this.data || this.visit.moved) ? `${last ?? `That ${word('location', data.words)}`} is no longer available.` : '';
             if (another && this.data) {
                 // Its screens go first, as for any switch; not waited for, since a save they hand over may wait for this read.
                 this.lost = here;
@@ -393,7 +392,7 @@ export default class KvellSalesforceApp extends LightningElement {
     letOut(last, range) {
         this.locations = [];
         if (this.data) {
-            this.shut = `${last ?? this.data.center.name} can't be opened any more, so nothing more can be saved there.`;
+            this.shut = `${last ?? this.data.center.name} is no longer available. Changes can't be saved.`;
             this.error = this.shut;
             this.failed = range;
             return;
@@ -407,7 +406,7 @@ export default class KvellSalesforceApp extends LightningElement {
         try {
             return todayIn(timeZone, Date.now());
         } catch {
-            this.error = `The center's time zone "${timeZone}" isn't one Kvell recognises, so "today" may be a day off. Correct it in the center's settings (for example America/New_York).`;
+            this.error = "The center's time zone isn't recognized, so today's date may be wrong. Please correct it in Setup.";
             return todayIn(undefined, Date.now());
         }
     }
@@ -601,7 +600,7 @@ export default class KvellSalesforceApp extends LightningElement {
         // a change Kvell doesn't know, one asked about first, or one that failed before it began.
         if (!result || result.asked) {
             if (result?.asked) this.saving--; // its turn began
-            const words = result?.asked?.message || "Kvell couldn't save that change. Nothing was saved.";
+            const words = result?.asked?.message || "That change wasn't saved.";
             if (this.leaving) this.refused(words);
             if (change.token) this.saved = { token: change.token, ok: false, error: words, said: null };
             return;
@@ -795,8 +794,8 @@ function messageOf(error) {
 /** What is said when Kvell can't tell whether a change went through (a call that failed on its own time limit). */
 export function unknownWords(change) {
     return change?.type === 'sendMessages'
-        ? "Kvell can't tell whether it was sent; check Sent before sending it again."
-        : "Kvell can't tell whether that saved; check it, then Try again.";
+        ? "That may not have been sent. Please check Sent before sending again."
+        : "That may not have saved. Please check before trying again.";
 }
 
 /**

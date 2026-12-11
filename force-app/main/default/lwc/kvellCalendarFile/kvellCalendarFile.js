@@ -321,7 +321,7 @@ function headingRow(rows, yearStart, date1904) {
 export function readRows(rows, { yearStart, date1904 = false } = {}) {
     const top = headingRow(rows, yearStart, date1904);
     const cols = top < 0 ? {} : csvColumns(rows[top]);
-    if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'Kvell found no date column. Name the columns in a row near the top, such as Date, Name and End date.' };
+    if (cols.start === undefined) return { events: [], unread: 0, unreadRows: [], problem: 'No date column found. Add headings such as Date and Name.' };
     const events = [];
     const unreadRows = [];
     rows.forEach((row, i) => {
@@ -377,16 +377,16 @@ export function fileKind(name, firstText = '') {
 export function readCalendarFile(name, { text = '', sheets = [] } = {}, { zone, yearStart } = {}) {
     const kind = fileKind(name, text);
     const none = { kind, events: [], unread: 0, unreadRows: [] };
-    if (kind === 'other') return { ...none, problem: 'Kvell reads calendar files (.ics, as Google Calendar and Outlook export them) and spreadsheets (.xlsx or .csv).' };
+    if (kind === 'other') return { ...none, problem: 'Choose a calendar file (.ics) or a spreadsheet (.xlsx or .csv).' };
     if (kind === 'ics') {
-        if (!/BEGIN:VCALENDAR/i.test(text)) return { ...none, problem: 'This file isn\'t a calendar Kvell can read. Export it again from the calendar as .ics.' };
+        if (!/BEGIN:VCALENDAR/i.test(text)) return { ...none, problem: 'This calendar couldn\'t be read. Try exporting it again as .ics.' };
         const events = readIcs(text, { zone });
-        return { ...none, events, problem: events.length ? null : 'Kvell found no events in this calendar file.' };
+        return { ...none, events, problem: events.length ? null : 'No events found.' };
     }
     const reads = sheets.map((sheet) => readRows(sheet.rows, { yearStart, date1904: Boolean(sheet.date1904) }));
     const read = reads.find((r) => !r.problem) ?? reads[0] ?? readRows([]);
     if (read.problem) return { ...none, problem: read.problem };
-    return { kind, events: read.events, unread: read.unread, unreadRows: read.unreadRows, problem: read.events.length ? null : 'Kvell found no dates it could read in this file.' };
+    return { kind, events: read.events, unread: read.unread, unreadRows: read.unreadRows, problem: read.events.length ? null : 'No dates found.' };
 }
 
 /**

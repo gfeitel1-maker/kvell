@@ -47,7 +47,7 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         const input = $(el, 'input[data-field="kvellEmail"]');
         expect(input.closest('.kv-field').querySelector('label').textContent).toBe("Kvell's email address");
         expect([input.placeholder, input.value]).toEqual(['Not set up yet.', '']);
-        expect(described(el, input)).toEqual(["Where admins will forward an educator's email so it arrives on Time off as a request."]);
+        expect(described(el, input)).toEqual([]);
         expect(el.shadowRoot.textContent).not.toMatch(/Email Services|Kvell_Requests|apex\.salesforce\.com/);
         expect(input.getAttribute('aria-required')).toBeNull();
         await type(el, '  kvell@requests.example.invalid ');
@@ -58,7 +58,7 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         await flush();
         expect($(el, '.kv-status').textContent).toBe('Saved.');
         expect($(el, 'input[data-field="kvellEmail"]').value).toBe('kvell@requests.example.invalid');
-        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[0]).toMatch(/^Where admins forward an? /);
+        expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[0]).toBe('Admins can forward time-off emails here.');
     });
 
     test('ACCESS-36 something that isn\'t an address is refused in words, tied to the field; clearing a saved one sends it blank', async () => {
@@ -69,13 +69,13 @@ describe('ACCESS-36 Kvell\'s email address is kept on the center, typed in Setup
         expect(sent()).toEqual([]);
         const input = $(el, 'input[data-field="kvellEmail"]');
         expect([input.getAttribute('aria-invalid'), described(el, input)[1]]).toEqual([
-            'true', "That email address doesn't look right: it needs an @ and a domain, like name@example.org."
+            'true', "Enter an email address like name@example.org."
         ]);
         // The same shape a teacher's address must have (TEACH-6): no doubled dots, a top-level domain of letters.
         for (const shapeless of ['kvell..requests@example.org', 'kvell@requests.example.1']) {
             await type(el, shapeless);
             await save(el);
-            expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe("That email address doesn't look right: it needs an @ and a domain, like name@example.org.");
+            expect(described(el, $(el, 'input[data-field="kvellEmail"]'))[1]).toBe("Enter an email address like name@example.org.");
         }
         await type(el, `${'k'.repeat(250)}@a.invalid`);
         await save(el);

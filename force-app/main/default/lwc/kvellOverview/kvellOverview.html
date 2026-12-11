@@ -6,7 +6,7 @@
                     <button class="kv-row kv-focus row" data-id={r.id} onclick={choose}>
                         <b class="name">{r.name}</b>
                         <span lwc:if={r.loading} class="note">Loading…</span>
-                        <span lwc:elseif={r.failed} class="note some">Couldn't be read</span>
+                        <span lwc:elseif={r.failed} class="note some">Couldn't load</span>
                         <template lwc:else for:each={r.counts} for:item="c">
                             <span key={c.key} class={c.className} data-count={c.key}>{c.text}</span>
                         </template>

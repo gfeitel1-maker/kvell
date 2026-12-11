@@ -46,7 +46,7 @@ describe('MSG-30 Send and open next, so a run of messages goes in one pass', () 
         await flush();
         expect(text($(el, '[data-panel-title]'))).toBe('Dov Test');
         expect(el.shadowRoot.activeElement).toBe($(el, '[data-panel-title]'));
-        expect(text($(el, '.status'))).toBe("1 sent. Now Dov Test's message.");
+        expect(text($(el, '.status'))).toBe('1 sent.');
         // Dov's is followed by Cara's (Tuesday), a copy: Mark as sent and open next.
         await click(el, '.kv-row[data-id="m3"]');
         expect($(el, '[data-action="send-next"]')).toBeNull(); // the last in the list
@@ -97,7 +97,7 @@ describe('MSG-30 Send and open next, so a run of messages goes in one pass', () 
         await flush();
         await click(copy, '[data-action="send-next"]');
         expect(copySent()).toEqual([]);
-        expect(text($(copy, '.status'))).toBe('Fix the text first, or cancel your changes, so the record matches what you sent.');
+        expect(text($(copy, '.status'))).toBe('Please fix the text first, or cancel your changes.');
     });
 });
 

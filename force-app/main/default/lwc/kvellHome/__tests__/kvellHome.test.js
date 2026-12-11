@@ -179,9 +179,9 @@ describe('home', () => {
         data.ageGroups = [...data.ageGroups, { id: 'bad', name: 'Mixed', childrenPerTeacher: 0 }];
         const el = render(data);
         expect(rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
-            ['Pre-K', "Its need can't be worked out: the child count needs fixing"],
+            ['Pre-K', "The child count needs fixing"],
             ['Toddlers', 'No lead on its usual schedule today'],
-            ['Mixed', "Its ratio isn't usable: children per teacher must be 1 or more"]
+            ['Mixed', "Children per teacher must be 1 or more"]
         ]);
         const went = jest.fn();
         el.addEventListener('navigate', went);
@@ -207,9 +207,9 @@ describe('home', () => {
         data.usualBlocks = data.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const el = render(data);
         const rows = rowsOf(el, 'setup').map((r) => [r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent]);
-        expect(rows.filter(([, d]) => /worked out/.test(d))).toEqual([
-            ['Toddlers', "Its need can't be worked out: its age band isn't on the list; choose another"],
-            ['Pre-K', "Its need can't be worked out: it has no age band; choose its age band"]
+        expect(rows.filter(([, d]) => /age band/.test(d))).toEqual([
+            ['Toddlers', "Its age band isn't on the list; choose another"],
+            ['Pre-K', 'It has no age band; choose its age band']
         ]);
         rowsOf(el, 'setup')[0].click();
         await flush();
@@ -220,7 +220,7 @@ describe('home', () => {
         bad.usualBlocks = bad.usualBlocks.filter((b) => b.teacherId !== 't-ana');
         const badEl = render(bad);
         const details = rowsOf(badEl, 'setup').map((r) => r.querySelector('.kv-row-what span').textContent);
-        expect(details).toContain("Its need can't be worked out: the ratio needs fixing");
+        expect(details).toContain('The ratio needs fixing');
         const leadRow = rowsOf(badEl, 'setup').find((r) => /^No lead/.test(r.querySelector('.kv-row-what span').textContent));
         leadRow.click();
         await flush();
@@ -231,7 +231,7 @@ describe('home', () => {
         const data = smallCenter({ words: { ageGroup: 'hour group' } });
         data.rooms = data.rooms.map((r) => (r.id === 'r-pre' ? { ...r, ageGroupIds: [] } : r));
         const el = render(data);
-        expect(el.shadowRoot.textContent).toMatch(/it has no hour group; choose its hour group/);
+        expect(el.shadowRoot.textContent).toMatch(/It has no hour group; choose its hour group/);
         expect(el.shadowRoot.textContent).not.toMatch(/a hour group/);
     });
 
@@ -243,7 +243,7 @@ describe('home', () => {
         const el = render(data);
         const row = rowsOf(el, 'coverage').find((r) => r.querySelector('b').textContent === 'Cara Float');
         expect([row.querySelector('.kv-row-what span').textContent, tag(row), row.querySelector('.mark').className])
-            .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, while absent: it fills nothing', '', 'mark kv-mark-cover']);
+            .toEqual(['Covering Pre-K, 9:00 AM to 10:00 AM, but absent', '', 'mark kv-mark-cover']);
         row.click();
         await flush();
         expect([...panel(el, 'chosen').querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open in Coverage']);
@@ -251,7 +251,7 @@ describe('home', () => {
         // The plan by email keeps to the paper's facts, not Today's words about it.
         expect(decodeURIComponent(panel(el, 'plan').querySelector('[data-action="email"]').getAttribute('href'))).not.toMatch(/fills nothing/);
         const renamed = render({ ...data, words: { covering: 'filling in', absent: 'out' } });
-        expect(renamed.shadowRoot.textContent).toContain('Filling in Pre-K, 9:00 AM to 10:00 AM, while out: it fills nothing');
+        expect(renamed.shadowRoot.textContent).toContain('Filling in Pre-K, 9:00 AM to 10:00 AM, but out');
     });
 
     test('SHOW-25 the chosen item\'s actions stay in sight: a narrower column beside the list, then right under the chosen row', async () => {
@@ -307,7 +307,7 @@ describe('home', () => {
             ['A', 'email', 'Email', 'kv-button kv-button_secondary kv-button_small kv-focus', true],
             ['A', 'text', 'Text', 'kv-button kv-button_secondary kv-button_small kv-focus', true]
         ]);
-        expect(plan.querySelector('[id^="plan-hint"]').textContent).toBe('One page per room, with no absence reason.');
+        expect(plan.querySelector('[id^="plan-hint"]').textContent).toBe('One page per room.');
         // Email: the plan's title as the subject, the plan as the body, both encoded, no address (the admin chooses).
         const { planText } = require('c/kvellPrintDay');
         const all = planText(el.data, MONDAY, 'all');
@@ -323,7 +323,7 @@ describe('home', () => {
         radio.checked = true;
         radio.dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect(plan.querySelector('[id^="plan-hint"]').textContent).toBe('The day on one page, with no absence reason.');
+        expect(plan.querySelector('[id^="plan-hint"]').textContent).toBe('The day on one page.');
         const summary = planText(el.data, MONDAY, 'summary');
         expect(decodeURIComponent(plan.querySelector('[data-action="email"]').getAttribute('href'))).toBe(`mailto:?subject=Day summary · Monday, December 7&body=${summary.text.replace(/\n/g, '\r\n')}`);
         expect(decodeURIComponent(plan.querySelector('[data-action="text"]').getAttribute('href'))).toContain('Absent today: Ben Sample');
@@ -350,9 +350,9 @@ describe('home', () => {
         expect(mailtoLink(full.subject, full.text).length).toBeGreaterThan(LINK_LIMIT);
         const email = plan.querySelector('[data-action="email"]');
         const text = plan.querySelector('[data-action="text"]');
-        expect(PASTE_LINE).toBe("Kvell copied today's plan. Paste it here.");
-        expect(decodeURIComponent(email.getAttribute('href'))).toBe("mailto:?subject=Daily plan · Monday, December 7&body=Kvell copied today's plan. Paste it here.");
-        expect(decodeURIComponent(text.getAttribute('href'))).toBe("sms:?&body=Kvell copied today's plan. Paste it here.");
+        expect(PASTE_LINE).toBe("Paste today's plan here.");
+        expect(decodeURIComponent(email.getAttribute('href'))).toBe("mailto:?subject=Daily plan · Monday, December 7&body=Paste today's plan here.");
+        expect(decodeURIComponent(text.getAttribute('href'))).toBe("sms:?&body=Paste today's plan here.");
         const go = jest.spyOn(openApp, 'go').mockImplementation(() => {});
         const order = [];
         const writeText = jest.fn().mockImplementation(() => {
@@ -370,13 +370,13 @@ describe('home', () => {
         expect(press(email).defaultPrevented).toBe(true);
         await flushTask();
         expect([writeText.mock.calls[0][0], order, go.mock.calls[0][0]]).toEqual([full.text, ['copied', 'opened'], email.getAttribute('href')]);
-        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe('The plan is too long to fill in, so Kvell copied it. Paste it into the email.');
+        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe('Plan copied. Paste it into the email.');
         // The copy refused: the app doesn't open; the plan is shown to select and copy, and that is said.
         writeText.mockRejectedValue(new Error('blocked'));
         expect(press(text).defaultPrevented).toBe(true);
         await flushTask();
         expect(go).toHaveBeenCalledTimes(1);
-        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan is too long to fill in, and it couldn't be copied here. Select it below, copy it, and paste it into a message.");
+        expect(plan.querySelector('[data-note="plan-status"]').textContent).toBe("The plan couldn't be copied. Please copy it from below.");
         const box = plan.querySelector('textarea');
         expect([box.value, box.className, box.getAttribute('aria-label'), box.readOnly]).toEqual([full.text, 'kv-textarea', 'The plan, to copy', true]);
         // Choosing again starts afresh.
@@ -415,7 +415,7 @@ describe('home', () => {
         expect(group(words, 'messages').querySelector('h2').textContent).toBe('Notes· 1 to send');
     });
 
-    test('MSG-10 D113 more than 5 waiting are one row, "6 messages to send", whose link "Review and send in To send" opens To send', async () => {
+    test('MSG-10 D113 more than 5 waiting are one row, "6 messages to send", whose link "Review and send" opens To send', async () => {
         const ids = ['t-ana', 't-ben', 't-cara', 't-dov', 't-ana', 't-ben'];
         const five = render(withMessages(ids.slice(0, 5).map((t, i) => draft(`m${i}`, t))));
         expect(rowsOf(five, 'messages')).toHaveLength(5);
@@ -431,7 +431,7 @@ describe('home', () => {
         row.click();
         await flush();
         const link = panel(six, 'chosen').querySelector('[data-action="tosend"]');
-        expect([link.textContent, link.className]).toEqual(['Review and send in To send', 'kv-link kv-link_forward kv-focus']);
+        expect([link.textContent, link.className]).toEqual(['Review and send', 'kv-link kv-link_forward kv-focus']);
         link.click();
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'tosend' });
         expect(card(six)).toBeNull();
@@ -478,7 +478,7 @@ describe('home', () => {
     });
 
     describe('MSG-43 a message put away while its Send waits: its answer is still said on Today', () => {
-        const unknown = "Kvell can't tell whether it went: Salesforce didn't answer. Check Sent and failed before sending it again.";
+        const unknown = "That may not have been sent. Please check Sent before sending again.";
         const ways = {
             Close: async (el) => inCard(el, '[data-action="close"]').click(),
             Escape: async (el) => el.shadowRoot.querySelector('.home').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
@@ -528,7 +528,7 @@ describe('home', () => {
             el.shadowRoot.querySelector('.kv-row[data-id="message-m2"]').click();
             await flushTask();
             expect(el.shadowRoot.querySelector('[data-note="message-status"]').textContent)
-                .toBe('Not sent: the message to Ana Example was still saving its text when you moved on. Open it and send it again.');
+                .toBe("The message to Ana Example wasn't sent because it was still saving. Please send it again.");
             expect(el.shadowRoot.querySelector('[data-panel="message-settling"]')).toBeNull();
             expect(sent.map((c) => c.type)).toEqual(['saveRecord']);
         });
@@ -617,9 +617,9 @@ describe('home', () => {
         expect(group(el, 'messages').querySelector('h2').getAttribute('aria-label')).toBe('Messages, 1 to send, 3 failed');
         expect(rowsOf(el, 'messages').map((r) => [r.dataset.id, r.querySelector('b').textContent, r.querySelector('.kv-row-what span').textContent])).toEqual([
             ['message-m1', 'Ana Example', 'For Mon, Dec 7: no text yet'],
-            ['message-failed-m6', '(no name): failed to send', "For Mon, Dec 7. It didn't send."],
+            ['message-failed-m6', '(no name): failed to send', 'For Mon, Dec 7'],
             ['message-failed-m5', 'Ben Sample: failed to send', 'For Tue, Dec 8. Bounced.'],
-            ['message-failed-m7', 'Ana Example: failed to send', "For 2026-13-40. It didn't send."]
+            ['message-failed-m7', 'Ana Example: failed to send', 'For 2026-13-40']
         ]);
         rowsOf(el, 'messages')[2].click();
         await flush();
@@ -638,7 +638,7 @@ describe('home', () => {
         expect(el.shadowRoot.querySelector('c-kvell-print-plan')).toBeNull();
         const button = panel(el, 'plan').querySelector('[data-action="print"]');
         expect([button.disabled, button.textContent]).toEqual([false, 'Print']);
-        expect(panel(el, 'plan').querySelector('[id^="plan-hint"]').textContent).toBe('One page per room, with no absence reason.');
+        expect(panel(el, 'plan').querySelector('[id^="plan-hint"]').textContent).toBe('One page per room.');
         button.click();
         await flush();
         const plan = el.shadowRoot.querySelector('c-kvell-print-plan');
@@ -703,7 +703,7 @@ describe('home', () => {
         link.click();
         expect(days.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
         expect(panel(saturday, 'plan').textContent).not.toMatch(/All rooms|Daily summary|Print|Email|Text/);
-        expect(panel(saturday, 'plan').querySelector('[data-note="nothing-to-print"]').textContent).toBe('There is nothing to print, email or text today.');
+        expect(panel(saturday, 'plan').querySelector('[data-note="nothing-to-print"]').textContent).toBe('No plan today.');
         // A special day closing the whole center: its name is why; one for some rooms only is not.
         const holiday = smallCenter({ words: { closedDay: 'no-school day' } });
         holiday.center = { ...holiday.center, specialDays: [
@@ -753,8 +753,8 @@ describe('home', () => {
         await flush();
         expect(panel(short, 'chosen').querySelector('[data-action="assign"]').textContent).toBe('Assign sub');
         const plan = panel(short, 'plan');
-        expect([plan.querySelector('[id^="plan-hint"]').textContent, plan.querySelector('input[value="all"]').nextElementSibling.textContent]).toEqual(['One page per class, with no absence reason.', 'All classes']);
-        expect(group(short, 'messages').querySelector('.empty').textContent).toBe('None to send. Kvell drafts one when a change moves an educator.');
+        expect([plan.querySelector('[id^="plan-hint"]').textContent, plan.querySelector('input[value="all"]').nextElementSibling.textContent]).toEqual(['One page per class.', 'All classes']);
+        expect(group(short, 'messages').querySelector('.empty').textContent).toBe('No messages to send.');
         expect(group(short, 'absence').querySelector('c-kvell-search').label).toBe("Find an educator who's out");
         const fine = render(smallCenter({ words }));
         expect(group(fine, 'coverage').querySelector('.empty').textContent).toBe('✓ Every class is fully staffed today.');
@@ -914,7 +914,7 @@ describe('Today\'s actions: the box for finding a teacher, and the plan to print
         radios()[1].checked = true;
         radios()[1].dispatchEvent(new CustomEvent('change'));
         await flush();
-        expect([radios().map((r) => r.checked), button().textContent, plan.querySelector('[id^="plan-hint"]').textContent]).toEqual([[false, true], 'Print', 'The day on one page, with no absence reason.']);
+        expect([radios().map((r) => r.checked), button().textContent, plan.querySelector('[id^="plan-hint"]').textContent]).toEqual([[false, true], 'Print', 'The day on one page.']);
         button().click();
         await flush();
         expect(el.shadowRoot.querySelector('c-kvell-print-plan').which).toBe('summary');
@@ -922,7 +922,7 @@ describe('Today\'s actions: the box for finding a teacher, and the plan to print
         window.dispatchEvent(new Event('afterprint'));
         // A closed day: no choices and no actions, only that there is nothing to print, email or text (SHOW-111).
         const closed = render(smallCenter(), '2026-12-12');
-        expect([panel(closed, 'plan').querySelector('fieldset'), panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([null, 'There is nothing to print, email or text today.']);
+        expect([panel(closed, 'plan').querySelector('fieldset'), panel(closed, 'plan').querySelector('[data-note="nothing-to-print"]').textContent]).toEqual([null, 'No plan today.']);
     });
 });
 

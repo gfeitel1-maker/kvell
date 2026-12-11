@@ -89,7 +89,7 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(other.settled).toBeNull();
         const refused = answer(out.st, { token: out.change.token, ok: false, error: 'Too many.' });
         expect(refused.settled).toMatchObject({ ok: false, why: 'Too many', again: false });
-        expect(refused.st.status).toBe("Pre-K wasn't saved. What you typed is still here.");
+        expect(refused.st.status).toBe("Pre-K wasn't saved.");
         expect(refused.st.ed.draft.childCount).toBe('14');
         expect(notSaved(refused.st)).toBe(true);
         expect(heldReason(refused.st)).toBe('refused');
@@ -99,7 +99,7 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(finish(refused.st, { ...opts, byHand: true }).change.record.childCount).toBe(14);
         expect(finish(typed(refused.st, 'childCount', '15'), { ...opts, leaving: true }).change.record.childCount).toBe(15);
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
-        expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved. What you typed is still here.");
+        expect(answer(unnamed.st, { token: unnamed.change.token, ok: false }).st.status).toBe("That change wasn't saved.");
     });
 
     test('follow: untyped fields follow the records; typed ones stay and are said; a waiting save is left alone', () => {
@@ -108,7 +108,7 @@ describe('SHOW-134 autosave for one editor', () => {
         const typedSt = finish(typed(start(ROOM), 'childCount', 'many'), opts).st;
         const followed = follow(typedSt, stored, 'Pre-K');
         expect(followed.ed.draft).toMatchObject({ childCount: 'many', napStart: '12:00' });
-        expect(followed.status).toBe('Pre-K was changed elsewhere; check before saving.');
+        expect(followed.status).toBe('Pre-K was changed elsewhere. Please check it before saving.');
         const same = start(ROOM);
         expect(follow(same, ROOM, 'Pre-K')).toBe(same);
         const sending = finish(typed(start(ROOM), 'childCount', '9'), opts).st;
@@ -132,7 +132,7 @@ describe('SHOW-134 autosave for one editor', () => {
         expect([ok.status, ok.kept]).toEqual([SAVED, null]);
         away = ok.saves;
         const no = answerAway(away, { token: two.change.token, ok: false, error: 'No.' });
-        expect(no.status).toBe("Pre-K wasn't saved. What you typed is kept; open it again to finish.");
+        expect(no.status).toBe("Pre-K wasn't saved. Open it again to finish.");
         expect(no.kept).toEqual({ draft: { ...ROOM, childCount: '15' }, baseline: ROOM, refused: true });
         expect(isWaiting({ saves: no.saves })).toBe(false);
         const unnamed = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, name: '' });
@@ -181,7 +181,7 @@ describe('SHOW-134 autosave for one editor', () => {
         const a = finish(typed(start(ROOM), 'childCount', '3'), { ...opts, about: { key: 'k3' } });
         keep('k3', keptOf(typed(a.st, 'childCount', 'x')));
         const held = answerAway(a.st.saves, { token: a.change.token, ok: true });
-        expect([held.change, held.status, kept('k3').draft.childCount]).toEqual([null, "Saved. A later change to Pre-K isn't saved yet; open it again to finish.", 'x']);
+        expect([held.change, held.status, kept('k3').draft.childCount]).toEqual([null, "Your last change to Pre-K isn't saved yet. Open it again to finish.", 'x']);
         // A new one: the screen finds what it made first.
         const made = finish(typed(start(ROOM), 'childCount', '5'), { ...opts, about: { key: 'k4', isNew: true } });
         keep('k4', keptOf(typed(made.st, 'name', 'Later')));
@@ -201,13 +201,13 @@ describe('SHOW-134 autosave for one editor', () => {
         expect(finish(no, { ...opts, byHand: true }).change.record).toMatchObject({ name: 'Mine', childCount: 15 });
         // Both changed the same field: said, held.
         const both = answer(out.st, { token: out.change.token, ok: false }, { ...ROOM, name: 'Theirs' }).st;
-        expect([both.status, both.ed.draft.name, heldReason(both)]).toEqual(["Pre-K wasn't saved: it was changed elsewhere; check before saving.", 'Mine', 'refused']);
+        expect([both.status, both.ed.draft.name, heldReason(both)]).toEqual(["Pre-K was changed elsewhere, so it wasn't saved. Please check it.", 'Mine', 'refused']);
     });
 
     test('D93 another admin changes a field typed here: held, said, not sent until edited again or Try again', () => {
         const st = typed(start(ROOM), 'childCount', '14');
         const followed = follow(st, { ...ROOM, childCount: '20' }, 'Pre-K');
-        expect([followed.status, heldReason(followed), followed.ed.draft.childCount]).toEqual(['Pre-K was changed elsewhere; check before saving.', 'refused', '14']);
+        expect([followed.status, heldReason(followed), followed.ed.draft.childCount]).toEqual(['Pre-K was changed elsewhere. Please check it before saving.', 'refused', '14']);
         expect(finish(followed, opts).change).toBeNull();
         expect(finish(typed(followed, 'childCount', '16'), opts).change.record.childCount).toBe(16);
         expect(finish(followed, { ...opts, byHand: true }).change.record.childCount).toBe(14);
@@ -233,9 +233,9 @@ describe('SHOW-134 autosave for one editor', () => {
         // Another field edited: sent with the records' 20 in place of the 14 typed, the 14 still held.
         const other = finish(typed(held, 'name', 'Pre-K Blue'), opts);
         expect(other.change.record).toMatchObject({ name: 'Pre-K Blue', childCount: 20 });
-        expect([other.st.ed.draft.childCount, heldReason(other.st), other.st.status]).toEqual(['14', 'refused', 'Pre-K was changed elsewhere; check before saving.']);
+        expect([other.st.ed.draft.childCount, heldReason(other.st), other.st.status]).toEqual(['14', 'refused', 'Pre-K was changed elsewhere. Please check it before saving.']);
         // Saved: the note stays while the field is unresolved.
-        expect(answer(other.st, { token: other.change.token, ok: true }).st.status).toBe('Pre-K was changed elsewhere; check before saving.');
+        expect(answer(other.st, { token: other.change.token, ok: true }).st.status).toBe('Pre-K was changed elsewhere. Please check it before saving.');
         // That field edited: it goes.
         expect(finish(typed(held, 'childCount', '16'), opts).change.record.childCount).toBe(16);
         // Try again: the admin's value goes.
@@ -280,9 +280,9 @@ describe('SHOW-134 autosave for one editor', () => {
 
     test('SHOW-134 an outcome that can\'t be told is never said as "wasn\'t saved"', () => {
         const out = finish(typed(start(ROOM), 'childCount', '14'), opts);
-        const unknown = { token: out.change.token, ok: false, error: "Kvell can't tell whether that saved; check it, then Try again." };
-        expect(answer(out.st, unknown).st.status).toBe("Kvell can't tell whether Pre-K saved. What you typed is still here; check it, then Try again.");
-        expect(answerAway(out.st.saves, unknown).status).toBe("Kvell can't tell whether Pre-K saved. What you typed is kept; open it again to check.");
+        const unknown = { token: out.change.token, ok: false, error: "That may not have saved. Please check before trying again." };
+        expect(answer(out.st, unknown).st.status).toBe("Pre-K may not have saved. Please check before trying again.");
+        expect(answerAway(out.st.saves, unknown).status).toBe("Pre-K may not have saved. Open it again to check.");
         // A new record whose outcome can't be told keeps what finds it.
         const made = finish(typed(start({ id: null, name: 'Blue', childCount: '' }), 'childCount', '3'), { ...opts, name: 'Blue', about: { isNew: true, known: new Set(['r1']) } });
         const st = answer(made.st, { ...unknown, token: made.change.token }).st;

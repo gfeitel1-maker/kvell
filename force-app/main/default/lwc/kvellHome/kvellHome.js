@@ -7,7 +7,7 @@ import { planText } from 'c/kvellPrintDay';
 export const LINK_LIMIT = 2000;
 
 /** SETUP-95: what a link carries when the plan itself was copied for pasting. */
-export const PASTE_LINE = "Kvell copied today's plan. Paste it here.";
+export const PASTE_LINE = "Paste today's plan here.";
 
 /** Opens the admin's mail or messages app at a link, once the long plan is copied (the tests stand in for it). */
 export const openApp = {
@@ -39,7 +39,7 @@ export const openApp = {
  * Events: `openday` { date, roomId?, start?, end? }; with a start and end, the day opens with
  * Assign cover for that stretch. `navigate` { screen, requestId?, roomId?, ageGroupId?, messageId?, recordAbsence?, teacherId? }:
  * a time-off request opens on the Time off screen, a setup need on the screen where it is fixed
- * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send in To send"
+ * (Rooms, with `roomId` or `ageGroupId` for the one to fix, or Teachers); "Review and send"
  * opens To send, and a failed message opens there with its `messageId`; a teacher found in the box
  * opens Time off's Record absence with `recordAbsence` { date, reason, teacherId }. `save` { change }:
  * the message card's changes (its text, channel, Send, Don't send), passed on as To send sends them.
@@ -189,11 +189,11 @@ export default class KvellHome extends LightningElement {
         try {
             await navigator.clipboard.writeText(text);
         } catch {
-            this.planStatus = `The plan is too long to fill in, and it couldn't be copied here. Select it below, copy it, and paste it into ${how === 'email' ? 'an email' : 'a message'}.`;
+            this.planStatus = "The plan couldn't be copied. Please copy it from below.";
             this.fallback = text;
             return;
         }
-        this.planStatus = `The plan is too long to fill in, so Kvell copied it. Paste it into ${where}.`;
+        this.planStatus = `Plan copied. Paste it into ${where}.`;
         openApp.go(href);
     }
 

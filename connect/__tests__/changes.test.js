@@ -30,7 +30,7 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         expect(drafts.change).toMatchObject({ label: 'Drafted a message to Cara Float on Monday, December 7', area: 'Messages', action: 'Added' });
         expect(drafts.change.steps[0]).toMatchObject({ op: 'create', o: 'Kvell_Message__c', fields: { Teacher__c: 't-cara', Date__c: '2026-12-07', Status__c: 'Draft', Channel__c: 'Salesforce Email' } });
         expect(answer.text).toContain('Cara Float is now covering Toddlers 1, 1:00 PM to 3:00 PM. What Assign cover showed for them: On shift, not in a room, 1:00 PM to 3:00 PM.');
-        expect(answer.text).toContain('A message to Cara Float is waiting in To send.');
+        expect(answer.text).toContain('A message to Cara Float is ready to send.');
         expect(answer.text).toContain('Rooms needing a look that day · 0 rooms\n- Every room is fully staffed.');
         expect(answer.error).toBeUndefined();
     });
@@ -72,7 +72,7 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         const { org, call } = setup();
         org.next = [null, { ok: false, kind: 'refused', message: 'Insufficient access to create messages' }];
         const answer = await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' });
-        expect(answer.text).toContain('The change is saved, but a message to a teacher couldn\'t be drafted: Insufficient access to create messages.');
+        expect(answer.text).toContain('A message couldn\'t be drafted: Insufficient access to create messages.');
         org.records.covers = [];
         org.next = [null, undefined];
         expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text).toContain('couldn\'t be drafted: .');
@@ -140,10 +140,10 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
         expect(() => acceptChange({ ...data, range: undefined }, { id: 'q', teacherId: 't1', status: 'new', kind: 'sick', startDate: '2026-12-10' })).toThrow("Kvell couldn't tell which days its records cover, so it can't check this request.");
         expect(refused({ startDate: '2026-12-10', endDate: '2026-12-08' })).toBe('The last day is before the first day.');
         expect(refused({ startDate: '2026-12-01', endDate: '2027-03-01' })).toBe('That is more than 60 days. Check the dates.');
-        expect(refused({ startDate: '2026-12-01', endDate: '2027-01-15' })).toBe('Kvell can\'t hold all of these days at once to check them against the absence records (it can hold Tue, Dec 1 to Fri, Jan 1). Shorten this request to those dates and accept it, then add the rest as a request of its own.');
+        expect(refused({ startDate: '2026-12-01', endDate: '2027-01-15' })).toBe('This is too many days to accept at once. Shorten it to Tue, Dec 1 to Fri, Jan 1, then add the rest as another request.');
         expect(refused({ startDate: '2026-12-10', start: '09:00', end: '09:02' })).toBe('Use times on 5-minute marks, such as 7:30 or 7:35.');
         expect(refused({ startDate: '2026-12-10', teacherId: 't2' })).toBe('Old is no longer an active teacher. Choose who it is from on Kvell\'s Time off screen.');
-        expect(refused({ startDate: '2026-12-09' })).toBe('Wed, Dec 9: part of this is already recorded (Ana Example, 9:00 AM to 10:00 AM). Change or remove that row in the absence records first, or change the times here.');
+        expect(refused({ startDate: '2026-12-09' })).toBe('Wed, Dec 9: Ana Example already has an absence recorded (9:00 AM to 10:00 AM). Please change that one, or the times here.');
         expect(refused({ startDate: '2026-12-12', endDate: '2026-12-13' })).toBe('The center is closed on every one of these days.');
         const plan = acceptChange(data, { id: 'q', teacherId: 't1', status: 'setAside', kind: 'odd', startDate: '2026-12-09', endDate: '2026-12-09', start: '09:00', end: '09:30' });
         expect(plan.done).toBe('Accepted. Nothing new to record for Ana Example; 1 day already recorded.');
@@ -167,13 +167,13 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
 describe('API-11 API-16 Kvell\'s refusals and support codes are passed on word for word', () => {
     test('refused, changed since, and a problem with its code', async () => {
         const { org, call } = setup();
-        org.next = [{ ok: false, kind: 'refused', message: 'That teacher isn\'t in Kvell any more.' }];
+        org.next = [{ ok: false, kind: 'refused', message: 'That teacher is no longer available.' }];
         expect(await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).toEqual({
-            text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nNot done: That teacher isn\'t in Kvell any more.', error: true
+            text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nNot done: That teacher is no longer available.', error: true
         });
-        org.next = [{ ok: false, kind: 'changed', message: 'Jordan placed Ana Example in Toddlers 1, 1:00 PM to 3:00 PM, at 9:12 AM since you opened it. Nothing was saved.' }];
-        expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text.split('\n')[1]).toBe('Jordan placed Ana Example in Toddlers 1, 1:00 PM to 3:00 PM, at 9:12 AM since you opened it. Nothing was saved.');
-        const problem = 'Something went wrong, and nothing was saved. Try again; if it happens again, tell whoever supports Kvell at your center. For support: K7Q-4MX.';
+        org.next = [{ ok: false, kind: 'changed', message: 'Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.' }];
+        expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text.split('\n')[1]).toBe('Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.');
+        const problem = 'Something went wrong, and nothing was saved. Please try again. For support: K7Q-4MX.';
         org.next = [{ ok: false, kind: 'problem', message: problem, code: 'K7Q-4MX' }];
         expect((await call('record_absence', { teacher: 'Ana Example', date: 'today' })).text).toContain(`Not done: ${problem}`);
         org.next = [{ ok: false, kind: 'problem', message: problem.replace('saved', 'done'), code: 'K7Q-4MX' }];
@@ -215,7 +215,7 @@ describe('API-13 API-14 sending and big changes ask first; only the code Kvell g
         const { org, call } = setup();
         withDrafts(org);
         const first = await call('send_messages', {});
-        expect(first.ask).toMatchObject({ confirm: CODE, message: 'Kvell asks first: send 2 messages? Sent messages can\'t be taken back.' });
+        expect(first.ask).toMatchObject({ confirm: CODE, message: 'Send 2 messages? This can\'t be undone.' });
         expect(org.posts()[0]).toEqual({ action: 'send', ids: ['m1', 'm2'] });
         const done = await call('send_messages', {}, { confirm: CODE });
         expect(org.posts()[1]).toEqual({ action: 'send', ids: ['m1', 'm2'], confirm: CODE });
@@ -233,7 +233,7 @@ describe('API-13 API-14 sending and big changes ask first; only the code Kvell g
     test('an accept of more than five records asks first; with the code it saves', async () => {
         const { org, call } = setup();
         const first = await call('accept_request', { teacher: 'Dov Test', first_day: '2026-12-14' });
-        expect(first.ask.message).toBe('Kvell asks first: this saves 6 records (Accepted Dov Test\'s request, 5 absences recorded). Go ahead?');
+        expect(first.ask.message).toBe('This saves 6 records (Accepted Dov Test\'s request, 5 absences recorded). Go ahead?');
         expect(org.records.absences).toHaveLength(1);
         const done = await call('accept_request', { teacher: 'Dov Test', first_day: '2026-12-14' }, { confirm: CODE });
         expect(changes(org)[1].confirm).toBe(CODE);
@@ -281,7 +281,7 @@ describe('API-15 the yes is the person\'s', () => {
         const { org, session } = drafted();
         const c = client(session, { elicitation: {} }, () => ({ action: 'accept', content: {} }), async () => 'maple.my.salesforce.com');
         const reply = await sendAll(c);
-        expect(c.asks[0].message).toBe('Kvell asks first: send 1 messages? Sent messages can\'t be taken back.\n- to m1\n\nIn Salesforce: maple.my.salesforce.com.\nAccept to go ahead; Decline to leave it as it is.');
+        expect(c.asks[0].message).toBe('Send 1 messages? This can\'t be undone.\n- to m1\n\nIn Salesforce: maple.my.salesforce.com.\nAccept to go ahead; Decline to leave it as it is.');
         expect(c.asks[0].requestedSchema).toEqual({ type: 'object', properties: {} });
         expect(org.posts().map((b) => b.confirm)).toEqual([undefined, CODE]);
         expect(reply.result.content[0].text).toMatch(/^The person said yes on their own screen.\nMaple Test Center/);
@@ -308,10 +308,10 @@ describe('API-15 the yes is the person\'s', () => {
         const silent = client(quiet.session, { elicitation: {} }, () => null);
         expect((await sendAll(silent)).result.content[0].text).toBe('The person didn\'t answer within 2 minutes on their own screen, so nothing was done.');
         const late = drafted();
-        late.org.next = [{ ok: false, kind: 'ask', message: 'Kvell asks first: send 1 message?', confirm: 'AAAAAA' }, { ok: false, kind: 'ask', message: 'That yes no longer matches.', confirm: 'BBBBBB' }];
+        late.org.next = [{ ok: false, kind: 'ask', message: 'Send 1 message?', confirm: 'AAAAAA' }, { ok: false, kind: 'ask', message: 'Nothing was done: something changed, or more than 5 minutes passed.', confirm: 'BBBBBB' }];
         const changed = client(late.session, { elicitation: {} }, () => ({ action: 'accept' }));
         const text = (await sendAll(changed)).result.content[0].text;
-        expect(text).toBe('The person said yes, but by then something had changed, so nothing was done:\nThat yes no longer matches.\nRead again and ask once more if the person still wants it.');
+        expect(text).toBe('The person said yes, but by then something had changed, so nothing was done:\nNothing was done: something changed, or more than 5 minutes passed.\nRead again and ask once more if the person still wants it.');
         expect(text).not.toMatch(/AAAAAA|BBBBBB/);
         expect(changed.asks[0].message).toContain('In Salesforce: Salesforce.');
     });
@@ -335,7 +335,7 @@ describe('API-15 the yes is the person\'s', () => {
         const asked = await runCli(session, ['accept_request', '--teacher', 'Dov Test', '--first-day', '2026-12-14']);
         expect(asked.code).toBe(EXIT.asked);
         expect(asked.out).toBe([
-            'Kvell asks first: this saves 6 records (Accepted Dov Test\'s request, 5 absences recorded). Go ahead?', '- 5 absences recorded', '- 1 request changed', '',
+            'This saves 6 records (Accepted Dov Test\'s request, 5 absences recorded). Go ahead?', '- 5 absences recorded', '- 1 request changed', '',
             `Nothing was done yet. If you want it, run the same command again adding:  --confirm ${CODE}`, '(good once, for 5 minutes)'
         ].join('\n'));
         const done = await runCli(session, ['accept_request', '--teacher', 'Dov Test', '--first-day', '2026-12-14', '--confirm', CODE]);

@@ -70,7 +70,7 @@ function findNamed(records, given, singular, plural) {
     const found = (records ?? []).filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
     const names = (records ?? []).map((r) => r.name?.trim() || NO_NAME).sort(compareNames);
-    if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
+    if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}". Please rename one in Kvell first.`);
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
 const teacherArg = (session, given) => findNamed(session.data.teachers, given, word('teacher', session.data.words), word('teachers', session.data.words));
@@ -85,7 +85,7 @@ function placeArg(session, given) {
     const programs = (data.programs ?? []).map((p) => ({ ...p, kind: 'program' }));
     const found = [...rooms, ...programs].filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
-    if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
+    if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}". Please rename one in Kvell first.`);
     const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(compareNames).join(', ') || 'none yet';
     throw new Refusal(`No ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell. The ${word('rooms', words)} are: ${names(rooms)}. The ${word('programs', words)} are: ${names(programs)}.`);
 }
@@ -203,7 +203,7 @@ function optionText(o, data, room) {
     const partial = o.partial ?? coverGroupOf(o.facts).partial;
     const facts = factLines(o.facts, partial, words, coverPlaces(data, room));
     const effects = o.effects.map((e) => (e.kind === 'under' ? `${placeName(data, e.roomId)} would be ${e.short} ${word('under', words)}, ${spoken(e.start, e.end)}` : `${placeName(data, e.roomId)} would have no ${word('lead', words)}, ${spoken(e.start, e.end)}`));
-    if (o.facts.some((f) => f.status === 'absent')) effects.push(`Choosing them fills nothing while they are ${word('absent', words)}`);
+    if (o.facts.some((f) => f.status === 'absent')) effects.push(`${Word('absent', words)} then, so this won't count`);
     return `${o.name?.trim() || NO_NAME}: ${facts.join('; ')}${effects.length ? `. ${effects.join('; ')}` : ''}`;
 }
 
@@ -317,7 +317,7 @@ async function afterChange(session, result, said, date) {
     const lines = [heading(session, date), said];
     for (const d of result.drafted) {
         const name = nameOf(data.teachers, d.record.teacherId ?? data.messages.find((m) => m.id === d.record.id)?.teacherId);
-        lines.push(d.record.status === 'discarded' ? `The draft ${word('message', words)} to ${name} isn't needed any more, so Kvell set it aside.` : `A ${word('message', words)} to ${name} is waiting in To send.`);
+        lines.push(d.record.status === 'discarded' ? `The draft ${word('message', words)} to ${name} isn't needed any more, so Kvell set it aside.` : `A ${word('message', words)} to ${name} is ready to send.`);
     }
     if (result.draftProblem) lines.push(result.draftProblem);
     const view = roundUp({ data, today: date }).groups.find((g) => g.key === 'coverage');
@@ -457,7 +457,7 @@ async function sendMessages(session, args, ctx) {
     const result = await session.send(ready.map((m) => m.id), ctx);
     if (result.asked) return { ask: result.asked };
     const today = session.today();
-    if (!result.ok) return { text: [heading(session, today), result.kind === 'problem' ? result.message : `Not sent: ${result.message}`].join('\n'), error: true };
+    if (!result.ok) return { text: [heading(session, today), result.kind === 'problem' || /^Nothing was sent/.test(result.message) ? result.message : `Not sent: ${result.message}`].join('\n'), error: true };
     const sent = result.results.filter((r) => r.status === 'Sent');
     const failed = result.results.filter((r) => r.status !== 'Sent');
     const lines = [heading(session, today), `Sent ${count(sent.length, 'message', words)}.`];

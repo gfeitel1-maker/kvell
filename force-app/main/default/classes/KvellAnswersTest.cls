@@ -60,7 +60,7 @@ private class KvellAnswersTest {
         User dana = admin('Dana');
         Map<String, Object> answer;
         System.runAs(dana) {
-            answer = KvellAnswers.problem('Reading center', new NullPointerException(), 'Kvell couldn\'t read that, and nothing was changed.');
+            answer = KvellAnswers.problem('Reading center', new NullPointerException(), 'Something went wrong, and nothing was changed.');
         }
         String code = (String) answer.get('code');
         Assert.isTrue(Pattern.matches(CODE, code), code);
@@ -68,7 +68,7 @@ private class KvellAnswersTest {
         Assert.areEqual(false, answer.get('ok'));
         Assert.areEqual('problem', answer.get('kind'));
         Assert.areEqual(
-            'Kvell couldn\'t read that, and nothing was changed. Try again; if it happens again, tell whoever supports Kvell at your center. For support: ' + code + '.',
+            'Something went wrong, and nothing was changed. Please try again. For support: ' + code + '.',
             answer.get('message')
         );
     }

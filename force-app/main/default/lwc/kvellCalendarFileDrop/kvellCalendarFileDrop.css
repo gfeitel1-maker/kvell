@@ -126,10 +126,6 @@
     gap: var(--kv-space-2);
 }
 
-.review-intro {
-    margin: 0;
-}
-
 .review-notes {
     display: grid;
     gap: var(--kv-space-1);

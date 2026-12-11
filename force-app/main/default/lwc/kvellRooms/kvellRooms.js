@@ -137,10 +137,10 @@ export default class KvellRooms extends LightningElement {
             const made = madeBy(list, settled.known, (r) => nameOf(r) === settled.name);
             if (!made && settled.ok) {
                 // Saved, but not found by the name sent: the editor closes rather than invite a second add.
-                const note = sameValues(st.ed.draft, settled.draft) ? '' : ' Changes typed since then weren\'t saved.';
+                const note = sameValues(st.ed.draft, settled.draft) ? '' : ' Your later changes weren\'t saved.';
                 letGo(keyOf(this.chosen));
                 this.close();
-                this.status = `Saved ${settled.name}: choose it from the list.${note}`;
+                this.status = `Saved ${settled.name}.${note}`;
                 return;
             }
             if (made) this.becomeMade(settled, made);
@@ -366,7 +366,7 @@ export default class KvellRooms extends LightningElement {
         const center = this.data?.center ?? {};
         const open = room.openTime || center.openTime;
         const close = room.closeTime || center.closeTime;
-        if (checkTimes(open, close)) return 'hours not usable';
+        if (checkTimes(open, close)) return 'check hours';
         return `open ${clock(open)} to ${clock(close)}`;
     }
 
@@ -396,8 +396,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     get noRoomsText() {
-        if (this.roomList.length) return `No ${word('room', this.words)} has a name with "${this.query.trim()}".`;
-        return `No ${word('rooms', this.words)} set up yet. Add one to start.`;
+        if (this.roomList.length) return `No ${word('rooms', this.words)} match "${this.query.trim()}".`;
+        return `No ${word('rooms', this.words)} yet.`;
     }
 
     /** Find by name: the rooms list keeps only the rooms whose name holds what is typed (ROOMS-15). */
@@ -437,8 +437,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get noAgeGroupsText() {
-        const w = this.words;
-        return `No ${word('ageGroups', w)} yet. Add one, then give each ${word('room', w)} its ${word('ageGroups', w)}.`;
+        return `No ${word('ageGroups', this.words)} yet.`;
     }
 
     /** The rooms and age groups with a draft kept that isn't saved yet: their rows say so (SHOW-134). */
@@ -514,8 +513,7 @@ export default class KvellRooms extends LightningElement {
     }
 
     get emptyEditorText() {
-        const w = this.words;
-        return `Choose one of the ${word('rooms', w)} or ${word('ageGroups', w)} to change it, or add one.`;
+        return 'Choose a name from the lists.';
     }
 
     /** Each field's label, value, error and the ids that tie them together for screen readers. */
@@ -537,9 +535,9 @@ export default class KvellRooms extends LightningElement {
         if (this.isRoomEditor) {
             return {
                 name: field('name', 'Name', '', true),
-                displayOrder: field('displayOrder', 'Display order', `Lower numbers come first in Coverage. Blank counts as 0.`),
-                childCount: field('childCount', 'Child count', `The most children the ${word('room', w)} holds: its upper limit.`, true),
-                napStart: field('napStart', `${Word('nap', w)} start`, `Leave both blank if the ${word('room', w)} doesn't ${word('nap', w)}.`),
+                displayOrder: field('displayOrder', 'Display order', 'Lower numbers come first.'),
+                childCount: field('childCount', 'Child count', `The most children in the ${word('room', w)}.`, true),
+                napStart: field('napStart', `${Word('nap', w)} start`, `Leave blank for no ${word('nap', w)}.`),
                 napEnd: field('napEnd', `${Word('nap', w)} end`),
                 // ROOMS-40: blank is the center's, said with the center's own time.
                 openTime: field('openTime', 'Opens', this.centerTimeHint('openTime')),
@@ -555,19 +553,10 @@ export default class KvellRooms extends LightningElement {
         };
     }
 
-    /** "Blank: the center's 7:00 AM" (ROOMS-40). */
+    /** "Leave blank for the center's 7:00 AM." (ROOMS-40). */
     centerTimeHint(key) {
         const time = this.data?.center?.[key];
-        return TIME.test(time ?? '') ? `Blank: the center's ${clock(time)}` : "Blank: the center's time";
-    }
-
-    get hoursNote() {
-        return `Kvell judges this ${word('room', this.words)}'s ${word('ratio', this.words)} only while it is open.`;
-    }
-
-    get activeHint() {
-        const w = this.words;
-        return `${Word('rooms', w)} are never deleted. An inactive ${word('room', w)} leaves Coverage; its past records stay.`;
+        return TIME.test(time ?? '') ? `Leave blank for the center's ${clock(time)}.` : "Leave blank for the center's time.";
     }
 
     get draftActive() {
@@ -587,16 +576,13 @@ export default class KvellRooms extends LightningElement {
     }
 
     get noAgeGroupNote() {
-        const w = this.words;
-        if (!this.hasAgeGroups) {
-            return `No ${word('ageGroups', w)} yet. Save this ${word('room', w)} first, then add the first ${word('ageGroup', w)} in the list of ${word('ageGroups', w)} and choose it here.`;
-        }
-        if (this.draft.ageGroupIds.length === 0) return `With no ${word('ageGroup', w)}, Kvell can't work out what this ${word('room', w)} needs.`;
+        if (!this.hasAgeGroups) return this.noAgeGroupsText;
+        if (this.draft.ageGroupIds.length === 0) return `Needs its ${word('ageGroup', this.words)} before it can be planned.`;
         return '';
     }
 
     get mixedNote() {
-        return this.draft.ageGroupIds.length > 1 ? `With more than one, the strictest ${word('ratio', this.words)} wins.` : '';
+        return this.draft.ageGroupIds.length > 1 ? `The strictest ${word('ratio', this.words)} applies.` : '';
     }
 
     /**
@@ -640,8 +626,8 @@ export default class KvellRooms extends LightningElement {
     }
 
     /**
-     * "Pre-K is used by 7 rooms and 1 special program. Remove it? They will have no age group until
-     * you choose one."; "Remove Pre-K?" when nothing uses it.
+     * "Remove Pre-K? 7 rooms and 1 special program will be left without it."; "Remove Pre-K?" when
+     * nothing uses it.
      */
     removeQuestion(id) {
         const w = this.words;
@@ -650,7 +636,7 @@ export default class KvellRooms extends LightningElement {
         const programs = (this.data?.programs ?? []).filter((p) => p.ageGroupId === id).length;
         const uses = [rooms ? count(rooms, 'room', w) : '', programs ? count(programs, 'program', w) : ''].filter(Boolean);
         if (!uses.length) return `Remove ${name}?`;
-        return `${name} is used by ${uses.join(' and ')}. Remove it? They will have no ${word('ageGroup', w)} until you choose one.`;
+        return `Remove ${name}? ${uses.join(' and ')} will be left without it.`;
     }
 
     askRemove() {
@@ -757,12 +743,12 @@ export default class KvellRooms extends LightningElement {
         const what = word(chosen.kind === 'room' ? 'room' : 'ageGroup', this.words);
         if (keptEd.making) {
             // Its press was made, and it isn't in the list: it may have been refused, or its answer missed.
-            this.status = `The new ${what} isn't in the list. Check the list before you press Add ${what} again.`;
+            this.status = `The new ${what} may not have been added. Please check before adding it again.`;
         } else if (heldReason(this.editing) === 'refused') {
             // Refused before: nothing is sent again until the admin edits it or presses Try again.
-            this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved. What you typed is still here.`;
+            this.status = `${String(this.draft.name ?? '').trim() || this.editorTitle} wasn't saved.`;
         } else if (notSaved(this.editing) && hasErrors(this.errors) && !this.status) {
-            this.status = 'Not saved yet: fix the fields marked, and it saves.';
+            this.status = "Not saved yet. Please check what's marked.";
         }
     }
 
@@ -780,8 +766,8 @@ export default class KvellRooms extends LightningElement {
 
     get keptNote() {
         const what = word(this.isRoomEditor ? 'room' : 'ageGroup', this.words);
-        if (!this.chosen.id) return `The new ${what} isn't added yet; choose Add ${what} to finish it.`;
-        return `Your changes to ${this.editorTitle} aren't saved yet; choose it again to finish.`;
+        if (!this.chosen.id) return `The new ${what} isn't added yet.`;
+        return `Your changes to ${this.editorTitle} aren't saved yet.`;
     }
 
     /** The editor closes; focus goes back to the button that opened it, so nobody loses their place. */
@@ -955,7 +941,7 @@ function napShort(room, words) {
     const { napStart, napEnd } = room;
     const nap = word('nap', words);
     if (!napStart && !napEnd) return `no ${nap}`;
-    if (!TIME.test(napStart ?? '') || !TIME.test(napEnd ?? '') || napEnd <= napStart) return `${nap} times not usable`;
+    if (!TIME.test(napStart ?? '') || !TIME.test(napEnd ?? '') || napEnd <= napStart) return `check ${nap} times`;
     const [start, end] = [clock(napStart), clock(napEnd)];
     const same = start.slice(-2) === end.slice(-2);
     return `${nap} ${same ? start.slice(0, -3) : start} to ${end}`;

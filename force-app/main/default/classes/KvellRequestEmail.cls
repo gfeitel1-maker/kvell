@@ -23,29 +23,28 @@ public with sharing class KvellRequestEmail implements Messaging.InboundEmailHan
     private static final Pattern ADDRESS = Pattern.compile('[^\\s<>()\\[\\],;:"]+@[^\\s<>()\\[\\],;:"]+');
 
     @TestVisible
-    private static final String NOT_ALLOWED = 'Kvell did not take this email: it only takes requests forwarded by the center\'s Kvell admins, '
-        + 'from the email address on their Salesforce user. Nothing was saved. If you are an admin, forward it from that address, '
-        + 'or paste it on Kvell\'s Time off screen.';
+    private static final String NOT_ALLOWED = 'This request wasn\'t saved. Only the center\'s Kvell admins can forward requests, '
+        + 'from the email address on their Salesforce account.';
     @TestVisible
-    private static final String NO_TEXT = 'Kvell did not take this email: it has no text to read. Nothing was saved. '
-        + 'Forward the email with its message in the body, not only as an attachment.';
+    private static final String NO_TEXT = 'This request wasn\'t saved because the email had no text. '
+        + 'Please forward it with the message in the body.';
     @TestVisible
-    private static final String TOO_LARGE = 'Kvell did not take this email: its text is longer than 32,000 characters. Nothing was saved. '
-        + 'Forward just the one email, or paste the part that matters on Kvell\'s Time off screen.';
+    private static final String TOO_LARGE = 'This request wasn\'t saved because the email was too long. '
+        + 'Please forward just the teacher\'s message.';
     @TestVisible
-    private static final String NOT_SAVED = 'Kvell could not save this email as a request. Nothing was saved. '
-        + 'Ask whoever set up Kvell to check that its email address runs as a user with Kvell Admin, and with Kvell Overseer when there is more than one location.';
+    private static final String NOT_SAVED = 'This request wasn\'t saved. '
+        + 'Please ask whoever manages Kvell at your center to check the permissions on its email address.';
 
     @TestVisible
-    private static final String NO_CENTER = 'Kvell did not take this email: there is no center in Kvell for it yet. Nothing was saved. '
-        + 'Set the center up in Kvell, then forward the email again.';
+    private static final String NO_CENTER = 'This request wasn\'t saved because your center isn\'t set up in Kvell yet. '
+        + 'Please set it up, then forward this again.';
     @TestVisible
-    private static final String WHICH_LOCATION = 'Kvell did not take this email: it could not tell which location it is for. Nothing was saved. '
-        + 'Forward it with the teacher\'s own "From:" line or full name in it, or paste it on Kvell\'s Time off screen at the right location.';
+    private static final String WHICH_LOCATION = 'This request wasn\'t saved because it wasn\'t clear which location it\'s for. '
+        + 'Please forward it with the teacher\'s full name, or paste it into Time off in Kvell.';
 
     @TestVisible
-    private static final String NONE_OPEN = 'Kvell did not take this email: there is nothing in Kvell you can open. Nothing was saved. '
-        + 'Ask whoever looks after Kvell to let you in.';
+    private static final String NONE_OPEN = 'This request wasn\'t saved because you don\'t have access to Kvell. '
+        + 'Please ask whoever manages it at your center.';
 
     public Messaging.InboundEmailResult handleInboundEmail(Messaging.InboundEmail email, Messaging.InboundEnvelope envelope) {
         Messaging.InboundEmailResult result = new Messaging.InboundEmailResult();

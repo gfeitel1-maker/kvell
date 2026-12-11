@@ -7,7 +7,7 @@ import { canMove, planChange, blockWhat, moveForm } from 'c/kvellUsualSchedule';
 import { word, Word, closedDaySentence } from 'c/kvellWords';
 import { whereWords } from 'c/kvellWhere';
 import { weekLabel, longDate, shortDate } from 'c/kvellDateTime';
-import { NO_SAVES, send as track, settle, reasonOf } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as track, settle, failedWords } from 'c/kvellSaveTracker';
 import { ask, escapeKeeps, NOT_ASKING } from 'c/kvellAskFirst';
 
 const ROLES = ['lead', 'assistant', 'float'];
@@ -94,7 +94,7 @@ export default class KvellTeacherWeek extends LightningElement {
         // A chosen block that is no longer in the records can't be moved; say so rather than keep a stale form.
         if (this.menu && !this.blockById(this.menu.blockId)) {
             this.menu = null;
-            this.status = 'That block was changed elsewhere, so nothing was moved. Look again and move it if needed.';
+            this.status = 'That block was changed elsewhere, so nothing was moved.';
         }
     }
 
@@ -113,7 +113,7 @@ export default class KvellTeacherWeek extends LightningElement {
         if (!settled) return;
         this.saves = saves;
         if (settled.what === 'move') {
-            this.status = value.ok ? settled.done : `${settled.failed}: ${reasonOf(value.error)}.`;
+            this.status = value.ok ? settled.done : failedWords(settled.failed, value.error);
             return;
         }
         if (settled.what === 'remove') {
@@ -270,7 +270,7 @@ export default class KvellTeacherWeek extends LightningElement {
         if (!plan.ok) return plan.why;
         const { open, close } = column.hours;
         if (toMinutes(to.start) < toMinutes(open) || toMinutes(to.end) > toMinutes(close)) {
-            return `That reaches outside the hours on ${column.listLabel}, ${spoken(open, close)}.`;
+            return `That's outside the hours on ${column.listLabel}, ${spoken(open, close)}.`;
         }
         return '';
     }
@@ -349,7 +349,7 @@ export default class KvellTeacherWeek extends LightningElement {
         const error = (field) => menu.errors[field] ?? '';
         return {
             label: `${what}, ${day}`,
-            question: `${what}, ${spoken(b.start, b.end)} on ${day}, on ${this.view.name}'s ${word('usualSchedule', data.words)}.`,
+            question: `${what}, ${day}, ${spoken(b.start, b.end)}`,
             moveLabel: `Move ${what}, ${day}`,
             copyLabel: `Copy ${what}, ${day}`,
             form: form && {
@@ -552,7 +552,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             ready: true,
             unknown: true,
             weekAria: `One ${word('teacher', words)}'s week`,
-            unknownText: `This ${word('teacher', words)} isn't on the list. They may have been removed from the records, or the link is out of date.`,
+            unknownText: `This ${word('teacher', words)} isn't on the list.`,
             backLabel: `All ${word('teachers', words)}`
         };
     }
@@ -639,7 +639,7 @@ export function buildWeek({ data, today, teacherId, offset }) {
             Object.assign(column.segments[0], { said: sentence, title: sentence });
         }
         else if (day.state === 'notLoaded') whole('notLoaded', 'Not loaded yet');
-        else if (day.state === 'unworkable') whole('unworkable', "Can't be worked out: check the center's opening hours in Setup.");
+        else if (day.state === 'unworkable') whole('unworkable', "Check the center's opening hours in Setup.");
         else {
             // Before opening and after closing: the grey of closed time, as on the grid and a room's week (U13).
             const open = Math.max(toMinutes(day.hours.open), range.start);
@@ -696,12 +696,12 @@ export function buildWeek({ data, today, teacherId, offset }) {
         actionsLabel: `Actions for ${nameOf(teacher)}`,
         scheduleLabel: `Change ${word('usualSchedule', words)}`,
         canDeactivate: active,
-        inactiveQuestion: `Make ${nameOf(teacher)} inactive? Their ${word('usualSchedule', words)} stops counting; their past days are kept and nobody is deleted.`,
+        inactiveQuestion: `Make ${nameOf(teacher)} inactive? Their ${word('usualSchedule', words)} will no longer count. Past days are kept.`,
         hasProblems: columns.some((c) => c.problems.length),
         // No plural is made by adding "s" to the center's word (TEACH-24): "notes" carries it.
         problemsWord: `${Word('problem', words)} notes`,
         facts: facts.join(' · '),
-        inactiveNote: !active ? `Inactive: their ${word('usualSchedule', words)} doesn't count.` : '',
+        inactiveNote: !active ? 'Inactive' : '',
         // Named by the days it shows, first to last ("December 7 to 11, 2026"), as one room's week (U17).
         weekLabel: weekLabel(days[0].date, days[days.length - 1].date),
         // While the week containing today shows, "This week" is shown chosen (pressed, shaded with a full outline), never faded.

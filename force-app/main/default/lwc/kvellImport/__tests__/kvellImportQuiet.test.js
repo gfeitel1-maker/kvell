@@ -38,7 +38,7 @@ describe('IMPORT-32 a quiet first import', () => {
         const data = smallCenter();
         const { el, sent } = render(data, true);
         await choose(el, 'teachers.csv', 'Name,Role\nEli Newman,Assistant\n');
-        expect($(el, '.messages-note').textContent).toBe('No messages are drafted to teachers for this import: Kvell is being set up, so there is nothing to tell them.');
+        expect($(el, '.messages-note').textContent).toBe("Teachers won't be messaged about this import.");
         $(el, '[data-action="save"]').click();
         await settle();
         expect(sent).toHaveLength(1);
@@ -46,7 +46,7 @@ describe('IMPORT-32 a quiet first import', () => {
         el.data = { ...data, teachers: [...data.teachers, { id: 't-eli', name: 'Eli Newman', role: 'assistant', active: true }] };
         el.saved = { token: sent[0].token, ok: true };
         await settle();
-        expect($$(el, '.messages-note').map((p) => p.textContent)).toEqual(['No messages are drafted to teachers for this import: Kvell is being set up, so there is nothing to tell them.']);
+        expect($$(el, '.messages-note').map((p) => p.textContent)).toEqual(["Teachers won't be messaged about this import."]);
     });
 
     test('IMPORT-32 from Setup while the center has no rooms or no teachers it is quiet too; once it has both, imports draft as usual and say so', async () => {
@@ -58,14 +58,14 @@ describe('IMPORT-32 a quiet first import', () => {
 
         const later = render(smallCenter());
         await choose(later.el, 'rooms.csv', 'Room,Age groups,Children\nRobins,Toddlers,8\n');
-        expect($(later.el, '.messages-note').textContent).toBe('Teachers whose day this import changes get a message drafted in To send, for you to check and send.');
+        expect($(later.el, '.messages-note').textContent).toBe('You can review messages to teachers in To send.');
         $(later.el, '[data-action="save"]').click();
         await settle();
         expect('firstSetup' in later.sent[0]).toBe(false);
         later.el.data = { ...smallCenter(), rooms: [...smallCenter().rooms, { id: 'r-rob', name: 'Robins', childCount: 8, active: true, ageGroupIds: ['tod'] }] };
         later.el.saved = { token: later.sent[0].token, ok: true };
         await settle();
-        expect($(later.el, '.messages-note').textContent).toBe('Teachers whose day this import changes get a message drafted in To send, for you to check and send.');
+        expect($(later.el, '.messages-note').textContent).toBe('You can review messages to teachers in To send.');
     });
 
     test('IMPORT-32 MSG-1 a change marked first setup drafts nothing, though the same change otherwise would', () => {

@@ -60,10 +60,10 @@ describe('SHOW-134 a save waiting when its screen goes', () => {
 describe('SHOW-134 words a screen leaves', () => {
     test('SHOW-134 words a screen left as it went are said in the frame', async () => {
         const el = render();
-        tellFrame('Not sent: the message to Ana Example was still saving its text when you left. Open it and send it again.');
+        tellFrame("The message to Ana Example wasn't sent because it was still saving. Please send it again.");
         go(el, 'tosend');
         await flush();
-        expect(q(el, '[data-note="frame"]').textContent).toBe('Not sent: the message to Ana Example was still saving its text when you left. Open it and send it again.');
+        expect(q(el, '[data-note="frame"]').textContent).toBe("The message to Ana Example wasn't sent because it was still saving. Please send it again.");
     });
 });
 

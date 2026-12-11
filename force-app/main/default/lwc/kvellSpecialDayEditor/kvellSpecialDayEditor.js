@@ -1,5 +1,5 @@
 import { LightningElement, api } from 'lwc';
-import { Word, word } from 'c/kvellWords';
+import { Word } from 'c/kvellWords';
 import { sortPlaces, nameOf } from 'c/coveragePlaces';
 import { specialDayProblems, specialDayRecord, specialDayDraft, otherSpecialDays, closedLabel, repeatChoice, repeats } from 'c/kvellCalendarRules';
 import { shortDate } from 'c/kvellDateTime';
@@ -279,7 +279,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
 
     get repeatNote() {
         const held = (this.data?.center?.specialDays ?? []).find((x) => x.id === this.d.id);
-        return this.d.id && repeats(held) ? `Changes it on every day it repeats, from ${shortDate(this.d.date, this.today)}.` : '';
+        return this.d.id && repeats(held) ? `Changes every repeat from ${shortDate(this.d.date, this.today)}.` : '';
     }
 
     get roomsLegend() {
@@ -287,7 +287,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     get roomsHint() {
-        return `Tick the ${word('rooms', this.words)} it applies to. None ticked means the whole center.`;
+        return 'Leave all unticked for the whole center.';
     }
 
     /** The rooms in use, in display order; a room no longer in use (or gone) stays listed while ticked, so it can be unticked. */

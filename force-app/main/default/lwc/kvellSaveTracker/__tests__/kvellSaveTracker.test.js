@@ -51,15 +51,17 @@ describe('SHOW-134 one save tracker', () => {
     test.each([
         ['Salesforce words lose their stop', 'Child count must be a number.', 'Child count must be a number'],
         ['and an exclamation', 'Nope!', 'Nope'],
-        ['blank words', '   ', 'it could not be saved'],
-        ['no words', undefined, 'it could not be saved'],
-        ['not words', { message: 'x' }, 'it could not be saved']
+        ['blank words', '   ', 'please try again'],
+        ['no words', undefined, 'please try again'],
+        ['not words', { message: 'x' }, 'please try again']
     ])('reasonOf: %s', (_, error, words) => {
         expect(reasonOf(error)).toBe(words);
     });
 
     test('notSavedWords names what wasn\'t saved and why', () => {
         expect(notSavedWords('Pre-K', 'Too long.')).toBe("Pre-K wasn't saved: Too long.");
+        // An outcome nobody can tell is said alone: never "wasn't saved" in front of "may not have saved".
+        expect(notSavedWords('Pre-K', 'That may not have saved. Please check before trying again.')).toBe('That may not have saved. Please check before trying again.');
     });
 
     test.each([

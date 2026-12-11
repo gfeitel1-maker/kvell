@@ -76,7 +76,7 @@ export function recordCheck(f, editing, { data, words, isHeld, need }) {
     if (!errors.length && !isHeld(f.date)) {
         // Its day's records aren't held, so a clash couldn't be seen: ask for them, and check then.
         need(f.date);
-        add(null, `Kvell is loading the ${word('absence', words)} records for ${shortDate(f.date)} to check it against what is already recorded. It saves once they are here.`);
+        add(null, `Checking ${shortDate(f.date)} before saving…`);
     }
     if (!errors.length && alreadyAbsent(data?.absences, record, editing)) {
         add('date', `${teacherName(teachers, f.teacherId)} is already ${word('absent', words)} at that time on ${shortDate(f.date)}.`);
@@ -136,7 +136,7 @@ export function absenceHeads(words, shown) {
         title: `${Word('absence', words)} records · ${shown}`,
         caption: `${Word('absence', words)} records, latest date first`,
         filterLabel: `Show ${word('absence', words)} records for`,
-        choose: `Choose ${aWord('absence', words)} to change it, or record one.`
+        choose: `Choose ${aWord('absence', words)}.`
     };
 }
 
@@ -144,10 +144,10 @@ export function absencesEmpty(teacherFilter, words) {
     return teacherFilter ? `No ${word('absence', words)} records for this ${word('teacher', words)} in these dates.` : `No ${word('absence', words)} records in these dates.`;
 }
 
-export function rangeText(range, rangeAsked, words) {
+export function rangeText(range, rangeAsked) {
     if (!range?.from || !range?.to) return '';
-    if (rangeAsked) return `Loading the ${word('absence', words)} records ${rangeAsked.earlier ? `before ${shortDate(range.from)}` : `after ${shortDate(range.to)}`}…`;
-    return `Showing what is held from ${shortDate(range.from)} to ${shortDate(range.to)}.`;
+    if (rangeAsked) return 'Loading…';
+    return `${shortDate(range.from)} to ${shortDate(range.to)}`;
 }
 
 /** Earlier and Later move the dates held (every absence can be reached, not only this month's). */
@@ -189,14 +189,13 @@ export function recordFormView(f, rec, { reasons, words, teacher, editingId }) {
     return {
         teacherLabel: `${Word('teacher', words)} (required)`,
         listLabel: Word('teacher', words),
-        teacherHint: 'Type part of a name, then choose from the list.',
         teacher,
-        noMatchesText: `No active ${word('teacher', words)} is called that.`,
+        noMatchesText: `No active ${word('teachers', words)} match.`,
         reasonLabel: Word('reason', words),
         reasonOptions: reasons.map((r) => ({ key: r, label: r, selected: r === f.reason })),
         noReasonSelected: !f.reason,
         noReasons: reasons.length === 0,
-        noReasonsText: `No ${word('reason', words)} list is set up yet; it is kept in Setup.`,
+        noReasonsText: `You can add ${word('reasons', words)} in Setup.`,
         ...errorView(rec.errors, ['teacherId', 'date', 'times']),
         timesWrong: Boolean(rec.errors?.times),
         status: rec.status,
@@ -207,5 +206,5 @@ export function recordFormView(f, rec, { reasons, words, teacher, editingId }) {
 }
 
 export function filterNoMatches(words) {
-    return `No ${word('teacher', words)} with ${aWord('absence', words)} here is called that.`;
+    return `No ${word('teachers', words)} match.`;
 }

@@ -44,7 +44,7 @@ public with sharing class KvellDoor {
         try {
             change = (Map<String, Object>) JSON.deserializeUntyped(changeJson);
         } catch (Exception e) {
-            return answer('refused', 'Kvell couldn\'t read that change. Reload the page and try again.');
+            return answer('refused', 'That didn\'t go through. Please reload the page and try again.');
         }
         // The center's words are read from its record; those the screen sent fill in only a term it has no word for.
         KvellAnswers.wordsSent(change.get('words') instanceof Map<String, Object> ? (Map<String, Object>) change.get('words') : null);
@@ -117,7 +117,7 @@ public with sharing class KvellDoor {
                 // HIST-24: known only here, where who owned it is looked up.
                 if (((Map<String, Object>) done.get('after')).containsKey('owner')) label += ', and took over as its owner';
             }
-            else throw new RefusalException('Kvell doesn\'t know how to make that change.');
+            else throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
         }
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
         Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null);
@@ -140,13 +140,13 @@ public with sharing class KvellDoor {
             throw new RefusalException(KvellLocations.NONE_TO_OPEN + ' ' + nothing);
         }
         if (found == null && all.isEmpty() && !KvellLocations.any()) {
-            throw new RefusalException('Set up the center first, in Setup: its name, hours and time zone. ' + nothing);
+            throw new RefusalException('Please set up your center first, in Setup. ' + nothing);
         }
         if (found == null && String.isBlank(named)) {
-            throw new RefusalException('Kvell couldn\'t tell which ' + word('location', 'location') + ' that change is for. Reload the page and try again. ' + nothing);
+            throw new RefusalException('That didn\'t go through. Please reload the page and try again. ' + nothing);
         }
         if (found == null) {
-            throw new RefusalException('That ' + word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page. ' + nothing);
+            throw new RefusalException('That ' + word('location', 'location') + ' isn\'t available. Please reload the page. ' + nothing);
         }
         here = found.Id;
         KvellAnswers.at(here);
@@ -161,7 +161,7 @@ public with sharing class KvellDoor {
         List<Kvell_Center__c> all = KvellLocations.all();
         if (String.isBlank(named) ? KvellLocations.any() : KvellLocations.named(all, named) == null) {
             throw new RefusalException(KvellLocations.noneToOpen(all) ? KvellLocations.NONE_TO_OPEN + ' Nothing was saved.'
-                : 'Kvell couldn\'t tell which ' + word('location', 'location') + ' that change is for. Reload the page and try again. Nothing was saved.');
+                : 'That didn\'t go through. Please reload the page and try again. Nothing was saved.');
         }
     }
 
@@ -180,7 +180,7 @@ public with sharing class KvellDoor {
         Id id = idOf(step);
         if (steps > 1 || id != here) throw new RefusalException('A ' + word('location', 'location') + ' is removed on its own. Nothing was saved.');
         if (KvellLocations.all().size() < 2) {
-            throw new RefusalException('This is the only ' + word('location', 'location') + ' you can open, so it isn\'t removed. Nothing was saved.');
+            throw new RefusalException('You can\'t remove your only ' + word('location', 'location') + '.');
         }
         if (!KvellLocations.openTo(new Set<Id>{ UserInfo.getUserId() }).contains(id)) throw new RefusalException(KvellAnswers.NO_ACCESS);
         SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
@@ -233,13 +233,13 @@ public with sharing class KvellDoor {
 
     private static Datetime parseSeen(Object value) {
         if (value == null || String.isBlank(String.valueOf(value))) {
-            throw new RefusalException('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+            throw new RefusalException('That didn\'t go through. Please reload the page and try again.');
         }
         try {
             Datetime at = (Datetime) JSON.deserialize('"' + String.valueOf(value) + '"', Datetime.class);
             return Datetime.newInstanceGmt(at.dateGmt(), Time.newInstance(at.hourGmt(), at.minuteGmt(), at.secondGmt(), 0));
         } catch (Exception e) {
-            throw new RefusalException('Kvell couldn\'t tell when your records were read. Reload the page and try again.');
+            throw new RefusalException('That didn\'t go through. Please reload the page and try again.');
         }
     }
 
@@ -287,11 +287,11 @@ public with sharing class KvellDoor {
             String otherPlace = other.Program__c != null ? other.Program__r.Name : other.Room__r.Name;
             if (other.Teacher__c == c.Teacher__c) {
                 throw new ChangedSinceException(teacher.Name + ' is already ' + word('covering', 'covering') + ' ' + otherPlace + ', '
-                    + spoken(other.Start_Time__c, other.End_Time__c) + ': ' + who(other) + ' placed that ' + word('cover', 'cover') + ' '
-                    + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
+                    + spoken(other.Start_Time__c, other.End_Time__c) + '. ' + who(other) + ' added it '
+                    + when(other.LastModifiedDate) + '. Nothing was saved.');
             }
-            throw new ChangedSinceException(who(other) + ' placed ' + other.Teacher__r.Name + ' in ' + placeName + ', '
-                + spoken(other.Start_Time__c, other.End_Time__c) + ', ' + when(other.LastModifiedDate) + ' since you opened it. Nothing was saved.');
+            throw new ChangedSinceException(other.Teacher__r.Name + ' is now in ' + placeName + ', '
+                + spoken(other.Start_Time__c, other.End_Time__c) + '. ' + who(other) + ' added it ' + when(other.LastModifiedDate) + '. Nothing was saved.');
         }
         String weekday = Datetime.newInstanceGmt(c.Date__c, Time.newInstance(12, 0, 0, 0)).formatGmt('EEEE');
         for (Kvell_Usual_Block__c b : [
@@ -304,7 +304,7 @@ public with sharing class KvellDoor {
             if (b.LastModifiedDate <= seen) continue;
             String at = b.Kind__c == 'Room' && b.Room__r != null ? 'in ' + b.Room__r.Name : 'on ' + (b.Kind__c == 'Break' ? word('break', 'break') : b.Kind__c == 'Planning' ? word('planning', 'planning time') : 'shift');
             throw new ChangedSinceException(who(b) + ' changed ' + teacher.Name + '\'s ' + word('usualSchedule', 'usual schedule') + ' ' + when(b.LastModifiedDate)
-                + ' since you opened it: they are now ' + at + ' then. Nothing was saved.');
+                + '. ' + teacher.Name + ' is now ' + at + ' at that time. Nothing was saved.');
         }
         for (Kvell_Absence__c a : [
             SELECT Id, Start_Time__c, End_Time__c, LastModifiedDate, LastModifiedById, LastModifiedBy.FirstName, LastModifiedBy.Name
@@ -313,8 +313,8 @@ public with sharing class KvellDoor {
             Boolean overlaps = a.Start_Time__c == null || (a.Start_Time__c < c.End_Time__c && a.End_Time__c > c.Start_Time__c);
             if (!overlaps || a.LastModifiedDate <= seen) continue;
             // Never the reason (D25).
-            throw new ChangedSinceException(who(a) + ' recorded ' + teacher.Name + ' as ' + word('absent', 'absent') + ' then, ' + when(a.LastModifiedDate)
-                + ', since you opened it. Nothing was saved.');
+            throw new ChangedSinceException(teacher.Name + ' is now ' + word('absent', 'absent') + ' at that time. ' + who(a) + ' recorded it ' + when(a.LastModifiedDate)
+                + '. Nothing was saved.');
         }
         insert as user c;
         made.put(step.get('ref') == null ? 'cover' : (String) step.get('ref'), c.Id);
@@ -334,7 +334,7 @@ public with sharing class KvellDoor {
      */
     private static Kvell_Cover__c coverFor(Id teacherId, Id roomId, Id programId, Date coverDate, String startTime, String endTime) {
         if (teacherId == null) throw new RefusalException('Choose a teacher.');
-        if (roomId != null && programId != null) throw new RefusalException('A cover is for one room or one special program, not both.');
+        if (roomId != null && programId != null) throw new RefusalException('Choose a room or a special program, not both.');
         if (roomId == null && programId == null) throw new RefusalException('Choose a room.');
         if (coverDate == null) throw new RefusalException('Choose a date.');
         if (String.isBlank(startTime)) throw new RefusalException('Choose a start time.');
@@ -347,18 +347,18 @@ public with sharing class KvellDoor {
             throw new RefusalException(KvellAnswers.NO_ACCESS);
         }
         if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That teacher isn\'t in Kvell any more.');
+            throw new RefusalException('That teacher is no longer available.');
         }
         if (programId != null) {
             if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
-                throw new RefusalException('That special program isn\'t in Kvell any more.');
+                throw new RefusalException('That special program is no longer available.');
             }
             return new Kvell_Cover__c(
                 Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
             );
         }
         if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That room isn\'t in Kvell any more.');
+            throw new RefusalException('That room is no longer available.');
         }
         return new Kvell_Cover__c(
             Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
@@ -371,7 +371,7 @@ public with sharing class KvellDoor {
      */
     private static void notACover(String o) {
         if (o == 'Kvell_Cover__c') {
-            throw new RefusalException('Kvell adds a ' + word('cover', 'cover') + ' only through Assign cover. To change one, remove it and add it again. Nothing was saved.');
+            throw new RefusalException('To change a ' + word('cover', 'cover') + ', remove it and assign a new one. Nothing was saved.');
         }
     }
 
@@ -516,8 +516,7 @@ public with sharing class KvellDoor {
      */
     private static List<Map<String, Object>> removeProgramDays(Id programId, String label) {
         if ([SELECT COUNT() FROM Kvell_Cover__c WHERE Program__c = :programId WITH USER_MODE] > 0) {
-            throw new RefusalException(label + ' has ' + word('cover', 'cover') + 's on its days, so it can\'t be removed. Make it inactive instead, or remove its '
-                + word('cover', 'cover') + 's first.');
+            throw new RefusalException(label + ' still has ' + word('cover', 'cover') + 's. Remove them first, or make it inactive.');
         }
         List<String> names = storedFields('Kvell_Program_Day__c');
         List<SObject> days = Database.queryWithBinds(
@@ -655,7 +654,7 @@ public with sharing class KvellDoor {
     private static List<Map<String, Object>> links(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String kind = (String) step.get('kind');
         Boolean rooms = kind == 'specialDayRooms';
-        if (kind != 'roomAgeGroups' && !rooms) throw new RefusalException('Kvell doesn\'t know how to make that change.');
+        if (kind != 'roomAgeGroups' && !rooms) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
         Id parent = (Id) resolve(step.get('parent'), made);
         Set<String> wanted = new Set<String>();
         for (Object w : step.get('wanted') instanceof List<Object> ? (List<Object>) step.get('wanted') : new List<Object>()) wanted.add(String.valueOf(w));
@@ -737,7 +736,7 @@ public with sharing class KvellDoor {
         Kvell_Change__c done = found[0];
         if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
         if (done.Action__c == 'Sent') throw new RefusalException('Sent ' + word('messages', 'messages') + ' can\'t be taken back.');
-        if (done.Undoes__c != null) throw new RefusalException('That was already an undo.');
+        if (done.Undoes__c != null) throw new RefusalException('An undo can\'t be undone.');
         if (![SELECT Id FROM Kvell_Change__c WHERE Undoes__c = :done.Id WITH USER_MODE LIMIT 1].isEmpty()) {
             throw new RefusalException('That change was already undone.');
         }
@@ -749,12 +748,12 @@ public with sharing class KvellDoor {
         for (Integer i = records.size() - 1; i >= 0; i--) {
             Map<String, Object> r = (Map<String, Object>) records[i];
             String o = (String) r.get('o');
-            if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t know how to undo that change.');
+            if (!OBJECTS.contains(o)) throw new RefusalException('That change can\'t be undone.');
             if (o == 'Kvell_Center__c' && r.get('op') == 'create') {
                 throw new RefusalException('Adding a ' + word('location', 'location') + ' can\'t be undone. An empty one can be removed in Setup.');
             }
             if (r.get('op') == 'whoOpens') {
-                throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup, so that can\'t be undone.');
+                throw new RefusalException('That can\'t be undone here. You can change it in Setup.');
             }
             Id id = (Id) r.get('id');
             String label = (String) r.get('name');
@@ -822,7 +821,7 @@ public with sharing class KvellDoor {
      */
     public static Id log(Id location, String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes) {
         String records = JSON.serialize(touched);
-        if (records.length() > RECORDS_LENGTH) throw new RefusalException('That change is too big to keep in the history in one go. Make it in smaller parts.');
+        if (records.length() > RECORDS_LENGTH) throw new RefusalException('That\'s too much to save at once. Please try it in smaller parts.');
         Kvell_Change__c entry = new Kvell_Change__c(
             Center__c = location,
             Label__c = (String.isBlank(label) ? 'A change' : label).abbreviate(255),
@@ -844,7 +843,7 @@ public with sharing class KvellDoor {
 
     private static String objectOf(Map<String, Object> step) {
         String o = (String) step.get('o');
-        if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t save that kind of record.');
+        if (!OBJECTS.contains(o)) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
         return o;
     }
 
@@ -852,7 +851,7 @@ public with sharing class KvellDoor {
         try {
             return (Id) String.valueOf(step.get('id'));
         } catch (Exception e) {
-            throw new RefusalException('Kvell couldn\'t tell which record to change. Reload the page and try again.');
+            throw new RefusalException('That didn\'t go through. Please reload the page and try again.');
         }
     }
 
@@ -862,7 +861,7 @@ public with sharing class KvellDoor {
 
     private static Schema.DescribeFieldResult describe(Map<String, Schema.SObjectField> fieldMap, String o, String field) {
         Schema.SObjectField f = fieldMap.get(field);
-        if (f == null) throw new RefusalException('Kvell doesn\'t know the field ' + field + '.');
+        if (f == null) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
         return f.getDescribe();
     }
 
@@ -951,7 +950,7 @@ public with sharing class KvellDoor {
     private static Object resolve(Object value, Map<String, Id> made) {
         if (value instanceof String && ((String) value).startsWith('@')) {
             String ref = ((String) value).substring(1);
-            if (!made.containsKey(ref)) throw new RefusalException('Kvell couldn\'t put that change together. Reload the page and try again.');
+            if (!made.containsKey(ref)) throw new RefusalException('That didn\'t go through. Please reload the page and try again.');
             return made.get(ref);
         }
         return value;
@@ -990,7 +989,7 @@ public with sharing class KvellDoor {
         } catch (RefusalException e) {
             throw e;
         } catch (Exception e) {
-            throw new RefusalException('"' + text + '" isn\'t a value ' + f.getLabel() + ' can hold.');
+            throw new RefusalException('"' + text + '" doesn\'t work for ' + f.getLabel() + '.');
         }
     }
 

@@ -322,8 +322,9 @@ describe('Salesforce files', () => {
     test('DATA-37 a special program needs a room or a place (one of the two), and an age group needs a child count of 1 or more', () => {
         const rule = (name) => objects.find((o) => o.api === 'Kvell_Program__c').rules.find((r) => r.file === `${name}.validationRule-meta.xml`).doc;
         expect(text(rule('Room_Or_Place'), 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Place__c)');
-        expect(text(rule('Room_Or_Place'), 'errorMessage')).toBe('Choose a room or type a place, one of the two.');
+        expect(text(rule('Room_Or_Place'), 'errorMessage')).toBe('Choose either a room or a place.');
         expect(text(rule('Need_One_Way'), 'errorConditionFormula')).toBe('(NOT(ISBLANK(Staff_Needed__c)) && NOT(ISBLANK(Age_Group__c))) || (NOT(ISBLANK(Age_Group__c)) && (ISBLANK(Child_Count__c) || Child_Count__c < 1))');
+        expect(text(rule('Need_One_Way'), 'errorMessage')).toBe('Enter a number of staff, or an age group and its number of children, not both.');
         expect(text(rule('Need_One_Way'), 'active')).toBe('true');
     });
 
@@ -333,7 +334,7 @@ describe('Salesforce files', () => {
         const rule = cover.rules.find((r) => r.file === 'Room_Or_Program.validationRule-meta.xml');
         expect(text(rule.doc, 'errorConditionFormula')).toBe('ISBLANK(Room__c) = ISBLANK(Program__c)');
         const apex = fs.readFileSync(path.join(root, 'classes/KvellDoor.cls'), 'utf8');
-        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('A cover is for one room or one special program, not both.');");
+        expect(apex).toContain("if (roomId != null && programId != null) throw new RefusalException('Choose a room or a special program, not both.');");
         expect(apex).toContain("if (roomId == null && programId == null) throw new RefusalException('Choose a room.');");
     });
 

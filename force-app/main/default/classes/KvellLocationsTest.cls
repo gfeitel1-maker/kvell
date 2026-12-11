@@ -155,14 +155,14 @@ private class KvellLocationsTest {
             unsaid = send(null, steps);
             unknown = send(gone, steps);
         }
-        Assert.areEqual('Kvell couldn\'t tell which location that change is for. Reload the page and try again. Nothing was saved.', unsaid.get('message'));
-        Assert.areEqual('That location isn\'t in Kvell any more, or isn\'t one you can open. Reload the page. Nothing was saved.', unknown.get('message'));
+        Assert.areEqual('That didn\'t go through. Please reload the page and try again. Nothing was saved.', unsaid.get('message'));
+        Assert.areEqual('That location isn\'t available. Please reload the page. Nothing was saved.', unknown.get('message'));
         removeEverything();
         Map<String, Object> none;
         System.runAs(admin()) {
             none = send(null, steps);
         }
-        Assert.areEqual('Set up the center first, in Setup: its name, hours and time zone. Nothing was saved.', none.get('message'));
+        Assert.areEqual('Please set up your center first, in Setup. Nothing was saved.', none.get('message'));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Name = 'New Example']);
     }
 
@@ -282,7 +282,7 @@ private class KvellLocationsTest {
         }
         Assert.areEqual('A new location is added on its own. Nothing was saved.', late.get('message'));
         Assert.areEqual(ELSEWHERE, mixed.get('message'));
-        Assert.areEqual('Kvell couldn\'t tell which location that change is for. Reload the page and try again. Nothing was saved.', second.get('message'), 'a first setup left open makes no second');
+        Assert.areEqual('That didn\'t go through. Please reload the page and try again. Nothing was saved.', second.get('message'), 'a first setup left open makes no second');
         Assert.areEqual(true, added.get('ok'), String.valueOf(added));
         Id cedarId = location('Cedar Example');
         Assert.isTrue([SELECT Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :cedarId].Only_People_Chosen__c, 'kept to the people chosen');
@@ -396,7 +396,7 @@ private class KvellLocationsTest {
     @IsTest
     static void aLocationWithTeachersOrRoomsCanNotBeDeleted() {
         Id birchId = birch();
-        String why = 'This location has teachers, rooms or time-off requests, so it can\'t be removed: its history would go with it.';
+        String why = 'This location still has teachers, rooms or time-off requests, so it can\'t be removed.';
         Assert.isTrue(Database.delete(birchId, false).getErrors()[0].getMessage().contains(why));
         delete [SELECT Id FROM Kvell_Cover__c];
         delete [SELECT Id FROM Kvell_Usual_Block__c];
@@ -466,7 +466,7 @@ private class KvellLocationsTest {
                 KvellController.loadHistory(today, null, 'nowhere');
                 Assert.fail('a location that can\'t be opened');
             } catch (AuraHandledException e) {
-                Assert.isTrue(e.getMessage().startsWith('That location isn\'t in Kvell any more'), e.getMessage());
+                Assert.isTrue(e.getMessage().startsWith('That location isn\'t available. Please reload the page.'), e.getMessage());
             }
         }
     }
@@ -497,8 +497,8 @@ private class KvellLocationsTest {
             crossing = send(mapleId, new List<Object>{ step('delete', 'Kvell_Cover__c', KvellTestLocations.one('Kvell_Cover__c', birchId), new Map<String, Object>()) });
             changed = KvellController.applyChange(JSON.serialize(late));
         }
-        Assert.isTrue(((String) maples.get('message')).startsWith('Kvell adds a fill-in only'), String.valueOf(maples));
-        Assert.isTrue(((String) birches.get('message')).startsWith('Kvell adds a cover only'), String.valueOf(birches));
+        Assert.isTrue(((String) maples.get('message')).startsWith('To change a fill-in, remove it'), String.valueOf(maples));
+        Assert.isTrue(((String) birches.get('message')).startsWith('To change a cover, remove it'), String.valueOf(birches));
         Assert.areEqual('That belongs to another campus. Nothing was saved.', crossing.get('message'));
         String clock = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :KvellTestLocations.one('Kvell_Room__c', mapleId)].LastModifiedDate.format('h:mm a', 'America/Los_Angeles');
         Assert.isTrue(((String) changed.get('message')).contains(clock), changed + ' ' + clock);
@@ -549,13 +549,13 @@ private class KvellLocationsTest {
         String which = 'The locations are: Birch Example, Maple Example. Nothing was done.';
         Map<String, Object> absence = create('Kvell_Absence__c', new Map<String, Object>{ 'Teacher__c' => KvellTestLocations.one('Kvell_Teacher__c', mapleId), 'Date__c' => '2026-12-10' });
         System.runAs(admin()) {
-            Assert.areEqual('Kvell holds more than one location, so say which one. ' + which, read(new Map<String, String>()).get('message'));
+            Assert.areEqual('Which location? ' + which, read(new Map<String, String>()).get('message'));
             Assert.areEqual('No location is called "Oak" in Kvell. ' + which, read(new Map<String, String>{ 'location' => 'Oak' }).get('message'));
             Assert.areEqual(mapleId, read(new Map<String, String>{ 'location' => ' maple  example ' }).get('location'));
             Assert.areEqual(birchId, read(new Map<String, String>{ 'location' => birchId }).get('location'));
-            Assert.areEqual('Kvell holds more than one location, so say which one. ' + which,
+            Assert.areEqual('Which location? ' + which,
                 act(new Map<String, Object>{ 'action' => 'change', 'change' => change(null, new List<Object>{ absence }) }).get('message'));
-            Assert.areEqual('Kvell holds more than one location, so say which one. ' + which,
+            Assert.areEqual('Which location? ' + which,
                 act(new Map<String, Object>{ 'action' => 'send', 'ids' => new List<Object>{ KvellTestLocations.one('Kvell_Message__c', mapleId) } }).get('message'));
             Assert.areEqual(ELSEWHERE, act(new Map<String, Object>{ 'action' => 'change', 'location' => 'Birch Example', 'change' => change(null, new List<Object>{ absence }) }).get('message'));
             Assert.areEqual('refused', act(new Map<String, Object>{ 'action' => 'send', 'location' => birchId, 'ids' => new List<Object>{ KvellTestLocations.one('Kvell_Message__c', mapleId) } }).get('kind'));

@@ -101,7 +101,7 @@ describe('API-5 names and inputs are Kvell\'s exactly, never guessed', () => {
     test('two records with one name, an unknown tool, input, date, time or kind of list are refused in words', async () => {
         const { org, call } = setup();
         org.records.teachers.push({ Id: 't-ana2', Name: 'Ana Example', Active__c: true });
-        expect((await call('read_teacher_week', { teacher: 'Ana Example' })).text).toBe('More than one teacher is called "Ana Example" in Kvell, so Kvell can\'t tell which. Change one of their names on Kvell\'s own screen first.');
+        expect((await call('read_teacher_week', { teacher: 'Ana Example' })).text).toBe('More than one teacher is called "Ana Example". Please rename one in Kvell first.');
         expect((await call('make_coffee', {})).text).toMatch(/^Kvell has no tool called "make_coffee". Its tools are: read_day, /);
         expect((await call('read_day', { day: 'today', room: 'x' })).text).toBe('read_day doesn\'t take "day" and "room". It takes: date, location. Nothing was done.');
         expect((await call('read_messages_to_send', { x: '1' })).text).toBe('read_messages_to_send doesn\'t take "x". It takes: location. Nothing was done.');
@@ -148,7 +148,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(text).toContain('Rooms needing a look · 1 room\n- Toddlers 1: 1 of 2 (1 under), 1:00 PM to 3:00 PM');
         expect(text).toContain('Covers\n- Cara Float covering Infants 3, 8:00 AM to 8:30 AM\n- Cara Float covering Infants 3, 10:00 AM to 11:00 AM\n- Ana Example covering Toddlers 1, 9:00 AM to 9:30 AM');
         expect(text).toContain('Absent\n- Ana Example, 4:00 PM to 5:00 PM\n- Ben Sample, 1:00 PM to 3:00 PM');
-        expect(text).toContain('Setup needs\n- Broken: Its ratio isn\'t usable');
+        expect(text).toContain('Setup needs\n- Broken: Children per teacher must be 1 or more');
         expect(text).toContain('Messages waiting in To send: 1. Time off requests waiting: 3.');
         expect(text).toMatch(/It is not a suggestion of who should cover: Kvell never suggests\.$/);
     });
@@ -206,9 +206,9 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         expect(rows.map((r) => r.slice(2).split(':')[0])).toEqual(['Cara Float', 'Dov Test', 'Ana Example', 'Ben Sample']);
         // A partial fit is said part by part, as the panel says it (SHOW-101).
         expect(rows[0]).toBe('- Cara Float: On break 1:00 PM to 1:30 PM, then free');
-        expect(rows[1]).toBe('- Dov Test: Absent 1:00 PM to 2:00 PM, then in Infants 3. Infants 3 would be 1 under, 2:00 PM to 3:00 PM; Choosing them fills nothing while they are absent');
+        expect(rows[1]).toBe('- Dov Test: Absent 1:00 PM to 2:00 PM, then in Infants 3. Infants 3 would be 1 under, 2:00 PM to 3:00 PM; Absent then, so this won\'t count');
         expect(rows[2]).toBe('- Ana Example: Already in this room, 1:00 PM to 3:00 PM');
-        expect(rows[3]).toBe('- Ben Sample: Absent, 1:00 PM to 3:00 PM. Choosing them fills nothing while they are absent');
+        expect(rows[3]).toBe('- Ben Sample: Absent, 1:00 PM to 3:00 PM. Absent then, so this won\'t count');
         expect(text).toContain('It is not a ranking or a suggestion');
         org.records.covers.push({ Id: 'cv1', Teacher__c: 't-cara', Room__c: 'r2', Date__c: '2026-12-08', Start_Time__c: '09:00:00.000Z', End_Time__c: '10:00:00.000Z' });
         org.records.usualBlocks = org.records.usualBlocks.filter((b) => b.Teacher__c !== 't-ana');
@@ -264,7 +264,7 @@ describe('API-19 reading a day, a week, who could cover, time off, messages and 
         const msgs = (await call('read_messages_to_send', {})).text;
         expect(msgs).toContain('Messages waiting in To send: 3');
         expect(msgs).toContain('- To Ana Example, Tuesday, December 8, 2026. By email. Update; Changed since you edited.\n    Hi Ana,\n    You cover Infants 3.');
-        expect(msgs).toContain('- To Dov Test, Tuesday, December 8, 2026. Can\'t go by email: Dov Test has no email address. Add one on teachers, or copy the message.');
+        expect(msgs).toContain('- To Dov Test, Tuesday, December 8, 2026. Can\'t go by email: Dov Test has no email address.');
         expect(msgs).toContain('- To Ben Sample, Monday, December 7, 2026. Copy it and send it yourself.');
         expect(msgs).toContain('- Didn\'t go: to Cara Float, Monday, December 7, 2026: Salesforce didn\'t send it: bad address');
         expect(msgs).toContain('- Didn\'t go: to Cara Float, Sunday, December 6, 2026: no reason given');

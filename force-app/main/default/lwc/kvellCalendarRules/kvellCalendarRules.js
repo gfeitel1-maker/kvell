@@ -132,7 +132,7 @@ export function repeatChoice(date) {
 // ---------- special days: the checks Setup and the Calendar share (SETUP-6, SETUP-13, R11, D51) ----------
 
 const named = (x) => x.label?.trim() || 'another special day';
-const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}: a special day must change something.`;
+const sentence = (text) => `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 
 /** "Snow already closes", or "Snow and Early close already close": the special days named, with the verb to match. */
 function already(days, one, many) {
@@ -148,7 +148,7 @@ function already(days, one, many) {
 export function alreadyClosed(d, data, others, words) {
     const day = weekdayOf(d.date);
     if (!openWeekdays(data.center).includes(day)) {
-        return `The center is closed on ${WEEKDAYS[day - 1]}s already: a special day must change something.`;
+        return `The center is already closed on ${WEEKDAYS[day - 1]}s.`;
     }
     const closing = others.filter((x) => x.closed);
     const whole = closing.find((x) => !(x.roomIds ?? []).length);
@@ -198,7 +198,7 @@ export function alreadyShortened(d, data, others, words) {
 export function specialTimeProblems(d, data) {
     const errors = {};
     if (!d.openTime && !d.closeTime) {
-        errors.change = 'Choose closed all day, or an opening or closing time: a special day must change something.';
+        errors.change = 'Choose closed all day, or an opening or closing time.';
         return errors;
     }
     for (const field of ['openTime', 'closeTime']) {
@@ -209,12 +209,11 @@ export function specialTimeProblems(d, data) {
     const { open: usualOpen, close: usualClose } = usualHours(data, d.roomIds);
     const open = d.openTime ? toMinutes(d.openTime) : null;
     const close = d.closeTime ? toMinutes(d.closeTime) : null;
-    const who = d.roomIds.length === 1 ? 'That room usually' : d.roomIds.length ? 'Those rooms usually' : 'The center usually';
-    if (open !== null && open < usualOpen) errors.openTime = `${who} ${d.roomIds.length > 1 ? 'open' : 'opens'} at ${clock(usualOpen)}. A special day can open later, not earlier.`;
-    if (close !== null && close > usualClose) errors.closeTime = `${who} ${d.roomIds.length > 1 ? 'close' : 'closes'} at ${clock(usualClose)}. A special day can close earlier, not later.`;
+    if (open !== null && open < usualOpen) errors.openTime = `This can't be earlier than the usual ${clock(usualOpen)}.`;
+    if (close !== null && close > usualClose) errors.closeTime = `This can't be later than the usual ${clock(usualClose)}.`;
     if (errors.openTime || errors.closeTime) return errors;
     if ((open ?? usualOpen) === usualOpen && (close ?? usualClose) === usualClose) {
-        errors.change = 'Those are the usual hours: a special day must change something.';
+        errors.change = 'Those are already the usual hours.';
         return errors;
     }
     if ((close ?? usualClose) <= (open ?? usualOpen)) {
@@ -372,7 +371,7 @@ export function programProblems(d, { data, words }) {
         if (!isWhole(d.childCount)) errors.childCount = `Enter how many children, a whole number from 1 to ${COUNT_MAX}.`;
     } else if (d.who === 'staff') {
         if (!isWhole(d.staffNeeded)) errors.staffNeeded = `Enter how many staff it needs, a whole number from 1 to ${COUNT_MAX}.`;
-    } else errors.who = 'Choose an age group with how many children, or how many staff it needs.';
+    } else errors.who = 'Choose an age group or a number of staff.';
     return errors;
 }
 

@@ -104,7 +104,7 @@ export function dailyPlan(data, today) {
     const base = { date, center, title: `Daily plan · ${longDate(today)}`, heading: center ? `${center} · ${date}` : date, rooms: [], note: '', dayNote: '' };
     const held = heldDay(data, today);
     if (held.status === 'unworkable') return { ...base, note: unworkableText('Today') };
-    if (held.status === 'notLoaded') return { ...base, note: "Today's records aren't loaded yet." };
+    if (held.status === 'notLoaded') return { ...base, note: 'Today is still loading.' };
     const { plan } = held;
     const status = dayStatus(plan);
     if (status === 'closed') return { ...base, note: closedDayText(data, today, today) };
@@ -197,7 +197,7 @@ export function summarySheet(data, today, now = today) {
     const center = data.center?.name?.trim() || '';
     const base = { date, center, title: `Day summary · ${longDate(today)}`, note: '' };
     const day = daySheet(data, today, now);
-    if (!day) return { ...base, note: isToday ? "Today's records aren't loaded yet." : `The records for ${longDate(today)} aren't loaded yet.` };
+    if (!day) return { ...base, note: isToday ? 'Today is still loading.' : `${longDate(today)} is still loading.` };
     if (day.closed) return { ...base, note: closedDayText(data, today, now) };
     return {
         ...base,

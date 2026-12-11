@@ -72,7 +72,7 @@ describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', ()
         el.errors = checkSpecialDay(el.draft, { data: center() }).errors;
         el.held = 'invalid';
         await flush();
-        expect(errors(el)).toEqual(['2 things to fix before saving.', 'The center is closed on Saturdays already: a special day must change something.', 'Give it a name, such as Staff training.']);
+        expect(errors(el)).toEqual(['2 things to fix before saving.', 'The center is already closed on Saturdays.', 'Give it a name, such as Staff training.']);
         expect($(el, '[data-special="label"]').getAttribute('aria-describedby')).toBe($(el, '[id^="special-label-error"]').id);
         expect([$(el, '.not-saved').textContent, Boolean($(el, '[data-action="cancel"]')), $(el, '[data-action="try-again"]')]).toEqual(['Not saved yet', true, null]);
         el.focusOn('error');
@@ -128,7 +128,7 @@ describe('SETUP-93 one special-day editor for Setup and the Calendar (D109)', ()
     test('SETUP-93 SETUP-70 a repeat changed says it changes every day it repeats; a date or time read finishes the change', async () => {
         const { el, events } = render(specialDayDraft(FRIDAYS));
         await flush();
-        expect($(el, '.repeat-note').textContent).toBe('Changes it on every day it repeats, from Fri, Dec 4.');
+        expect($(el, '.repeat-note').textContent).toBe('Changes every repeat from Fri, Dec 4.');
         await tick($(el, '[data-special="repeats"]'), false);
         expect(events.slice(-2).map((e) => e.name)).toEqual(['draftchange', 'finish']);
         await type($(el, '[data-special="closeTime"]'), '2:00 PM');
@@ -146,7 +146,7 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         });
         // SETUP-7: a day sent and not yet held counts.
         const snow = { date: '2026-12-08', label: 'Snow', closed: true, openTime: null, closeTime: null, roomIds: [], id: 'sent:x:0' };
-        expect(Object.values(checkSpecialDay({ ...specialDayDraft(null, '2026-12-08'), label: 'Snow' }, { data, sent: [snow] }).errors)).toContain('Snow already closes the center that day: a special day must change something.');
+        expect(Object.values(checkSpecialDay({ ...specialDayDraft(null, '2026-12-08'), label: 'Snow' }, { data, sent: [snow] }).errors)).toContain('Snow already closes the center that day.');
     });
 
     test.each([
@@ -192,7 +192,7 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         expect([unconfirmed.settled.ok, unconfirmed.st.held, unconfirmed.st.ed.draft.label]).toEqual([false, 'refused', 'Snow']);
         const made = { ...data, center: { ...data.center, specialDays: [...data.center.specialDays, { id: 's-part', date: '2026-12-08', label: 'Snow', closed: true, roomIds: ['r-gone'] }] } };
         const part = answerSpecial(out.st, { token: out.change.token, ok: false, error: 'A room was refused.' }, made);
-        expect([part.st.held, part.st.ed.draft.id, part.st.status]).toEqual(['refused', 's-part', "Snow wasn't saved. What you typed is still here."]);
+        expect([part.st.held, part.st.ed.draft.id, part.st.status]).toEqual(['refused', 's-part', "Snow wasn't saved."]);
     });
 
     test('a draft kept while the admin was away comes back; the records bring a change to fields not typed in', () => {
@@ -203,7 +203,7 @@ describe('SETUP-93 SHOW-134 the host\'s side, the same on both screens', () => {
         const moved = { ...data, center: { ...data.center, specialDays: [FRIDAYS, { ...TRIP, roomIds: ['r-pre', 'r-tod'] }] } };
         const followed = followSpecial(back, moved);
         expect(followed.ed.draft).toMatchObject({ label: '', roomIds: ['r-pre', 'r-tod'] });
-        expect(followed.status).toBe('Pre-K trip was changed elsewhere; check before saving.');
+        expect(followed.status).toBe('Pre-K trip was changed elsewhere. Please check it before saving.');
         expect(followSpecial(openSpecial(null, ''), data).ed.draft.id).toBeUndefined();
     });
 });

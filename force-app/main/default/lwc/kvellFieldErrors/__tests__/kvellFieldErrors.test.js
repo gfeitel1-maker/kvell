@@ -47,7 +47,7 @@ describe('SHOW-134 field errors', () => {
 });
 
 describe('TEACH-6 ACCESS-36 one email check, each field its own length', () => {
-    const SHAPE = "That email address doesn't look right: it needs an @ and a domain, like name@example.org.";
+    const SHAPE = "Enter an email address like name@example.org.";
     test.each([
         ['ana.example@example.org', true],
         ["o'neil+kvell@mail.example-school.org", true],

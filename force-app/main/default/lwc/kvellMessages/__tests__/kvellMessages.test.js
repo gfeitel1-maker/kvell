@@ -268,9 +268,9 @@ describe('MSG-9 a message that can\'t go by email says why', () => {
     test('Email not set up, no address, or fine; Copy has nothing to say', () => {
         const c = { channels: ['email', 'copy'] };
         expect(emailProblem({ channel: 'email' }, { name: 'Ana', email: 'a@example.invalid' }, c)).toBe('');
-        expect(emailProblem({ channel: 'email' }, { name: 'Ana' }, c, { teachers: 'educators' })).toBe('Ana has no email address. Add one on educators, or copy the message.');
-        expect(emailProblem({ channel: 'email' }, undefined, c)).toBe('This teacher has no email address. Add one on teachers, or copy the message.');
-        expect(emailProblem({ channel: 'email' }, { name: 'Ana', email: 'a@example.invalid' }, { channels: ['copy'] })).toBe("Email isn't set up for the center. Turn it on in Setup, or copy the message.");
+        expect(emailProblem({ channel: 'email' }, { name: 'Ana' }, c, { teachers: 'educators' })).toBe('Ana has no email address.');
+        expect(emailProblem({ channel: 'email' }, undefined, c)).toBe('This teacher has no email address.');
+        expect(emailProblem({ channel: 'email' }, { name: 'Ana', email: 'a@example.invalid' }, { channels: ['copy'] })).toBe("Email isn't set up yet. You can turn it on in Setup.");
         expect(emailProblem({ channel: 'copy' }, {}, c)).toBe('');
     });
 });

@@ -34,7 +34,6 @@ describe('LEAVE-19 the center\'s own words', () => {
         await choose(el, 'rq-2');
         expect(text($(el, '[data-panel="request"] h2'))).toBe('stranger@else.test (no educator matched)');
         expect(text(inTeacher(panel(el, 'request'), 'label'))).toBe('Educator it is from (required)');
-        expect(text($$(el, '[data-panel="request"] .panel > p.kv-label').at(-2))).toBe('Accept records the time off for each open day.');
         await showAbsences(el);
         expect(text($(el, '[role="tab"][data-section="absences"]'))).toBe('Time off records');
         expect($$(el, 'thead th').map(text)).toEqual(['Date', 'Educator', 'Time', 'Why']);
@@ -46,11 +45,10 @@ describe('LEAVE-19 the center\'s own words', () => {
         expect(problems(el, '[data-panel="record"]')).toEqual(['Ana Example is already off at that time on Tue, Dec 8.']);
     });
 
-    test('the teacher form, the note that it is not built and the screen\'s name use the center\'s words', async () => {
+    test('the teacher form and the screen\'s name use the center\'s words', async () => {
         const words = { teacher: 'educator', absence: 'time off' };
         const el = render(center({ words }));
         expect($(el, 'section').getAttribute('aria-label')).toBe('Time off: requests and time off records');
-        expect(text($(el, '[data-panel="pick"] [data-note="not-built"]'))).toBe("Forwarding emails to Kvell isn't set up yet, and the educator form isn't turned on yet. For now, paste a message or add its file in Add request.");
         await click(el, '[data-filter="status"][data-key="setAside"]');
         expect([...rows(el)[0].querySelectorAll('.kv-row-what span')].map(text)).toEqual(['Thu, Dec 10', 'Educator form']);
         await choose(el, 'rq-3');
@@ -219,7 +217,7 @@ describe('LEAVE-24 a refusal is tied to the field it is about, and focus moves t
         save.click();
         await flush();
         await flush();
-        expect(summary(el, '[data-panel="record"]')).toEqual(['Kvell is loading the absence records for Wed, Jan 20 to check it against what is already recorded. It saves once they are here.']);
+        expect(summary(el, '[data-panel="record"]')).toEqual(['Checking Wed, Jan 20 before saving…']);
         expect(marked(el, '[data-panel="record"]')).toEqual([]);
         expect(el.shadowRoot.activeElement).toBe(save);
     });
@@ -400,7 +398,7 @@ describe('LEAVE-20 below 1180px the panel is a drawer over the list, put away by
         await click(el, '[data-action="add"]');
         expect(cls('add')).toBe('kv-card kv-surface kv-panel kv-panel-open');
         await showAbsenceList(el);
-        expect([cls('choose-absence'), text(panel(el, 'choose-absence')), panel(el, 'record')]).toEqual(['kv-card kv-surface kv-panel', 'Choose an absence to change it, or record one.', null]);
+        expect([cls('choose-absence'), text(panel(el, 'choose-absence')), panel(el, 'record')]).toEqual(['kv-card kv-surface kv-panel', 'Choose an absence.', null]);
         await click(el, '[data-action="record"]');
         expect([cls('record'), panel(el, 'choose-absence')]).toEqual(['kv-card kv-surface kv-panel kv-panel-open', null]);
         // The shared rule places the panel; this screen sets no position or display on it, and its list goes full width below 1180px (the shared kv-split).
@@ -513,7 +511,7 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         await setField(p, '[data-field="start"]', '12:00');
         await choose(el, 'rq-2');
         await answer(el, sent()[0], false, 'No.');
-        expect(text($(el, '.note'))).toBe("Ana Example's request wasn't saved. What you typed is kept; open it again to finish.");
+        expect(text($(el, '.note'))).toBe("Ana Example's request wasn't saved. Open it again to finish.");
         await choose(el, 'rq-1');
         expect([$(el, '[data-field="start"]').value, $(el, '[data-field="end"]').value, sent().length]).toEqual(['12:00', '16:00', 1]);
     });
@@ -545,7 +543,7 @@ describe('SHOW-134 D93 Time off never loses a change, and never writes back old 
         select().dispatchEvent(new CustomEvent('change'));
         el.data = withRequest(data, 'rq-1', { reason: 'Other' });
         await flush();
-        expect(text($(el, '[data-status="request"]'))).toBe("Ana Example's request was changed elsewhere; check before saving.");
+        expect(text($(el, '[data-status="request"]'))).toBe("Ana Example's request was changed elsewhere. Please check it before saving.");
         expect(select().value).toBe('Planned leave');
         select().dispatchEvent(new CustomEvent('blur'));
         await flush();

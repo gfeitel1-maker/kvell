@@ -218,8 +218,8 @@ private class KvellDoorTest {
         }
         Assert.areEqual('changed', result.get('kind'));
         Assert.areEqual(
-            'Avery Example is already covering Toddlers 1, 10:45 AM to 11:15 AM: Jordan placed that cover at '
-                + Datetime.now().format('h:mm a', 'America/New_York') + ' since you opened it. Nothing was saved.',
+            'Avery Example is already covering Toddlers 1, 10:45 AM to 11:15 AM. Jordan added it at '
+                + Datetime.now().format('h:mm a', 'America/New_York') + '. Nothing was saved.',
             result.get('message')
         );
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Cover__c]);
@@ -242,7 +242,7 @@ private class KvellDoorTest {
             sameRoom = send(coverChange(avery.Id, infants.Id, danaSaw));
         }
         Assert.areEqual('changed', sameRoom.get('kind'));
-        Assert.isTrue(((String) sameRoom.get('message')).contains(' placed Ana Example in Infants 3, 10:00 AM to 12:00 PM, '), (String) sameRoom.get('message'));
+        Assert.isTrue(((String) sameRoom.get('message')).startsWith('Ana Example is now in Infants 3, 10:00 AM to 12:00 PM. '), (String) sameRoom.get('message'));
         delete [SELECT Id FROM Kvell_Cover__c];
         // Recorded out then, since: never the reason (D25).
         insert new Kvell_Absence__c(Teacher__c = avery.Id, Date__c = MONDAY, Reason__c = 'Private reason');
@@ -251,7 +251,7 @@ private class KvellDoorTest {
             out = send(coverChange(avery.Id, toddlers.Id, danaSaw));
         }
         Assert.areEqual('changed', out.get('kind'));
-        Assert.isTrue(((String) out.get('message')).contains(' recorded Avery Example as absent then'), (String) out.get('message'));
+        Assert.isTrue(((String) out.get('message')).startsWith('Avery Example is now absent at that time. '), (String) out.get('message'));
         Assert.isFalse(((String) out.get('message')).contains('Private reason'));
         delete [SELECT Id FROM Kvell_Absence__c];
         // A usual schedule changed since, placing them then.
@@ -263,7 +263,7 @@ private class KvellDoorTest {
         }
         Assert.areEqual('changed', moved.get('kind'));
         Assert.isTrue(((String) moved.get('message')).contains('Avery Example\'s usual schedule'), (String) moved.get('message'));
-        Assert.isTrue(((String) moved.get('message')).contains('they are now in Infants 3 then'), (String) moved.get('message'));
+        Assert.isTrue(((String) moved.get('message')).contains('Avery Example is now in Infants 3 at that time.'), (String) moved.get('message'));
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c]);
     }
 
@@ -354,11 +354,11 @@ private class KvellDoorTest {
             delete gone;
             delete goneRoom;
         }
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', coverRefusal(dana, gone.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'));
-        Assert.areEqual('That room isn\'t in Kvell any more.', coverRefusal(dana, ana.Id, goneRoom.Id, '2026-12-07', '09:00', '10:00'));
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', coverRefusal(dana, toddlers.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'),
+        Assert.areEqual('That teacher is no longer available.', coverRefusal(dana, gone.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'));
+        Assert.areEqual('That room is no longer available.', coverRefusal(dana, ana.Id, goneRoom.Id, '2026-12-07', '09:00', '10:00'));
+        Assert.areEqual('That teacher is no longer available.', coverRefusal(dana, toddlers.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'),
             'a room\'s id is not a teacher');
-        Assert.areEqual('That room isn\'t in Kvell any more.', coverRefusal(dana, ana.Id, ana.Id, '2026-12-07', '09:00', '10:00'),
+        Assert.areEqual('That room is no longer available.', coverRefusal(dana, ana.Id, ana.Id, '2026-12-07', '09:00', '10:00'),
             'a teacher\'s id is not a room');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
     }
@@ -391,7 +391,7 @@ private class KvellDoorTest {
         User dana = admin('Dana');
         Kvell_Teacher__c avery = teacher('Avery Example');
         Kvell_Room__c infants = room('Infants 3');
-        String refusal = 'Kvell adds a cover only through Assign cover. To change one, remove it and add it again. Nothing was saved.';
+        String refusal = 'To change a cover, remove it and assign a new one. Nothing was saved.';
         Map<String, Object> made;
         Map<String, Object> placed;
         System.runAs(dana) {
@@ -630,17 +630,17 @@ private class KvellDoorTest {
     static void anUnreadableOrEmptyOrUnknownChangeIsRefusedInWords() {
         User dana = admin('Dana');
         System.runAs(dana) {
-            Assert.areEqual('Kvell couldn\'t read that change. Reload the page and try again.', KvellController.applyChange('not json').get('message'));
+            Assert.areEqual('That didn\'t go through. Please reload the page and try again.', KvellController.applyChange('not json').get('message'));
             Assert.areEqual('There was nothing to save.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>() }).get('message'));
-            Assert.areEqual('Kvell couldn\'t tell when your records were read. Reload the page and try again.',
+            Assert.areEqual('That didn\'t go through. Please reload the page and try again.',
                 send(new Map<String, Object>{ 'steps' => new List<Object>{ new Map<String, Object>{ 'op' => 'create' } } }).get('message'));
-            Assert.areEqual('Kvell doesn\'t save that kind of record.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+            Assert.areEqual('That change couldn\'t be made. Nothing was saved.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
                 new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Change__c', 'fields' => new Map<String, Object>() } } }).get('message'));
-            Assert.areEqual('Kvell doesn\'t know the field Nope__c.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+            Assert.areEqual('That change couldn\'t be made. Nothing was saved.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
                 new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'fields' => new Map<String, Object>{ 'Nope__c' => 1 } } } }).get('message'));
             Assert.areEqual('"9:3" isn\'t a time. Use hours and minutes, like 09:30.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
                 new Map<String, Object>{ 'op' => 'create', 'o' => 'Kvell_Room__c', 'fields' => new Map<String, Object>{ 'Name' => 'X', 'Nap_Start__c' => '9:3' } } } }).get('message'));
-            Assert.areEqual('Kvell doesn\'t know how to make that change.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
+            Assert.areEqual('That change couldn\'t be made. Nothing was saved.', send(new Map<String, Object>{ 'seen' => fresh(), 'steps' => new List<Object>{
                 new Map<String, Object>{ 'op' => 'explode' } } }).get('message'));
         }
     }

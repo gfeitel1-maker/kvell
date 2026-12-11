@@ -13,7 +13,7 @@ describe('ACT-2 Today and the printed day plan only a day whose records are held
         // what is held, today's note, the day summary
         ['today held', { from: MONDAY, to: MONDAY }, {}, '', 'sheet'],
         ['today not held', { from: TUESDAY, to: TUESDAY }, {}, 'Loading…', null],
-        ['opening hours that are not times', { from: MONDAY, to: MONDAY }, { openTime: '7am' }, "Today can't be worked out: check the center's opening hours in Setup.", null]
+        ['opening hours that are not times', { from: MONDAY, to: MONDAY }, { openTime: '7am' }, "Today can't be planned yet. Check the center's opening hours in Setup.", null]
     ])('ACT-2 %s', (_, range, center, note, sheet) => {
         const data = held(range, center);
         expect(roundUp({ data, today: MONDAY }).todayNote).toBe(note);

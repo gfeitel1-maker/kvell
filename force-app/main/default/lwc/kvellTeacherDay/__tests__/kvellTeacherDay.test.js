@@ -145,7 +145,7 @@ describe('Coverage\'s Teachers view', () => {
         closedDay.addEventListener('opennextday', moved);
         next.click();
         expect(moved.mock.calls[0][0].detail).toEqual({ date: '2026-12-14' });
-        expect($(render(smallCenter({ words: { teachers: 'educators' }, usualBlocks: [] })), '.closed').textContent).toBe('No educators are scheduled today.');
+        expect($(render(smallCenter({ words: { teachers: 'educators' }, usualBlocks: [] })), '.closed').textContent).toBe('No educators scheduled.');
         const none = createElement('c-kvell-teacher-day', { is: KvellTeacherDay });
         document.body.appendChild(none);
         expect([$(none, '.view'), none.plan, none.teachers, none.rooms, none.words]).toEqual([null, undefined, [], [], undefined]);

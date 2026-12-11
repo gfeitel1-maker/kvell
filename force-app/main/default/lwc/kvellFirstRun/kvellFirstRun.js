@@ -45,12 +45,12 @@ export default class KvellFirstRun extends LightningElement {
         return this.w('ageGroups');
     }
 
-    /** What Today waits for: "rooms or teachers", or just the one missing. */
+    /** What Today waits for: "rooms and teachers", or just the one missing. */
     get lacking() {
         const d = this.data ?? {};
         const rooms = !(d.rooms ?? []).length;
         const teachers = !(d.teachers ?? []).length;
-        if (rooms && teachers) return `${this.w('rooms')} or ${this.w('teachers')}`;
+        if (rooms && teachers) return `${this.w('rooms')} and ${this.w('teachers')}`;
         return rooms ? this.w('rooms') : this.w('teachers');
     }
 
@@ -59,16 +59,15 @@ export default class KvellFirstRun extends LightningElement {
         return !this.importing;
     }
 
-    /** Who lacks or holds them: Kvell, or, with several locations, the one shown by name (SETUP-60). */
-    get holder() {
-        return ((this.locations ?? []).length > 1 && this.data?.center?.name?.trim()) || 'Kvell';
+    /** With several locations, the name of the one being set up (SETUP-60); else ''. */
+    get locationName() {
+        return ((this.locations ?? []).length > 1 && this.data?.center?.name?.trim()) || '';
     }
 
     get leadIn() {
-        const leave = 'Leave whenever you like: each step shows what Kvell already holds when you come back.';
-        return this.ready
-            ? `${this.holder} now has ${this.w('rooms')} and ${this.w('teachers')}. Check what each step still lacks, then open Today. ${leave}`
-            : `${this.holder} has no ${this.lacking} yet, so ${this.holder === 'Kvell' ? 'it' : 'Kvell'} can't plan a day${this.holder === 'Kvell' ? '' : ' there'}. These steps load ${this.holder === 'Kvell' ? 'your center' : 'it'}, by hand or from a spreadsheet. ${leave}`;
+        const name = this.locationName;
+        if (this.ready) return name ? `You can start planning for ${name}.` : 'You can start planning.';
+        return name ? `Add ${this.lacking} for ${name} to start planning.` : `Add your ${this.lacking} to start planning.`;
     }
 
     // ---------- what each step holds and lacks ----------
@@ -176,25 +175,20 @@ export default class KvellFirstRun extends LightningElement {
         };
         const w = (k) => this.w(k);
         const about = {
-            center: `The center's name, its usual hours, the days it opens and its time zone, so Kvell knows when a room needs ${w('teachers')} and what "today" is. These are filled in on Setup.`,
-            ageGroups: `Each ${w('ageGroup')} and how many children one ${w('teacher')} may have (its ${w('ratio')}), with a second figure for ${w('nap')} if it differs. Kvell judges every ${w('room')} by these.`,
-            rooms: `Each ${w('room')}, how many children it holds, its ${w('nap')} time and its ${w('ageGroups')}.`,
-            teachers: `Each ${w('teacher')}, their role, and their ${w('usualSchedule')}: which ${w('room')} they are in, when they take a ${w('break')} and when they have ${w('planning')}, day by day.`,
-            done: this.ready ? `Kvell has ${w('rooms')} and ${w('teachers')}, so it can plan a day.` : `Kvell can open Today once it has at least one ${w('room')} and one ${w('teacher')}.`
+            ageGroups: `How many children one ${w('teacher')} may have in each ${w('ageGroup')}.`
         };
         const byHand = {
-            center: { screen: 'setup', label: 'Fill it in on Setup' },
-            ageGroups: { screen: 'rooms', label: `Add them by hand in ${Word('rooms', this.words)}` },
-            rooms: { screen: 'rooms', label: `Add them by hand in ${Word('rooms', this.words)}` },
-            teachers: { screen: 'teachers', label: `Add them by hand in ${Word('teachers', this.words)}` }
+            center: { screen: 'setup', label: 'Go to Setup' },
+            ageGroups: { screen: 'rooms', label: `Go to ${Word('rooms', this.words)}` },
+            rooms: { screen: 'rooms', label: `Go to ${Word('rooms', this.words)}` },
+            teachers: { screen: 'teachers', label: `Go to ${Word('teachers', this.words)}` }
         };
         return {
             ...base,
-            about: about[key],
+            about: about[key] ?? '',
             byHand: byHand[key] ?? null,
             fromSheet: ['ageGroups', 'rooms', 'teachers'].includes(key),
             isDone: key === 'done',
-            heldTitle: { center: 'Kvell has', ageGroups: `${Word('ageGroups', this.words)} in Kvell`, rooms: `${Word('rooms', this.words)} in Kvell`, teachers: `${Word('teachers', this.words)} in Kvell` }[key] ?? '',
             remaining: key === 'done' ? STEPS.filter((s) => s !== 'done' && missing[s].length).map((s) => ({ key: s, label: this.steps[STEPS.indexOf(s)].label, text: missing[s].join(' ') })) : []
         };
     }

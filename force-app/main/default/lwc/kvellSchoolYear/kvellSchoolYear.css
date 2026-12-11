@@ -338,6 +338,10 @@ button.day.kv-selected {
     margin: 0;
 }
 
+.covers-head {
+    display: block;
+}
+
 /* SETUP-83: a special program's editor, straight in the panel as Rooms' editor is. */
 .program-form {
     display: grid;

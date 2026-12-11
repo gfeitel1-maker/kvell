@@ -125,7 +125,7 @@ describe('MSG-45 Back to Kvell\'s wording asks first; Undo brings the center\'s 
         await flush();
         $(el, '[data-action="back-to-kvell"]').click();
         await flush();
-        expect(text(el, '.kv-ask p')).toBe("Put Kvell's wording back for another change, after one was sent? The center's wording goes; Undo brings it back.");
+        expect(text(el, '.kv-ask p')).toBe("Replace your wording with Kvell's?");
         $(el, '[data-action="ask-keep"]').click();
         await flush();
         expect($(el, '.kv-ask')).toBeNull();

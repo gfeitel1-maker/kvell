@@ -28,8 +28,8 @@ describe('API-26 API-27 a location is named, never guessed', () => {
     test('none named, or one Kvell doesn\'t have: refused in words that list them, with nothing changed', async () => {
         const { org, call } = twoLocations();
         const args = { teacher: 'Cara Float', room: 'Infants 3', date: 'today', start: '09:00', end: '10:00' };
-        expect(await call('read_day', {})).toEqual({ text: `Kvell holds more than one location, so say which one. ${LISTED}`, error: true });
-        expect(await call('assign_cover', args)).toMatchObject({ text: `Kvell holds more than one location, so say which one. ${LISTED}` });
+        expect(await call('read_day', {})).toEqual({ text: `Which location? ${LISTED}`, error: true });
+        expect(await call('assign_cover', args)).toMatchObject({ text: `Which location? ${LISTED}` });
         expect(await call('assign_cover', { ...args, location: 'Cedar' })).toMatchObject({ text: `No location is called "Cedar" in Kvell. ${LISTED}` });
         expect(org.door.history).toEqual([]);
         expect(org.door.records.covers).toEqual([]);
