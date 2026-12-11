@@ -45,12 +45,15 @@ export function midnightIn(zone, day) {
     return midnight - offsetOf(zone, midnight + 12 * 3600000) * 60000;
 }
 
+/** The center's time zone; with none set, this computer's own, as Salesforce falls back to the admin's. */
 function zoneOf(center) {
+    const here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    if (!center?.Time_Zone__c) return here;
     try {
-        new Intl.DateTimeFormat('en-US', { timeZone: center?.Time_Zone__c });
-        return center?.Time_Zone__c || 'UTC';
+        new Intl.DateTimeFormat('en-US', { timeZone: center.Time_Zone__c });
+        return center.Time_Zone__c;
     } catch {
-        return 'UTC';
+        return here;
     }
 }
 

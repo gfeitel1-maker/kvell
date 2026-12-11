@@ -23,7 +23,7 @@ export function openStore(file) {
     const addChange = db.prepare('INSERT INTO changes (seq, id, data) VALUES (?, ?, ?)');
     const keep = db.prepare('INSERT INTO kept (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value');
 
-    let written = new Map(); // `${list} ${id}` -> the JSON last written
+    let written = new Map(); // JSON [list, id] -> the JSON last written
     let changesWritten = 0;
 
     /** Everything kept, as the door takes it: { records, history, state }. */
@@ -32,7 +32,7 @@ export function openStore(file) {
         written = new Map();
         for (const row of db.prepare('SELECT list, id, data FROM records ORDER BY rowid').all()) {
             (records[row.list] ??= []).push(JSON.parse(row.data));
-            written.set(`${row.list} ${row.id}`, row.data);
+            written.set(JSON.stringify([row.list, row.id]), row.data);
         }
         const history = db.prepare('SELECT data FROM changes ORDER BY seq').all().map((r) => JSON.parse(r.data));
         changesWritten = history.length;
@@ -44,25 +44,25 @@ export function openStore(file) {
     function write(door) {
         const now = new Map();
         for (const [list, rows] of Object.entries(door.records)) {
-            for (const r of rows) now.set(`${list} ${r.Id}`, JSON.stringify(r));
+            for (const r of rows) now.set(JSON.stringify([list, r.Id]), JSON.stringify(r));
         }
         db.exec('BEGIN IMMEDIATE');
         try {
             for (const [key, data] of now) {
                 if (written.get(key) === data) continue;
-                const [list, id] = key.split(' ');
+                const [list, id] = JSON.parse(key);
                 upsert.run(list, id, data);
             }
             for (const key of written.keys()) {
                 if (now.has(key)) continue;
-                const [list, id] = key.split(' ');
+                const [list, id] = JSON.parse(key);
                 drop.run(list, id);
             }
             for (let i = changesWritten; i < door.history.length; i++) addChange.run(i + 1, door.history[i].id, JSON.stringify(door.history[i]));
             keep.run('state', JSON.stringify(door.state()));
             db.exec('COMMIT');
         } catch (e) {
-            db.exec('ROLLBACK');
+            if (db.isTransaction) db.exec('ROLLBACK');
             throw e;
         }
         written = now;

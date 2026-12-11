@@ -9,7 +9,7 @@ Where it lives: `desktop/`. `server.mjs` starts Kvell on this computer and opens
 the one door in plain JavaScript (`preview/memoryDoor.js`), so the rules and the door are the same
 as everywhere; `store.mjs` keeps it all in SQLite. `apex.js` and `rollup.config.mjs` build the screens
 with those calls sent to this computer instead. Build with `npm run desktop:build`, start with
-`npm run desktop`. Its own tests run with `node --test desktop/` (the file needs Node itself) and with Jest.
+`npm run desktop`. Its own tests run with `node --test desktop/server.test.mjs` (the file needs Node itself) and with Jest.
 
 | ID | Statement | Status |
 | --- | --- | --- |

@@ -58,7 +58,7 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
     const store = open(path.join(folder, 'kvell.db'));
     const doorFromFile = () => {
         const kept = store.read();
-        return memoryDoor(kept.records, { start: clock(), clock, me: me.id, users: { [me.id]: me.name }, overseers: [me.id], saved: kept.state ? { ...kept.state, history: kept.history } : { history: kept.history } });
+        return memoryDoor(kept.records, { start: Math.floor(clock() / 1000) * 1000, clock, me: me.id, users: { [me.id]: me.name }, overseers: [me.id], saved: kept.state ? { ...kept.state, history: kept.history } : { history: kept.history } });
     };
     let door = doorFromFile();
     let host = kvellHost(door, { me: me.id });
@@ -66,15 +66,22 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
     const page = asset('index.html').replace('<!--KVELL-->', `<script>window.KVELL_ME = ${JSON.stringify(me.id)};</script>`);
     const app = asset('app.js');
 
+    let lost = false;
     async function answer(name, params) {
+        if (lost) throw Object.assign(new Error('lost'), { body: { message: "Kvell couldn't read its file. Close Kvell and open it again." } });
         const value = await host.call(name, params);
         if (host.changes(name)) {
             try {
                 store.write(door);
             } catch {
-                // DESK-2: never said saved when it isn't: the door goes back to what the file holds.
-                door = doorFromFile();
-                host = kvellHost(door, { me: me.id });
+                // DESK-2: never said saved when it isn't: the door goes back to what the file holds,
+                // and when even that can't be read, Kvell answers nothing more until it is opened again.
+                try {
+                    door = doorFromFile();
+                    host = kvellHost(door, { me: me.id });
+                } catch {
+                    lost = true;
+                }
                 const message = "That wasn't saved: Kvell couldn't write to this computer. Nothing was changed.";
                 if (name === 'KvellController.applyChange') return { ok: false, kind: 'refused', message };
                 throw Object.assign(new Error(message), { body: { message } });
@@ -100,17 +107,18 @@ export async function startKvell({ folder = dataFolder(), port = PORT, me = pers
         // DESK-1: only the page this start opened holds the key; any other page or program is refused.
         const given = String(req.headers['x-kvell-key'] ?? '');
         if (given.length !== key.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(key))) return send(403, 'text/plain', 'Open Kvell from its own icon.');
-        let body = '';
+        const chunks = [];
         let size = 0;
         req.on('data', (chunk) => {
             size += chunk.length;
             if (size > LIMIT) req.destroy();
-            else body += chunk;
+            else chunks.push(chunk);
         });
         req.on('end', async () => {
             let params;
             try {
-                params = JSON.parse(body || '{}');
+                // Joined before reading, so a letter split between two pieces stays whole.
+                params = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
             } catch {
                 return send(400, 'application/json', JSON.stringify({ ok: false, error: { message: "That didn't go through. Please reload the page and try again." } }));
             }

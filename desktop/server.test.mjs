@@ -1,5 +1,5 @@
 // Kvell on one computer (docs/protocol/desktop.md): the file it keeps and the server only this computer
-// reaches. node:sqlite needs Node itself, not Jest's browser stand-in, so these run with `node --test desktop/`.
+// reaches. node:sqlite needs Node itself, not Jest's browser stand-in, so these run with `node --test desktop/server.test.mjs`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -113,6 +113,10 @@ test('DESK-3 closed and opened again, Kvell holds everything as it was, history 
         const ids = kvell.door().records.teachers.map((t) => t.Id);
         assert.equal(new Set(ids).size, 3);
         assert.notEqual(third.entryId, added.entryId);
+        // A change made from what was read before an edit is still refused after the restart (HIST-3).
+        const ellis = kvell.door().records.teachers.find((t) => t.Name === 'Ellis Gorsemoor');
+        const stale = await call(kvell, 'KvellController.applyChange', { change: { label: 'Renamed', area: 'Teachers', action: 'Changed', seen: before.history[0].at, steps: [{ op: 'update', o: 'Kvell_Teacher__c', id: ellis.Id, fields: { Name: 'Stale' } }] } });
+        assert.equal(stale.body.value.kind, 'changed');
         // Undo of a change made before closing still works, and is kept.
         const undo = await call(kvell, 'KvellController.applyChange', { change: { undo: added.entryId } });
         assert.equal(undo.body.value.ok, true);
@@ -142,6 +146,20 @@ test('DESK-3 time goes on from the clock, never back before what was saved', asy
     try {
         await addTeacher(kvell, kvell.door().now(), 'Ellis Gorsemoor');
         assert.ok(Date.parse(kvell.door().history.at(-1).at) > Date.parse(saved));
+    } finally {
+        await kvell.stop();
+    }
+});
+
+test('DESK-2 a large change keeps every letter, whatever language', async () => {
+    const kvell = await start(folder());
+    try {
+        await addCenter(kvell);
+        const names = Array.from({ length: 900 }, (_, i) => `José Ñúñez ${i} שׂרה`);
+        const steps = names.map((Name) => ({ op: 'create', o: 'Kvell_Teacher__c', fields: { Name, Role__c: 'Lead', Notes__c: 'é'.repeat(100) } }));
+        const { body } = await call(kvell, 'KvellController.applyChange', { change: { label: 'Added teachers', area: 'Teachers', action: 'Added', seen: kvell.door().now(), steps } });
+        assert.equal(body.value.ok, true);
+        assert.deepEqual(kvell.door().records.teachers.map((t) => t.Name), names);
     } finally {
         await kvell.stop();
     }

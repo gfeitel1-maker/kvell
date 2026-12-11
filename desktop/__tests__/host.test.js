@@ -71,6 +71,15 @@ describe('Kvell here answers the screens as Salesforce does', () => {
         await expect(host.call('KvellController.loadHistory', { day, area: 'Payroll', locationId: here })).rejects.toMatchObject({ body: { message: 'Choose what to show.' } });
     });
 
+    test('DESK-6 a center with no time zone set has its days in this computer\'s own', async () => {
+        const { door, host, here } = setUp();
+        door.records.centers[0].Time_Zone__c = null;
+        await rename(door, host, 'Ana Here');
+        const at = new Date(door.history.at(-1).at);
+        const day = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+        expect((await host.call('KvellController.loadHistory', { day, area: '', locationId: here })).entries.map((e) => e.label)).toEqual(['Renamed to Ana Here']);
+    });
+
     test('DESK-6 midnight is the center\'s own, summer or winter', () => {
         expect(new Date(midnightIn('America/New_York', '2026-12-07')).toISOString()).toBe('2026-12-07T05:00:00.000Z');
         expect(new Date(midnightIn('America/New_York', '2026-07-07')).toISOString()).toBe('2026-07-07T04:00:00.000Z');
