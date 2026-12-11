@@ -1,0 +1,8 @@
+{
+  "name": "kvell-cloud",
+  "private": true,
+  "description": "Kvell on the center's own Cloudflare account: several admins sharing one Kvell.",
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

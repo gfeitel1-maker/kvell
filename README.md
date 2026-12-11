@@ -23,6 +23,13 @@ The same screens and rules, kept in one file on the admin's own computer instead
 `npm run desktop`; it opens the browser at Kvell. Packed as one Windows program, it is `Kvell.exe`
 (`skills/vendors/this-computer/build-windows-program`).
 
+## Kvell on Cloudflare
+
+The same screens and rules, shared by several admins on the center's own Cloudflare account, with
+Cloudflare Access signing each one in (`cloud/`, `docs/protocol/cloud.md`). Run it on this Mac with
+`npm run cloud:dev` (`skills/vendors/cloudflare/run-kvell-cloud-here`); putting it on a real account
+is still to come.
+
 ## How the code fits together
 
 | Module (`force-app/main/default/lwc/`) | What it does |

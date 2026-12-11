@@ -92,7 +92,7 @@ export function runsOn(d, day) {
  * Kvell admin there is; `overseers`: the ids of those who open every location; `left`: the ids in `users`
  * of those who are Kvell admins no longer. `clock` (ms now, as Date.now) keeps the door's time with a real
  * one, in whole seconds as Salesforce does; `saved` is what `state()` gave, for a door kept somewhere
- * (desktop/), and its history.
+ * (desktop/, cloud/), and its history. `users` and `overseers` may be added to later, as admins arrive.
  */
 export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0), me = 'u1', users = {}, overseers = [me], left = [], clock = null, saved = null } = {}) {
     for (const key of Object.values(LISTS)) records[key] = records[key] ?? [];
@@ -662,6 +662,11 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         /** What the door keeps besides `records` and `history`, for a door kept somewhere: give it back as `saved`. */
         state() {
             return { time, n, touched: [...touchedAt], chosen: [...chosen] };
+        },
+        /** CLOUD-3: the admin the next calls are from, where several share one door (cloud/). */
+        actAs(person) {
+            me = person;
+            actor = person;
         },
         /** Moves the clock on (ms), as time passes between a read and a change. */
         wait(ms) {

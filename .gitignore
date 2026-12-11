@@ -7,3 +7,7 @@ coverage/
 preview/dist/
 .claude/
 desktop/dist/
+cloud/node_modules/
+cloud/public/
+cloud/.wrangler/
+cloud/.dev.vars

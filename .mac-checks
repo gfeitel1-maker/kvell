@@ -2,3 +2,4 @@
 npm run lint
 npx sfdx-lwc-jest --coverage -- --maxWorkers=2
 node --no-warnings --test desktop/server.test.mjs
+node --no-warnings --test cloud/cloud.test.mjs
