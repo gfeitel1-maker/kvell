@@ -76,8 +76,9 @@ export function kvellHost(door, { me, deliver = deliverHere }) {
 
     const methods = {
         'KvellController.loadCenter': ({ fromDate, toDate, locationId }) => {
+            const real = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d); // never February 30
             const days = (Date.parse(`${toDate}T00:00:00Z`) - Date.parse(`${fromDate}T00:00:00Z`)) / 86400000;
-            if (![fromDate, toDate].every((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) || !(days >= 0 && days <= 62)) {
+            if (!real(fromDate) || !real(toDate) || !(days >= 0 && days <= 62)) {
                 throw refusal('Choose a date range of up to two months.');
             }
             return door.load(fromDate, toDate, locationId || null);
