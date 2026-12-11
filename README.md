@@ -16,6 +16,13 @@ In the preview you can move between days and assign cover; covers you choose las
 is reloaded. A change that moves a teacher drafts a message in To send, as in Salesforce; the
 preview never sends anything.
 
+## Kvell on one computer
+
+The same screens and rules, kept in one file on the admin's own computer instead of Salesforce
+(`desktop/`, `docs/protocol/desktop.md`). Build it with `npm run desktop:build` and start it with
+`npm run desktop`; it opens the browser at Kvell. Packed as one Windows program, it is `Kvell.exe`
+(`skills/vendors/this-computer/build-windows-program`).
+
 ## How the code fits together
 
 | Module (`force-app/main/default/lwc/`) | What it does |

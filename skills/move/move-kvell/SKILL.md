@@ -34,7 +34,10 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
    sign in at the new place and what it costs. Those are the person's to agree to, accounts and
    terms included.
 2. Put Kvell in the new place. Another Salesforce: `skills/vendors/salesforce/deploy-to-org`, with its alias, then give
-   each admin the Kvell Admin permission set. Anywhere else: its shelf in `skills/vendors/`, and "Another backend" below.
+   each admin the Kvell Admin permission set. One computer, without Salesforce:
+   `skills/vendors/this-computer/build-windows-program`, then start Kvell.exe there; it has one admin,
+   no email and no form (its `VENDOR.md` says what else). Anywhere else: its shelf in
+   `skills/vendors/`, and "Another backend" below.
 3. Bring the center's own changes: deploy their copy, not Kvell as it comes, and run the checks
    (`skills/change/change-kvell`, section 4, step 5). Every `OURS` test must pass there.
 4. Choose a quiet time, and ask everyone to stop changing things in the old Kvell. What is changed
@@ -45,18 +48,23 @@ there (**Setup**, **The center**, **Remove this location**). Once changed, it ca
    stops part way, the same person opening the same file again goes on.
 6. Kvell checks, and says **Everything arrived** or lists what didn't. Anything listed: stop, and
    find out why before anyone uses it. Then have the person look at today and one teacher's week in both.
-7. Set up what doesn't move: who can open each location, the email address, the form's link.
+7. Set up what doesn't move: who can open each location, the email address, the form's link, where
+   the new place has them.
 8. Keep the old Kvell as it was until the person says they are done with it. Never delete it, or the
    file, yourself.
 
 ## Another backend
 
-Kvell comes with Salesforce only. Nearly all of it doesn't know that:
+Kvell comes with Salesforce, and on one computer (`desktop/`). Nearly all of it doesn't know which:
 `coverageRules` and the screens have no Salesforce code, and the pieces that know it are
 `kvellSalesforceApp` and `kvellTimeOffPage`, which talk to it, and `kvellRecords` and `kvellFile`, which
 know its field names. Moving to another means building what they talk to:
+- **Answering the screens:** `desktop/host.js` answers every call `kvellSalesforceApp` makes to
+  Salesforce, by name and in its shapes, without Salesforce (DESK-6); a new backend answers the same
+  calls. Kvell on one computer runs the screens unchanged that way.
 - **Reading and saving:** `preview/memoryDoor.js` shows all of it in JavaScript, and is the one to
-  follow. `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
+  follow; on one computer it is the door itself, saved to SQLite after each change (`desktop/store.mjs`).
+  `scripts/doorCases.json` is the test: the new one must answer every case the same (the Kvell file's own are in `kvellFile`'s tests).
 - **The Kvell file:** give `kvellFile` the four things its first comment lists, and the center's own
   file opens there.
 - **Email and the form:** `KvellRequestEmail` and `KvellTimeOffForm` take in time-off requests. A move

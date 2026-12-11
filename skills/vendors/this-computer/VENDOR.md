@@ -13,7 +13,8 @@ isn't signed (D16: no paid certificate).
 
 ## Putting Kvell there
 
-[build-windows-program](build-windows-program/SKILL.md) makes `Kvell.exe`. Taken back by deleting the
+[build-windows-program](build-windows-program/SKILL.md) makes `Kvell.exe`; [run-kvell-here](run-kvell-here/SKILL.md)
+starts it from its source, to try a change. Taken back by deleting the
 program; the center's file stays in its folder (below) until that is deleted too.
 
 ## Signing in, and who sees what
@@ -31,7 +32,7 @@ after every change (DESK-2). Anyone who can open that folder on the computer can
 
 ## Email and the time-off form
 
-Not possible here yet: no email goes out (a message is copied and marked sent, DESK-5), forwarded
+Not possible here yet: no email goes out (an email message is marked failed, saying to copy it and send it another way, DESK-5), forwarded
 requests don't come in, and there is no form online.
 
 ## Backups, and leaving

@@ -22,9 +22,10 @@ alias `kvell`. Always name the org; the CLI's default org may belong to another 
    reported every test passing while two failed when run alone, so done means `Status: Succeeded`
    AND the separate run showing every test passing.
    Before any of this, an agent that wrote or changed Apex runs a check-only deploy of the classes
-   with their tests (`--dry-run --source-dir force-app/main/default/classes --test-level
-   RunSpecifiedTests --tests KvellControllerTest --tests KvellRequestEmailTest`): Apex can't be run
-   locally, and untested Apex has failed at deploy.
+   with all their tests (`sf project deploy start --target-org kvell --dry-run --source-dir
+   force-app/main/default/classes --test-level RunLocalTests --wait 20`): Apex can't be run
+   locally, and untested Apex has failed at deploy. Every class needs its tests' coverage, so naming
+   a few test classes no longer covers them all.
 4. **Give access.** `sf org assign permset --name Kvell_Admin --target-org kvell` gives the
    logged-in user the Kvell app (App Launcher, then Kvell) and its Kvell tab. For another admin, add `--on-behalf-of <their username>`.
    Whoever says who may open each location needs Kvell Overseer too, given the same way

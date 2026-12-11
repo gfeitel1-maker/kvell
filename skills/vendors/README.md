@@ -36,3 +36,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | [salesforce/private-locations](salesforce/private-locations/SKILL.md) | Once, for an older org: make its locations private |
 | [salesforce/add-locations](salesforce/add-locations/SKILL.md) | Once, for an older org: sort its records into locations |
 | [this-computer/build-windows-program](this-computer/build-windows-program/SKILL.md) | Build Kvell.exe, Kvell on one Windows computer |
+| [this-computer/run-kvell-here](this-computer/run-kvell-here/SKILL.md) | Start Kvell on one computer from its source, with a made-up center |

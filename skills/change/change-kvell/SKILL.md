@@ -23,7 +23,8 @@ back it up or move it, `skills/move/move-kvell`.
    with the code: `git log --oneline` and `git diff <the commit Kvell was as they got it>`. When the
    two disagree, the code is what is true; tell the person, and put the file right.
 3. Ask which Salesforce org is theirs and its CLI alias (`sf org list`). **Name it in every `sf`
-   command** (`--target-org <alias>`), wherever another skill here says `kvell`.
+   command** (`--target-org <alias>`), wherever another skill here says `kvell`. A center running
+   Kvell on one computer (Kvell.exe) has no org: skip this step and step 4.
 4. Somebody may have changed Kvell in Salesforce itself. On a branch of its own, with nothing
    uncommitted, run `sf project retrieve start --target-org <alias> --source-dir force-app`, then
    `git status --short` (new files) and `git diff` (changed ones). It brings back only what belongs to
@@ -42,6 +43,7 @@ Read in this order, as far as the question needs. Answer from these and the code
 | How a day is worked out: ratios, who is where, what is short | `docs/rules.md`; the code is `coverageRules` |
 | What is kept in Salesforce | `docs/data.md`, and `force-app/main/default/objects/` |
 | How private things stay private | `docs/SECURITY.md` and `docs/protocol/access.md` |
+| Kvell on one computer, without Salesforce | `docs/protocol/desktop.md`, then `desktop/` |
 | How it looks, and why | `skills/design/visual-design` and `skills/design/styling-conventions` |
 
 How it fits together, in five lines:
@@ -50,8 +52,10 @@ How it fits together, in five lines:
 - `kvellRecords` turns the change into steps, `kvellChangeWords` into words for the history, and
   **one door**, `KvellDoor.apply` (Apex), does all of it or none, checks nobody changed it meanwhile,
   and keeps the history that Undo needs.
-- `preview/memoryDoor.js` is the same door without Salesforce, for tests and the preview. A change to
-  one is a change to both.
+- `preview/memoryDoor.js` is the same door without Salesforce, for tests, the preview and Kvell on one
+  computer. A change to one is a change to both.
+- Kvell on one computer answers the screens' calls to Salesforce in `desktop/host.js`. A new or changed
+  call is a change there too; a test fails until it is.
 - `coverageRules` works out the day. It has no Salesforce code; keep it so.
 - A center's own words ("room", "cover") come from `kvellWords`, never typed into a screen.
 
@@ -76,8 +80,9 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 5. Check, from Kvell's folder (`npm install` once first):
    - `npm run lint`
    - `npx sfdx-lwc-jest -- --maxWorkers=2`
+   - `node --no-warnings --test desktop/server.test.mjs` (Kvell on one computer)
 
-   Both must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
+   All must pass. Never delete, skip or weaken a test to get there; if a test is in the way, tell
    the person what it protects and ask.
 6. Look at it: `npm run preview:build`, then serve the `preview` folder
    (any static file server does) and try it, at a computer's width and a phone's. Its people are
@@ -87,7 +92,9 @@ wording, locations, all in Kvell's Setup. If a setting does it, say where it is 
 
 ## 5. Put it in Salesforce
 
-On another vendor, its shelf in `skills/vendors/` says how.
+On one computer, build Kvell.exe again (`skills/vendors/this-computer/build-windows-program`) and
+give the center the new one; their file stays where it is. On another vendor, its shelf in
+`skills/vendors/` says how. On Salesforce:
 
 1. Ask for a yes: it changes Kvell for everyone there.
 2. If the change touches what is kept (`objects/`), have the person save a copy of their records
