@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Only_People_Chosen__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Unticked, every Kvell admin may open this location (a sharing rule). Ticked, only its owner, the people chosen in Kvell's Setup and Kvell Overseers may (ACCESS-42). Kvell sets it; Kvell Admin can only read it.</description>
+    <inlineHelpText>Ticked, only the people chosen in Kvell's Setup may open this location.</inlineHelpText>
+    <label>Only People Chosen</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

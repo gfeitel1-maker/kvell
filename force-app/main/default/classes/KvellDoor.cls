@@ -92,6 +92,7 @@ public with sharing class KvellDoor {
         Map<String, Object> first = (Map<String, Object>) steps[0];
         // A change that begins by adding a location happens at the new one (create).
         if (first.get('op') != 'create' || first.get('o') != 'Kvell_Center__c') arrive((String) change.get('location'), 'Nothing was saved.');
+        else mayBegin((String) change.get('location'));
         stay(steps, 'Nothing was saved.');
         List<Map<String, Object>> touched = new List<Map<String, Object>>();
         Map<String, Id> made = new Map<String, Id>(); // a step's ref -> the record it made
@@ -106,6 +107,7 @@ public with sharing class KvellDoor {
             }
             else if (op == 'delete') touched.addAll(remove(step, seen, made));
             else if (op == 'links') touched.addAll(links(step, seen, made));
+            else if (op == 'whoOpens') touched.add(whoOpens(step, seen));
             else throw new RefusalException('Kvell doesn\'t know how to make that change.');
         }
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
@@ -125,7 +127,10 @@ public with sharing class KvellDoor {
     private static void arrive(String named, String nothing) {
         List<Kvell_Center__c> all = KvellLocations.all();
         Kvell_Center__c found = String.isBlank(named) ? KvellLocations.only(all) : KvellLocations.named(all, named);
-        if (found == null && all.isEmpty()) {
+        if (found == null && KvellLocations.noneToOpen(all) && String.isBlank(named)) {
+            throw new RefusalException(KvellLocations.NONE_TO_OPEN + ' ' + nothing);
+        }
+        if (found == null && all.isEmpty() && !KvellLocations.any()) {
             throw new RefusalException('Set up the center first, in Setup: its name, hours and time zone. ' + nothing);
         }
         if (found == null && String.isBlank(named)) {
@@ -136,6 +141,36 @@ public with sharing class KvellDoor {
         }
         here = found.Id;
         KvellAnswers.at(here);
+    }
+
+    /**
+     * ACCESS-47, HIST-22: a location is begun from one the admin can open, or, naming none, only when
+     * there is no location at all: so someone let out of their last one never begins another from what
+     * their tab still holds, and a first setup left open never makes a second.
+     */
+    private static void mayBegin(String named) {
+        List<Kvell_Center__c> all = KvellLocations.all();
+        if (String.isBlank(named) ? KvellLocations.any() : KvellLocations.named(all, named) == null) {
+            throw new RefusalException(KvellLocations.noneToOpen(all) ? KvellLocations.NONE_TO_OPEN + ' Nothing was saved.'
+                : 'Kvell couldn\'t tell which ' + word('location', 'location') + ' that change is for. Reload the page and try again. Nothing was saved.');
+        }
+    }
+
+    /** ACCESS-43: who may open this location, changed by a Kvell Overseer alone (KvellAccess). */
+    private static Map<String, Object> whoOpens(Map<String, Object> step, Datetime seen) {
+        Id id = idOf(step);
+        if (id != here) throw new RefusalException('That belongs to another ' + word('location', 'location') + '. Nothing was saved.');
+        SObject current = locked('Kvell_Center__c', id, new List<String>(), name(step, 'It'), 'Nothing was saved.');
+        if ((Datetime) current.get('LastModifiedDate') > seen) throw new ChangedSinceException(changedText(current, name(step, 'It'), 'Nothing was saved.'));
+        Map<String, Object> done = KvellAccess.change(id, step);
+        return entry('Kvell_Center__c', id, 'whoOpens', name(step, 'It'), (Map<String, Object>) done.get('before'), (Map<String, Object>) done.get('after'));
+    }
+
+    /** ACCESS-43: what says who may open a location is never set as a plain field, by anyone. */
+    private static void notWhoOpens(String o, Schema.DescribeFieldResult f) {
+        if (o == 'Kvell_Center__c' && (f.getName() == 'OwnerId' || f.getName() == 'Only_People_Chosen__c')) {
+            throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup. Nothing was saved.');
+        }
     }
 
     /**
@@ -365,7 +400,9 @@ public with sharing class KvellDoor {
         for (String field : given.keySet()) {
             if (field == 'Id') continue;
             Object value = resolve(given.get(field), made);
-            record.put(field, typed(describe(fieldMap, o, field), value));
+            Schema.DescribeFieldResult f = describe(fieldMap, o, field);
+            notWhoOpens(o, f);
+            record.put(field, typed(f, value));
             after.put(field, plain(record.get(field)));
         }
         if (KvellLocations.ownsField(o)) {
@@ -391,7 +428,7 @@ public with sharing class KvellDoor {
         List<String> names = new List<String>();
         for (String field : given.keySet()) {
             if (field == 'Id' || field == 'Center__c') continue; // nothing moves to another location (D126)
-            describe(fieldMap, o, field);
+            notWhoOpens(o, describe(fieldMap, o, field));
             names.add(field);
         }
         SObject current = locked(o, id, names, name(step, o), 'Nothing was saved.');
@@ -416,6 +453,7 @@ public with sharing class KvellDoor {
      */
     private static List<Map<String, Object>> remove(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String o = objectOf(step);
+        if (o == 'Kvell_Center__c') throw new RefusalException('Kvell doesn\'t remove ' + word('locations', 'locations') + '. Nothing was saved.');
         Id id = idOf(step);
         List<Map<String, Object>> out = new List<Map<String, Object>>();
         if (takenOff.contains(id)) return out; // a cover this change already took off with its program day (ACT-75)
@@ -687,6 +725,9 @@ public with sharing class KvellDoor {
             if (!OBJECTS.contains(o)) throw new RefusalException('Kvell doesn\'t know how to undo that change.');
             if (o == 'Kvell_Center__c' && r.get('op') == 'create') {
                 throw new RefusalException('Kvell doesn\'t remove ' + word('locations', 'locations') + ', so that can\'t be undone.');
+            }
+            if (r.get('op') == 'whoOpens') {
+                throw new RefusalException('Who can open this ' + word('location', 'location') + ' is changed in Setup, so that can\'t be undone.');
             }
             Id id = (Id) r.get('id');
             String label = (String) r.get('name');

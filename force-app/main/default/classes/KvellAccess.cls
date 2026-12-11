@@ -1,0 +1,114 @@
+/**
+ * Who may open a location (D119, D126; docs/protocol/access.md, ACCESS-42 to ACCESS-47). Salesforce
+ * itself keeps the wall: Kvell_Center__c is private and everything else belongs to one. A location is
+ * every Kvell admin's while Only_People_Chosen__c is unticked (a sharing rule, so nothing here runs for
+ * it); ticked, it is its owner's, a Kvell Overseer's, and the people's chosen here, each a share with
+ * Kvell's own sharing reason, which Salesforce keeps when the owner changes.
+ *
+ * Without sharing, because sharing is what it reads and writes: so it checks for itself, first, that
+ * whoever asks may open the location, and that whoever changes anything is an overseer. It never says
+ * anything of a location the person can't open, nor, to anyone but an overseer, who else could be chosen.
+ * Changes come only through Kvell's door (KvellDoor), which keeps the history.
+ */
+public without sharing class KvellAccess {
+    private static final String ADMIN_SET = 'Kvell_Admin';
+    private static final String OVERSEER_SET = 'Kvell_Overseer';
+    private static final String REASON = Schema.Kvell_Center__Share.RowCause.Chosen__c;
+    /** The most people listed: each costs a query, and Salesforce allows 100. */
+    @TestVisible
+    private static Integer most = 80;
+
+    /** The signed-in person looks after every location (the Kvell Overseer permission set). */
+    public static Boolean isOverseer() {
+        return FeatureManagement.checkPermission('Kvell_Overseer');
+    }
+
+    /**
+     * Who can open this location: { location, everyone, canChange, more, people: [{ id, name, opens,
+     * how }] }, `how` being 'overseer', 'owner', 'chosen' or 'other' (Salesforce's own settings), by name.
+     * An overseer sees every Kvell admin, to choose among; anyone else only those who can open it.
+     * Refused, in the words used for one that isn't there, to someone who can't open it.
+     */
+    @AuraEnabled
+    public static Map<String, Object> whoCanOpen(String locationId) {
+        Boolean mayChange = isOverseer();
+        Kvell_Center__c found = KvellLocations.named(KvellLocations.all(), locationId);
+        if (found == null) {
+            throw KvellAnswers.refusal('That ' + KvellAnswers.word('location', 'location') + ' isn\'t in Kvell any more, or isn\'t one you can open. Reload the page.');
+        }
+        Kvell_Center__c here = [SELECT Id, OwnerId, Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :found.Id WITH SYSTEM_MODE];
+        Set<Id> overseers = holders(OVERSEER_SET);
+        Set<Id> chosen = new Set<Id>();
+        for (Kvell_Center__Share s : [SELECT UserOrGroupId FROM Kvell_Center__Share WHERE ParentId = :here.Id AND RowCause = :REASON WITH SYSTEM_MODE]) chosen.add(s.UserOrGroupId);
+        Boolean everyone = !here.Only_People_Chosen__c;
+        Set<Id> admins = holders(ADMIN_SET);
+        List<User> all = [SELECT Id, Name FROM User WHERE Id IN :admins AND IsActive = true WITH SYSTEM_MODE ORDER BY Name, Id LIMIT :most + 1];
+        Boolean more = all.size() > most;
+        if (more) all.remove(most);
+        List<Map<String, Object>> people = new List<Map<String, Object>>();
+        for (User u : all) {
+            Boolean opens = everyone || overseers.contains(u.Id) || canOpen(u.Id, here.Id);
+            if (!opens && !mayChange) continue;
+            people.add(new Map<String, Object>{
+                'id' => u.Id, 'name' => u.Name, 'opens' => opens,
+                'how' => overseers.contains(u.Id) ? 'overseer' : u.Id == here.OwnerId ? 'owner' : chosen.contains(u.Id) ? 'chosen' : opens && !everyone ? 'other' : null
+            });
+        }
+        return new Map<String, Object>{ 'location' => here.Id, 'everyone' => everyone, 'canChange' => mayChange, 'more' => more, 'people' => people };
+    }
+
+    /**
+     * ACCESS-43: one change, for the door, at a location it has found the person can open: `everyone`
+     * (every Kvell admin, or only the people chosen), `add` (a person chosen) or `remove` (no longer).
+     * Answers what it was and what it is now, for the history.
+     */
+    public static Map<String, Object> change(Id location, Map<String, Object> step) {
+        if (!isOverseer()) {
+            throw new KvellDoor.RefusalException('Only a Kvell overseer can change who can open this ' + KvellAnswers.word('location', 'location') + '. Nothing was saved.');
+        }
+        Map<String, Object> before = new Map<String, Object>();
+        Map<String, Object> after = new Map<String, Object>();
+        if (step.get('everyone') instanceof Boolean) {
+            Kvell_Center__c here = [SELECT Id, Only_People_Chosen__c FROM Kvell_Center__c WHERE Id = :location WITH SYSTEM_MODE];
+            before.put('everyone', !here.Only_People_Chosen__c);
+            after.put('everyone', step.get('everyone'));
+            Database.update(new Kvell_Center__c(Id = location, Only_People_Chosen__c = !(Boolean) step.get('everyone')), AccessLevel.SYSTEM_MODE);
+        } else if (step.get('add') != null) {
+            Id person = personOf(step.get('add'));
+            if (person == null || !holders(ADMIN_SET).contains(person) || [SELECT COUNT() FROM User WHERE Id = :person AND IsActive = true WITH SYSTEM_MODE] == 0) {
+                throw new KvellDoor.RefusalException('That person isn\'t a Kvell admin now, so they can\'t be chosen. Nothing was saved.');
+            }
+            Database.insert(new Kvell_Center__Share(ParentId = location, UserOrGroupId = person, AccessLevel = 'Edit', RowCause = REASON), AccessLevel.SYSTEM_MODE);
+            after.put('added', person);
+        } else if (step.get('remove') != null) {
+            Id person = personOf(step.get('remove'));
+            Database.delete([SELECT Id FROM Kvell_Center__Share WHERE ParentId = :location AND UserOrGroupId = :person AND RowCause = :REASON WITH SYSTEM_MODE], AccessLevel.SYSTEM_MODE);
+            after.put('removed', person);
+        } else {
+            throw new KvellDoor.RefusalException('Kvell doesn\'t know how to make that change.');
+        }
+        return new Map<String, Object>{ 'before' => before, 'after' => after };
+    }
+
+    /** Text as a person's Id, or null: anything else never reaches a share. */
+    private static Id personOf(Object value) {
+        try {
+            Id id = Id.valueOf(String.valueOf(value));
+            return id.getSObjectType() == User.SObjectType ? id : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Set<Id> holders(String setName) {
+        Set<Id> people = new Set<Id>();
+        for (PermissionSetAssignment a : [SELECT AssigneeId FROM PermissionSetAssignment WHERE PermissionSet.Name = :setName AND Assignee.IsActive = true WITH SYSTEM_MODE]) people.add(a.AssigneeId);
+        return people;
+    }
+
+    /** What Salesforce itself says, whatever the reason (a share made in Salesforce, a role, a wider permission). */
+    private static Boolean canOpen(Id person, Id location) {
+        List<UserRecordAccess> found = [SELECT RecordId, HasReadAccess FROM UserRecordAccess WHERE UserId = :person AND RecordId = :location WITH SYSTEM_MODE];
+        return !found.isEmpty() && found[0].HasReadAccess;
+    }
+}

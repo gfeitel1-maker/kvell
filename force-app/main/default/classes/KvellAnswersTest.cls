@@ -31,6 +31,7 @@ private class KvellAnswersTest {
             Name = 'Test Center', Open_Time__c = Time.newInstance(7, 0, 0, 0), Close_Time__c = Time.newInstance(18, 0, 0, 0),
             Open_Weekdays__c = 'Monday;Tuesday;Wednesday;Thursday;Friday', Time_Zone__c = 'America/New_York', Words__c = words
         );
+        KvellTestLocations.forEveryAdmin();
     }
 
     // HIST-10

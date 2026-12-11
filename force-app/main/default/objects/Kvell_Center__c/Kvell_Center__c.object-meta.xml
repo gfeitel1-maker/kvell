@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <deploymentStatus>Deployed</deploymentStatus>
-    <description>One record per org: the center's hours, words, absence reasons and message channels (spec section 3).</description>
+    <description>A location (D119): its hours, words, absence reasons and message channels. Private, so everything that belongs to one is seen only by whoever may open it (ACCESS-42).</description>
     <enableActivities>false</enableActivities>
     <enableBulkApi>true</enableBulkApi>
     <enableFeeds>false</enableFeeds>
@@ -17,6 +17,6 @@
         <type>Text</type>
     </nameField>
     <pluralLabel>Kvell Centers</pluralLabel>
-    <sharingModel>ReadWrite</sharingModel>
+    <sharingModel>Private</sharingModel>
     <visibility>Public</visibility>
 </CustomObject>

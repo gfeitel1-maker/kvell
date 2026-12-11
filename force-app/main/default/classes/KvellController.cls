@@ -15,8 +15,9 @@ public with sharing class KvellController {
      * The location is the one asked for; with none asked for, or one the admin can't open, it is the
      * first by name (DATA-39). Nothing of any other location is read but its name.
      *
-     * Answers { now, me, location, locations, records }: `location` is the one loaded (null when
-     * there is none yet) and `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
+     * Answers { now, me, location, locations, noneToOpen, records }: `location` is the one loaded (null
+     * when there is none yet, or, `noneToOpen` being true, none the admin can open, ACCESS-47) and
+     * `locations` every one the admin can open, { id, name }, by name. Salesforce's time is read first, then the records, so every
      * record saved after `now` is one the admin hasn't seen; a change made from these records carries
      * `now` as when they were read (D93, HIST-3). `me` is the signed-in admin.
      */
@@ -31,7 +32,8 @@ public with sharing class KvellController {
         List<Map<String, Object>> locations = new List<Map<String, Object>>();
         for (Kvell_Center__c c : all) locations.add(new Map<String, Object>{ 'id' => c.Id, 'name' => c.Name });
         return new Map<String, Object>{
-            'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations, 'records' => records(fromDate, toDate, here)
+            'now' => stamp.get('now'), 'me' => stamp.get('me'), 'location' => here, 'locations' => locations,
+            'noneToOpen' => KvellLocations.noneToOpen(all), 'records' => records(fromDate, toDate, here)
         };
     }
 
@@ -278,6 +280,10 @@ public with sharing class KvellController {
             SELECT Id, Teacher__c, Status__c, Channel__c, Kind__c, Subject__c, Body__c, Teacher__r.Center__c, Teacher__r.Center__r.Name FROM Kvell_Message__c
             WHERE Id IN :messageIds WITH USER_MODE ORDER BY Id
         ];
+        // MSG-52: one gone, or at a location the admin can't open, is never left out unsaid.
+        if (messages.size() != new Set<Id>(messageIds).size()) {
+            throw refusal('Some of those ' + KvellAnswers.word('messages', 'messages') + ' aren\'t in Kvell any more, or aren\'t ones you can open, so nothing was sent. Reload the page.');
+        }
         Set<Id> teacherIds = new Set<Id>();
         Id here = messages.isEmpty() ? null : messages[0].Teacher__r.Center__c;
         for (Kvell_Message__c m : messages) {
