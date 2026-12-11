@@ -708,7 +708,7 @@ private class KvellDoorTest {
         Map<String, Object> history;
         System.runAs(dana) {
             Map<String, Object> made = send(change);
-            Assert.areEqual(true, made.get('ok'), String.valueOf(made.get('message')));
+            Assert.areEqual(true, made.get('ok'), 'Refused: ' + made.get('message'));
             // It is undone as any other change, and the undoing isn't an import.
             Assert.areEqual(true, send(new Map<String, Object>{ 'undo' => made.get('entryId') }).get('ok'));
             history = KvellController.loadHistory(String.valueOf(Datetime.now().format('yyyy-MM-dd', 'America/New_York')), 'Rooms', null);
@@ -746,7 +746,7 @@ private class KvellDoorTest {
             Test.startTest();
             Map<String, Object> made = send(change);
             Test.stopTest();
-            Assert.areEqual(true, made.get('ok'), String.valueOf(made.get('message')));
+            Assert.areEqual(true, made.get('ok'), 'Refused: ' + made.get('message'));
         }
         Assert.areEqual(40, [SELECT COUNT() FROM Kvell_Room_Age_Group__c WHERE Age_Group__c = :toddlers AND Room__c IN :rooms]);
     }
