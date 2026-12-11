@@ -28,7 +28,7 @@
  * `options` (a person's yes, for the connector) are handed to apply and send unchanged.
  */
 import { toDoorSteps, undoneAsChange } from 'c/kvellRecords';
-import { describeChange } from 'c/kvellChangeWords';
+import { describeChange, importedFrom } from 'c/kvellChangeWords';
 import { draftsFor } from 'c/kvellMessages';
 import { aWord, word } from 'c/kvellWords';
 import { outcomeUnknown } from 'c/kvellSaveTracker';
@@ -111,8 +111,9 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
                 // A change that can't be put together is said, and nothing goes to the door.
                 answer = { ok: false, message: e?.message || 'That change couldn\'t be made. Nothing was saved.' };
             }
+            const file = answer ? '' : importedFrom(change); // IMPORT-15
             if (!answer && change.type === 'sendMessages') answer = await door.send(change.ids, described.label, options);
-            else if (!answer) answer = await door.apply({ ...described, group: group(), seen: await seenFor(seen, held), words, steps }, options);
+            else if (!answer) answer = await door.apply({ ...described, ...(file ? { from: file } : {}), group: group(), seen: await seenFor(seen, held), words, steps }, options);
             // Sent messages are never offered to Undo; nor are messages the admin wrote (MSG-49): messages are
             // never deleted (ACCESS-9), so one not wanted is taken back with Don't send.
             // Nor is who may open a location (ACCESS-43): Setup changes it back.

@@ -345,8 +345,8 @@ describe('one teacher\'s week', () => {
         const el = render(smallCenter(), 't-ben');
         expect([...$(el, '.bar').children].map((c) => c.className.split(' ')[0])).toEqual(['kv-link', 'week-label', 'week-nav']);
         const actions = [...$(el, '.who-bar .actions').querySelectorAll('button')];
-        expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'schedule', 'inactive']);
-        expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, true]);
+        expect(actions.map((b) => b.dataset.action)).toEqual(['absence', 'assign', 'schedule', 'inactive']);
+        expect(actions.map((b) => b.classList.contains('apart'))).toEqual([false, false, false, true]);
     });
 
     test('TEACH-19 "Change usual schedule" opens the Teachers screen for this teacher, in the center\'s words', () => {

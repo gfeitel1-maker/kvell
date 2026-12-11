@@ -25,6 +25,7 @@
                 </div>
                 <span class="actions" role="group" aria-label={view.actionsLabel}>
                     <button lwc:if={view.canRecordAbsence} class="kv-button kv-focus" data-action="absence" onclick={recordAbsence}>{view.absenceLabel}</button>
+                    <button lwc:if={canAssign} class="kv-button kv-button_secondary kv-focus" data-action="assign" onclick={openAssign}>{assignLabel}</button>
                     <button class="kv-button kv-button_secondary kv-focus" data-action="schedule" onclick={changeSchedule}>{view.scheduleLabel}</button>
                     <button lwc:if={view.canDeactivate} class="kv-button kv-button_text kv-focus apart" data-action="inactive" onclick={askInactive}>Make inactive</button>
                 </span>
@@ -77,6 +78,55 @@
                     <button class="kv-button kv-button_secondary kv-focus" data-action="block-copy" aria-label={menuView.copyLabel} onclick={chooseMode}>Copy…</button>
                     <button class="kv-button kv-button_text kv-focus" data-action="menu-close" onclick={closeMenu}>Close</button>
                 </template>
+            </div>
+            <!-- Assign as cover (TEACH-21): the day, the place and the times, with the facts for them; nobody else is named or suggested (D23). -->
+            <div lwc:if={assignView} class="kv-ask block-menu" role="group" aria-label={assignView.title} onkeydown={assignKey}>
+                <h3 class="kv-title move-title">{assignView.title}</h3>
+                <div class="move-fields">
+                    <label class="kv-field">
+                        <span>Day</span>
+                        <select class="kv-select" data-assign-field="date" data-value={assignView.values.date} aria-invalid={assignView.dateInvalid}
+                            aria-describedby="assign-date-error" onchange={editAssign}>
+                            <template for:each={assignView.days} for:item="d">
+                                <option key={d.key} value={d.value} selected={d.selected}>{d.label}</option>
+                            </template>
+                        </select>
+                        <span lwc:if={assignView.dateError} id="assign-date-error" class="kv-error">{assignView.dateError}</span>
+                    </label>
+                    <label class="kv-field">
+                        <span>{assignView.placeLabel}</span>
+                        <select class="kv-select" data-assign-field="placeId" data-value={assignView.values.placeId} aria-invalid={assignView.placeInvalid}
+                            aria-describedby="assign-place-error" onchange={editAssign}>
+                            <template for:each={assignView.places} for:item="p">
+                                <option key={p.key} value={p.value} selected={p.selected}>{p.label}</option>
+                            </template>
+                        </select>
+                        <span lwc:if={assignView.placeError} id="assign-place-error" class="kv-error">{assignView.placeError}</span>
+                    </label>
+                    <label class="kv-field">
+                        <span>Start</span>
+                        <input class="kv-input" type="time" step="300" data-assign-field="start" value={assignView.values.start}
+                            aria-invalid={assignView.timesInvalid} aria-describedby="assign-times-error" onchange={editAssign} />
+                    </label>
+                    <label class="kv-field">
+                        <span>End</span>
+                        <input class="kv-input" type="time" step="300" data-assign-field="end" value={assignView.values.end}
+                            aria-invalid={assignView.timesInvalid} aria-describedby="assign-times-error" onchange={editAssign} />
+                    </label>
+                </div>
+                <span lwc:if={assignView.timesError} id="assign-times-error" class="kv-error">{assignView.timesError}</span>
+                <div class="assign-facts" role="status">
+                    <template for:each={assignView.facts} for:item="fact">
+                        <p key={fact.key} class="kv-label" data-fact>{fact.text}</p>
+                    </template>
+                    <template for:each={assignView.warnings} for:item="warning">
+                        <p key={warning.key} class="kv-warning" data-warning>{warning.text}</p>
+                    </template>
+                </div>
+                <div class="kv-actions">
+                    <button class="kv-button kv-focus" data-action="assign-save" aria-disabled={assignView.busy} onclick={assign}>{assignView.saveLabel}</button>
+                    <button class="kv-button kv-button_secondary kv-focus" data-action="assign-cancel" onclick={closeAssign}>Cancel</button>
+                </div>
             </div>
             <p class="kv-label kv-status status" role="status">{status}</p>
             <div class="scroller kv-card kv-surface kv-grid">
@@ -168,6 +218,20 @@
                     </template>
                 </div>
             </div>
+            <!-- Their messages about the days shown (TEACH-22), each opening in To send; nothing when there are none. -->
+            <section lwc:if={hasMessages} class="kv-card kv-surface" aria-labelledby="week-messages">
+                <div class="kv-list-head"><h2 id="week-messages" class="kv-title">{messagesTitle}</h2></div>
+                <ul class="messages" aria-labelledby="week-messages">
+                    <template for:each={messages} for:item="m">
+                        <li key={m.id}>
+                            <button class="kv-row kv-focus" data-message-id={m.id} onclick={openMessage}>
+                                <span class="kv-row-what"><b>{m.subject}</b><span>{m.about}</span></span>
+                                <span class={m.tagClass}>{m.tag}</span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </section>
         </template>
     </section>
 </template>

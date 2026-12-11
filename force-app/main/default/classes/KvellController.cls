@@ -190,8 +190,8 @@ public with sharing class KvellController {
 
     /**
      * One location's history of one day on its clock (R16), newest first, of one area or all, at most
-     * 200 (`more` says when older ones weren't shown). Labels only: what each change touched stays
-     * in Salesforce, so no absence reason ever reaches a screen from here (D25).
+     * 200 (`more` says when older ones weren't shown). Labels only, with the file and rows an import
+     * came from (IMPORT-15): what each change touched stays in Salesforce, so no absence reason ever reaches a screen from here (D25).
      */
     @AuraEnabled
     public static Map<String, Object> loadHistory(String day, String area, String locationId) {
@@ -215,7 +215,7 @@ public with sharing class KvellController {
         Datetime endAt = midnightIn(zone, onDay.addDays(1));
         Set<String> areas = String.isBlank(area) ? HISTORY_AREAS : new Set<String>{ area };
         List<Kvell_Change__c> found = [
-            SELECT Id, Label__c, Area__c, Action__c, Undoes__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
+            SELECT Id, Label__c, Area__c, Action__c, Undoes__c, From_File__c, CreatedById, CreatedBy.FirstName, CreatedBy.Name, CreatedDate
             FROM Kvell_Change__c
             WHERE Center__c = :here AND CreatedDate >= :startAt AND CreatedDate < :endAt AND Area__c IN :areas
             WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 201
@@ -238,6 +238,7 @@ public with sharing class KvellController {
         if (undone != null) {
             entry.put('undone', undone);
             entry.put('isUndo', c.Undoes__c != null);
+            entry.put('from', c.From_File__c);
         }
         return entry;
     }

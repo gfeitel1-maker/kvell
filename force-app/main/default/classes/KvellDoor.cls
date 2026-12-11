@@ -38,7 +38,7 @@ public with sharing class KvellDoor {
     private static Id here; // the location this change is at
     private static Set<Id> atHome = new Set<Id>(); // records already found to be there
 
-    /** One change from a screen, as JSON: { label, area, action, group, seen, words, steps } or { undo, words }. */
+    /** One change from a screen, as JSON: { label, area, action, from, group, seen, words, steps } or { undo, words }. */
     public static Map<String, Object> apply(String changeJson) {
         Map<String, Object> change;
         try {
@@ -103,6 +103,7 @@ public with sharing class KvellDoor {
         for (Object raw : steps) {
             Map<String, Object> step = (Map<String, Object>) raw;
             String op = (String) step.get('op');
+            Integer already = touched.size();
             if (op == 'cover') touched.add(cover(step, seen, made));
             else if (op == 'create') touched.add(create(step, made));
             else if (op == 'update') {
@@ -118,9 +119,14 @@ public with sharing class KvellDoor {
                 if (((Map<String, Object>) done.get('after')).containsKey('owner')) label += ', and took over as its owner';
             }
             else throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+            // IMPORT-15: what an import's row made or changed keeps the file and row it came from.
+            if (step.get('from') instanceof String) {
+                for (Integer i = already; i < touched.size(); i++) touched[i].put('from', ((String) step.get('from')).abbreviate(200));
+            }
         }
         stay(touched, 'Nothing was saved.'); // what the steps took with them, too
-        Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null);
+        Id entryId = log(here, label, (String) change.get('area'), (String) change.get('action'), (String) change.get('group'), touched, null,
+            change.get('from') instanceof String ? (String) change.get('from') : null);
         Map<String, Object> ids = new Map<String, Object>();
         for (String ref : made.keySet()) ids.put(ref, made.get(ref));
         return new Map<String, Object>{ 'entryId' => entryId, 'ids' => ids };
@@ -820,6 +826,11 @@ public with sharing class KvellDoor {
      * afterwards (ACCESS-20). Also used by sending messages, which can't be undone.
      */
     public static Id log(Id location, String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes) {
+        return log(location, label, area, action, groupId, touched, undoes, null);
+    }
+
+    /** The same, for an import: `fromFile` says the file and rows it came from (IMPORT-15). */
+    private static Id log(Id location, String label, String area, String action, String groupId, List<Map<String, Object>> touched, Id undoes, String fromFile) {
         String records = JSON.serialize(touched);
         if (records.length() > RECORDS_LENGTH) throw new RefusalException('That\'s too much to save at once. Please try it in smaller parts.');
         Kvell_Change__c entry = new Kvell_Change__c(
@@ -829,6 +840,7 @@ public with sharing class KvellDoor {
             Action__c = ACTIONS.contains(action) ? action : 'Changed',
             Group__c = groupId == null ? null : groupId.left(40),
             Records__c = records,
+            From_File__c = fromFile == null ? null : fromFile.abbreviate(255),
             Undoes__c = undoes
         );
         insert as user entry;

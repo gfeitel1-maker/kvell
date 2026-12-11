@@ -393,6 +393,11 @@ export function planImport({ files, data, today, words, answers = {} }) {
     return plan;
 }
 
+/** A step's row, and where it came from, kept in the history with each record it makes or changes (IMPORT-15). */
+function fromRow(section, row) {
+    return { row, from: { file: section.file, sheet: section.sheet, row } };
+}
+
 /** Each filled row after a source's header: { row (1-based, as the sheet shows it), get(key) }. */
 function rowsOf(source) {
     const out = [];
@@ -494,7 +499,7 @@ function planRecords(ctx, sources, list, kind) {
                 const record = { name };
                 for (const c of columns) if ((row.values[c.field] ?? c.fresh) !== undefined) record[c.field] = row.values[c.field] ?? c.fresh;
                 kind.fresh?.(row, record);
-                ctx.plan.steps[list].push({ row: r.row, record, ...(row.step ?? {}) });
+                ctx.plan.steps[list].push({ ...fromRow(r.section, r.row), record, ...(row.step ?? {}) });
                 known.set(key, { name });
                 kind.added?.(row);
                 r.section.adds.push({ row: r.row, text: `Row ${r.row}: add ${kind.addSaid(row, record)}.` });
@@ -516,7 +521,7 @@ function planRecords(ctx, sources, list, kind) {
                 r.section.same.push({ row: r.row, text: `Row ${r.row}: ${name}` });
                 continue;
             }
-            ctx.plan.steps[list].push({ row: r.row, record: { id: x.id, ...changes }, ...extra });
+            ctx.plan.steps[list].push({ ...fromRow(r.section, r.row), record: { id: x.id, ...changes }, ...extra });
             r.section.changes.push({ row: r.row, text: `Row ${r.row}: ${x.name?.trim() || name}: ${said.join('; ')}.` });
         }
     }
@@ -808,11 +813,11 @@ function planBlocks(ctx, sources) {
         const kept = fresh.filter((x) => answer === 'keep' && daysDiffer.includes(x.block.weekday));
         byRow(kept, (x, days) => x.section.same.push({ row: x.row, text: `Row ${x.row}: ${x.name}'s ${days}` }));
         const adding = fresh.filter((x) => !kept.includes(x));
-        for (const x of adding) ctx.plan.steps.blocks.push({ row: x.row, block: x.block });
+        for (const x of adding) ctx.plan.steps.blocks.push({ ...fromRow(x.section, x.row), block: x.block });
         byRow(adding, (x, days) => x.section.adds.push({ row: x.row, text: `Row ${x.row}: add ${x.name}'s ${days}, ${said(x)}.` }));
         if (answer !== 'replace') continue;
         for (const b of held.filter((h) => daysDiffer.includes(h.weekday) && !inFile(h))) {
-            ctx.plan.steps.ends.push({ row: list[0].row, block: b });
+            ctx.plan.steps.ends.push({ ...fromRow(list[0].section, list[0].row), block: b });
             list[0].section.changes.push({ row: list[0].row, text: `Row ${list[0].row}: ${list[0].name}'s ${WEEKDAYS[b.weekday - 1]} ${KIND_SAID(ctx, b.kind, roomName(b.roomId ? { id: b.roomId } : null))} ${clock(b.start)} to ${clock(b.end)} ${b.effectiveFrom && b.effectiveFrom >= today ? 'is removed' : 'ends yesterday'}.` });
         }
     }
@@ -888,16 +893,20 @@ function dayBefore(date) {
 export function phaseChanges(phase, plan, data) {
     const changes = [];
     const skipped = [];
-    if (phase === 'ageGroups') for (const s of plan.steps.ageGroups) changes.push({ type: 'saveRecord', kind: 'ageGroup', record: s.record, row: s.row });
-    if (phase === 'teachers') for (const s of plan.steps.teachers) changes.push({ type: 'saveRecord', kind: 'teacher', record: s.record, row: s.row });
+    if (phase === 'ageGroups') for (const s of plan.steps.ageGroups) changes.push({ type: 'saveRecord', kind: 'ageGroup', record: s.record, row: s.row, from: s.from });
+    if (phase === 'teachers') for (const s of plan.steps.teachers) changes.push({ type: 'saveRecord', kind: 'teacher', record: s.record, row: s.row, from: s.from });
     if (phase === 'rooms') {
         for (const s of plan.steps.rooms) {
             const record = { ...s.record };
             if (s.groups) record.ageGroupIds = s.groups.map((g) => refId(plan, data, 'ageGroups', g)).filter(Boolean);
-            changes.push({ type: 'saveRecord', kind: 'room', record, row: s.row });
+            changes.push({ type: 'saveRecord', kind: 'room', record, row: s.row, from: s.from });
         }
     }
     if (phase === 'blocks') {
+        // A teacher's blocks go together, in one save (`together`): new ones saved without the old ones
+        // ended would double-book them, and the file read again would find nothing to fix (IMPORT-11).
+        const teachers = new Map();
+        const push = (id, change) => teachers.set(id, [...(teachers.get(id) ?? []), { ...change, together: id }]);
         for (const s of plan.steps.blocks) {
             const teacherId = refId(plan, data, 'teachers', s.block.teacher);
             const roomId = refId(plan, data, 'rooms', s.block.room);
@@ -905,15 +914,28 @@ export function phaseChanges(phase, plan, data) {
                 skipped.push(s.row);
                 continue;
             }
-            changes.push({ type: 'saveRecord', kind: 'usualBlock', row: s.row, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null } });
+            push(teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { teacherId, kind: s.block.kind, roomId: s.block.kind === 'room' ? roomId : null, weekday: s.block.weekday, start: s.block.start, end: s.block.end, effectiveFrom: plan.today, effectiveUntil: null } });
         }
-        // The file's blocks first, then Kvell's old ones ended, so a refusal part way never leaves a day empty (as TEACH-9).
+        // Each teacher's blocks from the file first, then their old ones ended, so a refusal never leaves a day empty (as TEACH-9).
         for (const s of plan.steps.ends) {
-            if (s.block.effectiveFrom && s.block.effectiveFrom >= plan.today) changes.push({ type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row });
-            else changes.push({ type: 'saveRecord', kind: 'usualBlock', row: s.row, record: { id: s.block.id, effectiveUntil: dayBefore(plan.today) } });
+            if (s.block.effectiveFrom && s.block.effectiveFrom >= plan.today) push(s.block.teacherId, { type: 'removeRecord', kind: 'usualBlock', id: s.block.id, row: s.row, from: s.from });
+            else push(s.block.teacherId, { type: 'saveRecord', kind: 'usualBlock', row: s.row, from: s.from, record: { id: s.block.id, effectiveUntil: dayBefore(plan.today) } });
         }
+        changes.push(...[...teachers.values()].flat());
     }
     return { changes, skipped };
+}
+
+/** How many of a phase's changes, from `first`, go in its next save: at most `most`, those that go together never parted (more than `most` of them go alone). */
+export function partSize(changes, first, most) {
+    let end = first;
+    while (end < changes.length) {
+        let next = end + 1;
+        while (next < changes.length && changes[next].together !== undefined && changes[next].together === changes[end].together) next++;
+        if (next - first > most && end > first) break;
+        end = next;
+    }
+    return end - first;
 }
 
 /**

@@ -31,6 +31,13 @@ afterEach(() => {
 });
 
 describe('R16 HIST-12 the History screen', () => {
+    test('IMPORT-15 an import says the file and rows it came from; nothing else does', async () => {
+        const { el } = render();
+        answer(el, { entries: [{ ...ENTRIES[1], label: 'Added 3 rooms', from: 'Rooms in Roster.xlsx, rows 2 to 4' }, { ...ENTRIES[2], from: null }] });
+        await flush();
+        expect(qa(el, '.from').map((n) => n.textContent)).toEqual(['From Rooms in Roster.xlsx, rows 2 to 4']);
+    });
+
     test("asks for today's changes as it opens, says it is loading, then lists them newest first with time, who and what", async () => {
         const { el, asked } = render();
         expect(asked.mock.calls[0][0].detail).toEqual({ day: MONDAY, area: null });

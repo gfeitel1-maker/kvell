@@ -1,6 +1,6 @@
 import { LightningElement, api } from 'lwc';
-import { word, Word, aWord, count } from 'c/kvellWords';
-import { factLines, groupHeading } from 'c/kvellWhere';
+import { word, aWord, count } from 'c/kvellWords';
+import { factLines, groupHeading, effectText, lostTimes, absentText } from 'c/kvellWhere';
 import { checkTimes, groupCoverOptions } from 'c/coverageRules';
 import { spoken, NO_NAME, fineWords } from 'c/kvellGrid';
 
@@ -335,17 +335,16 @@ export default class KvellCoverPanel extends LightningElement {
     /** One teacher's row: where they are, what choosing them would take or do, how to reach them. */
     rowOf(o) {
         const name = o.name?.trim() || NO_NAME;
-        const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...this.effectText(e) }));
+        const effects = o.effects.map((e, i) => ({ key: `e${i}`, ...effectText(e, this.words, (id) => this.roomName(id)) }));
         // A cover during the teacher's absence fills nothing (R3), so choosing them is flagged.
-        if (o.facts.some((f) => f.status === 'absent')) effects.push({ key: 'absent', text: `${Word('absent', this.words)} then, so this won't count`, when: '' });
+        const absent = absentText(o.facts, this.words);
+        if (absent) effects.push({ key: 'absent', text: absent, when: '' });
         // The Assign button is described by the teacher's facts and effects, so a screen reader
         // hears where they are and what choosing them would do with the button (ACT-19).
         const factsId = `facts-${o.teacherId}`;
         const effectsId = `effects-${o.teacherId}`;
         const lostId = `lost-${o.teacherId}`;
-        const lost = o.facts
-            .filter((f) => f.status === 'break' || f.status === 'planning')
-            .map((f, i) => ({ key: `l${i}`, text: `Their ${word(f.status, this.words)}, `, when: spoken(f.start, f.end), after: ', would be lost' }));
+        const lost = lostTimes(o.facts, this.words).map((l, i) => ({ key: `l${i}`, ...l }));
         // A partial fit says each part on one line (SHOW-101): "Free 10:45 AM to 11:00 AM, then in Threes 2".
         const facts = factLines(o.facts, o.partial, this.words, this.places).map((text, i) => ({ key: `f${i}`, text }));
         return {
@@ -400,14 +399,6 @@ export default class KvellCoverPanel extends LightningElement {
 
     get emptyText() {
         return this.isAssign ? `No active ${word('teachers', this.words)}.` : `Nobody is ${word('covering', this.words)} here now.`;
-    }
-
-    /** What choosing them would do, with its times apart so they never wrap in the middle (U2). */
-    effectText(effect) {
-        const room = this.roomName(effect.roomId);
-        const when = spoken(effect.start, effect.end);
-        const text = effect.kind === 'under' ? `${room} would be ${effect.short} ${word('under', this.words)}, ` : `${room} would have no ${word('lead', this.words)}, `;
-        return { text, when };
     }
 
     roomName(roomId) {

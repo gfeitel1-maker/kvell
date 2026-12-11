@@ -19,7 +19,7 @@ const AREAS = [
 /**
  * The History screen (R16, HIST-12, HIST-13): every change made in Kvell on one day, newest first,
  * with who made it and when on the center's clock, narrowed to one area if chosen. Only each
- * change's label is shown, so no absence reason appears here (D25). When the day held more than
+ * change's label is shown, and the file and rows an import came from (IMPORT-15), so no absence reason appears here (D25). When the day held more than
  * are shown it says "Older entries not shown".
  *
  * Inputs: `data` (the center, for its words and time zone), `today`, and `history` { day, area,
@@ -158,6 +158,7 @@ export default class KvellHistory extends LightningElement {
                 who: e.byId && e.byId === me ? 'You' : e.by || 'Someone',
                 head: cut > 0 ? label.slice(0, cut) : label,
                 detail: cut > 0 ? label.slice(cut + 2) : '',
+                from: e.from ? `From ${e.from}` : '',
                 tag: e.undone ? 'Undone' : ''
             };
         });

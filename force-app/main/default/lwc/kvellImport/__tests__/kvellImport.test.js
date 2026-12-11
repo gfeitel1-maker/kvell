@@ -196,7 +196,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         $(el, '[data-action="save"]').click();
         await settle();
         expect(sent.map((c) => [c.type, c.changes.map((x) => x.kind)])).toEqual([['saveRecords', ['ageGroup']]]);
-        expect(sent[0].changes[0]).toEqual({ type: 'saveRecord', kind: 'ageGroup', record: { name: 'Twos', childrenPerTeacher: 6, napChildrenPerTeacher: null } });
+        expect(sent[0].changes[0]).toEqual({ type: 'saveRecord', kind: 'ageGroup', record: { name: 'Twos', childrenPerTeacher: 6, napChildrenPerTeacher: null }, from: { file: 'center.xlsx', sheet: 'Age groups', row: 2 } });
         expect(text(el)).toContain('Saving the import');
         expect($$(el, '.progress li').map((li) => li.textContent.replace(/\s+/g, ' '))).toEqual(['Age groups: Saving…', 'Rooms and their age groups: Waiting', 'Teachers: Waiting', 'Usual schedule blocks: Waiting']);
         expect($(el, '.kv-status').textContent).toBe('Saving age groups (1 of 4)…');
@@ -218,7 +218,7 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await host.answer();
         const eli = host.data().teachers.find((t) => t.name === 'Eli Newman').id;
         expect(sent[3].changes).toHaveLength(5);
-        expect(sent[3].changes[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: eli, kind: 'room', roomId: robins, weekday: 1, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null } });
+        expect(sent[3].changes[0]).toEqual({ type: 'saveRecord', kind: 'usualBlock', record: { teacherId: eli, kind: 'room', roomId: robins, weekday: 1, start: '08:00', end: '12:00', effectiveFrom: MONDAY, effectiveUntil: null }, from: { file: 'center.xlsx', sheet: 'Usual week', row: 2 } });
         await host.answer();
         // What the door holds now is what the file gave.
         expect(host.data().usualBlocks.filter((b) => b.teacherId === eli)).toHaveLength(5);
@@ -238,6 +238,81 @@ describe('IMPORT-11 saving in order, a phase at a time', () => {
         await settle();
         expect($(el, '[data-action="choose"]')).not.toBeNull();
         expect($(el, '.kv-status').textContent).toBe('');
+    });
+
+    const bigWorkbook = (n) => writeWorkbook([{ name: 'Teachers', columns: TEACHERS, rows: Array.from({ length: n }, (_, i) => [`Pat Number${i + 1}`, 'Asst']) }]);
+
+    test('IMPORT-11 IMPORT-15 a file bigger than Salesforce takes at once goes in parts, in order, and each is kept in the history with its rows', async () => {
+        const { el, sent } = render();
+        const host = testHost(el, smallCenter(), { late: true });
+        await choose(el, [['big.xlsx', bigWorkbook(95)]]);
+        await answer(el, 'assistant');
+        $(el, '[data-action="save"]').click();
+        await settle();
+        expect(sent).toHaveLength(1);
+        for (let i = 0; i < 3; i++) await host.answer();  
+        expect(sent.map((c) => c.changes.length)).toEqual([40, 40, 15]);
+        expect(new Set(sent.map((c) => c.token)).size).toBe(3);
+        expect(sent.flatMap((c) => c.changes.map((x) => x.record.name))).toEqual(Array.from({ length: 95 }, (_, i) => `Pat Number${i + 1}`));
+        expect(host.data().teachers).toHaveLength(99);
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect(host.door.history.map((h) => h.from)).toEqual(['Teachers in big.xlsx, rows 2 to 41', 'Teachers in big.xlsx, rows 42 to 81', 'Teachers in big.xlsx, rows 82 to 96']);
+        // Each record keeps its own row.
+        expect(host.door.history[1].records[0].from).toBe('Teachers in big.xlsx, row 42');
+    });
+
+    test('IMPORT-11 IMPORT-12 a teacher\'s new blocks and old ones are never parted, so an import stopped part way double-books nobody and the same file finishes it', async () => {
+        // Ten teachers with a Monday to Friday week; the file gives each a different one.
+        const held = smallCenter();
+        held.teachers = Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, name: `Pat Number${i}`, role: 'assistant', active: true }));
+        held.usualBlocks = held.teachers.flatMap((t) => [1, 2, 3, 4, 5].map((weekday) => ({ id: `${t.id}-${weekday}`, teacherId: t.id, kind: 'room', roomId: 'r-tod', weekday, start: '07:00', end: '15:00' })));
+        const file = () => writeWorkbook([{ name: 'Usual week', columns: WEEK, rows: held.teachers.map((t) => [t.name, 'Mon-Fri', 'Room', 'Toddlers', { time: '09:00' }, { time: '17:00' }]) }]);
+        const weekOf = (data, id) => data.usualBlocks.filter((b) => b.teacherId === id && !b.effectiveUntil).length;
+        const start = async (el) => {
+            await choose(el, [['week.xlsx', file()]]);
+            for (const radio of $$(el, 'input[type="radio"][value="replace"]')) {
+                radio.checked = true;
+                radio.dispatchEvent(new CustomEvent('change'));
+                await settle();
+            }
+            $(el, '[data-action="save"]').click();
+            await settle();
+        };
+        const { el, sent } = render(held);
+        const host = testHost(el, held, { late: true });
+        await start(el);
+        host.refuseNext('Salesforce is busy.'); // the first part has saved; the second is refused
+        await host.answer();
+        await host.answer();
+        expect(sent.map((c) => c.changes.length)).toEqual([40, 40]);
+        expect(sent[0].changes.some((c) => 'together' in c)).toBe(false);
+        expect(host.data().teachers.map((t) => weekOf(host.data(), t.id))).toEqual(Array(10).fill(5));
+        const starting = (at) => host.data().usualBlocks.filter((b) => !b.effectiveUntil && b.start === at).length;
+        expect([starting('09:00'), starting('07:00')]).toEqual([20, 30]);
+        // The same file again asks about the six teachers left, and finishes them.
+        $(el, '[data-action="again"]').click();
+        await settle();
+        await start(el);
+        await host.answer();
+        await host.answer();
+        expect($(el, '.kv-status').textContent).toBe('Saved.');
+        expect([starting('09:00'), starting('07:00')]).toEqual([50, 0]);
+    });
+
+    test('IMPORT-12 a refusal of a later part stops the import there, saying the rows saved and the rows not', async () => {
+        const { el, sent } = render();
+        const host = testHost(el, smallCenter(), { late: true });
+        await choose(el, [['big.xlsx', bigWorkbook(95)]]);
+        await answer(el, 'assistant');
+        $(el, '[data-action="save"]').click();
+        await settle();
+        host.refuseNext('Salesforce is busy.');
+        await host.answer();
+        await host.answer();
+        expect(sent).toHaveLength(2);
+        expect($(el, '.box').textContent).toContain("Saved 40, from rows 2, 3");
+        expect($(el, '.box').textContent).toContain('Salesforce is busy.');
+        expect($(el, ".box").textContent).toContain("Not saved: rows 42, 43");
     });
 
     test('IMPORT-12 a refusal stops the import and says what was and wasn\'t saved, and that the same file can be imported again', async () => {

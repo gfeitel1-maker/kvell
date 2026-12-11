@@ -180,6 +180,22 @@
     gap: var(--kv-space-3);
 }
 
+.assign-facts {
+    display: grid;
+    gap: var(--kv-space-1);
+    flex-basis: 100%;
+}
+
+.assign-facts p {
+    margin: 0;
+}
+
+.messages {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 /* Words sit on the shared white backing (kv-on-mark), so they read on stripes and shading alike. */
 .seg-label {
     overflow-wrap: anywhere;
