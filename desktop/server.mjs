@@ -176,7 +176,7 @@ async function main() {
     const folder = dataFolder();
     const running = await already(folder);
     if (running) {
-        openBrowser(running);
+        if (!process.env.KVELL_NO_BROWSER) openBrowser(running);
         console.log('Kvell is already open. Its page was opened in your browser again.');
         return;
     }
