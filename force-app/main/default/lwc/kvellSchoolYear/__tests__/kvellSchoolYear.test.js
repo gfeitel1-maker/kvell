@@ -1029,34 +1029,20 @@ describe('SETUP-48 adding the days, asked first', () => {
 });
 
 describe('SETUP-49 the school year\'s records', () => {
-    test('SETUP-49 the Calendar asks once for a school year the records don\'t cover, and again for another year', async () => {
-        const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
-        const asked = jest.fn();
-        el.addEventListener('needdata', asked);
-        el.data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
-        el.today = MONDAY;
-        document.body.appendChild(el);
-        await flush();
-        expect(asked.mock.calls.map((c) => c[0].detail)).toEqual([{ date: '2026-09-01', to: '2027-08-31' }]);
-        el.data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
-        await flush();
-        expect(asked).toHaveBeenCalledTimes(1);
-        await click(el, '[data-nav="next"]');
-        expect(asked.mock.calls[1][0].detail).toEqual({ date: '2027-09-01', to: '2028-08-31' });
-    });
-
-    test('SETUP-49 records that cover the year, or no range at all, ask for nothing; nothing shows without data and today', async () => {
+    test('SETUP-49 the Calendar asks for no other dates, whichever school year it shows; nothing shows without data and today', async () => {
         const el = createElement('c-kvell-school-year', { is: KvellSchoolYear });
         const asked = jest.fn();
         el.addEventListener('needdata', asked);
         document.body.appendChild(el);
         await flush();
         expect($(el, '.school-year')).toBeNull();
-        el.data = center({}, { range: { from: '2026-01-01', to: '2028-01-01' } });
+        el.data = center({}, { range: { from: '2026-11-30', to: '2027-01-31' } });
         el.today = MONDAY;
         await flush();
+        expect($(el, '.school-year')).not.toBeNull();
+        await click(el, '[data-nav="next"]');
+        await click(el, '[data-nav="previous"]');
         expect(asked).not.toHaveBeenCalled();
-        expect(el.data.range.from).toBe('2026-01-01');
     });
 });
 

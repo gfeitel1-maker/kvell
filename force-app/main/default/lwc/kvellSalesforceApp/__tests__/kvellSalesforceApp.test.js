@@ -67,6 +67,42 @@ describe('Kvell in Salesforce', () => {
         expect(app(el).today).toBe('2026-12-07');
     });
 
+    test("SETUP-49 SHOW-22 MSG-37 opening the Calendar keeps today's records: a program taken off a coming day names its cover and drafts its teacher's message", async () => {
+        const gym = {
+            ...RECORDS,
+            programs: [{ Id: 'p1', Name: 'Family Gym', Active__c: true, Place__c: 'Gym', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z', Staff_Needed__c: 1 }],
+            programDays: [{ Id: 'pd1', Program__c: 'p1', Date__c: '2026-12-12' }],
+            covers: [{ Id: 'cv1', Teacher__c: 't1', Program__c: 'p1', Date__c: '2026-12-12', Start_Time__c: '09:00:00.000Z', End_Time__c: '12:00:00.000Z' }]
+        };
+        // As Salesforce answers: covers only for the dates asked for; the program's days always, until removed.
+        let removed = false;
+        loadCenter.mockImplementation(({ fromDate, toDate }) => Promise.resolve(loaded({
+            ...gym,
+            programDays: removed ? [] : gym.programDays,
+            covers: removed ? [] : gym.covers.filter((c) => c.Date__c >= fromDate && c.Date__c <= toDate)
+        })));
+        applyChange.mockImplementation(() => {
+            removed = true;
+            return Promise.resolve({ ok: true, entryId: `e${++entries}`, ids: {} });
+        });
+        const el = render();
+        await settle();
+        app(el).shadowRoot.querySelector('c-kvell-nav').dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'calendar' } }));
+        await settle();
+        const inYear = (selector) => app(el).shadowRoot.querySelector('c-kvell-school-year').shadowRoot.querySelector(selector);
+        expect(app(el).data.range).toEqual({ from: '2026-12-01', to: '2027-01-08' });
+        inYear('button.day[data-date="2026-12-12"]').click();
+        await settle();
+        inYear('[data-remove-placed="pd1"]').click();
+        await settle();
+        expect(inYear('.covers-note').textContent).toBe('Its 1 cover goes with it: Ana Example, Sat, Dec 12.');
+        inYear('[data-confirm-placed="pd1"]').click();
+        await settle();
+        await settle();
+        expect(doorCalls()).toHaveLength(2);
+        expect(doorCalls()[1].steps).toMatchObject([{ op: 'create', o: 'Kvell_Message__c', fields: { Teacher__c: 't1', Date__c: '2026-12-12', Status__c: 'Draft' } }]);
+    });
+
     test("ACT-1 on a month's last evening, when UTC is already on the 1st, the center's whole month is loaded too", async () => {
         Date.now.mockReturnValue(Date.UTC(2026, 11, 1, 1, 0)); // Monday 30 November, 8 PM in New York
         const el = render();

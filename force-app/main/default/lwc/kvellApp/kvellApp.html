@@ -105,7 +105,7 @@
                     </div>
                 </div>
                 <!-- Calendar is where the school year is set up (D91). -->
-                <c-kvell-school-year lwc:if={isCalendar} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate} onneeddata={passNeedData}></c-kvell-school-year>
+                <c-kvell-school-year lwc:if={isCalendar} data={data} today={today} words={words} saved={saved} onsave={passSave} onnavigate={navigate}></c-kvell-school-year>
                 <c-kvell-rooms lwc:if={isRooms} data={data} today={today} saved={saved} room-id={target.roomId} age-group-id={target.ageGroupId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-rooms>
                 <c-kvell-teachers lwc:if={isTeachers} data={data} today={today} saved={saved} teacher-id={target.teacherId} onsave={passSave} onnavigate={navigate} onopenday={openDay}></c-kvell-teachers>
                 <c-kvell-leave lwc:if={isLeave} data={data} today={today} saved={saved} teacher-id={target.teacherId} request-id={target.requestId} record-absence={target.recordAbsence} onsave={passSave} onnavigate={navigate} onopenday={openDay} onneeddata={passNeedData}></c-kvell-leave>

@@ -1228,12 +1228,9 @@ describe('Coverage: one view switch and one date (D89, D90)', () => {
         expect([year.today, year.data === el.data, year.words, $(el, '.title').textContent, $(el, '[role="tablist"]'), $(el, 'c-kvell-calendar')]).toEqual([MONDAY, true, undefined, 'Calendar', null, null]);
         // Its events reach the frame as every screen's do.
         const saved = jest.fn();
-        const asked = jest.fn();
         el.addEventListener('save', saved);
-        el.addEventListener('needdata', asked);
         year.dispatchEvent(new CustomEvent('save', { detail: { change: { type: 'saveRecord', kind: 'center', record: { id: 'c1' } } } }));
-        year.dispatchEvent(new CustomEvent('needdata', { detail: { date: '2027-03-01', to: '2027-03-31' } }));
-        expect([saved.mock.calls[0][0].detail.change.kind, asked.mock.calls[0][0].detail]).toEqual(['center', { date: '2027-03-01', to: '2027-03-31' }]);
+        expect(saved.mock.calls[0][0].detail.change.kind).toBe('center');
         year.dispatchEvent(new CustomEvent('navigate', { detail: { screen: 'setup' } }));
         await flush();
         expect($(el, '.title').textContent).toBe('Setup');
