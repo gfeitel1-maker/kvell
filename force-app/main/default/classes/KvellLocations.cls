@@ -155,9 +155,12 @@ public with sharing class KvellLocations {
         return true;
     }
 
-    /** FILE-10: this location, or anything in it, has been added or changed since, by whatever way. */
-    public static Boolean changedSince(Id location, Datetime since) {
-        return new Everywhere().changedSince(location, since);
+    /** FILE-10: this location, or anything in it but these kinds, has been added or changed since, by whatever way. */
+    public static Boolean changedSince(Id location, Datetime since, Set<String> butNot) {
+        for (String o : PATHS.keySet()) {
+            if (o != 'Kvell_Change__c' && !butNot.contains(o) && new Everywhere().changedSince(location, since, o)) return true;
+        }
+        return false;
     }
 
     /** The time-off requests at this location. */
@@ -218,7 +221,7 @@ public with sharing class KvellLocations {
         Boolean empty(Id location, Integer most) {
             for (String o : INSIDE) {
                 List<SObject> rows = Database.queryWithBinds(
-                    'SELECT Id FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location LIMIT :most',
+                    'SELECT Id FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location ORDER BY Id DESC LIMIT :most', // the newest first, so nothing left names one gone
                     new Map<String, Object>{ 'location' => location, 'most' => most }, AccessLevel.SYSTEM_MODE
                 );
                 delete as system rows;
@@ -228,16 +231,11 @@ public with sharing class KvellLocations {
             return true;
         }
 
-        Boolean changedSince(Id location, Datetime since) {
-            List<String> kinds = new List<String>{ 'Kvell_Center__c', 'Kvell_Age_Group__c', 'Kvell_Message_Template__c' };
-            kinds.addAll(INSIDE);
-            for (String o : kinds) {
-                if (Database.countQueryWithBinds(
-                    'SELECT COUNT() FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location AND LastModifiedDate > :since LIMIT 1',
-                    new Map<String, Object>{ 'location' => location, 'since' => since }, AccessLevel.SYSTEM_MODE
-                ) > 0) return true;
-            }
-            return false;
+        Boolean changedSince(Id location, Datetime since, String o) {
+            return Database.countQueryWithBinds(
+                'SELECT COUNT() FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location AND LastModifiedDate > :since LIMIT 1',
+                new Map<String, Object>{ 'location' => location, 'since' => since }, AccessLevel.SYSTEM_MODE
+            ) > 0;
         }
 
         Set<Id> requestsAt(Id location) {

@@ -462,7 +462,7 @@ public with sharing class KvellDoor {
 
     /** A group that names a Kvell file being opened. */
     public static Boolean isFile(String groupId) {
-        return groupId != null && groupId.startsWith('file:');
+        return groupId != null && groupId.startsWithIgnoreCase('file:');
     }
 
     /** Nothing has been done at this location but the signed-in admin opening this file. */
@@ -478,7 +478,7 @@ public with sharing class KvellDoor {
         List<Kvell_Change__c> last = [SELECT Group__c, CreatedDate FROM Kvell_Change__c WHERE Center__c = :location WITH USER_MODE ORDER BY CreatedDate DESC, Id DESC LIMIT 1];
         if (last.isEmpty() || !isFile(last[0].Group__c) || !onlyFrom(location, last[0].Group__c)) return false;
         // Not everything is in the history: not a change made in Salesforce's own pages, nor a request that came in.
-        return !KvellLocations.changedSince(location, last[0].CreatedDate) && requestsFromFile(location);
+        return !KvellLocations.changedSince(location, last[0].CreatedDate, new Set<String>()) && requestsFromFile(location);
     }
 
     @TestVisible
