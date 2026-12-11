@@ -173,7 +173,7 @@ describe('MSG-5 the text can be changed; Kvell\'s newer text sits beside the adm
         await choose(el, 'm1');
         expect([$('textarea[data-field="body"]').value.trim(), held()]).toEqual(['', ['Cancel', 'Not saved yet']]);
         await click(el, '[data-action="cancel-text"]');
-        expect([text($('.status')), $('textarea[data-field="body"]').value.trim(), $('[data-note="held"]'), sent().length]).toEqual(['Your changes to the text were dropped.', 'Hi Ana, new words', null, 1]);
+        expect([text($('.status')), $('textarea[data-field="body"]').value.trim(), $('[data-note="held"]'), sent().length]).toEqual(['Changes discarded.', 'Hi Ana, new words', null, 1]);
     });
 
     test('SHOW-134 MSG-42 a refused text keeps what was typed, with Try again; Undo takes back a saved one', async () => {
@@ -526,7 +526,7 @@ describe('MSG-9 a message that can\'t go by email', () => {
         await choose(el, 'm2');
         expect($$(el, 'input[name="channel"]').map((i) => i.disabled)).toEqual([true, false]);
         expect(text($('[id^="channel-hint"]'))).toBe('Ben Sample has no email address.');
-        expect(text($('[data-note="problem"]'))).toBe('Ben Sample has no email address.');
+        expect($('[data-note="problem"]')).toBeNull(); // said once
         expect($('[data-action="send"]').disabled).toBe(true);
         await click(el, '[data-action="add-email"]');
         expect(went.mock.calls[0][0].detail).toEqual({ screen: 'teachers', teacherId: 't-ben' });

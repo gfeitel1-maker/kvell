@@ -277,7 +277,7 @@ describe('setup', () => {
         const el = render(center({ openWeekdays: [1, 'Funday', 3] }));
         const sent = tokenedSaves(el, TOKEN);
         expect($$(el, '[data-day]').map((d) => d.checked)).toEqual([true, false, true, false, false, false, false]);
-        expect($(el, '.unknown-days').textContent).toBe('One of the open days wasn\'t recognized. Please check them.');
+        expect($(el, '.unknown-days').textContent).toBe('An open day wasn\'t recognized and will be removed when you save.');
         await type(field(el, 'name'), 'Renamed');
         await leave(field(el, 'name'));
         expect(sent()[0].record.openWeekdays).toEqual([1, 3]);
@@ -913,7 +913,7 @@ describe('setup', () => {
         await click(el, '.add-special');
         expect($(el, '.editor input[value="closed"]').parentElement.textContent).toBe('Closed all day');
         expect($(el, '.editor fieldset:last-child legend').textContent).toBe('Classes');
-        expect($(el, '.editor fieldset:last-child p').textContent).toBe('Leave blank for the whole center.');
+        expect($(el, '.editor fieldset:last-child p').textContent).toBe('Leave all unticked for the whole center.');
     });
 
     test('SETUP-11 hints and errors describe a field rather than name it; an error about a group or no field still takes focus', async () => {
@@ -1690,7 +1690,7 @@ describe('setup after the round 2 review', () => {
         await open(unset, 'channels');
         expect($$(unset, '[data-field="defaultChannel"] option').map((o) => o.textContent)).toEqual(['Choose one', 'Email', 'Copy']);
         await click(unset, '[data-save="channels"]');
-        expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose the default from the ways ticked above.']);
+        expect(errors(unset)).toEqual(['One thing to fix before saving.', 'Choose one of the ways ticked above.']);
         expect(unsetSent()).toEqual([]);
         const none = render({ rooms: [] });
         const noneSent = tokenedSaves(none, TOKEN);

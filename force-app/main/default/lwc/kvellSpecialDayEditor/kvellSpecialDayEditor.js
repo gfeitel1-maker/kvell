@@ -287,7 +287,7 @@ export default class KvellSpecialDayEditor extends LightningElement {
     }
 
     get roomsHint() {
-        return 'Leave blank for the whole center.';
+        return 'Leave all unticked for the whole center.';
     }
 
     /** The rooms in use, in display order; a room no longer in use (or gone) stays listed while ticked, so it can be unticked. */

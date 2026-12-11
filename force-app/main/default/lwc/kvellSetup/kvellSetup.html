@@ -33,7 +33,7 @@
                                 <label key={day.key} class="kv-check"><input type="checkbox" class="kv-focus" data-day={day.key} checked={day.checked} aria-invalid={day.invalid} aria-describedby={day.describedBy} onchange={toggleWeekday} />{day.name}</label>
                             </template>
                         </div>
-                        <p lwc:if={unknownWeekdays} class="kv-label unknown-days">One of the open days wasn't recognized. Please check them.</p>
+                        <p lwc:if={unknownWeekdays} class="kv-label unknown-days">An open day wasn't recognized and will be removed when you save.</p>
                     </fieldset>
                     <div class="kv-field wide">
                         <label for="timeZone-field">Time zone (required)</label>

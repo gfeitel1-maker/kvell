@@ -285,12 +285,12 @@ private class KvellAccessTest {
             Assert.areEqual('That belongs to another location. Nothing was saved.', refusal(change(birchId, new List<Object>{ removal })));
             Assert.areEqual('A location is removed on its own. Nothing was saved.', refusal(change(cedarId, new List<Object>{ removal, removal })));
             Assert.isTrue(refusal(change(birchId, new List<Object>{ new Map<String, Object>{ 'op' => 'removeLocation', 'o' => 'Kvell_Center__c', 'id' => birchId, 'name' => 'Birch Example' } }))
-                .startsWith('This location has teachers, rooms or time-off requests'));
+                .startsWith('This location still has teachers, rooms or time-off requests'));
         }
         Kvell_Request__c asked = new Kvell_Request__c(Center__c = cedarId, Source__c = 'Paste', Status__c = 'New', Text__c = 'Out tomorrow');
         insert asked;
         System.runAs(who('Blake')) {
-            Assert.isTrue(refusal(change(cedarId, new List<Object>{ removal })).startsWith('This location has teachers, rooms or time-off requests'), 'a request alone');
+            Assert.isTrue(refusal(change(cedarId, new List<Object>{ removal })).startsWith('This location still has teachers, rooms or time-off requests'), 'a request alone');
         }
         Assert.areEqual(1, [SELECT COUNT() FROM Kvell_Program_Day__c WHERE Center__c = :cedarId], 'a refusal puts everything back');
         delete asked;

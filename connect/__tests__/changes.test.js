@@ -72,7 +72,7 @@ describe('API-8 a change goes through Kvell\'s door as the screen sends it, then
         const { org, call } = setup();
         org.next = [null, { ok: false, kind: 'refused', message: 'Insufficient access to create messages' }];
         const answer = await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' });
-        expect(answer.text).toContain('Your change is saved, but a message couldn\'t be drafted: Insufficient access to create messages.');
+        expect(answer.text).toContain('A message couldn\'t be drafted: Insufficient access to create messages.');
         org.records.covers = [];
         org.next = [null, undefined];
         expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text).toContain('couldn\'t be drafted: .');
@@ -167,9 +167,9 @@ describe('API-10 the screen\'s own checks before a change, in the screen\'s word
 describe('API-11 API-16 Kvell\'s refusals and support codes are passed on word for word', () => {
     test('refused, changed since, and a problem with its code', async () => {
         const { org, call } = setup();
-        org.next = [{ ok: false, kind: 'refused', message: 'That teacher isn\'t in Kvell any more.' }];
+        org.next = [{ ok: false, kind: 'refused', message: 'That teacher is no longer available.' }];
         expect(await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).toEqual({
-            text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nNot done: That teacher isn\'t in Kvell any more.', error: true
+            text: 'Maple Test Center · Monday, December 7, 2026 (today at the center)\nNot done: That teacher is no longer available.', error: true
         });
         org.next = [{ ok: false, kind: 'changed', message: 'Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.' }];
         expect((await call('assign_cover', { teacher: 'Cara Float', room: 'Toddlers 1', date: 'today', start: '13:00', end: '15:00' })).text.split('\n')[1]).toBe('Ana Example is now in Toddlers 1, 1:00 PM to 3:00 PM. Jordan added it at 9:12 AM. Nothing was saved.');

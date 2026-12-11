@@ -7,7 +7,7 @@ import { isHeld } from 'c/coverageHeld';
 import { acceptPlan, draftOf, isNew, shortDate } from 'c/kvellAcceptPlan';
 import { start, resume, keptOf, madeFrom, typed as typedIn, finish, answer as answerSave, answerAway, merge, isWaiting, cancel as cancelEditor, follow, handOff, takeOrphans, SAVING, undid } from 'c/kvellAutosave';
 import { hasChanges, keep, kept, letGo } from 'c/kvellDraft';
-import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords, reasonOf } from 'c/kvellSaveTracker';
+import { NO_SAVES, send as sendTracked, settle, waiting, waitingFor, forget, idsOf, madeBy, outcomeUnknown, failedWords } from 'c/kvellSaveTracker';
 import { clearField } from 'c/kvellFieldErrors';
 import { NOT_ASKING, ask, isAsked } from 'c/kvellAskFirst';
 import { moveChoice as moveAlong } from 'c/kvellChoiceKeys';
@@ -374,7 +374,7 @@ export default class KvellLeave extends LightningElement {
         const unknown = outcomeUnknown(why);
         if (a.kind === 'accept') {
             if (!a.ok) {
-                this.say(unknown ? `${why}.` : `Not accepted: ${why === reasonOf('') ? 'not everything could be saved' : why}. Some days may have saved; accept again to finish.`);
+                this.say(unknown ? `${why}.` : `Not accepted: ${why}.`);
                 if (a.id === this.chosenId) this.finishRequest(); // a change finished while the Accept saved goes now
                 return;
             }

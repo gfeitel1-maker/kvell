@@ -93,7 +93,7 @@ export function reasonOf(error) {
 
 /** The frame's words for a change nobody can tell was done ("That may not have saved. …"). */
 export function outcomeUnknown(error) {
-    return /may not have|can't tell whether/i.test(String(error ?? ''));
+    return /^That may not have (saved|been sent)/.test(String(error ?? ''));
 }
 
 /** "<lead>: <why>."; an unknown outcome is said alone, never as not done (SHOW-134). */

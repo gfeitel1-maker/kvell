@@ -80,14 +80,14 @@ describe('LEAVE-11 Accept records one absence per open day, then marks the reque
         await click(el, '[data-action="accept"]');
         await answer(el, sent()[0], false, 'Insufficient access to create absences.');
         expect(text($(el, '.note span'))).toBe(
-            'Not accepted: Insufficient access to create absences. Some days may have saved; accept again to finish.'
+            'Not accepted: Insufficient access to create absences.'
         );
         expect($(el, '[data-action="openday"]')).toBeNull();
         expect($(el, '[data-action="accept"]').disabled).toBe(false);
         // With no words for what went wrong, it still says so plainly.
         await click(el, '[data-action="accept"]');
         await answer(el, sent()[1], false, '  ');
-        expect(text($(el, '.note span'))).toBe('Not accepted: not everything could be saved. Some days may have saved; accept again to finish.');
+        expect(text($(el, '.note span'))).toBe('Not accepted: please try again.');
     });
 
     test('records reloaded for another change in the middle of an Accept settle nothing', async () => {
@@ -212,7 +212,7 @@ describe('LEAVE-11 an Accept is finished once, and only one saves at a time', ()
         await click(el, '[data-action="accept"]');
         el.data = { ...data, absences: [...data.absences, { id: 'a-new', teacherId: 't-ana', date: '2026-12-09', start: '13:00', end: '17:00', reason: 'Sick' }] };
         await answer(el, sent()[0], false, 'Request save failed.');
-        expect(note(el)).toMatch(/Some days may have saved; accept again to finish/);
+        expect(note(el)).toMatch(/^Not accepted: /);
         await click(el, '[data-action="accept"]');
         expect(problems(el)).toEqual([]);
         expect(sent()).toHaveLength(2);

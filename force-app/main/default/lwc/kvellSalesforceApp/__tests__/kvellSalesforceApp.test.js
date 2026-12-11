@@ -707,8 +707,24 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
         await flush();
         save(el, { type: 'addCover', cover: COVER, token: 'k2' });
         await settle();
-        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Your change is saved, but a message couldn't be drafted: Insufficient access.");
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("A message couldn't be drafted: Insufficient access.");
         expect(app(el).saved).toEqual({ token: 'k2', ok: true, error: null, said: null });
+    });
+
+    test("SHOW-134 a draft nobody can tell was saved is never called a failure", async () => {
+        let held = RECORDS;
+        loadCenter.mockImplementation(() => Promise.resolve(loaded(held)));
+        applyChange
+            .mockImplementationOnce(() => {
+                held = covered;
+                return Promise.resolve({ ok: true, entryId: 'e1', ids: {} });
+            })
+            .mockRejectedValueOnce({ body: { message: 'Read timed out' }, status: 0 });
+        const el = render();
+        await flush();
+        save(el, { type: 'addCover', cover: COVER, token: 'k4' });
+        await settle();
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe('A message may not have been drafted. Please check To send.');
     });
 
     test('a refused change and its own drafting problem are both said', async () => {
@@ -725,7 +741,7 @@ describe('R18 MSG-1 MSG-12 messages to teachers in Salesforce', () => {
             .mockRejectedValueOnce({ body: { message: 'No drafts' } });
         save(el, { type: 'saveRecord', kind: 'cover', record: { id: 'v1', ...COVER }, token: 'k3' });
         await settle();
-        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one. Your change is saved, but a message couldn't be drafted: No drafts.");
+        expect(el.shadowRoot.querySelector('.error').textContent).toBe("Not this one. A message couldn't be drafted: No drafts.");
     });
 
     test("HIST-14 Send asks Kvell's Apex to send those messages with the words its history keeps, then loads again and answers the token; a refusal is said", async () => {

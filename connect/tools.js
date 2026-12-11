@@ -70,7 +70,7 @@ function findNamed(records, given, singular, plural) {
     const found = (records ?? []).filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
     const names = (records ?? []).map((r) => r.name?.trim() || NO_NAME).sort(compareNames);
-    if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
+    if (found.length > 1) throw new Refusal(`More than one ${singular} is called "${String(given).trim()}". Please rename one in Kvell first.`);
     throw new Refusal(`No ${singular} is called "${String(given).trim()}" in Kvell. The ${plural} are: ${names.join(', ') || 'none yet'}.`);
 }
 const teacherArg = (session, given) => findNamed(session.data.teachers, given, word('teacher', session.data.words), word('teachers', session.data.words));
@@ -85,7 +85,7 @@ function placeArg(session, given) {
     const programs = (data.programs ?? []).map((p) => ({ ...p, kind: 'program' }));
     const found = [...rooms, ...programs].filter((r) => norm(r.name) === norm(given));
     if (found.length === 1) return found[0];
-    if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell, so Kvell can't tell which. Change one of their names on Kvell's own screen first.`);
+    if (found.length > 1) throw new Refusal(`More than one ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}". Please rename one in Kvell first.`);
     const names = (list) => list.map((r) => r.name?.trim() || NO_NAME).sort(compareNames).join(', ') || 'none yet';
     throw new Refusal(`No ${word('room', words)} or ${word('program', words)} is called "${String(given).trim()}" in Kvell. The ${word('rooms', words)} are: ${names(rooms)}. The ${word('programs', words)} are: ${names(programs)}.`);
 }

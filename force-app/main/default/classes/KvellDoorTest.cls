@@ -354,11 +354,11 @@ private class KvellDoorTest {
             delete gone;
             delete goneRoom;
         }
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', coverRefusal(dana, gone.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'));
-        Assert.areEqual('That room isn\'t in Kvell any more.', coverRefusal(dana, ana.Id, goneRoom.Id, '2026-12-07', '09:00', '10:00'));
-        Assert.areEqual('That teacher isn\'t in Kvell any more.', coverRefusal(dana, toddlers.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'),
+        Assert.areEqual('That teacher is no longer available.', coverRefusal(dana, gone.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'));
+        Assert.areEqual('That room is no longer available.', coverRefusal(dana, ana.Id, goneRoom.Id, '2026-12-07', '09:00', '10:00'));
+        Assert.areEqual('That teacher is no longer available.', coverRefusal(dana, toddlers.Id, toddlers.Id, '2026-12-07', '09:00', '10:00'),
             'a room\'s id is not a teacher');
-        Assert.areEqual('That room isn\'t in Kvell any more.', coverRefusal(dana, ana.Id, ana.Id, '2026-12-07', '09:00', '10:00'),
+        Assert.areEqual('That room is no longer available.', coverRefusal(dana, ana.Id, ana.Id, '2026-12-07', '09:00', '10:00'),
             'a teacher\'s id is not a room');
         Assert.areEqual(0, [SELECT COUNT() FROM Kvell_Cover__c], 'refused covers are not saved');
     }

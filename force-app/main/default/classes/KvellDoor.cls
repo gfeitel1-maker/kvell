@@ -347,18 +347,18 @@ public with sharing class KvellDoor {
             throw new RefusalException(KvellAnswers.NO_ACCESS);
         }
         if ([SELECT Id FROM Kvell_Teacher__c WHERE Id = :teacherId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That teacher isn\'t in Kvell any more.');
+            throw new RefusalException('That teacher is no longer available.');
         }
         if (programId != null) {
             if ([SELECT Id FROM Kvell_Program__c WHERE Id = :programId WITH USER_MODE].isEmpty()) {
-                throw new RefusalException('That special program isn\'t in Kvell any more.');
+                throw new RefusalException('That special program is no longer available.');
             }
             return new Kvell_Cover__c(
                 Teacher__c = teacherId, Program__c = programId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt
             );
         }
         if ([SELECT Id FROM Kvell_Room__c WHERE Id = :roomId WITH USER_MODE].isEmpty()) {
-            throw new RefusalException('That room isn\'t in Kvell any more.');
+            throw new RefusalException('That room is no longer available.');
         }
         return new Kvell_Cover__c(
             Teacher__c = teacherId, Room__c = roomId, Date__c = coverDate, Start_Time__c = startAt, End_Time__c = endAt

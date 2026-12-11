@@ -528,7 +528,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         const sent = tokenedSaves(el);
         await click(el, '.day[data-date="2026-12-19"]');
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 19: Cara Float, Sat, Dec 19. 2 covers on every Saturday: Ana Example, Sat, Dec 12; Cara Float, Sat, Dec 19.');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 19 removes 1 cover: Cara Float, Sat, Dec 19. Every Saturday removes 2 covers: Ana Example, Sat, Dec 12; Cara Float, Sat, Dec 19.');
         await click(el, '[data-confirm-placed="pd-gym"]');
         expect(sent()).toEqual([{ type: 'saveRecords', changes: [
             { type: 'saveRecord', kind: 'programDay', record: { id: 'pd-gym', skippedDates: ['2026-12-19'] } },
@@ -538,7 +538,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         expect(text(el, '.kv-status')).toBe('Removed Saturday Family Gym from Sat, Dec 19 with its 1 cover.');
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 12: Ana Example, Sat, Dec 12. 1 cover on every Saturday: Ana Example, Sat, Dec 12.');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 removes 1 cover: Ana Example, Sat, Dec 12. Every Saturday removes 1 cover: Ana Example, Sat, Dec 12.');
         await click(el, '[data-confirm-placed-all="pd-gym"]');
         expect(sent().at(-1)).toEqual({ type: 'saveRecords', changes: [{ type: 'removeRecord', kind: 'programDay', id: 'pd-gym' }, { type: 'removeRecord', kind: 'cover', id: 'c1' }] });
         await host.answer();
@@ -580,7 +580,7 @@ describe('ACT-75 removing a placed day takes its covers on the dates taken off w
         const sent = tokenedSaves(el);
         await click(el, `.day[data-date="${SATURDAY}"]`);
         await click(el, '[data-remove-placed="pd-gym"]');
-        expect(text(el, '.covers-note')).toBe('Covers that will be removed1 cover on Sat, Dec 12: Ana Example, Sat, Dec 12. 1 cover on every Saturday: Ana Example, Sat, Dec 12.');
+        expect(text(el, '.covers-note')).toBe('Only Sat, Dec 12 removes 1 cover: Ana Example, Sat, Dec 12. Every Saturday removes 1 cover: Ana Example, Sat, Dec 12.');
         await click(el, '[data-keep-placed="pd-gym"]');
         const plain = render();
         const alone = tokenedSaves(plain);

@@ -101,7 +101,7 @@ describe('API-5 names and inputs are Kvell\'s exactly, never guessed', () => {
     test('two records with one name, an unknown tool, input, date, time or kind of list are refused in words', async () => {
         const { org, call } = setup();
         org.records.teachers.push({ Id: 't-ana2', Name: 'Ana Example', Active__c: true });
-        expect((await call('read_teacher_week', { teacher: 'Ana Example' })).text).toBe('More than one teacher is called "Ana Example" in Kvell, so Kvell can\'t tell which. Change one of their names on Kvell\'s own screen first.');
+        expect((await call('read_teacher_week', { teacher: 'Ana Example' })).text).toBe('More than one teacher is called "Ana Example". Please rename one in Kvell first.');
         expect((await call('make_coffee', {})).text).toMatch(/^Kvell has no tool called "make_coffee". Its tools are: read_day, /);
         expect((await call('read_day', { day: 'today', room: 'x' })).text).toBe('read_day doesn\'t take "day" and "room". It takes: date, location. Nothing was done.');
         expect((await call('read_messages_to_send', { x: '1' })).text).toBe('read_messages_to_send doesn\'t take "x". It takes: location. Nothing was done.');

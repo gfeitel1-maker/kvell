@@ -321,10 +321,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const start = wallClock(step.start);
         const end = wallClock(step.end);
         const teacher = find('Kvell_Teacher__c', teacherId);
-        if (!teacher) throw refused('That teacher isn\'t in Kvell any more.');
+        if (!teacher) throw refused('That teacher is no longer available.');
         const o = programId ? 'Kvell_Program__c' : 'Kvell_Room__c';
         const place = find(o, programId ?? roomId);
-        if (!place) throw refused(programId ? 'That special program isn\'t in Kvell any more.' : 'That room isn\'t in Kvell any more.');
+        if (!place) throw refused(programId ? 'That special program is no longer available.' : 'That room is no longer available.');
         if (modified(place) > seen) throw changed(changedText(place, place.Name));
         if (programId) programDaysUnchanged(programId, place.Name, seen);
         const overlaps = (s, e) => minutes(s) < minutes(end) && minutes(e) > minutes(start);

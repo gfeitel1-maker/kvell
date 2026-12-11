@@ -238,7 +238,7 @@ export default class KvellWriteMessage extends LightningElement {
 
     get previewLabel() {
         const { who } = this.preview;
-        return who ? `Preview for ${who}` : 'Preview';
+        return who ? `Preview for ${who}` : 'Example';
     }
 
     get createLabel() {

@@ -256,7 +256,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
         expect(texts(section(p, 'ageGroups').problems)).toEqual([
             'Row 2: "four" isn\'t a number of children per teacher. Write a whole number of 1 or more, such as 4 or 1:4.',
             'Row 3: "half" isn\'t a number of children per teacher at nap. Write a whole number of 1 or more, or leave it blank for the same as usual.',
-            'Row 4: "Threes" has no children per teacher, so Kvell can\'t add it.'
+            'Row 4: "Threes" has no children per teacher, so it can\'t be added.'
         ]);
         expect(texts(section(p, 'rooms').problems)).toEqual([
             'Row 2: "lots" isn\'t a number of children. Write a whole number of 0 or more.',
@@ -267,7 +267,7 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
             "Row 7: the nap's times must be on 5-minute marks (12:30, not 12:32).",
             'Row 8: the nap must end after it starts.',
             'Row 9: "Infants" isn\'t one of your age groups. Please choose one for "H" in Rooms.',
-            'Row 9: "H" has no number of children, so Kvell can\'t add it.',
+            'Row 9: "H" has no number of children, so it can\'t be added.',
             'Row 10: no room name, so it was skipped.',
             "Row 11: \"I\" has no age group. Add one in Rooms."
         ]);
@@ -276,11 +276,11 @@ describe('IMPORT-10 values read as an admin writes them, refused in words when t
     test('IMPORT-10 teacher values', () => {
         const p = plan({ Teachers: [TEACHERS, ['Eli Newman', null], ['Fay Rowe', 'Lead', 'sometimes'], ['Gil Park', 'Lead', null, 'gil at example', 'x'.repeat(41)], ['x'.repeat(81), 'Lead'], [null, 'Lead'], ['Hal Ross', 'Lead', null, null, null, 'maybe'], ['Eli Newman', 'Lead']] }, { data: empty() });
         expect(texts(section(p, 'teachers').problems)).toEqual([
-            'Row 2: "Eli Newman" has no role, so Kvell can\'t add them. Write lead, assistant, float or substitute.',
+            'Row 2: "Eli Newman" has no role. Write lead, assistant, float or substitute.',
             'Row 3: "sometimes" in Qualified as lead isn\'t yes or no.',
             'Row 4: "gil at example" isn\'t an email address Kvell can use, so it was left out.',
             'Row 4: the mobile number is longer than 40 characters, so it was left out.',
-            "Row 5: the name is longer than 80 characters, which Kvell can't hold.",
+            "Row 5: the name is longer than 80 characters.",
             'Row 6: no teacher name, so it was skipped.',
             'Row 7: "maybe" in Active isn\'t yes or no.',
             'Row 8: "Eli Newman" is also on row 2, so Kvell used row 2.'

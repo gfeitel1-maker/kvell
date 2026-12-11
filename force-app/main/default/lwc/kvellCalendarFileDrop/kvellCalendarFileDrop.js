@@ -231,7 +231,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         } catch {
             if (mine !== this.reading) return;
             done();
-            this.refuse(`Kvell couldn't open ${file.name}. Try saving it again.`);
+            this.refuse(`${file.name} couldn't be read. Try saving it again.`);
             return;
         }
         // A spreadsheet (.xlsx or .csv) becomes rows in kvellSheets, as the import's files do.
@@ -245,7 +245,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
             } catch (e) {
                 if (mine !== this.reading) return;
                 done();
-                this.refuse(e instanceof SheetError ? `${file.name}: ${e.message}` : `Kvell couldn't open ${file.name}. Try saving it again.`);
+                this.refuse(e instanceof SheetError ? `${file.name}: ${e.message}` : `${file.name} couldn't be read. Try saving it again.`);
                 return;
             }
         } else {
@@ -312,7 +312,7 @@ export default class KvellCalendarFileDrop extends LightningElement {
         const days = view.rows.reduce((n, r) => n + r.adds.length, 0);
         const needTime = view.rows.filter((r) => r.problem).length;
         const notes = [...view.unread];
-        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in other school years.`);
+        if (view.outside) notes.unshift(`${plural(view.outside, 'event', 'events')} in ${view.outside === 1 ? 'another school year' : 'other school years'}.`);
         if (view.unreadRows?.length) notes.unshift(unreadRowsNote(view.unreadRows));
         return {
             title: `From ${this.file.name}: ${plural(view.rows.length, 'event', 'events')} in this school year`,

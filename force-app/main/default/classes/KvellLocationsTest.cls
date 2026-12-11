@@ -497,8 +497,8 @@ private class KvellLocationsTest {
             crossing = send(mapleId, new List<Object>{ step('delete', 'Kvell_Cover__c', KvellTestLocations.one('Kvell_Cover__c', birchId), new Map<String, Object>()) });
             changed = KvellController.applyChange(JSON.serialize(late));
         }
-        Assert.isTrue(((String) maples.get('message')).startsWith('Kvell adds a fill-in only'), String.valueOf(maples));
-        Assert.isTrue(((String) birches.get('message')).startsWith('Kvell adds a cover only'), String.valueOf(birches));
+        Assert.isTrue(((String) maples.get('message')).startsWith('To change a fill-in, remove it'), String.valueOf(maples));
+        Assert.isTrue(((String) birches.get('message')).startsWith('To change a cover, remove it'), String.valueOf(birches));
         Assert.areEqual('That belongs to another campus. Nothing was saved.', crossing.get('message'));
         String clock = [SELECT LastModifiedDate FROM Kvell_Room__c WHERE Id = :KvellTestLocations.one('Kvell_Room__c', mapleId)].LastModifiedDate.format('h:mm a', 'America/Los_Angeles');
         Assert.isTrue(((String) changed.get('message')).contains(clock), changed + ' ' + clock);

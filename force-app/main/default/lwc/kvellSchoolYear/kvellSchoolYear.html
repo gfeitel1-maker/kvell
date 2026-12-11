@@ -128,7 +128,7 @@
                                     <span class="kv-row-what"><b>{p.name}</b><span>{p.facts}</span></span>
                                     <span class="row-actions" onkeydown={removePlacedKey}>
                                         <template lwc:if={p.asking}>
-                                            <span lwc:if={p.coversNote} class="kv-warning covers-note"><b lwc:if={p.coversHead} class="covers-head">{p.coversHead}</b>{p.coversNote}</span>
+                                            <span lwc:if={p.coversNote} class="kv-warning covers-note">{p.coversNote}</span>
                                             <template lwc:if={p.repeats}>
                                                 <span class="kv-label">Remove it?</span>
                                                 <button class="kv-button kv-button_small kv-focus" data-confirm-placed={p.id} data-id={p.id} aria-label={p.onlyAria} onclick={removePlacedOne}>{p.onlyLabel}</button>

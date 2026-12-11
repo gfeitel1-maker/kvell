@@ -80,7 +80,7 @@ function sheetDefinitions(words) {
                     read: ratio,
                     bad: (t) => `"${t}" isn't a number of children per ${w('teacher')}. Write a whole number of 1 or more, such as 4 or 1:4.`,
                     said: (was, now) => `children per ${w('teacher')} from ${was ?? 'none'} to ${now}`,
-                    needed: (name) => `"${name}" has no children per ${w('teacher')}, so Kvell can't add it.`
+                    needed: (name) => `"${name}" has no children per ${w('teacher')}, so it can't be added.`
                 },
                 {
                     key: 'nap',
@@ -112,7 +112,7 @@ function sheetDefinitions(words) {
                     read: (v) => wholeNumber(v, 0),
                     bad: (t) => `"${t}" isn't a number of children. Write a whole number of 0 or more.`,
                     said: (was, now) => `children from ${was ?? 'none'} to ${now}`,
-                    needed: (name) => `"${name}" has no number of children, so Kvell can't add it.`
+                    needed: (name) => `"${name}" has no number of children, so it can't be added.`
                 },
                 // The nap's two times are read together (planRooms).
                 { key: 'napStart', header: `${W('nap')} starts`, aliases: [`${w('nap')} starts`, `${w('nap')} start`, 'nap starts', 'nap start', 'nap from'], width: 14 },
@@ -144,7 +144,7 @@ function sheetDefinitions(words) {
                     field: 'role',
                     read: roleOf,
                     said: fromTo('role', (v) => w(v)),
-                    needed: (name) => `"${name}" has no role, so Kvell can't add them. Write ${w('lead')}, ${w('assistant')}, ${w('float')} or ${w('substitute')}.`
+                    needed: (name) => `"${name}" has no role. Write ${w('lead')}, ${w('assistant')}, ${w('float')} or ${w('substitute')}.`
                 },
                 {
                     key: 'qualified',
@@ -689,7 +689,7 @@ function planTeachers(ctx, sources) {
         facts: (t) => [Word(t.role, ctx.words), t.email, t.active === false ? 'inactive' : ''].filter(Boolean).join(', '),
         before: ({ r, name }) => {
             if (name.length <= 80) return true;
-            problem(r.section, r.row, `the name is longer than 80 characters, which Kvell can't hold.`);
+            problem(r.section, r.row, `the name is longer than 80 characters.`);
             return false;
         },
         addSaid: ({ name }, t) => `${name}, ${word(t.role, ctx.words)}${t.qualifiedLead && t.role !== 'lead' ? `, qualified as ${ctx.w('lead')}` : ''}`

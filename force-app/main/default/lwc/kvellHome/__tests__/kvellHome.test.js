@@ -478,7 +478,7 @@ describe('home', () => {
     });
 
     describe('MSG-43 a message put away while its Send waits: its answer is still said on Today', () => {
-        const unknown = "Kvell can't tell whether it went: Salesforce didn't answer. Check Sent and failed before sending it again.";
+        const unknown = "That may not have been sent. Please check Sent before sending again.";
         const ways = {
             Close: async (el) => inCard(el, '[data-action="close"]').click(),
             Escape: async (el) => el.shadowRoot.querySelector('.home').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),

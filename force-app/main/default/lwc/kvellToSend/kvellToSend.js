@@ -821,7 +821,8 @@ export default class KvellToSend extends LightningElement {
             channelHintId: emailSetUp && hasEmail ? null : 'channel-hint',
             showAddEmail: emailSetUp && !hasEmail,
             addEmailLabel: `Add an email address for ${name}`,
-            problem: route.problem,
+            // Said once: the ways above already say why there's no email.
+            problem: !emailSetUp || !hasEmail ? '' : route.problem,
             isEmail: m.channel === 'email',
             isCopy: m.channel !== 'email',
             sendLabel: m.status === 'failed' ? 'Retry' : 'Send',
@@ -865,7 +866,7 @@ export default class KvellToSend extends LightningElement {
     cancelText() {
         this.session = cancelEditor(this.session);
         this.sendAfter = null;
-        this.status = 'Your changes to the text were dropped.';
+        this.status = 'Changes discarded.';
     }
 
     tryTextAgain() {

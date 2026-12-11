@@ -112,8 +112,8 @@ Tests: `force-app/main/default/lwc/coverageRules/__tests__/coverageRules.test.js
   noAgeGroup, missingAgeGroup, invalidRatio, unclearNeed. A room's is the first thing to fix: its
   child count, then its age groups (none, one not on the list, then an unusable ratio); a program's
   is the problem R28 flagged. Screens never work it out again: `needUnknownWords` in kvellGrid is
-  the one place that words it, for Coverage ("Need unknown: …") and Today ("Its need can't be worked
-  out: …"). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
+  the one place that words it, for Coverage ("Need unknown: …") and Today (what to do
+  about it, alone). Whether a ratio can be used is `isUsableRatio` here, for the rules and the screens alike.
 - **Assign cover asks without planning again, and refuses in values** (architecture round,
   2026-12-07). `coverOptions` keeps the day's working (every teacher's slots) per data set and date,
   beside planDay's plan, so asking about several stretches of one day (Assign cover, "also cover"

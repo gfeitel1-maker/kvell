@@ -414,7 +414,7 @@ describe('SETUP-41 a day\'s details in the side panel', () => {
         await click(el, `.day[data-date="${MONDAY}"]`);
         await click(el, '[data-action="add-special"]');
         expect($$(el, '.editor legend')[1].textContent).toBe('Groups');
-        expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Leave blank for the whole center.');
+        expect(text(el, '.editor fieldset:last-of-type .kv-label')).toBe('Leave all unticked for the whole center.');
         expect($$(el, '.editor .kv-check')[0].textContent).toBe('Closed all day');
         expect(specialDayWords({ closed: false }, {})).toBe('Changes nothing');
     });
@@ -657,7 +657,7 @@ describe('SETUP-43 dropping in the school\'s calendar', () => {
         await drop(el, fakeFile('big.ics', SCHOOL, { size: 5 * 1024 * 1024 }));
         expect(text(el, '.file-problem')).toBe("big.ics is too big. Try exporting just this school year.");
         await drop(el, { name: 'broken.ics', size: 0 }); // not a file the browser can read
-        expect(text(el, '.file-problem')).toBe("Kvell couldn't open broken.ics. Try saving it again.");
+        expect(text(el, '.file-problem')).toBe("broken.ics couldn't be read. Try saving it again.");
         expect($(el, '.review')).toBeNull();
     });
 
@@ -919,7 +919,7 @@ describe('SETUP-47 which days are added', () => {
         await drop(el, fakeFile('school.ics', SCHOOL));
         const notes = () => $$(el, '.review-notes li').map((li) => li.textContent);
         expect(notes()).toEqual([
-            '1 event in other school years.',
+            '1 event in another school year.',
             'Only the first day of Staff meeting is listed. Add the rest by hand.'
         ]);
         await click(el, '[data-nav="previous"]');

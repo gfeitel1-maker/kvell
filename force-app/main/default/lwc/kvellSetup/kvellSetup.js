@@ -1039,7 +1039,7 @@ export default class KvellSetup extends LightningElement {
     }
 
     get defaultChannelLabel() {
-        return `Used unless ${aWord('teacher', this.words)} has their own (required)`;
+        return 'Usual way to send (required)';
     }
 
     get reasonsEmpty() {
@@ -1111,7 +1111,7 @@ export default class KvellSetup extends LightningElement {
         const { channels, defaultChannel } = this.channelsDraft;
         const errors = {};
         if (!channels.length) errors.channels = `Choose at least one way to send ${word('messages', this.words)}.`;
-        else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose the default from the ways ticked above.';
+        else if (!channels.includes(defaultChannel)) errors.defaultChannel = 'Choose one of the ways ticked above.';
         if (hasErrors(errors)) return { errors, record: null };
         return {
             errors: NO_ERRORS,

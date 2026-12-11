@@ -180,11 +180,13 @@ export function saveSequence(door, { now = () => Date.now() } = {}) {
         const asChange = { type: 'saveRecords', changes: drafts.map((d) => ({ type: 'saveRecord', kind: d.kind, record: d.record })) };
         const answer = (await door.apply({ ...describeChange(asChange, after), group: group(), seen: door.held().seen, words: words ?? {}, steps: toDoorSteps(asChange, after) }, {})) ?? {};
         if (answer.ok && answer.entryId) own.add(answer.entryId);
+        // Said after a refusal too, so never that the change saved.
+        const lead = aWord('message', words).replace(/^./, (c) => c.toUpperCase());
         const problem = answer.ok
             ? ''
-            : outcomeUnknown(answer.message)
-                ? `Your change is saved, but ${aWord('message', words)} may not have been drafted. Please check To send.`
-                : `Your change is saved, but ${aWord('message', words)} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
+            : answer.unknown || outcomeUnknown(answer.message)
+                ? `${lead} may not have been drafted. Please check To send.`
+                : `${lead} couldn't be drafted: ${String(answer.message ?? '').trim().replace(/[.!]*$/, '.')}`;
         await reload(undefined, after);
         return { drafts: answer.ok ? drafts : [], problem, entryId: answer.ok ? answer.entryId ?? null : null };
     }

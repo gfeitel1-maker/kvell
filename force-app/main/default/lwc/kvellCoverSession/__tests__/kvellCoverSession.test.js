@@ -32,7 +32,7 @@ describe('ACT-16 the change sent when a teacher is chosen, and what its answer s
         ['saved', { ok: true }, {}, 'Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.'],
         ['saved, in the center\'s words', { ok: true }, { words: { covering: 'subbing in' } }, 'Cara Float is now subbing in Toddlers, 9:00 AM to 10:00 AM.'],
         ['saved, a message waiting', { ok: true }, { messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'draft' }] }, 'Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM. A message to Cara Float is ready to send.'],
-        ['saved, a failed message waiting', { ok: true }, { messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'failed' }] }, 'Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM. A message to Cara Float is ready to send.'],
+        ['saved, a failed message waiting', { ok: true }, { messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'failed' }] }, "Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM. A message to Cara Float didn't send."],
         ['saved, a message already sent', { ok: true }, { messages: [{ id: 'm1', teacherId: 't-cara', date: MONDAY, status: 'sent' }] }, 'Cara Float is now covering Toddlers, 9:00 AM to 10:00 AM.'],
         ['refused, in its own words', { ok: false, error: 'Cara is already covering Pre-K then!' }, {}, "Cover for Cara Float in Toddlers wasn't saved: Cara is already covering Pre-K then."],
         ['refused, no reason', { ok: false, error: null }, {}, "Cover for Cara Float in Toddlers wasn't saved: please try again."]
