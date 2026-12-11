@@ -21,6 +21,15 @@
                     </div>
                     <c-kvell-import data={data} today={today} saved={saved} first-setup={settingUp} onsave={passSave}></c-kvell-import>
                 </template>
+                <template lwc:elseif={openingFile}>
+                    <div class="kv-panel-head">
+                        <div class="kv-panel-heading">
+                            <h2 class="kv-panel-title kv-focus step-title" tabindex="-1">Open a Kvell file</h2>
+                            <button class="kv-link kv-link_back kv-focus" data-action="back" onclick={stopImport}>{backLabel}</button>
+                        </div>
+                    </div>
+                    <c-kvell-file-panel data={data} open-only work={fileWork} onkvellfile={passFile}></c-kvell-file-panel>
+                </template>
                 <template lwc:else>
                     <div class="kv-panel-head">
                         <div class="kv-panel-heading">
@@ -36,6 +45,11 @@
 
                     <!-- SETUP-62: the center is filled in right here, with Setup's own fields. -->
                     <c-kvell-setup lwc:if={step.isCenter} center-only data={data} locations={locations} today={today} saved={saved} onsave={saveCenter}></c-kvell-setup>
+
+                    <!-- FILE-9: a center already kept in another Kvell starts from its file. -->
+                    <div lwc:if={canOpenFile} class="kv-actions actions">
+                        <button class="kv-link kv-link_forward kv-focus" data-action="open-file" onclick={startFile}>Already use Kvell? Open a Kvell file</button>
+                    </div>
 
                     <template lwc:if={step.held.length}>
                         <h3 class="part">So far</h3>

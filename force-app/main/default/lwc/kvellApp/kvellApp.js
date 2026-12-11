@@ -93,6 +93,7 @@ export default class KvellApp extends LightningElement {
     @api location; // the id of the location shown (D119)
     @api locations = []; // every location the admin can open: [{ id, name }]; its name and the switch show only with several
     @api overview; // each location's counts today, for All locations (SHOW-140): [{ id, name, loading, failed, counts }]
+    @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     @api access; // who can open the one shown, for Setup (SETUP-100)
     @api arrived = false; // shown by switching: focus starts on the title
     _leaving = false;
@@ -314,6 +315,11 @@ export default class KvellApp extends LightningElement {
     /** Setup's Who can open this location asks who can (SETUP-100). */
     passNeedAccess() {
         this.dispatchEvent(new CustomEvent('needaccess'));
+    }
+
+    /** A Kvell file to save or open, passed on as asked (FILE-1, FILE-5). */
+    passFile(event) {
+        this.dispatchEvent(new CustomEvent('kvellfile', { detail: event.detail }));
     }
 
     /** Setup's Add a location, passed on as asked (SETUP-98). */

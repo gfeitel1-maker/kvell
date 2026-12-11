@@ -5,6 +5,8 @@ import changesSince from '@salesforce/apex/KvellController.changesSince';
 import loadHistory from '@salesforce/apex/KvellController.loadHistory';
 import sendMessages from '@salesforce/apex/KvellController.sendMessages';
 import whoCanOpen from '@salesforce/apex/KvellAccess.whoCanOpen';
+import readPart from '@salesforce/apex/KvellFile.readPart';
+import soFar from '@salesforce/apex/KvellFile.soFar';
 import USER_ID from '@salesforce/user/Id';
 import { toCenterData } from 'c/kvellRecords';
 import { noticeOf } from 'c/kvellChangeWords';
@@ -12,6 +14,7 @@ import { saveSequence } from 'c/kvellSave';
 import { showLocation } from 'c/kvellAutosave';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { atAGlance } from 'c/kvellRoundUp';
+import { fileWork } from 'c/kvellFile';
 import { word, aWord } from 'c/kvellWords';
 import { windowAround, centeredOn, neededForToday, holdsAll } from 'c/coverageHeld';
 import { todayIn } from 'c/coverageRules';
@@ -69,6 +72,7 @@ export default class KvellSalesforceApp extends LightningElement {
     access = null; // who can open this location, once Setup asks (SETUP-100)
     overview = null; // All locations' lines, while it is on screen (SHOW-140)
     reading = null; // the reading of them, for as long as they are on screen: { ended (when) }
+    fileWork = null; // the Kvell file being saved or opened, and how it went (kvellFile.fileWork)
     accessRead = null; // the newest asking of who can open it
     accessTicket = 0;
     announced = ''; // the location now shown, once its records are there, for screen readers
@@ -503,6 +507,49 @@ export default class KvellSalesforceApp extends LightningElement {
         return { data, today };
     }
 
+    // ---------- the Kvell file (docs/protocol/file.md) ----------
+
+    /** One at a time, and it goes on whatever screen or location is shown meanwhile. */
+    async handleFile(event) {
+        if (this.isStale(event)) return;
+        const { detail } = event;
+        if (detail.do === 'go') {
+            this.fileWork = null;
+            this.goTo(detail.location);
+            return;
+        }
+        if (this.fileWork?.doing) return;
+        if (this.shut) {
+            this.fileWork = { did: detail.do, error: this.shut };
+            return;
+        }
+        const show = (work) => {
+            if (!this.gone) this.fileWork = work;
+        };
+        show({ doing: detail.do, done: 0, total: 0 }); // before anything is waited for, so pressed twice it is asked once
+        await this.queue; // what was typed before it is in the file
+        await fileWork(this.fileDoor(), detail, { location: this.here.id ?? null, words: this.data?.words ?? {}, savedAt: new Date(Date.now()).toISOString(), others: this.locations.map((l) => l.name) }, show, (e) => (outcomeUnknown(e) ? 'The connection was lost. Please try again.' : messageOf(e)));
+        // The new location is in the list of them, wherever the admin is by now.
+        if (detail.do === 'open' && !this.gone && !this.leaving && this.data) this.load(this.centeredOn());
+    }
+
+    fileDoor() {
+        return {
+            part: (locationId, kind, afterId) => readPart({ locationId, kind, afterId }),
+            look: async (locationId, since) => changesSince({ since, locationId }),
+            soFar: async (group) => {
+                let found = null;
+                let part;
+                do {
+                    part = await soFar({ fileGroup: group, afterId: part?.next ?? null }); // in pages: a large file's is too much at once
+                    if (part) found = { location: part.location, refs: { ...found?.refs, ...part.refs } };
+                } while (part?.next);
+                return found;
+            },
+            apply: (change) => applyChange({ change: JSON.stringify(change) })
+        };
+    }
+
     // ---------- who can open this location (SETUP-100) ----------
 
     handleNeedAccess(event) {
@@ -688,7 +735,7 @@ export default class KvellSalesforceApp extends LightningElement {
      * and what was typed is still there to save.
      */
     async lookForChanges() {
-        if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking) return;
+        if (document.visibilityState === 'hidden' || !this.data || !this.since || this.saving || this.loading || this.looking || this.fileWork?.doing === 'open') return;
         this.looking = true;
         const { here } = this;
         try {

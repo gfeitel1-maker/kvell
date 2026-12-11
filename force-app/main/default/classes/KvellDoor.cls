@@ -106,6 +106,7 @@ public with sharing class KvellDoor {
             Integer already = touched.size();
             if (op == 'cover') touched.add(cover(step, seen, made));
             else if (op == 'create') touched.add(create(step, made));
+            else if (op == 'fill') touched.addAll(fill(step, (String) change.get('group'), made));
             else if (op == 'update') {
                 if (step.get('o') == 'Kvell_Program_Day__c') touched.addAll(programDayChanged(step, seen, made));
                 touched.add(changeRecord(step, seen, made));
@@ -451,6 +452,69 @@ public with sharing class KvellDoor {
         return entry(o, record.Id, 'create', name(step, o), null, after);
     }
 
+    // ---------- a Kvell file (docs/protocol/file.md) ----------
+
+    private static final Integer FILL_LIMIT = 200;
+
+    /** A group that names a Kvell file being opened. */
+    public static Boolean isFile(String groupId) {
+        return groupId != null && groupId.startsWith('file:');
+    }
+
+    /** Nothing has been done at this location but the signed-in admin opening this file. */
+    public static Boolean onlyFrom(Id location, String groupId) {
+        Id me = UserInfo.getUserId();
+        return [SELECT COUNT() FROM Kvell_Change__c WHERE Center__c = :location AND Group__c = :groupId WITH USER_MODE] > 0
+            && [SELECT COUNT() FROM Kvell_Change__c WHERE Center__c = :location AND (Group__c != :groupId OR CreatedById != :me) WITH USER_MODE] == 0;
+    }
+
+    /**
+     * FILE-5: one kind of record from a Kvell file, many at once, only into the location that file
+     * made and nothing else has touched. Each entry keeps the file's own name for the record (`from`),
+     * so opening can go on after a failure (FILE-8), and none of what it holds: the file has that.
+     */
+    private static List<Map<String, Object>> fill(Map<String, Object> step, String groupId, Map<String, Id> made) {
+        if (!isFile(groupId) || !onlyFrom(here, groupId)) {
+            throw new RefusalException('This ' + word('location', 'location') + ' has been changed since, so the file can\'t be added to it. Nothing was saved.');
+        }
+        String o = objectOf(step);
+        List<Object> given = step.get('records') instanceof List<Object> ? (List<Object>) step.get('records') : new List<Object>();
+        if (o == 'Kvell_Center__c' || given.isEmpty() || given.size() > FILL_LIMIT) throw new RefusalException('That change couldn\'t be made. Nothing was saved.');
+        Map<String, Schema.SObjectField> fieldMap = fieldsOf(o);
+        Map<String, Schema.DescribeFieldResult> known = new Map<String, Schema.DescribeFieldResult>();
+        Schema.SObjectType kind = Schema.getGlobalDescribe().get(o);
+        Boolean owns = KvellLocations.ownsField(o);
+        List<SObject> rows = new List<SObject>();
+        for (Object raw : given) {
+            Map<String, Object> r = (Map<String, Object>) raw;
+            SObject record = kind.newSObject();
+            Map<String, Object> fields = (Map<String, Object>) r.get('fields');
+            for (String field : fields.keySet()) {
+                if (field == 'Id' || field == 'Center__c') continue;
+                if (!known.containsKey(field)) known.put(field, describe(fieldMap, o, field));
+                record.put(field, typed(known.get(field), fields.get(field)));
+            }
+            if (owns) record.put('Center__c', here);
+            rows.add(record);
+        }
+        try {
+            insert as user rows;
+        } catch (DmlException e) {
+            Map<String, Object> bad = (Map<String, Object>) given[e.getDmlIndex(0)];
+            // Said to the admin more fully than the history keeps it.
+            throw new RefusalException((bad.get('called') instanceof String ? (String) bad.get('called') : name(bad, o)) + ' couldn\'t be brought in: ' + e.getDmlMessage(0));
+        }
+        List<Map<String, Object>> out = new List<Map<String, Object>>();
+        for (Integer i = 0; i < rows.size(); i++) {
+            Map<String, Object> r = (Map<String, Object>) given[i];
+            Map<String, Object> e = entry(o, rows[i].Id, 'create', name(r, o), null, null);
+            e.put('from', (String) r.get('ref'));
+            out.add(e);
+            made.put((String) r.get('ref'), rows[i].Id);
+        }
+        return out;
+    }
+
     /** A record changed: locked, compared with when the admin read it (D93), then saved. */
     private static Map<String, Object> changeRecord(Map<String, Object> step, Datetime seen, Map<String, Id> made) {
         String o = objectOf(step);
@@ -743,6 +807,7 @@ public with sharing class KvellDoor {
         if (done.CreatedById != UserInfo.getUserId()) throw new RefusalException('Only the admin who made a change can undo it.');
         if (done.Action__c == 'Sent') throw new RefusalException('Sent ' + word('messages', 'messages') + ' can\'t be taken back.');
         if (done.Undoes__c != null) throw new RefusalException('An undo can\'t be undone.');
+        if (isFile(done.Group__c)) throw new RefusalException('Opening a Kvell file can\'t be undone.');
         if (![SELECT Id FROM Kvell_Change__c WHERE Undoes__c = :done.Id WITH USER_MODE LIMIT 1].isEmpty()) {
             throw new RefusalException('That change was already undone.');
         }

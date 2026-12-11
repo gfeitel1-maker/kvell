@@ -92,6 +92,11 @@ public with sharing class KvellLocations {
         return PATHS.get(o) == 'Center__c';
     }
 
+    /** How a record of this kind says its location, for a query. */
+    public static String pathOf(String o) {
+        return PATHS.get(o);
+    }
+
     /** Text as the Id of a Kvell record that belongs to a location, or null. */
     public static Id idOf(Object value) {
         String text = value == null ? '' : String.valueOf(value);

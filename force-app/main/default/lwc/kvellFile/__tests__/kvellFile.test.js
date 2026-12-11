@@ -1,0 +1,308 @@
+// The Kvell file (docs/protocol/file.md): saved from one Kvell, read, opened in another, and checked.
+// Salesforce is the in-memory door over invented centers.
+import { saveFile, readFile, openFile, fileWork } from 'c/kvellFile';
+import { memoryDoor } from 'kvell-test/memoryDoor';
+import { recordsOf } from 'kvell-test/asRecords';
+import { exampleCenter } from 'kvell-test/centers/index';
+import { programCenter } from 'kvell-test/testCenters';
+
+const ID = 'a'.repeat(32);
+const AT = { id: ID, savedAt: '2026-12-11T15:00:00.000Z' };
+const doorOf = (data) => memoryDoor(recordsOf(data), { me: 'u1', users: { u1: 'Dana', u2: 'Jordan' } });
+const adapterOf = (door) => ({ ...door.file, apply: async (change) => door.apply(change) });
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+/** A center with something of every kind. */
+function everything() {
+    const data = programCenter({
+        covers: [{ id: 'cv', teacherId: 't-ana', programId: 'p-gym', date: '2026-12-12', start: '09:00', end: '12:00' }],
+        absences: [{ id: 'ab', teacherId: 't-ben', date: '2026-12-08', reason: 'Private reason', requestId: 'rq2' }],
+        requests: [
+            { id: 'rq2', teacherId: 't-ben', source: 'paste', reason: 'Sick', status: 'accepted', text: 'Out Tuesday', replacesId: 'rq1', added: '2026-12-02T10:00:00.000Z' },
+            { id: 'rq1', teacherId: 't-ben', source: 'email', reason: 'Sick', status: 'replaced', text: 'Out Monday', added: '2026-12-01T10:00:00.000Z' }
+        ],
+        messages: [{ id: 'm1', teacherId: 't-ana', date: '2026-12-07', subject: 'Hi', body: 'Line one\nLine two', before: JSON.stringify([{ place: 'room', roomId: 'r-pre', start: '07:00', end: '09:00' }, { place: 'room', roomIds: ['p-gym', 'deleted'], start: '09:00', end: '10:00' }]), status: 'sent', channel: 'copy', kind: 'new', sentAt: '2026-12-07T10:00:00.000Z', sentBy: 'Dana' }],
+        messageTemplates: [{ id: 'mt', name: 'Meeting', kind: 'own', body: 'Meeting {Day}', fields: ['Where'] }],
+        words: { room: 'class' }
+    });
+    const room = data.rooms[0].id;
+    data.overrides = [{ id: 'ov', roomId: room, date: '2026-12-07', start: '09:00', end: '10:00', note: 'Fine', by: 'Dana', byId: 'u1', at: '2026-12-06T10:00:00.000Z' }];
+    data.center = { ...data.center, name: 'Example Center', timeZone: 'America/New_York', kvellEmail: 'kvell@example.invalid', specialDays: [{ id: 'sd', date: '2026-12-24', label: 'Closed', closed: true, skippedDates: [], roomIds: [room] }] };
+    return data;
+}
+
+async function saved(data = everything()) {
+    const door = doorOf(data);
+    const location = door.records.centers[0].Id;
+    return { door, location, file: await saveFile(adapterOf(door), location, AT) };
+}
+
+const clean = (report) => expect(report.problems).toEqual([]);
+
+describe('saving a Kvell file', () => {
+    test('FILE-1 a file holds every kind of record at the location, in the rules\' own names, with no vendor\'s ids or field names', async () => {
+        const { file } = await saved();
+        for (const [list, n] of Object.entries({ covers: 1, absences: 1, requests: 2, messages: 1, messageTemplates: 1, overrides: 1, specialDays: 1 })) expect([list, file.counts[list]]).toEqual([list, n]);
+        expect(file).toMatchObject({ kvellFile: 1, id: ID, location: 'Example Center', records: { words: { room: 'class' } } });
+        expect(file.records.absences[0]).toEqual({ ref: 'absences-1', teacherId: expect.stringMatching(/^teachers-\d+$/), date: '2026-12-08', reason: 'Private reason', requestId: 'requests-1' });
+        // A message's day as it was, which names its rooms, is in the file's names too.
+        expect(JSON.parse(file.records.messages[0].before).map((s) => s.roomId ?? s.roomIds)).toEqual(['rooms-2', ['programs-1', 'gone']]);
+        const text = JSON.stringify(file);
+        expect(text).not.toMatch(/__c|__r|"Id"|"id":"(?!a{32})/);
+        for (const id of ['t-ana', 'p-gym', 'rq1', 'kvell@example.invalid']) expect(text).not.toContain(id);
+    });
+
+    test('FILE-1 the history goes as its labels, with who and when, and nothing of what a change touched', async () => {
+        const door = doorOf(everything());
+        door.apply({ label: "Changed Ben's absence", area: 'Absences', action: 'Changed', seen: door.now(), steps: [{ op: 'update', o: 'Kvell_Absence__c', id: 'ab', fields: { Reason__c: 'Another private reason' } }] });
+        door.wait(5000);
+        const file = await saveFile(adapterOf(door), door.records.centers[0].Id, AT);
+        expect(file.history).toEqual([{ at: expect.any(String), by: 'Dana', label: "Changed Ben's absence", area: 'Absences', action: 'Changed' }]);
+    });
+
+    test('FILE-2 a change saved by anyone while the file is being made makes it again, and one that never stops is said', async () => {
+        const { door, location } = await saved();
+        const adapter = adapterOf(door);
+        let looks = 0;
+        const busy = (times) => ({ ...adapter, look: async (l, since) => ({ now: door.now(), entries: since && ++looks <= times ? [{ id: 'e' }] : [] }) });
+        expect((await saveFile(busy(1), location, AT)).counts.teachers).toBeGreaterThan(0);
+        looks = 0;
+        await expect(saveFile(busy(9), location, AT)).rejects.toThrow('Something changed here while the file was being made. Please try again.');
+    });
+
+    test('FILE-1 a long list is read in parts until there is no more', async () => {
+        const { door, location } = await saved();
+        const whole = adapterOf(door);
+        const asked = [];
+        const adapter = {
+            ...whole,
+            part: async (l, list, after) => {
+                const { records } = await whole.part(l, list);
+                const at = after ? records.findIndex((r) => r.Id === after) + 1 : 0;
+                asked.push(list);
+                return { records: records.slice(at, at + 2), more: records.length > at + 2 };
+            }
+        };
+        const file = await saveFile(adapter, location, AT);
+        expect(file.counts.usualBlocks).toBe(door.records.usualBlocks.length);
+        expect(asked.filter((l) => l === 'usualBlocks').length).toBeGreaterThan(1);
+    });
+
+    test('FILE-3 nothing of another location is in it', async () => {
+        const { door, location, file } = await saved();
+        const { location: other } = await openFile(adapterOf(door), file, { name: 'Second Example', from: location });
+        door.apply({ label: 'x', area: 'Teachers', action: 'Added', seen: door.now(), location: other, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Only Elsewhere', Role__c: 'Lead' } }] });
+        door.wait(5000);
+        const again = await saveFile(adapterOf(door), location, AT);
+        expect([again.counts, JSON.stringify(again).includes('Only Elsewhere')]).toEqual([file.counts, false]);
+    });
+});
+
+describe('FILE-4 reading a Kvell file', () => {
+    const DAMAGED = 'That Kvell file is damaged. Please save a new one.';
+    const broken = async (change) => {
+        const file = copy((await saved()).file);
+        change(file);
+        return () => readFile(JSON.stringify(file));
+    };
+
+    test('one that isn\'t a Kvell file, or is from a newer Kvell, is refused in plain words', async () => {
+        expect(() => readFile('not json')).toThrow("That isn't a Kvell file, or it is damaged.");
+        for (const text of ['null', '[]', '{"rooms":[]}']) expect(() => readFile(text)).toThrow("That isn't a Kvell file.");
+        expect(await broken((f) => (f.kvellFile = 2))).toThrow('That file is from a newer Kvell. Please update this Kvell first.');
+    });
+
+    test.each([
+        ['a record missing', (f) => f.records.teachers.pop()],
+        ['a list missing', (f) => delete f.records.covers],
+        ['a name used twice', (f) => (f.records.teachers[1].ref = f.records.teachers[0].ref)],
+        ['a record that isn\'t one', (f) => (f.records.teachers[0] = null)],
+        ['a reference to nothing', (f) => (f.records.absences[0].teacherId = 'teachers-999')],
+        ['an age group that isn\'t there', (f) => (f.records.rooms[0].ageGroupIds = ['ageGroups-999'])],
+        ['no center', (f) => delete f.records.center],
+        ['no id', (f) => delete f.id],
+        ['an id that isn\'t one', (f) => (f.id = "x' OR 1")],
+        ['no records', (f) => delete f.records]
+    ])('%s is refused whole', async (name, change) => {
+        expect(await broken(change)).toThrow(DAMAGED);
+    });
+
+    test('a whole one reads as it was saved', async () => {
+        const { file } = await saved();
+        expect(readFile(JSON.stringify(file))).toEqual(file);
+    });
+});
+
+describe('opening a Kvell file', () => {
+    test('FILE-5 FILE-6 a file opens in an empty Kvell with everything it holds, and the check says so', async () => {
+        const { file } = await saved();
+        const door = memoryDoor({}, { me: 'u2', users: { u2: 'Jordan' } });
+        const seen = [];
+        const answer = await openFile(adapterOf(door), readFile(JSON.stringify(file)), { name: 'New Example' }, (done, total) => seen.push([done, total]));
+        expect(answer).toMatchObject({ ok: true, report: { counts: file.counts } });
+        clean(answer.report);
+        expect(seen[0][0]).toBe(0);
+        expect(seen.at(-1)[0]).toBe(seen.at(-1)[1]);
+        expect(door.records.centers).toEqual([expect.objectContaining({ Name: 'New Example' })]);
+        // FILE-7: what this copy's own is isn't taken over, and a sent message stays sent, when it was.
+        expect(door.records.centers[0].Kvell_Email__c).toBeUndefined();
+        expect(door.records.messages[0]).toMatchObject({ Status__c: 'Sent', Sent_At__c: '2026-12-07T10:00:00.000Z' });
+        expect(JSON.parse(door.records.messages[0].Before__c).map((s) => s.roomId ?? s.roomIds[0])).toEqual([door.records.rooms.find((r) => r.Name === 'Pre-K').Id, door.records.programs.find((p) => p.Name === 'Saturday Family Gym').Id]);
+        // A file saved from the new one holds the same.
+        door.wait(5000);
+        const back = await saveFile(adapterOf(door), answer.location, AT);
+        expect(back.counts).toEqual(file.counts);
+    });
+
+    test.each(['demo', 'split', 'large'])('FILE-6 the %s example center arrives whole', async (key) => {
+        const { file } = await saved(exampleCenter(key));
+        const answer = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
+        clean(answer.report);
+        expect(answer.report.counts).toEqual(file.counts);
+    });
+
+    test('FILE-5 it opens beside a location already there, which stays exactly as it was', async () => {
+        const { door, location, file } = await saved();
+        const mine = () => copy(door.load(null, null, location).records);
+        const before = mine();
+        const answer = await openFile(adapterOf(door), file, { name: 'Second Example', from: location });
+        clean(answer.report);
+        const after = mine();
+        for (const list of Object.keys(before)) expect([list, after[list].map((r) => ({ ...r, Center__c: undefined, OwnerId: undefined, Only_People_Chosen__c: undefined }))]).toEqual([list, before[list].map((r) => ({ ...r, Center__c: undefined, OwnerId: undefined, Only_People_Chosen__c: undefined }))]);
+        expect(answer.location).not.toBe(location);
+        // ACCESS-44: kept to the one who opened it.
+        expect(door.records.centers.find((c) => c.Id === answer.location).Only_People_Chosen__c).toBe(true);
+    });
+
+    test('FILE-5 no save brings in more than 200 records, and the history never says what is in one', async () => {
+        const { file } = await saved(exampleCenter('large'));
+        const door = memoryDoor({}, { me: 'u1' });
+        const adapter = adapterOf(door);
+        const sizes = [];
+        await openFile({ ...adapter, apply: async (c) => {
+            sizes.push(c.steps[0].records?.length ?? 1);
+            return adapter.apply(c);
+        } }, file, { name: 'Moved Example' });
+        expect(Math.max(...sizes)).toBe(200);
+        const entries = door.history.flatMap((e) => e.records).filter((r) => r.from);
+        expect(entries.every((r) => r.before === null && r.after === null)).toBe(true);
+    });
+
+    test('FILE-5 HIST-8 a file goes only into the location it made, untouched since, and opening can\'t be undone', async () => {
+        const { door, location, file } = await saved();
+        const fill = (at, group) => door.apply({ label: 'x', area: 'Setup', action: 'Added', group, seen: door.now(), location: at, steps: [{ op: 'fill', o: 'Kvell_Teacher__c', records: [{ ref: 'x', name: 'X', fields: { Name: 'X' } }] }] });
+        const refusal = { ok: false, kind: 'refused', message: "This location has been changed since, so the file can't be added to it. Nothing was saved." };
+        expect(fill(location, `file:${ID}`)).toEqual(refusal);
+        const { location: made } = await openFile(adapterOf(door), file, { name: 'Second Example', from: location });
+        expect(fill(made, 'another')).toEqual(refusal);
+        expect(door.apply({ undo: door.history.at(-1).id, location: made })).toMatchObject({ ok: false, message: "Opening a Kvell file can't be undone." });
+        expect(fill(made, `file:${ID}`)).toMatchObject({ ok: true });
+        door.apply({ label: 'x', area: 'Rooms', action: 'Added', seen: door.now(), location: made, steps: [{ op: 'create', o: 'Kvell_Room__c', fields: { Name: 'Theirs', Child_Count__c: 4 } }] });
+        expect(fill(made, `file:${ID}`)).toEqual(refusal);
+    });
+
+    test('FILE-8 stopped part way, opening it again goes on from there and nothing comes in twice', async () => {
+        const { file } = await saved();
+        const door = memoryDoor({}, { me: 'u1' });
+        const adapter = adapterOf(door);
+        let calls = 0;
+        // The third save goes through but its answer is lost; the fourth is never sent.
+        const flaky = { ...adapter, apply: async (c) => {
+            const answer = await adapter.apply(c);
+            if (++calls === 3) throw new Error('network');
+            return answer;
+        } };
+        await expect(openFile(flaky, file, { name: 'Moved Example' })).rejects.toThrow('network');
+        const answer = await openFile(adapter, file, { name: 'Moved Example' });
+        clean(answer.report);
+        expect([door.records.centers.length, door.records.rooms.length, door.records.teachers.length]).toEqual([1, file.counts.rooms, file.counts.teachers]);
+    });
+
+    test('FILE-7 requests not read yet are counted: the day each arrived is now the day it was opened', async () => {
+        const data = everything();
+        data.requests.push({ id: 'rq3', teacherId: null, source: 'email', reason: 'Sick', status: 'new', text: 'Out tomorrow', added: '2026-12-03T10:00:00.000Z' });
+        const { file } = await saved(data);
+        const { report } = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
+        clean(report);
+        expect(report.unread).toBe(1);
+        expect(file.records.requests.find((r) => r.status === 'new').added).toBe('2026-12-03T10:00:00.000Z');
+    });
+
+    test('FILE-5 a name another location has is refused, unless it is the one being gone on with', async () => {
+        const { door, location, file } = await saved();
+        const asked = { name: 'example center', from: location, others: ['Example Center'] };
+        expect(await openFile(adapterOf(door), file, asked)).toEqual({ ok: false, message: 'There is already a location called example center.', location: null });
+        const first = await openFile(adapterOf(door), file, { ...asked, name: 'Moved Example' });
+        // FILE-8: the same file again, whatever is typed now, is the one it made, under its name.
+        const again = await openFile(adapterOf(door), file, { ...asked, name: 'Moved Example 2', others: ['Example Center', 'Moved Example'] });
+        expect(again).toEqual(first);
+        expect(door.records.centers).toHaveLength(2);
+    });
+
+    test('FILE-7 a message whose day can\'t be read begins from none, and is no bar to the rest', async () => {
+        const data = everything();
+        data.messages[0].before = 'nonsense';
+        const { file } = await saved(data);
+        const { report } = await openFile(adapterOf(memoryDoor({}, { me: 'u1' })), file, { name: 'Moved Example' });
+        clean(report);
+    });
+
+    test('FILE-6 what is missing, different or extra is said by name, never with a private detail', async () => {
+        const { file } = await saved();
+        const door = memoryDoor({}, { me: 'u1' });
+        const adapter = adapterOf(door);
+        const tampered = { ...adapter, part: async (l, list, after) => {
+            const got = await adapter.part(l, list, after);
+            if (list === 'teachers') got.records.splice(0, 1);
+            if (list === 'absences') got.records[0].Reason__c = 'Changed';
+            if (list === 'rooms') got.records.push({ Id: 'extra', Name: 'Extra' });
+            if (list === 'centers') Object.assign(got.records[0], { Time_Zone__c: 'America/Chicago', Words__c: '{}' });
+            return got;
+        } };
+        const { report } = await openFile(tampered, file, { name: 'Moved Example' });
+        expect(report.problems).toEqual([
+            "The center's details aren't the same.",
+            "The center's words aren't the same.",
+            '1 more record is there than in the file (rooms).',
+            `${file.records.teachers[0].name} didn't arrive.`,
+            "An absence for Ben Sample on December 8, 2026 arrived, but isn't the same."
+        ]);
+    });
+
+    test('FILE-4 requests that change each other round and round are refused before anything is saved', async () => {
+        const file = copy((await saved()).file);
+        Object.assign(file.records.requests[0], { replacesId: file.records.requests[1].ref });
+        Object.assign(file.records.requests[1], { replacesId: file.records.requests[0].ref });
+        expect(() => readFile(JSON.stringify(file))).toThrow('damaged');
+    });
+});
+
+describe('FILE-9 what a screen is told', () => {
+    const told = async (adapter, asked, at) => {
+        const said = [];
+        await fileWork(adapter, asked, at, (w) => said.push(w), (e) => `Said: ${e.message}`);
+        return said;
+    };
+
+    test('saving and opening say how far they are, then how it went', async () => {
+        const { door, location, file } = await saved();
+        const saving = await told(adapterOf(door), { do: 'save', id: ID }, { location, words: {}, savedAt: AT.savedAt });
+        expect([saving[0], saving.at(-1)]).toEqual([{ doing: 'save', done: 0, total: 0 }, { did: 'save', file }]);
+        const opening = await told(adapterOf(door), { do: 'open', file, name: 'Second Example' }, { location, words: {} });
+        expect(opening.at(-1)).toMatchObject({ did: 'open', location: expect.any(String), report: { problems: [] } });
+    });
+
+    test('a refusal and a failure are each said in words', async () => {
+        const { door, location, file } = await saved();
+        const adapter = adapterOf(door);
+        const refused = { ...adapter, apply: async () => ({ ok: false, kind: 'refused', message: 'No.' }) };
+        expect((await told(refused, { do: 'open', file, name: 'x' }, { location, words: {} })).at(-1)).toEqual({ did: 'open', error: 'No.' });
+        let n = 0;
+        const later = { ...adapter, apply: async (c) => (++n > 1 ? { ok: false, message: 'Not that.' } : adapter.apply(c)) };
+        expect((await told(later, { do: 'open', file, name: 'x' }, { location, words: {} })).at(-1)).toEqual({ did: 'open', error: 'Not that.' });
+        const down = { ...adapter, part: async () => { throw new Error('offline'); } };
+        expect((await told(down, { do: 'save', id: ID }, { location })).at(-1)).toEqual({ did: 'save', error: 'Said: offline' });
+        const changing = { ...adapter, look: async () => ({ now: door.now(), entries: [{}] }) };
+        expect((await told(changing, { do: 'save', id: ID }, { location })).at(-1).error).toMatch(/Something changed/);
+    });
+});

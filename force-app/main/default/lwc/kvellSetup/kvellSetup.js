@@ -124,6 +124,7 @@ const reasonsOf = (draft) => JSON.parse(draft?.reasons ?? '[]');
 export default class KvellSetup extends LightningElement {
     @api today;
     @api locations = []; // every location the admin can open: [{ id, name, limited (kept to the people chosen) }]
+    @api fileWork; // the Kvell file being saved or opened (kvellFilePanel)
     @api access; // who can open this one (kvellWhoOpens)
     @api centerOnly = false; // only the center's own fields, inside the first setup's card (SETUP-62)
     emailTyped = false; // the email address is being fixed here, so its box stays
@@ -347,7 +348,8 @@ export default class KvellSetup extends LightningElement {
             { key: 'channels', label: Word('messages', this.words) },
             // SETUP-100: only where there are several to keep apart, or the one isn't every admin's.
             ...(this.hasWhoOpens ? [{ key: 'whoOpens', label: `Who can open this ${word('location', this.words)}` }] : []),
-            { key: 'import', label: 'Import from a spreadsheet', short: 'Import' }
+            { key: 'import', label: 'Import from a spreadsheet', short: 'Import' },
+            { key: 'file', label: 'Back up or move', short: 'Back up' }
         ].map((s) => {
             const current = s.key === this.section;
             // "Not saved yet" only for changes held unsent: they can't be saved yet, or were refused (SHOW-134).
@@ -434,6 +436,15 @@ export default class KvellSetup extends LightningElement {
      */
     get importHidden() {
         return this.section !== 'import';
+    }
+
+    get isFile() {
+        return this.section === 'file';
+    }
+
+    passFile(event) {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent('kvellfile', { detail: event.detail }));
     }
 
     /** The import's saves, and the message wording's (MSG-44), go to the frame as every Setup save does; their answers come back through `saved`. */

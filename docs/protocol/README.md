@@ -19,6 +19,7 @@ it, and a check fails the build when one doesn't.
 | MSG | Messages to teachers: drafted, reviewed and sent by the admin | [messages.md](messages.md) |
 | HIST | One door for every change: all or nothing, never over a change made unseen, the history, Undo, support codes | [history.md](history.md) |
 | IMPORT | Loading a center from a spreadsheet: the template, reading .xlsx and .csv, what it will do, questions, saving in order | [import.md](import.md) |
+| FILE | The Kvell file: everything at one location in one file, to keep as a backup or move to another Kvell | [file.md](file.md) |
 | FORM | The teacher's public time-off form: what it asks, what it saves, and how it is kept safe | [form.md](form.md) |
 | API | The AI connector: an assistant or a command line operating Kvell as the admin, through the same door, with the admin's yes enforced by Kvell | [api.md](api.md) |
 | COVER | How a day is planned: who is where, which rooms are under, what is a problem | [../rules.md](../rules.md) (rules R1 to R35) |

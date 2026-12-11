@@ -18,6 +18,7 @@ import { showLocation as keepDraftsApart } from 'c/kvellAutosave';
 import { EXAMPLE_CENTERS, centerKey, exampleCenter } from './centers/index';
 import { LOCATIONS_KEY, exampleLocations } from './centers/locations';
 import { previewCenter } from './previewCenter';
+import { fileWork } from 'c/kvellFile';
 import { newLocationChange, removeLocationChange } from 'c/kvellLocations';
 import { toCenterData, toDoorSteps } from 'c/kvellRecords';
 import { atAGlance } from 'c/kvellRoundUp';
@@ -73,6 +74,18 @@ function listen() {
         const answer = door.apply({ ...removeLocationChange(center.data(), door.now()), location: here });
         if (answer.ok) showLocation(center.locations().find((l) => l.id !== here).id);
         else app.saved = { token: e.detail.token, ok: false, error: answer.message, said: null };
+    });
+    app.addEventListener('kvellfile', async ({ detail }) => {
+        if (detail.do === 'go') {
+            app.fileWork = null;
+            if (detail.location !== center.location()) showLocation(detail.location);
+            return;
+        }
+        const apply = async (change) => door.apply(change);
+        const here = { location: center.location(), words: center.data().words, savedAt: new Date().toISOString(), others: center.locations().map((l) => l.name) };
+        await fileWork({ ...door.file, apply }, detail, here, (work) => (app.fileWork = work), (e) => e.message);
+        app.data = center.read();
+        app.locations = center.locations();
     });
     app.addEventListener('needdata', (e) => {
         // The synthetic center's usual weeks cover every date already.
