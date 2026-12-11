@@ -103,7 +103,7 @@ describe('FILE-9 opening a Kvell file', () => {
     test('a chosen file is shown for what it is, named, and asked for; then how far, then everything arrived', async () => {
         const el = render();
         expect(el.shadowRoot.textContent).toContain('It opens as a new location. Nothing already here changes.');
-        expect(el.shadowRoot.textContent).toContain("Don't open a backup here just to look.");
+        expect(el.shadowRoot.textContent).toContain("Change nothing in it, then remove it from its Setup.");
         const input = jest.spyOn($(el, 'input[type="file"]'), 'click').mockImplementation(() => {});
         await press(el, 'choose-file');
         expect(input).toHaveBeenCalled();

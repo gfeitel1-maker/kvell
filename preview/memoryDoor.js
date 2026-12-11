@@ -403,6 +403,13 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         return there.length > 0 && there.every((e) => e.group === group && e.byId === actor);
     }
 
+    /** FILE-10, as KvellDoor.untouchedFromFile. */
+    function untouchedFromFile(location) {
+        const last = history.filter((e) => e.location === location).at(-1);
+        if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
+        return !records.requests.some((r) => r.Center__c === location && r.CreatedDate > last.at);
+    }
+
     /** FILE-5, as KvellDoor.fill: one kind of record from a Kvell file, only into the location it made. */
     function fill(step, group, made) {
         if (!group?.startsWith('file:') || !onlyFrom(here, group)) {
@@ -443,12 +450,14 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const label = step.name || 'It';
         const current = held('Kvell_Center__c', step.id, label);
         if (modified(current) > seen) throw changed(changedText(current, label));
-        if (['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
+        const copy = untouchedFromFile(step.id);
+        if (!copy && ['teachers', 'rooms', 'requests'].some((list) => records[list]?.some((r) => locationOf(list, r) === step.id))) {
             throw refused("This location still has teachers, rooms or time-off requests, so it can't be removed.");
         }
-        for (const list of OWN) records[list] = records[list]?.filter((r) => r.Center__c !== step.id);
+        const inside = Object.keys(records).filter((list) => list !== 'centers').map((list) => [list, records[list].filter((r) => locationOf(list, r) !== step.id)]);
+        for (const [list, left] of inside) records[list] = left;
         remove('Kvell_Center__c', step.id);
-        return { ok: true, ids: {} };
+        return { ok: true, ids: {}, more: false };
     }
 
     function del(step, seen, takenOff) {
@@ -650,8 +659,10 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
          */
         load(from, to, location) {
             const at = now();
-            const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c) }));
+            const locations = byName().map((c) => ({ id: c.Id, name: c.Name, limited: Boolean(c.Only_People_Chosen__c), removable: false }));
             const mine = (locations.find((l) => l.id === location) ?? locations[0])?.id ?? null;
+            actor = me;
+            for (const l of locations) l.removable = l.id === mine && locations.length > 1 && untouchedFromFile(mine);
             const out = clone(records);
             if (records.centers.length > 1) for (const key of Object.keys(out)) out[key] = out[key].filter((r) => locationOf(key, r) === mine);
             if (from && to) for (const key of DATED) out[key] = out[key].filter((r) => r.Date__c >= from && r.Date__c <= to);

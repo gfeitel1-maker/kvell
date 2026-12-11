@@ -24,6 +24,14 @@ public with sharing class KvellLocations {
     /** Why a location isn't removed (DATA-41). */
     public static final String IN_USE = 'This location still has teachers, rooms or time-off requests, so it can\'t be removed.';
 
+    @TestVisible
+    private static Integer MOST_AT_ONCE = 2000; // records removed in one call
+    /** What is in a location, each before anything it names (Salesforce won't remove a room while a cover names it). */
+    private static final List<String> INSIDE = new List<String>{
+        'Kvell_Cover__c', 'Kvell_Usual_Block__c', 'Kvell_Special_Day_Room__c', 'Kvell_Program_Day__c', 'Kvell_Program__c', 'Kvell_Message__c', 'Kvell_Absence__c',
+        'Kvell_Override__c', 'Kvell_Daily_Count__c', 'Kvell_Room_Age_Group__c', 'Kvell_Request__c', 'Kvell_Special_Day__c', 'Kvell_Teacher__c', 'Kvell_Room__c'
+    };
+
     private static final Pattern AN_ID = Pattern.compile('[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?');
 
     /** Every location the signed-in admin can open, by name. */
@@ -132,11 +140,22 @@ public with sharing class KvellLocations {
      * trigger refuses one that isn't empty.
      */
     public static void remove(Id location) {
-        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
-        new Everywhere().remove(location);
+        remove(location, false);
     }
 
-    /** The only code here that looks past what the signed-in person can open: it answers ids, never shown to anyone, and removes an empty location. */
+    /**
+     * ACCESS-48: the same for `untouched`, a location opened from a Kvell file and not changed since,
+     * which needn't be empty. Salesforce removes only so many records in one go, so a full one goes
+     * over several calls: false when there is more to remove, true once it is gone.
+     */
+    public static Boolean remove(Id location, Boolean untouched) {
+        if (untouched && !new Everywhere().empty(location, MOST_AT_ONCE)) return false;
+        if (!new Everywhere().inUse(new List<Kvell_Center__c>{ new Kvell_Center__c(Id = location) }).isEmpty()) throw new KvellDoor.RefusalException(IN_USE);
+        new Everywhere().remove(location);
+        return true;
+    }
+
+    /** The only code here that looks past what the signed-in person can open: it answers ids, never shown to anyone, and removes a location once the door has checked it may. */
     private without sharing class Everywhere {
         Map<Id, Id> of(Set<Id> ids) {
             Map<String, Set<Id>> byKind = new Map<String, Set<Id>>();
@@ -184,6 +203,19 @@ public with sharing class KvellLocations {
             delete as system [SELECT Id FROM Kvell_Program_Day__c WHERE Center__c = :location WITH SYSTEM_MODE];
             delete as system [SELECT Id FROM Kvell_Program__c WHERE Center__c = :location WITH SYSTEM_MODE];
             delete as system new Kvell_Center__c(Id = location);
+        }
+
+        Boolean empty(Id location, Integer most) {
+            for (String o : INSIDE) {
+                List<SObject> rows = Database.queryWithBinds(
+                    'SELECT Id FROM ' + o + ' WHERE ' + PATHS.get(o) + ' = :location LIMIT :most',
+                    new Map<String, Object>{ 'location' => location, 'most' => most }, AccessLevel.SYSTEM_MODE
+                );
+                delete as system rows;
+                most -= rows.size();
+                if (most <= 0) return false;
+            }
+            return true;
         }
 
         Set<Id> inUse(List<Kvell_Center__c> locations) {

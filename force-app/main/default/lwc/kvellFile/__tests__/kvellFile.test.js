@@ -247,6 +247,28 @@ describe('opening a Kvell file', () => {
         clean(report);
     });
 
+    test('FILE-10 one opened from a file is removed with all of it and nothing else, until something is changed there', async () => {
+        const { door, location, file } = await saved();
+        const before = Object.fromEntries(Object.entries(door.records).map(([list, r]) => [list, r.length]));
+        const open = async (name, id) => (await openFile(adapterOf(door), { ...file, id }, { name, from: location })).location;
+        const remove = (id, o = {}) => door.apply({ label: 'x', area: 'Setup', action: 'Removed', seen: door.now(), location: id, steps: [{ op: 'removeLocation', o: 'Kvell_Center__c', id, name: 'It' }], ...o });
+        const offered = (id) => door.load(null, null, id).locations.filter((l) => l.removable).map((l) => l.id);
+        const copy1 = await open('Copy One', 'b'.repeat(32));
+        door.wait(5000);
+        expect([offered(location), offered(copy1)]).toEqual([[], [copy1]]);
+        expect(remove(location)).toMatchObject({ ok: false });
+        expect(remove(copy1)).toMatchObject({ ok: true, more: false });
+        expect(Object.fromEntries(Object.entries(door.records).map(([list, r]) => [list, r.length]))).toEqual(before);
+        const copy2 = await open('Copy Two', 'c'.repeat(32));
+        door.apply({ label: 'x', area: 'Teachers', action: 'Added', seen: door.now(), location: copy2, steps: [{ op: 'create', o: 'Kvell_Teacher__c', fields: { Name: 'Theirs', Role__c: 'Lead' } }] });
+        door.wait(5000);
+        expect([offered(copy2), remove(copy2)]).toEqual([[], expect.objectContaining({ ok: false })]);
+        const copy3 = await open('Copy Three', 'd'.repeat(32));
+        door.wait(5000);
+        door.records.requests.push({ Id: 'came', Center__c: copy3, Status__c: 'New', CreatedDate: door.now() });
+        expect(remove(copy3)).toMatchObject({ ok: false });
+    });
+
     test('FILE-6 what is missing, different or extra is said by name, never with a private detail', async () => {
         const { file } = await saved();
         const door = memoryDoor({}, { me: 'u1' });

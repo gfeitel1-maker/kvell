@@ -103,9 +103,9 @@ export default class KvellFilePanel extends LightningElement {
 
     // ---------- choosing a file ----------
 
-    /** Opened only to look at, a copy of this place is in the way: its teachers are at both (LEAVE-76), and it can't be removed (DATA-41). */
+    /** Opened only to look at, a copy of this place is in the way: its teachers are at both (LEAVE-76), and once changed it can't be removed (FILE-10). */
     get openWarning() {
-        return this.openOnly ? '' : `Don't open a backup here just to look. A ${word('location', this.words)} with ${word('teachers', this.words)} can't be removed, and forwarded time-off emails won't know which one they're for.`;
+        return this.openOnly ? '' : `Opening a backup just to look? Change nothing in it, then remove it from its Setup. Until then, forwarded time-off emails won't know which ${word('location', this.words)} they're for.`;
     }
 
     get openAbout() {
