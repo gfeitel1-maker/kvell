@@ -411,8 +411,8 @@ export function memoryDoor(records = {}, { start = Date.UTC(2026, 11, 7, 14, 0),
         const last = history.filter((e) => e.location === location).at(-1);
         if (!last?.group?.startsWith('file:') || !onlyFrom(location, last.group)) return false;
         const fromFile = new Set(history.filter((e) => e.location === location).flatMap((e) => e.records).map((r) => r.id));
-        return !Object.entries(records).some(([list, all]) => all.some((r) => (list === 'centers' ? r.Id : locationOf(list, r)) === location
-            && (modified(r) > last.at || (list === 'requests' && !fromFile.has(r.Id)))));
+        // Here nothing but a request comes in any other way than this door.
+        return records.requests.every((r) => r.Center__c !== location || fromFile.has(r.Id));
     }
 
     /** FILE-5, as KvellDoor.fill: one kind of record from a Kvell file, only into the location it made. */

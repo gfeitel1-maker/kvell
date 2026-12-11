@@ -320,19 +320,42 @@ private class KvellFileTest {
         }
     }
 
-    // FILE-10
+    // FILE-8 FILE-10
     @IsTest
-    private static void oneChangedInSalesforcesOwnPagesIsKept() {
+    private static void oneChangedInSalesforcesOwnPagesIsKeptAndNotGoneOnWith() {
         Id there = KvellTestLocations.here();
         User dana = admin(true);
         System.runAs(dana) {
             String location = made(begin(there, 'New Example'), 'center');
             made(fill(location, 'Kvell_Teacher__c', new List<Map<String, Object>>{ one('t', new Map<String, Object>{ 'Name' => 'Ana Example', 'Role__c' => 'Lead' }) }), 't');
             System.assertEquals(true, KvellDoor.untouchedFromFile(location));
-            // Opened an hour ago; the teacher was saved just now, with nothing in the history to say so.
+            System.assertNotEquals(null, KvellFile.soFar(FILE, null));
+            // Opened an hour ago; what is there was saved just now, with nothing in the history to say so.
             for (Kvell_Change__c c : [SELECT Id FROM Kvell_Change__c WHERE Center__c = :location]) Test.setCreatedDate(c.Id, Datetime.now().addHours(-1));
+            System.assertEquals(null, KvellFile.soFar(FILE, null));
             System.assertEquals(KvellLocations.IN_USE, remove(location).get('message'));
             System.assertEquals(1, [SELECT COUNT() FROM Kvell_Teacher__c WHERE Center__c = :location]);
         }
+    }
+
+    // FILE-10
+    @IsTest
+    private static void aChangeToAnyKindOfRecordCounts() {
+        Id there = KvellTestLocations.here();
+        Datetime before = Datetime.now().addHours(-1);
+        Set<String> kinds = new Set<String>(KvellTestLocations.KINDS);
+        kinds.add('Kvell_Center__c');
+        kinds.add('Kvell_Daily_Count__c');
+        KvellTestLocations.fill(there);
+        insert new Kvell_Daily_Count__c(Room__c = KvellTestLocations.one('Kvell_Room__c', there), Date__c = KvellTestLocations.MONDAY, Count__c = 5);
+        System.assertEquals(false, KvellLocations.changedSince(there, Datetime.now().addMinutes(1), new Set<String>()));
+        System.assertEquals(false, KvellLocations.changedSince(there, before, kinds), 'every kind is here');
+        Test.startTest();
+        for (String kind : new List<String>{ 'Kvell_Center__c', 'Kvell_Teacher__c', 'Kvell_Room__c', 'Kvell_Cover__c' }) {
+            Set<String> others = kinds.clone();
+            others.remove(kind);
+            System.assertEquals(true, KvellLocations.changedSince(there, before, others), kind);
+        }
+        Test.stopTest();
     }
 }
