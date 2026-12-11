@@ -141,16 +141,6 @@ function already(days, one, many) {
 }
 
 /**
- * SETUP-13: the records hold every special day from the first date held onward, however far ahead,
- * but none before it. One dated earlier couldn't be checked against the others, nor seen once saved.
- */
-function beforeHeld(date, data) {
-    const from = data.range?.from;
-    if (!isDate(from) || date >= from) return null;
-    return `Kvell holds special days from ${shortDateYear(from)} on: choose that date or a later one.`;
-}
-
-/**
  * D51: a special day must change something, so not one on a day the center is already closed: a
  * weekday it never opens, or a date the other special days, between them, already close for these
  * rooms (for the whole center: one that closes the whole center).
@@ -243,7 +233,7 @@ export function specialTimeProblems(d, data) {
 export function specialDayProblems(d, { data, words, others }) {
     const errors = {};
     const label = (d.label ?? '').trim();
-    const dateProblem = isDate(d.date) ? beforeHeld(d.date, data) ?? alreadyClosed(d, data, others, words) : 'Choose a date.';
+    const dateProblem = isDate(d.date) ? alreadyClosed(d, data, others, words) : 'Choose a date.';
     if (dateProblem) errors.date = dateProblem;
     if (!label) errors.label = 'Give it a name, such as Staff training.';
     else if (label.length > LABEL_MAX) errors.label = `Use ${LABEL_MAX} characters or fewer.`;
@@ -406,17 +396,13 @@ export function programRecord(d) {
 /**
  * SETUP-87: everything wrong with placing a program on a day, in words, by field: programId, date,
  * start, end, repeatUntil. Blank times are the program's usual ones; it can't be placed on a date
- * before the records held, nor on a date that program already runs (its other days, repeats included).
+ * that program already runs (its other days, repeats included).
  */
 export function placementProblems(d, { data, words }) {
     const errors = {};
     const program = (data?.programs ?? []).find((p) => p.id === d.programId);
     if (!program) errors.programId = `Choose ${aWord('program', words)}.`;
     if (!isDate(d.date)) errors.date = 'Choose a date.';
-    else {
-        const from = data?.range?.from;
-        if (isDate(from) && d.date < from) errors.date = `Kvell holds days from ${shortDateYear(from)} on: choose that date or a later one.`;
-    }
     for (const field of ['start', 'end']) {
         const problem = d[field] ? timeProblem(d[field]) : null;
         if (problem) errors[field] = problem;
