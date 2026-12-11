@@ -61,6 +61,7 @@ export function openStore(file) {
             for (let i = changesWritten; i < door.history.length; i++) addChange.run(i + 1, door.history[i].id, JSON.stringify(door.history[i]));
             keep.run('state', JSON.stringify(door.state()));
             db.exec('COMMIT');
+            db.exec('PRAGMA wal_checkpoint(PASSIVE)'); // into kvell.db itself, not only its journal
         } catch (e) {
             if (db.isTransaction) db.exec('ROLLBACK');
             throw e;

@@ -9,6 +9,7 @@ sends mail. One folder each, starting with a `VENDOR.md` that answers the same q
 | Vendor | How far Kvell goes there |
 |---|---|
 | [salesforce](salesforce/VENDOR.md) | Full |
+| [this-computer](this-computer/VENDOR.md) | Part |
 
 **Full** means a center can run its day there, with everything the protocol says is in force.
 **Part** means less than that. The shelf says what doesn't work, or hasn't been tried. A vendor with no shelf isn't guessed at: say Kvell
@@ -34,3 +35,4 @@ As well as [the rules for every section](../README.md#rules-for-every-section):
 | [salesforce/load-demo-center](salesforce/load-demo-center/SKILL.md) | Fill an empty org with a made-up center |
 | [salesforce/private-locations](salesforce/private-locations/SKILL.md) | Once, for an older org: make its locations private |
 | [salesforce/add-locations](salesforce/add-locations/SKILL.md) | Once, for an older org: sort its records into locations |
+| [this-computer/build-windows-program](this-computer/build-windows-program/SKILL.md) | Build Kvell.exe, Kvell on one Windows computer |
