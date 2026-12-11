@@ -621,6 +621,31 @@ describe('all locations', () => {
         await settle();
         expect(loadCenter).not.toHaveBeenCalled();
     });
+
+    test('SHOW-141 leaving it stops the reading', async () => {
+        const el = await opened();
+        const answer = held();
+        loadCenter.mockClear();
+        loadCenter.mockImplementationOnce(({ fromDate, toDate, locationId }) => answer.promise.then(() => door.load(fromDate, toDate, locationId)));
+        await all(el);
+        await openScreen(el, 'home');
+        answer.resolve();
+        await settle();
+        expect([loadCenter.mock.calls.length, app(el).overview]).toEqual([1, null]);
+    });
+
+    test('SHOW-141 on a month\'s last evening it reads each over the same dates its own screens open with', async () => {
+        Date.now.mockReturnValue(Date.UTC(2027, 0, 1, 5, 30)); // still December 31 in Los Angeles
+        const el = await opened();
+        loadCenter.mockClear();
+        await all(el);
+        const dates = () => loadCenter.mock.calls.map(([c]) => c).filter((c) => c.locationId === 'maple').map((c) => [c.fromDate, c.toDate]);
+        const read = dates();
+        expect(read).toHaveLength(2);
+        loadCenter.mockClear();
+        await choose(el, 'maple', 30);
+        expect(dates()).toEqual(read);
+    });
 });
 
 describe('who can open this location', () => {
